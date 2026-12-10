@@ -55,6 +55,32 @@ BEGIN
             THROW 65406, N'Componenta nouă se creează numai pe o fișă principală dintr-o grupă cu componente amortizate separat.', 1;
         IF EXISTS (SELECT 1 FROM @Lines WHERE AsComponent = 1 AND RemainingLifeMonths IS NULL)
             THROW 65412, N'Componenta nouă are nevoie de durata ei de amortizare.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE RecoverableValue IS NOT NULL)
+            THROW 65406, N'Modernizarea nu are valoare recuperabilă.', 1;
+    END;
+
+    -- Deprecierea si reluarea (M4.3): pe fiecare linie valoarea recuperabila din raport sau suma direct (suma finala se calculeaza la validare);
+    -- fara regim ales, durata sau componenta. Reluarea pleaca dintr-o depreciere validata a firmei, din linia aceleiasi fise.
+    IF @ChangeKind IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL')
+    BEGIN
+        IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId
+                   WHERE a.Status NOT IN (2, 3) AND NOT (@ChangeKind = 'IMPAIRMENT_REVERSAL' AND a.Status = 4))
+            THROW 65401, N'Se depreciază numai fișele în funcțiune sau în conservare.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE (Amount IS NULL AND RecoverableValue IS NULL) OR (Amount IS NOT NULL AND RecoverableValue IS NOT NULL)
+                   OR Amount <= 0)
+            THROW 65410, N'Introduceți pe fiecare fișă fie valoarea recuperabilă, fie suma pozitivă.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE BookCode IS NOT NULL OR AsComponent = 1 OR RemainingLifeMonths IS NOT NULL)
+            THROW 65406, N'Deprecierea se aplică pe fișă, fără regim, componentă sau durată nouă.', 1;
+        IF @ChangeKind = 'IMPAIRMENT' AND EXISTS (SELECT 1 FROM @Lines WHERE SourceDocumentType IS NOT NULL)
+            THROW 65406, N'Deprecierea nu are document sursă.', 1;
+        IF @ChangeKind = 'IMPAIRMENT_REVERSAL' AND (
+               EXISTS (SELECT 1 FROM @Lines WHERE SourceDocumentType IS NULL OR SourceDocumentType <> 'FixedAssets.AssetValueChange' OR SourceLineId IS NULL)
+            OR (SELECT COUNT(DISTINCT SourceDocumentId) FROM @Lines) <> 1
+            OR EXISTS (SELECT 1 FROM @Lines AS l
+                       WHERE NOT EXISTS (SELECT 1 FROM fa.AssetValueChangeLine AS s JOIN fa.AssetValueChange AS d ON d.Id = s.AssetValueChangeId
+                                         WHERE s.Id = l.SourceLineId AND d.Id = l.SourceDocumentId AND d.CompanyId = @CompanyId
+                                           AND d.ChangeKind = 'IMPAIRMENT' AND d.Status = 3 AND s.AssetId = l.AssetId)))
+            THROW 65406, N'Reluarea pleacă dintr-o depreciere validată a firmei, pe fișele ei.', 1;
     END;
 
     IF @Id IS NULL
@@ -84,9 +110,9 @@ BEGIN
     END
 
     INSERT INTO fa.AssetValueChangeLine (AssetValueChangeId, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName,
-        SourceDocumentType, SourceDocumentId, SourceLineId, NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes)
+        SourceDocumentType, SourceDocumentId, SourceLineId, NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue)
     SELECT @Id, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName, SourceDocumentType, SourceDocumentId, SourceLineId,
-           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes
+           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue
     FROM @Lines;
 
     SELECT Id, RowVersion FROM fa.AssetValueChange WHERE Id = @Id;

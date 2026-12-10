@@ -194,7 +194,12 @@ FROM (VALUES
         (1, 'AssetCost', NULL,                    1, 'FixedAsset',               NULL,      0),
         (2, 'AssetCost', N'IMPROVEMENT_INVOICE',  2, 'AssetPendingIntake',       N'231.PRL', 0),
         (3, 'AssetCost', N'IMPROVEMENT_OWN',      2, 'OwnProductionAssetIncome', N'722',     4),
-        (4, 'ConstructionCost', NULL,             2, 'ConstructionInProgress',   N'231.INV', 8))
+        (4, 'ConstructionCost', NULL,             2, 'ConstructionInProgress',   N'231.INV', 8),
+        -- Deprecierea si reluarea ei (pasul M4.3): AssetImpairment cu operatia felului de document; „6813 = 29xx” si „29xx = 7813”, cu centrul de cost.
+        (5, 'AssetImpairment', N'IMPAIRMENT',          1, 'ImpairmentExpense',        N'6813',    4),
+        (6, 'AssetImpairment', N'IMPAIRMENT',          2, 'ImpairmentAllowance',      NULL,       0),
+        (7, 'AssetImpairment', N'IMPAIRMENT_REVERSAL', 1, 'ImpairmentAllowance',      NULL,       0),
+        (8, 'AssetImpairment', N'IMPAIRMENT_REVERSAL', 2, 'ImpairmentReversalIncome', N'7813',    4))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixModificat' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90

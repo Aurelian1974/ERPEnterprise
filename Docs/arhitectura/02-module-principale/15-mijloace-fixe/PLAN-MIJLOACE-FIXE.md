@@ -53,7 +53,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M4.1b | Analiticele pe loc și pe gestiune (decizia din 10.12.2026): setarea `PlacementAccountAnalytics`, gestiunile de mijloace fixe și `CustodyId` pe loc și pe bon, analiticul 21x/28xx rezolvat la contare, nota bonului de mișcare (valoarea brută și amortizarea) și analiticul la amortizarea lunară | M4-A1 (cu analitice) | ✓ Făcut (10.12.2026) |
 | M4.1c | Gestiunea la intrare, la punerea în funcțiune și la preluarea inițială (`CustodyId` pe linia documentului, copiat pe locul fișei) și ecranul notei de repartizare pe analitice: soldurile BOOK de pe contul sintetic trecute pe analiticul locului și al gestiunii (decizia din 10.12.2026) | M4-A1 (cu analitice) | ✓ Făcut (10.12.2026) |
 | M4.2 | Modernizarea: `fa.AssetValueChange` + linii (felul `IMPROVEMENT`), din factură (`MVM-MOD`: linia consumată o singură dată `65411`, componenta nouă numai pe `BOOK` și valoarea adăugată pe `TAX`, `LinieImobilizarePreluata`) și manuală din investiție sau producție proprie (`MVM-MODM`); `65410`, `65412` (fișa amortizată complet revine în funcțiune cu durata nouă); planul recalculat prospectiv în tranzacție; nota, `MijlocFixModificat`, stornarea; ecranul m4-02 | M4-A2, A10 | ✓ Făcut (10.12.2026) |
-| M4.3 | Deprecierea și reluarea ei (`MVM-DEP`, `MVM-DEPR`): `IMPAIRMENT` / `IMPAIRMENT_REVERSAL` în jurnal, limitele `65420`, `65421`, raportul de evaluare atașat cerut de tranzacție (`65430`), planul pe valoarea netă nouă, nota `6813` = `29xx` și `29xx` = `7813`; ecranul m4-03 | M4-A3 | De făcut |
+| M4.3 | Deprecierea și reluarea ei (`MVM-DEP`, `MVM-DEPR`): `IMPAIRMENT` / `IMPAIRMENT_REVERSAL` în jurnal, limitele `65420`, `65421`, raportul de evaluare atașat cerut de tranzacție (`65430`), planul pe valoarea netă nouă, nota `6813` = `29xx` și `29xx` = `7813`; ecranul m4-03 | M4-A3 | ✓ |
 | M4.4 | Reevaluarea ocazională (`MVM-REV`): calculatorul în C# (metoda netă implicită, brută din setare), rezerva păstrată pe bun, creșterea în `105` și descreșterea mai întâi pe rezervă, apoi pe cheltuială; transferul surplusului în `AML` (linia `SURPLUS_TRANSFER`, `REVALUATION_TRANSFER` în jurnal, după `RevaluationSurplusTransfer`), regimul `TAX` numai pe grupele cu `RevaluationAffectsTax` și rezerva impozabilă în `IFiscalDepreciationQuery` (D101 rd. 8); ecranul m4-04 și transferul din m3-01 | M4-A4 | De făcut |
 | M4.5 | Reevaluarea în masă (`MVM-REVM`): filtrul (grupă, gestiune, loc), importul raportului evaluatorului (`FixedAssets.Revaluation.Import`, `65431`, nimic salvat dacă un rând e greșit), liniile cu creștere și scădere, nota pe grupă; ecranul m4-05 | M4-A5 | De făcut |
 | M4.6 | Schimbarea estimărilor (`MVM-DNU`: durata, metoda sau valoarea reziduală; durata fiscală în intervalul clasei `65440`) și reclasificarea în altă grupă (`MVM-RCL`: `RECLASS_OUT`/`RECLASS_IN`, componenta C2 `Reclassification`, `65450`), cu planul recalculat prospectiv | Cazurile 4.9 | De făcut |
@@ -272,6 +272,13 @@ Teste:
 - `PlacementAnalyticsIntegrationTests`: gestiunea de la intrare și de la PIF;
 - unitar: `OperationRulesTests`, pentru nota repartizării.
 
+**M4.3 (10.12.2026).** Migrarea `2026.12.208` adaugă `RecoverableValue` pe linia documentului de modificare a valorii (tipul `fa.AssetValueChangeLineList` refăcut). Salvarea și validarea (`fa.usp_AssetValueChange_Save`, `_Validate`) tratează felurile `IMPAIRMENT` și `IMPAIRMENT_REVERSAL`: suma din valoarea recuperabilă la validare, `65410`, `65420`, `65421`, jurnalul pe `BOOK` (și `IFRS` condiționat), fără `TAX`. Comanda `CreateAssetValueChange` primește `ImpairmentId` pentru reluare. Justificarea `65430` se verifică în aplicație pe atașamentele documentului (`core.Attachment`), cu `"requireJustification": false` în `DefaultsJson` ca excepție; API-ul `/value-changes/{id}/attachments` (atașare pe ciornă, listare, descărcare). Nota: componenta `AssetImpairment`, liniile 5–8 ale modelului `MijlocFixModificat` (`6813` = `29xx`, `29xx` = `7813`, cu centrul de cost). Ecranul m4-03 „Deprecieri” (`/mijloace-fixe/deprecieri`), cu atașamentele și „Reluare depreciere”; „Modernizări” arată numai modernizările. Precizările sunt în M4 §3.2.
+
+Teste:
+- SQL în Docker, Mijloace fixe 84/84: `ImpairmentIntegrationTests` acoperă M4-A3 (14.400,00 din valoarea recuperabilă 48.000,00, nota `6813` = `2913`, planul pe 48.000,00, `65420` la 70.000,00, `65430` fără raport) și reluarea (`65421`, 6.000,00 din valoarea recuperabilă 54.000,00, nota `2913` = `7813`, `65490` pe depreciere, stornarea reluării);
+- unitare 73/73: nota deprecierii și a reluării, setarea justificării;
+- Vitest 577/577; lint și tipurile fără erori.
+
 Teste:
 - `PlacementAnalyticsIntegrationTests`: nota `214.TM.G02` = `214.CJ.G01`, stornarea inversă, bonul fără schimbare de analitic fără notă;
 - unitare: `OperationRulesTests` (componentele notei, stornarea) și `PostingEngineTests` (sufixul numai pe 21x/28xx/29x, nu peste contul de pe linie);
@@ -290,7 +297,7 @@ Teste:
 - unitare 63/63 și arhitectura 7/7;
 - Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
-## 5. Rămase de făcut (verificat la 10.12.2026, după M4.1c)
+## 5. Rămase de făcut (verificat la 10.12.2026, după M4.3)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
@@ -298,6 +305,7 @@ Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în 
 - **M1, rămase.** Permisiunile documentelor și legarea lor de rolurile Contabil șef, Director economic, Membru comisie (la părțile care le folosesc); accelerat fiscal pentru brevete și programe pe grupele necorporale (lipsește un marcaj pe grupă); verificarea vizuală în browser și E2E pentru ecranele M1 (nefăcute).
 - **Preluarea inițială, rămase.** Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) nu există în M1; preluarea obiectelor de inventar în folosință (`OBF-INI`) vine cu M6.
 - **M4.2, rămase.** Sursa „investiție în curs” a modernizării manuale nu are test de integrare: intră în E2E-ul M4.9. Butonul „Adaugă ca modernizare” din coada „Imobilizări de preluat” (acum linia se alege din ecranul Modernizări) și verificarea vizuală a ecranului m4-02 rămân tot pentru M4.9.
+- **M4.3, rămase.** Tabul „Reluări” din macheta m4-03 (reluările apar acum în aceeași listă) și verificarea vizuală a ecranului intră în M4.9. Limita IAS 36 a reluării (cel mult valoarea netă fără depreciere) nu e verificată separat: limita `65421` o acoperă cât timp amortizarea nu s-a schimbat (de confirmat cu contabilul).
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) intră în M4.9; cererea planului alternativ IFRS (C1) la activare rămâne deschisă.
 - **M3, amânate.** Achizițiile planificate din necesarul A2 în proiecție (cer marcajul de imobilizare pe linia necesarului); citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).
 - **M5–M7.** De detaliat la începutul fiecărei părți (secțiunea 3); M4 este detaliat (M4.1–M4.10).

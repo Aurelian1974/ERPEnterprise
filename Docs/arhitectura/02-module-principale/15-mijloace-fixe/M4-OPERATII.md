@@ -125,6 +125,15 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
   - Sursa „investiție în curs” (`MVM-MODM` cu investiția aleasă) decontează din grupul `SETTLE_CIP` cu nota `21x` = `231.INV`. Testele de integrare nu o acoperă încă; intră în E2E-ul M4.9.
   - Evenimentul `LinieImobilizarePreluata` nu se publică: coada M2 citește starea din legăturile documentelor (`ASSET_IN`).
 
+**Deprecierea și reluarea ei**, precizări de implementare (M4.3, 10.12.2026; propuneri aprobate autonom, de confirmat cu contabilul):
+
+- Pe linie se introduce fie valoarea recuperabilă din raport (`RecoverableValue`), fie direct suma. Suma finală se calculează la validare, din valoarea netă `BOOK` de atunci: deprecierea = valoarea netă − valoarea recuperabilă; reluarea = valoarea recuperabilă − valoarea netă. Suma rămâne pe linie (`Amount`). Fără efect (sumă ≤ 0): `65410`.
+- Deprecierea se scrie pe `BOOK`. Pe `IFRS` se scrie numai când linia are valoarea recuperabilă: valoarea netă `IFRS` − valoarea recuperabilă, dacă e pozitivă. `TAX` nu se schimbă (deprecierea nu e deductibilă). Se depreciază numai fișele în funcțiune sau în conservare.
+- Reluarea (`MVM-DEPR`) se creează din deprecierea validată („Reluare depreciere”, `ImpairmentId` pe comandă). Fiecare linie se leagă de linia aceleiasi fișe din depreciere (`SourceDocumentType`/`SourceLineId`), fără legături în Nucleu. Limita `65421` e cel mult ce a rămas din deprecierea sursă după reluările validate și cel mult deprecierea curentă a fișei. Pe `IFRS`, reluarea e în limita deprecierii `IFRS`.
+- Justificarea (`65430`): cel puțin un atașament pe document (`core.Attachment`, tipul `FixedAssets.AssetValueChange`), cerut la depreciere și la reluare. Tranzacția o oprește numai cu `"requireJustification": false` în `DefaultsJson`. Atașamentele se adaugă cât timp documentul e ciornă și nu se șterg.
+- Nota: componenta `AssetImpairment`, cu operația `IMPAIRMENT` („`6813` = `29xx`”, `6813` cu centrul de cost al locului) sau `IMPAIRMENT_REVERSAL` („`29xx` = `7813`”). Contul `29xx` e al grupei, cu analiticul de loc și gestiune dacă e activ. Stornarea vine cu sumele de semn opus.
+- Ecranul m4-03 („Deprecieri”) e separat de „Modernizări”; tabul „Reluări” din machetă nu e făcut: reluările apar în aceeași listă.
+
 **Reevaluarea**, reguli:
 
 - **Metoda netă** (implicită, M1 §3.11 `RevaluationMethod = 1`): amortizarea cumulată se elimină din valoarea brută (`28xx` = `21x`), apoi valoarea netă se aduce la valoarea justă; noua valoare brută = valoarea justă, amortizarea cumulată = 0, durata rămasă neschimbată (sau nouă, din raport).
@@ -269,7 +278,7 @@ Procedurile de validare (`fa.usp_AssetTransfer_Validate`, `fa.usp_AssetValueChan
 | 65405 | `FA_OPERATION_STATUS` | 409 | Documentul nu e în starea cerută de acțiune (de exemplu validarea unui document care nu e ciornă); adăugat la M4.1 |
 | 65406 | `FA_OPERATION_INVALID` | 400 | Date invalide ale documentului (valori din altă firmă, fișă repetată, dată înaintea locului curent, primire străină); adăugat la M4.1 |
 | 65407 | `FA_ANALYTIC_ALLOCATION_ACTIVE` | 409 | Există deja o repartizare pe analitice nestornată; adăugat la M4.1c |
-| 65410 | `FA_IMPROVEMENT_AMOUNT_INVALID` | 400 | Valoarea modernizării ≤ 0 |
+| 65410 | `FA_IMPROVEMENT_AMOUNT_INVALID` | 400 | Valoarea modernizării ≤ 0; deprecierea sau reluarea fără efect (M4.3) |
 | 65411 | `FA_SOURCE_LINE_CONSUMED` | 409 | Linia de factură a fost deja preluată |
 | 65412 | `FA_NEW_LIFE_REQUIRED` | 400 | Modernizare pe o fișă amortizată complet fără durată nouă |
 | 65420 | `FA_IMPAIRMENT_EXCEEDS_NET` | 400 | Deprecierea depășește valoarea netă |

@@ -45,13 +45,17 @@ public static class ValueChangeKinds
     };
 
     /// <summary>Felurile pe care le poate crea aceasta versiune (pasii M4 le adauga pe rand).</summary>
-    public static bool IsAvailable(string kind) => kind == Improvement;
+    public static bool IsAvailable(string kind) => kind is Improvement or Impairment or ImpairmentReversal;
+
+    /// <summary>Felurile care cer documentul justificativ atasat (M4 2 regula 6; reevaluarea si estimarile se adauga cu pasii lor).</summary>
+    public static bool NeedsJustification(string kind) => kind is Impairment or ImpairmentReversal;
 }
 
 /// <summary>Codurile de eroare ale documentului (M4 7).</summary>
 public static class ValueChangeErrorCodes
 {
     public const string SourceLineConsumed = "FA_SOURCE_LINE_CONSUMED";
+    public const string JustificationRequired = "FA_JUSTIFICATION_REQUIRED";
 }
 
 /// <summary>Operatiile contabile ale modernizarii (OperationTypeCode pe AssetCost; C2 alege contrapartida, modelul MijlocFixModificat).</summary>
@@ -60,6 +64,9 @@ public static class ValueChangeOperations
     public const string ImprovementInvoice = "IMPROVEMENT_INVOICE";
     public const string ImprovementOwn = "IMPROVEMENT_OWN";
     public const string ImprovementConstruction = "IMPROVEMENT_CIP";
+
+    /// <summary>Componenta deprecierii si a reluarii (M4.3); operatia e felul documentului (IMPAIRMENT, IMPAIRMENT_REVERSAL).</summary>
+    public const string ImpairmentComponent = "AssetImpairment";
 }
 
 /// <summary>
@@ -67,12 +74,12 @@ public static class ValueChangeOperations
 /// amortizata complet si la componenta), varianta componenta noua cu denumirea ei, linia de factura (MVM-MOD) si observatiile.
 /// </summary>
 public sealed record AssetValueChangeLineInput(long AssetId, decimal? Amount = null, short? RemainingLifeMonths = null, bool AsComponent = false,
-    string? ComponentName = null, long? InvoiceId = null, long? InvoiceLineId = null, string? Notes = null);
+    string? ComponentName = null, long? InvoiceId = null, long? InvoiceLineId = null, string? Notes = null, decimal? RecoverableValue = null);
 
 public sealed record AssetValueChangeLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     int AssetGroupId, byte ComponentPolicy, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent, string? ComponentName,
     long? ComponentAssetId, string? ComponentInventoryNumber, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId,
-    int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes);
+    int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue);
 
 /// <summary>
 /// Un regim al unei fise din document (si al componentelor create): valorile si durata curente, lunile ramase si sumele documentului (documentul se
@@ -95,7 +102,7 @@ public sealed record SavedAssetValueChange(long Id, byte[] RowVersion);
 
 public sealed record ValueChangeLineRecord(short LineNumber, long AssetId, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent,
     string? ComponentName, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId, int? NewDepreciationProfileId,
-    decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes);
+    decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue = null);
 
 public sealed record AssetValueChangeRecord(long? Id, int CompanyId, int TransactionTypeId, string ChangeKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
     int? ReasonId, long? ConstructionId, string? Notes, IReadOnlyList<ValueChangeLineRecord> Lines, byte[]? RowVersion);
@@ -139,12 +146,15 @@ public sealed record GetAssetValueChanges(string? ChangeKind = null, byte? Statu
 [RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
 public sealed record GetAssetValueChange(long Id) : IQuery<AssetValueChangeDto>;
 
-/// <summary>Ciorna noua; luna efectului lipsind = luna urmatoare datei documentului (M4 3.2).</summary>
+/// <summary>
+/// Ciorna noua; luna efectului lipsind = luna urmatoare datei documentului (M4 3.2). Reluarea deprecierii (MVM-DEPR) cere deprecierea validata din care
+/// pleaca (ImpairmentId); fiecare linie se leaga de linia aceleiasi fise din ea.
+/// </summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.ValueChangeCreate)]
 [Audited("FixedAssets.AssetValueChange.Create")]
 public sealed record CreateAssetValueChange(int TransactionTypeId, DateOnly DocumentDate, DateOnly? EffectiveMonth, int? ReasonId, long? ConstructionId,
-    string? Notes, IReadOnlyList<AssetValueChangeLineInput> Lines) : ICommand<SavedAssetValueChange>;
+    string? Notes, IReadOnlyList<AssetValueChangeLineInput> Lines, long? ImpairmentId = null) : ICommand<SavedAssetValueChange>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.ValueChangeCreate)]
@@ -169,6 +179,27 @@ public sealed record ReverseAssetValueChange(long Id, DateOnly? ReversalDate, st
 [Audited("FixedAssets.AssetValueChange.Cancel")]
 public sealed record CancelAssetValueChange(long Id, byte[] RowVersion) : ICommand<SavedAssetValueChange>;
 
+/// <summary>
+/// Cheia din DefaultsJson a tranzactiei care cere documentul justificativ atasat (M4 2 regula 6, 65430): lipsind, e ceruta; numai
+/// „requireJustification”: false o opreste.
+/// </summary>
+public static class ValueChangeDefaults
+{
+    public const string RequireJustification = "requireJustification";
+
+    public static bool RequiresJustification(string? defaultsJson)
+    {
+        if (string.IsNullOrWhiteSpace(defaultsJson))
+        {
+            return true;
+        }
+
+        using var document = System.Text.Json.JsonDocument.Parse(defaultsJson);
+        return !(document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+            && document.RootElement.TryGetProperty(RequireJustification, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.False);
+    }
+}
+
 internal static class ValueChangeRules
 {
     public static void Header<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> notes,
@@ -184,6 +215,8 @@ internal static class ValueChangeRules
                 .WithMessage("Durata rămasă este între 1 și 1200 de luni.");
             l.RuleFor(x => x.ComponentName).MaximumLength(200).WithMessage("Denumirea componentei are cel mult 200 de caractere.");
             l.RuleFor(x => x.Notes).MaximumLength(400).WithMessage("Observațiile liniei au cel mult 400 de caractere.");
+            l.RuleFor(x => x.RecoverableValue).GreaterThanOrEqualTo(0m).When(x => x.RecoverableValue is not null)
+                .WithMessage("Valoarea recuperabilă nu poate fi negativă.");
         }).OverridePropertyName("lines");
     }
 
@@ -239,6 +272,11 @@ public static class ValueChangeAccounting
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(posted);
+        if (document.ChangeKind is ValueChangeKinds.Impairment or ValueChangeKinds.ImpairmentReversal)
+        {
+            return Impairment(document, posted, date, reversal);
+        }
+
         if (document.ChangeKind != ValueChangeKinds.Improvement)
         {
             return null;
@@ -282,6 +320,38 @@ public static class ValueChangeAccounting
             };
     }
 
+    /// <summary>
+    /// Deprecierea si reluarea (M4.3; C2, modelul MijlocFixModificat): AssetImpairment pe fiecare linie, cu suma de pe BOOK, grupa („29xx”), fisa si
+    /// centrul de cost, si operatia IMPAIRMENT („6813 = 29xx”) sau IMPAIRMENT_REVERSAL („29xx = 7813”). La stornare sumele au semn opus.
+    /// </summary>
+    private static AccountingPayload? Impairment(AssetValueChangeDto document, PostedValueChange posted, DateOnly date, bool reversal)
+    {
+        var sign = (reversal ? -1m : 1m) * (document.ChangeKind == ValueChangeKinds.Impairment ? 1m : -1m);
+        var components = new List<AccountingComponent>();
+        foreach (var line in posted.Lines)
+        {
+            var amount = posted.Books.Where(b => b.LineId == line.LineId && b.BookCode == AssetBooks.Book).Sum(b => b.ImpairmentDelta) * sign;
+            if (amount == 0m)
+            {
+                continue;
+            }
+
+            components.Add(new AccountingComponent(ValueChangeOperations.ImpairmentComponent, amount, amount)
+            {
+                AssetGroupId = line.AssetGroupId, AssetId = line.AssetId, InventoryNumber = line.InventoryNumber, OperationTypeCode = document.ChangeKind,
+                CostCenterId = line.CostCenterId, SourceLineRef = line.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            });
+        }
+
+        return components.Count == 0
+            ? null
+            : new AccountingPayload(FixedAssetDocumentTypes.AssetValueChange, document.Number, reversal ? date : document.DocumentDate,
+                reversal ? date : document.DocumentDate, "RON", 1m, [], components)
+            {
+                SourceModule = FixedAssetsModule.Code, DocumentId = document.Id, IsReversal = reversal, ReversedDocumentId = reversal ? document.Id : null,
+            };
+    }
+
     /// <summary>Efectele pe fisa si regim pentru eveniment (cu semn opus la stornare).</summary>
     public static List<AssetValueDelta> Deltas(PostedValueChange posted, IReadOnlyDictionary<long, string> numbers, bool reversal)
     {
@@ -307,7 +377,7 @@ internal sealed class AssetValueChangeQueryHandlers(IAssetValueChangeStore store
 
 internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
     OperationPeriodGuard periods, IDocumentLinkService links, IAssetPurchaseLineReader purchases, IConstructionStore constructions,
-    DepreciationPlanService plans, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    DepreciationPlanService plans, IAttachmentStore attachments, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<CreateAssetValueChange, SavedAssetValueChange>, ICommandHandler<SaveAssetValueChange, SavedAssetValueChange>,
     ICommandHandler<ValidateAssetValueChange, SavedAssetValueChange>, ICommandHandler<ReverseAssetValueChange, SavedAssetValueChange>,
     ICommandHandler<CancelAssetValueChange, SavedAssetValueChange>
@@ -326,8 +396,11 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
             throw ValueChangeRules.Invalid($"Tranzacția {tx.Code} nu este încă disponibilă în această versiune.");
         }
 
-        var saved = await WriteAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.ConstructionId, request.Notes,
-            request.Lines, null, cancellationToken).ConfigureAwait(false);
+        var saved = kind is ValueChangeKinds.Impairment or ValueChangeKinds.ImpairmentReversal
+            ? await WriteImpairmentAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.ConstructionId, request.Notes,
+                request.Lines, request.ImpairmentId, null, cancellationToken).ConfigureAwait(false)
+            : await WriteAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.ConstructionId, request.Notes,
+                request.Lines, null, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetValueChange", saved.Id, new { tx.Code, request.DocumentDate, Assets = request.Lines.Count });
         return saved;
     }
@@ -336,8 +409,12 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     {
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
         var tx = await transactions.GetAsync(document.TransactionTypeId, cancellationToken).ConfigureAwait(false);
-        var saved = await WriteAsync(document.Id, tx, document.ChangeKind, request.DocumentDate, request.EffectiveMonth, request.ReasonId,
-            request.ConstructionId, request.Notes, request.Lines, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        var saved = document.ChangeKind is ValueChangeKinds.Impairment or ValueChangeKinds.ImpairmentReversal
+            ? await WriteImpairmentAsync(document.Id, tx, document.ChangeKind, request.DocumentDate, request.EffectiveMonth, request.ReasonId,
+                request.ConstructionId, request.Notes, request.Lines, document.Lines.FirstOrDefault(l => l.SourceDocumentId is not null)?.SourceDocumentId,
+                request.RowVersion, cancellationToken).ConfigureAwait(false)
+            : await WriteAsync(document.Id, tx, document.ChangeKind, request.DocumentDate, request.EffectiveMonth, request.ReasonId,
+                request.ConstructionId, request.Notes, request.Lines, request.RowVersion, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetValueChange", saved.Id, new { request.DocumentDate, Assets = request.Lines.Count });
         return saved;
     }
@@ -422,6 +499,48 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     }
 
     /// <summary>
+    /// Ciorna deprecierii sau a reluarii (M4.3): pe linie valoarea recuperabila sau suma; reluarea se leaga de linia aceleiasi fise din deprecierea
+    /// validata aleasa (fara legaturi in Nucleu: limita e verificata la validare, 65421).
+    /// </summary>
+    private async Task<SavedAssetValueChange> WriteImpairmentAsync(long? id, TransactionTypeDto tx, string kind, DateOnly documentDate, DateOnly? effective,
+        int? reasonId, long? constructionId, string? notes, IReadOnlyList<AssetValueChangeLineInput> inputs, long? impairmentId, byte[]? rowVersion,
+        CancellationToken ct)
+    {
+        if (constructionId is not null || inputs.Any(l => l.InvoiceLineId is not null || l.AsComponent))
+        {
+            throw ValueChangeRules.Invalid("Deprecierea nu are factură, investiție sau componentă.");
+        }
+
+        var sources = new Dictionary<long, long>();
+        if (kind == ValueChangeKinds.ImpairmentReversal)
+        {
+            var source = impairmentId is { } sourceId ? await store.GetAsync(context.CompanyId, sourceId, ct).ConfigureAwait(false) : null;
+            if (source is null || source.ChangeKind != ValueChangeKinds.Impairment || source.Status != 3)
+            {
+                throw ValueChangeRules.Invalid("Reluarea pleacă dintr-o depreciere validată a firmei.");
+            }
+
+            foreach (var line in source.Lines)
+            {
+                sources.TryAdd(line.AssetId, line.Id);
+            }
+
+            if (inputs.FirstOrDefault(l => !sources.ContainsKey(l.AssetId)) is { } missing)
+            {
+                throw ValueChangeRules.Invalid($"Fișa aleasă (Id {missing.AssetId}) nu este în deprecierea din care pleacă reluarea.");
+            }
+        }
+
+        var lines = inputs.Select((l, i) => new ValueChangeLineRecord((short)(i + 1), l.AssetId, null, l.Amount, null, false, null,
+            sources.Count == 0 ? null : FixedAssetDocumentTypes.AssetValueChange, sources.Count == 0 ? null : impairmentId,
+            sources.TryGetValue(l.AssetId, out var sourceLine) ? sourceLine : null, null, null, null, null, ValueChangeRules.Text(l.Notes),
+            l.RecoverableValue)).ToList();
+        return await store.SaveAsync(new AssetValueChangeRecord(id, context.CompanyId, tx.Id, kind, documentDate,
+            ValueChangeRules.EffectiveMonth(documentDate, effective), reasonId, null, ValueChangeRules.Text(notes), lines, rowVersion),
+            context.UserId, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Disponibilul surselor inainte de scriere (ciorna proprie rezerva deja ce a luat): linia facturii intreaga, altfel 65411; ramasul investitiei,
     /// altfel FA_CONSTRUCTION_OVERSETTLED.
     /// </summary>
@@ -455,6 +574,7 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     {
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
         await periods.EnsureOpenAsync(document.DocumentDate, cancellationToken).ConfigureAwait(false);
+        await EnsureJustifiedAsync(document, cancellationToken).ConfigureAwait(false);
         var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetValueChange, document.DocumentDate, cancellationToken)
             .ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, number.Formatted, cancellationToken)
@@ -491,6 +611,23 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
         await links.DeactivateAsync(ValueChangeRules.Ref(request.Id), cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetValueChange", request.Id, new { Cancelled = true });
         return saved;
+    }
+
+    /// <summary>Documentul justificativ cerut de tranzactie (M4 2 regula 6): cel putin un atasament pe document, altfel 65430.</summary>
+    private async Task EnsureJustifiedAsync(AssetValueChangeDto document, CancellationToken ct)
+    {
+        if (!ValueChangeKinds.NeedsJustification(document.ChangeKind))
+        {
+            return;
+        }
+
+        var tx = await transactions.GetAsync(document.TransactionTypeId, ct).ConfigureAwait(false);
+        if (ValueChangeDefaults.RequiresJustification(tx.DefaultsJson)
+            && (await attachments.ListAsync(FixedAssetDocumentTypes.AssetValueChange, document.Id, ct).ConfigureAwait(false)).Count == 0)
+        {
+            throw new ErpException(ErpErrorKind.Validation, ValueChangeErrorCodes.JustificationRequired,
+                $"Tranzacția {tx.Code} cere documentul justificativ (raportul de evaluare); atașați-l înainte de validare.");
+        }
     }
 
     /// <summary>Investitia decontata (MVM-MODM cu investitie): totalurile si starea ei se recalculeaza; grupa si proiectul merg in nota.</summary>

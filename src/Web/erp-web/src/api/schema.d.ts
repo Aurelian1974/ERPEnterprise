@@ -17461,6 +17461,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/value-changes/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetValueChangeAttachments"];
+        put?: never;
+        post: operations["AttachValueChangeDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/value-changes/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownloadValueChangeAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -19133,6 +19165,8 @@ export interface components {
             /** Format: double */
             newUnitsTotal: null | number;
             notes: null | string;
+            /** Format: double */
+            recoverableValue: null | number;
         };
         AssetValueChangeLineInput: {
             /** Format: int64 */
@@ -19149,6 +19183,8 @@ export interface components {
             /** Format: int64 */
             invoiceLineId?: null | number;
             notes?: null | string;
+            /** Format: double */
+            recoverableValue?: null | number;
         };
         AssetValueChangeListItemDto: {
             /** Format: int64 */
@@ -19216,6 +19252,13 @@ export interface components {
             fileName: string;
             contentType: string;
             fileBase64: string;
+        };
+        AttachValueChangeDocument: {
+            /** Format: int64 */
+            id: number;
+            fileName: string;
+            /** Format: byte */
+            content: string;
         };
         AuditEntryDetailDto: {
             /** Format: int64 */
@@ -21972,6 +22015,8 @@ export interface components {
             constructionId: null | number;
             notes: null | string;
             lines: components["schemas"]["AssetValueChangeLineInput"][];
+            /** Format: int64 */
+            impairmentId?: null | number;
         };
         CreateCashAdvance: {
             /** Format: int32 */
@@ -42420,6 +42465,18 @@ export interface components {
             averageCost: null | string;
         };
         ValuationMethod: number;
+        ValueChangeAttachmentDto: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number;
+            sha256: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
+        };
         ValueListDetailDto: {
             list: components["schemas"]["ValueListDto"];
             groups: components["schemas"]["ValueListGroupDto"][];
@@ -109511,6 +109568,129 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetValueChangeAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueChangeAttachmentDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AttachValueChangeDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachValueChangeDocument"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DownloadValueChangeAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

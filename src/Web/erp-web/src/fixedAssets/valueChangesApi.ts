@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { fileToBase64, saveBlob } from '../api/download';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { parseAmount } from './fixedAssetsApi';
@@ -12,6 +13,7 @@ export type ValueChange = S['AssetValueChangeDto'];
 export type ValueChangeLine = S['AssetValueChangeLineDto'];
 export type ValueChangeBook = S['AssetValueChangeBookDto'];
 export type PendingIntake = S['PendingAssetIntakeDto'];
+export type ValueChangeAttachment = S['ValueChangeAttachmentDto'];
 
 export const VALUE_CHANGE_DOCUMENT_TYPE = 'FixedAssets.AssetValueChange';
 export const IMPROVEMENT_FROM_INVOICE = 'ValueChange.ImprovementFromInvoice';
@@ -88,14 +90,16 @@ export const valueChangeKeys = {
   all: ['fixed-assets', 'value-changes'] as const,
   list: (status: number | undefined) => ['fixed-assets', 'value-changes', 'list', status ?? 0] as const,
   detail: (id: number) => ['fixed-assets', 'value-changes', 'detail', id] as const,
+  attachments: (id: number) => ['fixed-assets', 'value-changes', 'attachments', id] as const,
 };
 
-export function useValueChanges(status: number | undefined) {
+/** Lista documentelor unui fel (IMPROVEMENT pe ecranul Modernizari, IMPAIRMENT si IMPAIRMENT_REVERSAL pe Deprecieri). */
+export function useValueChanges(status: number | undefined, changeKind?: string) {
   return useQuery({
-    queryKey: valueChangeKeys.list(status),
+    queryKey: [...valueChangeKeys.list(status), changeKind ?? ''] as const,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes', {
-      params: { query: status === undefined ? {} : { status } }, signal,
+      params: { query: { ...(status === undefined ? {} : { status }), ...(changeKind === undefined ? {} : { changeKind }) } }, signal,
     })),
   });
 }
@@ -141,4 +145,92 @@ export const valueChangeApi = {
   cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/cancel', {
     params: { path: { id } }, body: { id, rowVersion },
   })),
+};
+
+// ---------- Deprecierea si reluarea ei (02.15 M4 3.2, 4.3; macheta m4-03; pasul M4.3) ----------
+
+export const IMPAIRMENT = 'IMPAIRMENT';
+export const IMPAIRMENT_REVERSAL = 'IMPAIRMENT_REVERSAL';
+export const IMPAIRMENT_BEHAVIOR = 'ValueChange.Impairment';
+export const IMPAIRMENT_REVERSAL_BEHAVIOR = 'ValueChange.ImpairmentReversal';
+
+/** O linie a deprecierii: valoarea recuperabila din raport sau suma introdusa direct (una dintre ele); suma finala o calculeaza serverul la validare. */
+export interface ImpairmentLineDraft {
+  readonly assetId: number;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly recoverable: string;
+  readonly amount: string;
+}
+
+export type ImpairmentErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.dep.valueRequired';
+
+export function impairmentErrors(date: string, lines: readonly ImpairmentLineDraft[]): ImpairmentErrorKey[] {
+  const errors: ImpairmentErrorKey[] = [];
+  if (date === '') {
+    errors.push('fa.mvm.dateRequired');
+  }
+  if (lines.length === 0) {
+    errors.push('fa.mvm.linesRequired');
+  }
+  const valid = (l: ImpairmentLineDraft) => {
+    const recoverable = parseAmount(l.recoverable);
+    const amount = parseAmount(l.amount);
+    return (l.recoverable.trim() === '') !== (l.amount.trim() === '')
+      && (l.recoverable.trim() === '' || (recoverable !== undefined && recoverable >= 0))
+      && (l.amount.trim() === '' || (amount !== undefined && amount > 0));
+  };
+  if (lines.some((l) => !valid(l))) {
+    errors.push('fa.dep.valueRequired');
+  }
+  return errors;
+}
+
+export const impairmentLineBody = (l: ImpairmentLineDraft) => ({
+  assetId: l.assetId,
+  amount: l.amount.trim() === '' ? null : (parseAmount(l.amount) ?? null),
+  recoverableValue: l.recoverable.trim() === '' ? null : (parseAmount(l.recoverable) ?? null),
+  asComponent: false,
+});
+
+export interface ImpairmentHeader {
+  readonly transactionTypeId: number;
+  readonly date: string;
+  readonly effectiveMonth: string;
+  readonly reasonId: number | null;
+  readonly notes: string;
+}
+
+const impairmentHeader = (h: ImpairmentHeader) => ({
+  documentDate: h.date, effectiveMonth: h.effectiveMonth === '' ? null : h.effectiveMonth, reasonId: h.reasonId, constructionId: null, notes: text(h.notes),
+});
+
+export const impairmentApi = {
+  create: async (h: ImpairmentHeader, lines: readonly ImpairmentLineDraft[], impairmentId: number | null) =>
+    unwrap(await api.POST('/api/fixed-assets/value-changes', {
+      body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map(impairmentLineBody), impairmentId },
+    })),
+  save: async (id: number, h: ImpairmentHeader, lines: readonly ImpairmentLineDraft[], rowVersion: string) =>
+    unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
+      params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map(impairmentLineBody), rowVersion },
+    })),
+};
+
+export function useValueChangeAttachments(id: number) {
+  return useQuery({
+    queryKey: valueChangeKeys.attachments(id),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes/{id}/attachments', { params: { path: { id } }, signal })),
+  });
+}
+
+export const attachmentApi = {
+  attach: async (id: number, file: File) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/attachments', {
+    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file) },
+  })),
+  download: async (id: number, attachment: ValueChangeAttachment) => {
+    const blob = unwrap(await api.GET('/api/fixed-assets/value-changes/{id}/attachments/{attachmentId}', {
+      params: { path: { id, attachmentId: attachment.id } }, parseAs: 'blob',
+    }));
+    saveBlob(blob, attachment.fileName);
+  },
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { improvementSources, nextMonth, valueChangeErrors, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
+import { impairmentErrors, impairmentLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
 
 const line = (assetId: number, locationId: number | null, costCenterId: number | null): TransferLineDraft => ({
@@ -76,5 +76,24 @@ describe('Mijloace fixe › modernizarea (M4.2)', () => {
   it('propune numai liniile de factură cu mijloace fixe', () => {
     const pending = [{ lineId: 1, kind: 1 }, { lineId: 2, kind: 2 }] as PendingIntake[];
     expect(improvementSources(pending).map((p) => p.lineId)).toEqual([1]);
+  });
+});
+
+describe('Mijloace fixe › deprecierea (M4.3)', () => {
+  const dep = (recoverable: string, amount: string): ImpairmentLineDraft => ({ assetId: 391, inventoryNumber: 'MF 000391', name: 'Iveco', recoverable, amount });
+
+  it('cere pe fiecare bun fie valoarea recuperabilă, fie suma pozitivă', () => {
+    expect(impairmentErrors('2026-11-30', [dep('48.000,00', '')])).toEqual([]);
+    expect(impairmentErrors('2026-11-30', [dep('', '14.400,00')])).toEqual([]);
+    expect(impairmentErrors('2026-11-30', [dep('0', '')])).toEqual([]);
+    expect(impairmentErrors('2026-11-30', [dep('', '')])).toEqual(['fa.dep.valueRequired']);
+    expect(impairmentErrors('2026-11-30', [dep('48.000', '100')])).toEqual(['fa.dep.valueRequired']);
+    expect(impairmentErrors('2026-11-30', [dep('', '0')])).toEqual(['fa.dep.valueRequired']);
+    expect(impairmentErrors('', [])).toEqual(['fa.mvm.dateRequired', 'fa.mvm.linesRequired']);
+  });
+
+  it('trimite valoarea recuperabilă sau suma, nu amândouă', () => {
+    expect(impairmentLineBody(dep('48.000,00', ''))).toEqual({ assetId: 391, amount: null, recoverableValue: 48000, asComponent: false });
+    expect(impairmentLineBody(dep('', '14.400,00'))).toEqual({ assetId: 391, amount: 14400, recoverableValue: null, asComponent: false });
   });
 });

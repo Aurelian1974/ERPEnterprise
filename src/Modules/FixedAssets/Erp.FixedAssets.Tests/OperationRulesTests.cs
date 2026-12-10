@@ -65,4 +65,40 @@ public sealed class OperationRulesTests
         Assert.StartsWith("Linia 1:", Application.Intakes.IntakeAnalyticPlace.Missing(Settings(2, false), [(1, null, 7)]));
         Assert.Null(Application.Intakes.IntakeAnalyticPlace.Missing(null, lines));
     }
+
+    private static AssetValueChangeDto Document(string kind) => new(22, 1, "MVM-DEP", "ValueChange.Impairment", kind, "MVM 000022", new DateOnly(2026, 11, 30),
+        new DateOnly(2026, 12, 1), null, null, null, null, 3, null, null, null, null, DateTime.UtcNow, 1, [], [], [1]);
+
+    private static PostedValueChange Posted(string movement, decimal impairment) => new(
+        [new ValueChangeEffectLine(5, 1, 391, null, "MF 000391", 4, 12, null, null, null, Math.Abs(impairment))],
+        [new ValueChangeEffectBook(5, 391, "BOOK", movement, 0m, 0m, impairment, 0m), new ValueChangeEffectBook(5, 391, "IFRS", movement, 0m, 0m, impairment, 0m)],
+        [1]);
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A3")]
+    public void The_impairment_note_takes_the_book_amount_and_the_reversal_note_is_positive_with_its_own_operation()
+    {
+        var impairment = ValueChangeAccounting.Build(Document(ValueChangeKinds.Impairment), Posted("IMPAIRMENT", 14_400m), "ValueChange.Impairment", null,
+            new DateOnly(2026, 11, 30), reversal: false)!;
+        var component = Assert.Single(impairment.Components);
+        Assert.Equal((ValueChangeOperations.ImpairmentComponent, "IMPAIRMENT", 14_400m, 12), (component.Component, component.OperationTypeCode,
+            component.AmountRon, component.CostCenterId));
+
+        var reversal = ValueChangeAccounting.Build(Document(ValueChangeKinds.ImpairmentReversal), Posted("IMPAIRMENT_REVERSAL", -6_000m),
+            "ValueChange.ImpairmentReversal", null, new DateOnly(2027, 3, 31), reversal: false)!;
+        Assert.Equal(("IMPAIRMENT_REVERSAL", 6_000m), (reversal.Components.Single().OperationTypeCode, reversal.Components.Single().AmountRon));
+
+        var storno = ValueChangeAccounting.Build(Document(ValueChangeKinds.Impairment), Posted("IMPAIRMENT", 14_400m), "ValueChange.Impairment", null,
+            new DateOnly(2026, 12, 15), reversal: true)!;
+        Assert.Equal(-14_400m, storno.Components.Single().AmountRon);
+        Assert.True(storno.IsReversal);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("{}", true)]
+    [InlineData("{\"requireJustification\":true}", true)]
+    [InlineData("{\"requireJustification\":false}", false)]
+    public void The_justification_is_required_unless_the_transaction_turns_it_off(string? defaults, bool required) =>
+        Assert.Equal(required, ValueChangeDefaults.RequiresJustification(defaults));
 }

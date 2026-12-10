@@ -171,6 +171,18 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetValueChange").Saves<SavedAssetValueChange>();
         fa.MapPost("/value-changes/{id:long}/cancel", (long id, CancelAssetValueChange body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetValueChange").Saves<SavedAssetValueChange>();
+        // Documentele justificative (M4 2 regula 6, pasul M4.3).
+        fa.MapGet("/value-changes/{id:long}/attachments", (long id, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetValueChangeAttachments(id), ct)).WithName("GetValueChangeAttachments")
+            .Produces<IReadOnlyList<ValueChangeAttachmentDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/value-changes/{id:long}/attachments", (long id, AttachValueChangeDocument body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("AttachValueChangeDocument").Saves<int>();
+        fa.MapGet("/value-changes/{id:long}/attachments/{attachmentId:int}", async (long id, int attachmentId, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new DownloadValueChangeAttachment(id, attachmentId), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("DownloadValueChangeAttachment").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static void MapCommissionings(RouteGroupBuilder fa)

@@ -29,7 +29,7 @@ export function ValueChangesPage() {
   const selected = Number(params.get('id')) || undefined;
   const creating = params.get('nou') === '1';
   const [status, setStatus] = useState<number | undefined>(undefined);
-  const list = useValueChanges(status);
+  const list = useValueChanges(status, 'IMPROVEMENT');
   const options = useDocumentOptions();
   const user = useCurrentUser();
   const permissions = user.data?.permissions ?? [];

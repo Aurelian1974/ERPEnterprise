@@ -7,7 +7,8 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetValueChange_Validate
 AS
 BEGIN
     -- Validarea documentului de modificare a valorii (02.15 M4 3.2), in tranzactia aplicatiei (SP-03); planul nou il scrie aplicatia dupa (decizia 3 a
-    -- detalierii M4), iar nota pleaca prin MijlocFixModificat. Pasul M4.2 valideaza modernizarea (IMPROVEMENT); celelalte feluri vin cu pasii lor.
+    -- detalierii M4), iar nota pleaca prin MijlocFixModificat. Pasul M4.2 valideaza modernizarea (IMPROVEMENT), M4.3 deprecierea si reluarea ei
+    -- (blocul de mai jos); celelalte feluri vin cu pasii lor.
     -- Modernizarea:
     --   * regulile comune (fa.usp_AssetOperation_Check, 65402) si starea fiselor (65401);
     --   * fisa amortizata complet (starea 4 sau un regim fara valoare de amortizat) cere durata ramasa noua (65412) si revine in functiune (starea 2);
@@ -34,15 +35,110 @@ BEGIN
         THROW 65016, N'Documentul a fost modificat între timp de alt utilizator; reîncărcați documentul.', 1;
     IF NOT EXISTS (SELECT 1 FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id)
         THROW 65406, N'Documentul are cel puțin o fișă.', 1;
-    IF @Kind <> 'IMPROVEMENT'
+    IF @Kind NOT IN ('IMPROVEMENT', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL')
         THROW 65406, N'Acest fel de document nu se poate valida încă.', 1;
 
     DECLARE @Assets fa.AssetIdList;
     INSERT INTO @Assets (Id) SELECT DISTINCT AssetId FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id;
-    IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.Id = a.Id WHERE a.Status NOT IN (2, 3, 4))
-        THROW 65401, N'Se modernizează numai fișele în funcțiune, în conservare sau amortizate complet.', 1;
+    IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.Id = a.Id
+               WHERE a.Status NOT IN (2, 3, 4) OR (@Kind = 'IMPAIRMENT' AND a.Status = 4))
+        THROW 65401, N'Fișa nu mai este în starea cerută de operație (în funcțiune, în conservare sau, la modernizare, amortizată complet).', 1;
 
     EXEC fa.usp_AssetOperation_Check @Assets = @Assets, @EffectiveDate = @Month;
+
+    -- Deprecierea si reluarea (M4.3, 02.15 M4 3.2). Pe BOOK: suma din valoarea recuperabila (deprecierea = valoarea neta - valoarea recuperabila;
+    -- reluarea = valoarea recuperabila - valoarea neta) sau introdusa direct; deprecierea cel mult valoarea neta (65420), reluarea cel mult ce a ramas
+    -- din deprecierea sursa si cel mult deprecierea fisei (65421). Pe IFRS: deprecierea numai cu valoarea recuperabila (valoarea neta IFRS - valoarea
+    -- recuperabila, daca e pozitiva), reluarea in limita deprecierii IFRS. TAX nu se modifica (deprecierea nu e deductibila). Jurnalul in luna efectului;
+    -- planul nou il face aplicatia pe valoarea neta noua; suma finala ramane pe linie (Amount).
+    IF @Kind IN ('IMPAIRMENT', 'IMPAIRMENT_REVERSAL')
+    BEGIN
+        DECLARE @Values TABLE (LineId bigint NOT NULL PRIMARY KEY, AssetId bigint NOT NULL, InventoryNumber nvarchar(30) NOT NULL, Net decimal(19,4) NOT NULL,
+            Impairment decimal(19,4) NOT NULL, Amount decimal(19,4) NULL, Available decimal(19,4) NULL, RecoverableValue decimal(19,4) NULL);
+        INSERT INTO @Values (LineId, AssetId, InventoryNumber, Net, Impairment, Amount, Available, RecoverableValue)
+        SELECT l.Id, l.AssetId, a.InventoryNumber, n.Net, n.Impairment,
+               CASE WHEN l.RecoverableValue IS NULL THEN l.Amount
+                    WHEN @Kind = 'IMPAIRMENT' THEN n.Net - l.RecoverableValue
+                    ELSE l.RecoverableValue - n.Net END,
+               CASE WHEN @Kind = 'IMPAIRMENT_REVERSAL' THEN (
+                   SELECT ISNULL(SUM(g.ImpairmentDelta), 0)
+                   FROM fa.AssetLedger AS g
+                   WHERE g.DocumentType = 'FixedAssets.AssetValueChange' AND g.AssetId = l.AssetId AND g.BookCode = 'BOOK'
+                     AND (g.DocumentLineId = l.SourceLineId
+                          OR g.DocumentLineId IN (SELECT x.Id FROM fa.AssetValueChangeLine AS x
+                                                  WHERE x.SourceDocumentType = 'FixedAssets.AssetValueChange' AND x.SourceLineId = l.SourceLineId
+                                                    AND x.Id <> l.Id))) END,
+               l.RecoverableValue
+        FROM fa.AssetValueChangeLine AS l
+        JOIN fa.Asset AS a ON a.Id = l.AssetId
+        LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = 'BOOK'
+        CROSS APPLY (SELECT ISNULL(v.GrossValue, 0) - ISNULL(v.AccumulatedDepreciation, 0) - ISNULL(v.Impairment, 0) AS Net,
+                            ISNULL(v.Impairment, 0) AS Impairment) AS n
+        WHERE l.AssetValueChangeId = @Id;
+
+        IF @Kind = 'IMPAIRMENT_REVERSAL' AND EXISTS (
+            SELECT 1 FROM fa.AssetValueChangeLine AS l JOIN fa.AssetValueChange AS s ON s.Id = l.SourceDocumentId
+            WHERE l.AssetValueChangeId = @Id AND (s.Status <> 3 OR s.ChangeKind <> 'IMPAIRMENT'))
+            THROW 65406, N'Deprecierea din care pleacă reluarea nu mai este validată.', 1;
+
+        DECLARE @NoEffect nvarchar(30) = (SELECT TOP (1) InventoryNumber FROM @Values WHERE Amount IS NULL OR Amount <= 0 ORDER BY InventoryNumber);
+        IF @NoEffect IS NOT NULL
+        BEGIN
+            DECLARE @NoEffectMessage nvarchar(400) = CASE WHEN @Kind = 'IMPAIRMENT'
+                THEN CONCAT(N'Valoarea recuperabilă a fișei ', @NoEffect, N' nu este sub valoarea netă; nu există depreciere.')
+                ELSE CONCAT(N'Valoarea recuperabilă a fișei ', @NoEffect, N' nu depășește valoarea netă; nu există reluare.') END;
+            THROW 65410, @NoEffectMessage, 1;
+        END;
+
+        DECLARE @OverNet nvarchar(30) = (SELECT TOP (1) InventoryNumber FROM @Values WHERE @Kind = 'IMPAIRMENT' AND Amount > Net ORDER BY InventoryNumber);
+        IF @OverNet IS NOT NULL
+        BEGIN
+            DECLARE @OverNetMessage nvarchar(400) = CONCAT(N'Deprecierea fișei ', @OverNet, N' depășește valoarea netă contabilă.');
+            THROW 65420, @OverNetMessage, 1;
+        END;
+
+        DECLARE @OverImpairment nvarchar(30) = (
+            SELECT TOP (1) InventoryNumber FROM @Values
+            WHERE @Kind = 'IMPAIRMENT_REVERSAL' AND (Amount > Available OR Amount > Impairment) ORDER BY InventoryNumber);
+        IF @OverImpairment IS NOT NULL
+        BEGIN
+            DECLARE @OverImpairmentMessage nvarchar(400) = CONCAT(N'Reluarea fișei ', @OverImpairment,
+                N' depășește deprecierea rămasă din documentul sursă.');
+            THROW 65421, @OverImpairmentMessage, 1;
+        END;
+
+        UPDATE fa.AssetValueChange
+        SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+
+        UPDATE l
+        SET Amount = v.Amount, PriorAssetStatus = a.Status
+        FROM fa.AssetValueChangeLine AS l
+        JOIN @Values AS v ON v.LineId = l.Id
+        JOIN fa.Asset AS a ON a.Id = l.AssetId;
+
+        DECLARE @Sign int = CASE WHEN @Kind = 'IMPAIRMENT' THEN 1 ELSE -1 END;
+        INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, ImpairmentDelta, DocumentType, DocumentId, DocumentLineId, CreatedBy)
+        SELECT v.AssetId, 'BOOK', @Month, @Kind, @Sign * v.Amount, 'FixedAssets.AssetValueChange', @Id, v.LineId, @UserId
+        FROM @Values AS v
+        UNION ALL
+        SELECT v.AssetId, 'IFRS', @Month, @Kind, @Sign * i.Amount, 'FixedAssets.AssetValueChange', @Id, v.LineId, @UserId
+        FROM @Values AS v
+        JOIN fa.AssetBook AS b ON b.AssetId = v.AssetId AND b.BookCode = 'IFRS'
+        LEFT JOIN fa.vw_AssetBookBalance AS x WITH (NOEXPAND) ON x.AssetId = v.AssetId AND x.BookCode = 'IFRS'
+        CROSS APPLY (SELECT CASE
+            WHEN @Kind = 'IMPAIRMENT' AND v.RecoverableValue IS NOT NULL
+                THEN ISNULL(x.GrossValue, 0) - ISNULL(x.AccumulatedDepreciation, 0) - ISNULL(x.Impairment, 0) - v.RecoverableValue
+            WHEN @Kind = 'IMPAIRMENT_REVERSAL'
+                THEN CASE WHEN v.Amount < ISNULL(x.Impairment, 0) THEN v.Amount ELSE ISNULL(x.Impairment, 0) END
+            ELSE 0 END AS Amount) AS i
+        WHERE i.Amount > 0;
+
+        EXEC fa.usp_AssetValueChange_Effects @CompanyId = @CompanyId, @Id = @Id;
+
+        SELECT RowVersion FROM fa.AssetValueChange WHERE Id = @Id;
+        RETURN;
+    END;
 
     -- Regimurile fiselor, cu valorile curente si luna de la care continua planul (dupa ultima luna amortizata neta).
     DECLARE @Books TABLE (
