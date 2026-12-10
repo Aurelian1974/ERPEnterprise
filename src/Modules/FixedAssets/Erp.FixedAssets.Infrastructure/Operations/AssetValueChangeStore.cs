@@ -79,8 +79,36 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
         return new SavedAssetValueChange(row.Id, row.RowVersion);
     }
 
-    public Task<PostedValueChange> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct) =>
-        PostedAsync("fa.usp_AssetValueChange_Validate", new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number }, ct);
+    public Task<PostedValueChange> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct,
+        IReadOnlyList<RevaluationBookDelta>? deltas = null)
+    {
+        var table = new DataTable();
+        table.Columns.Add("LineId", typeof(long));
+        table.Columns.Add("BookCode", typeof(string));
+        table.Columns.Add("GrossDelta", typeof(decimal));
+        table.Columns.Add("DepreciationDelta", typeof(decimal));
+        table.Columns.Add("ImpairmentDelta", typeof(decimal));
+        table.Columns.Add("ReserveDelta", typeof(decimal));
+        foreach (var d in deltas ?? [])
+        {
+            table.Rows.Add(d.LineId, d.BookCode, d.GrossDelta, d.DepreciationDelta, d.ImpairmentDelta, d.ReserveDelta);
+        }
+
+        return PostedAsync("fa.usp_AssetValueChange_Validate", new
+        {
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
+            Deltas = table.AsTableValuedParameter("fa.AssetValueChangeBookDeltaList"),
+        }, ct);
+    }
+
+    public async Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetValueChange_RevaluationInputs",
+            new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        var method = await grid.ReadSingleAsync<byte>().ConfigureAwait(false);
+        var rows = (await grid.ReadAsync<RevaluationInputRow>().ConfigureAwait(false)).ToList();
+        return (method, rows);
+    }
 
     public Task<PostedValueChange> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason,
         CancellationToken ct) =>

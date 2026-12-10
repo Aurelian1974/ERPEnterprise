@@ -15,6 +15,9 @@ public sealed record TaxDepreciationRow(long AssetId, string InventoryNumber, st
 public interface ITaxDepreciationStore
 {
     Task<IReadOnlyList<TaxDepreciationRow>> YearAsync(int companyId, int year, int throughMonth, CancellationToken ct);
+
+    /// <summary>Rezerva din reevaluare devenita impozabila (transferul de pe TAX, M4.4), cumulat pe an pana la luna data.</summary>
+    Task<decimal> TaxableReserveAsync(int companyId, int year, int throughMonth, CancellationToken ct);
 }
 
 /// <summary>O luna cu partea deductibila calculata.</summary>
@@ -47,9 +50,11 @@ public sealed class TaxDepreciationService(ITaxDepreciationStore store, IPrecisi
             return null;
         }
 
-        var lines = await LinesAsync(companyId, year, Math.Clamp(throughMonth, 1, 12), ct).ConfigureAwait(false);
+        var month = Math.Clamp(throughMonth, 1, 12);
+        var lines = await LinesAsync(companyId, year, month, ct).ConfigureAwait(false);
+        var taxableReserve = await store.TaxableReserveAsync(companyId, year, month, ct).ConfigureAwait(false);
         return new FiscalDepreciationSummaryDto(year, throughMonth, lines.Sum(l => l.Row.BookAmount), lines.Sum(l => l.Row.TaxAmount),
-            lines.Sum(l => l.NonDeductible), lines.Sum(l => l.Deductible), 0m);
+            lines.Sum(l => l.NonDeductible), lines.Sum(l => l.Deductible), taxableReserve);
     }
 }
 

@@ -58,6 +58,6 @@ public interface IFiscalDepreciationQuery
     Task<FiscalDepreciationSummaryDto?> GetSummaryAsync(int companyId, int year, int throughMonth, CancellationToken ct);
 }
 
-/// <summary>RevaluationReserveTaxable ramane 0 pana la transferul surplusului din reevaluare (M4).</summary>
+/// <summary>RevaluationReserveTaxable: rezerva din reevaluare devenita impozabila in an, din transferul lunar de pe TAX (M4.4).</summary>
 public sealed record FiscalDepreciationSummaryDto(int Year, int ThroughMonth, decimal BookDepreciation, decimal TaxDepreciation, decimal TaxNonDeductible,
     decimal TaxDeductible, decimal RevaluationReserveTaxable);

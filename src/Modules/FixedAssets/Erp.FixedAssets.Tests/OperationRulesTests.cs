@@ -101,4 +101,61 @@ public sealed class OperationRulesTests
     [InlineData("{\"requireJustification\":false}", false)]
     public void The_justification_is_required_unless_the_transaction_turns_it_off(string? defaults, bool required) =>
         Assert.Equal(required, ValueChangeDefaults.RequiresJustification(defaults));
+
+    private static RevaluationInputRow Revalued(decimal fair, decimal gross, decimal depreciation, decimal impairment = 0m, decimal reserve = 0m,
+        decimal prior = 0m) => new(7, 412, "MF 000412", "BOOK", fair, gross, depreciation, impairment, reserve, prior);
+
+    private static decimal Cents(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public void The_net_method_eliminates_the_depreciation_and_puts_the_increase_in_the_reserve()
+    {
+        var delta = RevaluationCalculator.Compute(Revalued(1_080_000m, 1_250_000m, 314_583.33m), RevaluationMethods.Net, Cents);
+
+        Assert.Equal((-170_000m, -314_583.33m, 0m, 144_583.33m, 0m), (delta.GrossDelta, delta.DepreciationDelta, delta.ImpairmentDelta, delta.ReserveDelta,
+            delta.Result));
+        var parts = RevaluationCalculator.Components(delta, 6, 412, "MF 000412", null, reversal: false).ToList();
+        Assert.Equal(["REV_DEP_OFF", "REV_RESERVE_UP"], parts.Select(p => p.OperationTypeCode));
+        Assert.Equal([314_583.33m, 144_583.33m], parts.Select(p => p.AmountRon));
+        Assert.Equal([-314_583.33m, -144_583.33m], RevaluationCalculator.Components(delta, 6, 412, "MF 000412", null, reversal: true).Select(p => p.AmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public void The_gross_method_restates_gross_and_depreciation_so_that_the_net_value_is_the_fair_value()
+    {
+        var delta = RevaluationCalculator.Compute(Revalued(1_080_000m, 1_250_000m, 314_583.33m), RevaluationMethods.Gross, Cents);
+
+        var gross = 1_250_000m + delta.GrossDelta;
+        var depreciation = 314_583.33m + delta.DepreciationDelta;
+        Assert.Equal(Cents(1_250_000m * 1_080_000m / 935_416.67m), gross);
+        Assert.Equal(1_080_000m, gross - depreciation);
+        Assert.Equal((144_583.33m, 0m), (delta.ReserveDelta, delta.Result));
+        Assert.Equal(["REV_DEP_ON", "REV_RESERVE_UP"], RevaluationCalculator.Components(delta, 6, 412, "MF 000412", null, false).Select(p => p.OperationTypeCode));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public void A_decrease_consumes_the_reserve_first_and_the_rest_is_an_expense()
+    {
+        var delta = RevaluationCalculator.Compute(Revalued(50_000m, 100_000m, 40_000m, reserve: 5_000m), RevaluationMethods.Net, Cents);
+
+        Assert.Equal((-50_000m, -5_000m, -5_000m), (delta.GrossDelta, delta.ReserveDelta, delta.Result));
+        var parts = RevaluationCalculator.Components(delta, 6, 412, "MF 000412", 3, false).ToList();
+        Assert.Equal(["REV_DEP_OFF", "REV_RESERVE_DOWN", "REV_LOSS"], parts.Select(p => p.OperationTypeCode));
+        Assert.Equal(-delta.GrossDelta, parts.Sum(p => p.AmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public void An_increase_recovers_the_earlier_expense_before_the_reserve_and_closes_the_impairment()
+    {
+        var delta = RevaluationCalculator.Compute(Revalued(68_000m, 100_000m, 30_000m, impairment: 10_000m, prior: -5_000m), RevaluationMethods.Net, Cents);
+
+        Assert.Equal((-32_000m, -30_000m, -10_000m, 3_000m, 5_000m), (delta.GrossDelta, delta.DepreciationDelta, delta.ImpairmentDelta, delta.ReserveDelta,
+            delta.Result));
+        Assert.Equal(["REV_DEP_OFF", "REV_IMP_OFF", "REV_RESERVE_UP", "REV_GAIN"],
+            RevaluationCalculator.Components(delta, 6, 412, "MF 000412", 3, false).Select(p => p.OperationTypeCode));
+    }
 }

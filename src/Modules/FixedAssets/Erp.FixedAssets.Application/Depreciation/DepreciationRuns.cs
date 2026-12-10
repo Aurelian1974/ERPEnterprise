@@ -129,8 +129,8 @@ public sealed record ValidatedDepreciationRun(byte[] RowVersion, IReadOnlyList<C
 
 public sealed record CompletedAsset(long AssetId, string InventoryNumber);
 
-/// <summary>O componenta Depreciation a notei (regimul BOOK).</summary>
-public sealed record DepreciationAccountingLine(int AssetGroupId, int? CostCenterId, long? AssetId, string? InventoryNumber, decimal Amount,
+/// <summary>O componenta a notei (regimul BOOK): Depreciation (6811 = 28xx) sau SurplusTransfer (105 = 1175, M4.4).</summary>
+public sealed record DepreciationAccountingLine(string Component, int AssetGroupId, int? CostCenterId, long? AssetId, string? InventoryNumber, decimal Amount,
     string? AccountAnalytic);
 
 /// <summary>Stornarea: RowVersion-ul documentului stornat si Id-ul ciornei noi a lunii.</summary>
@@ -398,12 +398,12 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
         return (id, completed);
     }
 
-    /// <summary>Blocul de contare (numai BOOK): componenta Depreciation pe grupa si centru de cost sau pe fisa; la stornare cu semn opus.</summary>
+    /// <summary>Blocul de contare (numai BOOK): componentele Depreciation si SurplusTransfer pe grupa si centru de cost sau pe fisa; la stornare cu semn opus.</summary>
     private async Task<AccountingPayload> AccountingAsync(long id, string number, DateOnly date, bool reversal, CancellationToken ct)
     {
         var lines = await store.AccountingAsync(context.CompanyId, id, ct).ConfigureAwait(false);
         var sign = reversal ? -1m : 1m;
-        var components = lines.Select((l, i) => new AccountingComponent("Depreciation", sign * l.Amount, sign * l.Amount)
+        var components = lines.Select((l, i) => new AccountingComponent(l.Component, sign * l.Amount, sign * l.Amount)
         {
             AssetGroupId = l.AssetGroupId, CostCenterId = l.CostCenterId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber,
             SourceLineRef = (i + 1).ToString(CultureInfo.InvariantCulture), AccountAnalytic = l.AccountAnalytic ?? string.Empty,

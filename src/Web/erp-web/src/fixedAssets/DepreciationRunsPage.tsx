@@ -116,6 +116,10 @@ export function DepreciationRunsPage() {
               <div className="muted small">{t('fa.run.bookHint')}</div></div>
             <div className="kpi"><div className="kpi-label">{t('fa.run.tax')}</div><div className="kpi-value">{formatAmount(doc.taxAmount)}</div>
               <div className="muted small">{t('fa.run.taxHint')}</div></div>
+            {Number(doc.surplusAmount) !== 0 && (
+              <div className="kpi"><div className="kpi-label">{t('fa.run.surplus')}</div><div className="kpi-value">{formatAmount(doc.surplusAmount)}</div>
+                <div className="muted small">{t('fa.run.surplusHint')}</div></div>
+            )}
             <div className={blocking > 0 ? 'kpi bad' : 'kpi'}><div className="kpi-label">{t('fa.run.exceptions')}</div><div className="kpi-value">{doc.exceptions.length}</div>
               <div className="muted small">{t('fa.run.blocking', { count: blocking })}</div></div>
           </div>

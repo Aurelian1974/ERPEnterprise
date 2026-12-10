@@ -3,12 +3,13 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetValueChange_Validate
     @UserId      int,
     @Id          bigint,
     @RowVersion  binary(8),
-    @Number      nvarchar(30)
+    @Number      nvarchar(30),
+    @Deltas      fa.AssetValueChangeBookDeltaList READONLY
 AS
 BEGIN
     -- Validarea documentului de modificare a valorii (02.15 M4 3.2), in tranzactia aplicatiei (SP-03); planul nou il scrie aplicatia dupa (decizia 3 a
     -- detalierii M4), iar nota pleaca prin MijlocFixModificat. Pasul M4.2 valideaza modernizarea (IMPROVEMENT), M4.3 deprecierea si reluarea ei
-    -- (blocul de mai jos); celelalte feluri vin cu pasii lor.
+    -- (blocul de mai jos), M4.4 reevaluarea (@Deltas, calculate in aplicatie); celelalte feluri vin cu pasii lor.
     -- Modernizarea:
     --   * regulile comune (fa.usp_AssetOperation_Check, 65402) si starea fiselor (65401);
     --   * fisa amortizata complet (starea 4 sau un regim fara valoare de amortizat) cere durata ramasa noua (65412) si revine in functiune (starea 2);
@@ -35,7 +36,7 @@ BEGIN
         THROW 65016, N'Documentul a fost modificat între timp de alt utilizator; reîncărcați documentul.', 1;
     IF NOT EXISTS (SELECT 1 FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id)
         THROW 65406, N'Documentul are cel puțin o fișă.', 1;
-    IF @Kind NOT IN ('IMPROVEMENT', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL')
+    IF @Kind NOT IN ('IMPROVEMENT', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL', 'REVALUATION')
         THROW 65406, N'Acest fel de document nu se poate valida încă.', 1;
 
     DECLARE @Assets fa.AssetIdList;
@@ -45,6 +46,110 @@ BEGIN
         THROW 65401, N'Fișa nu mai este în starea cerută de operație (în funcțiune, în conservare sau, la modernizare, amortizată complet).', 1;
 
     EXEC fa.usp_AssetOperation_Check @Assets = @Assets, @EffectiveDate = @Month;
+
+    -- Reevaluarea (M4.4, 02.15 M4 3.2). Efectul pe regim il calculeaza aplicatia (fa.usp_AssetValueChange_RevaluationInputs, apoi calculatorul C#
+    -- cu rotunjirea firmei): metoda neta (amortizarea eliminata) sau bruta (proportional), deprecierea inchisa, diferenta pe rezerva (105), pe venit
+    -- (7813, pana la cheltuiala anterioara) sau pe cheltuiala (6813, dupa rezerva). Aici: fiecare linie are efectul BOOK, iar valoarea neta dupa efect e
+    -- valoarea justa (altfel soldurile s-au schimbat intre timp, 65403); fisa amortizata complet cere durata ramasa noua (65412) si revine in functiune.
+    -- Cota lunara a planului dinaintea primei reevaluari a regimului (HistoricalDepreciation) ramane pentru transferul surplusului din AML.
+    IF @Kind = 'REVALUATION'
+    BEGIN
+        IF EXISTS (SELECT 1 FROM fa.AssetValueChangeLine AS l
+                   WHERE l.AssetValueChangeId = @Id AND NOT EXISTS (SELECT 1 FROM @Deltas AS x WHERE x.LineId = l.Id AND x.BookCode = 'BOOK'))
+           OR EXISTS (SELECT 1 FROM @Deltas AS x WHERE NOT EXISTS (SELECT 1 FROM fa.AssetValueChangeLine AS l WHERE l.Id = x.LineId AND l.AssetValueChangeId = @Id))
+            THROW 65406, N'Efectul reevaluării lipsește pentru o fișă a documentului.', 1;
+
+        DECLARE @Stale nvarchar(30) = (
+            SELECT TOP (1) a.InventoryNumber
+            FROM @Deltas AS x
+            JOIN fa.AssetValueChangeLine AS l ON l.Id = x.LineId
+            JOIN fa.Asset AS a ON a.Id = l.AssetId
+            LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = x.BookCode
+            WHERE ISNULL(v.GrossValue, 0) - ISNULL(v.AccumulatedDepreciation, 0) - ISNULL(v.Impairment, 0)
+                  + x.GrossDelta - x.DepreciationDelta - x.ImpairmentDelta <> l.RecoverableValue
+            ORDER BY a.InventoryNumber);
+        IF @Stale IS NOT NULL
+        BEGIN
+            DECLARE @StaleMessage nvarchar(400) = CONCAT(N'Valorile fișei ', @Stale, N' s-au schimbat între timp; reîncercați validarea.');
+            THROW 65403, @StaleMessage, 1;
+        END;
+
+        DECLARE @NoLife nvarchar(30) = (
+            SELECT TOP (1) a.InventoryNumber
+            FROM fa.AssetValueChangeLine AS l JOIN fa.Asset AS a ON a.Id = l.AssetId
+            WHERE l.AssetValueChangeId = @Id AND a.Status = 4 AND l.RemainingLifeMonths IS NULL AND l.RecoverableValue > 0
+            ORDER BY a.InventoryNumber);
+        IF @NoLife IS NOT NULL
+        BEGIN
+            DECLARE @NoLifeMessage nvarchar(400) = CONCAT(N'Fișa ', @NoLife, N' este amortizată complet; reevaluarea cere durata rămasă nouă.');
+            THROW 65412, @NoLifeMessage, 1;
+        END;
+
+        UPDATE fa.AssetValueChange
+        SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+
+        UPDATE l
+        SET Amount = x.GrossDelta - x.DepreciationDelta - x.ImpairmentDelta, PriorAssetStatus = a.Status
+        FROM fa.AssetValueChangeLine AS l
+        JOIN @Deltas AS x ON x.LineId = l.Id AND x.BookCode = 'BOOK'
+        JOIN fa.Asset AS a ON a.Id = l.AssetId;
+
+        -- Regimurile reevaluate: durata noua (optionala, ca la modernizare) si cota istorica.
+        INSERT INTO fa.AssetValueChangeBook (AssetValueChangeLineId, AssetBookId, OldUsefulLifeMonths, NewUsefulLifeMonths, OldDepreciationProfileId,
+            OldSalvageValue, OldUnitsTotal, HistoricalDepreciation)
+        SELECT l.Id, b.Id, b.UsefulLifeMonths,
+               CASE WHEN l.RemainingLifeMonths IS NULL OR p.Method = 5 THEN b.UsefulLifeMonths
+                    ELSE CAST(b.PriorDepreciationMonths + ISNULL(v.DepreciatedMonths, 0)
+                              + CASE WHEN n.NextMonth < @Month THEN DATEDIFF(MONTH, n.NextMonth, @Month) ELSE 0 END + l.RemainingLifeMonths AS smallint) END,
+               b.DepreciationProfileId, b.SalvageValue, b.UnitsTotal,
+               COALESCE(
+                   (SELECT TOP (1) h.HistoricalDepreciation
+                    FROM fa.AssetValueChangeBook AS h
+                    JOIN fa.AssetValueChangeLine AS hl ON hl.Id = h.AssetValueChangeLineId
+                    JOIN fa.AssetValueChange AS hd ON hd.Id = hl.AssetValueChangeId
+                    WHERE h.AssetBookId = b.Id AND hd.ChangeKind = 'REVALUATION' AND hd.Status = 3 AND h.HistoricalDepreciation IS NOT NULL
+                    ORDER BY hd.ValidatedAt),
+                   (SELECT s.Amount FROM fa.DepreciationSchedule AS s WHERE s.AssetBookId = b.Id AND s.IsCurrent = 1 AND s.PeriodMonth = @Month),
+                   0)
+        FROM @Deltas AS x
+        JOIN fa.AssetValueChangeLine AS l ON l.Id = x.LineId
+        JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId AND b.BookCode = x.BookCode
+        JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
+        LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = b.AssetId AND v.BookCode = b.BookCode
+        OUTER APPLY (
+            SELECT COALESCE(DATEADD(MONTH, 1, MAX(x2.PeriodDate)), DATEADD(MONTH, b.PriorDepreciationMonths, b.DepreciationStart)) AS NextMonth
+            FROM (SELECT g.PeriodDate FROM fa.AssetLedger AS g
+                  WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'DEPRECIATION'
+                  GROUP BY g.PeriodDate
+                  HAVING SUM(CAST(g.MonthsDelta AS int)) > 0 OR SUM(g.DepreciationDelta) <> 0) AS x2
+        ) AS n;
+
+        UPDATE b
+        SET UsefulLifeMonths = x.NewUsefulLifeMonths, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        FROM fa.AssetBook AS b
+        JOIN fa.AssetValueChangeBook AS x ON x.AssetBookId = b.Id
+        JOIN fa.AssetValueChangeLine AS l ON l.Id = x.AssetValueChangeLineId AND l.AssetValueChangeId = @Id
+        WHERE b.UsefulLifeMonths <> x.NewUsefulLifeMonths;
+
+        INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, ImpairmentDelta, ReserveDelta, DocumentType,
+            DocumentId, DocumentLineId, CreatedBy)
+        SELECT l.AssetId, x.BookCode, @Month, 'REVALUATION', x.GrossDelta, x.DepreciationDelta, x.ImpairmentDelta, x.ReserveDelta,
+               'FixedAssets.AssetValueChange', @Id, l.Id, @UserId
+        FROM @Deltas AS x
+        JOIN fa.AssetValueChangeLine AS l ON l.Id = x.LineId
+        WHERE x.GrossDelta <> 0 OR x.DepreciationDelta <> 0 OR x.ImpairmentDelta <> 0 OR x.ReserveDelta <> 0;
+
+        UPDATE a SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        FROM fa.Asset AS a
+        JOIN fa.AssetValueChangeLine AS l ON l.AssetId = a.Id AND l.AssetValueChangeId = @Id
+        WHERE a.Status = 4 AND l.RemainingLifeMonths IS NOT NULL;
+
+        EXEC fa.usp_AssetValueChange_Effects @CompanyId = @CompanyId, @Id = @Id;
+
+        SELECT RowVersion FROM fa.AssetValueChange WHERE Id = @Id;
+        RETURN;
+    END;
 
     -- Deprecierea si reluarea (M4.3, 02.15 M4 3.2). Pe BOOK: suma din valoarea recuperabila (deprecierea = valoarea neta - valoarea recuperabila;
     -- reluarea = valoarea recuperabila - valoarea neta) sau introdusa direct; deprecierea cel mult valoarea neta (65420), reluarea cel mult ce a ramas

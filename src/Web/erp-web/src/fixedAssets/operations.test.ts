@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { impairmentErrors, impairmentLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
+import { impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
 
 const line = (assetId: number, locationId: number | null, costCenterId: number | null): TransferLineDraft => ({
@@ -95,5 +95,20 @@ describe('Mijloace fixe › deprecierea (M4.3)', () => {
   it('trimite valoarea recuperabilă sau suma, nu amândouă', () => {
     expect(impairmentLineBody(dep('48.000,00', ''))).toEqual({ assetId: 391, amount: null, recoverableValue: 48000, asComponent: false });
     expect(impairmentLineBody(dep('', '14.400,00'))).toEqual({ assetId: 391, amount: 14400, recoverableValue: null, asComponent: false });
+  });
+});
+
+describe('reevaluarea (m4-04)', () => {
+  const rev = (fairValue: string, remainingLife = '') => ({ assetId: 7, inventoryNumber: 'MF 000007', name: 'Clădire', fairValue, remainingLife });
+
+  it('cere valoarea justă pe fiecare bun, iar durata rămasă e opțională', () => {
+    expect(revaluationErrors('2026-11-30', [rev('1.080.000,00')])).toEqual([]);
+    expect(revaluationErrors('2026-11-30', [rev('')])).toEqual(['fa.rev.fairValueRequired']);
+    expect(revaluationErrors('2026-11-30', [rev('1.000,00', '0')])).toEqual(['fa.mvm.lifeInvalid']);
+    expect(revaluationErrors('', [])).toEqual(['fa.mvm.dateRequired', 'fa.mvm.linesRequired']);
+  });
+
+  it('trimite valoarea justă ca valoare recuperabilă, fără sumă', () => {
+    expect(revaluationLineBody(rev('1.080.000,00', '240'))).toEqual({ assetId: 7, recoverableValue: 1_080_000, remainingLifeMonths: 240, asComponent: false });
   });
 });

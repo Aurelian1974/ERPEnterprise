@@ -41,6 +41,12 @@ BEGIN
     FROM fa.DepreciationRunLine AS l
     WHERE l.DepreciationRunId = @Id AND l.LineKind IN ('REGULAR', 'CATCH_UP');
 
+    -- Transferul surplusului din reevaluare (M4.4): rezerva scade cu suma liniei (BOOK: 105 = 1175; TAX: rezerva devenita impozabila).
+    INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, ReserveDelta, DocumentType, DocumentId, DocumentLineId, CreatedBy)
+    SELECT l.AssetId, l.BookCode, l.PlanMonth, 'REVALUATION_TRANSFER', -l.Amount, 'FixedAssets.DepreciationRun', @Id, l.Id, @UserId
+    FROM fa.DepreciationRunLine AS l
+    WHERE l.DepreciationRunId = @Id AND l.LineKind = 'SURPLUS_TRANSFER';
+
     -- Fisa e amortizata complet cand un regim si-a incheiat planul in aceasta luna si niciun regim nu mai are rate dupa ea.
     DECLARE @Completed TABLE (AssetId bigint NOT NULL PRIMARY KEY);
     UPDATE a

@@ -83,6 +83,17 @@ BEGIN
             THROW 65406, N'Reluarea pleacă dintr-o depreciere validată a firmei, pe fișele ei.', 1;
     END;
 
+    -- Reevaluarea (M4.4): pe fiecare linie valoarea justa din raport (RecoverableValue), optional durata ramasa noua; fara suma, regim sau componenta.
+    IF @ChangeKind = 'REVALUATION'
+    BEGIN
+        IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.Status NOT IN (2, 3, 4))
+            THROW 65401, N'Se reevaluează numai fișele în funcțiune, în conservare sau amortizate complet.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE RecoverableValue IS NULL)
+            THROW 65406, N'Introduceți valoarea justă din raportul evaluatorului pentru fiecare fișă.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE Amount IS NOT NULL OR BookCode IS NOT NULL OR AsComponent = 1 OR SourceDocumentType IS NOT NULL)
+            THROW 65406, N'Reevaluarea are pe linie numai valoarea justă și, opțional, durata rămasă nouă.', 1;
+    END;
+
     IF @Id IS NULL
     BEGIN
         INSERT INTO fa.AssetValueChange (CompanyId, TransactionTypeId, ChangeKind, DocumentDate, EffectiveMonth, ReasonId, ConstructionId, Status, Notes,

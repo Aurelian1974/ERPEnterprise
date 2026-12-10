@@ -12,6 +12,9 @@ BEGIN
     -- 2. Liniile CATCH_UP: lunile planului dintr-o luna deja validata in care regimul nu are amortizare (PIF sau preluare inregistrate dupa calcul,
     --    plan refacut retroactiv), cu motiv; nu pe unitati produse (unitatile se cumuleaza in citirile urmatoare, M3 4.1).
     -- 3. Centrul de cost de la sfarsitul lunii (decizia 4) si exceptiile (blocanta numai lipsa centrului de cost cu DepreciationByCostCenter = 1).
+    -- 4. Liniile SURPLUS_TRANSFER (M4.4, RevaluationSurplusTransfer = 1): pe BOOK si pe TAX (grupele cu RevaluationAffectsTax) cu rezerva din reevaluare,
+    --    diferenta dintre amortizarea lunii (pe valoarea reevaluata) si cota de pe costul istoric (HistoricalDepreciation a primei reevaluari), cel mult
+    --    rezerva ramasa; o linie pe regim, in luna documentului. Pe BOOK da nota 105 = 1175, pe TAX rezerva devenita impozabila.
     -- Ciorna existenta a lunii se regenereaza; luna validata e refuzata (65255). Cu @Simulate = 1 nu scrie nimic si intoarce aceleasi agregate ca _Get.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -134,11 +137,36 @@ BEGIN
     FROM #Lines AS l
     WHERE l.IsLastMonth = 1;
 
+    IF ISNULL((SELECT RevaluationSurplusTransfer FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId), 1) = 1
+        INSERT INTO #Lines (AssetId, AssetBookId, BookCode, AssetGroupId, CostCenterId, LineKind, PlanMonth, Amount, Units, IsLastMonth)
+        SELECT t.AssetId, t.AssetBookId, t.BookCode, t.AssetGroupId, t.CostCenterId, 'SURPLUS_TRANSFER', @PeriodMonth,
+               CASE WHEN t.Difference < t.Reserve THEN t.Difference ELSE t.Reserve END, NULL, 0
+        FROM (
+            SELECT l.AssetId, l.AssetBookId, l.BookCode, l.AssetGroupId, MAX(l.CostCenterId) AS CostCenterId, MAX(v.RevaluationReserve) AS Reserve,
+                   CAST(SUM(CASE WHEN l.Amount > h.HistoricalDepreciation THEN l.Amount - h.HistoricalDepreciation ELSE 0 END) AS decimal(19,2)) AS Difference
+            FROM #Lines AS l
+            JOIN fa.Asset AS a ON a.Id = l.AssetId
+            JOIN fa.AssetGroup AS gr ON gr.Id = a.AssetGroupId
+            JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = l.BookCode
+            CROSS APPLY (
+                SELECT TOP (1) x.HistoricalDepreciation
+                FROM fa.AssetValueChangeBook AS x
+                JOIN fa.AssetValueChangeLine AS xl ON xl.Id = x.AssetValueChangeLineId
+                JOIN fa.AssetValueChange AS xd ON xd.Id = xl.AssetValueChangeId
+                WHERE x.AssetBookId = l.AssetBookId AND xd.ChangeKind = 'REVALUATION' AND xd.Status = 3 AND x.HistoricalDepreciation IS NOT NULL
+                ORDER BY xd.ValidatedAt
+            ) AS h
+            WHERE l.LineKind IN ('REGULAR', 'CATCH_UP') AND v.RevaluationReserve > 0
+              AND (l.BookCode = 'BOOK' OR (l.BookCode = 'TAX' AND gr.RevaluationAffectsTax = 1))
+            GROUP BY l.AssetId, l.AssetBookId, l.BookCode, l.AssetGroupId
+        ) AS t
+        WHERE t.Difference > 0;
+
     DECLARE @Book decimal(19,2), @Tax decimal(19,2), @Ifrs decimal(19,2), @Surplus decimal(19,2), @Assets int;
     SELECT @Book = ISNULL(SUM(CASE WHEN BookCode = 'BOOK' AND LineKind <> 'SURPLUS_TRANSFER' THEN Amount END), 0),
-           @Tax = ISNULL(SUM(CASE WHEN BookCode = 'TAX' THEN Amount END), 0),
-           @Ifrs = ISNULL(SUM(CASE WHEN BookCode = 'IFRS' THEN Amount END), 0),
-           @Surplus = ISNULL(SUM(CASE WHEN LineKind = 'SURPLUS_TRANSFER' THEN Amount END), 0),
+           @Tax = ISNULL(SUM(CASE WHEN BookCode = 'TAX' AND LineKind <> 'SURPLUS_TRANSFER' THEN Amount END), 0),
+           @Ifrs = ISNULL(SUM(CASE WHEN BookCode = 'IFRS' AND LineKind <> 'SURPLUS_TRANSFER' THEN Amount END), 0),
+           @Surplus = ISNULL(SUM(CASE WHEN BookCode = 'BOOK' AND LineKind = 'SURPLUS_TRANSFER' THEN Amount END), 0),
            @Assets = COUNT(DISTINCT AssetId)
     FROM #Lines;
 

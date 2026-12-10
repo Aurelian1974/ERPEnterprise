@@ -33,6 +33,12 @@ BEGIN
     FROM fa.AssetLedger AS g
     WHERE g.DocumentType = 'FixedAssets.DepreciationRun' AND g.DocumentId = @Id AND g.MovementType = 'DEPRECIATION';
 
+    -- Transferul surplusului (M4.4) revine in rezerva.
+    INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, ReserveDelta, DocumentType, DocumentId, DocumentLineId, CreatedBy)
+    SELECT g.AssetId, g.BookCode, g.PeriodDate, 'REVALUATION_TRANSFER', -g.ReserveDelta, g.DocumentType, g.DocumentId, g.DocumentLineId, @UserId
+    FROM fa.AssetLedger AS g
+    WHERE g.DocumentType = 'FixedAssets.DepreciationRun' AND g.DocumentId = @Id AND g.MovementType = 'REVALUATION_TRANSFER';
+
     UPDATE a
     SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a

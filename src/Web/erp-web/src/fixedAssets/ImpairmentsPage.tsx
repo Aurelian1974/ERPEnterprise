@@ -207,7 +207,7 @@ function ImpairmentBooks({ document }: { readonly document: ValueChange }) {
 }
 
 /** Documentele justificative (raportul de evaluare): lista, descarcarea si atasarea cat timp documentul e ciorna (65430 la validare fara ele). */
-function JustificationAttachments({ document, canAttach }: { readonly document: ValueChange; readonly canAttach: boolean }) {
+export function JustificationAttachments({ document, canAttach }: { readonly document: ValueChange; readonly canAttach: boolean }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const list = useValueChangeAttachments(document.id);

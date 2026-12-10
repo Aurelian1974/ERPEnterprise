@@ -234,3 +234,54 @@ export const attachmentApi = {
     saveBlob(blob, attachment.fileName);
   },
 };
+
+// ---------- Reevaluarea ocazionala (02.15 M4 3.2, 4.4; macheta m4-04; pasul M4.4) ----------
+
+export const REVALUATION = 'REVALUATION';
+export const REVALUATION_BEHAVIOR = 'ValueChange.Revaluation';
+
+/** O linie a reevaluarii: valoarea justa din raport (obligatorie) si, optional, durata ramasa noua; efectul il calculeaza serverul la validare. */
+export interface RevaluationLineDraft {
+  readonly assetId: number;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly fairValue: string;
+  readonly remainingLife: string;
+}
+
+export type RevaluationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.rev.fairValueRequired' | 'fa.mvm.lifeInvalid';
+
+export function revaluationErrors(date: string, lines: readonly RevaluationLineDraft[]): RevaluationErrorKey[] {
+  const errors: RevaluationErrorKey[] = [];
+  if (date === '') {
+    errors.push('fa.mvm.dateRequired');
+  }
+  if (lines.length === 0) {
+    errors.push('fa.mvm.linesRequired');
+  }
+  if (lines.some((l) => { const value = parseAmount(l.fairValue); return value === undefined || value < 0; })) {
+    errors.push('fa.rev.fairValueRequired');
+  }
+  if (lines.some((l) => !lifeOk(l.remainingLife))) {
+    errors.push('fa.mvm.lifeInvalid');
+  }
+  return errors;
+}
+
+export const revaluationLineBody = (l: RevaluationLineDraft) => ({
+  assetId: l.assetId,
+  recoverableValue: parseAmount(l.fairValue) ?? null,
+  remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
+  asComponent: false,
+});
+
+export const revaluationApi = {
+  create: async (h: ImpairmentHeader, lines: readonly RevaluationLineDraft[]) =>
+    unwrap(await api.POST('/api/fixed-assets/value-changes', {
+      body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), impairmentId: null },
+    })),
+  save: async (id: number, h: ImpairmentHeader, lines: readonly RevaluationLineDraft[], rowVersion: string) =>
+    unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
+      params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), rowVersion },
+    })),
+};

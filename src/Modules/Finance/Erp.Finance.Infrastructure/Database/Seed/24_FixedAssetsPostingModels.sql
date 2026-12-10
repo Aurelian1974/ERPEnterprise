@@ -145,7 +145,7 @@ WHERE pm.EventType = 'MiscareStocValidata' AND pm.IsSystem = 1
 
 -- Amortizarea lunara a mijloacelor fixe (02.15 M3 3.2, 4.1, pasul M3.5; C2: AmortizareCalculata / AmortizareStornata): „6811 = 28xx” pe componenta Depreciation,
 -- cu grupa (contul de amortizare al grupei, cheia AccumulatedDepreciation) si centrul de cost pe cheltuiala; stornarea are aceleasi linii, cu sumele de semn
--- opus. Transferul surplusului din reevaluare (105 = 1175) vine cu M4. Jurnalul MF.
+-- opus. Transferul surplusului din reevaluare (pasul M4.4): componenta SurplusTransfer, „105 = 1175”. Jurnalul MF.
 DECLARE @DepreciationModels TABLE (EventType varchar(80), Name nvarchar(200));
 INSERT INTO @DepreciationModels VALUES
     ('AmortizareCalculata', N'Amortizarea lunară a mijloacelor fixe'),
@@ -164,10 +164,11 @@ JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
 
 INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
-SELECT pv.Id, x.LineNumber, 'Depreciation', NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
 FROM @DepreciationModels AS m
-CROSS JOIN (VALUES (1, 1, 'DepreciationExpense', N'6811', 4), (2, 2, 'AccumulatedDepreciation', NULL, 0))
-    AS x (LineNumber, Side, AccountKey, DefaultCode, CopyDimensions)
+CROSS JOIN (VALUES (1, 'Depreciation', 1, 'DepreciationExpense', N'6811', 4), (2, 'Depreciation', 2, 'AccumulatedDepreciation', NULL, 0),
+                   (3, 'SurplusTransfer', 1, 'RevaluationReserve', N'105', 0), (4, 'SurplusTransfer', 2, 'RealizedRevaluationSurplus', N'1175', 0))
+    AS x (LineNumber, Component, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
@@ -199,7 +200,24 @@ FROM (VALUES
         (5, 'AssetImpairment', N'IMPAIRMENT',          1, 'ImpairmentExpense',        N'6813',    4),
         (6, 'AssetImpairment', N'IMPAIRMENT',          2, 'ImpairmentAllowance',      NULL,       0),
         (7, 'AssetImpairment', N'IMPAIRMENT_REVERSAL', 1, 'ImpairmentAllowance',      NULL,       0),
-        (8, 'AssetImpairment', N'IMPAIRMENT_REVERSAL', 2, 'ImpairmentReversalIncome', N'7813',    4))
+        (8, 'AssetImpairment', N'IMPAIRMENT_REVERSAL', 2, 'ImpairmentReversalIncome', N'7813',    4),
+        -- Reevaluarea (pasul M4.4): AssetRevaluation, cate o pereche pe operatie. Amortizarea eliminata (metoda neta) sau scazuta „28xx = 21x”, crescuta
+        -- (metoda bruta) „21x = 28xx”; deprecierea inchisa „29xx = 21x”; diferenta pe rezerva „21x = 105” / „105 = 21x”, pe venit „21x = 7813” (pana la
+        -- cheltuiala anterioara), pe cheltuiala „6813 = 21x” (dupa rezerva), cu centrul de cost.
+        (9,  'AssetRevaluation', N'REV_DEP_OFF',      1, 'AccumulatedDepreciation',  NULL,   0),
+        (10, 'AssetRevaluation', N'REV_DEP_OFF',      2, 'FixedAsset',               NULL,   0),
+        (11, 'AssetRevaluation', N'REV_DEP_ON',       1, 'FixedAsset',               NULL,   0),
+        (12, 'AssetRevaluation', N'REV_DEP_ON',       2, 'AccumulatedDepreciation',  NULL,   0),
+        (13, 'AssetRevaluation', N'REV_IMP_OFF',      1, 'ImpairmentAllowance',      NULL,   0),
+        (14, 'AssetRevaluation', N'REV_IMP_OFF',      2, 'FixedAsset',               NULL,   0),
+        (15, 'AssetRevaluation', N'REV_RESERVE_UP',   1, 'FixedAsset',               NULL,   0),
+        (16, 'AssetRevaluation', N'REV_RESERVE_UP',   2, 'RevaluationReserve',       N'105',  0),
+        (17, 'AssetRevaluation', N'REV_RESERVE_DOWN', 1, 'RevaluationReserve',       N'105',  0),
+        (18, 'AssetRevaluation', N'REV_RESERVE_DOWN', 2, 'FixedAsset',               NULL,   0),
+        (19, 'AssetRevaluation', N'REV_GAIN',         1, 'FixedAsset',               NULL,   0),
+        (20, 'AssetRevaluation', N'REV_GAIN',         2, 'RevaluationGain',          N'7813', 4),
+        (21, 'AssetRevaluation', N'REV_LOSS',         1, 'RevaluationLoss',          N'6813', 4),
+        (22, 'AssetRevaluation', N'REV_LOSS',         2, 'FixedAsset',               NULL,   0))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixModificat' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90

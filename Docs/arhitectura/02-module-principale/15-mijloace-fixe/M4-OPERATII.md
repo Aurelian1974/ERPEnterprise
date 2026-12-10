@@ -142,6 +142,14 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 - Rezerva din reevaluare se ține pe fișă (`ReserveDelta` în jurnal), ca transferul lunar în `1175` (M3) și cel de la ieșire (M5) să fie pe bun.
 - **În masă** (`MVM-REVM`): selecție pe filtre (grupă, locație, clasă), apoi import CSV din raportul evaluatorului (număr de inventar, valoare justă, durata rămasă opțională). Liniile fără valoare justă rămân neschimbate și apar ca avertisment; documentul se validează doar întreg.
 
+**Reevaluarea**, precizări de implementare (M4.4, 10.12.2026; propuneri aprobate autonom, de confirmat cu contabilul):
+
+- Pe linie se introduce valoarea justă din raport (`RecoverableValue`, obligatorie) și, opțional, durata rămasă nouă; efectul îl calculează la validare `RevaluationCalculator` (C#), din soldurile de atunci, pe `BOOK`, pe `IFRS` și pe `TAX` numai la grupele cu `RevaluationAffectsTax`. Variația netă `BOOK` rămâne pe linie (`Amount`). Se reevaluează fișele în funcțiune, în conservare sau amortizate complet (acestea cer durata rămasă nouă, `65412`, și revin în funcțiune).
+- Metoda brută pe o valoare netă zero se aplică drept metoda netă (indicele nu există).
+- Creșterea recuperează întâi cheltuiala recunoscută de reevaluările anterioare ale aceluiași regim (`7813`), restul merge în rezervă; scăderea consumă întâi rezerva fișei, restul pe `6813` (cu centrul de cost al locului).
+- Transferul lunar (`RevaluationSurplusTransfer = 1`): cota lunii din planul curent minus cota planului dinaintea primei reevaluări a regimului (`HistoricalDepreciation`), cel mult rezerva rămasă; pe `TAX` suma e rezerva devenită impozabilă (`RevaluationReserveTaxable`). Cu `RevaluationSurplusTransfer = 2` nu se transferă lunar; rezerva rămasă se transferă la ieșire (M5).
+- Justificarea `65430` se cere ca la depreciere.
+
 ### 3.3 Conservarea (`fa.AssetConservation`, `CNS`)
 
 `CNS-PUN` pune fișele în starea 3 și marchează regimurile suspendate după setările `ConservationSuspendsBook` (implicit 0) și `ConservationSuspendsTax` (implicit 1) din M1 §3.11, de la luna următoare documentului. `CNS-REP`, generată din punerea validată, le repune în starea 2 și reia amortizarea de la luna următoare; durata de amortizare se prelungește cu lunile suspendate pe regimurile suspendate. Fără notă contabilă. Cel mult o conservare deschisă pe fișă (`65460`).
