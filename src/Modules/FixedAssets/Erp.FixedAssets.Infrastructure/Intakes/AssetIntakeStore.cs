@@ -38,7 +38,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
                 l.SupplierPartnerId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Notes, l.AssetStatus,
                 [.. books[l.LineNumber].Select(b => new AssetIntakeBookDto(b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId,
                     b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal, Date(b.DepreciationStart), b.OpeningGrossValue,
-                    b.OpeningImpairment, b.OpeningRevaluationReserve))], Date(l.OpeningIntakeDate), Date(l.OpeningCommissioningDate)))],
+                    b.OpeningImpairment, b.OpeningRevaluationReserve))], Date(l.OpeningIntakeDate), Date(l.OpeningCommissioningDate), l.CustodyId))],
             h.RowVersion);
     }
 
@@ -78,7 +78,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
             ("LocationId", typeof(int)), ("ResponsibleEmployeeId", typeof(int)), ("CostCenterId", typeof(int)), ("DepartmentId", typeof(int)),
             ("SerialNumber", typeof(string)), ("ManufactureYear", typeof(short)), ("WarrantyUntil", typeof(DateTime)), ("ParentLineNumber", typeof(short)),
             ("SupplierPartnerId", typeof(int)), ("SourceDocumentType", typeof(string)), ("SourceDocumentId", typeof(long)), ("SourceLineId", typeof(long)),
-            ("Notes", typeof(string)),
+            ("Notes", typeof(string)), ("CustodyId", typeof(int)),
         })
         {
             lines.Columns.Add(name, type);
@@ -100,7 +100,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
             lines.Rows.Add(l.LineNumber, l.Name, Db(l.ItemId), Db(l.ItemVariantId), l.AssetGroupId, Db(l.ClassificationId), l.IntakeValue, l.NonDeductibleVat,
                 l.AdditionalCost, Db(l.LocationId), Db(l.ResponsibleEmployeeId), Db(l.CostCenterId), Db(l.DepartmentId), Db(l.SerialNumber),
                 Db(l.ManufactureYear), l.WarrantyUntil is { } w ? w.ToDateTime(TimeOnly.MinValue) : DBNull.Value, Db(l.ParentLineNumber),
-                Db(l.SupplierPartnerId), Db(l.SourceDocumentType), Db(l.SourceDocumentId), Db(l.SourceLineId), Db(l.Notes));
+                Db(l.SupplierPartnerId), Db(l.SourceDocumentType), Db(l.SourceDocumentId), Db(l.SourceLineId), Db(l.Notes), Db(l.CustodyId));
             foreach (var b in l.Books)
             {
                 books.Rows.Add(l.LineNumber, b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, Db(b.LifeReasonId), b.PriorDepreciationMonths,
@@ -172,7 +172,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         int AssetGroupId, string AssetGroupCode, int? ClassificationId, string? ClassificationCode, decimal IntakeValue, decimal NonDeductibleVat,
         decimal AdditionalCost, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId, string? SerialNumber, short? ManufactureYear,
         DateTime? WarrantyUntil, short? ParentLineNumber, int? SupplierPartnerId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-        string? Notes, byte AssetStatus, DateTime? OpeningIntakeDate, DateTime? OpeningCommissioningDate);
+        string? Notes, byte AssetStatus, DateTime? OpeningIntakeDate, DateTime? OpeningCommissioningDate, int? CustodyId);
 
     private sealed record BookRow(short LineNumber, string BookCode, int DepreciationProfileId, short UsefulLifeMonths, int? LifeReasonId,
         short PriorDepreciationMonths, decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateTime? DepreciationStart,

@@ -13,7 +13,8 @@ CREATE OR ALTER PROCEDURE fin.usp_JournalEntry_Insert
     @Lines                 nvarchar(max),
     @EventType             varchar(80) = NULL,
     @Payload               nvarchar(max) = NULL,
-    @UserId                int
+    @UserId                int,
+    @IsReclassification    bit = 0
 AS
 BEGIN
     -- Scrie nota validata a unui eveniment (C2 4.1 pasul 5). Nu arunca pentru motivele de coada: intoarce intai (ErrorCode, ErrorMessage), 0 la
@@ -21,7 +22,8 @@ BEGIN
     -- primeste note automate (51848), verificarile din fin.usp_JournalEntry_FirstError si numarul jurnalului. Liniile: JSON [{accountCode, side,
     -- amountRon, currencyCode, amountCurrency, partnerId, employeeId, costCenterId, projectId, warehouseId, siteId, vatRateCode, vatCategory,
     -- description, resolvedFrom, sourceLineRef}]. In tranzactia apelantului (consumatorul) lucreaza pe un punct de salvare, ca o nota respinsa sa
-    -- fie anulata fara sa anuleze punerea in coada care urmeaza.
+    -- fie anulata fara sa anuleze punerea in coada care urmeaza. @IsReclassification: nota de reclasificare trimisa de un modul (SourceKind 3; repartizarea
+    -- soldurilor mijloacelor fixe pe analitice, 02.15 M4.1c), care poate atinge un cont cu analitice, ca sa mute soldul pe ele (C1 3.4).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -67,7 +69,8 @@ BEGIN
 
     INSERT INTO fin.JournalEntry (CompanyId, JournalId, EntryDate, AccountingDate, PeriodYear, PeriodMonth, SourceKind, SourceModule, SourceDocumentType,
         SourceDocumentId, SourceDocumentNumber, SourceEventId, PostingModelVariantId, Status, Description, TotalDebit, TotalCredit, CreatedBy)
-    VALUES (@CompanyId, @JournalId, @DocumentDate, @AccountingDate, YEAR(@AccountingDate), MONTH(@AccountingDate), 1, @SourceModule, @SourceDocumentType,
+    VALUES (@CompanyId, @JournalId, @DocumentDate, @AccountingDate, YEAR(@AccountingDate), MONTH(@AccountingDate),
+        CASE WHEN @IsReclassification = 1 THEN 3 ELSE 1 END, @SourceModule, @SourceDocumentType,
         @SourceDocumentId, @SourceDocumentNumber, @SourceEventId, @VariantId, 1, @Description,
         (SELECT ISNULL(SUM(AmountRon), 0) FROM @New WHERE Side = 1), (SELECT ISNULL(SUM(AmountRon), 0) FROM @New WHERE Side = 2), @UserId);
     DECLARE @Id bigint = SCOPE_IDENTITY();

@@ -12,6 +12,7 @@ import { t, type TextKey } from '../i18n';
 import {
   amountText, fixedAssetApi, fixedAssetKeys, parseAmount, useAssetThresholds, useFixedAssetSettings, type FixedAssetSettings,
 } from './fixedAssetsApi';
+import { AnalyticAllocationSection } from './AnalyticAllocationSection';
 
 /** Documentele care pot trece prin „De aprobat” (M1 3.11 RequireApprovalKinds), in ordinea ecranului. */
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
@@ -38,6 +39,7 @@ export function FixedAssetSettingsTab({ user }: { readonly user: CurrentUser }) 
     <>
       <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />
       <ThresholdsSection canSave={canSave} />
+      {(settings.data.placementAccountAnalytics > 0 || settings.data.custodyAccountAnalytics) && <AnalyticAllocationSection canSave={canSave} />}
     </>
   );
 }

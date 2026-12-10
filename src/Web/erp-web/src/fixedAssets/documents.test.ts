@@ -65,12 +65,12 @@ describe('Mijloace fixe › documentele (M2.7b)', () => {
   });
 
   it('verifică comisia PIF-ului și observațiile', () => {
-    const draft = { date: '2026-11-28', notes: '', members: [{ employeeId: 1, isChairman: true, role: '' }], findings: [{ assetId: 9, finding: 1, observations: '' }] };
+    const draft = { date: '2026-11-28', notes: '', members: [{ employeeId: 1, isChairman: true, role: '' }], findings: [{ assetId: 9, finding: 1, observations: '', custodyId: null }] };
     expect(commissioningErrors(draft)).toEqual([]);
     expect(commissioningErrors({
       ...draft,
       members: [...draft.members, { employeeId: 1, isChairman: true, role: '' }, { employeeId: null, isChairman: false, role: '' }],
-      findings: [{ assetId: 9, finding: 2, observations: ' ' }],
+      findings: [{ assetId: 9, finding: 2, observations: ' ', custodyId: null }],
     })).toEqual(['fa.pif.memberRequired', 'fa.pif.oneChairman', 'fa.pif.duplicateMember', 'fa.pif.observationsRequired']);
   });
 
@@ -100,7 +100,7 @@ describe('Mijloace fixe › preluarea inițială (m2-07)', () => {
     row[1] = 'Strung';
     const typed = typedRows([row, OPENING_COLUMNS.map(() => ' ')]);
     expect(typed).toHaveLength(1);
-    expect(typed[0]).toHaveLength(25);
+    expect(typed[0]).toHaveLength(26);
     expect(typed[0]?.slice(0, 3)).toEqual(['MF 1', 'Strung', '']);
   });
 });

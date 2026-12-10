@@ -28,6 +28,8 @@ interface FindingDraft {
   readonly assetId: number;
   readonly finding: number;
   readonly observations: string;
+  /** Gestiunea fisei (M4.1c): completeaza locul fisei la validare, daca nu are inca gestiune. */
+  readonly custodyId: number | null;
 }
 
 export interface CommissioningDraft {
@@ -183,12 +185,13 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
     date: pif.commissioningDate,
     notes: pif.notes ?? '',
     members: pif.members.map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: m.role ?? '' })),
-    findings: pif.lines.map((l) => ({ assetId: l.assetId, finding: l.finding, observations: l.observations ?? '' })),
+    findings: pif.lines.map((l) => ({ assetId: l.assetId, finding: l.finding, observations: l.observations ?? '', custodyId: l.custodyId ?? null })),
   }), [pif]);
   const [draft, setDraft] = useState(baseline);
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const errors = commissioningErrors(draft);
+  const custodies = useMemo(() => options.reasons.filter((r) => r.kind === 'CUSTODY' && r.isActive), [options]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   useUnsavedChanges(dirty && canSave);
   const setMember = (index: number, patch: Partial<MemberDraft>) =>
@@ -203,7 +206,8 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
       await faDocumentApi.saveCommissioning(pif.id, {
         commissioningDate: draft.date, notes: draft.notes.trim() === '' ? null : draft.notes.trim(), rowVersion: pif.rowVersion,
         members: draft.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: m.role.trim() === '' ? null : m.role.trim() })),
-        findings: draft.findings.map((f) => ({ assetId: f.assetId, finding: f.finding, observations: f.observations.trim() === '' ? null : f.observations.trim() })),
+        findings: draft.findings.map((f) => ({ assetId: f.assetId, finding: f.finding, observations: f.observations.trim() === '' ? null : f.observations.trim(),
+          custodyId: f.custodyId })),
       });
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.commissionings });
       notify(t('fa.doc.saved'));
@@ -235,6 +239,7 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
               <th scope="col">{t('fa.asset.col.asset')}</th>
               <th scope="col">{t('fa.pif.finding')}</th>
               <th scope="col">{t('fa.pif.observations')}</th>
+              {custodies.length > 0 && <th scope="col">{t('fa.bmf.custody')}</th>}
               <th scope="col">{t('fa.pif.depreciationStart')}</th>
             </tr>
           </thead>
@@ -257,6 +262,15 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
                     <input className="cell-input" value={f?.observations ?? ''} maxLength={500} aria-label={t('fa.pif.observations')}
                       onChange={(e) => setFinding(i, { observations: e.target.value })} />
                   </td>
+                  {custodies.length > 0 && (
+                    <td>
+                      <select className="cell-input" value={f?.custodyId ?? ''} aria-label={t('fa.bmf.custody')}
+                        onChange={(e) => setFinding(i, { custodyId: e.target.value === '' ? null : Number(e.target.value) })}>
+                        <option value="">—</option>
+                        {custodies.map((c) => <option key={c.id} value={c.id ?? ''}>{`${c.code} · ${c.name}`}</option>)}
+                      </select>
+                    </td>
+                  )}
                   <td className="small">{l.books.map((b) => `${b.bookCode} ${b.depreciationStart == null ? '—' : dateText(b.depreciationStart)}`).join(' · ')}</td>
                 </tr>
               );

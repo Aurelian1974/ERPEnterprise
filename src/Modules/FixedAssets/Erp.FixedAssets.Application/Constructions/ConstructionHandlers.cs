@@ -403,7 +403,7 @@ internal sealed class SettleConstructionHandler(IConstructionStore constructions
         var inputs = request.Lines.Select((l, i) => new AssetIntakeLineInput(l.Name.Trim(),
             l.AssetGroupId ?? construction.TargetAssetGroupId ?? throw ConstructionWorkflow.Invalid($"Linia {i + 1}: alegeți grupa fișei."),
             l.ClassificationId ?? construction.TargetClassificationId, values[i], 1, 0m, 0m, null, null, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId,
-            l.DepartmentId, l.SerialNumber, l.ManufactureYear, l.WarrantyUntil, null, null, l.Notes, l.Books)).ToList();
+            l.DepartmentId, l.SerialNumber, l.ManufactureYear, l.WarrantyUntil, null, null, l.Notes, l.Books, l.CustodyId)).ToList();
         var source = new IntakeLineSource(FixedAssetDocumentTypes.ConstructionInProgress, construction.Id, null);
         var lines = await lineBuilder.BuildAsync(inputs, [.. inputs.Select(_ => source)], cancellationToken).ConfigureAwait(false);
         var mode = await IntakeRules.ModeAsync(config, context.CompanyId, tx, cancellationToken).ConfigureAwait(false);

@@ -68,7 +68,30 @@ Reguli de business:
   - Bonul de mișcare: `CustodyId` pe linie și pe `fa.AssetPlacement`. Pe fiecare linie la care analiticul se schimbă, nota `MijlocFixMutat` mută soldurile BOOK: `21x.nou` = `21x.vechi` (valoarea brută), `28xx.vechi` = `28xx.nou` (amortizarea cumulată), `29x.vechi` = `29x.nou` (deprecierea). Stornarea face aceeași notă cu semn opus. Un bon care nu schimbă analiticul nu are notă.
   - Amortizarea lunii se contează pe analiticul locului valabil la sfârșitul lunii (`fa.fn_AssetAccountAnalytic`). Celelalte evenimente cu fișă (intrarea, modernizarea etc.) primesc analiticul fișei la data contării, la consumator. O fișă încă neașezată ia primul ei loc.
   - Un segment cerut care lipsește (loc fără locație, fără gestiune) lasă analiticul gol, deci nota merge pe contul sintetic și intră în coadă.
-- **Rămase** (detaliile sunt în planul părții, secțiunea 5): formularul 14-2-3A (M4.9; sursa e verificată în [anexele 2 și 3 la OMFP 2634/2015](anexe2_3ordin2634_2015.pdf)) și ce a rămas din M4.1b.
+- **Gestiunea la intrare și nota de repartizare (M4.1c; deciziile responsabilului proiectului din 10.12.2026; forma propusă și aprobată autonom):**
+  - **Gestiunea la intrare:** se alege pe linia intrării, inclusiv la preluarea inițială (coloana „Gestiune (cod)” a fișierului). La validare se copiază pe locul fișei.
+  - **Gestiunea la punerea în funcțiune:** se alege pe linia PIF-ului și completează locul fișei care nu are încă gestiune. O gestiune diferită de cea a locului se schimbă numai prin bonul de mișcare (`65117`), fiindcă numai bonul face nota de mutare între analitice.
+  - **Componenta creată la modernizare** copiază și gestiunea părintelui.
+  - **Validarea intrării** cere locația (analitic pe loc) și gestiunea (analitic pe gestiune) pe fiecare linie (`FA_PLACEMENT_REQUIRED`), ca nota să nu ajungă în coadă din lipsa lor; preluarea inițială nu are notă și nu le cere. Gestiunea se pune și la decontarea investiției în curs.
+  - **Conturile analitice** se creează manual în planul de conturi (decizia din 10.12.2026).
+  - **Nota de repartizare** (`fa.AnalyticAllocation`, ecran în Configurare › Mijloace fixe, sub setări, cât timp analiticele sunt active):
+    - la o dată aleasă, soldul BOOK al fiecărei fișe trece de pe contul sintetic al grupei pe analiticul ei: `21x.<loc>.<gestiune>` = `21x`, `28xx` = `28xx.<loc>.<gestiune>`, `29x` = `29x.<loc>.<gestiune>`;
+    - soldul e cel din registrul fișei până la luna datei, iar analiticul e cel de la data repartizării;
+    - previzualizarea arată fișele fără analitic complet; acestea nu intră în notă;
+    - documentul se creează direct validat, fără serie (referința notei e `REP-<Id>`), cu evenimentul `MijloaceFixeRepartizate`;
+    - nota e o reclasificare (`IsReclassification`, C2 4.1), ca să poată credita contul sintetic care are deja analitice;
+    - o singură repartizare nestornată pe firmă (`65407`); stornarea pune soldul înapoi pe contul sintetic.
+- **Formularul 14-2-3A (pasul M4.10).** Sursa e verificată în [anexele 2 și 3 la OMFP 2634/2015](anexe2_3ordin2634_2015.pdf). Anexa 2 spune la ce servește bonul: predare-primire între două locuri de folosință, însoțirea bunului la transport și înregistrarea la responsabil și în contabilitate. Modelul din anexa 3 are:
+  - antetul: numărul documentului, data eliberării, predătorul și primitorul;
+  - textul „Subsemnații din partea … și din partea … am procedat la predarea-primirea mijloacelor fixe în baza … din …”;
+  - liniile: nr. crt., denumirea și caracteristicile tehnice, numărul de inventar, bucăți, valoarea de inventar;
+  - semnăturile subunității predătoare și ale celei primitoare (nume, semnătură), plus „Aprobat” (data, semnătura).
+
+  Se tipărește cu QuestPDF din bonul validat, după cum urmează:
+  - predătorul și primitorul sunt locurile de folosință;
+  - „în baza” primește motivul și observațiile bonului;
+  - valoarea de inventar e valoarea brută BOOK și se tipărește numai cu permisiunea de valori.
+- **Rămase:** lista „Rămase de făcut” din planul părții (secțiunea 5).
 
 ### 3.2 Documentul de modificare a valorii (`fa.AssetValueChange`, `MVM`)
 
@@ -245,6 +268,7 @@ Procedurile de validare (`fa.usp_AssetTransfer_Validate`, `fa.usp_AssetValueChan
 | 65404 | `FA_TRANSFER_SAME_PLACE` | 400 | Locul nou e identic cu cel vechi pe toate câmpurile |
 | 65405 | `FA_OPERATION_STATUS` | 409 | Documentul nu e în starea cerută de acțiune (de exemplu validarea unui document care nu e ciornă); adăugat la M4.1 |
 | 65406 | `FA_OPERATION_INVALID` | 400 | Date invalide ale documentului (valori din altă firmă, fișă repetată, dată înaintea locului curent, primire străină); adăugat la M4.1 |
+| 65407 | `FA_ANALYTIC_ALLOCATION_ACTIVE` | 409 | Există deja o repartizare pe analitice nestornată; adăugat la M4.1c |
 | 65410 | `FA_IMPROVEMENT_AMOUNT_INVALID` | 400 | Valoarea modernizării ≤ 0 |
 | 65411 | `FA_SOURCE_LINE_CONSUMED` | 409 | Linia de factură a fost deja preluată |
 | 65412 | `FA_NEW_LIFE_REQUIRED` | 400 | Modernizare pe o fișă amortizată complet fără durată nouă |

@@ -79,9 +79,22 @@ public interface IAssetTransferStore
 /// deprecierea trec de pe analiticul vechi pe cel nou (componentele ...In cu analiticul nou, ...Out cu cel vechi); la stornare sumele au semn opus.
 /// Fara linii (firma fara analitice sau acelasi analitic), fara bloc de contare.
 /// </summary>
+/// <summary>O linie a notei de mutare intre analitice: referinta liniei, fisa, analiticul vechi si nou, soldurile BOOK mutate.</summary>
+public sealed record AnalyticMoveLine(string Reference, long AssetId, string InventoryNumber, int AssetGroupId, int? CostCenterId, string? FromAnalytic,
+    string? ToAnalytic, decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment);
+
 public static class TransferAccounting
 {
     public static AccountingPayload? Build(long id, string number, DateOnly date, bool reversal, IReadOnlyList<TransferAccountingLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return Build(FixedAssetDocumentTypes.AssetTransfer, id, number, date, reversal,
+            lines.Select(l => new AnalyticMoveLine(l.LineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), l.AssetId, l.InventoryNumber,
+                l.AssetGroupId, l.CostCenterId, l.FromAnalytic, l.ToAnalytic, l.GrossValue, l.AccumulatedDepreciation, l.Impairment)));
+    }
+
+    /// <summary>Nota de mutare intre analitice a oricarui document (bonul de miscare, repartizarea M4.1c): {X}In pe analiticul nou, {X}Out pe cel vechi.</summary>
+    public static AccountingPayload? Build(string documentType, long id, string number, DateOnly date, bool reversal, IEnumerable<AnalyticMoveLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
         var sign = reversal ? -1m : 1m;
@@ -100,7 +113,7 @@ public static class TransferAccounting
                 }
 
                 var value = sign * amount;
-                var reference = l.LineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var reference = l.Reference;
                 components.Add(new AccountingComponent(component + "In", value, value)
                 {
                     AssetGroupId = l.AssetGroupId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber, CostCenterId = l.CostCenterId,
@@ -115,7 +128,7 @@ public static class TransferAccounting
         }
 
         return components.Count == 0 ? null
-            : new AccountingPayload(FixedAssetDocumentTypes.AssetTransfer, number, date, date, "RON", 1m, [], components)
+            : new AccountingPayload(documentType, number, date, date, "RON", 1m, [], components)
             {
                 SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
             };
@@ -128,6 +141,7 @@ public static class OperationErrorCodes
     public const string AssetStateInvalid = "FA_ASSET_STATE_INVALID";
     public const string Status = "FA_OPERATION_STATUS";
     public const string Invalid = "FA_OPERATION_INVALID";
+    public const string AllocationActive = "FA_ANALYTIC_ALLOCATION_ACTIVE";
 }
 
 /// <summary>Cheia din DefaultsJson a tranzactiei BMF care cere confirmarea primitorului (M4 3.1, decizia 3).</summary>

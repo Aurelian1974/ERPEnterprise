@@ -121,6 +121,38 @@ internal sealed class GetAssetIntakeHandler(IAssetIntakeStore store, ICurrentCon
 }
 
 /// <summary>Regulile comune ale handler-elor intrarii.</summary>
+/// <summary>
+/// Locul cerut de analiticele de loc si gestiune la validarea intrarii (M4.1c, decizia din 10.12.2026: gestiunea se alege la introducerea fisei):
+/// cu analitic pe loc, linia are locatia; cu analitic pe gestiune, linia are gestiunea. Altfel nota intrarii ar ajunge in coada „De contat”.
+/// </summary>
+public static class IntakeAnalyticPlace
+{
+    /// <summary>Mesajul primei linii careia ii lipseste un segment cerut; null cand toate liniile sunt complete sau firma nu tine analitice.</summary>
+    public static string? Missing(FixedAssetSettingsDto? settings, IEnumerable<(short LineNumber, int? LocationId, int? CustodyId)> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (settings is null)
+        {
+            return null;
+        }
+
+        foreach (var (number, location, custody) in lines.OrderBy(l => l.LineNumber))
+        {
+            if (settings.PlacementAccountAnalytics > 0 && location is null)
+            {
+                return $"Linia {number}: conturile se țin pe analitice de loc; alegeți locația fișei.";
+            }
+
+            if (settings.CustodyAccountAnalytics && custody is null)
+            {
+                return $"Linia {number}: conturile se țin pe analitice de gestiune; alegeți gestiunea fișei.";
+            }
+        }
+
+        return null;
+    }
+}
+
 internal static class IntakeRules
 {
     public static ErpException NotFound() => ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Intrarea nu există în firma curentă.");
@@ -232,7 +264,7 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
                     string.IsNullOrWhiteSpace(input.SerialNumber) ? null : input.SerialNumber.Trim(), input.ManufactureYear, input.WarrantyUntil,
                     parent, input.SupplierPartnerId, source?.DocumentType, source?.DocumentId, source?.LineId,
                     string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
-                    [.. books.Select(b => b with { PriorAccumulatedDepreciation = prior[b.BookCode][piece] })]));
+                    [.. books.Select(b => b with { PriorAccumulatedDepreciation = prior[b.BookCode][piece] })], input.CustodyId));
             }
         }
 
@@ -274,6 +306,12 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         }
 
         var settings = await config.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        // Preluarea initiala nu face nota, deci nu cere analiticul; repartizarea pe analitice muta apoi soldurile (M4.1c).
+        if (!opening && IntakeAnalyticPlace.Missing(settings, intake.Lines.Select(l => (l.LineNumber, l.LocationId, l.CustodyId))) is { } missing)
+        {
+            throw IntakeRules.Invalid(IntakeErrorCodes.PlacementRequired, missing);
+        }
+
         var scope = await checker.BeginAsync(intake.DocumentDate, settings, opening, cancellationToken).ConfigureAwait(false);
         var below = new List<long>();
         foreach (var line in intake.Lines)

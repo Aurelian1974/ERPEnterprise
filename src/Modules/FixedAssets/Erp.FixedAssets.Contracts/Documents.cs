@@ -18,6 +18,9 @@ public static class FixedAssetDocumentTypes
     public const string AssetCommissioning = "FixedAssets.AssetCommissioning";
     public const string DepreciationRun = "FixedAssets.DepreciationRun";
     public const string AssetTransfer = "FixedAssets.AssetTransfer";
+
+    /// <summary>Repartizarea soldurilor pe analiticele de loc si gestiune (M4.1c), fara serie: referinta notei e REP-&lt;Id&gt;.</summary>
+    public const string AnalyticAllocation = "FixedAssets.AnalyticAllocation";
     public const string AssetValueChange = "FixedAssets.AssetValueChange";
     public const string AssetConservation = "FixedAssets.AssetConservation";
     public const string AssetRestructure = "FixedAssets.AssetRestructure";

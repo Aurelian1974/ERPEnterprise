@@ -35,7 +35,7 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
             h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines.Select(l => new AssetCommissioningLineDto(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.AssetName, l.AssetStatus, l.SourceDocumentType,
                 l.SourceDocumentId, l.SourceLineId, l.IntakeNumber, l.Finding, l.Observations,
-                [.. books[l.AssetId].Select(b => new AssetBookStart(b.BookCode, Date(b.DepreciationStart)))]))],
+                [.. books[l.AssetId].Select(b => new AssetBookStart(b.BookCode, Date(b.DepreciationStart)))], l.CustodyId))],
             [.. members.Select(m => new AssetCommissioningMemberDto(m.EmployeeId, m.EmployeeName, m.IsChairman, m.Role))],
             h.RowVersion);
     }
@@ -50,9 +50,11 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
         lines.Columns.Add("SourceLineId", typeof(long));
         lines.Columns.Add("Finding", typeof(byte));
         lines.Columns.Add("Observations", typeof(string));
+        lines.Columns.Add("CustodyId", typeof(int));
         foreach (var l in record.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, (object?)l.Observations ?? DBNull.Value);
+            lines.Rows.Add(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, (object?)l.Observations ?? DBNull.Value,
+                (object?)l.CustodyId ?? DBNull.Value);
         }
 
         var members = new DataTable();
@@ -123,7 +125,8 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
         byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, long AssetId, string? InventoryNumber, string AssetName, byte AssetStatus,
-        string SourceDocumentType, long SourceDocumentId, long SourceLineId, string? IntakeNumber, byte Finding, string? Observations);
+        string SourceDocumentType, long SourceDocumentId, long SourceLineId, string? IntakeNumber, byte Finding, string? Observations,
+        int? CustodyId);
 
     private sealed record MemberRow(int EmployeeId, string EmployeeName, bool IsChairman, string? Role);
 

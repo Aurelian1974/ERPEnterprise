@@ -40,6 +40,9 @@ BEGIN
         THROW 65117, N'Un membru al comisiei nu este angajat al firmei.', 1;
     IF (SELECT COUNT(*) FROM @Members WHERE IsChairman = 1) > 1
         THROW 65117, N'Comisia are un singur președinte.', 1;
+    IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.CustodyId IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM fa.AssetCustody AS c WHERE c.Id = l.CustodyId AND c.CompanyId = @CompanyId AND c.IsActive = 1))
+        THROW 65117, N'Gestiunea aleasă nu există sau nu este activă în firma curentă.', 1;
 
     IF @Id IS NULL
     BEGIN
@@ -66,8 +69,9 @@ BEGIN
         DELETE FROM fa.AssetCommissioningMember WHERE AssetCommissioningId = @Id;
     END
 
-    INSERT INTO fa.AssetCommissioningLine (AssetCommissioningId, LineNumber, AssetId, SourceDocumentType, SourceDocumentId, SourceLineId, Finding, Observations)
-    SELECT @Id, l.LineNumber, m.AssetId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, l.Observations
+    INSERT INTO fa.AssetCommissioningLine (AssetCommissioningId, LineNumber, AssetId, SourceDocumentType, SourceDocumentId, SourceLineId, Finding, Observations,
+        CustodyId)
+    SELECT @Id, l.LineNumber, m.AssetId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, l.Observations, l.CustodyId
     FROM @Lines AS l
     JOIN @Map AS m ON m.LineNumber = l.LineNumber;
 

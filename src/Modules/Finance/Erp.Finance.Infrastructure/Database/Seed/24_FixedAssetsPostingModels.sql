@@ -228,3 +228,30 @@ FROM (VALUES
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixMutat' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Repartizarea soldurilor pe analitice (02.15 M4 3.1, pasul M4.1c; MijloaceFixeRepartizate): aceleasi componente ca la bonul de miscare; ...Out vine
+-- cu analiticul gol (contul sintetic al grupei), ...In cu analiticul fisei. Stornarea vine cu sumele de semn opus.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'MijloaceFixeRepartizate', N'Repartizarea soldurilor mijloacelor fixe pe analitice', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'MijloaceFixeRepartizate');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'MijloaceFixeRepartizate' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, NULL, 4, N'{DocumentNumber}'
+FROM (VALUES
+        (1, 'PlacementGrossIn',         1, 'FixedAsset'),
+        (2, 'PlacementGrossOut',        2, 'FixedAsset'),
+        (3, 'PlacementDepreciationOut', 1, 'AccumulatedDepreciation'),
+        (4, 'PlacementDepreciationIn',  2, 'AccumulatedDepreciation'),
+        (5, 'PlacementImpairmentOut',   1, 'ImpairmentAllowance'),
+        (6, 'PlacementImpairmentIn',    2, 'ImpairmentAllowance'))
+    AS x (LineNumber, Component, Side, AccountKey)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijloaceFixeRepartizate' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

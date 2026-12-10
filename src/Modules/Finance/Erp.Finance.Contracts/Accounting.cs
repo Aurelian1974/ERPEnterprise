@@ -70,6 +70,12 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     public int? PartnerId { get; init; }
     public int? EmployeeId { get; init; }
     public bool IsReversal { get; init; }
+
+    /// <summary>
+    /// Nota e o reclasificare (SourceKind 3, C1 3.4): poate atinge un cont care are analitice in vigoare, ca sa mute soldul de pe el pe analitice
+    /// (repartizarea soldurilor mijloacelor fixe pe analiticele de loc si gestiune, 02.15 M4.1c). Stornarea la sursa o gaseste ca pe o nota automata.
+    /// </summary>
+    public bool IsReclassification { get; init; }
     public long? ReversedDocumentId { get; init; }
 
     /// <summary>Statusul e-Factura al facturii pentru registrul de TVA (C4 3.1, C4.1b): 1 in e-Factura, 2 lipsa din e-Factura, null nu se aplica.</summary>

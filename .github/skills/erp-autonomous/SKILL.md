@@ -8,7 +8,7 @@ description: 'Lucru autonom pe mai multi pasi, fara intrebari in timpul sesiunii
 
 Cererea da obiectivul si criteriile de acceptare. Aplica [AGENTS.md](../../../AGENTS.md); fiecare pas urmeaza skill-ul potrivit ([erp-vertical-slice](../erp-vertical-slice/SKILL.md), [erp-module-spec](../erp-module-spec/SKILL.md), [erp-installer](../erp-installer/SKILL.md)); aici e doar cadrul sesiunii.
 
-Fisierele sesiunii, in `.claude/work/` (ignorat de Git, fara secrete): `PLAN.md`, `PROGRESS.md` (pas, `FACUT`/`BLOCAT`, commit, integrarea SQL, ce a ramas), `DECISIONS.md` (context, variante, alegere, motiv, de revazut). La reluare citeste-le si `git log`.
+Fisierele sesiunii, in `.claude/work/` (ignorat de Git, fara secrete): `PLAN.md`, `PROGRESS.md` (pas, `FACUT`/`BLOCAT`, commit, integrarea SQL, ce a ramas), `DECISIONS.md` (context, variante, alegere, motiv, de revazut). La reluare citeste-le si `git log`. La fiecare pas verifica si actualizeaza lista „Ramase de facut” a partii (regula din `AGENTS.md`, Lucru si verificare).
 
 ## Faza 0 - recunoastere
 

@@ -65,8 +65,9 @@ BEGIN
     WHERE l.OpeningCommissioningDate IS NOT NULL;
 
     INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
-        CreatedBy)
-    SELECT l.AssetId, @DocumentDate, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, 'FixedAssets.AssetIntake', @Id, @UserId
+        CreatedBy, CustodyId)
+    SELECT l.AssetId, @DocumentDate, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, 'FixedAssets.AssetIntake', @Id, @UserId,
+           l.CustodyId
     FROM fa.AssetIntakeLine AS l
     WHERE l.AssetIntakeId = @Id;
 

@@ -92,8 +92,9 @@ internal static class CommissioningErrors
 
         return [.. document.Lines.Select(l => byAsset.TryGetValue(l.AssetId, out var f)
             ? new CommissioningLineRecord(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, f.Finding,
-                string.IsNullOrWhiteSpace(f.Observations) ? null : f.Observations.Trim())
-            : new CommissioningLineRecord(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, l.Observations))];
+                string.IsNullOrWhiteSpace(f.Observations) ? null : f.Observations.Trim(), f.CustodyId)
+            : new CommissioningLineRecord(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, l.Observations,
+                l.CustodyId))];
     }
 
     public static List<CommissioningMemberInput> Members(IReadOnlyList<CommissioningMemberInput> members) =>

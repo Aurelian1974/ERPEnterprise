@@ -144,6 +144,17 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/transfers/{id:long}/cancel", (long id, CancelAssetTransfer body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetTransfer").Saves<SavedAssetTransfer>();
 
+        // Repartizarea soldurilor pe analitice (M4.1c).
+        fa.MapGet("/analytic-allocations/preview", (DateOnly date, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAnalyticAllocationPreview(date), ct)).WithName("GetAnalyticAllocationPreview")
+            .Produces<IReadOnlyList<AnalyticAllocationPreviewLineDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/analytic-allocations", (ISender sender, CancellationToken ct) => sender.Send(new GetAnalyticAllocations(), ct))
+            .WithName("GetAnalyticAllocations").Produces<IReadOnlyList<AnalyticAllocationDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/analytic-allocations", (CreateAnalyticAllocation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAnalyticAllocation").Saves<SavedAnalyticAllocation>();
+        fa.MapPost("/analytic-allocations/{id:long}/reverse", (long id, ReverseAnalyticAllocation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAnalyticAllocation").Saves<SavedAnalyticAllocation>();
+
         // Documentul de modificare a valorii (M4 3.2; pasul M4.2, modernizarea).
         fa.MapGet("/value-changes", (string? changeKind, byte? status, DateOnly? dateFrom, DateOnly? dateTo, ISender sender, CancellationToken ct) =>
             sender.Send(new GetAssetValueChanges(changeKind, status, dateFrom, dateTo), ct)).WithName("GetAssetValueChanges")

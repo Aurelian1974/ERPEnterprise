@@ -12,6 +12,8 @@ USING (VALUES
     (N'FixedAssets.AssetCommissioning',     N'Proces-verbal de recepție și punere în funcțiune'),
     (N'FixedAssets.DepreciationRun',        N'Fișa de amortizare lunară'),
     (N'FixedAssets.AssetTransfer',          N'Bon de mișcare a mijloacelor fixe'),
+    -- Repartizarea soldurilor pe analiticele de loc și gestiune (M4.1c), fără serie proprie: referința notei e REP-<Id>.
+    (N'FixedAssets.AnalyticAllocation',     N'Repartizarea soldurilor mijloacelor fixe pe analitice'),
     (N'FixedAssets.AssetValueChange',       N'Modificare de valoare a mijlocului fix'),
     (N'FixedAssets.AssetConservation',      N'Conservare și repunere în funcțiune'),
     (N'FixedAssets.AssetRestructure',       N'Compunere și descompunere de mijloace fixe'),

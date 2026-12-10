@@ -17333,6 +17333,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/analytic-allocations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAnalyticAllocationPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/analytic-allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAnalyticAllocations"];
+        put?: never;
+        post: operations["CreateAnalyticAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/analytic-allocations/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAnalyticAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/value-changes": {
         parameters: {
             query?: never;
@@ -17973,6 +18021,48 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        AnalyticAllocationDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            allocationDate: string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: double */
+            grossValue: number;
+            /** Format: double */
+            accumulatedDepreciation: number;
+            /** Format: double */
+            impairment: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AnalyticAllocationPreviewLineDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            accountAnalytic: null | string;
+            /** Format: double */
+            grossValue: number;
+            /** Format: double */
+            accumulatedDepreciation: number;
+            /** Format: double */
+            impairment: number;
+        };
         AnalyzeNomenclatureImport: {
             /** Format: int16 */
             year: number;
@@ -18281,6 +18371,8 @@ export interface components {
             finding: number;
             observations: null | string;
             books: components["schemas"]["AssetBookStart"][];
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         AssetCommissioningListItemDto: {
             /** Format: int64 */
@@ -18592,6 +18684,8 @@ export interface components {
             warrantyUntil?: null | string;
             notes?: null | string;
             books?: null | components["schemas"]["AssetIntakeBookInput"][];
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         AssetIntakeLineDto: {
             /** Format: int64 */
@@ -18648,6 +18742,8 @@ export interface components {
             openingIntakeDate?: null | string;
             /** Format: date */
             openingCommissioningDate?: null | string;
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         AssetIntakeLineInput: {
             name: string;
@@ -18695,6 +18791,8 @@ export interface components {
             supplierPartnerId?: null | number;
             notes?: null | string;
             books?: null | components["schemas"]["AssetIntakeBookInput"][];
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         AssetIntakeListItemDto: {
             /** Format: int64 */
@@ -20853,6 +20951,8 @@ export interface components {
             /** Format: uint8 */
             finding: number;
             observations?: null | string;
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         CommissioningMemberInput: {
             /** Format: int32 */
@@ -21612,6 +21712,8 @@ export interface components {
             warrantyUntil?: null | string;
             notes?: null | string;
             books?: null | components["schemas"]["AssetIntakeBookInput"][];
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         ConstructionStockIssueDto: {
             /** Format: int32 */
@@ -21837,6 +21939,11 @@ export interface components {
             /** Format: int32 */
             vatRateId: null | number;
             header: components["schemas"]["InvoiceHeaderInput"];
+        };
+        CreateAnalyticAllocation: {
+            /** Format: date */
+            date: string;
+            notes: null | string;
         };
         CreateAssetTransfer: {
             /** Format: int32 */
@@ -33786,6 +33893,15 @@ export interface components {
             id: number;
             comment: string;
         };
+        ReverseAnalyticAllocation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ReverseAndReinvoice: {
             /** Format: int64 */
             invoiceId: number;
@@ -36321,6 +36437,12 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo: null | string;
+        };
+        SavedAnalyticAllocation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SavedAssetTransfer: {
             /** Format: int64 */
@@ -108803,6 +108925,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedAssetTransfer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAnalyticAllocationPreview: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticAllocationPreviewLineDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAnalyticAllocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticAllocationDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAnalyticAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAnalyticAllocation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAnalyticAllocation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAnalyticAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAnalyticAllocation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAnalyticAllocation"];
                 };
             };
             /** @description Bad Request */

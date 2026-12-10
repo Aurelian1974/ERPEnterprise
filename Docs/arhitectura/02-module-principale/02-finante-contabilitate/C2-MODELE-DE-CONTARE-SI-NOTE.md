@@ -62,7 +62,7 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3.
 
 Orice eveniment care trebuie contat poartă, pe lângă datele lui de business, un bloc standard `Accounting`. Modulele nu știu nimic despre conturi; trimit **componente de sumă** cu atributele lor.
 
-**Antet**: `CompanyId`, `SourceModule`, `DocumentType` (cod: `SalesInvoice`, `SupplierInvoice`, `CashReceipt`, `StockIssue`...), `DocumentId`, `DocumentNumber`, `DocumentDate`, `AccountingDate`, `PartnerId`, `EmployeeId`, `CurrencyCode`, `ExchangeRate`, `IsReversal`, `ReversedDocumentId`, atribute de antet (`Flags`: `VatOnCollection`, `ReverseCharge`, `Advance`, `IntraCommunity`, `Import`, `Export`), `Description`.
+**Antet**: `CompanyId`, `SourceModule`, `DocumentType` (cod: `SalesInvoice`, `SupplierInvoice`, `CashReceipt`, `StockIssue`...), `DocumentId`, `DocumentNumber`, `DocumentDate`, `AccountingDate`, `PartnerId`, `EmployeeId`, `CurrencyCode`, `ExchangeRate`, `IsReversal`, `ReversedDocumentId`, `IsReclassification` (adăugat la 02.15 M4.1c), atribute de antet (`Flags`: `VatOnCollection`, `ReverseCharge`, `Advance`, `IntraCommunity`, `Import`, `Export`), `Description`.
 
 **Componente** (listă): 
 
@@ -239,6 +239,8 @@ C3 nu închide luna cât timp există rânduri în așteptare cu data contabilă
 3. Pentru fiecare linie a variantei: filtrează componentele, rezolvă contul (3.4), copiază dimensiunile, aplică semnul și partea, grupează după `GroupBy`.
 4. Verifică nota (regulile 2 și 8) și perioada (`IAccountingPeriodGuard`). La orice eroare: rând în `PostingQueue`, fără notă, și consumul mesajului se consideră reușit (mesajul nu se reîncearcă la nesfârșit în inbox).
 5. Alocă numărul din seria jurnalului, scrie nota validată și liniile (`fin.usp_JournalEntry_Insert`, TVP), aplică maparea în planurile alternative (C1, 4.3) și publică `NotaContabilaValidata`, toate în aceeași tranzacție.
+
+**Nota de reclasificare trimisă de un modul (`IsReclassification`, 10.12.2026, pasul 02.15 M4.1c).** Nota se scrie ca reclasificare (`SourceKind` 3), deci poate atinge un cont care are analitice în vigoare, ca să mute soldul de pe el pe analitice (aceeași regulă ca la „Împarte contul”, C1 3.4). Singurul folositor e repartizarea soldurilor mijloacelor fixe pe analiticele de loc și gestiune. Stornarea la sursă (4.2) găsește o astfel de notă la fel ca pe o notă automată.
 
 ### 4.2 Documentul stornat la sursă
 

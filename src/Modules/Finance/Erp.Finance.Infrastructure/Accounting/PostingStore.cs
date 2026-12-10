@@ -73,7 +73,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
             SourceEventId = request.EventId, VariantId = variantId, Description = Description(p), UserId = PostingService.SystemUserId,
             request.EventType, Payload = JsonSerializer.Serialize(p, Json),
-            Lines = LinesJson(lines),
+            Lines = LinesJson(lines), p.IsReclassification,
         }, ct)).ConfigureAwait(false);
         return await Written(grid).ConfigureAwait(false);
     }

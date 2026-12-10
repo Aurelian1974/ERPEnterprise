@@ -21,7 +21,7 @@ export const OPENING_COLUMNS = [
   ['InventoryNumber', true], ['Name', true], ['Group', true], ['Classification', false], ['IntakeDate', true], ['CommissioningDate', true],
   ['BookValue', true], ['TaxValue', false], ['BookDepreciation', true], ['BookMonths', true], ['TaxDepreciation', true], ['TaxMonths', true],
   ['BookMethod', true], ['BookLife', true], ['TaxMethod', true], ['TaxLife', true], ['Reserve', false], ['Impairment', false], ['Location', false],
-  ['Responsible', false], ['CostCenter', false], ['Serial', false], ['ManufactureYear', false], ['Supplier', false], ['Parent', false],
+  ['Responsible', false], ['CostCenter', false], ['Serial', false], ['ManufactureYear', false], ['Supplier', false], ['Parent', false], ['Custody', false],
 ] as const satisfies readonly (readonly [string, boolean])[];
 
 /** Data de deschidere: ultima zi a lunii dinaintea primei luni gestionate in ERP (aaaa-ll), ca aaaa-ll-zz. */

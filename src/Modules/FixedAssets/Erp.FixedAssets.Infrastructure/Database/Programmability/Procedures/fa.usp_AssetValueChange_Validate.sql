@@ -164,11 +164,12 @@ BEGIN
         JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId;
 
         INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
-            CreatedBy)
-        SELECT c.AssetId, @Date, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, 'FixedAssets.AssetValueChange', @Id, @UserId
+            CreatedBy, CustodyId)
+        SELECT c.AssetId, @Date, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, 'FixedAssets.AssetValueChange', @Id, @UserId,
+               p.CustodyId
         FROM @Components AS c
         JOIN fa.AssetValueChangeLine AS l ON l.Id = c.LineId
-        CROSS APPLY (SELECT TOP (1) x.LocationId, x.ResponsibleEmployeeId, x.CostCenterId, x.DepartmentId
+        CROSS APPLY (SELECT TOP (1) x.LocationId, x.ResponsibleEmployeeId, x.CostCenterId, x.DepartmentId, x.CustodyId
                      FROM fa.AssetPlacement AS x WHERE x.AssetId = l.AssetId ORDER BY x.ValidFrom DESC) AS p;
     END;
 

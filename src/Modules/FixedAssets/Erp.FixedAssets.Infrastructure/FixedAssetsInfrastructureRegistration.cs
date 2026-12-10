@@ -66,6 +66,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Contracts.IDepreciationForecast>(sp => sp.GetRequiredService<Application.Depreciation.DepreciationForecastService>());
         // Operatiile M4 (pasul M4.1): bonul de miscare, locul la o data (IAssetPlacementQuery), perioada documentelor M4.
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
+        services.AddScoped<Application.Operations.IAnalyticAllocationStore, Operations.AnalyticAllocationStore>();
         services.AddScoped<Application.Operations.OperationPeriodGuard>();
         services.AddScoped<IAssetPlacementQuery, Application.Operations.AssetPlacementQuery>();
         // Documentul de modificare a valorii (pasul M4.2, modernizarea).
@@ -148,6 +149,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65404] = (ErpErrorKind.Validation, "FA_TRANSFER_SAME_PLACE"),
         [65405] = (ErpErrorKind.Conflict, "FA_OPERATION_STATUS"),
         [65406] = (ErpErrorKind.Validation, "FA_OPERATION_INVALID"),
+        [65407] = (ErpErrorKind.Conflict, "FA_ANALYTIC_ALLOCATION_ACTIVE"),
         [65410] = (ErpErrorKind.Validation, "FA_IMPROVEMENT_AMOUNT_INVALID"),
         [65411] = (ErpErrorKind.Conflict, "FA_SOURCE_LINE_CONSUMED"),
         [65412] = (ErpErrorKind.Validation, "FA_NEW_LIFE_REQUIRED"),

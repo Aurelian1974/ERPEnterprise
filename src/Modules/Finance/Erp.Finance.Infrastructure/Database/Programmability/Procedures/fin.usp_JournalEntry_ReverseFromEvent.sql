@@ -29,7 +29,7 @@ BEGIN
     DECLARE @Original bigint, @Journal int;
     SELECT TOP (1) @Original = Id, @Journal = JournalId
     FROM fin.JournalEntry WITH (UPDLOCK, HOLDLOCK)
-    WHERE CompanyId = @CompanyId AND SourceKind = 1 AND Status = 2 AND SourceDocumentType = @OriginalDocumentType AND SourceDocumentId = @OriginalDocumentId
+    WHERE CompanyId = @CompanyId AND SourceKind IN (1, 3) AND Status = 2 AND SourceDocumentType = @OriginalDocumentType AND SourceDocumentId = @OriginalDocumentId
     ORDER BY Id DESC;
     IF @Original IS NULL
     BEGIN

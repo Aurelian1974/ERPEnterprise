@@ -53,6 +53,8 @@ export interface AssetLineDraft {
   readonly locationId: number | null;
   readonly responsibleEmployeeId: number | null;
   readonly costCenterId: number | null;
+  /** Gestiunea de mijloace fixe (nomenclatorul CUSTODY, M4.1c), copiata pe locul fisei la validare. */
+  readonly custodyId: number | null;
   readonly serialNumber: string;
   readonly manufactureYear: string;
   readonly warrantyUntil: string;
@@ -60,8 +62,8 @@ export interface AssetLineDraft {
 }
 
 export const emptyLine = (assetGroupId: number | null = null): AssetLineDraft => ({
-  name: '', assetGroupId, classificationCode: '', locationId: null, responsibleEmployeeId: null, costCenterId: null, serialNumber: '', manufactureYear: '',
-  warrantyUntil: '', notes: '',
+  name: '', assetGroupId, classificationCode: '', locationId: null, responsibleEmployeeId: null, costCenterId: null, custodyId: null, serialNumber: '',
+  manufactureYear: '', warrantyUntil: '', notes: '',
 });
 
 interface LineSource {
@@ -71,6 +73,7 @@ interface LineSource {
   readonly locationId?: number | null;
   readonly responsibleEmployeeId?: number | null;
   readonly costCenterId?: number | null;
+  readonly custodyId?: number | null;
   readonly serialNumber?: string | null;
   readonly manufactureYear?: number | null;
   readonly warrantyUntil?: string | null;
@@ -79,7 +82,8 @@ interface LineSource {
 
 export const lineDraftOf = (l: LineSource): AssetLineDraft => ({
   name: l.name, assetGroupId: l.assetGroupId, classificationCode: l.classificationCode ?? '', locationId: l.locationId ?? null,
-  responsibleEmployeeId: l.responsibleEmployeeId ?? null, costCenterId: l.costCenterId ?? null, serialNumber: l.serialNumber ?? '',
+  responsibleEmployeeId: l.responsibleEmployeeId ?? null, costCenterId: l.costCenterId ?? null, custodyId: l.custodyId ?? null,
+  serialNumber: l.serialNumber ?? '',
   manufactureYear: l.manufactureYear == null ? '' : String(l.manufactureYear), warrantyUntil: l.warrantyUntil ?? '', notes: l.notes ?? '',
 });
 
@@ -95,6 +99,7 @@ export function lineFields(draft: AssetLineDraft, classifications: readonly Clas
     locationId: draft.locationId,
     responsibleEmployeeId: draft.responsibleEmployeeId,
     costCenterId: draft.costCenterId,
+    custodyId: draft.custodyId,
     serialNumber: blank(draft.serialNumber),
     manufactureYear: blank(draft.manufactureYear) === null ? null : Number(draft.manufactureYear.trim()),
     warrantyUntil: blank(draft.warrantyUntil),
@@ -141,6 +146,7 @@ export function AssetLineFields({ draft, options, onChange, disabled, idPrefix, 
   const set = (patch: Partial<AssetLineDraft>) => onChange({ ...draft, ...patch });
   const groups = options.groups.filter((g) => (g.isActive || g.id === draft.assetGroupId) && (groupNatures ?? [1, 2, 3]).includes(g.nature));
   const costCenters = options.lookups.dimensions.filter((d) => d.dimensionType === 'COST_CENTER');
+  const custodies = options.reasons.filter((r) => r.kind === 'CUSTODY' && (r.isActive || r.id === draft.custodyId));
   const error = (key: keyof AssetLineDraft) => errors[key] !== undefined && <span className="field-error" role="alert">{t(errors[key])}</span>;
   return (
     <div className="cols3">
@@ -185,6 +191,14 @@ export function AssetLineFields({ draft, options, onChange, disabled, idPrefix, 
           {costCenters.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
         </select>
       </label>
+      {custodies.length > 0 && (
+        <label className="stacked">{t('fa.bmf.custody')}
+          <select className="cell-input" value={draft.custodyId ?? ''} disabled={disabled} onChange={(e) => set({ custodyId: idOf(e.target.value) })}>
+            <option value="">—</option>
+            {custodies.map((c) => <option key={c.id} value={c.id ?? ''}>{`${c.code} · ${c.name}`}</option>)}
+          </select>
+        </label>
+      )}
       <label className="stacked">{t('fa.asset.serial')}
         <input className="cell-input" value={draft.serialNumber} maxLength={100} disabled={disabled} onChange={(e) => set({ serialNumber: e.target.value })} />
       </label>

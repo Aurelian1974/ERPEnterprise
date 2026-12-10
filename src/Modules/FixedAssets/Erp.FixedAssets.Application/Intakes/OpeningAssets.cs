@@ -46,6 +46,7 @@ public static class OpeningAssetSheet
         new("ManufactureYear", "An de fabricație", false, ""),
         new("Supplier", "Furnizor (cod sau cod fiscal)", false, ""),
         new("Parent", "Componentă a (numărul de inventar al fișei principale)", false, ""),
+        new("Custody", "Gestiune (cod)", false, ""),
     ];
 
     /// <summary>O data scrisa ca in Excel (aaaa-ll-zz) sau romaneste (zz.ll.aaaa).</summary>
@@ -291,7 +292,7 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
         var keys = new List<(string, string)>();
         foreach (var row in rows)
         {
-            foreach (var (kind, column) in new[] { ("INV", 0), ("LOC", 18), ("EMP", 19), ("CC", 20), ("SUP", 23) })
+            foreach (var (kind, column) in new[] { ("INV", 0), ("LOC", 18), ("EMP", 19), ("CC", 20), ("SUP", 23), ("CUS", 25) })
             {
                 if (Text(row, column) is { } value)
                 {
@@ -389,9 +390,10 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
         }
 
         if (!Lookup(found, "LOC", Text(row, 18), out var location) || !Lookup(found, "EMP", Text(row, 19), out var employee)
-            || !Lookup(found, "CC", Text(row, 20), out var costCenter) || !Lookup(found, "SUP", Text(row, 23), out var supplier))
+            || !Lookup(found, "CC", Text(row, 20), out var costCenter) || !Lookup(found, "SUP", Text(row, 23), out var supplier)
+            || !Lookup(found, "CUS", Text(row, 25), out var custody))
         {
-            return Fail("Locația, responsabilul, centrul de cost sau furnizorul nu există (sau furnizorul nu e unic după codul fiscal).");
+            return Fail("Locația, responsabilul, centrul de cost, furnizorul sau gestiunea nu există (sau furnizorul nu e unic după codul fiscal).");
         }
 
         short? year = null;
@@ -441,7 +443,7 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
 
         var line = new AssetIntakeLineInput(name, group.Id, classificationId, bookValue.Value, LocationId: (int?)location, ResponsibleEmployeeId: (int?)employee,
             CostCenterId: (int?)costCenter, SerialNumber: serial, ManufactureYear: year, SupplierPartnerId: (int?)supplier,
-            Books: [.. books.Select(b => b.Input)]);
+            Books: [.. books.Select(b => b.Input)], CustodyId: (int?)custody);
         var checkBooks = books.Select(b => new AssetIntakeBookDto(b.Input.BookCode, b.Input.DepreciationProfileId, b.Input.UsefulLifeMonths, null,
             b.Input.PriorDepreciationMonths, b.Input.PriorAccumulatedDepreciation, 0m, null, null, b.Data.GrossValue, b.Data.Impairment,
             b.Data.RevaluationReserve)).ToList();

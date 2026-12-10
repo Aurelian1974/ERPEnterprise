@@ -104,11 +104,11 @@ public sealed record ConstructionStockIssueDto(int DocumentId, string Number, Da
 
 /// <summary>
 /// O fisa noua din decontare: denumirea, grupa (lipsind, grupa propusa a investitiei), clasa (lipsind, cea propusa), partea (procent, valoare sau ponderea cheii, dupa
-/// metoda), locul, responsabilul, seria si regimurile (lipsind, ale grupei).
+/// metoda), locul, gestiunea (M4.1c), responsabilul, seria si regimurile (lipsind, ale grupei).
 /// </summary>
 public sealed record ConstructionSettlementLineInput(string Name, decimal Share, int? AssetGroupId = null, int? ClassificationId = null, int? LocationId = null,
     int? ResponsibleEmployeeId = null, int? CostCenterId = null, int? DepartmentId = null, string? SerialNumber = null, short? ManufactureYear = null,
-    DateOnly? WarrantyUntil = null, string? Notes = null, IReadOnlyList<AssetIntakeBookInput>? Books = null);
+    DateOnly? WarrantyUntil = null, string? Notes = null, IReadOnlyList<AssetIntakeBookInput>? Books = null, int? CustodyId = null);
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetViewValues)]

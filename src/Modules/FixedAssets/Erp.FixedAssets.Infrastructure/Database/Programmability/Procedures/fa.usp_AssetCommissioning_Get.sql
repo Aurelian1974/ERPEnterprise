@@ -13,7 +13,7 @@ BEGIN
     WHERE c.Id = @Id AND c.CompanyId = @CompanyId;
 
     SELECT l.Id, l.LineNumber, l.AssetId, a.InventoryNumber, a.Name AS AssetName, a.Status AS AssetStatus, l.SourceDocumentType, l.SourceDocumentId,
-           l.SourceLineId, i.Number AS IntakeNumber, l.Finding, l.Observations
+           l.SourceLineId, i.Number AS IntakeNumber, l.Finding, l.Observations, l.CustodyId
     FROM fa.AssetCommissioningLine AS l
     JOIN fa.AssetCommissioning AS c ON c.Id = l.AssetCommissioningId AND c.CompanyId = @CompanyId
     JOIN fa.Asset AS a ON a.Id = l.AssetId

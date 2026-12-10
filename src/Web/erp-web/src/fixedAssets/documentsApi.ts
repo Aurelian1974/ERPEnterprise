@@ -201,6 +201,7 @@ export const detailsOf = (intake: Intake): IntakeLineDetail[] => intake.lines.ma
   responsibleEmployeeId: l.responsibleEmployeeId,
   costCenterId: l.costCenterId,
   departmentId: l.departmentId,
+  custodyId: l.custodyId ?? null,
   serialNumber: l.serialNumber,
   manufactureYear: l.manufactureYear,
   warrantyUntil: l.warrantyUntil,
@@ -217,7 +218,7 @@ export const inputsOf = (intake: Intake): IntakeLineInput[] => intake.lines.map(
   name: l.name, assetGroupId: l.assetGroupId, classificationId: l.classificationId, intakeValue: l.intakeValue, pieces: 1, nonDeductibleVat: l.nonDeductibleVat,
   additionalCost: l.additionalCost, itemId: l.itemId, itemVariantId: l.itemVariantId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId,
   costCenterId: l.costCenterId, departmentId: l.departmentId, serialNumber: l.serialNumber, manufactureYear: l.manufactureYear, warrantyUntil: l.warrantyUntil,
-  parentLineNumber: l.parentLineNumber, supplierPartnerId: l.supplierPartnerId, notes: l.notes, books: null,
+  parentLineNumber: l.parentLineNumber, supplierPartnerId: l.supplierPartnerId, notes: l.notes, books: null, custodyId: l.custodyId ?? null,
 }));
 
 /** Cate bucati se pot genera dintr-o linie a cozii: doar rest intreg (o fisa pe bucata). */

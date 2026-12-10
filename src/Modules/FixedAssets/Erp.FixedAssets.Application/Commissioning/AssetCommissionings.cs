@@ -10,12 +10,13 @@ namespace Erp.FixedAssets.Application.Commissioning;
 /// <summary>Un membru al comisiei: angajat al firmei; unul singur e presedinte.</summary>
 public sealed record CommissioningMemberInput(int EmployeeId, bool IsChairman, string? Role = null);
 
-/// <summary>Constatarea comisiei pe o fisa: 1 Conform · 2 Cu observatii (observatiile obligatorii).</summary>
-public sealed record CommissioningFindingInput(long AssetId, byte Finding, string? Observations = null);
+/// <summary>Constatarea comisiei pe o fisa: 1 Conform · 2 Cu observatii (observatiile obligatorii). CustodyId: gestiunea fisei (M4.1c), pusa pe locul
+/// fisei la validare, daca locul nu are inca gestiune.</summary>
+public sealed record CommissioningFindingInput(long AssetId, byte Finding, string? Observations = null, int? CustodyId = null);
 
 public sealed record AssetCommissioningLineDto(long Id, short LineNumber, long AssetId, string? InventoryNumber, string AssetName, byte AssetStatus,
     string SourceDocumentType, long SourceDocumentId, long SourceLineId, string? IntakeNumber, byte Finding, string? Observations,
-    IReadOnlyList<AssetBookStart> Books);
+    IReadOnlyList<AssetBookStart> Books, int? CustodyId = null);
 
 public sealed record AssetCommissioningMemberDto(int EmployeeId, string EmployeeName, bool IsChairman, string? Role);
 
@@ -34,7 +35,7 @@ public sealed record CommissioningRecord(long? Id, int CompanyId, int Transactio
     IReadOnlyList<CommissioningLineRecord> Lines, IReadOnlyList<CommissioningMemberInput> Members, byte[]? RowVersion);
 
 public sealed record CommissioningLineRecord(short LineNumber, string SourceDocumentType, long SourceDocumentId, long SourceLineId, byte Finding,
-    string? Observations);
+    string? Observations, int? CustodyId = null);
 
 /// <summary>Rezultatul salvarii: Id-ul liniilor dupa numarul lor, pentru legaturi.</summary>
 public sealed record WrittenCommissioning(long Id, byte[] RowVersion, IReadOnlyDictionary<short, long> LineIds);

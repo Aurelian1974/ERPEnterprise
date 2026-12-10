@@ -5,7 +5,8 @@ AS
 BEGIN
     -- Codurile unui fisier de preluare initiala (02.15 M2 3.8), ca JSON [{"k": tipul, "v": cheia}]: LOC locatia (codul), EMP angajatul (marca, exact),
     -- CC centrul de cost (codul valorii COST_CENTER), SUP furnizorul (codul sau codul fiscal; codul are prioritate) si INV numerele de inventar care
-    -- exista deja in firma (pe tot istoricul, 65104). Intoarce cheile gasite: tipul, cheia, Id-ul si Ambiguous (mai multi furnizori cu acelasi cod fiscal).
+    -- exista deja in firma (pe tot istoricul, 65104); CUS gestiunea de mijloace fixe (codul, M4.1c). Intoarce cheile gasite: tipul, cheia, Id-ul si
+    -- Ambiguous (mai multi furnizori cu acelasi cod fiscal).
     SET NOCOUNT ON;
 
     DECLARE @K TABLE (Kind varchar(3) NOT NULL, [Key] nvarchar(100) COLLATE DATABASE_DEFAULT NOT NULL, KeyUpper AS UPPER([Key]), PRIMARY KEY (Kind, [Key]));
@@ -43,5 +44,10 @@ BEGIN
     SELECT k.Kind, k.[Key], a.Id, CAST(0 AS bit)
     FROM @K AS k
     JOIN fa.Asset AS a ON a.CompanyId = @CompanyId AND a.InventoryNumberKey = k.KeyUpper
-    WHERE k.Kind = 'INV';
+    WHERE k.Kind = 'INV'
+    UNION ALL
+    SELECT k.Kind, k.[Key], CAST(c.Id AS bigint), CAST(0 AS bit)
+    FROM @K AS k
+    JOIN fa.AssetCustody AS c ON c.CompanyId = @CompanyId AND c.IsActive = 1 AND c.CodeKey = k.KeyUpper
+    WHERE k.Kind = 'CUS';
 END;

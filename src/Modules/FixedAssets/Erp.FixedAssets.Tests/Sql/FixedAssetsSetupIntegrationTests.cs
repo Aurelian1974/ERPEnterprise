@@ -215,7 +215,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'ADMIN_PATRIMONIU' AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code
             """));
-        // Cele 14 din M1 3.1 si costul investitiei (precizare M2.5), fara serie.
-        Assert.Equal(15, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
+        // Cele 14 din M1 3.1, costul investitiei (precizare M2.5) si repartizarea pe analitice (M4.1c), ultimele doua fara serie.
+        Assert.Equal(16, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
     }
 }

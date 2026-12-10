@@ -29,6 +29,9 @@ BEGIN
         THROW 65116, N'Componenta trebuie legată de o linie principală a aceleiași intrări.', 1;
     IF EXISTS (SELECT 1 FROM @Books AS b WHERE NOT EXISTS (SELECT 1 FROM @Lines AS l WHERE l.LineNumber = b.LineNumber))
         THROW 65116, N'Un regim nu are linia lui.', 1;
+    IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.CustodyId IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM fa.AssetCustody AS c WHERE c.Id = l.CustodyId AND c.CompanyId = @CompanyId AND c.IsActive = 1))
+        THROW 65116, N'Gestiunea aleasă nu există sau nu este activă în firma curentă.', 1;
 
     IF @Id IS NULL
     BEGIN
@@ -84,9 +87,9 @@ BEGIN
     JOIN @Map AS pm ON pm.LineNumber = c.ParentLineNumber;
 
     INSERT INTO fa.AssetIntakeLine (AssetIntakeId, LineNumber, AssetId, ParentLineNumber, IntakeValue, NonDeductibleVat, AdditionalCost, LocationId,
-        ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId, SourceLineId)
+        ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId, SourceLineId, CustodyId)
     SELECT @Id, l.LineNumber, m.AssetId, l.ParentLineNumber, l.IntakeValue, l.NonDeductibleVat, l.AdditionalCost, l.LocationId, l.ResponsibleEmployeeId,
-        l.CostCenterId, l.DepartmentId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId
+        l.CostCenterId, l.DepartmentId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.CustodyId
     FROM @Lines AS l
     JOIN @Map AS m ON m.LineNumber = l.LineNumber;
 

@@ -14,6 +14,7 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// <summary>
 /// Analiticele pe loc si gestiune (02.15 M4 3.1; pasul M4.1b, decizia din 10.12.2026): gestiunile firmei ca nomenclator, gestiunea pe loc si pe bon,
 /// nota bonului „21x.TM.G02 = 21x.CJ.G01” pe analiticele locatiei si gestiunii, stornarea cu nota inversa, bonul fara schimbare de analitic fara nota.
+/// Gestiunea aleasa la intrare sau la punerea in functiune (pasul M4.1c) ajunge pe locul fisei.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
@@ -70,21 +71,23 @@ public sealed class PlacementAnalyticsIntegrationTests(FixedAssetsDatabase datab
         return account;
     }
 
-    /// <summary>Doua laptopuri la Cluj (6.000 lei impreuna), gestiunea G01, puse in functiune pe 20.11.2026.</summary>
-    private async Task<IReadOnlyList<long>> Laptops(int custody)
+    /// <summary>Doua laptopuri la Cluj (6.000 lei impreuna), puse in functiune pe 20.11.2026; gestiunea aleasa la intrare sau la PIF (M4.1c).</summary>
+    private async Task<IReadOnlyList<long>> Laptops(int custody, bool atCommissioning = false)
     {
         var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'IT'", new { Database.CompanyId });
         var line = new AssetIntakeLineInput("Laptop Dell Latitude 5550", group, null, 6_000m, 2, LocationId: await Location("CJ"),
-            ResponsibleEmployeeId: await Admin(), CostCenterId: await CostCenter("CC-ADM-CJ"));
+            ResponsibleEmployeeId: await Admin(), CostCenterId: await CostCenter("CC-ADM-CJ"), CustodyId: atCommissioning ? null : custody);
         var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), Day, null, null, "Aport laptopuri", null, null, false, null, [line], null));
         var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
         var draft = await Send(new GenerateAssetCommissioning(await Transaction("PIF-MFI"),
             [.. intake.Lines.Select(l => new GenerationPick(FixedAssetDocumentTypes.AssetIntake, intake.Id, l.Id, 1m, null, null))],
-            new DateOnly(2026, 11, 20), "Recepție", [new CommissioningMemberInput(await Admin(), true, "Președinte")], null));
+            new DateOnly(2026, 11, 20), "Recepție", [new CommissioningMemberInput(await Admin(), true, "Președinte")],
+            atCommissioning ? [.. intake.Lines.Select(l => new CommissioningFindingInput(l.AssetId, 1, null, custody))] : null));
         await Send(new ValidateAssetCommissioning(draft.Id, draft.RowVersion));
         var assets = intake.Lines.Select(l => l.AssetId).ToList();
-        // Intrarea si punerea in functiune nu au inca gestiunea (sectiunea 5 a planului): locul initial o primeste aici.
-        await Execute("UPDATE fa.AssetPlacement SET CustodyId = @Custody WHERE AssetId IN @Assets", new { Custody = custody, Assets = assets });
+        Assert.All(intake.Lines, l => Assert.Equal(atCommissioning ? null : custody, l.CustodyId));
+        Assert.Equal([custody, custody], await QueryList<int>("SELECT CustodyId FROM fa.AssetPlacement WHERE AssetId IN @Assets AND ValidTo IS NULL",
+            new { Assets = assets }));
         return assets;
     }
 
@@ -151,10 +154,23 @@ public sealed class PlacementAnalyticsIntegrationTests(FixedAssetsDatabase datab
     public async Task A_transfer_that_keeps_the_location_and_custody_has_no_note()
     {
         Allow();
+        var g11 = await Custody("G11", "Gestiunea Cluj 2");
+        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'IT'", new { Database.CompanyId });
         await Execute("UPDATE fa.FixedAssetSettings SET PlacementAccountAnalytics = 1, CustodyAccountAnalytics = 1 WHERE CompanyId = @CompanyId",
             new { Database.CompanyId });
-        var g11 = await Custody("G11", "Gestiunea Cluj 2");
-        var laptops = await Laptops(g11);
+
+        // Cu analitic pe gestiune, intrarea fara gestiune nu se valideaza (nota ei ar ajunge in coada).
+        var line = new AssetIntakeLineInput("Monitor", group, null, 900m, LocationId: await Location("CJ"), ResponsibleEmployeeId: await Admin());
+        var monitor = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), Day, null, null, "Aport monitor", null, null, false, null, [line], null));
+        Assert.Equal(IntakeErrorCodes.PlacementRequired,
+            (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetIntake(monitor.Id, monitor.RowVersion)))).Code);
+
+        // Fise intrate inainte de activarea analiticelor: gestiunea vine la PIF.
+        await Execute("UPDATE fa.FixedAssetSettings SET PlacementAccountAnalytics = 0, CustodyAccountAnalytics = 0 WHERE CompanyId = @CompanyId",
+            new { Database.CompanyId });
+        var laptops = await Laptops(g11, atCommissioning: true);
+        await Execute("UPDATE fa.FixedAssetSettings SET PlacementAccountAnalytics = 1, CustodyAccountAnalytics = 1 WHERE CompanyId = @CompanyId",
+            new { Database.CompanyId });
 
         // Se schimba doar responsabilul: locatia si gestiunea raman, deci analiticul ramane si bonul nu are nota.
         var saved = await Send(new CreateAssetTransfer(await Transaction("BMF-MAN"), new DateOnly(2026, 11, 25), null, null, null, null,

@@ -32,4 +32,37 @@ public sealed class OperationRulesTests
         Assert.True(payload.IsReversal);
         Assert.Null(TransferAccounting.Build(57, "BMF 000057", new DateOnly(2026, 11, 25), reversal: false, []));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A1")]
+    public void The_allocation_note_is_a_reclassification_from_the_synthetic_account_to_the_asset_analytic()
+    {
+        var line = new AnalyticAllocationAccountingLine(1, 412, "MF 000412", 6, 10, "CJ.G01", 6_000m, 1_250m, 0m);
+        var payload = AllocationAccounting.Build(9, new DateOnly(2026, 11, 30), reversal: false, [line])!;
+
+        Assert.Equal(("FixedAssets.AnalyticAllocation", "REP-9"), (payload.DocumentType, payload.DocumentNumber));
+        Assert.True(payload.IsReclassification);
+        // ...Out cu analiticul gol: contul sintetic al grupei; ...In pe analiticul fisei.
+        Assert.Equal(["CJ.G01", "", "CJ.G01", ""], payload.Components.Select(c => c.AccountAnalytic));
+        Assert.Equal([-6_000m, -6_000m, -1_250m, -1_250m],
+            AllocationAccounting.Build(9, new DateOnly(2026, 12, 1), reversal: true, [line])!.Components.Select(c => c.AmountRon));
+        Assert.Null(AllocationAccounting.Build(9, new DateOnly(2026, 11, 30), reversal: false, []));
+    }
+
+    private static Application.Configuration.FixedAssetSettingsDto Settings(byte placement, bool custody) =>
+        new(false, 1, false, 5, false, 1, false, false, 1, 1, 1, 1, false, false, "", 0, false, null, [], PlacementAccountAnalytics: placement,
+            CustodyAccountAnalytics: custody);
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A1")]
+    public void The_intake_needs_the_location_and_custody_that_the_account_analytics_ask_for()
+    {
+        (short, int?, int?)[] lines = [(1, 5, 7), (2, 5, null)];
+
+        Assert.Null(Application.Intakes.IntakeAnalyticPlace.Missing(Settings(0, false), lines));
+        Assert.Null(Application.Intakes.IntakeAnalyticPlace.Missing(Settings(1, false), lines));
+        Assert.StartsWith("Linia 2:", Application.Intakes.IntakeAnalyticPlace.Missing(Settings(1, true), lines));
+        Assert.StartsWith("Linia 1:", Application.Intakes.IntakeAnalyticPlace.Missing(Settings(2, false), [(1, null, 7)]));
+        Assert.Null(Application.Intakes.IntakeAnalyticPlace.Missing(null, lines));
+    }
 }

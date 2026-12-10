@@ -34,6 +34,16 @@ public sealed record MijlocFixMutat(long AssetTransferId, string Number, DateOnl
     public AccountingPayload? Accounting { get; init; }
 }
 
+/// <summary>
+/// Repartizarea soldurilor pe analiticele de loc si gestiune (02.15 M4 3.1, pasul M4.1c) sau stornarea ei (IsReversal): valoarea bruta, amortizarea
+/// si deprecierea BOOK trec de pe contul sintetic al grupei pe analiticul fiecarei fise. Consumator: C2 (nota).
+/// </summary>
+public sealed record MijloaceFixeRepartizate(long AnalyticAllocationId, string Number, DateOnly AllocationDate, bool IsReversal, int AssetCount)
+    : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
+
 /// <summary>Efectul unui document de modificare a valorii pe o fisa si un regim (cu semn opus la stornare).</summary>
 public sealed record AssetValueDelta(long AssetId, string InventoryNumber, string BookCode, string MovementType, decimal GrossDelta, decimal DepreciationDelta,
     decimal ImpairmentDelta, decimal ReserveDelta);

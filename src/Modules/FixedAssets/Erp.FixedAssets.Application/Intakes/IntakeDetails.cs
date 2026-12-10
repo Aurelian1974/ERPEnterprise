@@ -11,7 +11,7 @@ namespace Erp.FixedAssets.Application.Intakes;
 /// <summary>Detaliile unei linii a ciornei generate; Books null = regimurile propuse de grupa.</summary>
 public sealed record AssetIntakeLineDetailInput(short LineNumber, string Name, int AssetGroupId, int? ClassificationId, int? LocationId = null,
     int? ResponsibleEmployeeId = null, int? CostCenterId = null, int? DepartmentId = null, string? SerialNumber = null, short? ManufactureYear = null,
-    DateOnly? WarrantyUntil = null, string? Notes = null, IReadOnlyList<AssetIntakeBookInput>? Books = null);
+    DateOnly? WarrantyUntil = null, string? Notes = null, IReadOnlyList<AssetIntakeBookInput>? Books = null, int? CustodyId = null);
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.IntakeCreate)]
@@ -74,7 +74,7 @@ internal sealed class SaveAssetIntakeDetailsHandler(IAssetIntakeStore intakes, I
             var d = requested[l.LineNumber];
             return new AssetIntakeLineInput(d.Name.Trim(), d.AssetGroupId, d.ClassificationId, l.IntakeValue, 1, l.NonDeductibleVat, l.AdditionalCost, l.ItemId,
                 l.ItemVariantId, d.LocationId, d.ResponsibleEmployeeId, d.CostCenterId, d.DepartmentId, Blank(d.SerialNumber), d.ManufactureYear, d.WarrantyUntil,
-                l.ParentLineNumber, l.SupplierPartnerId, Blank(d.Notes), d.Books);
+                l.ParentLineNumber, l.SupplierPartnerId, Blank(d.Notes), d.Books, d.CustodyId);
         }).ToList();
         var sources = current.Select(l => l.SourceDocumentType is { } type && l.SourceDocumentId is { } id ? new IntakeLineSource(type, id, l.SourceLineId) : null).ToList();
         var lines = await lineBuilder.BuildAsync(inputs, sources, cancellationToken).ConfigureAwait(false);

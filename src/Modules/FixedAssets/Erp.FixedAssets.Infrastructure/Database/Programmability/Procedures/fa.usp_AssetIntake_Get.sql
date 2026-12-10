@@ -18,7 +18,7 @@ BEGIN
     SELECT l.Id, l.LineNumber, l.AssetId, a.InventoryNumber, a.Name, a.ItemId, a.ItemVariantId, a.AssetGroupId, g.Code AS AssetGroupCode, a.ClassificationId,
            c.Code AS ClassificationCode, l.IntakeValue, l.NonDeductibleVat, l.AdditionalCost, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId,
            l.DepartmentId, a.SerialNumber, a.ManufactureYear, a.WarrantyUntil, l.ParentLineNumber, a.SupplierPartnerId, l.SourceDocumentType,
-           l.SourceDocumentId, l.SourceLineId, a.Notes, a.Status AS AssetStatus, l.OpeningIntakeDate, l.OpeningCommissioningDate
+           l.SourceDocumentId, l.SourceLineId, a.Notes, a.Status AS AssetStatus, l.OpeningIntakeDate, l.OpeningCommissioningDate, l.CustodyId
     FROM fa.AssetIntakeLine AS l
     JOIN fa.AssetIntake AS i ON i.Id = l.AssetIntakeId
     JOIN fa.Asset AS a ON a.Id = l.AssetId

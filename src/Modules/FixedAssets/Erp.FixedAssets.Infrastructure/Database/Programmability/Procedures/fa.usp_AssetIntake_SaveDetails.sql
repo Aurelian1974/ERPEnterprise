@@ -30,13 +30,17 @@ BEGIN
         THROW 65116, N'Liniile trimise nu sunt cele ale ciornei; reîncărcați documentul.', 1;
     IF EXISTS (SELECT 1 FROM @Books AS b WHERE NOT EXISTS (SELECT 1 FROM @Lines AS l WHERE l.LineNumber = b.LineNumber))
         THROW 65116, N'Un regim nu are linia lui.', 1;
+    IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.CustodyId IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM fa.AssetCustody AS c WHERE c.Id = l.CustodyId AND c.CompanyId = @CompanyId AND c.IsActive = 1))
+        THROW 65116, N'Gestiunea aleasă nu există sau nu este activă în firma curentă.', 1;
 
     UPDATE fa.AssetIntake
     SET AccountingDate = @AccountingDate, CommissionImmediately = @CommissionImmediately, Notes = @Notes, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;
 
     UPDATE x
-    SET LocationId = l.LocationId, ResponsibleEmployeeId = l.ResponsibleEmployeeId, CostCenterId = l.CostCenterId, DepartmentId = l.DepartmentId
+    SET LocationId = l.LocationId, ResponsibleEmployeeId = l.ResponsibleEmployeeId, CostCenterId = l.CostCenterId, DepartmentId = l.DepartmentId,
+        CustodyId = l.CustodyId
     FROM fa.AssetIntakeLine AS x
     JOIN @Lines AS l ON l.LineNumber = x.LineNumber
     WHERE x.AssetIntakeId = @Id;
