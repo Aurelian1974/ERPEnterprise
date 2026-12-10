@@ -694,7 +694,7 @@ Orice comandă MediatR din orice modul (creare, validare, stornare) trece prin a
 | 8 | `AuditBehavior` | Scrie `AuditEntry` pentru comenzile marcate `[Audited]`, în aceeași tranzacție | Rollback |
 | 9 | Commit | Documentul, outbox-ul și audit-ul se salvează împreună sau deloc (P8) | — |
 
-Interogările (`IQuery`) trec doar prin pașii 1–4 (validarea formei parametrilor, când interogarea are validator) și nu deschid tranzacție de scriere. Notă de implementare (10.12.2026): până la această dată pasul 4 rula numai pentru comenzi, iar validatorii scriși pentru interogări (registre, rapoarte, exporturi, propuneri de preț) nu aveau efect; o interogare cu parametri în afara limitelor primea un rezultat gol sau o eroare SQL în loc de 400 pe câmp.
+Interogările (`IQuery`) trec doar prin pașii 1–4 (validarea formei parametrilor, când interogarea are validator) și nu deschid tranzacție de scriere. Decizie validată de responsabilul proiectului (10.12.2026): pasul 4 se aplică și interogărilor. Până la această dată pasul 4 rula numai pentru comenzi, iar validatorii scriși pentru interogări (registre, rapoarte, exporturi, propuneri de preț) nu aveau efect; o interogare cu parametri în afara limitelor primea un rezultat gol sau o eroare SQL în loc de 400 pe câmp.
 
 Protecție la dublă trimitere: comenzile de creare acceptă antetul `Idempotency-Key`, generat de interfață la deschiderea formularului. `TransactionBehavior` salvează cheia și rezultatul în `core.IdempotencyKey`, în aceeași tranzacție; o a doua cerere cu aceeași cheie (dublu-clic, reîncercare după o întrerupere de rețea) primește rezultatul primei, fără să creeze încă un document.
 
