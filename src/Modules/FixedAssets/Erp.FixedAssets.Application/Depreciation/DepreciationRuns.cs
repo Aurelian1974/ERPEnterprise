@@ -1,4 +1,6 @@
+using System.Globalization;
 using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
@@ -9,7 +11,8 @@ using FluentValidation;
 namespace Erp.FixedAssets.Application.Depreciation;
 
 // Fisa de amortizare lunara AML, ciorna (02.15 M3 3.2; pasul M3.4, ecranul m3-01): generarea set-based din planurile curente (completate intai pentru
-// fisele fara plan), regenerarea ciornei, anularea si simularea fara scriere. Validarea, numarul si stornarea sunt in M3.5.
+// fisele fara plan), regenerarea ciornei, anularea si simularea fara scriere. Validarea (numarul, jurnalul, starea 4, AmortizareCalculata) si stornarea
+// (jurnalul inversat, AmortizareStornata, ciorna noua) sunt din pasul M3.5.
 
 /// <summary>Starea fisei AML (fa.DepreciationRun.Status); 0 = simulare, nescrisa.</summary>
 public enum DepreciationRunStatus : byte
@@ -91,7 +94,27 @@ public interface IDepreciationRunStore
     Task<IReadOnlyList<DepreciationRunListRecord>> ListAsync(int companyId, int? year, CancellationToken ct);
 
     Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+
+    /// <summary>fa.usp_DepreciationRun_Validate: 65251 luna anterioara nevalidata, 65252 exceptii blocante, 65260 nu e ciorna.</summary>
+    Task<ValidatedDepreciationRun> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct);
+
+    /// <summary>fa.usp_DepreciationRun_Reverse: 65253 luna urmatoare validata, 65261 documentul nu e validat.</summary>
+    Task<byte[]> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, string reason, CancellationToken ct);
+
+    /// <summary>Componentele contarii (BOOK), pe grupa si centru de cost sau pe fisa, dupa DepreciationPostingDetail.</summary>
+    Task<IReadOnlyList<DepreciationAccountingLine>> AccountingAsync(int companyId, long id, CancellationToken ct);
 }
+
+/// <summary>Rezultatul validarii: RowVersion si fisele amortizate complet.</summary>
+public sealed record ValidatedDepreciationRun(byte[] RowVersion, IReadOnlyList<CompletedAsset> Completed);
+
+public sealed record CompletedAsset(long AssetId, string InventoryNumber);
+
+/// <summary>O componenta Depreciation a notei (regimul BOOK).</summary>
+public sealed record DepreciationAccountingLine(int AssetGroupId, int? CostCenterId, long? AssetId, string? InventoryNumber, decimal Amount);
+
+/// <summary>Stornarea: RowVersion-ul documentului stornat si Id-ul ciornei noi a lunii.</summary>
+public sealed record ReversedDepreciationRun(byte[] RowVersion, long DraftId);
 
 /// <summary>Fisele AML ale firmei, cele mai noi intai.</summary>
 [Module(FixedAssetsModule.Code)]
@@ -118,6 +141,37 @@ public sealed record GenerateDepreciationRun(DateOnly PeriodMonth) : ICommand<lo
 [RequiresPermission(FixedAssetsPermissions.DepreciationGenerate)]
 [Audited("FixedAssets.DepreciationRun.Cancel")]
 public sealed record CancelDepreciationRun(long Id, byte[] RowVersion) : ICommand<byte[]>;
+
+/// <summary>Valideaza ciorna: numarul AML, jurnalul pe toate regimurile, fisele terminate, nota (AmortizareCalculata).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.DepreciationValidate)]
+[Audited("FixedAssets.DepreciationRun.Validate")]
+public sealed record ValidateDepreciationRun(long Id, byte[] RowVersion) : ICommand<byte[]>;
+
+/// <summary>Storneaza documentul validat al lunii (luna deschisa, fara luna urmatoare validata) si genereaza ciorna noua.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.DepreciationReverse)]
+[Audited("FixedAssets.DepreciationRun.Reverse")]
+public sealed record ReverseDepreciationRun(long Id, string Reason, byte[] RowVersion) : ICommand<ReversedDepreciationRun>;
+
+internal sealed class ValidateDepreciationRunValidator : AbstractValidator<ValidateDepreciationRun>
+{
+    public ValidateDepreciationRunValidator()
+    {
+        RuleFor(x => x.Id).GreaterThan(0).WithName("id");
+        RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion");
+    }
+}
+
+internal sealed class ReverseDepreciationRunValidator : AbstractValidator<ReverseDepreciationRun>
+{
+    public ReverseDepreciationRunValidator()
+    {
+        RuleFor(x => x.Id).GreaterThan(0).WithName("id");
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(500).WithName("reason").WithMessage("Scrieți motivul stornării (cel mult 500 de caractere).");
+        RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion");
+    }
+}
 
 internal sealed class GetDepreciationRunsValidator : AbstractValidator<GetDepreciationRuns>
 {
@@ -152,6 +206,9 @@ internal static class DepreciationRunRules
 
     public static bool IsMonth(DateOnly month) => month.Day == 1 && month.Year is >= 1990 and <= 2999;
 
+    /// <summary>Data contabila a fisei: ultima zi a lunii.</summary>
+    public static DateOnly AccountingDate(DateOnly periodMonth) => periodMonth.AddMonths(1).AddDays(-1);
+
     public static DepreciationRunDto ToDto(DepreciationRunData data)
     {
         var h = data.Header;
@@ -167,9 +224,10 @@ internal static class DepreciationRunRules
 }
 
 internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, DepreciationPlanService plans, ITransactionTypeService transactions,
-    IAccountingPeriodGuard periods, ICurrentContext context, IAuditScope audit)
+    IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context, IAuditScope audit)
     : IQueryHandler<GetDepreciationRuns, IReadOnlyList<DepreciationRunListItemDto>>, IQueryHandler<GetDepreciationRun, DepreciationRunDto>,
-      IQueryHandler<SimulateDepreciation, DepreciationRunDto>, ICommandHandler<GenerateDepreciationRun, long>, ICommandHandler<CancelDepreciationRun, byte[]>
+      IQueryHandler<SimulateDepreciation, DepreciationRunDto>, ICommandHandler<GenerateDepreciationRun, long>, ICommandHandler<CancelDepreciationRun, byte[]>,
+      ICommandHandler<ValidateDepreciationRun, byte[]>, ICommandHandler<ReverseDepreciationRun, ReversedDepreciationRun>
 {
     public async Task<IReadOnlyList<DepreciationRunListItemDto>> Handle(GetDepreciationRuns request, CancellationToken cancellationToken)
     {
@@ -188,19 +246,101 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
 
     public async Task<long> Handle(GenerateDepreciationRun request, CancellationToken cancellationToken)
     {
-        var accountingDate = request.PeriodMonth.AddMonths(1).AddDays(-1);
-        if (!await periods.CanWriteAsync(context.CompanyId, accountingDate, PeriodWriteKind.SourceDocument, cancellationToken).ConfigureAwait(false))
+        if (!await IsOpenAsync(request.PeriodMonth, cancellationToken).ConfigureAwait(false))
         {
             throw ErpException.Conflict(DepreciationErrorCodes.RunPeriodClosed, $"Luna {request.PeriodMonth:MM.yyyy} este închisă; amortizarea ei nu se mai generează.");
         }
 
-        var transaction = await ConstructionWorkflow.TransactionAsync(transactions, context.CompanyId, FixedAssetDocumentTypes.DepreciationRun,
-            "Depreciation.Monthly", null, cancellationToken).ConfigureAwait(false);
-        var completed = await plans.CompleteMissingAsync(cancellationToken).ConfigureAwait(false);
-        var id = await store.GenerateAsync(context.CompanyId, context.UserId, request.PeriodMonth, transaction.Id, DepreciationRunOrigin.User, cancellationToken)
-            .ConfigureAwait(false);
+        var (id, completed) = await GenerateAsync(request.PeriodMonth, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.DepreciationRun", id, new { request.PeriodMonth, CompletedPlans = completed });
         return id;
+    }
+
+    public async Task<byte[]> Handle(ValidateDepreciationRun request, CancellationToken cancellationToken)
+    {
+        var run = (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false))?.Header
+            ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Fișa de amortizare nu există în firma curentă.");
+        if (!await IsOpenAsync(run.PeriodMonth, cancellationToken).ConfigureAwait(false))
+        {
+            throw ErpException.Conflict(DepreciationErrorCodes.RunPeriodClosed, $"Luna {run.PeriodMonth:MM.yyyy} este închisă; amortizarea ei nu se mai validează.");
+        }
+
+        var date = DepreciationRunRules.AccountingDate(run.PeriodMonth);
+        var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.DepreciationRun, date, cancellationToken).ConfigureAwait(false);
+        var posted = await store.ValidateAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, number.Formatted, cancellationToken)
+            .ConfigureAwait(false);
+        var accounting = await AccountingAsync(request.Id, number.Formatted, date, reversal: false, cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(new AmortizareCalculata(request.Id, number.Formatted, run.PeriodMonth, date, run.BookAmount, run.TaxAmount, run.IfrsAmount,
+            run.SurplusAmount)
+        {
+            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId, Accounting = accounting,
+        }, cancellationToken).ConfigureAwait(false);
+        foreach (var asset in posted.Completed)
+        {
+            await outbox.EnqueueAsync(new MijlocFixAmortizatComplet(asset.AssetId, asset.InventoryNumber, run.PeriodMonth, request.Id)
+            {
+                CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        audit.Describe("FixedAssets.DepreciationRun", request.Id, new { Number = number.Formatted, run.PeriodMonth, Completed = posted.Completed.Count });
+        return posted.RowVersion;
+    }
+
+    public async Task<ReversedDepreciationRun> Handle(ReverseDepreciationRun request, CancellationToken cancellationToken)
+    {
+        var run = (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false))?.Header
+            ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Fișa de amortizare nu există în firma curentă.");
+        if (!await IsOpenAsync(run.PeriodMonth, cancellationToken).ConfigureAwait(false))
+        {
+            throw ErpException.Conflict(DepreciationErrorCodes.RunReverseBlocked,
+                $"Luna {run.PeriodMonth:MM.yyyy} este închisă; corecția merge ca recuperare în prima lună deschisă.");
+        }
+
+        var reason = request.Reason.Trim();
+        var version = await store.ReverseAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, reason, cancellationToken)
+            .ConfigureAwait(false);
+        var date = DepreciationRunRules.AccountingDate(run.PeriodMonth);
+        var number = run.Number ?? string.Empty;
+        var accounting = await AccountingAsync(request.Id, number, date, reversal: true, cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(new AmortizareStornata(request.Id, number, run.PeriodMonth, date, -run.BookAmount, -run.TaxAmount, -run.IfrsAmount,
+            -run.SurplusAmount, reason)
+        {
+            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId, Accounting = accounting,
+        }, cancellationToken).ConfigureAwait(false);
+
+        // Ciorna noua a lunii (M3 3.4), in aceeasi tranzactie.
+        var (draft, _) = await GenerateAsync(run.PeriodMonth, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.DepreciationRun", request.Id, new { Reversed = true, Number = number, Reason = reason, DraftId = draft });
+        return new ReversedDepreciationRun(version, draft);
+    }
+
+    private Task<bool> IsOpenAsync(DateOnly periodMonth, CancellationToken ct) =>
+        periods.CanWriteAsync(context.CompanyId, DepreciationRunRules.AccountingDate(periodMonth), PeriodWriteKind.SourceDocument, ct);
+
+    private async Task<(long Id, int CompletedPlans)> GenerateAsync(DateOnly periodMonth, CancellationToken ct)
+    {
+        var transaction = await ConstructionWorkflow.TransactionAsync(transactions, context.CompanyId, FixedAssetDocumentTypes.DepreciationRun,
+            "Depreciation.Monthly", null, ct).ConfigureAwait(false);
+        var completed = await plans.CompleteMissingAsync(ct).ConfigureAwait(false);
+        var id = await store.GenerateAsync(context.CompanyId, context.UserId, periodMonth, transaction.Id, DepreciationRunOrigin.User, ct).ConfigureAwait(false);
+        return (id, completed);
+    }
+
+    /// <summary>Blocul de contare (numai BOOK): componenta Depreciation pe grupa si centru de cost sau pe fisa; la stornare cu semn opus.</summary>
+    private async Task<AccountingPayload> AccountingAsync(long id, string number, DateOnly date, bool reversal, CancellationToken ct)
+    {
+        var lines = await store.AccountingAsync(context.CompanyId, id, ct).ConfigureAwait(false);
+        var sign = reversal ? -1m : 1m;
+        var components = lines.Select((l, i) => new AccountingComponent("Depreciation", sign * l.Amount, sign * l.Amount)
+        {
+            AssetGroupId = l.AssetGroupId, CostCenterId = l.CostCenterId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber,
+            SourceLineRef = (i + 1).ToString(CultureInfo.InvariantCulture),
+        }).ToList();
+        return new AccountingPayload(FixedAssetDocumentTypes.DepreciationRun, number, date, date, "RON", 1m, [], components)
+        {
+            SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
+        };
     }
 
     public async Task<byte[]> Handle(CancelDepreciationRun request, CancellationToken cancellationToken)
@@ -216,4 +356,5 @@ public static class DepreciationErrorCodes
 {
     public const string RunPeriodClosed = "FA_RUN_PERIOD_CLOSED";
     public const string RunNotDraft = "FA_RUN_NOT_DRAFT";
+    public const string RunReverseBlocked = "FA_RUN_REVERSE_BLOCKED";
 }

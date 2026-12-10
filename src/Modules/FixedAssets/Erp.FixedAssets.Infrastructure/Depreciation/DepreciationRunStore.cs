@@ -44,6 +44,27 @@ public sealed class DepreciationRunStore(IDbSession session) : IDepreciationRunS
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion,
         }, ct)).ConfigureAwait(false) ?? [];
 
+    public async Task<ValidatedDepreciationRun> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_DepreciationRun_Validate", new
+        {
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
+        }, ct)).ConfigureAwait(false);
+        var version = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
+        var completed = (await grid.ReadAsync<CompletedAsset>().ConfigureAwait(false)).ToList();
+        return new ValidatedDepreciationRun(version, completed);
+    }
+
+    public async Task<byte[]> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, string reason, CancellationToken ct) =>
+        await session.Connection.ExecuteScalarAsync<byte[]>(Command("fa.usp_DepreciationRun_Reverse", new
+        {
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Reason = reason,
+        }, ct)).ConfigureAwait(false) ?? [];
+
+    public async Task<IReadOnlyList<DepreciationAccountingLine>> AccountingAsync(int companyId, long id, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<DepreciationAccountingLine>(Command("fa.usp_DepreciationRun_Accounting", new { CompanyId = companyId, Id = id }, ct))
+            .ConfigureAwait(false)];
+
     private static async Task<DepreciationRunData?> ReadAsync(SqlMapper.GridReader grid)
     {
         var header = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).FirstOrDefault();

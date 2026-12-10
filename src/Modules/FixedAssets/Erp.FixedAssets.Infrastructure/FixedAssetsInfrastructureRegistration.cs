@@ -108,7 +108,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65121] = (ErpErrorKind.Validation, "FA_CONSTRUCTION_INVALID"),
         [65122] = (ErpErrorKind.Conflict, "FA_ASSET_STATUS"),
 
-        // M3 Amortizarea (65250–65399, M3 7; 65257 adaugat la M3.2, 65258–65259 la M3.3, 65260 la M3.4).
+        // M3 Amortizarea (65250–65399, M3 7; 65257 adaugat la M3.2, 65258–65259 la M3.3, 65260 la M3.4, 65261 la M3.5).
         [65251] = (ErpErrorKind.Conflict, "FA_PREVIOUS_MONTH_OPEN"),
         [65252] = (ErpErrorKind.Conflict, "FA_COST_CENTER_MISSING"),
         [65253] = (ErpErrorKind.Conflict, "FA_RUN_REVERSE_BLOCKED"),
@@ -119,5 +119,6 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65258] = (ErpErrorKind.Validation, "FA_READING_INVALID"),
         [65259] = (ErpErrorKind.Conflict, "FA_READING_LOCKED"),
         [65260] = (ErpErrorKind.Conflict, "FA_RUN_NOT_DRAFT"),
+        [65261] = (ErpErrorKind.Conflict, "FA_RUN_NOT_VALIDATED"),
     };
 }

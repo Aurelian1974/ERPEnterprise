@@ -1,0 +1,24 @@
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
+
+namespace Erp.FixedAssets.Contracts;
+
+/// <summary>
+/// Validarea fisei de amortizare lunare AML (02.15 M3 5): luna, totalurile pe regim (BOOK, TAX, IFRS) si transferul surplusului. Accounting numai pentru
+/// BOOK: componenta Depreciation pe grupa si centru de cost, sau pe fisa (DepreciationPostingDetail); C2 o conteaza „6811 = 28xx”. Consumatori: C2, C3, 02.13.
+/// </summary>
+public sealed record AmortizareCalculata(long DepreciationRunId, string Number, DateOnly PeriodMonth, DateOnly AccountingDate, decimal BookAmount,
+    decimal TaxAmount, decimal IfrsAmount, decimal SurplusAmount) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
+
+/// <summary>Stornarea fisei AML (02.15 M3 3.4, 5): acelasi continut, Accounting cu IsReversal si sumele cu semn opus. Consumatori: C2, C3.</summary>
+public sealed record AmortizareStornata(long DepreciationRunId, string Number, DateOnly PeriodMonth, DateOnly AccountingDate, decimal BookAmount,
+    decimal TaxAmount, decimal IfrsAmount, decimal SurplusAmount, string Reason) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
+
+/// <summary>O fisa a ajuns la valoarea reziduala pe toate regimurile (starea 4) prin validarea fisei AML (02.15 M3 5). Consumatori: M7, notificarea patrimoniului.</summary>
+public sealed record MijlocFixAmortizatComplet(long AssetId, string InventoryNumber, DateOnly PeriodMonth, long DepreciationRunId) : IntegrationEvent;

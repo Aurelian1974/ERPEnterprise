@@ -142,3 +142,33 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'231.INV'
 WHERE pm.EventType = 'MiscareStocValidata' AND pm.IsSystem = 1
   AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'CipPending');
+
+-- Amortizarea lunara a mijloacelor fixe (02.15 M3 3.2, 4.1, pasul M3.5; C2: AmortizareCalculata / AmortizareStornata): „6811 = 28xx” pe componenta Depreciation,
+-- cu grupa (contul de amortizare al grupei, cheia AccumulatedDepreciation) si centrul de cost pe cheltuiala; stornarea are aceleasi linii, cu sumele de semn
+-- opus. Transferul surplusului din reevaluare (105 = 1175) vine cu M4. Jurnalul MF.
+DECLARE @DepreciationModels TABLE (EventType varchar(80), Name nvarchar(200));
+INSERT INTO @DepreciationModels VALUES
+    ('AmortizareCalculata', N'Amortizarea lunară a mijloacelor fixe'),
+    ('AmortizareStornata', N'Stornarea amortizării lunare a mijloacelor fixe');
+
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT m.EventType, m.Name, j.Id, 1, 1
+FROM @DepreciationModels AS m
+JOIN fin.Journal AS j ON j.CompanyId IS NULL AND j.CodeKey = N'MF'
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = m.EventType);
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM @DepreciationModels AS m
+JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, 'Depreciation', NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM @DepreciationModels AS m
+CROSS JOIN (VALUES (1, 1, 'DepreciationExpense', N'6811', 4), (2, 2, 'AccumulatedDepreciation', NULL, 0))
+    AS x (LineNumber, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

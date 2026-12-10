@@ -34,7 +34,12 @@ BEGIN
     -- Blocarea fiselor si a jurnalului lor, ca o amortizare simultana sa astepte stornarea.
     IF EXISTS (SELECT 1 FROM fa.AssetLedger AS g WITH (UPDLOCK, HOLDLOCK)
                JOIN @Assets AS i ON i.Id = g.AssetId
-               WHERE NOT (g.DocumentType = 'FixedAssets.AssetIntake' AND g.DocumentId = @Id))
+               WHERE NOT (g.DocumentType = 'FixedAssets.AssetIntake' AND g.DocumentId = @Id)
+                 -- amortizarea stornata (neta zero pe luna si regim) nu mai blocheaza (pasul M3.5)
+                 AND NOT (g.MovementType = 'DEPRECIATION' AND NOT EXISTS (
+                     SELECT 1 FROM fa.AssetLedger AS d
+                     WHERE d.AssetId = g.AssetId AND d.BookCode = g.BookCode AND d.PeriodDate = g.PeriodDate AND d.MovementType = 'DEPRECIATION'
+                     HAVING SUM(CAST(d.MonthsDelta AS int)) <> 0 OR SUM(d.DepreciationDelta) <> 0)))
         THROW 65010, N'Fișele intrării au documente ulterioare (amortizare, modificări, ieșiri); stornați-le întâi pe acelea.', 1;
 
     IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK)

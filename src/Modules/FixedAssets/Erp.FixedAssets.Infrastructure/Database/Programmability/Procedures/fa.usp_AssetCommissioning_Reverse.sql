@@ -32,7 +32,9 @@ BEGIN
 
     IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.AssetId = a.Id WHERE a.Status <> 2)
         THROW 65118, N'O fișă a PIF-ului nu mai este în funcțiune (conservată, ieșită sau stornată); PIF-ul nu se mai stornează.', 1;
-    IF EXISTS (SELECT 1 FROM fa.AssetLedger AS g JOIN @Assets AS s ON s.AssetId = g.AssetId WHERE g.MovementType = 'DEPRECIATION')
+    -- Amortizarea validata (neta: o luna stornata nu mai blocheaza; pasul M3.5).
+    IF EXISTS (SELECT 1 FROM fa.AssetLedger AS g JOIN @Assets AS s ON s.AssetId = g.AssetId WHERE g.MovementType = 'DEPRECIATION'
+               GROUP BY g.AssetId, g.BookCode, g.PeriodDate HAVING SUM(CAST(g.MonthsDelta AS int)) <> 0 OR SUM(g.DepreciationDelta) <> 0)
         THROW 65108, N'Fișele au deja amortizare calculată; PIF-ul nu se mai stornează.', 1;
 
     UPDATE fa.AssetCommissioning

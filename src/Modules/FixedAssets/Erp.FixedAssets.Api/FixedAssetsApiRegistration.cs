@@ -237,6 +237,12 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/depreciation-runs/{id:long}/cancel", (long id, CancelDepreciationRun body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("CancelDepreciationRun").Saves<byte[]>();
+        fa.MapPost("/depreciation-runs/{id:long}/validate", (long id, ValidateDepreciationRun body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ValidateDepreciationRun").Saves<byte[]>();
+        fa.MapPost("/depreciation-runs/{id:long}/reverse", (long id, ReverseDepreciationRun body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("ReverseDepreciationRun").Saves<ReversedDepreciationRun>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder
