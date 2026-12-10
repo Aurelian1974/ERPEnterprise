@@ -96,4 +96,5 @@ public static class FixedAssetErrorCodes
     public const string ProfileBookNotAllowed = "FA_PROFILE_BOOK_NOT_ALLOWED";
     public const string DegressiveLifeUnsupported = "FA_DEGRESSIVE_LIFE_UNSUPPORTED";
     public const string NotFound = "FA_NOT_FOUND";
+    public const string SplitSharesInvalid = "FA_SPLIT_SHARES_INVALID";
 }

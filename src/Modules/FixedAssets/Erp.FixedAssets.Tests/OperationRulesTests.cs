@@ -209,4 +209,40 @@ public sealed class OperationRulesTests
         Assert.Equal([60_000m, 60_000m, 5_000m, 5_000m, 1_000m, 1_000m], note.Components.Select(c => c.AmountRon));
         Assert.Null(ValueChangeAccounting.Build(Document(ValueChangeKinds.Estimate), posted, "ValueChange.UsefulLife", null, new DateOnly(2026, 11, 30), false));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A8")]
+    public void Splitting_60_40_moves_the_values_of_example_4_8_with_the_rounding_on_the_last_target()
+    {
+        RestructureBalance[] balances =
+        [
+            new(290, "BOOK", 84_000m, 21_000m, 0m, 0m),
+            new(290, "TAX", 84_000m, 26_250m, 0m, 0m),
+        ];
+        var moves = RestructureCalculator.Compute(RestructureKinds.Split, balances, [new(1, true, 60m, null), new(2, false, 40m, null)], Cents);
+
+        Assert.Equal([(1, "BOOK", 50_400m, 12_600m), (2, "BOOK", 33_600m, 8_400m), (1, "TAX", 50_400m, 15_750m), (2, "TAX", 33_600m, 10_500m)],
+            moves.Select(m => ((int)m.TargetLineNumber, m.BookCode, m.GrossDelta, m.DepreciationDelta)));
+
+        // O treime fiecare: ultima tinta primeste diferenta, totalul ramane exact.
+        var thirds = RestructureCalculator.Compute(RestructureKinds.Split, [new(5, "BOOK", 100m, 10m, 0m, 0m)],
+            [new(1, false, 33.333333m, null), new(2, false, 33.333333m, null), new(3, false, 33.333334m, null)], Cents);
+        Assert.Equal([33.33m, 33.33m, 33.34m], thirds.Select(m => m.GrossDelta));
+        Assert.Equal(10m, thirds.Sum(m => m.DepreciationDelta));
+
+        Assert.Equal("FA_SPLIT_SHARES_INVALID", Assert.Throws<Erp.Core.Contracts.ErpException>(() => RestructureCalculator.Compute(RestructureKinds.Split,
+            balances, [new(1, false, null, 50_000m), new(2, false, null, 30_000m)], Cents)).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A7")]
+    public void Merging_moves_every_balance_of_every_source_to_the_single_target()
+    {
+        var moves = RestructureCalculator.Compute(RestructureKinds.Merge,
+            [new(1, "BOOK", 18_400m, 300m, 0m, 0m), new(2, "BOOK", 9_600m, 160m, 0m, 0m), new(2, "TAX", 9_600m, 200m, 0m, 0m)],
+            [new(1, false, null, null)], Cents);
+        Assert.All(moves, m => Assert.Equal((short)1, m.TargetLineNumber));
+        Assert.Equal(28_000m, moves.Where(m => m.BookCode == "BOOK").Sum(m => m.GrossDelta));
+        Assert.Equal(200m, moves.Single(m => m.BookCode == "TAX").DepreciationDelta);
+    }
 }

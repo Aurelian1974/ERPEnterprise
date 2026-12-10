@@ -192,6 +192,15 @@ Precizări de implementare (M4.7, 10.12.2026; propuneri aprobate autonom):
 
 **Procesul-verbal** de compunere sau descompunere (șablon QuestPDF, semnat de comisie) se atașează documentului. Fiscal, compunerea și descompunerea nu sunt intrări sau ieșiri: valoarea fiscală totală și amortizarea fiscală cumulată se păstrează.
 
+Precizări de implementare (M4.8, 10.12.2026; propuneri aprobate autonom):
+
+- Sursele sunt fișe în funcțiune sau amortizate complet (`65472` și pentru starea 1, conservare, ieșire sau componente active). Compunerea fișelor în curs de punere în funcțiune (PIF pe țintă) și ținta existentă la compunere nu sunt implementate.
+- Sursele și țintele sunt din aceeași grupă (altfel `65406`: întâi reclasificarea, M4.6), deci compunerea și descompunerea nu au notă contabilă; `MijlocFixRestructurat` nu poartă `Accounting`.
+- Sumele mutate le calculează C# la validare (`RestructureCalculator`, rotunjirea firmei): compunerea mută toate soldurile pe țintă; descompunerea aplică procentul sau raportul valorii brute la brutul `BOOK` al sursei pe fiecare regim și sold, cu diferența pe ultima țintă. Procedura verifică totalurile față de soldurile curente (`65473`/`65482`).
+- Fișele noi primesc numărul de inventar următor, grupa și clasa sursei, locul ales sau al sursei, durata rămasă (aleasă pe `BOOK`/`IFRS`; pe `TAX` cea mai lungă durată rămasă a surselor) și amortizarea din luna efectului (implicit luna următoare). Pe `TAX`, compunerea ia profilul surselor cu amortizarea începută (`65471` dacă diferă), altfel profilul grupei.
+- Legătura surse–ținte e în tabelele documentului (`fa.AssetRestructureSource`/`Target`), nu în `core.DocumentLink`. Componentele sursei nu se distribuie: sursa cu componente active e refuzată (`65472`).
+- Stornarea (numai ultima operație pe toate fișele implicate, `65490`) anulează jurnalul, trece fișele noi în starea 9 (numerele nu se refolosesc) și readuce sursele în starea dinainte.
+
 ## 4. Fluxuri principale
 
 ### 4.1 Laptopuri mutate la Timișoara

@@ -58,7 +58,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M4.5 | Reevaluarea în masă (`MVM-REVM`): filtrul (grupă, gestiune, loc), importul raportului evaluatorului (`FixedAssets.Revaluation.Import`, `65431`, nimic salvat dacă un rând e greșit), liniile cu creștere și scădere, nota pe grupă; ecranul m4-05 | M4-A5 | ✓ |
 | M4.6 | Schimbarea estimărilor (`MVM-DNU`: durata, metoda sau valoarea reziduală; durata fiscală în intervalul clasei `65440`) și reclasificarea în altă grupă (`MVM-RCL`: `RECLASS_OUT`/`RECLASS_IN`, componenta C2 `Reclassification`, `65450`), cu planul recalculat prospectiv; ecranul „Estimări și reclasificări” | Cazurile 4.9 | ✓ |
 | M4.7 | Conservarea (`CNS-PUN`, `CNS-REP`): starea 3, regimurile suspendate după `ConservationSuspendsBook`/`ConservationSuspendsTax`, `65460`, repunerea care prelungește durata cu lunile suspendate (planul nou), `MijlocFixConservat`/`MijlocFixRepusInFunctiune`, legătura cu excepția `SUSPENDED` din `AML`; ecranul m4-06 | M4-A6 | ✓ |
-| M4.8 | Compunerea și descompunerea (`CDM-CMP`, `CDM-DSC`): `fa.AssetRestructure` cu sursele și țintele, `MERGE_OUT/IN` și `SPLIT_OUT/IN` pe fiecare regim, totalurile păstrate la ban (rotunjirea pe ultima țintă, `65473`/`65482` ca verificări de siguranță), `65470–65472`, `65480`, `65481`, sursele în starea 7 cu `core.DocumentLink`, procesul-verbal, `MijlocFixRestructurat`; ecranele m4-07 și m4-08 | M4-A7, A8 | De făcut |
+| M4.8 | Compunerea și descompunerea (`CDM-CMP`, `CDM-DSC`): `fa.AssetRestructure` cu sursele și țintele, `MERGE_OUT/IN` și `SPLIT_OUT/IN` pe fiecare regim, totalurile păstrate la ban (rotunjirea pe ultima țintă, `65473`/`65482` ca verificări de siguranță), `65470–65472`, `65480`, `65481`, sursele în starea 7 cu `core.DocumentLink`, procesul-verbal, `MijlocFixRestructurat`; ecranele m4-07 și m4-08 | M4-A7, A8 | ✓ |
 | M4.9 | Rapoartele M4 (bunuri pe responsabil, mișcări în perioadă, modernizări și reevaluări, deprecieri active, bunuri în conservare), tab-ul „Istoric” al fișei completat cu documentele M4, dezactivarea regimului IFRS cu documente (`65009`, rămasă din M1), și testul E2E al operațiilor, cu verificarea vizuală a ecranelor m4-01…m4-08 | M4-A1…A10 (fluxurile) | De făcut |
 | M4.10 | Formularele M4 tipărite (QuestPDF), după celelalte operații M4 (decizia din 10.12.2026): bonul de mișcare 14-2-3A din bonul validat (modelul din anexa 3 la OMFP 2634/2015, rămas din M4.1), procesul-verbal de compunere/descompunere (M4.8) și procesul-verbal de conservare (m4-06, M4.7) | M4-A1 (formularul) | De făcut |
 | M5 | Ieșirile, factura `FV-MF` cu `IAssetDisposalPort` | M5-A* | De detaliat |
@@ -338,7 +338,17 @@ Teste:
 - unitare 63/63 și arhitectura 7/7;
 - Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
-## 5. Rămase de făcut (verificat la 10.12.2026, după M4.7)
+**M4.8 (10.12.2026).** Migrarea `2026.12.212_FixedAssets_Restructure`: `fa.AssetRestructure` (`MERGE`/`SPLIT`), `fa.AssetRestructureSource` (starea dinainte), `fa.AssetRestructureTarget` (sursa păstrată sau fișa nouă, procentul sau valoarea brută, locul, durata rămasă) și TVP-urile țintelor și ale sumelor mutate:
+- `RestructureCalculator` (C#) calculează sumele pe fiecare regim, cu diferența de rotunjire pe ultima țintă; `fa.usp_AssetRestructure_Validate` le verifică față de solduri (`65473`/`65482`), creează fișele noi (număr, regimuri, loc), scrie `MERGE_/SPLIT_OUT` și `_IN` și pune sursele compuse în starea 7;
+- planul fișelor active se reface din luna efectului; evenimentul `MijlocFixRestructurat`, fără notă (aceeași grupă);
+- stornarea: jurnalul negat, fișele noi în starea 9, sursele în starea dinainte. Ecranul „Compunere și descompunere” (m4-07, m4-08) și API-ul `/restructures`.
+
+Teste:
+- SQL în Docker, Mijloace fixe 93/93: `RestructureIntegrationTests` acoperă M4-A7 (trei surse, totalurile pe fiecare regim, starea 7, stornarea, `65470`, `65471`) și descompunerea 60/40 cu fișa nouă;
+- unitare: `OperationRulesTests` M4-A8 (50.400 / 12.600 / 15.750 și 33.600 / 8.400 / 10.500, rotunjirea pe ultima țintă, valorile brute care nu fac brutul sursei);
+- Vitest 587/587; lint și tipurile fără erori.
+
+## 5. Rămase de făcut (verificat la 10.12.2026, după M4.8)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
@@ -351,6 +361,7 @@ Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în 
 - **M4.5, rămase.** Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV. Filtrul nu are clasa de catalog (M4 §3.2 o numește; planul cere grupa, gestiunea și locul) și nu se păstrează pe document. Ambele se decid la verificarea vizuală din M4.9.
 - **M4.6, rămase.** Ecranul „Estimări și reclasificări” nu are machetă și nu are câmpul unităților totale (API-ul îl primește, pentru metoda pe unități); verificarea vizuală și reclasificarea unei grupe întregi (acum fișă cu fișă) se decid în M4.9. La reclasificare durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi (de confirmat cu contabilul).
 - **M4.7, rămase.** Procesul-verbal de conservare (butonul „Proces-verbal” din m4-06) intră în M4.10, cu formularele; raportul „Bunuri în conservare” și apariția separată la inventariere intră în M4.9, respectiv M7. Normele metodologice (HG 1/2016) la art. 28 alin. (12) lit. k) nu au fost citite (de verificat cu contabilul). Verificarea vizuală a ecranului m4-06 intră în M4.9.
+- **M4.8, rămase.** Procesul-verbal de compunere/descompunere intră în M4.10. Compunerea fișelor în curs de punere în funcțiune (PIF pe țintă), ținta existentă la compunere, distribuirea componentelor sursei pe ținte și compunerea din grupe diferite (cu notă) nu sunt implementate: sursele cu componente active sunt refuzate (`65472`), iar grupele diferite cer întâi reclasificarea; se decid cu contabilul. Durata fiscală a fișei noi nu e verificată față de intervalul clasei (`65440`). Verificarea vizuală a ecranului intră în M4.9.
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) intră în M4.9; cererea planului alternativ IFRS (C1) la activare rămâne deschisă.
 - **M3, amânate.** Achizițiile planificate din necesarul A2 în proiecție (cer marcajul de imobilizare pe linia necesarului); citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).
 - **M5–M7.** De detaliat la începutul fiecărei părți (secțiunea 3); M4 este detaliat (M4.1–M4.10).

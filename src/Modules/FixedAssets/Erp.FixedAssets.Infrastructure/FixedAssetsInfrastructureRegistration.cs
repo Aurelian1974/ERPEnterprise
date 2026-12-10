@@ -67,6 +67,7 @@ public static class FixedAssetsInfrastructureRegistration
         // Operatiile M4 (pasul M4.1): bonul de miscare, locul la o data (IAssetPlacementQuery), perioada documentelor M4.
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
+        services.AddScoped<Application.Operations.IAssetRestructureStore, Operations.AssetRestructureStore>();
         services.AddScoped<Application.Operations.IAnalyticAllocationStore, Operations.AnalyticAllocationStore>();
         services.AddScoped<Application.Operations.OperationPeriodGuard>();
         services.AddScoped<IAssetPlacementQuery, Application.Operations.AssetPlacementQuery>();
@@ -164,8 +165,10 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65470] = (ErpErrorKind.Validation, "FA_MERGE_MIN_SOURCES"),
         [65471] = (ErpErrorKind.Validation, "FA_MERGE_TAX_METHOD_MIXED"),
         [65472] = (ErpErrorKind.Conflict, "FA_MERGE_SOURCE_BLOCKED"),
+        [65473] = (ErpErrorKind.Conflict, "FA_MERGE_TOTALS_MISMATCH"),
         [65480] = (ErpErrorKind.Validation, "FA_SPLIT_SHARES_INVALID"),
         [65481] = (ErpErrorKind.Validation, "FA_SPLIT_MIN_TARGETS"),
+        [65482] = (ErpErrorKind.Conflict, "FA_SPLIT_TOTALS_MISMATCH"),
         [65490] = (ErpErrorKind.Conflict, "FA_REVERSE_BLOCKED"),
     };
 }

@@ -17429,6 +17429,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/restructures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetRestructures"];
+        put?: never;
+        post: operations["CreateAssetRestructure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/restructures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetRestructure"];
+        put: operations["SaveAssetRestructure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/restructures/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetRestructure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/restructures/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAssetRestructure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/restructures/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetRestructure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/analytic-allocations/preview": {
         parameters: {
             query?: never;
@@ -19157,6 +19237,94 @@ export interface components {
             sourceDocumentId: number;
             sourceNumber: null | string;
         };
+        AssetRestructureDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            restructureKind: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            sources: components["schemas"]["AssetRestructureSourceDto"][];
+            targets: components["schemas"]["AssetRestructureTargetDto"][];
+            effects: components["schemas"]["AssetValueDelta"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetRestructureListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: string;
+            transactionCode: string;
+            restructureKind: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            sourceCount: number;
+            /** Format: int32 */
+            targetCount: number;
+        };
+        AssetRestructureSourceDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            assetName: string;
+            /** Format: uint8 */
+            assetStatus: number;
+            assetGroupCode: string;
+            /** Format: double */
+            grossValue: number;
+            /** Format: double */
+            accumulatedDepreciation: number;
+        };
+        AssetRestructureTargetDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            keepsSource: boolean;
+            /** Format: int64 */
+            assetId: null | number;
+            inventoryNumber: null | string;
+            name: null | string;
+            /** Format: double */
+            sharePercent: null | number;
+            /** Format: double */
+            grossAmount: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int16 */
+            remainingLifeMonths: null | number;
+        };
         AssetSourceDto: {
             /** Format: int64 */
             intakeId: number;
@@ -19441,6 +19609,21 @@ export interface components {
             assetCount: number;
             /** Format: double */
             amount: null | number;
+        };
+        AssetValueDelta: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            bookCode: string;
+            movementType: string;
+            /** Format: double */
+            grossDelta: number;
+            /** Format: double */
+            depreciationDelta: number;
+            /** Format: double */
+            impairmentDelta: number;
+            /** Format: double */
+            reserveDelta: number;
         };
         AssetWithoutCommissioningDto: {
             /** Format: int64 */
@@ -20300,6 +20483,12 @@ export interface components {
             rowVersion: string;
         };
         CancelAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelAssetRestructure: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -22245,6 +22434,17 @@ export interface components {
             expectedEndDate: null | string;
             notes: null | string;
             assetIds: number[];
+        };
+        CreateAssetRestructure: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: null | string;
+            notes: null | string;
+            sourceAssetIds: number[];
+            targets: components["schemas"]["RestructureTargetInput"][];
         };
         CreateAssetTransfer: {
             /** Format: int32 */
@@ -34049,6 +34249,22 @@ export interface components {
             uomId: null | number;
             learn: boolean;
         };
+        RestructureTargetInput: {
+            keepsSource: boolean;
+            name: null | string;
+            /** Format: double */
+            sharePercent: null | number;
+            /** Format: double */
+            grossAmount: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int16 */
+            remainingLifeMonths: null | number;
+        };
         RetailDischargeDto: {
             /** Format: int32 */
             id: null | number;
@@ -34322,6 +34538,15 @@ export interface components {
             rowVersion: string;
         };
         ReverseAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReverseAssetRestructure: {
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -36275,6 +36500,19 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveAssetRestructure: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            effectiveMonth: null | string;
+            notes: null | string;
+            sourceAssetIds: number[];
+            targets: components["schemas"]["RestructureTargetInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveAssetTechnicalData: {
             /** Format: int64 */
             id: number;
@@ -36864,6 +37102,12 @@ export interface components {
             rowVersion: string;
         };
         SavedAssetConservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavedAssetRestructure: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -42711,6 +42955,12 @@ export interface components {
             rowVersion: string;
         };
         ValidateAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateAssetRestructure: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -109801,6 +110051,376 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedAssetConservation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetRestructures: {
+        parameters: {
+            query?: {
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRestructureListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetRestructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssetRestructure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetRestructure"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetRestructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRestructureDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetRestructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetRestructure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetRestructure"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetRestructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateAssetRestructure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetRestructure"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAssetRestructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAssetRestructure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetRestructure"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetRestructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetRestructure"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetRestructure"];
                 };
             };
             /** @description Bad Request */

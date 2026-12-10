@@ -73,3 +73,10 @@ public sealed record MijlocFixConservat(long AssetConservationId, string Number,
 /// <summary>Validarea (sau stornarea) unei repuneri in functiune (02.15 M4 5): fisele, regimurile reluate si lunile suspendate.</summary>
 public sealed record MijlocFixRepusInFunctiune(long AssetConservationId, string Number, DateOnly DocumentDate, DateOnly EffectiveMonth, bool IsReversal,
     IReadOnlyList<ConservedAsset> Assets) : IntegrationEvent;
+
+/// <summary>
+/// Validarea (sau stornarea) unei compuneri (MERGE) ori descompuneri (SPLIT) (02.15 M4 5): sumele mutate pe fisa si regim (MERGE_/SPLIT_OUT pe
+/// surse, _IN pe fisele rezultate; cu semn opus la stornare). Sursele si tintele sunt din aceeasi grupa, deci fara nota. Consumatori: C2, M7.
+/// </summary>
+public sealed record MijlocFixRestructurat(long AssetRestructureId, string Number, string RestructureKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
+    bool IsReversal, IReadOnlyList<AssetValueDelta> Assets) : IntegrationEvent;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ESTIMATE, estimateErrors, estimateLineBody, RECLASS, type EstimateLineDraft, impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
 import { conservationErrors, monthsSince, settingsMask, suspendedBooks } from './conservationsApi';
+import { emptyTarget, MERGE, newRestructureDraft, restructureErrors, restructureTargetsBody, SPLIT } from './restructuresApi';
 
 const line = (assetId: number, locationId: number | null, costCenterId: number | null): TransferLineDraft => ({
   assetId, inventoryNumber: `MF ${assetId}`, name: 'Laptop', from: '—', locationId, responsibleEmployeeId: null, costCenterId, departmentId: assetId,
@@ -154,5 +155,40 @@ describe('conservarea (M4.7)', () => {
   it('cere data, fișele și o dată estimată după document', () => {
     const draft = { transactionTypeId: 1, date: '2026-10-31', effectiveMonth: '', reasonId: null, expectedEnd: '2026-10-01', notes: '', assets: [] };
     expect(conservationErrors(draft)).toEqual(['fa.mvm.linesRequired', 'fa.cns.expectedInvalid']);
+  });
+});
+
+describe('compunerea și descompunerea (M4.8)', () => {
+  const source = (id: number) => ({ id, inventoryNumber: `MF ${id}`, name: 'Raft' });
+
+  it('compunerea cere cel puțin două surse și denumirea fișei noi', () => {
+    const d = newRestructureDraft(MERGE, '2026-11-30');
+    expect(restructureErrors({ ...d, sources: [source(1)] })).toEqual(['fa.cdm.minSources', 'fa.cdm.nameRequired']);
+    const ok = { ...d, sources: [source(1), source(2)], targets: [{ ...emptyTarget(), name: 'Sistem server' }] };
+    expect(restructureErrors(ok)).toEqual([]);
+    expect(restructureTargetsBody(ok)).toEqual([{ keepsSource: false, name: 'Sistem server', sharePercent: null, grossAmount: null, locationId: null,
+      responsibleEmployeeId: null, costCenterId: null, remainingLifeMonths: null }]);
+  });
+
+  it('descompunerea 60/40: sursa păstrează 60 %, procentele fac 100', () => {
+    const d = newRestructureDraft(SPLIT, '2026-11-30');
+    const keep = { ...emptyTarget(true), share: '60' };
+    const moved = { ...emptyTarget(), name: 'Rafturi Timișoara', share: '40', locationId: 7, life: '48' };
+    const targets = [keep, moved];
+    expect(restructureErrors({ ...d, sources: [source(290)], targets })).toEqual([]);
+    expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep, { ...moved, share: '30' }] })).toEqual(['fa.cdm.percentTotal']);
+    expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep] })).toEqual(['fa.cdm.minTargets', 'fa.cdm.percentTotal']);
+    expect(restructureTargetsBody({ ...d, targets }).map((x) => [x.keepsSource, x.name, x.sharePercent, x.locationId, x.remainingLifeMonths]))
+      .toEqual([[true, null, 60, null, null], [false, 'Rafturi Timișoara', 40, 7, 48]]);
+  });
+
+  it('descompunerea pe valori brute trimite valorile, nu procentele', () => {
+    const d = { ...newRestructureDraft(SPLIT, '2026-11-30'), mode: 'gross' as const, sources: [source(290)] };
+    const keep = { ...emptyTarget(true), share: '50.400,00' };
+    const moved = { ...emptyTarget(), name: 'Rafturi Timișoara', share: '33.600,00' };
+    const targets = [keep, moved];
+    expect(restructureErrors({ ...d, targets })).toEqual([]);
+    expect(restructureTargetsBody({ ...d, targets }).map((x) => [x.sharePercent, x.grossAmount])).toEqual([[null, 50_400], [null, 33_600]]);
+    expect(restructureErrors({ ...d, targets: [keep, { ...moved, share: '0' }] })).toEqual(['fa.cdm.shareInvalid']);
   });
 });

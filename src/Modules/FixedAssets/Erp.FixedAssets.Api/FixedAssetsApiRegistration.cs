@@ -162,6 +162,20 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetConservation").Saves<SavedAssetConservation>();
         fa.MapPost("/conservations/{id:long}/cancel", (long id, CancelAssetConservation body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetConservation").Saves<SavedAssetConservation>();
+        fa.MapGet("/restructures", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new GetAssetRestructures(status), ct))
+            .WithName("GetAssetRestructures").Produces<IReadOnlyList<AssetRestructureListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/restructures/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetRestructure(id), ct))
+            .WithName("GetAssetRestructure").Produces<AssetRestructureDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/restructures", (CreateAssetRestructure body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAssetRestructure").Saves<SavedAssetRestructure>();
+        fa.MapPut("/restructures/{id:long}", (long id, SaveAssetRestructure body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetRestructure").Saves<SavedAssetRestructure>();
+        fa.MapPost("/restructures/{id:long}/validate", (long id, ValidateAssetRestructure body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetRestructure").Saves<SavedAssetRestructure>();
+        fa.MapPost("/restructures/{id:long}/reverse", (long id, ReverseAssetRestructure body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetRestructure").Saves<SavedAssetRestructure>();
+        fa.MapPost("/restructures/{id:long}/cancel", (long id, CancelAssetRestructure body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetRestructure").Saves<SavedAssetRestructure>();
 
         // Repartizarea soldurilor pe analitice (M4.1c).
         fa.MapGet("/analytic-allocations/preview", (DateOnly date, ISender sender, CancellationToken ct) =>
