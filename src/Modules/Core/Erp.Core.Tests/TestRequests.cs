@@ -82,6 +82,24 @@ public sealed class ListThingsHandler(HandlerCalls calls) : IQueryHandler<ListTh
     }
 }
 
+[Module("Core")]
+[RequiresPermission("Core.Partner.View")]
+public sealed record FindThings(int Page) : IQuery<int>;
+
+public sealed class FindThingsValidator : AbstractValidator<FindThings>
+{
+    public FindThingsValidator() => RuleFor(x => x.Page).GreaterThan(0);
+}
+
+public sealed class FindThingsHandler(HandlerCalls calls) : IQueryHandler<FindThings, int>
+{
+    public Task<int> Handle(FindThings request, CancellationToken cancellationToken)
+    {
+        calls.Count++;
+        return Task.FromResult(request.Page);
+    }
+}
+
 /// <summary>Cerere fara permisiune declarata: refuzata (fail closed).</summary>
 [Module("Core")]
 public sealed record Undeclared : IQuery<int>;

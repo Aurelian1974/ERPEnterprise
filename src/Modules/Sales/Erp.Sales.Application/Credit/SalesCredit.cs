@@ -179,7 +179,7 @@ public sealed class CreditCheckService(ICustomerTermsStore terms, ISalesSettings
         string? code = null;
         if (exposure.CreditLimitAmount is { } limit && exposure.TotalRon > limit)
         {
-            reasons.Add($"Expunerea de {exposure.TotalRon:N2} lei depășește limita de credit de {limit:N2} lei.");
+            reasons.Add(string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Expunerea de {exposure.TotalRon:N2} lei depășește limita de credit de {limit:N2} lei."));
             code = "SALES_CREDIT_LIMIT_EXCEEDED";
         }
 

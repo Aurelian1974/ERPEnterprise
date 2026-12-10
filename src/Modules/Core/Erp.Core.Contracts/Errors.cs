@@ -55,6 +55,7 @@ public static class CoreErrorCodes
     public const string LicenseInvalid = "CORE_LICENSE_INVALID";
     public const string LicenseOlder = "CORE_LICENSE_OLDER";
     public const string Validation = "CORE_VALIDATION";
+    public const string BadRequest = "CORE_BAD_REQUEST";
     public const string PeriodClosed = "CORE_PERIOD_CLOSED";
     public const string ResourceBusy = "CORE_RESOURCE_BUSY";
     public const string IdempotencyKeyReused = "CORE_IDEMPOTENCY_KEY_REUSED";

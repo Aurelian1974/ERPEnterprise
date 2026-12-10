@@ -109,7 +109,7 @@ public sealed class IntakeLineChecker(IFixedAssetConfigurationStore config, IAss
             if (!ThresholdRules.MayEnterBelowThreshold(scope.Policy, group.AllowBelowThreshold))
             {
                 throw IntakeRules.Invalid(IntakeErrorCodes.BelowThreshold,
-                    $"{where}: valoarea de {line.Gross:N2} lei este sub pragul de {t:N2} lei; bunul se înregistrează ca obiect de inventar.");
+                    string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"{where}: valoarea de {line.Gross:N2} lei este sub pragul de {t:N2} lei; bunul se înregistrează ca obiect de inventar."));
             }
 
             below = true;

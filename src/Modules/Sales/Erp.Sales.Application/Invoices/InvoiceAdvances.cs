@@ -108,7 +108,7 @@ internal sealed class IssueAdvanceInvoiceHandler(IInvoiceStore store, InvoiceBui
             if (request.Amount > o.TotalAmount - advanced)
             {
                 throw new ErpException(ErpErrorKind.Conflict, "SALES_ADVANCE_OVER_BALANCE",
-                    $"Avansul de {request.Amount:N2} depășește restul comenzii {o.Number} neacoperit de alte avansuri ({o.TotalAmount - advanced:N2}).");
+                    string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Avansul de {request.Amount:N2} depășește restul comenzii {o.Number} neacoperit de alte avansuri ({o.TotalAmount - advanced:N2})."));
             }
 
             (partnerId, currency, orderNumber, customerRef) = (o.PartnerId, o.CurrencyCode, o.Number, o.CustomerOrderRef);

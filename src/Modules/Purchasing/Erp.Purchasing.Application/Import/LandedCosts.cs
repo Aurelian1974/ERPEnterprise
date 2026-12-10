@@ -289,7 +289,7 @@ internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplie
             if (split.Sum() != amount)
             {
                 throw new ErpException(ErpErrorKind.Validation, ImportErrorCodes.LandedCostSumMismatch,
-                    $"Repartizarea manuală dă {split.Sum():N2}, iar liniile de cost {amount:N2}.");
+                    string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Repartizarea manuală dă {split.Sum():N2}, iar liniile de cost {amount:N2}."));
             }
         }
         else

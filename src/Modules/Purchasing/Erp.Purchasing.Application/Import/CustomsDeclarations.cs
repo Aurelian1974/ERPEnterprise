@@ -137,8 +137,8 @@ public sealed class CustomsCalculator(ICustomsStore store, IPrecisionService pre
     /// <summary>Avertizarile de comparatie (4.2): taxa din DVI fata de cea propusa, peste 1 leu pe linie.</summary>
     public static IEnumerable<string> DutyWarnings(IEnumerable<CustomsLineSave> lines) =>
         lines.Where(l => l.ProposedDutyRon is { } p && Math.Abs(p + (l.ProposedAdditionalRon ?? 0m) - l.DutyRon - l.AdditionalDutyRon) > 1m)
-            .Select(l => $"Linia {l.ItemNo} ({l.Input.NcCode}): taxa din DVI {l.DutyRon + l.AdditionalDutyRon:N2} diferă de cea propusă "
-                + $"{l.ProposedDutyRon + (l.ProposedAdditionalRon ?? 0m):N2} (altă origine, lipsa dovezii de origine sau altă rată în TARIC).");
+            .Select(l => string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Linia {l.ItemNo} ({l.Input.NcCode}): taxa din DVI {l.DutyRon + l.AdditionalDutyRon:N2} diferă de cea propusă "
+                + $"{l.ProposedDutyRon + (l.ProposedAdditionalRon ?? 0m):N2} (altă origine, lipsa dovezii de origine sau altă rată în TARIC)."));
 }
 
 [Module(PurchasingModule.Code)]
@@ -367,12 +367,12 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
         if (gap > 5m)
         {
             throw CustomsErrors.Conflict(ImportErrorCodes.CustomsValueMismatch,
-                $"Valoarea în vamă ({customsValue:N2}) diferă de factură × cursul vamal ({invoiceValue:N2}) cu {gap:N2}%, peste 5%.");
+                string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Valoarea în vamă ({customsValue:N2}) diferă de factură × cursul vamal ({invoiceValue:N2}) cu {gap:N2}%, peste 5%."));
         }
 
         if (gap > 1m)
         {
-            warnings.Add($"Valoarea în vamă diferă de factură × cursul vamal cu {gap:N2}%.");
+            warnings.Add(string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Valoarea în vamă diferă de factură × cursul vamal cu {gap:N2}%."));
         }
 
         var dutyDifferent = dvi.Lines.Where(l => l.ProposedDutyRon is { } p && Math.Abs(p + (l.ProposedAdditionalRon ?? 0m) - l.DutyRon - l.AdditionalDutyRon) > 1m).ToList();

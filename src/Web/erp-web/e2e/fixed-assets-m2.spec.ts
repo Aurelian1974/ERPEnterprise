@@ -24,9 +24,6 @@ async function apiHeaders(page: Page): Promise<Record<string, string>> {
 /** O fisa noua in grupa IT, prin intrarea MFI-PRD validata (fara PIF), cu locul si responsabilul primelor din nomenclatoare. */
 async function newAsset(page: Page, name: string): Promise<{ readonly assetId: number; readonly intakeId: number }> {
   const headers = await apiHeaders(page);
-  // Citirea setarilor activeaza modulul pe firma daca nu e activ (fa.usp_FixedAssetCompany_Ensure): firma bazei E2E apare dupa seed-ul modulului.
-  const settings = await page.request.get('/api/fixed-assets/settings', { headers });
-  expect(settings.ok(), await settings.text()).toBeTruthy();
   const lookups = await page.request.get('/api/fixed-assets/document-lookups', { headers });
   expect(lookups.ok(), await lookups.text()).toBeTruthy();
   const l = (await lookups.json()) as { transactions: { id: number; code: string }[]; locations: { id: number }[]; employees: { id: number }[] };

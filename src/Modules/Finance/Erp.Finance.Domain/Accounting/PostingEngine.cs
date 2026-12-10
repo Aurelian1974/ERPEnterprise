@@ -160,7 +160,7 @@ public static class PostingEngine
         {
             if (Math.Abs(difference) > ctx.MaxRoundingDiff)
             {
-                return Fail(PostingFailureReason.Unbalanced, $"Nota ar fi dezechilibrată cu {difference:0.00} lei (o componentă fără linie de model?).");
+                return Fail(PostingFailureReason.Unbalanced, string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Nota ar fi dezechilibrată cu {difference:N2} lei (o componentă fără linie de model?)."));
             }
 
             var role = difference > 0 ? RoundingGainRole : RoundingLossRole;

@@ -41,7 +41,7 @@ public static class LandedCostAllocator
             var manual = targets.Select(t => t.ManualAmount ?? 0).ToList();
             if (manual.Sum() != amount)
             {
-                throw new AllocationException(ManualMismatch, $"Sumele manuale ({manual.Sum():0.00}) nu sunt egale cu suma documentului ({amount:0.00}).");
+                throw new AllocationException(ManualMismatch, string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Sumele manuale ({manual.Sum():N2}) nu sunt egale cu suma documentului ({amount:N2})."));
             }
 
             return manual;

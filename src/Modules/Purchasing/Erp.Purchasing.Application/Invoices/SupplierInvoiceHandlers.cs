@@ -101,7 +101,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
             if (document is { } given && Math.Abs(given - calculated) * rate > tolerance)
             {
                 throw new ErpException(ErpErrorKind.Conflict, InvoiceErrorCodes.VatRoundingExceeded,
-                    $"TVA-ul de pe factură la cota {group.First().Draft.VatPercent:0.##}% ({given:N2}) diferă de cel calculat ({calculated:N2}) peste toleranța de {tolerance:N2} lei.");
+                    string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"TVA-ul de pe factură la cota {group.First().Draft.VatPercent:0.##}% ({given:N2}) diferă de cel calculat ({calculated:N2}) peste toleranța de {tolerance:N2} lei."));
             }
 
             var amount = document ?? calculated;
@@ -379,7 +379,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.ApprovalRequired, h.ApprovalStatus == 1
                     ? "Factura este în aprobare; validarea înainte de aprobare cere dreptul Purch.Invoice.ValidateBeforeApproval."
-                    : $"Factura fără comandă peste {settings.InvoiceApprovalWithoutOrderAboveRon:N2} lei cere aprobare înainte de validare.");
+                    : string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Factura fără comandă peste {settings.InvoiceApprovalWithoutOrderAboveRon:N2} lei cere aprobare înainte de validare."));
             }
 
             if (h.ApprovalStatus != 1)

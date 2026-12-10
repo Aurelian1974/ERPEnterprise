@@ -148,6 +148,33 @@ public sealed class CoreApiTests
         Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("text", out _));
     }
 
+    [Theory]
+    [InlineData("{\"text\": 5}", "text")]
+    [InlineData("nu este JSON", null)]
+    public async Task Unreadable_body_is_400_problem_details_not_an_unexpected_error(string json, string? field)
+    {
+        var (client, _) = await StartAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/test/ping")
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add(TestAuthentication.Header, Subject.ToString());
+
+        using var response = await client.SendAsync(request, Ct);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        if (field is null)
+        {
+            Assert.Equal(CoreErrorCodes.BadRequest, body.RootElement.GetProperty("code").GetString());
+        }
+        else
+        {
+            Assert.Equal(CoreErrorCodes.Validation, body.RootElement.GetProperty("code").GetString());
+            Assert.True(body.RootElement.GetProperty("errors").TryGetProperty(field, out _));
+        }
+    }
+
     private sealed class FakeUsers : IUserContextLoader
     {
         public bool Active { get; set; } = true;

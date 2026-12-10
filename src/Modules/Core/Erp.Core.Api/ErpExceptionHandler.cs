@@ -31,8 +31,10 @@ public sealed class ErpExceptionHandler(
 
         // Handler-ul e singleton (ASP.NET Core); contextul cererii e scoped.
         var context = httpContext.RequestServices.GetRequiredService<ICurrentContext>();
-        var error = exception as ErpException ?? sqlErrors.Translate(exception);
-        var status = error is null ? StatusCodes.Status500InternalServerError : StatusFor(error.Kind);
+        var error = exception as ErpException ?? (exception is BadHttpRequestException bad ? Unreadable(bad) : sqlErrors.Translate(exception));
+        var status = error is null ? StatusCodes.Status500InternalServerError
+            : exception is BadHttpRequestException { StatusCode: not StatusCodes.Status400BadRequest } other ? other.StatusCode
+            : StatusFor(error.Kind);
         if (error is null)
         {
             log.LogError(exception, "Eroare neprevăzută la {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
@@ -58,6 +60,24 @@ public sealed class ErpExceptionHandler(
             ProblemDetails = details,
             Exception = exception,
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Corpul sau parametrii cererii nu se pot citi (JSON invalid, tip gresit, parametru lipsa): 400, nu 500. Cand serializatorul
+    /// arata campul („$.lines[0].intakeValue”), eroarea se leaga de camp ca la validare (UI-11); textul tehnic ramane in afara raspunsului.
+    /// </summary>
+    internal static ErpException Unreadable(BadHttpRequestException bad)
+    {
+        if (bad.InnerException is System.Text.Json.JsonException { Path: { Length: > 2 } path } && path.StartsWith("$.", StringComparison.Ordinal))
+        {
+            return new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                [path[2..]] = ["Valoarea nu are tipul sau formatul așteptat."],
+            });
+        }
+
+        return new ErpException(ErpErrorKind.Validation, CoreErrorCodes.BadRequest,
+            "Cererea nu poate fi citită: corpul sau parametrii nu au formatul așteptat.");
     }
 
     public static int StatusFor(ErpErrorKind kind) => kind switch

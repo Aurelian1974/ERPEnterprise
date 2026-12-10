@@ -4,17 +4,12 @@ using MediatR;
 
 namespace Erp.Core.Application.Pipeline;
 
-/// <summary>4.1 pasul 4: validatorii FluentValidation ai comenzii; 400 cu erorile pe camp (NET-11).</summary>
+/// <summary>4.1 pasul 4: validatorii FluentValidation ai comenzii sau ai interogarii; 400 cu erorile pe camp (NET-11).</summary>
 internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        if (!RequestMetadata<TRequest>.IsCommand)
-        {
-            return await next().ConfigureAwait(false);
-        }
-
         var failures = new List<FluentValidation.Results.ValidationFailure>();
         foreach (var validator in validators)
         {

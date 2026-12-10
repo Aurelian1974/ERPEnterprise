@@ -164,6 +164,20 @@ public sealed class PipelineTests
     }
 
     [Fact]
+    public async Task Invalid_query_returns_field_errors_without_running_the_handler_or_opening_a_transaction()
+    {
+        var (sender, calls) = Build();
+
+        var ex = await Assert.ThrowsAsync<ErpValidationException>(() => sender.Send(new FindThings(0), Ct));
+        var result = await sender.Send(new FindThings(2), Ct);
+
+        Assert.True(ex.Errors.ContainsKey("page"));
+        Assert.Equal(2, result);
+        Assert.Equal(1, calls.Count);
+        Assert.Equal(0, unitOfWork.Begun);
+    }
+
+    [Fact]
     public async Task Successful_command_commits_once_with_audit_written_inside_the_transaction()
     {
         var (sender, _) = Build();

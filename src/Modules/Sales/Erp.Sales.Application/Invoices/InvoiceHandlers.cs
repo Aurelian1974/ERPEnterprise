@@ -638,7 +638,7 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
             if (day + h.TotalAmountRon > ctx.CashPaymentLimitAmount)
             {
                 throw new ErpException(ErpErrorKind.Conflict, "SALES_CASH_LIMIT",
-                    $"Plata în numerar a clientului în ziua facturii ar ajunge la {day + h.TotalAmountRon:N2} lei, peste plafonul de {ctx.CashPaymentLimitAmount:N2} lei (Legea 70/2015); alegeți altă modalitate de plată.");
+                    string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Plata în numerar a clientului în ziua facturii ar ajunge la {day + h.TotalAmountRon:N2} lei, peste plafonul de {ctx.CashPaymentLimitAmount:N2} lei (Legea 70/2015); alegeți altă modalitate de plată."));
             }
         }
 

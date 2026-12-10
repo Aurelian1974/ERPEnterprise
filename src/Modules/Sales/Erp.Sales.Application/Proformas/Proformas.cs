@@ -377,7 +377,7 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
 
         if (how == SendChannel.Email)
         {
-            var body = $"""
+            var body = string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"""
                 Stimați parteneri,
 
                 Vă transmitem atașat factura proformă {h.Number}, în valoare de {h.TotalAmount:N2} {h.CurrencyCode}, cu plata până la {h.DueDate:dd.MM.yyyy}.
@@ -385,7 +385,7 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
 
                 Cu stimă,
                 {company.Name}
-                """;
+                """);
             await email.EnqueueAsync(new EmailRequest(to!, null, $"Factură proformă {h.Number} · {company.Name}", body, false, [attachmentId],
                 SalesDocumentTypes.Proforma, id), ct).ConfigureAwait(false);
         }

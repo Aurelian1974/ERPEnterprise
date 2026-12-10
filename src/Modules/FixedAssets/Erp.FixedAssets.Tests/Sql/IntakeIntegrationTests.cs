@@ -197,7 +197,12 @@ public sealed class IntakeIntegrationTests(FixedAssetsDatabase database) : Fixed
             IF NOT EXISTS (SELECT 1 FROM fa.AssetThreshold WHERE CompanyId = @CompanyId AND ValidFrom = '20260101')
                 INSERT INTO fa.AssetThreshold (CompanyId, ValidFrom, Amount, LegalReference, CreatedBy) VALUES (@CompanyId, '20260101', 5000, N'Test', 1);
             """, new { Database.CompanyId });
-        Assert.Equal("FA_BELOW_THRESHOLD", await Refused(await Draft("MFI-PRD", 4_990m)));
+        var below = await Send(await Draft("MFI-PRD", 4_990m));
+        var belowError = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetIntake(below.Id, below.RowVersion)));
+        Assert.Equal("FA_BELOW_THRESHOLD", belowError.Code);
+        // Sumele din mesaj in formatul romanesc, oricare ar fi cultura serverului.
+        Assert.Contains("4.990,00 lei", belowError.Message, StringComparison.Ordinal);
+        Assert.Contains("5.000,00 lei", belowError.Message, StringComparison.Ordinal);
         // Grupa cere locul si responsabilul (65102).
         Assert.Equal("FA_PLACEMENT_REQUIRED", await Refused(await Draft("MFI-PRD", 9_000m, change: l => l with { LocationId = null })));
         // 2.2.10 are 8–12 ani: 600 de luni pe TAX nu se accepta (65001).

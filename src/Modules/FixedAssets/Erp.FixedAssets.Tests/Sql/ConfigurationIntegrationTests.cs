@@ -163,6 +163,29 @@ public sealed class ConfigurationIntegrationTests(FixedAssetsDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M1-A2")]
+    public async Task Company_created_without_the_event_gets_the_delivered_groups_at_the_first_reading()
+    {
+        // Firma creata direct (ca datele demonstrative ale bazelor de dezvoltare si E2E), fara FirmaModificata si fara seed dupa ea.
+        var company = await Query<int>("""
+            INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
+                DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)
+            SELECT N'EXNOU', N'Exemplu Nou SRL', N'18020019', 1, 0, N'J40/1235/2015', N'Str. Exemplu 2', N'București', N'B', 'RO', Id, 1, 1, 1
+            FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetGroup WHERE CompanyId = @company", new { company }));
+
+        var groups = await Send(new GetAssetGroups(), companyId: company);
+
+        Assert.Equal(11, groups.Count);
+        Assert.Contains(groups, g => g.Code == "IT");
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fa.FixedAssetSettings WHERE CompanyId = @company", new { company }));
+        // A doua citire nu mai activeaza nimic.
+        Assert.Equal(11, (await Send(new GetAssetGroups(), companyId: company)).Count);
+    }
+
+    [Fact]
     public async Task Settings_are_saved_with_the_version_and_ifrs_keeps_its_activation_date()
     {
         var settings = await Send(new GetFixedAssetSettings());

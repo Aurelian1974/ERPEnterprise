@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounts;
+using Erp.FixedAssets.Application.Setup;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 using FluentValidation;
@@ -67,11 +68,24 @@ internal sealed class SaveAssetGroupValidator : AbstractValidator<SaveAssetGroup
     internal static bool IsDepreciable(byte nature) => nature is (byte)AssetNature.Tangible or (byte)AssetNature.Intangible;
 }
 
-internal sealed class GetAssetGroupsHandler(IFixedAssetConfigurationStore store, ICurrentContext context)
+/// <summary>
+/// Firma fara grupe (creata fara FirmaModificata, de exemplu de datele demonstrative ale bazelor de dezvoltare si E2E) primeste configurarea
+/// livrata la prima citire, ca la setari: altfel intrarile nu au grupe pana la deschiderea setarilor. Activarea nu schimba o firma initializata.
+/// </summary>
+internal sealed class GetAssetGroupsHandler(IFixedAssetConfigurationStore store, IFixedAssetCompanySetup setup, ICurrentContext context)
     : IQueryHandler<GetAssetGroups, IReadOnlyList<AssetGroupListItemDto>>
 {
-    public Task<IReadOnlyList<AssetGroupListItemDto>> Handle(GetAssetGroups request, CancellationToken cancellationToken) =>
-        store.ListGroupsAsync(context.CompanyId, cancellationToken);
+    public async Task<IReadOnlyList<AssetGroupListItemDto>> Handle(GetAssetGroups request, CancellationToken cancellationToken)
+    {
+        var groups = await store.ListGroupsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        if (groups.Count > 0)
+        {
+            return groups;
+        }
+
+        await setup.EnsureAsync(context.CompanyId, context.UserId, cancellationToken).ConfigureAwait(false);
+        return await store.ListGroupsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 internal sealed class GetAssetGroupHandler(IFixedAssetConfigurationStore store, ICurrentContext context) : IQueryHandler<GetAssetGroup, AssetGroupEditDto>

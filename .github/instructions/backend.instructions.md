@@ -9,7 +9,7 @@ Surse: [Bune practici backend](../../Docs/arhitectura/bune-practici/BACKEND_NET.
 - Proiecte `Erp.<Modul>.Contracts`, `.Domain`, `.Application`, `.Infrastructure`, `.Api`; organizare vertical slice. Nu aplica mecanic acest sablon proiectelor tehnice Auth/Setup/Shared.
 - Endpoint-uri subtiri -> MediatR. `Application` nu contine SQL/Dapper; handler-ele folosesc interfete de store/query, implementate in `Infrastructure`, cu `IDbSession` comun.
 - Comenzi/query/DTO-uri imutabile (`record`). Comenzile declara modul, permisiune si audit pentru modificari de business. Foloseste pipeline-ul comun, nu verificari duplicate in controllere.
-- Pastreaza ordinea din Nucleu 4.1: corelare, licenta, autorizare, validare, perioada, tranzactie, handler, audit, commit. Query-urile trec prin primii trei pasi, fara tranzactie de scriere.
+- Pastreaza ordinea din Nucleu 4.1: corelare, licenta, autorizare, validare, perioada, tranzactie, handler, audit, commit. Query-urile trec prin primii patru pasi (validarea formei, daca au validator), fara tranzactie de scriere.
 - `TransactionBehavior` detine tranzactia si idempotenta; document, numar, outbox si audit se salveaza atomic. Fara HTTP/fisiere in tranzactie. Consumatori cu inbox/idempotenta, retry si esec vizibil.
 - FluentValidation pentru forma; handler pentru reguli cu date; integritate si in SQL. ProblemDetails: 400/403/404/409 conform `NET-10`, 500 numai neprevazut. Mapeaza erorile SQL la coduri stabile per modul.
 - `Nullable` si warnings-as-errors; I/O async cu `CancellationToken`; `TimeProvider`, UTC si `DateOnly`; rotunjire numai prin `IPrecisionService`.

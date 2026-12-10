@@ -87,7 +87,7 @@ public sealed class PartnerSpreadsheet : IPartnerSpreadsheet
             var last = sheet.LastRowUsed()?.RowNumber() ?? 1;
             if (last - 1 > MaxRows)
             {
-                throw FileError($"Fișierul are peste {MaxRows:N0} de rânduri; împărțiți-l în mai multe importuri.");
+                throw FileError(string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Fișierul are peste {MaxRows:N0} de rânduri; împărțiți-l în mai multe importuri."));
             }
 
             var rows = new List<PartnerSheetRow>();

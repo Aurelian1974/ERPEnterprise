@@ -136,8 +136,8 @@ public static class InvoiceControlRules
         if (byPct ? total != 100m : total != line.NetAmount)
         {
             throw Invalid(byPct
-                ? $"Linia {line.LineNumber}: repartizarea dă {total:0.##}%, nu 100%."
-                : $"Linia {line.LineNumber}: repartizarea dă {total:N2}, nu valoarea liniei ({line.NetAmount:N2}).");
+                ? string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Linia {line.LineNumber}: repartizarea dă {total:0.##}%, nu 100%.")
+                : string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Linia {line.LineNumber}: repartizarea dă {total:N2}, nu valoarea liniei ({line.NetAmount:N2})."));
         }
 
         var result = new List<InvoiceSplitSave>();

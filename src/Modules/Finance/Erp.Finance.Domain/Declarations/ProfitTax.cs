@@ -86,7 +86,7 @@ public static class ProfitTax
             if (rules.MicroThresholdRon > 0 && revenues > rules.MicroThresholdRon)
             {
                 // Plafonul depasit (art. 47, 52 Cod fiscal): din trimestrul depasirii firma datoreaza impozit pe profit; regimul se schimba din setari.
-                Add("MICRO_EXCEEDED", $"Plafonul de microîntreprindere ({rules.MicroThresholdRon:N0} lei) depășit: din acest trimestru se aplică impozitul pe profit",
+                Add("MICRO_EXCEEDED", string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"Plafonul de microîntreprindere ({rules.MicroThresholdRon:N0} lei) depășit: din acest trimestru se aplică impozitul pe profit"),
                     revenues - rules.MicroThresholdRon);
             }
 
