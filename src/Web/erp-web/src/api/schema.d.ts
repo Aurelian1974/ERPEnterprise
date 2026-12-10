@@ -17045,6 +17045,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/depreciation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationRuns"];
+        put?: never;
+        post: operations["GenerateDepreciationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation-runs/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SimulateDepreciation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation-runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelDepreciationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -19321,6 +19385,12 @@ export interface components {
         };
         CancelDepreciationProposal: {
             /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelDepreciationRun: {
+            /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
@@ -22905,6 +22975,17 @@ export interface components {
             warehouseId: number;
             warehouseCode: string;
         };
+        DepreciationCatchUpDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            bookCode: string;
+            /** Format: date */
+            planMonth: string;
+            amount: string;
+            reason: null | string;
+        };
         DepreciationPlanVersionDto: {
             bookCode: string;
             /** Format: int32 */
@@ -23021,6 +23102,80 @@ export interface components {
             percent: string;
             amount: string;
             reason: string;
+        };
+        DepreciationRunAggregateDto: {
+            bookCode: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            assetGroupName: string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterCode: null | string;
+            lineKind: string;
+            amount: string;
+            /** Format: int32 */
+            lines: number;
+        };
+        DepreciationRunDto: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: date */
+            periodMonth: string;
+            number: null | string;
+            /** Format: uint8 */
+            status: number;
+            bookAmount: string;
+            taxAmount: string;
+            ifrsAmount: string;
+            surplusAmount: string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: uint8 */
+            generatedBy: null | number;
+            /** Format: date-time */
+            generatedAt: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
+            aggregates: components["schemas"]["DepreciationRunAggregateDto"][];
+            exceptions: components["schemas"]["DepreciationRunExceptionDto"][];
+            catchUps: components["schemas"]["DepreciationCatchUpDto"][];
+        };
+        DepreciationRunExceptionDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            bookCode: null | string;
+            kind: string;
+            isBlocking: boolean;
+            detail: null | string;
+        };
+        DepreciationRunListItemDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            periodMonth: string;
+            number: null | string;
+            /** Format: uint8 */
+            status: number;
+            bookAmount: string;
+            taxAmount: string;
+            ifrsAmount: string;
+            surplusAmount: string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: int32 */
+            exceptionCount: number;
+            /** Format: date-time */
+            generatedAt: string;
+            /** Format: date-time */
+            validatedAt: null | string;
         };
         DepreciationScheduleRowDto: {
             bookCode: string;
@@ -24643,6 +24798,10 @@ export interface components {
             /** Format: int32 */
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
+        };
+        GenerateDepreciationRun: {
+            /** Format: date */
+            periodMonth: string;
         };
         GeneratedIntakes: {
             intakes: components["schemas"]["SavedIntake"][];
@@ -106683,6 +106842,248 @@ export interface operations {
                 };
                 content: {
                     "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationRuns: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationRunListItemDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateDepreciationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateDepreciationRun"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationRunDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SimulateDepreciation: {
+        parameters: {
+            query: {
+                periodMonth: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationRunDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelDepreciationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDepreciationRun"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Bad Request */

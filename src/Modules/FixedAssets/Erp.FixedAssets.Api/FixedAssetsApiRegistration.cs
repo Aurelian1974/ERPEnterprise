@@ -223,6 +223,20 @@ public static class FixedAssetsApiRegistration
             .WithName("GetUsageReadings").Produces<IReadOnlyList<UsageReadingRowDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPost("/usage-readings", (SaveUsageReadings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SaveUsageReadings").Saves<int>();
+        fa.MapGet("/depreciation-runs", (int? year, ISender sender, CancellationToken ct) => sender.Send(new GetDepreciationRuns(year), ct))
+            .WithName("GetDepreciationRuns").Produces<IReadOnlyList<DepreciationRunListItemDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/depreciation-runs/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetDepreciationRun(id), ct))
+            .WithName("GetDepreciationRun").Produces<DepreciationRunDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/depreciation-runs/simulate", (DateOnly periodMonth, ISender sender, CancellationToken ct) =>
+                sender.Send(new SimulateDepreciation(periodMonth), ct))
+            .WithName("SimulateDepreciation").Produces<DepreciationRunDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/depreciation-runs", (GenerateDepreciationRun body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateDepreciationRun").Saves<long>();
+        fa.MapPost("/depreciation-runs/{id:long}/cancel", (long id, CancelDepreciationRun body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("CancelDepreciationRun").Saves<byte[]>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

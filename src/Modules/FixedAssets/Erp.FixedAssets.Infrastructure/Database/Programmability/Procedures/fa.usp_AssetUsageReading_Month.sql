@@ -13,7 +13,8 @@ BEGIN
                    AND x.PeriodMonth < @PeriodMonth), 0) AS UnitsBefore,
            prev.Units AS PreviousUnits, cur.Units, cur.MeterValue, cur.Source, COALESCE(um.DisplayName, uc.DisplayName) AS EnteredBy,
            (SELECT s.Amount FROM fa.DepreciationSchedule AS s WHERE s.AssetBookId = b.Id AND s.PeriodMonth = @PeriodMonth AND s.IsCurrent = 1) AS BookAmount,
-           CAST(CASE WHEN EXISTS (
+           CAST(CASE WHEN EXISTS (SELECT 1 FROM fa.DepreciationRun AS d WHERE d.CompanyId = @CompanyId AND d.Status = 3 AND d.PeriodMonth >= @PeriodMonth)
+                       OR EXISTS (
                SELECT 1 FROM fa.AssetLedger AS g
                WHERE g.AssetId = a.Id AND g.MovementType = 'DEPRECIATION' AND g.PeriodDate >= @PeriodMonth
                GROUP BY g.PeriodDate, g.BookCode

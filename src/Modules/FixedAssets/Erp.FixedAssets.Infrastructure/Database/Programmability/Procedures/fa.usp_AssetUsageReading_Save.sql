@@ -49,11 +49,13 @@ BEGIN
     IF @Message IS NOT NULL
         THROW 65258, @Message, 1;
 
-    -- Luna amortizata (fisa lunara validata) sau anterioara ultimei luni amortizate nu se mai schimba.
+    -- Luna amortizata (fisa lunara a firmei validata pentru ea sau dupa ea, ori amortizare pe fisa) nu se mai schimba: unitatile lunii fara citire
+    -- se cumuleaza in citirile urmatoare (M3 4.1).
     SELECT TOP (1) @Message = CONCAT(N'Rândul ', r.RowNo, N': amortizarea lunii ', FORMAT(r.PeriodMonth, 'MM.yyyy'),
         N' e deja validată; citirea nu se mai schimbă.')
     FROM @Rows AS r
-    WHERE EXISTS (
+    WHERE EXISTS (SELECT 1 FROM fa.DepreciationRun AS d WHERE d.CompanyId = @CompanyId AND d.Status = 3 AND d.PeriodMonth >= r.PeriodMonth)
+       OR EXISTS (
         SELECT 1
         FROM fa.AssetLedger AS g WITH (UPDLOCK, HOLDLOCK)
         WHERE g.AssetId = r.AssetId AND g.MovementType = 'DEPRECIATION' AND g.PeriodDate >= r.PeriodMonth
