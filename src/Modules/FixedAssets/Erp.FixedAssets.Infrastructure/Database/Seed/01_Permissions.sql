@@ -26,7 +26,18 @@ USING (VALUES
     (N'FixedAssets.Depreciation.Validate', N'Validarea fișei de amortizare lunare'),
     (N'FixedAssets.Depreciation.Reverse',  N'Stornarea fișei de amortizare lunare'),
     (N'FixedAssets.UsageReading.Enter',    N'Citirile lunare pentru amortizarea pe unități produse'),
-    (N'FixedAssets.Forecast.View',         N'Proiecția amortizării pe anii următori')
+    (N'FixedAssets.Forecast.View',         N'Proiecția amortizării pe anii următori'),
+    -- M4 Operațiile (M4 8; pasul M4.1).
+    (N'FixedAssets.Transfer.Create',         N'Bonurile de mișcare: ciorna'),
+    (N'FixedAssets.Transfer.Validate',       N'Validarea și stornarea bonurilor de mișcare'),
+    (N'FixedAssets.Transfer.ConfirmReceipt', N'Confirmarea primirii bunurilor mutate (responsabilul de loc doar ca primitor)'),
+    (N'FixedAssets.ValueChange.Create',      N'Documentele de modificare a valorii (modernizare, depreciere, reevaluare, estimări, reclasificare): ciorna'),
+    (N'FixedAssets.ValueChange.Validate',    N'Validarea documentelor de modificare a valorii'),
+    (N'FixedAssets.Revaluation.Import',      N'Importul raportului evaluatorului în reevaluarea în masă'),
+    (N'FixedAssets.Conservation.Manage',     N'Punerea în conservare și repunerea în funcțiune'),
+    (N'FixedAssets.Restructure.Create',      N'Compunerea și descompunerea fișelor: ciorna'),
+    (N'FixedAssets.Restructure.Validate',    N'Validarea compunerii și descompunerii fișelor'),
+    (N'FixedAssets.Operation.Reverse',       N'Stornarea operațiilor (modificări de valoare, conservare, restructurare)')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

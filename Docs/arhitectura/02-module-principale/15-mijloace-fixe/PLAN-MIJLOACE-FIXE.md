@@ -49,7 +49,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M3.7 | Contabil vs fiscal: `fa.vw_TaxDepreciationDifferences` (contabil, fiscal, nedeductibil din `NonDeductibleShare` și `FiscalDepreciationCap`, diferența), `IFiscalDepreciationQuery` citit de D101 în Finanțe (rândurile de amortizare propuse, nu introduse manual), ecranul m3-03 cu detaliul autoturismelor plafonate, exportul | M3 9 (D101); fără criteriu numerotat | ✓ Făcut (10.12.2026) |
 | M3.8 | Proiecția: `IDepreciationForecast` pe planurile curente, 1–5 ani, pe lună, grupă și centru de cost; investițiile în curs cu data PIF estimată (coloană nouă pe `fa.ConstructionInProgress`) și profilul grupei țintă; ecranul m3-05 cu exportul; dreptul `FixedAssets.Forecast.View` | — | ✓ Făcut (10.12.2026) |
 | M3.9 | Rapoartele M3 (fișa de amortizare tipăribilă pe bun, amortizarea lunii cu comparația față de luna anterioară, fișele amortizate complet încă în folosință) și testul E2E al fluxului lunar (PIF → ciornă → citire → validare → nota → C3), cu verificarea vizuală a ecranelor m3-01…m3-05 | M3-A4 (fluxul complet), A8 | ✓ Făcut (10.12.2026) |
-| M4.1 | Baza operațiilor și bonul de mișcare: migrarea care reface `CK_AssetLedger_MovementType` (tipurile noi M4 și `REVALUATION_TRANSFER`), regulile comune (starea fișei `65401`, luna efectului după ultimul `AML` validat al fișei `65402`, `RowVersion` `65403`, stornarea numai a ultimei operații `65490`), permisiunile M4 și erorile `65400–65599` în harta modulului; `fa.AssetTransfer` + linii (`BMF-MAN`, `65404`), validarea care închide locul vechi și deschide locul nou în `fa.AssetPlacement`, confirmarea primitorului, stornarea, formularul 14-2-3A (QuestPDF), `IAssetPlacementQuery`, `MijlocFixMutat`; ecranul m4-01 și lista bonurilor | M4-A1, A9 | De făcut |
+| M4.1 | Baza operațiilor și bonul de mișcare: migrarea care reface `CK_AssetLedger_MovementType` (tipurile noi M4 și `REVALUATION_TRANSFER`), regulile comune (starea fișei `65401`, luna efectului după ultimul `AML` validat al fișei `65402`, `RowVersion` `65403`, stornarea numai a ultimei operații `65490`), permisiunile M4 și erorile `65400–65599` în harta modulului; `fa.AssetTransfer` + linii (`BMF-MAN`, `65404`), validarea care închide locul vechi și deschide locul nou în `fa.AssetPlacement`, confirmarea primitorului, stornarea, formularul 14-2-3A (QuestPDF), `IAssetPlacementQuery`, `MijlocFixMutat`; ecranul m4-01 și lista bonurilor | M4-A1, A9 | ✓ Făcut (10.12.2026); formularul 14-2-3A rămas |
 | M4.2 | Modernizarea: `fa.AssetValueChange` + linii (felul `IMPROVEMENT`), din factură (`MVM-MOD`: linia consumată o singură dată `65411`, componenta nouă numai pe `BOOK` și valoarea adăugată pe `TAX`, `LinieImobilizarePreluata`) și manuală din investiție sau producție proprie (`MVM-MODM`); `65410`, `65412` (fișa amortizată complet revine în funcțiune cu durata nouă); planul recalculat prospectiv în tranzacție; nota, `MijlocFixModificat`, stornarea; ecranul m4-02 | M4-A2, A10 | De făcut |
 | M4.3 | Deprecierea și reluarea ei (`MVM-DEP`, `MVM-DEPR`): `IMPAIRMENT` / `IMPAIRMENT_REVERSAL` în jurnal, limitele `65420`, `65421`, raportul de evaluare atașat cerut de tranzacție (`65430`), planul pe valoarea netă nouă, nota `6813` = `29xx` și `29xx` = `7813`; ecranul m4-03 | M4-A3 | De făcut |
 | M4.4 | Reevaluarea ocazională (`MVM-REV`): calculatorul în C# (metoda netă implicită, brută din setare), rezerva păstrată pe bun, creșterea în `105` și descreșterea mai întâi pe rezervă, apoi pe cheltuială; transferul surplusului în `AML` (linia `SURPLUS_TRANSFER`, `REVALUATION_TRANSFER` în jurnal, după `RevaluationSurplusTransfer`), regimul `TAX` numai pe grupele cu `RevaluationAffectsTax` și rezerva impozabilă în `IFiscalDepreciationQuery` (D101 rd. 8); ecranul m4-04 și transferul din m3-01 | M4-A4 | De făcut |
@@ -156,6 +156,45 @@ Deciziile de implementare:
    Rezerva impozabilă (`RevaluationReserveTaxable` din `IFiscalDepreciationQuery`, rămasă 0 din M3.7) se completează pe grupele cu `RevaluationAffectsTax`.
 5. **Justificarea cerută de tranzacție** (`65430`, raportul evaluatorului) folosește atașamentele existente ale documentelor. Dacă mecanismul nu acoperă documentele `fa`, pasul M4.3 se blochează și se raportează, fără un mecanism nou inventat.
 6. **Regimul IFRS.** Operațiile au linii pe fiecare regim activ al fișei. Dezactivarea regimului IFRS după ce există documente (`65009`, rămasă din M1) intră în M4.9, când toate documentele M4 scriu pe regim.
+
+**M4.1 (10.12.2026).** Migrarea `2026.12.204` reface `CK_AssetLedger_MovementType` cu toate tipurile M4 și `REVALUATION_TRANSFER` (decizia 1) și `CK_AssetReason_Kind` (felul 7, motivul de mișcare, cu cinci motive livrate). Tot ea creează `fa.AssetTransfer` (stări 1/3/8/9, `RequiresReceipt`), `fa.AssetTransferLine` (locul vechi fixat la validare, locul nou, primirea pe linie) și tipul `fa.AssetTransferLineList`.
+
+Regulile comune stau în `fa.usp_AssetOperation_Check` (decizia 2):
+- la validare: luna efectului după ultima lună amortizată netă a fișei (`65402`);
+- la stornare: nicio altă operație cu efect net (jurnal sau loc) și nicio amortizare nestornată după validarea documentului (`65490`).
+
+Procedurile bonului, `fa.usp_AssetTransfer_*`:
+- `Save`;
+- `Get` (locul vechi: cel curent la ciornă, cel fixat după validare);
+- `List` (filtrul „neconfirmate”);
+- `Validate`: închide rândul din `fa.AssetPlacement` la data bonului și deschide locul nou de la aceeași dată (`65401`, `65402`, `65404`, `65406`);
+- `ConfirmReceipt`;
+- `Reverse`: șterge rândurile bonului și redeschide locul anterior;
+- `Cancel`.
+
+`fa.usp_AssetPlacement_At` dă locul la o dată, după fișă, responsabil sau locație. Erorile noi sunt `65405` `FA_OPERATION_STATUS` și `65406` `FA_OPERATION_INVALID`; toată plaja M4 e în harta modulului. Cele 10 permisiuni M4 intră în seed, cu rolurile din M4 §8: Administratorul de patrimoniu (mișcarea, primirea, conservarea, ciorna restructurării), Șeful administrativ (mișcarea, conservarea) și Responsabilul de loc (primirea).
+
+Aplicația:
+- comenzile `CreateAssetTransfer`, `SaveAssetTransfer`, `ValidateAssetTransfer` (`MijlocFixMutat`, fără notă), `ConfirmAssetTransferReceipt` (responsabilul de loc doar ca primitor), `ReverseAssetTransfer` (`MijlocFixMutat` cu `IsReversal`) și `CancelAssetTransfer`;
+- selecția în masă `GetTransferCandidates`;
+- `IAssetPlacementQuery` în `.Contracts`, fără rezultate fără licență;
+- confirmarea primitorului cerută prin `requireReceiverConfirmation` în `DefaultsJson` al tranzacției `BMF-MAN`.
+
+Ecranul m4-01, „Bonuri de mișcare” (`/mijloace-fixe/bonuri-miscare`, secțiunea nouă „Operații” a meniului), are:
+- lista cu stările și filtrul „neconfirmate”;
+- formularul cu selecția după responsabil, locație sau număr de inventar și „aplică locul primei linii pe toate”;
+- validarea, primirea prin scanarea etichetei sau pe toate liniile și stornarea.
+
+Precizările sunt în M4 §3.1. **Rămase**:
+- formularul 14-2-3A: conținutul minim din anexa 2 a OMFP 2634/2015 nu s-a putut verifica în sursa oficială, PDF-ul nu a putut fi citit;
+- nota pe analitice de gestiune (`PlacementAccountAnalytics` nu există în M1);
+- `CustodyId`;
+- verificarea vizuală în browser, care intră în E2E-ul M4.9.
+
+Teste:
+- SQL în Docker, Mijloace fixe 75/75: `TransferIntegrationTests` acoperă M4-A1 cu amortizarea din decembrie pe centrul de cost nou, primirea pe linie și `IAssetPlacementQuery`, apoi primitorul străin, `65404`, M4-A9 cu `65402` și stornarea numai a ultimei operații (`65490`); permisiunile și rolurile sunt actualizate;
+- unitare 63/63 și arhitectura 7/7;
+- Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
 ## 5. Rămase de făcut (actualizat la 10.12.2026, după constatările M2.7f–M2.7g)
 

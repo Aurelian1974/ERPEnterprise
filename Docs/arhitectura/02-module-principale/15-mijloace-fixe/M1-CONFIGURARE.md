@@ -384,7 +384,7 @@ Tabele separate, cu seed `MERGE` care doar inserează (`MIG-06`), ca la Achiziț
 | Nomenclator | Câmpuri | Valori livrate |
 | --- | --- | --- |
 | `AcquisitionMode` (mod de obținere) | `Code`, `Name`, `IntakeBehavior` (legătura cu tranzacția) | `ACHIZ` Achiziție · `PRD` Producție proprie · `APT` Aport la capital · `DON` Donație, sponsorizare · `LSG` Leasing financiar · `PLS` Plus la inventar · `SCH` Schimb · `GRP` Transfer în grup · `INI` Preluare inițială · `INV` Investiție în curs (decontare, precizare M2.5a) |
-| `AssetReason` | `Kind` (1 modificare de valoare, 2 conservare, 3 ieșire, 4 casare, 5 durată în afara intervalului, 6 depreciere), `Code`, `Name`, `RequiresAttachment` | Exemple: modernizare, reparație capitală, uzură morală, avarie, deteriorare, lipsă de comenzi, sezonalitate, vânzare, casare la expirarea duratei, bun second-hand, raport de evaluare |
+| `AssetReason` | `Kind` (1 modificare de valoare, 2 conservare, 3 ieșire, 4 casare, 5 durată în afara intervalului, 6 depreciere, 7 mișcare — adăugat la M4.1 pentru motivul bonului de mișcare), `Code`, `Name`, `RequiresAttachment` | Exemple: modernizare, reparație capitală, uzură morală, avarie, deteriorare, lipsă de comenzi, sezonalitate, vânzare, casare la expirarea duratei, bun second-hand, raport de evaluare |
 | `AssetCondition` (stare fizică, la inventariere) | `Code`, `Name`, `SuggestsImpairment` | `BUN` Bună · `UZAT` Uzat · `DEF` Defect, reparabil · `NEF` Nefuncțional · `DEPR` Depreciat (propune deprecierea, M4) |
 | `LabelFormat` | `Code`, `Name`, `Symbology` (Code128, QR, DataMatrix), `WidthMm`, `HeightMm`, `Fields` (număr, denumire, firmă, locație, data PIF), `Material` (hârtie, poliester, metalică) | `ET-50x25` Code128 · `ET-40x20-QR` QR |
 

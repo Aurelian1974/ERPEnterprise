@@ -39,8 +39,8 @@ internal sealed class SaveFixedAssetNomenclatureValidator : AbstractValidator<Sa
         RuleFor(x => x.Item.Code).NotEmpty().MaximumLength(20).Matches("^[A-Za-z0-9_.-]+$").WithName("code")
             .WithMessage("Codul are litere, cifre, „.”, „-” și „_”, cel mult 20 de caractere.");
         RuleFor(x => x.Item.Name).NotEmpty().MaximumLength(100).WithName("name").WithMessage("Denumirea este obligatorie (cel mult 100 de caractere).");
-        RuleFor(x => x.Item.ReasonKind).NotNull().InclusiveBetween((byte)1, (byte)6).When(x => x.Item.Kind == NomenclatureKinds.Reason)
-            .WithName("reasonKind").WithMessage("Tipul motivului este între 1 și 6.");
+        RuleFor(x => x.Item.ReasonKind).NotNull().InclusiveBetween((byte)1, (byte)7).When(x => x.Item.Kind == NomenclatureKinds.Reason)
+            .WithName("reasonKind").WithMessage("Tipul motivului este între 1 și 7.");
         RuleFor(x => x.Item.IntakeBehavior).MaximumLength(60).WithName("intakeBehavior").WithMessage("Comportamentul are cel mult 60 de caractere.");
         RuleFor(x => x.Item.RowVersion).NotEmpty().When(x => x.Item.Id is not null).WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
     }

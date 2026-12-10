@@ -43,7 +43,17 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'RESP_LOC',          N'FixedAssets.Asset.View'),
         (N'CONTABIL_SEF',      N'FixedAssets.Depreciation.View'),
         (N'CONTABIL_SEF',      N'FixedAssets.Depreciation.Reverse'),
-        (N'ADMIN_PATRIMONIU',  N'FixedAssets.UsageReading.Enter')
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.UsageReading.Enter'),
+        -- M4 (M4 8): bonul de mișcare, primirea, conservarea și ciorna restructurării.
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Transfer.Create'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Transfer.Validate'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Transfer.ConfirmReceipt'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Conservation.Manage'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Restructure.Create'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Transfer.Create'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Transfer.Validate'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Conservation.Manage'),
+        (N'RESP_LOC',          N'FixedAssets.Transfer.ConfirmReceipt')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

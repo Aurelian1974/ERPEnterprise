@@ -63,6 +63,10 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Depreciation.IDepreciationForecastStore, Depreciation.DepreciationForecastStore>();
         services.AddScoped<Application.Depreciation.DepreciationForecastService>();
         services.AddScoped<Contracts.IDepreciationForecast>(sp => sp.GetRequiredService<Application.Depreciation.DepreciationForecastService>());
+        // Operatiile M4 (pasul M4.1): bonul de miscare, locul la o data (IAssetPlacementQuery), perioada documentelor M4.
+        services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
+        services.AddScoped<Application.Operations.OperationPeriodGuard>();
+        services.AddScoped<IAssetPlacementQuery, Application.Operations.AssetPlacementQuery>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
         // Investitia in curs (M2.5a): fisa, costurile, sursa decontarii MFI-INC (SETTLE_CIP).
@@ -133,5 +137,29 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65259] = (ErpErrorKind.Conflict, "FA_READING_LOCKED"),
         [65260] = (ErpErrorKind.Conflict, "FA_RUN_NOT_DRAFT"),
         [65261] = (ErpErrorKind.Conflict, "FA_RUN_NOT_VALIDATED"),
+
+        // M4 Operatiile (65400–65599, M4 7; 65405 si 65406 adaugate la M4.1).
+        [65401] = (ErpErrorKind.Conflict, "FA_ASSET_STATE_INVALID"),
+        [65402] = (ErpErrorKind.Conflict, "FA_OPERATION_IN_CLOSED_MONTH"),
+        [65403] = (ErpErrorKind.Conflict, "FA_ASSET_CONCURRENT_CHANGE"),
+        [65404] = (ErpErrorKind.Validation, "FA_TRANSFER_SAME_PLACE"),
+        [65405] = (ErpErrorKind.Conflict, "FA_OPERATION_STATUS"),
+        [65406] = (ErpErrorKind.Validation, "FA_OPERATION_INVALID"),
+        [65410] = (ErpErrorKind.Validation, "FA_IMPROVEMENT_AMOUNT_INVALID"),
+        [65411] = (ErpErrorKind.Conflict, "FA_SOURCE_LINE_CONSUMED"),
+        [65412] = (ErpErrorKind.Validation, "FA_NEW_LIFE_REQUIRED"),
+        [65420] = (ErpErrorKind.Validation, "FA_IMPAIRMENT_EXCEEDS_NET"),
+        [65421] = (ErpErrorKind.Validation, "FA_REVERSAL_EXCEEDS_IMPAIRMENT"),
+        [65430] = (ErpErrorKind.Validation, "FA_JUSTIFICATION_REQUIRED"),
+        [65431] = (ErpErrorKind.Validation, "FA_REVALUATION_IMPORT_UNKNOWN_ASSET"),
+        [65440] = (ErpErrorKind.Validation, "FA_TAX_LIFE_OUT_OF_RANGE"),
+        [65450] = (ErpErrorKind.Validation, "FA_RECLASS_SAME_GROUP"),
+        [65460] = (ErpErrorKind.Conflict, "FA_CONSERVATION_OPEN"),
+        [65470] = (ErpErrorKind.Validation, "FA_MERGE_MIN_SOURCES"),
+        [65471] = (ErpErrorKind.Validation, "FA_MERGE_TAX_METHOD_MIXED"),
+        [65472] = (ErpErrorKind.Conflict, "FA_MERGE_SOURCE_BLOCKED"),
+        [65480] = (ErpErrorKind.Validation, "FA_SPLIT_SHARES_INVALID"),
+        [65481] = (ErpErrorKind.Validation, "FA_SPLIT_MIN_TARGETS"),
+        [65490] = (ErpErrorKind.Conflict, "FA_REVERSE_BLOCKED"),
     };
 }

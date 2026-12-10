@@ -35,6 +35,18 @@ public static class FixedAssetsPermissions
     public const string DepreciationReverse = "FixedAssets.Depreciation.Reverse";
     public const string UsageReadingEnter = "FixedAssets.UsageReading.Enter";
     public const string ForecastView = "FixedAssets.Forecast.View";
+
+    // M4 Operatiile (M4 8).
+    public const string TransferCreate = "FixedAssets.Transfer.Create";
+    public const string TransferValidate = "FixedAssets.Transfer.Validate";
+    public const string TransferConfirmReceipt = "FixedAssets.Transfer.ConfirmReceipt";
+    public const string ValueChangeCreate = "FixedAssets.ValueChange.Create";
+    public const string ValueChangeValidate = "FixedAssets.ValueChange.Validate";
+    public const string RevaluationImport = "FixedAssets.Revaluation.Import";
+    public const string ConservationManage = "FixedAssets.Conservation.Manage";
+    public const string RestructureCreate = "FixedAssets.Restructure.Create";
+    public const string RestructureValidate = "FixedAssets.Restructure.Validate";
+    public const string OperationReverse = "FixedAssets.Operation.Reverse";
 }
 
 public static class FixedAssetsApplication

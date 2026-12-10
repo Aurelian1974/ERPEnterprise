@@ -17221,6 +17221,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetTransfers"];
+        put?: never;
+        post: operations["CreateAssetTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/transfers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetTransfer"];
+        put: operations["SaveAssetTransfer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/transfers/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTransferCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/transfers/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/transfers/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmAssetTransferReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/transfers/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAssetTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/transfers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -18633,6 +18745,108 @@ export interface components {
             amount: number;
             legalReference: string;
         };
+        AssetTransferDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            reasonCode: null | string;
+            reasonName: null | string;
+            /** Format: int32 */
+            fromEmployeeId: null | number;
+            fromEmployeeName: null | string;
+            /** Format: int32 */
+            toEmployeeId: null | number;
+            toEmployeeName: null | string;
+            requiresReceipt: boolean;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            lines: components["schemas"]["AssetTransferLineDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetTransferLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            assetName: string;
+            /** Format: uint8 */
+            assetStatus: number;
+            /** Format: int32 */
+            fromLocationId: null | number;
+            fromLocationName: null | string;
+            /** Format: int32 */
+            fromResponsibleEmployeeId: null | number;
+            fromResponsibleName: null | string;
+            /** Format: int32 */
+            fromCostCenterId: null | number;
+            fromCostCenterCode: null | string;
+            /** Format: int32 */
+            fromDepartmentId: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            responsibleName: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterCode: null | string;
+            /** Format: int32 */
+            departmentId: null | number;
+            /** Format: date-time */
+            receivedAt: null | string;
+            receivedByName: null | string;
+        };
+        AssetTransferLineInput: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            departmentId: null | number;
+        };
+        AssetTransferListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            transactionCode: string;
+            /** Format: uint8 */
+            status: number;
+            reasonName: null | string;
+            toEmployeeName: null | string;
+            requiresReceipt: boolean;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: int32 */
+            pendingReceiptCount: number;
+        };
         AssetWithoutCommissioningDto: {
             /** Format: int64 */
             id: number;
@@ -19478,6 +19692,12 @@ export interface components {
             rowVersion: string;
         };
         CancelAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelAssetTransfer: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -20840,6 +21060,13 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ConfirmAssetTransferReceipt: {
+            /** Format: int64 */
+            id: number;
+            assetIds: null | number[];
+            /** Format: byte */
+            rowVersion: string;
+        };
         ConfirmationBody: {
             supplierRef: null | string;
             /** Format: uint8 */
@@ -21381,6 +21608,20 @@ export interface components {
             /** Format: int32 */
             vatRateId: null | number;
             header: components["schemas"]["InvoiceHeaderInput"];
+        };
+        CreateAssetTransfer: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int32 */
+            fromEmployeeId: null | number;
+            /** Format: int32 */
+            toEmployeeId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["AssetTransferLineInput"][];
         };
         CreateCashAdvance: {
             /** Format: int32 */
@@ -32269,6 +32510,14 @@ export interface components {
             userId: number;
             role: components["schemas"]["CommitteeRole"];
         };
+        ReceiptConfirmed: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            pendingCount: number;
+        };
         ReceiptDiscrepancyDto: {
             /** Format: int64 */
             id: number;
@@ -33304,6 +33553,15 @@ export interface components {
             rowVersion: string;
         };
         ReverseAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ReverseAssetTransfer: {
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -35230,6 +35488,22 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveAssetTransfer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int32 */
+            fromEmployeeId: null | number;
+            /** Format: int32 */
+            toEmployeeId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["AssetTransferLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveAutoSoftCloseDay: {
             /** Format: int32 */
             day: null | number;
@@ -35772,6 +36046,12 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo: null | string;
+        };
+        SavedAssetTransfer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         SavedCommissioning: {
             /** Format: int64 */
@@ -40976,6 +41256,22 @@ export interface components {
             isDefault: boolean;
             sources: components["schemas"]["TransactionSourceDto"][];
         };
+        TransferCandidateDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            responsibleEmployeeId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            /** Format: int32 */
+            departmentId: null | number;
+            /** Format: date */
+            validFrom: string;
+        };
         TransitItemDto: {
             kind: components["schemas"]["TransitKind"];
             /** Format: int32 */
@@ -41579,6 +41875,12 @@ export interface components {
             rowVersion: string;
         };
         ValidateAssetIntake: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateAssetTransfer: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -107743,6 +108045,475 @@ export interface operations {
                 };
                 content: {
                     "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetTransfers: {
+        parameters: {
+            query?: {
+                status?: number;
+                dateFrom?: string;
+                dateTo?: string;
+                unconfirmed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTransferListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssetTransfer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetTransfer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTransferDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetTransfer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetTransfer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTransferCandidates: {
+        parameters: {
+            query: {
+                date: string;
+                employeeId?: number;
+                locationId?: number;
+                assetId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferCandidateDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateAssetTransfer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetTransfer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmAssetTransferReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmAssetTransferReceipt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptConfirmed"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAssetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAssetTransfer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetTransfer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetTransfer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetTransfer"];
                 };
             };
             /** @description Bad Request */

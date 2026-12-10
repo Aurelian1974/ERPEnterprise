@@ -78,7 +78,13 @@ USING (VALUES
     (5, 'POLITIC', N'Politica firmei privind durata de utilizare', 0),
     (6, 'UZMOR',   N'Uzură morală',                               1),
     (6, 'DETER',   N'Deteriorare',                                1),
-    (6, 'AVARIEI', N'Avarie',                                     1)
+    (6, 'AVARIEI', N'Avarie',                                     1),
+    -- Kind 7: motivele bonului de mișcare (M4 3.1; pasul M4.1).
+    (7, 'REORG',     N'Reorganizare',                            0),
+    (7, 'ANG-NOU',   N'Angajat nou',                             0),
+    (7, 'PLECARE',   N'Plecarea angajatului',                    0),
+    (7, 'REPARATIE', N'Trimis la reparație',                     0),
+    (7, 'ALT-SEDIU', N'Mutare la alt sediu',                     0)
 ) AS source (Kind, Code, Name, RequiresAttachment)
 ON target.Kind = source.Kind AND target.CodeKey = UPPER(source.Code)
 WHEN NOT MATCHED BY TARGET THEN

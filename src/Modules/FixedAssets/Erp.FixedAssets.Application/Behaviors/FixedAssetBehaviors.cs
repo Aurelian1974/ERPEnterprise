@@ -37,6 +37,9 @@ public static class FixedAssetBehaviors
     private static readonly string[] Reason = ["reason"];
     private static readonly string[] Placement = ["location", "responsible", "costCenter"];
 
+    // Bonul de miscare: locul implicit si confirmarea primitorului (M4 3.1, decizia 3; pasul M4.1).
+    private static readonly string[] TransferDefaults = ["location", "responsible", "costCenter", "requireReceiverConfirmation"];
+
     private static SourceSpec Line(string type, byte[] statuses, bool primary = true, params string[] filters) =>
         new(type, primary, LinkLevel.Line, LinkMeasure.Quantity, statuses, filters);
 
@@ -76,7 +79,7 @@ public static class FixedAssetBehaviors
         From("Commissioning.FromIntake", D.AssetCommissioning, G.Commission, Line(D.AssetIntake, [2]), None),
         Manual("Depreciation.Monthly", D.DepreciationRun, None),
         // Operatii (M4).
-        Manual("Transfer.Manual", D.AssetTransfer, Placement),
+        Manual("Transfer.Manual", D.AssetTransfer, TransferDefaults),
         From("ValueChange.ImprovementFromInvoice", D.AssetValueChange, G.AssetIn, Line(SupplierInvoice, [3], filters: "ASSET_LINES_ONLY"), Reason),
         // Modernizarea manuala poate deconta o investitie in curs (sursa optionala), deci are grupul SETTLE_CIP si linii manuale.
         new("ValueChange.Improvement", D.AssetValueChange, TransactionMode.FromSource, G.SettleCip, [Header(D.ConstructionInProgress, [1, 2], primary: false)],

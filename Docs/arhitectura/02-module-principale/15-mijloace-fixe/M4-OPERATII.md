@@ -57,6 +57,16 @@ Reguli de business:
 
 **Confirmarea primitorului**: dacă tranzacția cere confirmare (`RequireReceiverConfirmation`), bonul validat rămâne „în așteptarea primirii” până confirmă primitorul (în aplicație sau prin scanarea etichetei); locul se schimbă la data bonului, dar raportul „bunuri neconfirmate” îl arată administratorului de patrimoniu.
 
+**Precizări de implementare (M4.1, 10.12.2026; propuneri, nu decizii validate):**
+- Nomenclatorul `TransferReason` este `fa.AssetReason` cu `Kind = 7` (M1 §3.10), cu motivele livrate `REORG`, `ANG-NOU`, `PLECARE`, `REPARATIE` și `ALT-SEDIU`.
+- `RequireReceiverConfirmation` este cheia `requireReceiverConfirmation` din `DefaultsJson` al tranzacției `BMF-MAN`, fără coloană nouă în Nucleu. La validare se copiază pe bon (`RequiresReceipt`). Confirmarea se face pe linie, prin scanarea etichetei sau pentru toate liniile odată. Responsabilul de loc fără `Transfer.Validate` confirmă numai ca primitor al bonului sau ca responsabil nou al liniei.
+- Stornarea bonului cere `FixedAssets.Transfer.Validate`. `Operation.Reverse` rămâne pentru modificările de valoare, conservare și restructurare.
+- Pe un loc nou, un câmp gol înseamnă „fără”, nu „neschimbat”: ecranul pornește de la locul curent.
+- **Rămase**:
+  - formularul tipizat 14-2-3A: conținutul minim din anexa 2 a OMFP 2634/2015 nu a fost verificat în sursa oficială, deci formularul nu s-a desenat;
+  - nota cu analitice pe gestiuni: setarea `PlacementAccountAnalytics` nu există încă în M1 §3.11;
+  - câmpul `CustodyId` pe linie.
+
 ### 3.2 Documentul de modificare a valorii (`fa.AssetValueChange`, `MVM`)
 
 Un singur tip de document pentru toate operațiile de valoare și estimare, cu felul dat de tranzacție (M1 §3.2). Antetul: tranzacția, numărul, data, data efectului (prima zi a lunii de la care se aplică planul nou, implicit luna următoare datei), motivul, atașamentele. Linia: fișa, regimul (sau „toate”), valorile vechi (citite din jurnal), valorile noi sau delta, durata nouă.
@@ -218,6 +228,8 @@ Procedurile de validare (`fa.usp_AssetTransfer_Validate`, `fa.usp_AssetValueChan
 | 65402 | `FA_OPERATION_IN_CLOSED_MONTH` | 409 | Data efectului e într-o lună cu amortizare validată pentru fișă |
 | 65403 | `FA_ASSET_CONCURRENT_CHANGE` | 409 | Fișa a fost modificată de alt document după încărcarea ciornei |
 | 65404 | `FA_TRANSFER_SAME_PLACE` | 400 | Locul nou e identic cu cel vechi pe toate câmpurile |
+| 65405 | `FA_OPERATION_STATUS` | 409 | Documentul nu e în starea cerută de acțiune (de exemplu validarea unui document care nu e ciornă); adăugat la M4.1 |
+| 65406 | `FA_OPERATION_INVALID` | 400 | Date invalide ale documentului (valori din altă firmă, fișă repetată, dată înaintea locului curent, primire străină); adăugat la M4.1 |
 | 65410 | `FA_IMPROVEMENT_AMOUNT_INVALID` | 400 | Valoarea modernizării ≤ 0 |
 | 65411 | `FA_SOURCE_LINE_CONSUMED` | 409 | Linia de factură a fost deja preluată |
 | 65412 | `FA_NEW_LIFE_REQUIRED` | 400 | Modernizare pe o fișă amortizată complet fără durată nouă |

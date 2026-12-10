@@ -179,5 +179,6 @@ public sealed class FixedAssetUsageProbe(IDbSession session) : ITransactionUsage
         session.Connection.QuerySingleAsync<int>(new CommandDefinition("""
             SELECT (SELECT COUNT(*) FROM fa.AssetIntake WHERE TransactionTypeId = @Id) + (SELECT COUNT(*) FROM fa.AssetCommissioning WHERE TransactionTypeId = @Id)
                 + (SELECT COUNT(*) FROM fa.ConstructionInProgress WHERE TransactionTypeId = @Id) + (SELECT COUNT(*) FROM fa.ConstructionCost WHERE TransactionTypeId = @Id)
+                + (SELECT COUNT(*) FROM fa.AssetTransfer WHERE TransactionTypeId = @Id)
             """, new { Id = transactionTypeId }, session.Transaction, cancellationToken: ct));
 }

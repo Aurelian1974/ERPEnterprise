@@ -11,6 +11,7 @@ import { FixedAssetReportsPage } from '../fixedAssets/FixedAssetReportsPage';
 import { DepreciationForecastPage } from '../fixedAssets/DepreciationForecastPage';
 import { DepreciationRunsPage } from '../fixedAssets/DepreciationRunsPage';
 import { TaxDepreciationPage } from '../fixedAssets/TaxDepreciationPage';
+import { TransfersPage } from '../fixedAssets/TransfersPage';
 import { UsageReadingsPage } from '../fixedAssets/UsageReadingsPage';
 import { IntakesPage } from '../fixedAssets/IntakesPage';
 import { PendingIntakesPage } from '../fixedAssets/PendingIntakesPage';
@@ -178,6 +179,7 @@ export const routes = [
       { path: 'mijloace-fixe/preluare-initiala', element: <OpeningAssetsPage /> },
       { path: 'mijloace-fixe/pif', element: <CommissioningsPage /> },
       { path: 'mijloace-fixe/investitii', element: <ConstructionsPage /> },
+      { path: 'mijloace-fixe/bonuri-miscare', element: <TransfersPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
       { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },
       { path: 'mijloace-fixe/proiectie', element: <DepreciationForecastPage /> },

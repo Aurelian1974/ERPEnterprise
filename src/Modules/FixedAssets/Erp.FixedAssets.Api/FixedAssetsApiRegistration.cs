@@ -4,6 +4,7 @@ using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Application.Reports;
 using MediatR;
@@ -26,6 +27,7 @@ public static class FixedAssetsApiRegistration
         MapRegister(fa);
         MapReports(fa);
         MapDepreciation(fa);
+        MapTransfers(fa);
         return endpoints;
     }
 
@@ -118,6 +120,31 @@ public static class FixedAssetsApiRegistration
     }
 
     // PIF-urile (M2 3.7; ecranul m2-06). Generarea din intrari trece prin asistentul Nucleului (tranzactia PIF-MFI si liniile alese).
+    private static void MapTransfers(RouteGroupBuilder fa)
+    {
+        // Bonul de miscare (M4 3.1; pasul M4.1).
+        fa.MapGet("/transfers", (byte? status, DateOnly? dateFrom, DateOnly? dateTo, bool? unconfirmed, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetTransfers(status, dateFrom, dateTo, unconfirmed ?? false), ct)).WithName("GetAssetTransfers")
+            .Produces<IReadOnlyList<AssetTransferListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/transfers/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetTransfer(id), ct))
+            .WithName("GetAssetTransfer").Produces<AssetTransferDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/transfers/candidates", (DateOnly date, int? employeeId, int? locationId, long? assetId, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetTransferCandidates(date, employeeId, locationId, assetId), ct)).WithName("GetTransferCandidates")
+            .Produces<IReadOnlyList<TransferCandidateDto>>().ProducesProblem(StatusCodes.Status400BadRequest);
+        fa.MapPost("/transfers", (CreateAssetTransfer body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAssetTransfer").Saves<SavedAssetTransfer>();
+        fa.MapPut("/transfers/{id:long}", (long id, SaveAssetTransfer body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetTransfer").Saves<SavedAssetTransfer>();
+        fa.MapPost("/transfers/{id:long}/validate", (long id, ValidateAssetTransfer body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetTransfer").Saves<SavedAssetTransfer>();
+        fa.MapPost("/transfers/{id:long}/receipt", (long id, ConfirmAssetTransferReceipt body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ConfirmAssetTransferReceipt").Saves<ReceiptConfirmed>();
+        fa.MapPost("/transfers/{id:long}/reverse", (long id, ReverseAssetTransfer body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetTransfer").Saves<SavedAssetTransfer>();
+        fa.MapPost("/transfers/{id:long}/cancel", (long id, CancelAssetTransfer body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetTransfer").Saves<SavedAssetTransfer>();
+    }
+
     private static void MapCommissionings(RouteGroupBuilder fa)
     {
         fa.MapGet("/commissionings", (byte? status, DateOnly? dateFrom, DateOnly? dateTo, ISender sender, CancellationToken ct) =>

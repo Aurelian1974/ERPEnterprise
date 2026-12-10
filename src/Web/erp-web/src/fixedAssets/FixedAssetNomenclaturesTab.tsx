@@ -13,7 +13,7 @@ export const NOMENCLATURE_KINDS = ['MODE', 'REASON', 'CONDITION'] as const;
 type Kind = (typeof NOMENCLATURE_KINDS)[number];
 type Section = Kind | 'LABEL' | 'SERIES';
 
-const REASON_KINDS = [1, 2, 3, 4, 5, 6] as const;
+const REASON_KINDS = [1, 2, 3, 4, 5, 6, 7] as const;
 const CODE = /^[A-Za-z0-9_.-]{1,20}$/;
 
 /** Erorile formularului unei valori (aceleasi reguli ca validatorul serverului). */
