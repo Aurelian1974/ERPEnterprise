@@ -11,6 +11,7 @@ USING (VALUES
     ('POSTING_QUEUE',     N'Coada „De contat” nu are documente datate în lună', 60),
     ('DRAFT_ENTRIES',     N'Nu există ciorne de note manuale sau recurente în lună', 70),
     ('COST_RECALC_PENDING', N'Coada de recalculare a costului stocurilor e goală pentru lună', 80),
+    ('DEPRECIATION',      N'Amortizarea mijloacelor fixe a lunii e calculată și validată (Mijloace fixe)', 75),
     ('NEGATIVE_STOCK',    N'Niciun stoc negativ la sfârșitul lunii', 85),
     ('RETAIL_DISCHARGE',  N'Descărcarea la preț cu amănuntul (DA) e validată pentru gestiunile cu metoda K', 90),
     ('UNIDENTIFIED_LOT',  N'Niciun sold pe lotul NEIDENTIFICAT', 95),

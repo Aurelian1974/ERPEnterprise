@@ -33,7 +33,7 @@ export function previousMonthEnd(iso: string): string {
 }
 
 /**
- * Ecranul care rezolva problemele unui pas al listei de verificari (macheta c3-02; Fin 1.28): pasii livrati de Finante si Stocuri; pasii
+ * Ecranul care rezolva problemele unui pas al listei de verificari (macheta c3-02; Fin 1.28): pasii livrati de Finante, Stocuri si Mijloace fixe; pasii
  * proprii ai clientului si pasii fara ecran dedicat nu au legatura. Luna ii da perioada ecranelor care o folosesc.
  */
 export function closeStepLink(stepCode: string, monthStart: string): string | undefined {
@@ -45,6 +45,7 @@ export function closeStepLink(stepCode: string, monthStart: string): string | un
     BANK_STATEMENTS: '/finante/banca/extrase',
     POSTING_QUEUE: '/finante/contabilitate/de-contat',
     DRAFT_ENTRIES: `/finante/contabilitate/note?luna=${month}`,
+    DEPRECIATION: `/mijloace-fixe/amortizare?luna=${month}`,
     COST_RECALC_PENDING: '/stocuri/evaluare/recalculare',
     NEGATIVE_STOCK: '/stocuri/rapoarte/stoc-la-data',
     RETAIL_DISCHARGE: '/stocuri/evaluare/descarcare-amanunt',

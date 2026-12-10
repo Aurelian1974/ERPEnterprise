@@ -260,7 +260,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'supplier-prices', label: 'menu.supplierPrices', path: '/achizitii/furnizori/preturi', section: 'purch.menu.suppliers', module: 'Purchasing', permission: 'Purch.PriceList.View' },
     ],
   },
-  // Mijloace fixe (02.15): M2 registrul (fisele, m2-01/m2-02) si documentele (m2-03…m2-06); M3 amortizarea (citirile, m3-04); M1 clasificarea (catalogul HG 2139/2004, grupele, profilurile); setarile si nomenclatoarele sunt in Administrare › Configurare.
+  // Mijloace fixe (02.15): M2 registrul (fisele, m2-01/m2-02) si documentele (m2-03…m2-06); M3 amortizarea (amortizarea lunii m3-01, citirile m3-04); M1 clasificarea (catalogul HG 2139/2004, grupele, profilurile); setarile si nomenclatoarele sunt in Administrare › Configurare.
   {
     module: 'FixedAssets',
     icon: Building2,
@@ -271,6 +271,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-opening', label: 'menu.faOpening', path: '/mijloace-fixe/preluare-initiala', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Opening.Import' },
       { id: 'fa-commissionings', label: 'menu.faCommissionings', path: '/mijloace-fixe/pif', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-constructions', label: 'menu.faConstructions', path: '/mijloace-fixe/investitii', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
+      { id: 'fa-depreciation', label: 'menu.faDepreciation', path: '/mijloace-fixe/amortizare', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },
       { id: 'fa-readings', label: 'menu.faReadings', path: '/mijloace-fixe/citiri', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-reports', label: 'menu.faReports', path: '/mijloace-fixe/rapoarte', section: 'fa.menu.register', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-catalog', label: 'menu.faCatalog', path: '/mijloace-fixe/catalog', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },

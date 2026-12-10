@@ -50,6 +50,10 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Depreciation.DepreciationPlanService>();
         services.AddScoped<Application.Depreciation.IUsageReadingStore, Depreciation.UsageReadingStore>();
         services.AddScoped<Application.Depreciation.IDepreciationRunStore, Depreciation.DepreciationRunStore>();
+        // C3 (02.02 C3 3.3; M3 6): starea amortizarii lunii si pasul DEPRECIATION al listei de inchidere; jobul lunar al ciornei (M3.6).
+        services.AddScoped<Contracts.IDepreciationStatusQuery, Depreciation.DepreciationStatusQuery>();
+        services.AddScoped<Finance.Contracts.Periods.IPeriodCloseCheck, Depreciation.DepreciationCloseCheck>();
+        services.AddTransient<Depreciation.DepreciationRunJob>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
         // Investitia in curs (M2.5a): fisa, costurile, sursa decontarii MFI-INC (SETTLE_CIP).

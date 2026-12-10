@@ -22,3 +22,14 @@ public sealed record AmortizareStornata(long DepreciationRunId, string Number, D
 
 /// <summary>O fisa a ajuns la valoarea reziduala pe toate regimurile (starea 4) prin validarea fisei AML (02.15 M3 5). Consumatori: M7, notificarea patrimoniului.</summary>
 public sealed record MijlocFixAmortizatComplet(long AssetId, string InventoryNumber, DateOnly PeriodMonth, long DepreciationRunId) : IntegrationEvent;
+
+/// <summary>
+/// Starea amortizarii unei luni (02.15 M3 6), citita de C3 (verificarea DEPRECIATION): luna e acoperita cand documentul AML e validat si nu exista fise
+/// eligibile neincluse.
+/// </summary>
+public interface IDepreciationStatusQuery
+{
+    Task<DepreciationMonthStatusDto> GetMonthStatusAsync(int companyId, DateOnly periodMonth, CancellationToken ct);
+}
+
+public sealed record DepreciationMonthStatusDto(bool IsValidated, string? RunNumber, int EligibleAssets, int MissingAssets, decimal BookAmount, decimal TaxAmount);

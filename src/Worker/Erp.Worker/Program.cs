@@ -297,6 +297,10 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Lots.LotExpiryJob>(Erp.Inventory.Infrastructure.Lots.LotExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Lots.LotExpiryJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
+        // 02.15, M3 3.2 (pasul M3.6): ciorna amortizarii lunii anterioare, din ziua DepreciationRunDay, zilnic la 06:00 ora Romaniei (idempotent).
+        jobs.AddOrUpdate<Erp.FixedAssets.Infrastructure.Depreciation.DepreciationRunJob>(Erp.FixedAssets.Infrastructure.Depreciation.DepreciationRunJob.JobId,
+            job => job.RunAsync(CancellationToken.None), Erp.FixedAssets.Infrastructure.Depreciation.DepreciationRunJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.05, S5 3.2: expirarea rezervarilor si avertizarea, la fiecare ora.
         jobs.AddOrUpdate<Erp.Inventory.Infrastructure.Reservations.ReservationExpiryJob>(Erp.Inventory.Infrastructure.Reservations.ReservationExpiryJob.JobId,
             job => job.RunAsync(CancellationToken.None), Erp.Inventory.Infrastructure.Reservations.ReservationExpiryJob.Schedule,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bookOrder, monthLabel, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
+  activeRun, bookOrder, exceptionKey, monthLabel, runStatusKey, type DepreciationRunListItem, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
 } from './depreciationApi';
 
 const row = (bookCode: string, periodMonth: string, monthNo = 1): DepreciationScheduleRow => ({
@@ -66,5 +66,26 @@ describe('Mijloace fixe › citirile utilajelor (M3.3)', () => {
       { assetId: null, inventoryNumber: 'MF 000378', periodMonth: '2026-11-01', units: 296.5, meterValue: null },
     ]);
     expect(parsed.rejected).toEqual([4]);
+  });
+});
+
+const run = (id: number, periodMonth: string, status: number): DepreciationRunListItem => ({
+  id, periodMonth, status, number: null, bookAmount: '0.00', taxAmount: '0.00', ifrsAmount: '0.00', surplusAmount: '0.00', assetCount: 0, exceptionCount: 0,
+  generatedAt: '2026-12-01T06:00:00Z', validatedAt: null,
+});
+
+describe('Mijloace fixe › amortizarea lunii (M3.6)', () => {
+  it('documentul activ al lunii e ciorna sau cel validat, nu cel stornat sau anulat', () => {
+    const runs = [run(1, '2026-11-01', 8), run(2, '2026-11-01', 3), run(3, '2026-12-01', 9), run(4, '2026-12-01', 1)];
+    expect(activeRun(runs, '2026-11-01')?.id).toBe(2);
+    expect(activeRun(runs, '2026-12-01')?.id).toBe(4);
+    expect(activeRun([run(5, '2027-01-01', 9)], '2027-01-01')).toBeUndefined();
+  });
+
+  it('starea și excepțiile au texte', () => {
+    expect([0, 1, 3, 8, 9].map(runStatusKey)).toEqual(['fa.run.status.simulation', 'fa.run.status.draft', 'fa.run.status.validated',
+      'fa.run.status.reversed', 'fa.run.status.cancelled']);
+    expect(exceptionKey('COST_CENTER_MISSING')).toBe('fa.run.exception.costCenter');
+    expect(exceptionKey('ALTCEVA')).toBe('fa.run.exception.other');
   });
 });

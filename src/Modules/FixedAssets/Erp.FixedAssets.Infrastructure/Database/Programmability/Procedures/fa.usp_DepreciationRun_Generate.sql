@@ -146,12 +146,12 @@ BEGIN
     BEGIN
         SELECT CAST(NULL AS bigint) AS Id, @PeriodMonth AS PeriodMonth, CAST(NULL AS nvarchar(30)) AS Number, CAST(0 AS tinyint) AS Status,
                @Book AS BookAmount, @Tax AS TaxAmount, @Ifrs AS IfrsAmount, @Surplus AS SurplusAmount, @Assets AS AssetCount;
-        SELECT l.BookCode, l.AssetGroupId, g.Code AS AssetGroupCode, g.Name AS AssetGroupName, l.CostCenterId, cc.Code AS CostCenterCode,
+        SELECT l.BookCode, l.AssetGroupId, g.Code AS AssetGroupCode, g.Name AS AssetGroupName, g.DepreciationAccountCode, l.CostCenterId, cc.Code AS CostCenterCode,
                l.LineKind, SUM(l.Amount) AS Amount, COUNT(*) AS Lines
         FROM #Lines AS l
         JOIN fa.AssetGroup AS g ON g.Id = l.AssetGroupId
         LEFT JOIN core.DimensionValue AS cc ON cc.Id = l.CostCenterId
-        GROUP BY l.BookCode, l.AssetGroupId, g.Code, g.Name, l.CostCenterId, cc.Code, l.LineKind
+        GROUP BY l.BookCode, l.AssetGroupId, g.Code, g.Name, g.DepreciationAccountCode, l.CostCenterId, cc.Code, l.LineKind
         ORDER BY l.BookCode, g.Code, cc.Code, l.LineKind;
         SELECT e.AssetId, a.InventoryNumber, a.Name, e.BookCode, e.Kind, e.IsBlocking, e.Detail
         FROM #Exceptions AS e

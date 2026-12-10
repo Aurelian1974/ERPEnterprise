@@ -12,14 +12,14 @@ BEGIN
     FROM fa.DepreciationRun AS r
     WHERE r.Id = @Id AND r.CompanyId = @CompanyId;
 
-    SELECT l.BookCode, l.AssetGroupId, g.Code AS AssetGroupCode, g.Name AS AssetGroupName, l.CostCenterId, cc.Code AS CostCenterCode,
+    SELECT l.BookCode, l.AssetGroupId, g.Code AS AssetGroupCode, g.Name AS AssetGroupName, g.DepreciationAccountCode, l.CostCenterId, cc.Code AS CostCenterCode,
            l.LineKind, SUM(l.Amount) AS Amount, COUNT(*) AS Lines
     FROM fa.DepreciationRunLine AS l
     JOIN fa.DepreciationRun AS r ON r.Id = l.DepreciationRunId
     JOIN fa.AssetGroup AS g ON g.Id = l.AssetGroupId
     LEFT JOIN core.DimensionValue AS cc ON cc.Id = l.CostCenterId
     WHERE l.DepreciationRunId = @Id AND r.CompanyId = @CompanyId
-    GROUP BY l.BookCode, l.AssetGroupId, g.Code, g.Name, l.CostCenterId, cc.Code, l.LineKind
+    GROUP BY l.BookCode, l.AssetGroupId, g.Code, g.Name, g.DepreciationAccountCode, l.CostCenterId, cc.Code, l.LineKind
     ORDER BY l.BookCode, g.Code, cc.Code, l.LineKind;
 
     SELECT e.AssetId, a.InventoryNumber, a.Name, e.BookCode, e.Kind, e.IsBlocking, e.Detail

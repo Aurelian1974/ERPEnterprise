@@ -23018,6 +23018,10 @@ export interface components {
             amount: string;
             reason: null | string;
         };
+        DepreciationNoteLineDto: {
+            creditAccount: null | string;
+            amount: string;
+        };
         DepreciationPlanVersionDto: {
             bookCode: string;
             /** Format: int32 */
@@ -23141,6 +23145,7 @@ export interface components {
             assetGroupId: number;
             assetGroupCode: string;
             assetGroupName: string;
+            depreciationAccountCode: null | string;
             /** Format: int32 */
             costCenterId: null | number;
             costCenterCode: null | string;
@@ -23148,6 +23153,16 @@ export interface components {
             amount: string;
             /** Format: int32 */
             lines: number;
+        };
+        DepreciationRunCostCenterDto: {
+            /** Format: int32 */
+            costCenterId: null | number;
+            code: null | string;
+            /** Format: int32 */
+            lines: number;
+            book: string;
+            tax: string;
+            ifrs: string;
         };
         DepreciationRunDto: {
             /** Format: int64 */
@@ -23177,6 +23192,9 @@ export interface components {
             aggregates: components["schemas"]["DepreciationRunAggregateDto"][];
             exceptions: components["schemas"]["DepreciationRunExceptionDto"][];
             catchUps: components["schemas"]["DepreciationCatchUpDto"][];
+            groups?: components["schemas"]["DepreciationRunGroupDto"][];
+            costCenters?: components["schemas"]["DepreciationRunCostCenterDto"][];
+            note?: components["schemas"]["DepreciationNoteLineDto"][];
         };
         DepreciationRunExceptionDto: {
             /** Format: int64 */
@@ -23187,6 +23205,19 @@ export interface components {
             kind: string;
             isBlocking: boolean;
             detail: null | string;
+        };
+        DepreciationRunGroupDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            account: null | string;
+            /** Format: int32 */
+            lines: number;
+            book: string;
+            tax: string;
+            ifrs: string;
+            difference: string;
         };
         DepreciationRunListItemDto: {
             /** Format: int64 */

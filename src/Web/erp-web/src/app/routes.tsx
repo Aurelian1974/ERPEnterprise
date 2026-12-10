@@ -8,6 +8,7 @@ import { AssetsPage } from '../fixedAssets/AssetsPage';
 import { CommissioningsPage } from '../fixedAssets/CommissioningsPage';
 import { ConstructionsPage } from '../fixedAssets/ConstructionsPage';
 import { FixedAssetReportsPage } from '../fixedAssets/FixedAssetReportsPage';
+import { DepreciationRunsPage } from '../fixedAssets/DepreciationRunsPage';
 import { UsageReadingsPage } from '../fixedAssets/UsageReadingsPage';
 import { IntakesPage } from '../fixedAssets/IntakesPage';
 import { PendingIntakesPage } from '../fixedAssets/PendingIntakesPage';
@@ -176,6 +177,7 @@ export const routes = [
       { path: 'mijloace-fixe/pif', element: <CommissioningsPage /> },
       { path: 'mijloace-fixe/investitii', element: <ConstructionsPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
+      { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },
       { path: 'mijloace-fixe/citiri', element: <UsageReadingsPage /> },
       { path: 'mijloace-fixe/catalog', element: <ClassificationCatalogPage /> },
       { path: 'mijloace-fixe/grupe', element: <AssetGroupsPage /> },

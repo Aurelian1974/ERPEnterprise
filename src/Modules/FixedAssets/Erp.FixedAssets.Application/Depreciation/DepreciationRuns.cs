@@ -51,7 +51,8 @@ public sealed record DepreciationRunHeader(long? Id, DateOnly PeriodMonth, strin
 }
 
 /// <summary>Suma pe regim, grupa, centru de cost si fel (REGULAR, CATCH_UP, SURPLUS_TRANSFER).</summary>
-public sealed record DepreciationRunAggregate(string BookCode, int AssetGroupId, string AssetGroupCode, string AssetGroupName, int? CostCenterId,
+public sealed record DepreciationRunAggregate(string BookCode, int AssetGroupId, string AssetGroupCode, string AssetGroupName, string? DepreciationAccountCode,
+    int? CostCenterId,
     string? CostCenterCode, string LineKind, decimal Amount, int Lines);
 
 /// <summary>Exceptia unei fise (NO_COMMISSIONING, NO_READING, COST_CENTER_MISSING, SUSPENDED, FULLY_DEPRECIATED); blocanta impiedica validarea.</summary>
@@ -68,9 +69,27 @@ public sealed record DepreciationRunData(DepreciationRunHeader Header, IReadOnly
 public sealed record DepreciationRunDto(long? Id, DateOnly PeriodMonth, string? Number, byte Status, string BookAmount, string TaxAmount, string IfrsAmount,
     string SurplusAmount, int AssetCount, byte? GeneratedBy, DateTime? GeneratedAt, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason,
     byte[]? RowVersion, IReadOnlyList<DepreciationRunAggregateDto> Aggregates, IReadOnlyList<DepreciationRunExceptionDto> Exceptions,
-    IReadOnlyList<DepreciationCatchUpDto> CatchUps);
+    IReadOnlyList<DepreciationCatchUpDto> CatchUps)
+{
+    /// <summary>Pe grupe (m3-01): contul de amortizare, liniile BOOK, sumele pe regim si diferenta fiscal − contabil.</summary>
+    public IReadOnlyList<DepreciationRunGroupDto> Groups { get; init; } = [];
 
-public sealed record DepreciationRunAggregateDto(string BookCode, int AssetGroupId, string AssetGroupCode, string AssetGroupName, int? CostCenterId,
+    /// <summary>Pe centre de cost: sumele pe regim.</summary>
+    public IReadOnlyList<DepreciationRunCostCenterDto> CostCenters { get; init; } = [];
+
+    /// <summary>Nota care va rezulta (BOOK): creditul pe contul de amortizare al grupei, debitul pe cheltuiala modelului livrat.</summary>
+    public IReadOnlyList<DepreciationNoteLineDto> Note { get; init; } = [];
+}
+
+public sealed record DepreciationRunGroupDto(int AssetGroupId, string Code, string Name, string? Account, int Lines, string Book, string Tax, string Ifrs,
+    string Difference);
+
+public sealed record DepreciationRunCostCenterDto(int? CostCenterId, string? Code, int Lines, string Book, string Tax, string Ifrs);
+
+public sealed record DepreciationNoteLineDto(string? CreditAccount, string Amount);
+
+public sealed record DepreciationRunAggregateDto(string BookCode, int AssetGroupId, string AssetGroupCode, string AssetGroupName, string? DepreciationAccountCode,
+    int? CostCenterId,
     string? CostCenterCode, string LineKind, string Amount, int Lines);
 
 public sealed record DepreciationCatchUpDto(long AssetId, string? InventoryNumber, string Name, string BookCode, DateOnly PlanMonth, string Amount, string? Reason);
@@ -154,6 +173,15 @@ public sealed record ValidateDepreciationRun(long Id, byte[] RowVersion) : IComm
 [Audited("FixedAssets.DepreciationRun.Reverse")]
 public sealed record ReverseDepreciationRun(long Id, string Reason, byte[] RowVersion) : ICommand<ReversedDepreciationRun>;
 
+/// <summary>
+/// Jobul lunar (M1 3.11 DepreciationRunDay; pasul M3.6), pe firma curenta in contextul de sistem: din ziua setata a lunii, ciorna lunii anterioare, o
+/// singura data (nimic daca luna are deja un document, oricare ar fi starea lui, daca ziua e 0 sau luna e inchisa). Intoarce Id-ul ciornei sau null.
+/// </summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.DepreciationGenerate)]
+[Audited("FixedAssets.DepreciationRun.Scheduled")]
+public sealed record RunScheduledDepreciation(DateOnly Today) : ICommand<long?>;
+
 internal sealed class ValidateDepreciationRunValidator : AbstractValidator<ValidateDepreciationRun>
 {
     public ValidateDepreciationRunValidator()
@@ -214,21 +242,63 @@ internal static class DepreciationRunRules
         var h = data.Header;
         return new DepreciationRunDto(h.Id, h.PeriodMonth, h.Number, h.Status, Money(h.BookAmount), Money(h.TaxAmount), Money(h.IfrsAmount), Money(h.SurplusAmount),
             h.AssetCount, h.GeneratedBy, h.GeneratedAt, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.RowVersion,
-            [.. data.Aggregates.Select(a => new DepreciationRunAggregateDto(a.BookCode, a.AssetGroupId, a.AssetGroupCode, a.AssetGroupName, a.CostCenterId,
+            [.. data.Aggregates.Select(a => new DepreciationRunAggregateDto(a.BookCode, a.AssetGroupId, a.AssetGroupCode, a.AssetGroupName, a.DepreciationAccountCode, a.CostCenterId,
                 a.CostCenterCode, a.LineKind, Money(a.Amount), a.Lines))],
             data.Exceptions,
-            [.. data.CatchUps.Select(c => new DepreciationCatchUpDto(c.AssetId, c.InventoryNumber, c.Name, c.BookCode, c.PlanMonth, Money(c.Amount), c.Reason))]);
+            [.. data.CatchUps.Select(c => new DepreciationCatchUpDto(c.AssetId, c.InventoryNumber, c.Name, c.BookCode, c.PlanMonth, Money(c.Amount), c.Reason))])
+        {
+            Groups = [.. data.Aggregates.GroupBy(a => (a.AssetGroupId, a.AssetGroupCode, a.AssetGroupName, a.DepreciationAccountCode))
+                .OrderBy(g => g.Key.AssetGroupCode, StringComparer.Ordinal)
+                .Select(g => new DepreciationRunGroupDto(g.Key.AssetGroupId, g.Key.AssetGroupCode, g.Key.AssetGroupName, g.Key.DepreciationAccountCode,
+                    Lines(g, AssetBooks.Book), Money(Sum(g, AssetBooks.Book)), Money(Sum(g, AssetBooks.Tax)), Money(Sum(g, AssetBooks.Ifrs)),
+                    Money(Sum(g, AssetBooks.Tax) - Sum(g, AssetBooks.Book))))],
+            CostCenters = [.. data.Aggregates.GroupBy(a => (a.CostCenterId, a.CostCenterCode))
+                .OrderBy(g => g.Key.CostCenterCode ?? "\uffff", StringComparer.Ordinal)
+                .Select(g => new DepreciationRunCostCenterDto(g.Key.CostCenterId, g.Key.CostCenterCode, Lines(g, AssetBooks.Book), Money(Sum(g, AssetBooks.Book)),
+                    Money(Sum(g, AssetBooks.Tax)), Money(Sum(g, AssetBooks.Ifrs))))],
+            Note = [.. data.Aggregates.Where(a => a.BookCode == AssetBooks.Book && a.LineKind != "SURPLUS_TRANSFER")
+                .GroupBy(a => a.DepreciationAccountCode).OrderBy(g => g.Key ?? "\uffff", StringComparer.Ordinal)
+                .Select(g => new DepreciationNoteLineDto(g.Key, Money(g.Sum(a => a.Amount))))],
+        };
     }
+
+    private static decimal Sum(IEnumerable<DepreciationRunAggregate> rows, string book) =>
+        rows.Where(a => a.BookCode == book && a.LineKind != "SURPLUS_TRANSFER").Sum(a => a.Amount);
+
+    private static int Lines(IEnumerable<DepreciationRunAggregate> rows, string book) =>
+        rows.Where(a => a.BookCode == book && a.LineKind != "SURPLUS_TRANSFER").Sum(a => a.Lines);
 
     public static string Money(decimal value) => RegisterMoney.Text(value, true)!;
 }
 
 internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, DepreciationPlanService plans, ITransactionTypeService transactions,
-    IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, IFixedAssetConfigurationStore configuration, ICurrentContext context,
+    IAuditScope audit)
     : IQueryHandler<GetDepreciationRuns, IReadOnlyList<DepreciationRunListItemDto>>, IQueryHandler<GetDepreciationRun, DepreciationRunDto>,
       IQueryHandler<SimulateDepreciation, DepreciationRunDto>, ICommandHandler<GenerateDepreciationRun, long>, ICommandHandler<CancelDepreciationRun, byte[]>,
-      ICommandHandler<ValidateDepreciationRun, byte[]>, ICommandHandler<ReverseDepreciationRun, ReversedDepreciationRun>
+      ICommandHandler<ValidateDepreciationRun, byte[]>, ICommandHandler<ReverseDepreciationRun, ReversedDepreciationRun>,
+      ICommandHandler<RunScheduledDepreciation, long?>
 {
+    public async Task<long?> Handle(RunScheduledDepreciation request, CancellationToken cancellationToken)
+    {
+        var settings = await configuration.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        if (settings is null || settings.DepreciationRunDay == 0 || request.Today.Day < settings.DepreciationRunDay)
+        {
+            return null;
+        }
+
+        var month = new DateOnly(request.Today.Year, request.Today.Month, 1).AddMonths(-1);
+        var existing = await store.ListAsync(context.CompanyId, month.Year, cancellationToken).ConfigureAwait(false);
+        if (existing.Any(r => r.PeriodMonth == month) || !await IsOpenAsync(month, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var (id, completed) = await GenerateAsync(month, DepreciationRunOrigin.Job, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.DepreciationRun", id, new { PeriodMonth = month, Scheduled = true, CompletedPlans = completed });
+        return id;
+    }
+
     public async Task<IReadOnlyList<DepreciationRunListItemDto>> Handle(GetDepreciationRuns request, CancellationToken cancellationToken)
     {
         var rows = await store.ListAsync(context.CompanyId, request.Year, cancellationToken).ConfigureAwait(false);
@@ -251,7 +321,7 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
             throw ErpException.Conflict(DepreciationErrorCodes.RunPeriodClosed, $"Luna {request.PeriodMonth:MM.yyyy} este închisă; amortizarea ei nu se mai generează.");
         }
 
-        var (id, completed) = await GenerateAsync(request.PeriodMonth, cancellationToken).ConfigureAwait(false);
+        var (id, completed) = await GenerateAsync(request.PeriodMonth, DepreciationRunOrigin.User, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.DepreciationRun", id, new { request.PeriodMonth, CompletedPlans = completed });
         return id;
     }
@@ -310,7 +380,7 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
         }, cancellationToken).ConfigureAwait(false);
 
         // Ciorna noua a lunii (M3 3.4), in aceeasi tranzactie.
-        var (draft, _) = await GenerateAsync(run.PeriodMonth, cancellationToken).ConfigureAwait(false);
+        var (draft, _) = await GenerateAsync(run.PeriodMonth, DepreciationRunOrigin.User, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.DepreciationRun", request.Id, new { Reversed = true, Number = number, Reason = reason, DraftId = draft });
         return new ReversedDepreciationRun(version, draft);
     }
@@ -318,12 +388,12 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
     private Task<bool> IsOpenAsync(DateOnly periodMonth, CancellationToken ct) =>
         periods.CanWriteAsync(context.CompanyId, DepreciationRunRules.AccountingDate(periodMonth), PeriodWriteKind.SourceDocument, ct);
 
-    private async Task<(long Id, int CompletedPlans)> GenerateAsync(DateOnly periodMonth, CancellationToken ct)
+    private async Task<(long Id, int CompletedPlans)> GenerateAsync(DateOnly periodMonth, DepreciationRunOrigin origin, CancellationToken ct)
     {
         var transaction = await ConstructionWorkflow.TransactionAsync(transactions, context.CompanyId, FixedAssetDocumentTypes.DepreciationRun,
             "Depreciation.Monthly", null, ct).ConfigureAwait(false);
         var completed = await plans.CompleteMissingAsync(ct).ConfigureAwait(false);
-        var id = await store.GenerateAsync(context.CompanyId, context.UserId, periodMonth, transaction.Id, DepreciationRunOrigin.User, ct).ConfigureAwait(false);
+        var id = await store.GenerateAsync(context.CompanyId, context.UserId, periodMonth, transaction.Id, origin, ct).ConfigureAwait(false);
         return (id, completed);
     }
 

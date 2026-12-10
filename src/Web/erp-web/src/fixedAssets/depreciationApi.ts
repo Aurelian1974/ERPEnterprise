@@ -148,3 +148,80 @@ export function parseReadingsCsv(text: string): ParsedReadings {
   });
   return { readings, rejected };
 }
+
+// Fisa de amortizare lunara AML (02.15 M3 3.2, macheta m3-01): lista lunilor, documentul, simularea si actiunile.
+
+export type DepreciationRun = components['schemas']['DepreciationRunDto'];
+export type DepreciationRunListItem = components['schemas']['DepreciationRunListItemDto'];
+
+export const runKeys = {
+  all: ['fixed-assets', 'depreciation-runs'] as const,
+  list: (year: number) => ['fixed-assets', 'depreciation-runs', 'list', year] as const,
+  one: (id: number) => ['fixed-assets', 'depreciation-runs', 'one', id] as const,
+  simulation: (periodMonth: string) => ['fixed-assets', 'depreciation-runs', 'simulate', periodMonth] as const,
+};
+
+/** Starea documentului AML: 0 simulare, 1 ciorna, 3 validat, 8 stornat, 9 anulat. */
+export function runStatusKey(status: number): TextKey {
+  switch (status) {
+    case 1: return 'fa.run.status.draft';
+    case 3: return 'fa.run.status.validated';
+    case 8: return 'fa.run.status.reversed';
+    case 9: return 'fa.run.status.cancelled';
+    default: return 'fa.run.status.simulation';
+  }
+}
+
+/** Felul exceptiei din fisa (fa.DepreciationRunException.Kind). */
+export function exceptionKey(kind: string): TextKey {
+  switch (kind) {
+    case 'NO_COMMISSIONING': return 'fa.run.exception.noCommissioning';
+    case 'NO_READING': return 'fa.run.exception.noReading';
+    case 'COST_CENTER_MISSING': return 'fa.run.exception.costCenter';
+    case 'SUSPENDED': return 'fa.run.exception.suspended';
+    case 'FULLY_DEPRECIATED': return 'fa.run.exception.fullyDepreciated';
+    default: return 'fa.run.exception.other';
+  }
+}
+
+/** Documentul activ al lunii (ciorna sau validat), din lista anului; undefined daca luna nu are unul. */
+export function activeRun(runs: readonly DepreciationRunListItem[], periodMonth: string): DepreciationRunListItem | undefined {
+  return runs.find((r) => r.periodMonth === periodMonth && (r.status === 1 || r.status === 3));
+}
+
+export function useDepreciationRuns(year: number) {
+  return useQuery({
+    queryKey: runKeys.list(year),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/depreciation-runs', { params: { query: { year } }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useDepreciationRun(id: number | undefined) {
+  return useQuery({
+    queryKey: runKeys.one(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/depreciation-runs/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Simularea lunii fara document (nimic scris). */
+export function useDepreciationSimulation(periodMonth: string, enabled: boolean) {
+  return useQuery({
+    queryKey: runKeys.simulation(periodMonth),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/depreciation-runs/simulate', { params: { query: { periodMonth } }, signal })),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const runApi = {
+  generate: async (periodMonth: string) => unwrap(await api.POST('/api/fixed-assets/depreciation-runs', { body: { periodMonth } })),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(await api.POST('/api/fixed-assets/depreciation-runs/{id}/validate', { params: { path: { id } }, body: { id, rowVersion } })),
+  reverse: async (id: number, rowVersion: string, reason: string) =>
+    unwrap(await api.POST('/api/fixed-assets/depreciation-runs/{id}/reverse', { params: { path: { id } }, body: { id, reason, rowVersion } })),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(await api.POST('/api/fixed-assets/depreciation-runs/{id}/cancel', { params: { path: { id } }, body: { id, rowVersion } })),
+};

@@ -106965,6 +106965,24 @@
           }
         }
       },
+      "DepreciationNoteLineDto": {
+        "required": [
+          "creditAccount",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "creditAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
       "DepreciationPlanVersionDto": {
         "required": [
           "bookCode",
@@ -107382,6 +107400,7 @@
           "assetGroupId",
           "assetGroupCode",
           "assetGroupName",
+          "depreciationAccountCode",
           "costCenterId",
           "costCenterCode",
           "lineKind",
@@ -107402,6 +107421,12 @@
           },
           "assetGroupName": {
             "type": "string"
+          },
+          "depreciationAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "costCenterId": {
             "type": [
@@ -107425,6 +107450,45 @@
           "lines": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "DepreciationRunCostCenterDto": {
+        "required": [
+          "costCenterId",
+          "code",
+          "lines",
+          "book",
+          "tax",
+          "ifrs"
+        ],
+        "type": "object",
+        "properties": {
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "book": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "ifrs": {
+            "type": "string"
           }
         }
       },
@@ -107546,6 +107610,24 @@
             "items": {
               "$ref": "#/components/schemas/DepreciationCatchUpDto"
             }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationRunGroupDto"
+            }
+          },
+          "costCenters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationRunCostCenterDto"
+            }
+          },
+          "note": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationNoteLineDto"
+            }
           }
         }
       },
@@ -107591,6 +107673,54 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DepreciationRunGroupDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "account",
+          "lines",
+          "book",
+          "tax",
+          "ifrs",
+          "difference"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "account": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "book": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "ifrs": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
           }
         }
       },
