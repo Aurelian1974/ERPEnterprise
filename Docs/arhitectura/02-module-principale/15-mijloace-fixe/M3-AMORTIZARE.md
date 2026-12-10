@@ -84,7 +84,7 @@ Reguli de business:
 
 ### 3.3 Citirile pentru unități produse (`fa.AssetUsageReading`)
 
-Pentru fișele cu profilul `UNIT` (M1 §3.6): o citire pe lună (`PeriodMonth`, `Units`, `MeterValue` opțional, sursa: manual, import, eveniment din Producție). Citirea lipsă dă cota 0 și o excepție (nu blochează). Suma citirilor nu poate depăși `UnitsTotal` fără schimbarea estimării prin M4 (`65254`).
+Pentru fișele cu profilul `UNIT` (M1 §3.6): o citire pe lună (`PeriodMonth`, `Units`, `MeterValue` opțional, sursa: manual, import, eveniment din Producție). Citirea lipsă dă cota 0 și o excepție (nu blochează). Suma citirilor nu poate depăși `UnitsTotal` fără schimbarea estimării prin M4 (`65254`). **Precizare M3.3:** salvarea citirii scrie cota lunii în plan (versiune nouă, câte un rând pe lună cu citire): valoarea amortizabilă rămasă × unitățile lunii / unitățile rămase din estimare, deci citirea care atinge estimarea închide exact valoarea; luna amortizată nu se mai schimbă (`65259`). Importul CSV are coloanele număr de inventar, lună, unități, contor.
 
 ### 3.4 Stornarea și refacerea
 
@@ -183,7 +183,7 @@ public interface IDepreciationCalculator   // intern modulului, expus pentru tes
 
 Procedurile: `fa.usp_DepreciationRun_Generate` (selecție set-based, fără cursoare, `SP-11`; planurile sunt deja calculate), `fa.usp_DepreciationRun_Validate`, `fa.usp_DepreciationRun_Reverse`, `fa.usp_DepreciationSchedule_Replace` (scrie o versiune nouă a planului primită din C#, ca TVP, `SP-09`), `fa.usp_AssetUsageReading_Save`. Volumul: 10.000 de fișe × 2 regimuri × 12 luni = 240.000 de rânduri de plan pe an; documentul lunar are 20.000 de linii, generate și validate sub 10 secunde (ținta NFR din doc 01).
 
-**Erorile M3** (`65250–65399`): `65251` `FA_PREVIOUS_MONTH_OPEN` (luna anterioară nevalidată) · `65252` `FA_COST_CENTER_MISSING` · `65253` `FA_RUN_REVERSE_BLOCKED` (lună închisă sau lună următoare validată) · `65254` `FA_UNITS_EXCEED_TOTAL` · `65255` `FA_RUN_EXISTS` (al doilea document pe aceeași lună) · `65256` `FA_RUN_PERIOD_CLOSED` · `65257` `FA_PLAN_INVALID` (planul primit privește un regim din altă firmă sau luni dinaintea versiunii noi; precizare M3.2).
+**Erorile M3** (`65250–65399`): `65251` `FA_PREVIOUS_MONTH_OPEN` (luna anterioară nevalidată) · `65252` `FA_COST_CENTER_MISSING` · `65253` `FA_RUN_REVERSE_BLOCKED` (lună închisă sau lună următoare validată) · `65254` `FA_UNITS_EXCEED_TOTAL` · `65255` `FA_RUN_EXISTS` (al doilea document pe aceeași lună) · `65256` `FA_RUN_PERIOD_CLOSED` · `65257` `FA_PLAN_INVALID` (planul primit privește un regim din altă firmă sau luni dinaintea versiunii noi; precizare M3.2) · `65258` `FA_READING_INVALID` (citire pe o fișă care nu se amortizează pe unități, înaintea începutului amortizării sau dublată) · `65259` `FA_READING_LOCKED` (luna citirii e deja amortizată; precizări M3.3).
 
 ## 8. Permisiuni și roluri
 

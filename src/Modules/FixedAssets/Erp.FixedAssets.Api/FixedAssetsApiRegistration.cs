@@ -219,6 +219,10 @@ public static class FixedAssetsApiRegistration
             .WithName("GetAssetDepreciationPlan").Produces<AssetDepreciationPlanDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPost("/depreciation/complete-plans", (ISender sender, CancellationToken ct) => sender.Send(new CompleteDepreciationPlans(), ct))
             .WithName("CompleteDepreciationPlans").Saves<int>();
+        fa.MapGet("/usage-readings", (DateOnly periodMonth, ISender sender, CancellationToken ct) => sender.Send(new GetUsageReadings(periodMonth), ct))
+            .WithName("GetUsageReadings").Produces<IReadOnlyList<UsageReadingRowDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/usage-readings", (SaveUsageReadings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveUsageReadings").Saves<int>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

@@ -12,7 +12,11 @@ namespace Erp.FixedAssets.Application.Depreciation;
 public sealed record DepreciationPlanBookData(long AssetBookId, long AssetId, string BookCode, byte AssetStatus, byte Method, string? DegressiveCoefficients,
     decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,
     DateOnly? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
-    decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateOnly? LastDepreciatedMonth, DateOnly? OpeningMonth);
+    decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateOnly? LastDepreciatedMonth, DateOnly? OpeningMonth,
+    IReadOnlyList<UsageMonth>? Readings = null);
+
+/// <summary>Citirea unei luni pentru unitati produse (fa.AssetUsageReading, M3 3.3).</summary>
+public sealed record UsageMonth(DateOnly PeriodMonth, decimal Units);
 
 /// <summary>Versiunea noua a planului pe un regim: lunile de la <paramref name="FromMonth"/> inainte se inlocuiesc cu <paramref name="Rows"/>.</summary>
 public sealed record DepreciationPlanReplacement(long AssetBookId, DateOnly FromMonth, IReadOnlyList<ScheduleRow> Rows);
@@ -41,15 +45,19 @@ public interface IDepreciationPlanStore
 /// Calculul si scrierea planului (M3 3.1): pentru fiecare regim, versiunea noua incepe din luna urmatoare ultimei luni amortizate (sau din luna de
 /// inceput, dupa lunile amortizate inainte de preluarea initiala) si imparte valoarea amortizabila ramasa (brut − amortizare − depreciere − valoarea
 /// reziduala) pe lunile ramase din durata. Fisele care nu se amortizeaza (in curs de PIF, ieșite, amortizate complet), regimurile suspendate si
-/// metoda fara amortizare raman fara plan de la acea luna. Pe unitati produse planul se scrie din citiri (M3.3), nu de aici.
+/// metoda fara amortizare raman fara plan de la acea luna. Pe unitati produse planul are cate o luna pe citire (M3.3).
 /// </summary>
 public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPrecisionService precision, ICurrentContext context)
 {
     /// <summary>Luna folosita pentru regimurile fara luna de inceput (fisa scoasa din functiune): golește tot planul curent.</summary>
     private static readonly DateOnly Beginning = new(1900, 1, 1);
 
-    /// <summary>Recalculeaza planul regimurilor fiselor date, ca versiune noua legata de documentul sursa.</summary>
-    public async Task<int> RebuildAsync(IReadOnlyCollection<long> assetIds, string? sourceDocumentType, long? sourceDocumentId, CancellationToken ct)
+    /// <summary>
+    /// Recalculeaza planul regimurilor fiselor date, ca versiune noua legata de documentul sursa; cu <paramref name="unitsOnly"/>, numai regimurile pe
+    /// unitati produse (dupa salvarea citirilor).
+    /// </summary>
+    public async Task<int> RebuildAsync(IReadOnlyCollection<long> assetIds, string? sourceDocumentType, long? sourceDocumentId, CancellationToken ct,
+        bool unitsOnly = false)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
         if (assetIds.Count == 0)
@@ -58,6 +66,11 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
         }
 
         var inputs = await store.InputsAsync(context.CompanyId, assetIds, onlyMissing: false, ct).ConfigureAwait(false);
+        if (unitsOnly)
+        {
+            inputs = [.. inputs.Where(i => i.Method == (byte)DepreciationMethod.UnitsOfProduction)];
+        }
+
         return await WriteAsync(inputs, sourceDocumentType, sourceDocumentId, ct).ConfigureAwait(false);
     }
 
@@ -78,22 +91,17 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
 
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         decimal Round(decimal value) => precision.RoundAmount(value, info);
-        var plans = inputs.Select(i => Plan(i, Round)).OfType<DepreciationPlanReplacement>().ToList();
+        var plans = inputs.Select(i => Plan(i, Round)).ToList();
         return plans.Count == 0
             ? 0
             : await store.ReplaceAsync(context.CompanyId, context.UserId, plans, sourceDocumentType, sourceDocumentId, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Versiunea noua a unui regim; null pentru unitati produse (planul lor vine din citiri).</summary>
-    public static DepreciationPlanReplacement? Plan(DepreciationPlanBookData book, Func<decimal, decimal> round)
+    /// <summary>Versiunea noua a unui regim; pe unitati produse, din citirile lunilor neamortizate (M3 3.3).</summary>
+    public static DepreciationPlanReplacement Plan(DepreciationPlanBookData book, Func<decimal, decimal> round)
     {
         ArgumentNullException.ThrowIfNull(book);
         var method = (DepreciationMethod)book.Method;
-        if (method == DepreciationMethod.UnitsOfProduction)
-        {
-            return null;
-        }
-
         if (book.DepreciationStart is not { } start || book.AssetStatus is not (2 or 3))
         {
             return new DepreciationPlanReplacement(book.AssetBookId, book.LastDepreciatedMonth?.AddMonths(1) ?? Beginning, []);
@@ -106,6 +114,11 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
             return new DepreciationPlanReplacement(book.AssetBookId, from, []);
         }
 
+        if (method == DepreciationMethod.UnitsOfProduction)
+        {
+            return new DepreciationPlanReplacement(book.AssetBookId, from, UnitRows(book, start, from, remainingValue, round));
+        }
+
         var elapsed = book.PriorDepreciationMonths + book.DepreciatedMonths;
         // Valoare ramasa dupa consumarea duratei (corectie de valoare tarzie): se amortizeaza in prima luna a versiunii.
         var remainingMonths = Math.Max(1, book.UsefulLifeMonths - elapsed);
@@ -114,6 +127,29 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
                 book.SwitchToLinear, book.RoundingMode, Math.Min(elapsed, Math.Max(0, book.UsefulLifeMonths - 1))),
             from, book.SalvageValue, HalfMonth: book.StartConvention == 3 && string.Equals(book.BookCode, AssetBooks.Ifrs, StringComparison.Ordinal));
         return new DepreciationPlanReplacement(book.AssetBookId, from, DepreciationSchedule.Build(input, round));
+    }
+
+    /// <summary>
+    /// Planul pe unitati produse: cate un rand pe luna cu citire, de la prima luna neamortizata; cota = valoarea ramasa × unitatile lunii / unitatile
+    /// ramase din estimare (dupa cele deja amortizate), deci ultima citire care atinge estimarea inchide valoarea. Lunile fara citire nu au rand.
+    /// </summary>
+    private static List<ScheduleRow> UnitRows(DepreciationPlanBookData book, DateOnly start, DateOnly from, decimal remainingValue,
+        Func<decimal, decimal> round)
+    {
+        var rows = new List<ScheduleRow>();
+        var remainingUnits = (book.UnitsTotal ?? 0m) - book.UnitsUsed;
+        var net = remainingValue;
+        foreach (var reading in (book.Readings ?? []).Where(r => r.PeriodMonth >= from).OrderBy(r => r.PeriodMonth))
+        {
+            var amount = DepreciationSchedule.UnitsAmount(net, reading.Units, remainingUnits, round);
+            var monthNo = ((reading.PeriodMonth.Year - start.Year) * 12) + reading.PeriodMonth.Month - start.Month + 1;
+            rows.Add(new ScheduleRow(reading.PeriodMonth, monthNo, net + book.SalvageValue, amount, net - amount + book.SalvageValue, DepreciationPhase.None,
+                false, reading.Units));
+            net -= amount;
+            remainingUnits -= reading.Units;
+        }
+
+        return rows;
     }
 
     /// <summary>

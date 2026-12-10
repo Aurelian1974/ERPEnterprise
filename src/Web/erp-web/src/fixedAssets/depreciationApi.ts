@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -9,8 +9,12 @@ import type { TextKey } from '../i18n';
 export type AssetDepreciationPlan = components['schemas']['AssetDepreciationPlanDto'];
 export type DepreciationScheduleRow = components['schemas']['DepreciationScheduleRowDto'];
 
+export type UsageReadingRow = components['schemas']['UsageReadingRowDto'];
+export type UsageReadingInput = components['schemas']['UsageReadingInput'];
+
 export const depreciationKeys = {
   plan: (assetId: number) => ['fixed-assets', 'assets', 'depreciation-plan', assetId] as const,
+  readings: (periodMonth: string) => ['fixed-assets', 'usage-readings', periodMonth] as const,
 };
 
 export function useDepreciationPlan(assetId: number) {
@@ -71,4 +75,76 @@ export function sourceKey(documentType: string | null | undefined): TextKey {
 /** Textul fazei metodei (DepreciationPhase pe server): 1 liniar, 2 degresiv, 3 primul an (accelerat), 4 fara faza. */
 export function phaseKey(phase: number): TextKey {
   return phase === 2 ? 'fa.plan.phase.degressive' : phase === 3 ? 'fa.plan.phase.firstYear' : phase === 4 ? 'fa.plan.phase.none' : 'fa.plan.phase.linear';
+}
+
+/** Fisele pe unitati produse ale lunii (m3-04); la schimbarea lunii ramane tabelul anterior pana vin datele (UI-12). */
+export function useUsageReadings(periodMonth: string) {
+  return useQuery({
+    queryKey: depreciationKeys.readings(periodMonth),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/usage-readings', { params: { query: { periodMonth } }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Salveaza citirile (1 manual, 2 import); intoarce numarul fiselor atinse. */
+export async function saveUsageReadings(readings: UsageReadingInput[], source: 1 | 2): Promise<number> {
+  return unwrap(await api.POST('/api/fixed-assets/usage-readings', { body: { readings, source } }));
+}
+
+/** Prima zi a lunii anterioare celei date (luna citirilor implicite: amortizarea se calculeaza dupa sfarsitul lunii). */
+export function previousMonth(todayIso: string): string {
+  const [year, month] = todayIso.split('-').map(Number);
+  const y = month === 1 ? (year ?? 0) - 1 : (year ?? 0);
+  const m = month === 1 ? 12 : (month ?? 1) - 1;
+  return `${String(y)}-${String(m).padStart(2, '0')}-01`;
+}
+
+/** Unitatile introduse („412”, „412,5”); undefined daca textul nu e un numar pozitiv. */
+export function unitsOf(text: string): number | undefined {
+  const normalized = text.trim().replace(/\s/g, '').replace(',', '.');
+  if (normalized === '' || !/^\d+(\.\d{1,4})?$/.test(normalized)) {
+    return undefined;
+  }
+  return Number(normalized);
+}
+
+/** Luna din CSV: „2026-11”, „2026-11-01” sau „11.2026” → „2026-11-01”; undefined altfel. */
+export function monthOf(text: string): string | undefined {
+  const value = text.trim();
+  const iso = /^(\d{4})-(\d{2})(-01)?$/.exec(value);
+  const ro = /^(\d{1,2})\.(\d{4})$/.exec(value);
+  const [year, month] = iso !== null ? [iso[1], iso[2]] : ro !== null ? [ro[2], ro[1]?.padStart(2, '0')] : [undefined, undefined];
+  return year !== undefined && month !== undefined && Number(month) >= 1 && Number(month) <= 12 ? `${year}-${month}-01` : undefined;
+}
+
+/** Rezultatul citirii fisierului CSV: citirile valide si randurile respinse (numarul randului din fisier). */
+export interface ParsedReadings {
+  readonly readings: UsageReadingInput[];
+  readonly rejected: number[];
+}
+
+/**
+ * Importul CSV din m3-04: coloanele numarul de inventar, luna, unitatile si contorul (optional), separate prin „;” sau tab (virgula ramane zecimala);
+ * primul rand se sare daca e antet.
+ */
+export function parseReadingsCsv(text: string): ParsedReadings {
+  const readings: UsageReadingInput[] = [];
+  const rejected: number[] = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (line.trim() === '') {
+      return;
+    }
+    const cells = line.split(/[;\t]/).map((c) => c.trim().replace(/^"|"$/g, ''));
+    const month = monthOf(cells[1] ?? '');
+    const units = unitsOf(cells[2] ?? '');
+    const meter = (cells[3] ?? '') === '' ? null : unitsOf(cells[3] ?? '');
+    if ((cells[0] ?? '') === '' || month === undefined || units === undefined || meter === undefined) {
+      if (index > 0) {
+        rejected.push(index + 1);
+      }
+      return;
+    }
+    readings.push({ assetId: null, inventoryNumber: cells[0] ?? null, periodMonth: month, units, meterValue: meter });
+  });
+  return { readings, rejected };
 }

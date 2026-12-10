@@ -128,16 +128,17 @@ public sealed class DepreciationScheduleTests
     }
 
     private static DepreciationPlanBookData Book(short life = 96, short prior = 0, decimal gross = 98_400m, decimal accumulated = 0m, int depreciatedMonths = 0,
-        DateOnly? last = null, DateOnly? opening = null, byte status = 2, bool suspended = false, byte method = 1) =>
-        new(1, 1, "BOOK", status, method, null, null, true, 1, 1, life, prior, M(2025, 1), 0m, suspended, null, gross, accumulated, 0m, depreciatedMonths, 0m,
-            last, opening);
+        DateOnly? last = null, DateOnly? opening = null, byte status = 2, bool suspended = false, byte method = 1, decimal? unitsTotal = null,
+        decimal unitsUsed = 0m, IReadOnlyList<UsageMonth>? readings = null) =>
+        new(1, 1, "BOOK", status, method, null, null, true, 1, 1, life, prior, M(2025, 1), 0m, suspended, unitsTotal, gross, accumulated, 0m, depreciatedMonths,
+            unitsUsed, last, opening, readings);
 
     [Fact]
     [Trait("Criteriu", "02.15-M3-A5")]
     public void The_new_version_starts_after_the_last_depreciated_month_and_spreads_the_remaining_value()
     {
         // 20 de luni amortizate (ianuarie 2025 – august 2026), durata noua 120: 77.900 pe 100 de luni din septembrie 2026.
-        var plan = DepreciationPlanService.Plan(Book(life: 120, accumulated: 20_500m, depreciatedMonths: 20, last: M(2026, 8)), Round)!;
+        var plan = DepreciationPlanService.Plan(Book(life: 120, accumulated: 20_500m, depreciatedMonths: 20, last: M(2026, 8)), Round);
 
         Assert.Equal(M(2026, 9), plan.FromMonth);
         Assert.Equal(100, plan.Rows.Count);
@@ -150,7 +151,7 @@ public sealed class DepreciationScheduleTests
     {
         Assert.Equal(M(2026, 1), DepreciationPlanService.FirstPlanMonth(Book(prior: 12, accumulated: 12_300m), M(2025, 1)));
         Assert.Equal(M(2027, 1), DepreciationPlanService.FirstPlanMonth(Book(prior: 12, accumulated: 12_300m, opening: M(2026, 12)), M(2025, 1)));
-        var plan = DepreciationPlanService.Plan(Book(prior: 12, accumulated: 12_300m, opening: M(2026, 12)), Round)!;
+        var plan = DepreciationPlanService.Plan(Book(prior: 12, accumulated: 12_300m, opening: M(2026, 12)), Round);
         Assert.Equal(84, plan.Rows.Count);
         Assert.Equal(86_100m, plan.Rows.Sum(r => r.Amount));
     }
@@ -158,10 +159,32 @@ public sealed class DepreciationScheduleTests
     [Fact]
     public void Assets_out_of_service_suspended_or_fully_depreciated_have_an_empty_plan_and_units_are_left_to_the_readings()
     {
-        Assert.Empty(DepreciationPlanService.Plan(Book(status: 1), Round)!.Rows);
-        Assert.Empty(DepreciationPlanService.Plan(Book(suspended: true), Round)!.Rows);
-        Assert.Empty(DepreciationPlanService.Plan(Book(accumulated: 98_400m, depreciatedMonths: 96, last: M(2032, 12)), Round)!.Rows);
-        Assert.Empty(DepreciationPlanService.Plan(Book(method: 5), Round)!.Rows);
-        Assert.Null(DepreciationPlanService.Plan(Book(method: 4), Round));
+        Assert.Empty(DepreciationPlanService.Plan(Book(status: 1), Round).Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(suspended: true), Round).Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(accumulated: 98_400m, depreciatedMonths: 96, last: M(2032, 12)), Round).Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(method: 5), Round).Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(method: 4, unitsTotal: 24_000m), Round).Rows);
+    }
+
+    [Fact]
+    public void Units_of_production_have_one_month_per_reading_after_the_last_depreciated_month()
+    {
+        // Linia de ambalare (M3 4.1): 24.000 de ore estimate, 9.214 deja amortizate; citirile din octombrie (amortizat) si noiembrie.
+        var book = Book(method: 4, gross: 100_000m, accumulated: 38_391.67m, unitsTotal: 24_000m, unitsUsed: 9_214m, depreciatedMonths: 20, last: M(2026, 10),
+            readings: [new UsageMonth(M(2026, 10), 388m), new UsageMonth(M(2026, 11), 412m), new UsageMonth(M(2026, 12), 400m)]);
+        var plan = DepreciationPlanService.Plan(book, Round);
+
+        Assert.Equal(M(2026, 11), plan.FromMonth);
+        Assert.Equal([M(2026, 11), M(2026, 12)], plan.Rows.Select(r => r.PeriodMonth));
+        Assert.Equal(Round(61_608.33m * 412m / 14_786m), plan.Rows[0].Amount);
+        Assert.Equal(412m, plan.Rows[0].Units);
+        Assert.Equal(23, plan.Rows[0].MonthNo);
+        Assert.Equal(plan.Rows[0].ClosingNet, plan.Rows[1].OpeningNet);
+
+        // Citirea care atinge estimarea inchide exact valoarea ramasa.
+        var last = DepreciationPlanService.Plan(Book(method: 4, gross: 1_000m, unitsTotal: 10m, readings: [new UsageMonth(M(2025, 1), 3m),
+            new UsageMonth(M(2025, 2), 7m)]), Round);
+        Assert.Equal(1_000m, last.Rows.Sum(r => r.Amount));
+        Assert.Equal(0m, last.Rows[^1].ClosingNet);
     }
 }

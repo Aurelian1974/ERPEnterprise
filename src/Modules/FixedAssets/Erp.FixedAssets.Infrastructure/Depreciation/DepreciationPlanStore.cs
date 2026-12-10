@@ -19,14 +19,17 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
             ids.Rows.Add(id);
         }
 
-        var rows = await session.Connection.QueryAsync<InputRow>(Command("fa.usp_DepreciationPlan_Inputs", new
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_DepreciationPlan_Inputs", new
         {
             CompanyId = companyId, AssetIds = ids.AsTableValuedParameter("fa.AssetIdList"), OnlyMissing = onlyMissing,
         }, ct)).ConfigureAwait(false);
+        var rows = (await grid.ReadAsync<InputRow>().ConfigureAwait(false)).ToList();
+        var readings = (await grid.ReadAsync<ReadingRow>().ConfigureAwait(false))
+            .ToLookup(r => r.AssetId, r => new UsageMonth(DateOnly.FromDateTime(r.PeriodMonth), r.Units));
         return [.. rows.Select(r => new DepreciationPlanBookData(r.AssetBookId, r.AssetId, r.BookCode, r.AssetStatus, r.Method, r.DegressiveCoefficients,
             r.AcceleratedFirstYearPct, r.SwitchToLinear, r.RoundingMode, r.StartConvention, r.UsefulLifeMonths, r.PriorDepreciationMonths, Date(r.DepreciationStart),
             r.SalvageValue, r.IsSuspended, r.UnitsTotal, r.GrossValue, r.AccumulatedDepreciation, r.Impairment, r.DepreciatedMonths, r.UnitsUsed,
-            Date(r.LastDepreciatedMonth), Date(r.OpeningMonth)))];
+            Date(r.LastDepreciatedMonth), Date(r.OpeningMonth), r.Method == 4 ? [.. readings[r.AssetId]] : null))];
     }
 
     public async Task<int> ReplaceAsync(int companyId, int userId, IReadOnlyList<DepreciationPlanReplacement> plans, string? sourceDocumentType,
@@ -86,6 +89,8 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,
         DateTime? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
         decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateTime? LastDepreciatedMonth, DateTime? OpeningMonth);
+
+    private sealed record ReadingRow(long AssetId, DateTime PeriodMonth, decimal Units);
 
     private sealed record ScheduleRowData(string BookCode, DateTime PeriodMonth, short MonthNo, int PlanVersion, decimal OpeningNet, decimal Amount,
         decimal ClosingNet, byte MethodPhase, bool IsSuspended, decimal? Units, decimal? Realized);

@@ -5,7 +5,7 @@ CREATE OR ALTER PROCEDURE fa.usp_DepreciationPlan_Inputs
 AS
 BEGIN
     -- Datele regimurilor pentru calculul planului in C# (02.15 M3 3.1; pasul M3.2): profilul, durata, luna de inceput, valorile curente din jurnal,
-    -- lunile deja amortizate, ultima luna amortizata si luna preluarii initiale. Cu @OnlyMissing = 1: toate regimurile firmei in functiune sau in conservare, cu luna de
+    -- lunile deja amortizate, ultima luna amortizata si luna preluarii initiale; apoi citirile fiselor pe unitati produse. Cu @OnlyMissing = 1: toate regimurile firmei in functiune sau in conservare, cu luna de
     -- inceput si fara plan curent (completarea planurilor fiselor puse in functiune inainte de M3); altfel regimurile fiselor date.
     SET NOCOUNT ON;
 
@@ -16,7 +16,8 @@ BEGIN
         FROM fa.AssetBook AS b
         JOIN fa.Asset AS a ON a.Id = b.AssetId
         JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
-        WHERE a.CompanyId = @CompanyId AND a.Status IN (2, 3) AND b.DepreciationStart IS NOT NULL AND p.Method IN (1, 2, 3)
+        WHERE a.CompanyId = @CompanyId AND a.Status IN (2, 3) AND b.DepreciationStart IS NOT NULL AND (p.Method IN (1, 2, 3)
+              OR (p.Method = 4 AND EXISTS (SELECT 1 FROM fa.AssetUsageReading AS r WHERE r.AssetId = b.AssetId AND r.PeriodMonth >= b.DepreciationStart)))
           AND NOT EXISTS (SELECT 1 FROM fa.DepreciationSchedule AS s WHERE s.AssetBookId = b.Id AND s.IsCurrent = 1);
     ELSE
         INSERT INTO @Books (AssetBookId)
@@ -53,4 +54,11 @@ BEGIN
         WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'INTAKE' AND g.DepreciationDelta > 0
     ) AS o
     ORDER BY b.AssetId, b.BookCode;
+
+    -- Citirile fiselor cu regim pe unitati produse (M3.3), din care se scrie planul lor.
+    SELECT r.AssetId, r.PeriodMonth, r.Units
+    FROM fa.AssetUsageReading AS r
+    WHERE EXISTS (SELECT 1 FROM @Books AS k JOIN fa.AssetBook AS b ON b.Id = k.AssetBookId
+                  JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId AND p.Method = 4 WHERE b.AssetId = r.AssetId)
+    ORDER BY r.AssetId, r.PeriodMonth;
 END;

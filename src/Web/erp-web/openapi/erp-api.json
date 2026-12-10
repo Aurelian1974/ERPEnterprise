@@ -85225,6 +85225,129 @@
         }
       }
     },
+    "/api/fixed-assets/usage-readings": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetUsageReadings",
+        "parameters": [
+          {
+            "name": "periodMonth",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UsageReadingRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "SaveUsageReadings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveUsageReadings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -161648,6 +161771,23 @@
           }
         }
       },
+      "SaveUsageReadings": {
+        "required": [
+          "readings"
+        ],
+        "type": "object",
+        "properties": {
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageReadingInput"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/UsageReadingSource"
+          }
+        }
+      },
       "SaveUser": {
         "required": [
           "id",
@@ -172489,6 +172629,137 @@
             "type": "boolean"
           }
         }
+      },
+      "UsageReadingInput": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "periodMonth",
+          "units"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "units": {
+            "type": "number",
+            "format": "double"
+          },
+          "meterValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "UsageReadingRowDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "unitsBasis",
+          "unitsTotal",
+          "unitsBefore",
+          "previousUnits",
+          "units",
+          "meterValue",
+          "source",
+          "enteredBy",
+          "bookAmount",
+          "isLocked"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitsBasis": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitsTotal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitsBefore": {
+            "type": "string"
+          },
+          "previousUnits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "units": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "meterValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "enteredBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bookAmount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isLocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UsageReadingSource": {
+        "type": "integer",
+        "default": 1
       },
       "UserCountersDto": {
         "required": [

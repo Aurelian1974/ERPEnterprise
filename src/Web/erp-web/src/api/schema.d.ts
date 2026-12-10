@@ -17029,6 +17029,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/usage-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUsageReadings"];
+        put?: never;
+        post: operations["SaveUsageReadings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -37992,6 +38008,10 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
+        SaveUsageReadings: {
+            readings: components["schemas"]["UsageReadingInput"][];
+            source?: components["schemas"]["UsageReadingSource"];
+        };
         SaveUser: {
             /** Format: int32 */
             id: null | number;
@@ -40882,6 +40902,36 @@ export interface components {
             fileBase64: string;
             anafCheck: boolean;
         };
+        UsageReadingInput: {
+            /** Format: int64 */
+            assetId: null | number;
+            inventoryNumber: null | string;
+            /** Format: date */
+            periodMonth: string;
+            /** Format: double */
+            units: number;
+            /** Format: double */
+            meterValue?: null | number;
+        };
+        UsageReadingRowDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            unitsBasis: null | string;
+            unitsTotal: null | string;
+            unitsBefore: string;
+            previousUnits: null | string;
+            units: null | string;
+            meterValue: null | string;
+            /** Format: uint8 */
+            source: null | number;
+            enteredBy: null | string;
+            bookAmount: null | string;
+            isLocked: boolean;
+        };
+        /** @default 1 */
+        UsageReadingSource: number;
         UserCountersDto: {
             /** Format: int32 */
             activeCount: number;
@@ -106525,6 +106575,106 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUsageReadings: {
+        parameters: {
+            query: {
+                periodMonth: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReadingRowDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveUsageReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveUsageReadings"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
