@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 
@@ -11,7 +12,7 @@ namespace Erp.FixedAssets.Application.Commissioning;
 /// validarea cu numarul din seria PIF, activarea legaturilor si evenimentul MijlocFixPusInFunctiune, in tranzactia comenzii.
 /// </summary>
 public sealed class CommissioningWorkflow(IAssetCommissioningStore store, IDocumentLinkService links, INumberSeriesService numbers,
-    IAccountingPeriodGuard periods, IOutbox outbox, ICurrentContext context)
+    IAccountingPeriodGuard periods, IOutbox outbox, ICurrentContext context, DepreciationPlanService plans)
 {
     public static DocumentRef Ref(long id) => new(FixedAssetDocumentTypes.Module, FixedAssetDocumentTypes.AssetCommissioning, id);
 
@@ -34,6 +35,8 @@ public sealed class CommissioningWorkflow(IAssetCommissioningStore store, IDocum
         var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetCommissioning, date, ct).ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, id, rowVersion, number.Formatted, ct).ConfigureAwait(false);
         await links.ActivateAsync(Ref(id), ct).ConfigureAwait(false);
+        // Planul de amortizare al fiselor, in tranzactia PIF-ului (M3 5).
+        await plans.RebuildAsync([.. posted.Assets.Select(a => a.AssetId)], FixedAssetDocumentTypes.AssetCommissioning, id, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(new MijlocFixPusInFunctiune(id, number.Formatted, date, automatic, posted.Assets)
         {
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
@@ -165,7 +168,7 @@ internal sealed class SaveAssetCommissioningHandler(CommissioningWorkflow workfl
 }
 
 internal sealed class ValidateAssetCommissioningHandler(CommissioningWorkflow workflow, IAssetCommissioningStore store, IDocumentLinkService links,
-    IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit, DepreciationPlanService plans)
     : ICommandHandler<ValidateAssetCommissioning, SavedCommissioning>, ICommandHandler<ReverseAssetCommissioning, SavedCommissioning>,
     ICommandHandler<CancelAssetCommissioning, SavedCommissioning>
 {
@@ -199,6 +202,9 @@ internal sealed class ValidateAssetCommissioningHandler(CommissioningWorkflow wo
             .ConfigureAwait(false);
         // Fisele redevin disponibile pentru un PIF nou (grupul COMMISSION).
         await links.DeactivateAsync(CommissioningWorkflow.Ref(document.Id), cancellationToken).ConfigureAwait(false);
+        // Fisele nu se mai amortizeaza: planul lor se goleste (versiune noua, fara luni).
+        await plans.RebuildAsync([.. posted.Assets.Select(a => a.AssetId)], FixedAssetDocumentTypes.AssetCommissioning, document.Id, cancellationToken)
+            .ConfigureAwait(false);
         await outbox.EnqueueAsync(new PunereInFunctiuneStornata(document.Id, document.Number ?? string.Empty, date, reason,
             [.. posted.Assets.Select(a => a.AssetId)])
         {

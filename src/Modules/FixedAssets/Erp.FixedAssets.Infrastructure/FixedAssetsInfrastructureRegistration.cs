@@ -46,6 +46,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Erp.Inventory.Contracts.IConstructionProjectCheck, Constructions.ConstructionProjectCheck>();
         services.AddScoped<Application.Commissioning.IAssetCommissioningStore, Commissioning.AssetCommissioningStore>();
         services.AddScoped<Application.Commissioning.CommissioningWorkflow>();
+        services.AddScoped<Application.Depreciation.IDepreciationPlanStore, Depreciation.DepreciationPlanStore>();
+        services.AddScoped<Application.Depreciation.DepreciationPlanService>();
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
         // Investitia in curs (M2.5a): fisa, costurile, sursa decontarii MFI-INC (SETTLE_CIP).
@@ -103,5 +105,14 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65120] = (ErpErrorKind.Conflict, "FA_CONSTRUCTION_STATUS"),
         [65121] = (ErpErrorKind.Validation, "FA_CONSTRUCTION_INVALID"),
         [65122] = (ErpErrorKind.Conflict, "FA_ASSET_STATUS"),
+
+        // M3 Amortizarea (65250–65399, M3 7; 65257 adaugat la M3.2).
+        [65251] = (ErpErrorKind.Conflict, "FA_PREVIOUS_MONTH_OPEN"),
+        [65252] = (ErpErrorKind.Conflict, "FA_COST_CENTER_MISSING"),
+        [65253] = (ErpErrorKind.Conflict, "FA_RUN_REVERSE_BLOCKED"),
+        [65254] = (ErpErrorKind.Validation, "FA_UNITS_EXCEED_TOTAL"),
+        [65255] = (ErpErrorKind.Conflict, "FA_RUN_EXISTS"),
+        [65256] = (ErpErrorKind.Conflict, "FA_RUN_PERIOD_CLOSED"),
+        [65257] = (ErpErrorKind.Validation, "FA_PLAN_INVALID"),
     };
 }

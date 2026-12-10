@@ -16997,6 +16997,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/assets/{id}/depreciation-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetDepreciationPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/depreciation/complete-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteDepreciationPlans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -17910,6 +17942,14 @@ export interface components {
             /** Format: int16 */
             componentNo: null | number;
             bookGross: null | string;
+        };
+        AssetDepreciationPlanDto: {
+            /** Format: int64 */
+            assetId: number;
+            rows: components["schemas"]["DepreciationScheduleRowDto"][];
+            years: components["schemas"]["DepreciationPlanYearDto"][];
+            versions: components["schemas"]["DepreciationPlanVersionDto"][];
+            valuesVisible: boolean;
         };
         AssetDetailDto: {
             /** Format: int64 */
@@ -22849,6 +22889,34 @@ export interface components {
             warehouseId: number;
             warehouseCode: string;
         };
+        DepreciationPlanVersionDto: {
+            bookCode: string;
+            /** Format: int32 */
+            planVersion: number;
+            /** Format: date */
+            fromMonth: string;
+            /** Format: date */
+            toMonth: string;
+            /** Format: int32 */
+            months: number;
+            amount: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            isCurrent: boolean;
+        };
+        DepreciationPlanYearDto: {
+            bookCode: string;
+            /** Format: int32 */
+            operatingYear: number;
+            /** Format: date */
+            fromMonth: string;
+            /** Format: date */
+            toMonth: string;
+            amount: null | string;
+        };
         DepreciationPreviewDto: {
             yearTotals: number[];
             months: components["schemas"]["DepreciationPreviewMonthDto"][];
@@ -22937,6 +23005,23 @@ export interface components {
             percent: string;
             amount: string;
             reason: string;
+        };
+        DepreciationScheduleRowDto: {
+            bookCode: string;
+            /** Format: date */
+            periodMonth: string;
+            /** Format: int16 */
+            monthNo: number;
+            /** Format: int32 */
+            planVersion: number;
+            openingNet: null | string;
+            amount: null | string;
+            closingNet: null | string;
+            /** Format: uint8 */
+            methodPhase: number;
+            isSuspended: boolean;
+            units: null | string;
+            realized: null | string;
         };
         DifferenceDecision: number;
         DifferenceSettled: {
@@ -106392,6 +106477,93 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetDepreciationPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDepreciationPlanDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteDepreciationPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

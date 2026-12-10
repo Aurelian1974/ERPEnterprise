@@ -10,7 +10,7 @@ public sealed record AssetBookPlanInput(DepreciationPlanInput Plan, DateOnly Fir
 
 /// <summary>Un rand al planului datat: luna calendaristica, luna de functionare, valorile nete (cu valoarea reziduala), cota, faza, suspendarea.</summary>
 public sealed record ScheduleRow(DateOnly PeriodMonth, int MonthNo, decimal OpeningNet, decimal Amount, decimal ClosingNet, DepreciationPhase Phase,
-    bool IsSuspended);
+    bool IsSuspended, decimal? Units = null);
 
 /// <summary>
 /// Planul lunar datat al unui regim (02.15 M3 3.1, 4.3), pur, peste <see cref="DepreciationPlanCalculator"/>: aceleasi reguli pe metoda, plus

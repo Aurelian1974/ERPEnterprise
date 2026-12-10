@@ -15,6 +15,7 @@ import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
 import { TechnicalDataTab } from './TechnicalDataTab';
 import { AssetLabelsTab } from './AssetLabelsTab';
+import { DepreciationPlanTab } from './DepreciationPlanTab';
 import { canLabel, printLabels } from './labelsApi';
 import { useDocumentLookups } from './documentsApi';
 import {
@@ -218,16 +219,19 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   );
 }
 
-type AssetTab = 'general' | 'books' | 'components' | 'technical' | 'placement' | 'history' | 'labels';
-const TABS: readonly [AssetTab, TextKey][] = [
-  ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['components', 'fa.asset.tab.components'], ['technical', 'fa.asset.tab.technical'],
-  ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'], ['labels', 'fa.asset.tab.labels'],
+type AssetTab = 'general' | 'books' | 'plan' | 'components' | 'technical' | 'placement' | 'history' | 'labels';
+const ALL_TABS: readonly [AssetTab, TextKey][] = [
+  ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['plan', 'fa.asset.tab.plan'], ['components', 'fa.asset.tab.components'],
+  ['technical', 'fa.asset.tab.technical'], ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'], ['labels', 'fa.asset.tab.labels'],
 ];
+/** Tab-ul planului de amortizare apare numai cu dreptul FixedAssets.Depreciation.View (M3 8). */
+const WITHOUT_PLAN = ALL_TABS.filter(([key]) => key !== 'plan');
 
 function AssetPanel({ assetId }: { readonly assetId: number }) {
   const asset = useAsset(assetId);
   const user = useCurrentUser();
   const canPrint = user.data?.permissions.includes('FixedAssets.Label.Print') ?? false;
+  const TABS = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false ? ALL_TABS : WITHOUT_PLAN;
   const [tab, setTab] = useState<AssetTab>('general');
   const buttons = useRef(new Map<AssetTab, HTMLButtonElement>());
   if (asset.data === undefined) {
@@ -279,6 +283,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
       </div>
       {panel('general', <GeneralTab asset={data} />)}
       {panel('books', <BooksTab asset={data} />)}
+      {panel('plan', <DepreciationPlanTab assetId={data.id} />)}
       {panel('components', <ComponentsTab asset={data} />)}
       {panel('technical', <TechnicalDataTab key={data.rowVersion} asset={data} />)}
       {panel('placement', <PlacementTab asset={data} />)}

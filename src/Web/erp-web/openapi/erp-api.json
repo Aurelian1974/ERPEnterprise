@@ -85123,6 +85123,108 @@
         }
       }
     },
+    "/api/fixed-assets/assets/{id}/depreciation-plan": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetDepreciationPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDepreciationPlanDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/depreciation/complete-plans": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "CompleteDepreciationPlans",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -88231,6 +88333,43 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "AssetDepreciationPlanDto": {
+        "required": [
+          "assetId",
+          "rows",
+          "years",
+          "versions",
+          "valuesVisible"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationScheduleRowDto"
+            }
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationPlanYearDto"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationPlanVersionDto"
+            }
+          },
+          "valuesVisible": {
+            "type": "boolean"
           }
         }
       },
@@ -106174,6 +106313,101 @@
           }
         }
       },
+      "DepreciationPlanVersionDto": {
+        "required": [
+          "bookCode",
+          "planVersion",
+          "fromMonth",
+          "toMonth",
+          "months",
+          "amount",
+          "createdAt",
+          "sourceDocumentType",
+          "sourceDocumentId",
+          "isCurrent"
+        ],
+        "type": "object",
+        "properties": {
+          "bookCode": {
+            "type": "string"
+          },
+          "planVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fromMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "toMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceDocumentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceDocumentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DepreciationPlanYearDto": {
+        "required": [
+          "bookCode",
+          "operatingYear",
+          "fromMonth",
+          "toMonth",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "bookCode": {
+            "type": "string"
+          },
+          "operatingYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fromMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "toMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DepreciationPreviewDto": {
         "required": [
           "yearTotals",
@@ -106487,6 +106721,76 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "DepreciationScheduleRowDto": {
+        "required": [
+          "bookCode",
+          "periodMonth",
+          "monthNo",
+          "planVersion",
+          "openingNet",
+          "amount",
+          "closingNet",
+          "methodPhase",
+          "isSuspended",
+          "units",
+          "realized"
+        ],
+        "type": "object",
+        "properties": {
+          "bookCode": {
+            "type": "string"
+          },
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "monthNo": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "planVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openingNet": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingNet": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "methodPhase": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "isSuspended": {
+            "type": "boolean"
+          },
+          "units": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "realized": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

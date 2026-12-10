@@ -27,6 +27,14 @@ public static class FixedAssetsPermissions
     public const string ConstructionManage = "FixedAssets.Construction.Manage";
     public const string OpeningImport = "FixedAssets.Opening.Import";
     public const string LabelPrint = "FixedAssets.Label.Print";
+
+    // M3 Amortizarea (M3 8).
+    public const string DepreciationView = "FixedAssets.Depreciation.View";
+    public const string DepreciationGenerate = "FixedAssets.Depreciation.Generate";
+    public const string DepreciationValidate = "FixedAssets.Depreciation.Validate";
+    public const string DepreciationReverse = "FixedAssets.Depreciation.Reverse";
+    public const string UsageReadingEnter = "FixedAssets.UsageReading.Enter";
+    public const string ForecastView = "FixedAssets.Forecast.View";
 }
 
 public static class FixedAssetsApplication

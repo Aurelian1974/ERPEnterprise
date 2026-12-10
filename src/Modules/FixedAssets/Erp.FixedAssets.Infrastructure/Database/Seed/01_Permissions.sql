@@ -20,7 +20,13 @@ USING (VALUES
     (N'FixedAssets.Commissioning.Manage',  N'Procesele-verbale de recepție și punere în funcțiune (PIF), comisia și stornarea lor'),
     (N'FixedAssets.Construction.Manage',   N'Investițiile în curs: fișa, costurile, stornarea lor și decontarea pe mijloace fixe'),
     (N'FixedAssets.Opening.Import',        N'Preluarea inițială a fișelor din Excel (MFI-INI) și verificarea față de balanța de deschidere'),
-    (N'FixedAssets.Label.Print',           N'Tipărirea și retipărirea etichetelor fișelor (cod de bare sau QR)')
+    (N'FixedAssets.Label.Print',           N'Tipărirea și retipărirea etichetelor fișelor (cod de bare sau QR)'),
+    (N'FixedAssets.Depreciation.View',     N'Planurile de amortizare, fișa de amortizare lunară și comparația contabil vs fiscal'),
+    (N'FixedAssets.Depreciation.Generate', N'Generarea și simularea fișei de amortizare lunare, completarea planurilor'),
+    (N'FixedAssets.Depreciation.Validate', N'Validarea fișei de amortizare lunare'),
+    (N'FixedAssets.Depreciation.Reverse',  N'Stornarea fișei de amortizare lunare'),
+    (N'FixedAssets.UsageReading.Enter',    N'Citirile lunare pentru amortizarea pe unități produse'),
+    (N'FixedAssets.Forecast.View',         N'Proiecția amortizării pe anii următori')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

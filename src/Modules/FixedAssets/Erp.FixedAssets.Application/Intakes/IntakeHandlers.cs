@@ -253,7 +253,7 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
 internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IntakeLineChecker checker,
     IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
     TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions,
-    IPrecisionService precision)
+    IPrecisionService precision, Depreciation.DepreciationPlanService plans)
     : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
 {
@@ -293,6 +293,13 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         {
             // Liniile preluate din factura sau NIR (M2.4): legaturile ASSET_IN ale ciornei devin active (consumul definitiv al liniei sursa).
             await links.ActivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (opening)
+        {
+            // Fisele preluate in functiune (MFI-INI) primesc planul de la luna urmatoare preluarii (M3.2).
+            await plans.RebuildAsync([.. posted.Assets.Select(a => a.AssetId)], FixedAssetDocumentTypes.AssetIntake, intake.Id, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         // Decontarea investitiei (MFI-INC, M2.5): investitia isi recalculeaza decontatul si starea (65106 peste acumulat).
@@ -337,6 +344,9 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             await links.DeactivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
         }
 
+        // Fisele stornate nu se mai amortizeaza: planul lor (preluarea initiala sau PIF-ul automat) se goleste.
+        await plans.RebuildAsync([.. posted.Assets.Select(a => a.AssetId)], FixedAssetDocumentTypes.AssetIntake, intake.Id, cancellationToken)
+            .ConfigureAwait(false);
         var construction = await SettledConstructionAsync(intake, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new MijlocFixAnulat(intake.Id, intake.Number ?? string.Empty, date, intake.AcquisitionModeCode, reason, Events(posted))
         {

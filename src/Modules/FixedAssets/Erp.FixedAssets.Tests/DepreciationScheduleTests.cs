@@ -1,3 +1,4 @@
+using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Domain;
 
 namespace Erp.FixedAssets.Tests;
@@ -124,5 +125,43 @@ public sealed class DepreciationScheduleTests
     {
         Assert.Empty(DepreciationSchedule.Build(
             new AssetBookPlanInput(new DepreciationPlanInput(DepreciationMethod.UnitsOfProduction, 1_000m, 12, 12), M(2026, 1)), Round));
+    }
+
+    private static DepreciationPlanBookData Book(short life = 96, short prior = 0, decimal gross = 98_400m, decimal accumulated = 0m, int depreciatedMonths = 0,
+        DateOnly? last = null, DateOnly? opening = null, byte status = 2, bool suspended = false, byte method = 1) =>
+        new(1, 1, "BOOK", status, method, null, null, true, 1, 1, life, prior, M(2025, 1), 0m, suspended, null, gross, accumulated, 0m, depreciatedMonths, 0m,
+            last, opening);
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M3-A5")]
+    public void The_new_version_starts_after_the_last_depreciated_month_and_spreads_the_remaining_value()
+    {
+        // 20 de luni amortizate (ianuarie 2025 – august 2026), durata noua 120: 77.900 pe 100 de luni din septembrie 2026.
+        var plan = DepreciationPlanService.Plan(Book(life: 120, accumulated: 20_500m, depreciatedMonths: 20, last: M(2026, 8)), Round)!;
+
+        Assert.Equal(M(2026, 9), plan.FromMonth);
+        Assert.Equal(100, plan.Rows.Count);
+        Assert.All(plan.Rows, r => Assert.Equal(779.00m, r.Amount));
+        Assert.Equal(21, plan.Rows[0].MonthNo);
+    }
+
+    [Fact]
+    public void An_opening_asset_continues_after_its_prior_months_and_not_before_the_month_after_the_opening()
+    {
+        Assert.Equal(M(2026, 1), DepreciationPlanService.FirstPlanMonth(Book(prior: 12, accumulated: 12_300m), M(2025, 1)));
+        Assert.Equal(M(2027, 1), DepreciationPlanService.FirstPlanMonth(Book(prior: 12, accumulated: 12_300m, opening: M(2026, 12)), M(2025, 1)));
+        var plan = DepreciationPlanService.Plan(Book(prior: 12, accumulated: 12_300m, opening: M(2026, 12)), Round)!;
+        Assert.Equal(84, plan.Rows.Count);
+        Assert.Equal(86_100m, plan.Rows.Sum(r => r.Amount));
+    }
+
+    [Fact]
+    public void Assets_out_of_service_suspended_or_fully_depreciated_have_an_empty_plan_and_units_are_left_to_the_readings()
+    {
+        Assert.Empty(DepreciationPlanService.Plan(Book(status: 1), Round)!.Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(suspended: true), Round)!.Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(accumulated: 98_400m, depreciatedMonths: 96, last: M(2032, 12)), Round)!.Rows);
+        Assert.Empty(DepreciationPlanService.Plan(Book(method: 5), Round)!.Rows);
+        Assert.Null(DepreciationPlanService.Plan(Book(method: 4), Round));
     }
 }

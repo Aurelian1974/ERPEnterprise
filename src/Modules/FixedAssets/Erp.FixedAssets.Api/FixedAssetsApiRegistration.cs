@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
+using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Application.Reports;
@@ -24,6 +25,7 @@ public static class FixedAssetsApiRegistration
         MapConstructions(fa);
         MapRegister(fa);
         MapReports(fa);
+        MapDepreciation(fa);
         return endpoints;
     }
 
@@ -208,6 +210,15 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("ExportFixedAssetReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+    }
+
+    // Amortizarea (M3; ecranele m3-01..m3-05).
+    private static void MapDepreciation(RouteGroupBuilder fa)
+    {
+        fa.MapGet("/assets/{id:long}/depreciation-plan", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetDepreciationPlan(id), ct))
+            .WithName("GetAssetDepreciationPlan").Produces<AssetDepreciationPlanDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/depreciation/complete-plans", (ISender sender, CancellationToken ct) => sender.Send(new CompleteDepreciationPlans(), ct))
+            .WithName("CompleteDepreciationPlans").Saves<int>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder
