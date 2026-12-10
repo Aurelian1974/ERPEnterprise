@@ -98,4 +98,19 @@ public sealed class ProfitTaxTests
         Assert.Equal(100_000m, result.Lines.Single(l => l.RowCode == "MICRO_EXCEEDED").Amount);
         Assert.Equal(6_000m, result.TaxDue);
     }
+
+    [Fact]
+    public void Fixed_asset_depreciation_adds_back_the_book_amount_and_deducts_the_tax_amount()
+    {
+        // 02.15 M3.7: amortizarea contabila 2.500 (D101 rd. 28) si cea fiscala deductibila 1.500 (rd. 11, plafonul autoturismului) → +1.000 la rezultatul fiscal.
+        var turnover = new[] { new ProfitTaxTurnover('7', 1, -100_000m), new ProfitTaxTurnover('6', 1, 60_000m) };
+
+        var with = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, 2_500m, 1_500m));
+        var rows = with.Lines.ToDictionary(l => l.RowCode, l => l.Amount);
+        var without = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m));
+
+        Assert.Equal((2_500m, 1_500m, 41_000m), (rows["DEPRECIATION_BOOK"], rows["DEPRECIATION_TAX"], rows["FISCAL_RESULT"]));
+        Assert.DoesNotContain(without.Lines, l => l.RowCode.StartsWith("DEPRECIATION_", StringComparison.Ordinal));
+        Assert.Equal(40_000m, without.Lines.Single(l => l.RowCode == "FISCAL_RESULT").Amount);
+    }
 }

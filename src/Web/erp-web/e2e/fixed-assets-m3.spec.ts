@@ -5,7 +5,7 @@ import { signInFirstTime } from './helpers';
 
 // Mijloace fixe M3 (pasul M3.9, criteriile 02.15-M3-A4 si A8): fluxul lunar al amortizarii pe o fisa noua — intrarea si PIF-ul (prin API) cu doua luni in
 // urma, ciorna lunii trecute generata si validata din ecranul Amortizarea lunii, nota 6811 = 28xx, pasul C3 DEPRECIATION indeplinit — si ecranele m3-01,
-// m3-02, m3-04, m3-05 si rapoartele M3 fotografiate pentru verificarea vizuala (test-results/fa-m3/*.png). m3-03 (contabil vs fiscal) e blocat (M3.7).
+// m3-02, m3-03, m3-04, m3-05 si rapoartele M3 fotografiate pentru verificarea vizuala (test-results/fa-m3/*.png).
 // Citirile (m3-04) se deschid fara fisa pe unitati: baza E2E nu are utilaje cu metoda pe unitati. Firma 1 a bazei E2E.
 const company = 1;
 const shots = 'test-results/fa-m3';
@@ -168,9 +168,10 @@ test('Fluxul lunar: PIF → ciornă → validare → nota 6811 → pasul C3 înd
   await page.getByRole('tab', { name: 'Amortizate complet' }).click();
   await page.screenshot({ path: `${shots}/rapoarte-amortizate-complet.png`, fullPage: true });
 
-  // m3-04 si m3-05.
+  // m3-03, m3-04 si m3-05.
   for (const [path, heading, shot] of [
     ['/mijloace-fixe/citiri', 'Citiri utilaje', 'm3-04-citiri'],
+    ['/mijloace-fixe/contabil-fiscal', 'Contabil vs fiscal', 'm3-03-contabil-fiscal'],
     ['/mijloace-fixe/proiectie', 'Proiecția amortizării', 'm3-05-proiectie'],
   ] as const) {
     await page.goto(path);

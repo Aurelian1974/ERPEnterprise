@@ -55,6 +55,10 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Contracts.IDepreciationStatusQuery, Depreciation.DepreciationStatusQuery>();
         services.AddScoped<Finance.Contracts.Periods.IPeriodCloseCheck, Depreciation.DepreciationCloseCheck>();
         services.AddTransient<Depreciation.DepreciationRunJob>();
+        // Contabil vs fiscal (M3 3.6; pasul M3.7): ecranul m3-03 si IFiscalDepreciationQuery pentru D100/D101 (Finante).
+        services.AddScoped<Application.Depreciation.ITaxDepreciationStore, Depreciation.TaxDepreciationStore>();
+        services.AddScoped<Application.Depreciation.TaxDepreciationService>();
+        services.AddScoped<Contracts.IFiscalDepreciationQuery>(sp => sp.GetRequiredService<Application.Depreciation.TaxDepreciationService>());
         // Proiectia (M3 3.7; pasul M3.8): ecranul m3-05 si IDepreciationForecast pentru buget (02.13) si F5.
         services.AddScoped<Application.Depreciation.IDepreciationForecastStore, Depreciation.DepreciationForecastStore>();
         services.AddScoped<Application.Depreciation.DepreciationForecastService>();

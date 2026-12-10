@@ -14,6 +14,21 @@ public enum LifeCheck : byte
 public static class FiscalRules
 {
     /// <summary>
+    /// Partea deductibila a amortizarii fiscale a unei luni de referinta pe o fisa (02.15 M3 3.6; decizia M3.7 din documentul „Amortizarea contabila vs.
+    /// fiscala”): intai plafonul lunar pe bun (art. 28 alin. 14: 1.500 lei la autoturismele M1), aplicat lunii la care se refera amortizarea, apoi cota
+    /// nedeductibila a grupei (locuinte de serviciu peste suprafata legala, bunuri nefolosite in activitate). Limita de 50 % de la art. 25 alin. (3) lit. l)
+    /// nu se aplica amortizarii. Nedeductibilul = fiscalul minus deductibilul; luna fara amortizare fiscala pozitiva nu se plafoneaza.
+    /// </summary>
+    public static (decimal Deductible, decimal NonDeductible) TaxDeduction(decimal taxAmount, decimal? monthlyCap, decimal? nonDeductibleShare,
+        Func<decimal, decimal> round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var capped = monthlyCap is { } cap && taxAmount > cap ? cap : taxAmount;
+        var deductible = nonDeductibleShare is { } share && share > 0m && capped > 0m ? capped - round(capped * share / 100m) : capped;
+        return (deductible, taxAmount - deductible);
+    }
+
+    /// <summary>
     /// True daca metoda e permisa pe TAX: categoria 1 doar liniar; 2 liniar, degresiv, accelerat; 3 liniar sau degresiv; 4 fara amortizare.
     /// Necorporalele (fara clasa din catalog) doar liniar; brevetele si programele informatice si accelerat.
     /// </summary>

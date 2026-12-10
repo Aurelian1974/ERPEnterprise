@@ -273,6 +273,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-constructions', label: 'menu.faConstructions', path: '/mijloace-fixe/investitii', section: 'fa.menu.documents', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
       { id: 'fa-depreciation', label: 'menu.faDepreciation', path: '/mijloace-fixe/amortizare', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },
       { id: 'fa-readings', label: 'menu.faReadings', path: '/mijloace-fixe/citiri', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
+      { id: 'fa-tax', label: 'menu.faTaxDepreciation', path: '/mijloace-fixe/contabil-fiscal', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },
       { id: 'fa-forecast', label: 'menu.faForecast', path: '/mijloace-fixe/proiectie', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Forecast.View' },
       { id: 'fa-reports', label: 'menu.faReports', path: '/mijloace-fixe/rapoarte', section: 'fa.menu.register', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-catalog', label: 'menu.faCatalog', path: '/mijloace-fixe/catalog', section: 'fa.menu.classification', module: 'FixedAssets', permission: 'FixedAssets.Configuration.View' },

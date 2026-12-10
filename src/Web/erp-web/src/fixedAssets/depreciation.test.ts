@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activeRun, bookOrder, exceptionKey, forecastGroupRows, forecastYearLabel, nextJanuary, monthLabel, runStatusKey, type DepreciationRunListItem, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
+  activeRun, bookOrder, exceptionKey, forecastGroupRows, forecastYearLabel, nextJanuary, taxYears, monthLabel, runStatusKey, type DepreciationRunListItem, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
 } from './depreciationApi';
 
 const row = (bookCode: string, periodMonth: string, monthNo = 1): DepreciationScheduleRow => ({
@@ -112,5 +112,11 @@ describe('Mijloace fixe › proiecția amortizării (M3.8)', () => {
       { id: 7, code: 'IT', name: 'Calculatoare', amounts: ['0.00', '5.00'] },
       { id: 3, code: 'CLAD', name: 'Clădiri', amounts: ['10.00', '0.00'] },
     ]);
+  });
+});
+
+describe('Mijloace fixe › contabil vs fiscal (M3.7)', () => {
+  it('oferă anul curent și cei patru anteriori', () => {
+    expect(taxYears('2026-12-10')).toEqual([2026, 2025, 2024, 2023, 2022]);
   });
 });

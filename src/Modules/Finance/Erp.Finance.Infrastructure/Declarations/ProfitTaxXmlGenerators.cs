@@ -118,10 +118,10 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
         var revenues = L("REVENUES");
         var expenses = L("EXPENSES");
         var result = revenues - expenses;
-        var deductions = L("DEDUCTIONS");
+        var deductions = L("DEDUCTIONS") + L("DEPRECIATION_TAX");
         var nonTaxable = L("NON_TAXABLE");
         var profit = result - deductions - nonTaxable;
-        var nonDeductible = L("NON_DEDUCTIBLE") + L("PROTOCOL_OVER") + L("SOCIAL_OVER");
+        var nonDeductible = L("NON_DEDUCTIBLE") + L("PROTOCOL_OVER") + L("SOCIAL_OVER") + L("DEPRECIATION_BOOK");
         var fiscal = profit + nonDeductible;
         var lossUsed = L("LOSS");
         var taxable = Math.Max(0, fiscal - lossUsed);

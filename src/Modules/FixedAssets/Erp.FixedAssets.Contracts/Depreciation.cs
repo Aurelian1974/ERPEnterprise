@@ -47,3 +47,17 @@ public sealed record DepreciationForecastRequestDto(int CompanyId, DateOnly From
     bool IncludePlannedPurchases);
 
 public sealed record DepreciationForecastRowDto(DateOnly PeriodMonth, int AssetGroupId, int? CostCenterId, decimal Amount);
+
+/// <summary>
+/// Amortizarea contabila si fiscala pentru D100/D101 (02.15 M3 3.6, 6; C4): cumulat de la inceputul anului pana la luna data inclusiv. BookDepreciation
+/// merge integral la cheltuielile nedeductibile (D101 rd. 28), TaxDeductible la deduceri (rd. 11, plafonat pe luna de referinta). Null fara licenta
+/// Mijloacelor fixe (Finantele nu adauga atunci randurile de amortizare).
+/// </summary>
+public interface IFiscalDepreciationQuery
+{
+    Task<FiscalDepreciationSummaryDto?> GetSummaryAsync(int companyId, int year, int throughMonth, CancellationToken ct);
+}
+
+/// <summary>RevaluationReserveTaxable ramane 0 pana la transferul surplusului din reevaluare (M4).</summary>
+public sealed record FiscalDepreciationSummaryDto(int Year, int ThroughMonth, decimal BookDepreciation, decimal TaxDepreciation, decimal TaxNonDeductible,
+    decimal TaxDeductible, decimal RevaluationReserveTaxable);

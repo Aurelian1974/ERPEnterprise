@@ -286,3 +286,25 @@ export function forecastGroupRows(forecast: Pick<DepreciationForecast, 'groups' 
   }
   return [...rows.values()];
 }
+
+// Contabil vs fiscal (M3.7, macheta m3-03): amortizarea contabila, fiscala si partea deductibila pe an, calculate pe server (plafonul lunar pe bun).
+export type TaxDepreciationDifferences = components['schemas']['TaxDepreciationDifferencesDto'];
+
+export const taxDepreciationKeys = {
+  all: ['fixed-assets', 'tax-depreciation'] as const,
+  year: (year: number) => ['fixed-assets', 'tax-depreciation', year] as const,
+};
+
+export function useTaxDepreciation(year: number) {
+  return useQuery({
+    queryKey: taxDepreciationKeys.year(year),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/tax-depreciation', { params: { query: { year } }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Anii oferiti in ecran: anul curent si cei patru anteriori, cel mai recent primul. */
+export function taxYears(todayIsoDate: string): number[] {
+  const year = Number(todayIsoDate.slice(0, 4));
+  return [year, year - 1, year - 2, year - 3, year - 4];
+}

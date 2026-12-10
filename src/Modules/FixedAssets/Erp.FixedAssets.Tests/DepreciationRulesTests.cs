@@ -160,4 +160,19 @@ public sealed class DepreciationRulesTests
             ThresholdRules.Propose(100m, 5_000m, 36, BelowThresholdPolicy.InventoryObject, false, intangible: true).Outcome);
         Assert.Equal(ThresholdOutcome.FixedAsset, ThresholdRules.Propose(5_000m, 5_000m, null, BelowThresholdPolicy.InventoryObject, false).Outcome);
     }
+
+    [Theory]
+    [InlineData(2_500, 1_500, null, 1_500, 1_000)]
+    [InlineData(1_200, 1_500, null, 1_200, 0)]
+    [InlineData(1_000, null, 50, 500, 500)]
+    [InlineData(3_000, 1_500, 20, 1_200, 1_800)]
+    [InlineData(-300, 100, null, -300, 0)]
+    public void The_tax_deduction_caps_the_reference_month_then_applies_the_group_share(int tax, int? cap, int? share, int deductible,
+        int nonDeductible)
+    {
+        // Decizia M3.7: autoturismul M1 cu 2.500 lei/luna → 1.500 deductibil, 1.000 nedeductibil (fara limita de 50 %); cota grupei dupa plafon.
+        var result = FiscalRules.TaxDeduction((decimal)tax, (decimal?)cap, (decimal?)share, Round);
+
+        Assert.Equal(((decimal)deductible, (decimal)nonDeductible), result);
+    }
 }

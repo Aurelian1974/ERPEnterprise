@@ -50,6 +50,7 @@ public static class AssetReportCodes
     public const string DepreciationMonth = "depreciation-month";
     public const string FullyDepreciated = "fully-depreciated";
     public const string DepreciationSheet = "depreciation-sheet";
+    public const string TaxDifferences = "tax-differences";
 }
 
 /// <summary>Fisele fara PIF, cele mai vechi intai; MinAgeDays = 30 da fisele care cer atentie (M2 2 regula 4).</summary>
@@ -69,12 +70,13 @@ public sealed record GetAssetIntakeSummary(DateOnly? From = null, DateOnly? To =
 
 /// <summary>
 /// Exportul unui raport M2 (without-commissioning, warranty-expiring, intakes) sau M3 (depreciation-month cu PeriodMonth, fully-depreciated,
-/// depreciation-sheet = fisa de amortizare tiparibila a bunului AssetId); drepturile raportului se verifica la rularea lui. BookCode implicit BOOK.
+/// depreciation-sheet = fisa de amortizare tiparibila a bunului AssetId, tax-differences = contabil vs fiscal pe Year); drepturile raportului se verifica la rularea lui. BookCode implicit BOOK.
 /// </summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record ExportFixedAssetReport(string Code, int? MinAgeDays = null, int? Days = null, DateOnly? From = null, DateOnly? To = null,
-    ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null) : IQuery<ExportedFile>;
+    ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null, int? Year = null)
+    : IQuery<ExportedFile>;
 
 /// <summary>Verificarile parametrilor (pipeline-ul valideaza doar comenzile, deci interogarile se verifica in handler).</summary>
 internal static class ReportChecks
@@ -284,6 +286,27 @@ internal sealed class ExportFixedAssetReportHandler(ISender sender, IReportExpor
                             $"Regimul {book}" + (asset.CommissioningDate is { } pif ? $", pus în funcțiune la {ReportText.Day(pif)}" : string.Empty),
                             .. years]);
                     fileName = $"fisa-amortizare-{asset.InventoryNumber}-{book}";
+                    break;
+                }
+
+            case AssetReportCodes.TaxDifferences:
+                {
+                    var report = await sender.Send(new GetTaxDepreciationDifferences(request.Year ?? today.Year), cancellationToken).ConfigureAwait(false);
+                    static IReadOnlyList<string?> Line(string label, string? detail, TaxDepreciationAmountsDto a) =>
+                        [label, detail, ReportText.Money(a.Book), ReportText.Money(a.Tax), ReportText.Money(a.NonDeductible), ReportText.Money(a.Deductible),
+                            ReportText.Money(a.Difference)];
+                    var rows = report.Groups.Select(g => Line($"{g.Code} {g.Name}", $"{g.Assets} fișe", g.Amounts)).ToList();
+                    rows.Add(Line("Total", null, report.Total));
+                    rows.AddRange(report.LimitedAssets.Select(a => Line($"{a.InventoryNumber} {a.Name}",
+                        a.MonthlyCap is null ? $"cotă nedeductibilă {a.NonDeductibleShare}%" : $"plafon {ReportText.Money(a.MonthlyCap)}/lună, {a.CappedMonths} luni plafonate",
+                        a.Amounts)));
+                    table = new ReportTable($"Contabil vs fiscal {report.Year}", "Contabil vs fiscal", [
+                            new("row", "Grupa / fișa"), new("detail", "Detaliu"), new("book", "Contabil", true), new("tax", "Fiscal", true),
+                            new("nonDeductible", "Nedeductibil", true), new("deductible", "Deductibil", true), new("difference", "Deductibil − contabil", true),
+                        ], rows,
+                        [$"Amortizarea înregistrată în {report.Year}, lunile 1–{report.ThroughMonth}, din fișele de amortizare validate",
+                            $"D101: rd. 28 (amortizarea contabilă) {ReportText.Money(report.D101Row28)}; rd. 11 (amortizarea fiscală) {ReportText.Money(report.D101Row11)}"]);
+                    fileName = $"contabil-fiscal-{report.Year}";
                     break;
                 }
 

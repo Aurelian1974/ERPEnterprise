@@ -211,9 +211,9 @@ public static class FixedAssetsApiRegistration
             .WithName("GetFullyDepreciatedAssets").Produces<IReadOnlyList<FullyDepreciatedAssetDto>>().ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, DateOnly? periodMonth,
-            long? assetId, string? bookCode, ISender sender, CancellationToken ct) =>
+            long? assetId, string? bookCode, int? year, ISender sender, CancellationToken ct) =>
             {
-                var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel, periodMonth, assetId, bookCode),
+                var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel, periodMonth, assetId, bookCode, year),
                     ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
@@ -251,6 +251,10 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/depreciation-runs/{id:long}/reverse", (long id, ReverseDepreciationRun body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("ReverseDepreciationRun").Saves<ReversedDepreciationRun>();
+        fa.MapGet("/tax-depreciation", (int year, int? throughMonth, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetTaxDepreciationDifferences(year, throughMonth ?? 12), ct))
+            .WithName("GetTaxDepreciationDifferences").Produces<TaxDepreciationDifferencesDto>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/depreciation-forecast", (DateOnly fromMonth, int years, string bookCode, bool includeConstructions, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetDepreciationForecast(fromMonth, years, bookCode, includeConstructions), ct))
             .WithName("GetDepreciationForecast").Produces<DepreciationForecastDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);

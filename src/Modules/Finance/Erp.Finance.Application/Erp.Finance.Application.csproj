@@ -11,6 +11,8 @@
     <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Contracts\Erp.Purchasing.Contracts.csproj" />
     <!-- Validatorul declaratiilor (DUKIntegrator) implementat de Integrari (02.14, I4). -->
     <ProjectReference Include="..\..\Integrations\Erp.Integrations.Contracts\Erp.Integrations.Contracts.csproj" />
+    <!-- Amortizarea contabila si fiscala pentru D100/D101 (IFiscalDepreciationQuery, 02.15 M3 6). -->
+    <ProjectReference Include="..\..\FixedAssets\Erp.FixedAssets.Contracts\Erp.FixedAssets.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

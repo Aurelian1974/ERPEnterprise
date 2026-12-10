@@ -24,8 +24,13 @@ public sealed record ProfitTaxRules(decimal ProfitRate, decimal MicroRate, decim
     public static readonly ProfitTaxRules Legacy = new(ProfitTax.DefaultProfitRate, ProfitTax.DefaultMicroRate, ProfitTax.ProtocolLimitPercent, 100m, 0m, 0m, 100m, 0m);
 }
 
-/// <summary>Bazele limitelor (C4.6b): cheltuielile cu salariile (641), cifra de afaceri neta (70x) si pierderea fiscala de recuperat din anii anteriori.</summary>
-public sealed record ProfitTaxBases(decimal SalaryExpense, decimal NetTurnover, decimal AvailableLoss);
+/// <summary>
+/// Bazele limitelor (C4.6b): cheltuielile cu salariile (641), cifra de afaceri neta (70x) si pierderea fiscala de recuperat din anii anteriori; amortizarea
+/// mijloacelor fixe din registrul lor (02.15 M3.7, cumulat de la inceputul anului): contabila, adaugata integral ca nedeductibila (D101 rd. 28), si cea fiscala
+/// deductibila, scazuta ca deducere (rd. 11). Null = fara modulul Mijloace fixe (randurile lipsesc).
+/// </summary>
+public sealed record ProfitTaxBases(decimal SalaryExpense, decimal NetTurnover, decimal AvailableLoss, decimal? BookDepreciation = null,
+    decimal? TaxDepreciationDeductible = null);
 
 /// <summary>Rezultatul fiscal al unui an (fisa trimestrului 4) si pierderea recuperata in el; RecoveryYears = anii de recuperare a pierderii anului.</summary>
 public sealed record ProfitTaxYear(int Year, decimal FiscalResult, decimal LossUsed, int RecoveryYears);
@@ -109,8 +114,16 @@ public static class ProfitTax
         Add("PROTOCOL_OVER", $"Cheltuieli de protocol peste limita de {rules.ProtocolPercent:0.##}%", protocolOver);
         Add("SOCIAL_OVER", $"Cheltuieli sociale peste limita de {rules.SocialPercent:0.##}% din salarii", socialOver);
         Add("NON_TAXABLE", "Venituri neimpozabile", nonTaxable);
+        var bookDepreciation = bases.BookDepreciation ?? 0m;
+        var taxDepreciation = bases.TaxDepreciationDeductible ?? 0m;
+        if (bases.BookDepreciation is not null || bases.TaxDepreciationDeductible is not null)
+        {
+            Add("DEPRECIATION_BOOK", "Amortizarea contabilă a mijloacelor fixe (nedeductibilă, D101 rd. 28)", bookDepreciation);
+            Add("DEPRECIATION_TAX", "Amortizarea fiscală deductibilă a mijloacelor fixe (D101 rd. 11)", taxDepreciation);
+        }
+
         Add("DEDUCTIONS", "Deduceri și elemente similare", Manual("DEDUCTIONS"), true);
-        var fiscalResult = result + nonDeductible + protocolOver + socialOver - nonTaxable - Manual("DEDUCTIONS");
+        var fiscalResult = result + nonDeductible + protocolOver + socialOver - nonTaxable - Manual("DEDUCTIONS") + bookDepreciation - taxDepreciation;
         Add("FISCAL_RESULT", "Rezultatul fiscal (profit sau pierdere fiscală)", fiscalResult);
         Add("LOSS_AVAILABLE", "Pierderea fiscală din anii anteriori, de recuperat", bases.AvailableLoss);
         var loss = HasManual("LOSS") ? Manual("LOSS")

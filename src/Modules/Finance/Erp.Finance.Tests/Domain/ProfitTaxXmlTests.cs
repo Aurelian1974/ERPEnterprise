@@ -50,4 +50,17 @@ public sealed class ProfitTaxXmlTests
         Assert.Equal(("300000", "13000", "313000", "263000"), (A("P7"), A("P34"), A("P35"), A("P40")));
         Assert.Equal(("42080", "7500", "34580", "4580", "0"), (A("P41"), A("P43"), A("P48"), A("P52"), A("P53")));
     }
+
+    [Fact]
+    public void D101_puts_the_book_depreciation_with_non_deductible_expenses_and_the_tax_depreciation_with_deductions()
+    {
+        var sheet = new Dictionary<string, decimal>(StringComparer.Ordinal)
+        {
+            ["REVENUES"] = 100_000m, ["EXPENSES"] = 60_000m, ["DEPRECIATION_BOOK"] = 2_500m, ["DEPRECIATION_TAX"] = 1_500m,
+        };
+
+        var rows = D101XmlGenerator.Rows(sheet).ToDictionary(r => r.Name, r => r.Value);
+
+        Assert.Equal((1_500L, 2_500L, 41_000L), (rows["P16"], rows["P34"], rows["P35"]));
+    }
 }

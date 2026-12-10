@@ -17173,6 +17173,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/tax-depreciation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTaxDepreciationDifferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/depreciation-forecast": {
         parameters: {
             query?: never;
@@ -40534,6 +40550,47 @@ export interface components {
             difference: string;
             isOverThreshold: boolean;
             explanation: null | string;
+        };
+        TaxDepreciationAmountsDto: {
+            book: string;
+            tax: string;
+            nonDeductible: string;
+            deductible: string;
+            difference: string;
+        };
+        TaxDepreciationAssetDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            monthlyCap: null | string;
+            nonDeductibleShare: null | string;
+            /** Format: int32 */
+            months: number;
+            /** Format: int32 */
+            cappedMonths: number;
+            amounts: components["schemas"]["TaxDepreciationAmountsDto"];
+        };
+        TaxDepreciationDifferencesDto: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            throughMonth: number;
+            groups: components["schemas"]["TaxDepreciationGroupDto"][];
+            limitedAssets: components["schemas"]["TaxDepreciationAssetDto"][];
+            total: components["schemas"]["TaxDepreciationAmountsDto"];
+            d101Row28: string;
+            d101Row11: string;
+        };
+        TaxDepreciationGroupDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            assets: number;
+            amounts: components["schemas"]["TaxDepreciationAmountsDto"];
         };
         TaxObligationDto: {
             /** Format: int32 */
@@ -106990,6 +107047,7 @@ export interface operations {
                 periodMonth?: string;
                 assetId?: number;
                 bookCode?: string;
+                year?: number;
             };
             header?: never;
             path: {
@@ -107570,6 +107628,47 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTaxDepreciationDifferences: {
+        parameters: {
+            query: {
+                year: number;
+                throughMonth?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxDepreciationDifferencesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

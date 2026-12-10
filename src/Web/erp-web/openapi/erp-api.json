@@ -85227,6 +85227,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -85939,6 +85947,65 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/tax-depreciation": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetTaxDepreciationDifferences",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "throughMonth",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxDepreciationDifferencesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -171318,6 +171385,157 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TaxDepreciationAmountsDto": {
+        "required": [
+          "book",
+          "tax",
+          "nonDeductible",
+          "deductible",
+          "difference"
+        ],
+        "type": "object",
+        "properties": {
+          "book": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "nonDeductible": {
+            "type": "string"
+          },
+          "deductible": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxDepreciationAssetDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "monthlyCap",
+          "nonDeductibleShare",
+          "months",
+          "cappedMonths",
+          "amounts"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "monthlyCap": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nonDeductibleShare": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cappedMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/TaxDepreciationAmountsDto"
+          }
+        }
+      },
+      "TaxDepreciationDifferencesDto": {
+        "required": [
+          "year",
+          "throughMonth",
+          "groups",
+          "limitedAssets",
+          "total",
+          "d101Row28",
+          "d101Row11"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "throughMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxDepreciationGroupDto"
+            }
+          },
+          "limitedAssets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxDepreciationAssetDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/TaxDepreciationAmountsDto"
+          },
+          "d101Row28": {
+            "type": "string"
+          },
+          "d101Row11": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxDepreciationGroupDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "assets",
+          "amounts"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/TaxDepreciationAmountsDto"
           }
         }
       },

@@ -96,7 +96,7 @@ Linie de document lunar cu `LineKind = CATCH_UP`, generată automat când planul
 
 ### 3.6 Contabil vs fiscal (`fa.vw_TaxDepreciationDifferences`)
 
-Pentru fiecare fișă, lună și an: amortizarea contabilă, amortizarea fiscală, partea fiscală **nedeductibilă** (din `AssetGroup.NonDeductibleShare` și `FiscalDepreciationCap`, M1 §3.5) și diferența. Agregat anual, pe categoriile din D101: cheltuieli cu amortizarea contabilă (nedeductibile integral) și amortizarea fiscală deductibilă (deducere), plus diferențele temporare pentru impozitul amânat (doar informativ, `IFRS`). Expus către C4 prin `IFiscalDepreciationQuery` (6).
+Pentru fiecare fișă, lună și an: amortizarea contabilă, amortizarea fiscală, partea fiscală **nedeductibilă** (din `AssetGroup.NonDeductibleShare` și `FiscalDepreciationCap`, M1 §3.5) și diferența. **Regula (decizia M3.7, 10.12.2026, din [Amortizarea contabilă vs. fiscală](Amortizarea%20contabil%C4%83%20vs.%20fiscal%C4%83%20reguli%20%C8%99i%20implementare%20(2026).md)):** pe fiecare lună de referință, deductibilul = min(amortizarea fiscală, plafonul lunar), apoi minus cota nedeductibilă a grupei (rotunjită cu precizia firmei, în C#); limita de 50 % nu se aplică amortizării. Vederea `fa.vw_TaxDepreciationDifferences` dă sumele brute din jurnalul de valori și parametrii grupei; în D101 amortizarea contabilă intră integral la rd. 28 și deductibilul la rd. 11 (fără rd. 33). Agregat anual, pe categoriile din D101: cheltuieli cu amortizarea contabilă (nedeductibile integral) și amortizarea fiscală deductibilă (deducere), plus diferențele temporare pentru impozitul amânat (doar informativ, `IFRS`). Expus către C4 prin `IFiscalDepreciationQuery` (6).
 
 ### 3.7 Proiecția
 
@@ -151,10 +151,10 @@ public sealed record DepreciationMonthStatusDto(bool IsValidated, string? RunNum
 
 public interface IFiscalDepreciationQuery
 {
-    /// Pentru D101 (C4): amortizarea contabilă, fiscală, nedeductibilă, pe an și categorie.
-    Task<FiscalDepreciationSummaryDto> GetYearSummaryAsync(int companyId, int year, CancellationToken ct);
+    /// Pentru D100/D101 (C4): cumulat de la începutul anului până la luna dată; null fără licența Mijloacelor fixe.
+    Task<FiscalDepreciationSummaryDto?> GetSummaryAsync(int companyId, int year, int throughMonth, CancellationToken ct);
 }
-public sealed record FiscalDepreciationSummaryDto(int Year, decimal BookDepreciation, decimal TaxDepreciation,
+public sealed record FiscalDepreciationSummaryDto(int Year, int ThroughMonth, decimal BookDepreciation, decimal TaxDepreciation,
     decimal TaxNonDeductible, decimal TaxDeductible, decimal RevaluationReserveTaxable);
 
 public interface IDepreciationForecast

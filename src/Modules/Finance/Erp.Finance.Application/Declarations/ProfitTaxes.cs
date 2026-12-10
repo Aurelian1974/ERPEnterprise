@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Declarations;
+using Erp.FixedAssets.Contracts;
 using FluentValidation;
 
 namespace Erp.Finance.Application.Declarations;
@@ -121,7 +122,8 @@ internal sealed class ProfitTaxQuarterValidator : AbstractValidator<CalculatePro
     public ProfitTaxQuarterValidator() => RuleFor(x => x.Quarter).InclusiveBetween((byte)1, (byte)4);
 }
 
-internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext context, IAuditScope audit, TimeProvider time) :
+internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext context, IAuditScope audit, TimeProvider time,
+    IEnumerable<IFiscalDepreciationQuery> fiscalDepreciation) :
     IQueryHandler<GetProfitTax, ProfitTaxDto?>, ICommandHandler<CalculateProfitTax, int>, ICommandHandler<SetProfitTaxManualRow, int>,
     ICommandHandler<PostProfitTax, long?>, IQueryHandler<GetProfitTaxSettings, ProfitTaxSettingsDto>, ICommandHandler<SaveProfitTaxRegime, int>,
     IQueryHandler<GetProfitTaxRowAccounts, IReadOnlyList<ProfitTaxRowAccountDto>>
@@ -192,7 +194,12 @@ internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext c
 
         var rules = ProfitTaxRulesOf(data);
         var rate = data.Rate ?? (data.Regime == 2 ? rules.MicroRate : rules.ProfitRate);
-        var bases = new ProfitTaxBases(data.SalaryExpense, data.NetTurnover, ProfitTax.AvailableLoss(year, data.History ?? []));
+        // Amortizarea mijloacelor fixe (02.15 M3.7): cumulat pana la sfarsitul trimestrului; fara sume (sau fara modul) randurile lipsesc.
+        var depreciation = data.Regime == 2 ? null : fiscalDepreciation.FirstOrDefault() is { } fixedAssets
+            ? await fixedAssets.GetSummaryAsync(context.CompanyId, year, quarter * 3, ct).ConfigureAwait(false) : null;
+        var withDepreciation = depreciation is not null && (depreciation.BookDepreciation != 0m || depreciation.TaxDeductible != 0m);
+        var bases = new ProfitTaxBases(data.SalaryExpense, data.NetTurnover, ProfitTax.AvailableLoss(year, data.History ?? []),
+            withDepreciation ? depreciation!.BookDepreciation : null, withDepreciation ? depreciation!.TaxDeductible : null);
         var result = ProfitTax.Compute(data.Turnover, manual, data.Regime, rate, data.PriorTax, rules, bases);
         var id = await store.SaveAsync(context.CompanyId, year, quarter, data.Regime, rate, result, context.UserId, ct).ConfigureAwait(false);
         audit.Describe("Fin.ProfitTax", id, new { year, quarter, result.TaxDue });
