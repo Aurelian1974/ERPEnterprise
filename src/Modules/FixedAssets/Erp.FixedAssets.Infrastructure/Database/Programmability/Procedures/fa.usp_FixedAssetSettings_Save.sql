@@ -35,6 +35,20 @@ BEGIN
     IF @Current <> @RowVersion
         THROW 65016, N'Setările au fost modificate de alt utilizator.', 1;
 
+    -- Dezactivarea regimului IFRS (M1 4.5, pasul M4.9): refuzata cat timp un document are efect net numai pe IFRS pe o fisa (fara randuri BOOK in
+    -- acelasi document pentru aceeasi fisa), de exemplu o depreciere IFRS sau o reevaluare numai pe IFRS (65009).
+    IF @IfrsBookEnabled = 0 AND EXISTS (SELECT 1 FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId AND IfrsBookEnabled = 1)
+       AND EXISTS (SELECT 1
+                   FROM fa.AssetLedger AS g
+                   JOIN fa.Asset AS a ON a.Id = g.AssetId AND a.CompanyId = @CompanyId
+                   WHERE g.BookCode = 'IFRS'
+                     AND NOT EXISTS (SELECT 1 FROM fa.AssetLedger AS b WHERE b.AssetId = g.AssetId AND b.BookCode = 'BOOK'
+                                     AND b.DocumentType = g.DocumentType AND b.DocumentId = g.DocumentId)
+                   GROUP BY g.AssetId, g.DocumentType, g.DocumentId
+                   HAVING SUM(g.GrossDelta) <> 0 OR SUM(g.DepreciationDelta) <> 0 OR SUM(g.ImpairmentDelta) <> 0 OR SUM(g.ReserveDelta) <> 0)
+        THROW 65009, N'Regimul IFRS are documente cu efect numai pe IFRS; nu se mai dezactivează (rămâne activ, ascuns din formularele noi).', 1;
+
+
     UPDATE fa.FixedAssetSettings
     SET IfrsBookEnabled = @IfrsBookEnabled,
         IfrsEnabledAt = CASE WHEN @IfrsBookEnabled = 1 AND IfrsEnabledAt IS NULL THEN CAST(SYSUTCDATETIME() AS date) ELSE IfrsEnabledAt END,

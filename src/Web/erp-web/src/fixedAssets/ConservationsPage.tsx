@@ -220,7 +220,7 @@ function ConservationForm({ document, options, canSave, onSaved }: {
   const end = document?.conservationKind === CONSERVATION_END;
   const errors = conservationErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
 
   const guarded = async (work: () => Promise<void>) => {
     setError(undefined);
@@ -253,6 +253,7 @@ function ConservationForm({ document, options, canSave, onSaved }: {
       : await conservationApi.save(document.id, draft, document.rowVersion);
     await queryClient.invalidateQueries({ queryKey: conservationKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 

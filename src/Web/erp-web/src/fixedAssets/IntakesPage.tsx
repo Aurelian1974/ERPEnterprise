@@ -284,7 +284,7 @@ function ManualIntakeForm({ options, intake, transactionId, canSave, onSaved }: 
   const [saving, setSaving] = useState(false);
   const errors = manualErrors(draft.lines, options);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const transaction = options.lookups.transactions.find((x) => x.id === transactionId);
   const fieldError = (key: string) => {
     const message = errors[key];
@@ -310,6 +310,7 @@ function ManualIntakeForm({ options, intake, transactionId, canSave, onSaved }: 
       });
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.intakes });
       notify(t('fa.doc.saved'));
+      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));

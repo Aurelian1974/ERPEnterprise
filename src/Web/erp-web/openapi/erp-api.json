@@ -85151,6 +85151,256 @@
         }
       }
     },
+    "/api/fixed-assets/reports/by-responsible": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetsByResponsible",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "atDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetByResponsibleDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/movements": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetMovements",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetMovementDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/value-changes": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetValueChangeReport",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "assetGroupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetValueChangeReportDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/impairments": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetActiveImpairments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActiveImpairmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/conservations": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetConservedAssets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConservedAssetReportDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/reports/{code}/export": {
       "get": {
         "tags": [
@@ -85230,6 +85480,22 @@
           },
           {
             "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "assetGroupId",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -89336,6 +89602,75 @@
           }
         }
       },
+      "ActiveImpairmentDto": {
+        "required": [
+          "id",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "grossValue",
+          "accumulatedDepreciation",
+          "impairment",
+          "netValue",
+          "lastNumber",
+          "lastTransactionCode",
+          "lastDate",
+          "lastRecoverableValue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "grossValue": {
+            "type": "string"
+          },
+          "accumulatedDepreciation": {
+            "type": "string"
+          },
+          "impairment": {
+            "type": "string"
+          },
+          "netValue": {
+            "type": "string"
+          },
+          "lastNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastTransactionCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lastRecoverableValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ActualDocumentDto": {
         "required": [
           "source",
@@ -91843,6 +92178,56 @@
           }
         }
       },
+      "AssetByResponsibleDto": {
+        "required": [
+          "id",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "serialNumber",
+          "locationName",
+          "since",
+          "bookGross"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookGross": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AssetCommissioningDto": {
         "required": [
           "id",
@@ -94130,6 +94515,79 @@
           }
         }
       },
+      "AssetMovementDto": {
+        "required": [
+          "transferId",
+          "number",
+          "transactionCode",
+          "documentDate",
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "fromLocationName",
+          "fromResponsibleName",
+          "toLocationName",
+          "toResponsibleName",
+          "awaitingReceipt"
+        ],
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transactionCode": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "fromLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromResponsibleName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toResponsibleName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "awaitingReceipt": {
+            "type": "boolean"
+          }
+        }
+      },
       "AssetPageDto": {
         "required": [
           "items",
@@ -95669,6 +96127,71 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "AssetValueChangeReportDto": {
+        "required": [
+          "documentId",
+          "number",
+          "transactionCode",
+          "changeKind",
+          "documentDate",
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "grossDelta",
+          "depreciationDelta",
+          "reserveDelta",
+          "reserveRemaining"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transactionCode": {
+            "type": "string"
+          },
+          "changeKind": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "grossDelta": {
+            "type": "string"
+          },
+          "depreciationDelta": {
+            "type": "string"
+          },
+          "reserveDelta": {
+            "type": "string"
+          },
+          "reserveRemaining": {
+            "type": "string"
           }
         }
       },
@@ -104310,6 +104833,89 @@
           },
           "variantName": {
             "type": "string"
+          }
+        }
+      },
+      "ConservedAssetReportDto": {
+        "required": [
+          "id",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "conservationId",
+          "number",
+          "documentDate",
+          "reasonName",
+          "suspendedFrom",
+          "suspendedBooks",
+          "suspendedMonths",
+          "expectedEndDate",
+          "bookGross"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "conservationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suspendedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "suspendedBooks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suspendedMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expectedEndDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "bookGross": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

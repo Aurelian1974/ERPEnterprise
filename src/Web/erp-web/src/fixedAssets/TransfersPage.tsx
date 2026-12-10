@@ -212,7 +212,7 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
   const [byLocation, setByLocation] = useState<number | null>(null);
   const errors = transferErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<TransferLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
@@ -253,6 +253,7 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
     const saved = transfer === undefined ? await transferApi.create(draft) : await transferApi.save(transfer.id, draft, transfer.rowVersion);
     await queryClient.invalidateQueries({ queryKey: transferKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 

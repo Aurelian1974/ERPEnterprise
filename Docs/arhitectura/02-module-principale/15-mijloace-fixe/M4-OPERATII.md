@@ -370,6 +370,8 @@ Procedurile de validare (`fa.usp_AssetTransfer_Validate`, `fa.usp_AssetValueChan
 | Bunuri în conservare | De când, regimurile suspendate, lunile de prelungire |
 | Istoricul fișei | Toate documentele M2–M5 pe o fișă, în ordine (tab-ul „Istoric” din fișă) |
 
+Precizări de implementare (M4.9, 10.12.2026): rapoartele sunt tab-uri ale paginii Mijloace fixe › Rapoarte, cu exportul comun; „Modernizări și reevaluări” și „Deprecieri active” cer dreptul de valori, celelalte ascund valorile fără el. „Bunuri pe responsabil” ia locul valabil la data aleasă. Lunile suspendate din „Bunuri în conservare” se numără până la luna curentă.
+
 ## 11. Ecrane principale
 
 Machetele sunt în [ecrane/m4-operatii/](ecrane/m4-operatii/).

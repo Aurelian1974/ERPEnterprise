@@ -251,7 +251,7 @@ function EstimateForm({ document, options, canSave, onSaved }: {
   const transaction = transactions[reclass ? RECLASS : ESTIMATE];
   const errors = estimateErrors(draft.kind, draft.date, draft.lines);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<EstimateLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
   const profilesFor = (book: string) => options.profiles.filter((p) => p.isActive && (p.allowedBooks & (BOOK_BITS[book] ?? 0)) !== 0);
@@ -295,6 +295,7 @@ function EstimateForm({ document, options, canSave, onSaved }: {
       : await estimateApi.save(draft.kind, document.id, header, draft.lines, document.rowVersion);
     await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 

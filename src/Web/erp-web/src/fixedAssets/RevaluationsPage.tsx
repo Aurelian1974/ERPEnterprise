@@ -254,7 +254,7 @@ function RevaluationForm({ document, options, canSave, allowMissing = false, onS
   const [busy, setBusy] = useState(false);
   const errors = revaluationErrors(draft.date, draft.lines, allowMissing);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<RevaluationLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
@@ -291,6 +291,7 @@ function RevaluationForm({ document, options, canSave, allowMissing = false, onS
       : await revaluationApi.save(document.id, header, draft.lines, document.rowVersion);
     await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 

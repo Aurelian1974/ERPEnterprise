@@ -66,18 +66,54 @@ BEGIN
     WHERE a.ParentAssetId = @Id AND a.CompanyId = @CompanyId AND a.Status <> 0
     ORDER BY a.ComponentNo;
 
-    SELECT g.DocumentType, g.DocumentId, ai.Number, t.Code AS TransactionCode, ai.DocumentDate, g.MovementType, g.PeriodDate,
-           SUM(CASE WHEN g.BookCode = 'BOOK' THEN g.GrossDelta ELSE 0 END) AS BookGrossDelta,
-           SUM(CASE WHEN g.BookCode = 'BOOK' THEN g.DepreciationDelta ELSE 0 END) AS BookDepreciationDelta,
-           SUM(CASE WHEN g.BookCode = 'TAX' THEN g.GrossDelta ELSE 0 END) AS TaxGrossDelta,
-           SUM(CASE WHEN g.BookCode = 'TAX' THEN g.DepreciationDelta ELSE 0 END) AS TaxDepreciationDelta,
-           MIN(g.Id) AS FirstId
-    FROM fa.AssetLedger AS g
-    LEFT JOIN fa.AssetIntake AS ai ON g.DocumentType = 'FixedAssets.AssetIntake' AND ai.Id = g.DocumentId
-    LEFT JOIN core.TransactionType AS t ON t.Id = ai.TransactionTypeId
-    WHERE g.AssetId = @Id
-    GROUP BY g.DocumentType, g.DocumentId, ai.Number, t.Code, ai.DocumentDate, g.MovementType, g.PeriodDate
-    ORDER BY MIN(g.Id);
+    -- Istoricul (M4.9): documentele cu efect in jurnal, pe regim, plus bonurile de miscare fara efect valoric si conservarile (validate sau stornate),
+    -- cu numarul, tranzactia si data documentului de orice fel; in ordinea datei, apoi a jurnalului.
+    WITH Ledger AS (
+        SELECT g.DocumentType, g.DocumentId, g.MovementType, g.PeriodDate,
+               SUM(CASE WHEN g.BookCode = 'BOOK' THEN g.GrossDelta ELSE 0 END) AS BookGrossDelta,
+               SUM(CASE WHEN g.BookCode = 'BOOK' THEN g.DepreciationDelta ELSE 0 END) AS BookDepreciationDelta,
+               SUM(CASE WHEN g.BookCode = 'TAX' THEN g.GrossDelta ELSE 0 END) AS TaxGrossDelta,
+               SUM(CASE WHEN g.BookCode = 'TAX' THEN g.DepreciationDelta ELSE 0 END) AS TaxDepreciationDelta,
+               MIN(g.Id) AS FirstId
+        FROM fa.AssetLedger AS g
+        WHERE g.AssetId = @Id
+        GROUP BY g.DocumentType, g.DocumentId, g.MovementType, g.PeriodDate
+    ), Events AS (
+        SELECT DocumentType, DocumentId, MovementType, PeriodDate, BookGrossDelta, BookDepreciationDelta, TaxGrossDelta, TaxDepreciationDelta, FirstId
+        FROM Ledger
+        UNION ALL
+        SELECT 'FixedAssets.AssetTransfer', t.Id, 'TRANSFER', t.DocumentDate, 0, 0, 0, 0, CAST(0 AS bigint)
+        FROM fa.AssetTransferLine AS l
+        JOIN fa.AssetTransfer AS t ON t.Id = l.AssetTransferId
+        WHERE l.AssetId = @Id AND t.Status IN (3, 8)
+          AND NOT EXISTS (SELECT 1 FROM Ledger AS x WHERE x.DocumentType = 'FixedAssets.AssetTransfer' AND x.DocumentId = t.Id)
+        UNION ALL
+        SELECT 'FixedAssets.AssetConservation', c.Id, CASE c.ConservationKind WHEN 'START' THEN 'CONSERVATION_START' ELSE 'CONSERVATION_END' END,
+               c.EffectiveMonth, 0, 0, 0, 0, CAST(0 AS bigint)
+        FROM fa.AssetConservationLine AS l
+        JOIN fa.AssetConservation AS c ON c.Id = l.AssetConservationId
+        WHERE l.AssetId = @Id AND c.Status IN (3, 8)
+    )
+    SELECT e.DocumentType, e.DocumentId, d.Number, d.TransactionCode, d.DocumentDate, e.MovementType, e.PeriodDate, e.BookGrossDelta,
+           e.BookDepreciationDelta, e.TaxGrossDelta, e.TaxDepreciationDelta, e.FirstId
+    FROM Events AS e
+    OUTER APPLY (
+        SELECT x.Number, tt.Code AS TransactionCode, x.DocumentDate FROM fa.AssetIntake AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
+        WHERE e.DocumentType = 'FixedAssets.AssetIntake' AND x.Id = e.DocumentId
+        UNION ALL
+        SELECT x.Number, tt.Code, x.DocumentDate FROM fa.AssetTransfer AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
+        WHERE e.DocumentType = 'FixedAssets.AssetTransfer' AND x.Id = e.DocumentId
+        UNION ALL
+        SELECT x.Number, tt.Code, x.DocumentDate FROM fa.AssetValueChange AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
+        WHERE e.DocumentType = 'FixedAssets.AssetValueChange' AND x.Id = e.DocumentId
+        UNION ALL
+        SELECT x.Number, tt.Code, x.DocumentDate FROM fa.AssetConservation AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
+        WHERE e.DocumentType = 'FixedAssets.AssetConservation' AND x.Id = e.DocumentId
+        UNION ALL
+        SELECT x.Number, tt.Code, x.DocumentDate FROM fa.AssetRestructure AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
+        WHERE e.DocumentType = 'FixedAssets.AssetRestructure' AND x.Id = e.DocumentId
+    ) AS d
+    ORDER BY COALESCE(d.DocumentDate, e.PeriodDate), CASE WHEN e.FirstId = 0 THEN 1 ELSE 0 END, e.FirstId;
 
     SELECT c.Id, c.Number, t.Code AS TransactionCode, c.CommissioningDate, c.Status, c.IsAutomatic, c.ReversalDate
     FROM fa.AssetCommissioningLine AS l

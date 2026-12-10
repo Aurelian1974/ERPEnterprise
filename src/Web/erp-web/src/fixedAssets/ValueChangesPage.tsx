@@ -242,7 +242,7 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
   const fromInvoice = behavior === IMPROVEMENT_FROM_INVOICE;
   const errors = valueChangeErrors(draft, fromInvoice);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<ValueChangeLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
@@ -281,6 +281,7 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
       : await valueChangeApi.save(document.id, draft, fromInvoice, document.rowVersion);
     await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 

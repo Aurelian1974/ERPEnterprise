@@ -3,8 +3,8 @@ import { exportQuery, reportFrom, visibleReports } from './reportsApi';
 
 describe('Mijloace fixe › rapoartele (M2.7f)', () => {
   it('intrările în perioadă cer dreptul de valori', () => {
-    expect(visibleReports(false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated']);
-    expect(visibleReports(true).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'intakes', 'fully-depreciated']);
+    expect(visibleReports(false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated', 'by-responsible', 'movements', 'conservations']);
+    expect(visibleReports(true).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'intakes', 'fully-depreciated', 'by-responsible', 'movements', 'value-changes', 'impairments', 'conservations']);
   });
 
   it('alege raportul din adresă numai dacă e vizibil', () => {
@@ -24,7 +24,7 @@ describe('Mijloace fixe › rapoartele (M2.7f)', () => {
 
 describe('Mijloace fixe › rapoartele M3 (M3.9)', () => {
   it('arată amortizarea lunii numai cu dreptul de amortizare', () => {
-    expect(visibleReports(false, false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated']);
+    expect(visibleReports(false, false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated', 'by-responsible', 'movements', 'conservations']);
     expect(visibleReports(true, true).map((r) => r.code)).toContain('depreciation-month');
     expect(reportFrom('depreciation-month', false, false)).toBe('without-commissioning');
     expect(reportFrom('depreciation-month', false, true)).toBe('depreciation-month');
@@ -34,5 +34,22 @@ describe('Mijloace fixe › rapoartele M3 (M3.9)', () => {
     const filters = { minAgeDays: 0, days: 60, from: '2026-12-01', to: '2026-12-09', month: '2026-11-01' };
     expect(exportQuery('depreciation-month', filters, 'Excel')).toEqual({ periodMonth: '2026-11-01', format: 'Excel' });
     expect(exportQuery('fully-depreciated', filters, 'Pdf')).toEqual({ format: 'Pdf' });
+  });
+});
+
+describe('rapoartele M4 (M4.9)', () => {
+  const filters = { minAgeDays: 0, days: 60, from: '2026-12-01', to: '2026-12-10', employeeId: 7, atDate: '2026-12-05', year: 2026, assetGroupId: null };
+
+  it('trimite la export responsabilul și data, anul și grupa, perioada mișcărilor', () => {
+    expect(exportQuery('by-responsible', filters, 'Pdf')).toEqual({ employeeId: 7, to: '2026-12-05', format: 'Pdf' });
+    expect(exportQuery('value-changes', filters, 'Excel')).toEqual({ year: 2026, format: 'Excel' });
+    expect(exportQuery('value-changes', { ...filters, assetGroupId: 3 }, 'Excel')).toEqual({ year: 2026, assetGroupId: 3, format: 'Excel' });
+    expect(exportQuery('movements', filters, 'Csv')).toEqual({ from: '2026-12-01', to: '2026-12-10', format: 'Csv' });
+    expect(exportQuery('conservations', filters, 'Csv')).toEqual({ format: 'Csv' });
+  });
+
+  it('modernizările și deprecierile cer dreptul de valori', () => {
+    expect(visibleReports(false).map((r) => r.code)).toEqual(expect.not.arrayContaining(['value-changes', 'impairments']));
+    expect(visibleReports(true).map((r) => r.code)).toEqual(expect.arrayContaining(['by-responsible', 'movements', 'value-changes', 'impairments', 'conservations']));
   });
 });

@@ -75,7 +75,8 @@ public sealed record GetAssetIntakeSummary(DateOnly? From = null, DateOnly? To =
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record ExportFixedAssetReport(string Code, int? MinAgeDays = null, int? Days = null, DateOnly? From = null, DateOnly? To = null,
-    ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null, int? Year = null)
+    ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null, int? Year = null,
+    int? EmployeeId = null, int? AssetGroupId = null)
     : IQuery<ExportedFile>;
 
 /// <summary>Verificarile parametrilor (pipeline-ul valideaza doar comenzile, deci interogarile se verifica in handler).</summary>
@@ -309,6 +310,10 @@ internal sealed class ExportFixedAssetReportHandler(ISender sender, IReportExpor
                     fileName = $"contabil-fiscal-{report.Year}";
                     break;
                 }
+
+            case var code when OperationReportTables.Handles(code):
+                (table, fileName) = await OperationReportTables.BuildAsync(sender, request, today, cancellationToken).ConfigureAwait(false);
+                break;
 
             default:
                 throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["code"] = ["Raportul nu există."] });

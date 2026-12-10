@@ -13,10 +13,12 @@ export type AssetIntakeSummary = components['schemas']['AssetIntakeSummaryDto'];
 export type DepreciationMonthReport = components['schemas']['DepreciationMonthReportDto'];
 export type FullyDepreciatedAsset = components['schemas']['FullyDepreciatedAssetDto'];
 
-export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes' | 'depreciation-month' | 'fully-depreciated';
+export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes' | 'depreciation-month' | 'fully-depreciated'
+  | 'by-responsible' | 'movements' | 'value-changes' | 'impairments' | 'conservations';
 
 type FaReportLabel = 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpiring' | 'fa.report.intakes' | 'fa.report.depreciationMonth'
-  | 'fa.report.fullyDepreciated';
+  | 'fa.report.fullyDepreciated' | 'fa.report.byResponsible' | 'fa.report.movements' | 'fa.report.valueChanges' | 'fa.report.impairments'
+  | 'fa.report.conservations';
 
 export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaReportLabel; readonly values: boolean; readonly depreciation?: boolean }[] = [
   { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', values: false },
@@ -24,6 +26,11 @@ export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaR
   { code: 'intakes', label: 'fa.report.intakes', values: true },
   { code: 'depreciation-month', label: 'fa.report.depreciationMonth', values: false, depreciation: true },
   { code: 'fully-depreciated', label: 'fa.report.fullyDepreciated', values: false },
+  { code: 'by-responsible', label: 'fa.report.byResponsible', values: false },
+  { code: 'movements', label: 'fa.report.movements', values: false },
+  { code: 'value-changes', label: 'fa.report.valueChanges', values: true },
+  { code: 'impairments', label: 'fa.report.impairments', values: true },
+  { code: 'conservations', label: 'fa.report.conservations', values: false },
 ];
 
 /** Rapoartele vizibile: intrarile in perioada cer dreptul de valori, amortizarea lunii dreptul de amortizare. */
@@ -42,12 +49,19 @@ export const STALE_DAYS = 30;
 
 /** Parametrii exportului, fara cei goi. */
 export function exportQuery(code: FaReport,
-  filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string },
+  filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string;
+    readonly employeeId?: number | null; readonly atDate?: string; readonly year?: number; readonly assetGroupId?: number | null },
   format: string): Record<string, string | number> {
   if (code === 'depreciation-month') {
     return { periodMonth: filters.month ?? '', format };
   }
-  if (code === 'fully-depreciated') {
+  if (code === 'by-responsible') {
+    return { employeeId: filters.employeeId ?? 0, to: filters.atDate ?? filters.to, format };
+  }
+  if (code === 'value-changes') {
+    return filters.assetGroupId == null ? { year: filters.year ?? 0, format } : { year: filters.year ?? 0, assetGroupId: filters.assetGroupId, format };
+  }
+  if (code === 'fully-depreciated' || code === 'impairments' || code === 'conservations') {
     return { format };
   }
   if (code === 'without-commissioning') {

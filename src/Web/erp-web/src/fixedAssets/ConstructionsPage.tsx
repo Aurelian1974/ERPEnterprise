@@ -172,7 +172,7 @@ function ConstructionForm({ construction, options, canSave, onSaved }: {
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const budget = draft.budget.trim() === '' ? null : parseAmount(draft.budget);
   const invalid = draft.name.trim() === '' || draft.assetGroupId === null || draft.projectId === null || budget === undefined;
   const projects = options.lookups.dimensions.filter((d) => d.dimensionType === 'PROJECT');
@@ -188,6 +188,7 @@ function ConstructionForm({ construction, options, canSave, onSaved }: {
       });
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.constructions });
       notify(t('fa.doc.saved'));
+      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));

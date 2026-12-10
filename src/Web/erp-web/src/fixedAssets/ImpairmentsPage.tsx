@@ -286,7 +286,7 @@ function ImpairmentForm({ document, options, canSave, onSaved }: {
   const reversal = document?.changeKind === IMPAIRMENT_REVERSAL;
   const errors = impairmentErrors(draft.date, draft.lines);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<ImpairmentLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
@@ -323,6 +323,7 @@ function ImpairmentForm({ document, options, canSave, onSaved }: {
       : await impairmentApi.save(document.id, header, draft.lines, document.rowVersion);
     await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 

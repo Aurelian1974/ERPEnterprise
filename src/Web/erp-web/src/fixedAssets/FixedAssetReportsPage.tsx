@@ -17,6 +17,7 @@ import {
   useFullyDepreciatedAssets, visibleReports, type FaReport,
 } from './reportsApi';
 import { monthLabel, previousMonth } from './depreciationApi';
+import { ByResponsibleReport, ConservationsReport, ImpairmentsReport, MovementsReport, ValueChangesReport } from './OperationReports';
 
 const money = (value: string | null | undefined) => (value == null ? '—' : formatAmount(value));
 const assetLink = (id: number, number: string, name: string) => <Link to={`/mijloace-fixe/fise?id=${id}`}><span className="mono">{number}</span> {name}</Link>;
@@ -35,6 +36,10 @@ export function FixedAssetReportsPage() {
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const [month, setMonth] = useState(() => previousMonth(today));
+  const [employeeId, setEmployeeId] = useState<number | null>(null);
+  const [atDate, setAtDate] = useState(today);
+  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [assetGroupId, setAssetGroupId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const { notify } = useNotifier();
@@ -51,7 +56,7 @@ export function FixedAssetReportsPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month }, format));
+      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId }, format));
       notify(t('fa.report.downloaded'));
     } catch (e) {
       setError(problemMessage(e));
@@ -94,6 +99,11 @@ export function FixedAssetReportsPage() {
         {report === 'intakes' && <Intakes from={from} to={to} onFrom={setFrom} onTo={setTo} />}
         {report === 'depreciation-month' && <DepreciationMonth month={month} onMonth={setMonth} />}
         {report === 'fully-depreciated' && <FullyDepreciated />}
+        {report === 'by-responsible' && <ByResponsibleReport employeeId={employeeId} atDate={atDate} onEmployee={setEmployeeId} onDate={setAtDate} />}
+        {report === 'movements' && <MovementsReport from={from} to={to} onFrom={setFrom} onTo={setTo} />}
+        {report === 'value-changes' && <ValueChangesReport year={year} groupId={assetGroupId} onYear={setYear} onGroup={setAssetGroupId} />}
+        {report === 'impairments' && <ImpairmentsReport />}
+        {report === 'conservations' && <ConservationsReport />}
       </section>
     </div>
   );

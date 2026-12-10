@@ -180,7 +180,7 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
   const errors = groupErrors(draft, classifications);
   const invalid = Object.keys(errors).length > 0;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
   const g = draft.group;
   const set = (patch: Partial<AssetGroupEdit>) => setDraft({ ...draft, group: { ...g, ...patch } });
   const node = classifications.find((c) => c.code === draft.classificationCode.trim());
@@ -196,6 +196,7 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
         queryClient.invalidateQueries({ queryKey: fixedAssetKeys.group(saved.id) }),
       ]);
       notify(t('fa.grp.saved'));
+      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));

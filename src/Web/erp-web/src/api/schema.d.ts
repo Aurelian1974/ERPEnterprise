@@ -17013,6 +17013,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/reports/by-responsible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetsByResponsible"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/value-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetValueChangeReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/impairments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetActiveImpairments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/conservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConservedAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/reports/{code}/export": {
         parameters: {
             query?: never;
@@ -17860,6 +17940,22 @@ export interface components {
         ActiveBody: {
             isActive: boolean;
         };
+        ActiveImpairmentDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            grossValue: string;
+            accumulatedDepreciation: string;
+            impairment: string;
+            netValue: string;
+            lastNumber: null | string;
+            lastTransactionCode: null | string;
+            /** Format: date */
+            lastDate: null | string;
+            lastRecoverableValue: null | string;
+        };
         ActualDocumentDto: {
             /** Format: uint8 */
             source: number;
@@ -18579,6 +18675,18 @@ export interface components {
             /** Format: date */
             depreciationStart: null | string;
         };
+        AssetByResponsibleDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            serialNumber: null | string;
+            locationName: null | string;
+            /** Format: date */
+            since: string;
+            bookGross: null | string;
+        };
         AssetCommissioningDto: {
             /** Format: int64 */
             id: number;
@@ -19198,6 +19306,23 @@ export interface components {
             bookNet: null | string;
             taxNet: null | string;
         };
+        AssetMovementDto: {
+            /** Format: int64 */
+            transferId: number;
+            number: null | string;
+            transactionCode: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            fromLocationName: null | string;
+            fromResponsibleName: null | string;
+            toLocationName: null | string;
+            toResponsibleName: null | string;
+            awaitingReceipt: boolean;
+        };
         AssetPageDto: {
             items: components["schemas"]["AssetListItemDto"][];
             /** Format: int32 */
@@ -19609,6 +19734,24 @@ export interface components {
             assetCount: number;
             /** Format: double */
             amount: null | number;
+        };
+        AssetValueChangeReportDto: {
+            /** Format: int64 */
+            documentId: number;
+            number: null | string;
+            transactionCode: string;
+            changeKind: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            grossDelta: string;
+            depreciationDelta: string;
+            reserveDelta: string;
+            reserveRemaining: string;
         };
         AssetValueDelta: {
             /** Format: int64 */
@@ -21955,6 +22098,27 @@ export interface components {
             itemVariantId: number;
             variantCode: string;
             variantName: string;
+        };
+        ConservedAssetReportDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            /** Format: int64 */
+            conservationId: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            reasonName: null | string;
+            /** Format: date */
+            suspendedFrom: null | string;
+            suspendedBooks: string[];
+            /** Format: int32 */
+            suspendedMonths: number;
+            /** Format: date */
+            expectedEndDate: null | string;
+            bookGross: null | string;
         };
         ConsignmentReportDetail: {
             header: components["schemas"]["ConsignmentReportHeaderDto"];
@@ -108442,6 +108606,187 @@ export interface operations {
             };
         };
     };
+    GetAssetsByResponsible: {
+        parameters: {
+            query: {
+                employeeId: number;
+                atDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetByResponsibleDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetMovements: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMovementDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetValueChangeReport: {
+        parameters: {
+            query?: {
+                year?: number;
+                assetGroupId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetValueChangeReportDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetActiveImpairments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveImpairmentDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConservedAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConservedAssetReportDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ExportFixedAssetReport: {
         parameters: {
             query?: {
@@ -108454,6 +108799,8 @@ export interface operations {
                 assetId?: number;
                 bookCode?: string;
                 year?: number;
+                employeeId?: number;
+                assetGroupId?: number;
             };
             header?: never;
             path: {

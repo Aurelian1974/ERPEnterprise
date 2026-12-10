@@ -207,7 +207,7 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
   const split = kind === SPLIT;
   const errors = restructureErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useUnsavedChanges(dirty && canSave);
 
   const guarded = async (work: () => Promise<void>) => {
     setError(undefined);
@@ -246,6 +246,7 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
       : await restructureApi.save(document.id, draft, document.rowVersion);
     await queryClient.invalidateQueries({ queryKey: restructureKeys.all });
     notify(t('fa.doc.saved'));
+    markClean();
     onSaved(saved.id);
   });
 
