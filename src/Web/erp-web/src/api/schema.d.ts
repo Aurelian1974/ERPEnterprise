@@ -16741,6 +16741,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/constructions/{id}/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddConstructionInterest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/constructions/{id}/invoices": {
         parameters: {
             query?: never;
@@ -17154,6 +17170,17 @@ export interface components {
             /** Format: double */
             amount: number;
             legalReference: string;
+        };
+        AddConstructionInterest: {
+            /** Format: int64 */
+            constructionId: number;
+            /** Format: date */
+            costDate: string;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            description?: null | string;
         };
         AddConstructionLabor: {
             /** Format: int64 */
@@ -20776,6 +20803,8 @@ export interface components {
             /** Format: date */
             reversalDate: null | string;
             reversalReason: null | string;
+            /** @default false */
+            ifrsOnly: boolean;
         };
         ConstructionCostsAdded: {
             costIds: number[];
@@ -20822,8 +20851,20 @@ export interface components {
             costs: components["schemas"]["ConstructionCostDto"][];
             /** Format: byte */
             rowVersion: string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            ifrsOnlyAmount: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            ifrsOnlySettled: number;
             /** Format: double */
             remainingAmount?: number;
+            /** Format: double */
+            ifrsOnlyRemaining?: number;
             budgetExceeded?: boolean;
         };
         ConstructionInvoicePick: {
@@ -24212,6 +24253,8 @@ export interface components {
             ifrsEnabledAt: null | string;
             /** Format: byte */
             rowVersion: string;
+            /** @default false */
+            capitalizeBorrowingCostsInBook: boolean;
         };
         ForecastSettingsDto: {
             /** Format: uint8 */
@@ -105471,6 +105514,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddConstructionLabor"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionCostsAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddConstructionInterest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddConstructionInterest"];
             };
         };
         responses: {

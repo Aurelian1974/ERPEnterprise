@@ -177,6 +177,9 @@ export const faDocumentApi = {
   async addInvoices(body: S['AddInvoicesToConstruction']) {
     return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/invoices', { params: { path: { id: body.constructionId } }, body }));
   },
+  async addInterest(body: S['AddConstructionInterest']) {
+    return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/interest', { params: { path: { id: body.constructionId } }, body }));
+  },
   async addStockIssues(body: S['AddStockIssuesToConstruction']) {
     return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/stock-issues', { params: { path: { id: body.constructionId } }, body }));
   },

@@ -83954,6 +83954,87 @@
         }
       }
     },
+    "/api/fixed-assets/constructions/{id}/interest": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AddConstructionInterest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddConstructionInterest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConstructionCostsAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/constructions/{id}/invoices": {
       "post": {
         "tags": [
@@ -85548,6 +85629,41 @@
           },
           "legalReference": {
             "type": "string"
+          }
+        }
+      },
+      "AddConstructionInterest": {
+        "required": [
+          "constructionId",
+          "costDate",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "constructionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "costDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -98801,6 +98917,10 @@
               "null",
               "string"
             ]
+          },
+          "ifrsOnly": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -98964,7 +99084,21 @@
             "type": "string",
             "format": "byte"
           },
+          "ifrsOnlyAmount": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "ifrsOnlySettled": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
           "remainingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "ifrsOnlyRemaining": {
             "type": "number",
             "format": "double"
           },
@@ -111189,6 +111323,10 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "capitalizeBorrowingCostsInBook": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

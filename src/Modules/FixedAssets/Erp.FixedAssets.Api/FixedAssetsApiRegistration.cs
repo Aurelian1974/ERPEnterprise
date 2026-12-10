@@ -150,6 +150,8 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("CancelConstruction").Saves<SavedConstruction>();
         fa.MapPost("/constructions/{id:long}/labor", (long id, AddConstructionLabor body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { ConstructionId = id }, ct)).WithName("AddConstructionLabor").Saves<ConstructionCostsAdded>();
+        fa.MapPost("/constructions/{id:long}/interest", (long id, AddConstructionInterest body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ConstructionId = id }, ct)).WithName("AddConstructionInterest").Saves<ConstructionCostsAdded>();
         fa.MapPost("/constructions/{id:long}/invoices", (long id, AddInvoicesToConstruction body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { ConstructionId = id }, ct)).WithName("AddInvoicesToConstruction").Saves<ConstructionCostsAdded>();
         fa.MapGet("/constructions/{id:long}/stock-issues", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetConstructionStockIssues(id), ct))

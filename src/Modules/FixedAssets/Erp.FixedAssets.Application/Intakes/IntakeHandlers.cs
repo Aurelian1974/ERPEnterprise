@@ -252,7 +252,8 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
 
 internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IntakeLineChecker checker,
     IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
-    TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions)
+    TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions,
+    IPrecisionService precision)
     : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
 {
@@ -285,6 +286,7 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
 
         var commissioning = !opening && (intake.CommissionImmediately || settings?.AutoCommissionOnIntake == true) ? intake.DocumentDate : (DateOnly?)null;
         var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.AssetIntake, intake.DocumentDate, cancellationToken).ConfigureAwait(false);
+        await IfrsInterestAsync(intake, cancellationToken).ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, intake.Id, request.RowVersion, number.Formatted, below, cancellationToken)
             .ConfigureAwait(false);
         if (IntakeRules.IsSourced(intake))
@@ -358,6 +360,40 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
 
         audit.Describe("FixedAssets.AssetIntake", request.Id, new { Cancelled = true });
         return saved;
+    }
+
+    /// <summary>
+    /// Dobanda doar IFRS a investitiei decontate (M2 3.5, pasul M2.5b): decontarea ia partea ei din dobanda nedecontata, proportional cu ce deconteaza din ramasul
+    /// BOOK (ultima decontare ia tot restul), impartita pe fise dupa valoarea lor; se adauga doar la valoarea de intrare IFRS (fa.usp_AssetIntake_Validate).
+    /// </summary>
+    private async Task IfrsInterestAsync(AssetIntakeDto intake, CancellationToken ct)
+    {
+        var extra = new Dictionary<long, decimal>();
+        foreach (var id in ConstructionWorkflow.SettledBy(intake))
+        {
+            var construction = await constructions.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw ConstructionWorkflow.NotFound();
+            var lines = intake.Lines.Where(l => l.SourceDocumentType == FixedAssetDocumentTypes.ConstructionInProgress && l.SourceDocumentId == id).ToList();
+            var values = lines.Select(l => l.IntakeValue + l.NonDeductibleVat + l.AdditionalCost).ToList();
+            var total = values.Sum();
+            if (construction.IfrsOnlyRemaining <= 0m || total <= 0m || values.Any(v => v <= 0m))
+            {
+                continue;
+            }
+
+            var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+            decimal Round(decimal v) => precision.RoundAmount(v, info);
+            var share = total >= construction.RemainingAmount ? construction.IfrsOnlyRemaining : Round(construction.IfrsOnlyRemaining * total / construction.RemainingAmount);
+            var parts = ConstructionRules.Allocate(share, SettlementMethod.Key, values, Round);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                extra[lines[i].Id] = parts[i];
+            }
+        }
+
+        if (extra.Count > 0)
+        {
+            await constructions.SetIfrsExtraAsync(context.CompanyId, intake.Id, extra, ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Investitia decontata de intrare (MFI-INC): totalurile si starea ei se recalculeaza dupa validare sau stornare; grupa si proiectul merg in nota.</summary>

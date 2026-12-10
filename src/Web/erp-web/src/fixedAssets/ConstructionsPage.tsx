@@ -20,7 +20,7 @@ const statusKey = (status: number) => `fa.inc.status.${status}` as TextKey;
 const statusPill = (status: number) => (status === 1 ? 'pill ok' : status === 2 ? 'pill warn' : status === 3 ? 'pill violet' : 'pill off');
 const METHODS = [1, 2, 3] as const;
 
-/** Mijloace fixe › Investiții în curs (m2-05): lista investitiilor, fisa cu costurile, manopera, facturile din coada, bonurile de consum si decontarea pe fise noi. */
+/** Mijloace fixe › Investiții în curs (m2-05): lista investitiilor, fisa cu costurile, manopera, dobanda, facturile din coada, bonurile de consum si decontarea pe fise noi. */
 export function ConstructionsPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
@@ -118,6 +118,9 @@ function ConstructionPanel({ id, options, canManage }: { readonly id: number; re
             <span className="chip static">{t('fa.inc.accumulated')}: {money(data.accumulatedAmount)}</span>
             <span className="chip static">{t('fa.inc.settled')}: {money(data.settledAmount)}</span>
             <span className="chip static">{t('fa.inc.remaining')}: {money(data.remainingAmount)}</span>
+            {(data.ifrsOnlyAmount ?? 0) > 0 && (
+              <span className="chip static">{t('fa.inc.ifrsInterest', { amount: money(data.ifrsOnlyAmount), settled: money(data.ifrsOnlySettled) })}</span>
+            )}
             {data.budgetExceeded && <span className="pill warn">{t('fa.inc.overBudget')}</span>}
           </div>
         </div>
@@ -127,6 +130,7 @@ function ConstructionPanel({ id, options, canManage }: { readonly id: number; re
       {canManage && open && (
         <>
           <LaborForm construction={data} options={options} />
+          <InterestForm construction={data} options={options} />
           <InvoicesForm construction={data} options={options} />
           <StockIssuesForm construction={data} options={options} />
           {(data.remainingAmount ?? 0) > 0 && <SettleForm construction={data} options={options} />}
@@ -304,7 +308,7 @@ function CostsTable({ construction, canManage }: { readonly construction: Constr
           <tbody>
             {construction.costs.map((c) => (
               <tr key={c.id} className={c.status === 3 ? 'inactive' : undefined}>
-                <td>{c.transactionCode} {c.sourceDocumentRef ?? ''}<div className="muted small">{t(costKindKey(c.costKind))}</div></td>
+                <td>{c.transactionCode} {c.sourceDocumentRef ?? ''}<div className="muted small">{t(costKindKey(c.costKind))}{c.ifrsOnly === true && ` · ${t('fa.inc.ifrsOnly')}`}</div></td>
                 <td>{dateText(c.costDate)}</td>
                 <td>{c.description ?? c.partnerName ?? '—'}{c.status === 3 && <div className="muted small">{t('fa.doc.reversedOn', { date: dateText(c.reversalDate), reason: c.reversalReason ?? '' })}</div>}</td>
                 <td className="num">{money(c.amount)}</td>
@@ -321,6 +325,52 @@ function CostsTable({ construction, canManage }: { readonly construction: Constr
           onReverse={(reason, date) => void run(() => faDocumentApi.reverseCost(reversing, reason, date), 'fa.doc.reversed').then((ok) => ok && setReversing(undefined))} />
       )}
       <ErrorBanner message={error} />
+    </fieldset>
+  );
+}
+
+/** Dobanda capitalizabila (M2.5b): cu politica firmei si in BOOK („231.INV = 722”, cu centrul de cost), altfel doar in IFRS; serverul alege dupa setari. */
+function InterestForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
+  const { busy, error, run } = useRun();
+  const [date, setDate] = useState(todayIso());
+  const [amount, setAmount] = useState('');
+  const [costCenterId, setCostCenterId] = useState<number | null>(null);
+  const [description, setDescription] = useState('');
+  const value = parseAmount(amount);
+  return (
+    <fieldset>
+      <legend>{t('fa.inc.interest')}</legend>
+      <p className="muted small">{t('fa.inc.interestHelp')}</p>
+      <div className="cols3">
+        <label className="stacked">{t('fa.asset.date')}<DateInput value={date} required onChange={setDate} aria-label={t('fa.asset.date')} /></label>
+        <label className="stacked">{t('fa.inc.amount')}
+          <input className="cell-input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <label className="stacked">{t('fa.asset.costCenter')}
+          <select className="cell-input" value={costCenterId ?? ''} onChange={(e) => setCostCenterId(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">{t('common.select')}</option>
+            {options.lookups.dimensions.filter((d) => d.dimensionType === 'COST_CENTER').map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="stacked">{t('fa.inc.description')}
+        <input className="cell-input" value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} />
+      </label>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={busy || value === undefined || value <= 0}
+          onClick={() => void run(() => faDocumentApi.addInterest({
+            constructionId: construction.id, costDate: date, amount: value ?? 0, costCenterId,
+            description: description.trim() === '' ? null : description.trim(),
+          }), 'fa.inc.interestAdded').then((ok) => {
+            if (ok) {
+              setAmount('');
+              setDescription('');
+            }
+          })}>
+          {t('fa.inc.addInterest')}
+        </button>
+      </div>
     </fieldset>
   );
 }

@@ -3,6 +3,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
 using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Contracts;
@@ -367,5 +368,131 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
         Assert.Equal((6m, 4_944m), (queue.RemainingQty, queue.RemainingAmount));
         Assert.Equal(3_296m, (await Send(new GetConstruction(rampId))).AccumulatedAmount);
+    }
+    /// <summary>Politica dobânzii (M2.5b) pe durata testului: regimul IFRS și capitalizarea în BOOK, apoi setările de la început.</summary>
+    private async Task<FixedAssetSettingsDto> Policy(bool ifrs, bool inBook)
+    {
+        var settings = await Send(new GetFixedAssetSettings());
+        await Send(new SaveFixedAssetSettings(settings with { IfrsBookEnabled = ifrs, CapitalizeBorrowingCostsInBook = inBook }));
+        if (ifrs)
+        {
+            // Regimul IFRS pe grupe (îl adaugă administratorul; completarea automată la activare vine cu M4): ca BOOK.
+            await Execute("""
+                INSERT INTO fa.AssetGroupBook (AssetGroupId, BookCode, DepreciationProfileId, DefaultLifeMonths)
+                SELECT b.AssetGroupId, 'IFRS', b.DepreciationProfileId, b.DefaultLifeMonths
+                FROM fa.AssetGroupBook AS b JOIN fa.AssetGroup AS g ON g.Id = b.AssetGroupId
+                WHERE g.CompanyId = @CompanyId AND b.BookCode = 'BOOK'
+                  AND NOT EXISTS (SELECT 1 FROM fa.AssetGroupBook AS x WHERE x.AssetGroupId = b.AssetGroupId AND x.BookCode = 'IFRS');
+                """, new { Database.CompanyId });
+        }
+
+        return settings;
+    }
+
+    private async Task Restore(FixedAssetSettingsDto initial)
+    {
+        var current = await Send(new GetFixedAssetSettings());
+        await Send(new SaveFixedAssetSettings(initial with { RowVersion = current.RowVersion }));
+    }
+
+    /// <summary>Valoarea de intrare pe regim a fișelor unei intrări validate (jurnalul INTAKE).</summary>
+    private Task<IReadOnlyList<(string Book, decimal Gross)>> IntakeGross(long intakeId) => QueryList<(string Book, decimal Gross)>("""
+        SELECT BookCode, SUM(GrossDelta) FROM fa.AssetLedger
+        WHERE DocumentType = N'FixedAssets.AssetIntake' AND DocumentId = @Id AND MovementType = 'INTAKE' AND BookCode IN ('BOOK', 'IFRS')
+        GROUP BY BookCode ORDER BY BookCode
+        """, new { Id = intakeId });
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task Interest_without_the_book_policy_goes_only_to_the_ifrs_value_of_the_settled_assets()
+    {
+        Allow();
+        var initial = await Policy(ifrs: false, inBook: false);
+        try
+        {
+            var (hallId, project) = await Ramp("PRJ-DOBANDA");
+            var (invoiceId, lineId) = await Invoice("CA 4001", 100_000m, project);
+            await Send(new AddInvoicesToConstruction(hallId, await Transaction("INC-FF"), [new ConstructionInvoicePick(invoiceId, lineId, 1m)]));
+
+            // Fără politica BOOK și fără regimul IFRS, dobânda nu are unde merge.
+            Assert.Equal(ConstructionErrorCodes.Invalid, await Error(() => Send(new AddConstructionInterest(hallId, Day, 3_000m))));
+
+            await Policy(ifrs: true, inBook: false);
+            var before = await LastOutbox();
+            var interest = await Send(new AddConstructionInterest(hallId, Day, 3_000m, Description: "Dobânda creditului de investiții, noiembrie"));
+            await PostEvents(before);
+            Assert.Empty(await Entries(FixedAssetDocumentTypes.ConstructionCost, interest.CostIds.Single()));
+            var hall = await Send(new GetConstruction(hallId));
+            Assert.Equal((100_000m, 3_000m, true), (hall.AccumulatedAmount, hall.IfrsOnlyAmount, hall.Costs.Single(c => c.Id == interest.CostIds.Single()).IfrsOnly));
+
+            // Decontarea a 40% din BOOK ia 40% din dobândă (1.200,00) pe valoarea IFRS a fișei; nota rămâne „21x = 231.INV” pe 40.000,00.
+            var (location, employee) = await Place();
+            var first = await Send(new SettleConstruction(hallId, Day, SettlementMethod.Value,
+                [new ConstructionSettlementLineInput("Hală — structura", 40_000m, LocationId: location, ResponsibleEmployeeId: employee)]));
+            var intake = await Send(new GetAssetIntake(first.Id));
+            before = await LastOutbox();
+            await Send(new ValidateAssetIntake(intake.Id, intake.RowVersion));
+            await PostEvents(before);
+            Assert.Equal([("BOOK", 40_000m), ("IFRS", 41_200m)], await IntakeGross(intake.Id));
+            Assert.Equal(40_000m, (await Entries(FixedAssetDocumentTypes.AssetIntake, intake.Id)).Single(e => e.Account == "231.INV").Credit);
+            hall = await Send(new GetConstruction(hallId));
+            Assert.Equal((1_200m, 1_800m), (hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
+
+            // Dobânda decontată în parte nu se mai stornează; ultima decontare ia restul exact (1.800,00), împărțit pe fișe după valoare.
+            Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new ReverseConstructionCost(interest.CostIds.Single(), Day, "Greșeală"))));
+            var last = await Send(new SettleConstruction(hallId, Day, SettlementMethod.Value,
+            [
+                new ConstructionSettlementLineInput("Hală — instalații", 45_000m, LocationId: location, ResponsibleEmployeeId: employee),
+                new ConstructionSettlementLineInput("Hală — rampă", 15_000m, LocationId: location, ResponsibleEmployeeId: employee),
+            ]));
+            intake = await Send(new GetAssetIntake(last.Id));
+            await Send(new ValidateAssetIntake(intake.Id, intake.RowVersion));
+            Assert.Equal([("BOOK", 60_000m), ("IFRS", 61_800m)], await IntakeGross(intake.Id));
+            Assert.Equal([1_350m, 450m], await QueryList<decimal>("SELECT IfrsExtraValue FROM fa.AssetIntakeLine WHERE AssetIntakeId = @Id ORDER BY LineNumber",
+                new { intake.Id }));
+            hall = await Send(new GetConstruction(hallId));
+            Assert.Equal(((byte)ConstructionStatus.Settled, 3_000m, 0m), (hall.Status, hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
+
+            // Stornarea ultimei decontări eliberează și partea ei de dobândă IFRS.
+            await Send(new ReverseAssetIntake(intake.Id, Day, "Decontare greșită", (await Send(new GetAssetIntake(intake.Id))).RowVersion));
+            hall = await Send(new GetConstruction(hallId));
+            Assert.Equal((1_200m, 1_800m), (hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
+        }
+        finally
+        {
+            await Restore(initial);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task Interest_with_the_book_policy_is_posted_on_231_against_722_and_reversed()
+    {
+        Allow();
+        var initial = await Policy(ifrs: false, inBook: true);
+        try
+        {
+            var (hallId, project) = await Ramp("PRJ-DOBANDA-BOOK");
+            Assert.Equal(CoreErrorCodes.Validation, await Error(() => Send(new AddConstructionInterest(hallId, Day, 2_000m))));
+
+            var costCenter = await Dimension("COST_CENTER", "LOG-CLJ", "Logistică Cluj");
+            var before = await LastOutbox();
+            var interest = await Send(new AddConstructionInterest(hallId, Day, 2_000m, costCenter));
+            await PostEvents(before);
+            Assert.Equal([("231.INV", 2_000m, 0m), ("722", 0m, 2_000m)], await Entries(FixedAssetDocumentTypes.ConstructionCost, interest.CostIds.Single()));
+            Assert.Equal(2_000m, await ConstructionBalance(project));
+            var hall = await Send(new GetConstruction(hallId));
+            Assert.Equal((2_000m, 0m, false), (hall.AccumulatedAmount, hall.IfrsOnlyAmount, hall.Costs.Single().IfrsOnly));
+
+            before = await LastOutbox();
+            await Send(new ReverseConstructionCost(interest.CostIds.Single(), Day, "Dobândă calculată greșit"));
+            await PostEvents(before);
+            Assert.Equal(0m, await ConstructionBalance(project));
+            Assert.Equal(0m, (await Send(new GetConstruction(hallId))).AccumulatedAmount);
+        }
+        finally
+        {
+            await Restore(initial);
+        }
     }
 }

@@ -7,7 +7,8 @@ BEGIN
 
     SELECT IfrsBookEnabled, IntakeFromInvoiceMode, AutoCommissionOnIntake, DepreciationRunDay, DepreciationByCostCenter, DepreciationPostingDetail,
            ConservationSuspendsBook, ConservationSuspendsTax, RevaluationMethod, RevaluationSurplusTransfer, BelowThresholdPolicy, InUseTracking,
-           AutoInUseFromStockIssue, InUseIndividualNumbers, RequireApprovalKinds, ComponentDefault, CountRequiresScan, IfrsEnabledAt, RowVersion
+           AutoInUseFromStockIssue, InUseIndividualNumbers, RequireApprovalKinds, ComponentDefault, CountRequiresScan, IfrsEnabledAt, RowVersion,
+           CapitalizeBorrowingCostsInBook
     FROM fa.FixedAssetSettings
     WHERE CompanyId = @CompanyId;
 END;

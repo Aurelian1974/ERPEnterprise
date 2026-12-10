@@ -10,7 +10,8 @@ BEGIN
     -- Validarea intrarii (02.15 M2 3.4), in tranzactia aplicatiei (SP-03); regulile cu date (prag, clasa, durate, loc, serie) le verifica handler-ul
     -- inainte. Aici: numarul documentului, numerele de inventar (fa.usp_Asset_AssignInventoryNumbers), starea fiselor (1 in curs de punere in
     -- functiune; PIF-ul la intrare il genereaza aplicatia dupa validare, ca document PIF-MFI, M2.3), locul (fa.AssetPlacement)
-    -- si jurnalul (INTAKE pe fiecare regim: valoarea de intrare + TVA nedeductibil + costul repartizat; amortizarea preluata). Intoarce fisele si
+    -- si jurnalul (INTAKE pe fiecare regim: valoarea de intrare + TVA nedeductibil + costul repartizat, plus pe IFRS dobanda doar IFRS a investitiei, M2.5b;
+    -- amortizarea preluata). Intoarce fisele si
     -- valorile lor pe regim, pentru evenimentul MijlocFixIntrat.
     -- Preluarea initiala (MFI-INI, M2.6): fisele isi pastreaza numarul rezervat la import, au data intrarii si data PIF ale clientului si intra direct in
     -- functiune (starea 2, luna de inceput dupa conventia profilului, fara PIF-MFI); jurnalul primeste valoarea fiecarui regim, deprecierea si rezerva.
@@ -72,7 +73,8 @@ BEGIN
     INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, ImpairmentDelta, ReserveDelta, DocumentType,
         DocumentId, DocumentLineId, CreatedBy)
     SELECT l.AssetId, b.BookCode, DATEFROMPARTS(YEAR(@AccountingDate), MONTH(@AccountingDate), 1), 'INTAKE',
-           COALESCE(b.OpeningGrossValue, l.IntakeValue + l.NonDeductibleVat + l.AdditionalCost), b.PriorAccumulatedDepreciation, b.OpeningImpairment,
+           COALESCE(b.OpeningGrossValue, l.IntakeValue + l.NonDeductibleVat + l.AdditionalCost)
+               + CASE WHEN b.BookCode = 'IFRS' THEN l.IfrsExtraValue ELSE 0 END, b.PriorAccumulatedDepreciation, b.OpeningImpairment,
            b.OpeningRevaluationReserve, 'FixedAssets.AssetIntake', @Id, l.Id, @UserId
     FROM fa.AssetIntakeLine AS l
     JOIN fa.AssetBook AS b ON b.AssetId = l.AssetId

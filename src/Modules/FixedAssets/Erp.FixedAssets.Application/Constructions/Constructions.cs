@@ -13,15 +13,18 @@ namespace Erp.FixedAssets.Application.Constructions;
 /// <summary>Un cost al investitiei. CostKind: 1 factura · 2 bon de consum · 3 manopera proprie · 4 dobanda. Status: 2 Activ · 3 Stornat.</summary>
 public sealed record ConstructionCostDto(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateOnly CostDate, decimal Amount, decimal? Qty,
     string? Description, int? PartnerId, string? PartnerName, int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-    string? SourceDocumentRef, byte Status, DateOnly? ReversalDate, string? ReversalReason);
+    string? SourceDocumentRef, byte Status, DateOnly? ReversalDate, string? ReversalReason, bool IfrsOnly = false);
 
 /// <summary>Investitia in curs (m2-05). Status: 1 Activa · 2 Decontata partial · 3 Decontata · 9 Anulata. Ramasul = acumulat − decontat.</summary>
 public sealed record ConstructionDto(long Id, int TransactionTypeId, string TransactionCode, string Number, string Name, DateOnly StartDate, int AssetGroupId,
     string AssetGroupCode, int ProjectId, string ProjectCode, string ProjectName, int? TargetAssetGroupId, string? TargetAssetGroupCode, int? TargetClassificationId,
     string? TargetClassificationCode, decimal? Budget, decimal AccumulatedAmount, decimal SettledAmount, byte Status, string? Notes, DateTime CreatedAt, int CreatedBy,
-    IReadOnlyList<ConstructionCostDto> Costs, byte[] RowVersion)
+    IReadOnlyList<ConstructionCostDto> Costs, byte[] RowVersion, decimal IfrsOnlyAmount = 0m, decimal IfrsOnlySettled = 0m)
 {
     public decimal RemainingAmount => AccumulatedAmount - SettledAmount;
+
+    /// <summary>Dobanda doar IFRS (M2.5b) inca nedecontata: intra in valoarea IFRS a fiselor decontarii, nu in acumulatul BOOK.</summary>
+    public decimal IfrsOnlyRemaining => IfrsOnlyAmount - IfrsOnlySettled;
 
     /// <summary>Alerta la depasirea bugetului (M2 3.5).</summary>
     public bool BudgetExceeded => ConstructionRules.IsOverBudget(Budget, AccumulatedAmount);
@@ -43,7 +46,7 @@ public sealed record ConstructionRecord(long? Id, int CompanyId, int Transaction
 /// <summary>Un cost de scris.</summary>
 public sealed record ConstructionCostRecord(int CompanyId, long ConstructionId, int TransactionTypeId, ConstructionCostKind Kind, DateOnly CostDate, decimal Amount,
     decimal? Qty, string? Description, int? PartnerId, int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-    string? SourceDocumentRef);
+    string? SourceDocumentRef, bool IfrsOnly = false);
 
 public sealed record AddedConstructionCost(long CostId, decimal AccumulatedAmount, decimal? Budget, byte[] RowVersion);
 
@@ -74,6 +77,9 @@ public interface IConstructionStore
 
     /// <summary>Suma costurilor active luate dintr-o linie sursa (factura), pe toate investitiile firmei: ultima parte a liniei ia restul exact.</summary>
     Task<decimal> SourceLineTotalAsync(int companyId, string sourceDocumentType, long sourceLineId, CancellationToken ct);
+
+    /// <summary>Partea din dobanda doar IFRS pe liniile decontarii MFI-INC in ciorna (M2.5b), chiar inaintea validarii; liniile lipsa primesc 0.</summary>
+    Task SetIfrsExtraAsync(int companyId, long intakeId, IReadOnlyDictionary<long, decimal> lines, CancellationToken ct);
 }
 
 /// <summary>Codurile de eroare ale investitiilor ridicate din handler-e (M2 7; 65120 si 65121 sunt precizari M2.5).</summary>
@@ -137,6 +143,16 @@ public sealed record AddConstructionLabor(long ConstructionId, DateOnly CostDate
     : ICommand<ConstructionCostsAdded>;
 
 /// <summary>
+/// Dobanda capitalizabila a perioadei (M2 3.5, pasul M2.5b): cu politica firmei (CapitalizeBorrowingCostsInBook) intra si in BOOK, cu nota „231.INV = 722” pe
+/// centrul de cost (dobanda a fost contata pe 666); fara politica intra doar in IFRS (regimul activ), fara nota, si mareste valoarea IFRS a fiselor decontarii.
+/// </summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.ConstructionManage)]
+[Audited("FixedAssets.Construction.AddInterest")]
+public sealed record AddConstructionInterest(long ConstructionId, DateOnly CostDate, decimal Amount, int? CostCenterId = null, string? Description = null)
+    : ICommand<ConstructionCostsAdded>;
+
+/// <summary>
 /// „Adauga la investitie” (INC-FF, M2 3.3): liniile de investitie ale facturilor validate (coada, Kind 2), pe grupul CIP_IN. Proiectul liniei e al investitiei (65121);
 /// costul = partea cantitatii luate din valoarea liniei (netul plus TVA-ul nedeductibil), deja contata de factura pe 231.INV.
 /// </summary>
@@ -184,6 +200,16 @@ internal sealed class SaveConstructionValidator : AbstractValidator<SaveConstruc
         RuleFor(x => x.Budget).GreaterThanOrEqualTo(0m).When(x => x.Budget is not null).WithName("budget").WithMessage("Bugetul nu poate fi negativ.");
         RuleFor(x => x.Notes).MaximumLength(1000).WithName("notes").WithMessage("Observațiile au cel mult 1000 de caractere.");
         RuleFor(x => x.RowVersion).NotEmpty().When(x => x.Id is not null).WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
+    }
+}
+
+internal sealed class AddConstructionInterestValidator : AbstractValidator<AddConstructionInterest>
+{
+    public AddConstructionInterestValidator()
+    {
+        RuleFor(x => x.Amount).GreaterThan(0m).WithName("amount").WithMessage("Dobânda capitalizată este pozitivă.");
+        RuleFor(x => x.CostCenterId).GreaterThan(0).When(x => x.CostCenterId is not null).WithName("costCenterId").WithMessage("Alegeți centrul de cost.");
+        RuleFor(x => x.Description).MaximumLength(300).WithName("description").WithMessage("Descrierea are cel mult 300 de caractere.");
     }
 }
 

@@ -144,10 +144,47 @@ internal sealed class SaveConstructionHandler(IConstructionStore store, ITransac
 
 internal sealed class AddConstructionCostHandler(IConstructionStore store, IAssetPurchaseLineReader purchases, IDocumentLinkService links,
     ITransactionTypeService transactions, IAccountingPeriodGuard periods, IPrecisionService precision, IOutbox outbox, ICurrentContext context, IAuditScope audit,
-    Erp.Inventory.Contracts.IConstructionStockIssueReader stockIssues)
+    Erp.Inventory.Contracts.IConstructionStockIssueReader stockIssues, Configuration.IFixedAssetConfigurationStore config)
     : ICommandHandler<AddConstructionLabor, ConstructionCostsAdded>, ICommandHandler<AddInvoicesToConstruction, ConstructionCostsAdded>,
-    ICommandHandler<AddStockIssuesToConstruction, ConstructionCostsAdded>
+    ICommandHandler<AddStockIssuesToConstruction, ConstructionCostsAdded>, ICommandHandler<AddConstructionInterest, ConstructionCostsAdded>
 {
+    public async Task<ConstructionCostsAdded> Handle(AddConstructionInterest request, CancellationToken cancellationToken)
+    {
+        var construction = await OpenAsync(request.ConstructionId, cancellationToken).ConfigureAwait(false);
+        await ConstructionPeriods.EnsureOpenAsync(periods, context.CompanyId, request.CostDate, cancellationToken).ConfigureAwait(false);
+        // Politica firmei: dobanda si in BOOK („231.INV = 722”, ca manopera) sau doar in IFRS (fara nota; cere regimul IFRS activ).
+        var settings = await config.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        var inBook = settings?.CapitalizeBorrowingCostsInBook == true;
+        if (!inBook && settings?.IfrsBookEnabled != true)
+        {
+            throw ConstructionWorkflow.Invalid(
+                "Fără politica firmei de capitalizare în BOOK, dobânda se capitalizează doar în regimul IFRS: activați regimul IFRS sau politica în setări.");
+        }
+
+        if (inBook && request.CostCenterId is null)
+        {
+            throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["costCenterId"] = ["Dobânda capitalizată în BOOK cere centrul de cost (contul 722)."],
+            });
+        }
+
+        var added = await store.AddCostAsync(new ConstructionCostRecord(context.CompanyId, construction.Id, construction.TransactionTypeId,
+            ConstructionCostKind.CapitalizedInterest, request.CostDate, request.Amount, null,
+            string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), null, request.CostCenterId, null, null, null, null, IfrsOnly: !inBook),
+            context.UserId, cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(new InvestitieCostAdaugat(construction.Id, construction.Number, added.CostId, (byte)ConstructionCostKind.CapitalizedInterest,
+            request.CostDate, request.Amount, null, null, null)
+        {
+            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+            Accounting = inBook
+                ? ConstructionWorkflow.LaborAccounting(construction, added.CostId, request.Amount, request.CostCenterId, request.CostDate, reversal: false)
+                : null,
+        }, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.Construction", construction.Id, new { Interest = request.Amount, request.CostDate, IfrsOnly = !inBook, added.CostId });
+        return new ConstructionCostsAdded([added.CostId], ConstructionRules.IsOverBudget(added.Budget, added.AccumulatedAmount), added.RowVersion);
+    }
+
     public async Task<ConstructionCostsAdded> Handle(AddStockIssuesToConstruction request, CancellationToken cancellationToken)
     {
         // Tranzactia, sursele, starea bonului si disponibilul pe CIP_IN (50045) le-a verificat pipeline-ul; aici: linia e de investitie, pe proiectul investitiei.
@@ -308,7 +345,7 @@ internal sealed class ReverseConstructionCostHandler(IConstructionStore store, I
         // Si decontarile in ciorna rezerva acumulatul (SETTLE_CIP): costul stornat nu poate lasa investitia sub ce s-a decontat sau rezervat.
         var available = (await links.GetAvailableAsync([ConstructionWorkflow.SettleKey(construction.Id)], cancellationToken).ConfigureAwait(false))
             .Single().Available;
-        if (cost.Status == 2 && available < cost.Amount)
+        if (cost.Status == 2 && (cost.IfrsOnly ? construction.IfrsOnlyRemaining : available) < cost.Amount)
         {
             throw ErpException.Conflict(ConstructionErrorCodes.Oversettled,
                 "Costul a fost deja decontat (sau e rezervat de o decontare în ciornă) pe mijloace fixe: stornați sau anulați întâi decontarea.");
@@ -325,7 +362,7 @@ internal sealed class ReverseConstructionCostHandler(IConstructionStore store, I
         await outbox.EnqueueAsync(new InvestitieCostStornat(construction.Id, construction.Number, cost.Id, cost.CostKind, date, cost.Amount, reason)
         {
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
-            Accounting = cost.CostKind == (byte)ConstructionCostKind.OwnLabor
+            Accounting = cost.CostKind == (byte)ConstructionCostKind.OwnLabor || (cost.CostKind == (byte)ConstructionCostKind.CapitalizedInterest && !cost.IfrsOnly)
                 ? ConstructionWorkflow.LaborAccounting(construction, cost.Id, cost.Amount, cost.CostCenterId, date, reversal: true)
                 : null,
         }, cancellationToken).ConfigureAwait(false);

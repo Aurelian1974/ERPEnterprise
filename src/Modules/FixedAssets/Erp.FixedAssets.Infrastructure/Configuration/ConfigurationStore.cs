@@ -24,7 +24,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
             : new FixedAssetSettingsDto(row.IfrsBookEnabled, row.IntakeFromInvoiceMode, row.AutoCommissionOnIntake, row.DepreciationRunDay,
                 row.DepreciationByCostCenter, row.DepreciationPostingDetail, row.ConservationSuspendsBook, row.ConservationSuspendsTax, row.RevaluationMethod,
                 row.RevaluationSurplusTransfer, row.BelowThresholdPolicy, row.InUseTracking, row.AutoInUseFromStockIssue, row.InUseIndividualNumbers,
-                row.RequireApprovalKinds, row.ComponentDefault, row.CountRequiresScan, Day(row.IfrsEnabledAt), row.RowVersion);
+                row.RequireApprovalKinds, row.ComponentDefault, row.CountRequiresScan, Day(row.IfrsEnabledAt), row.RowVersion, row.CapitalizeBorrowingCostsInBook);
     }
 
     public Task<byte[]> SaveSettingsAsync(int companyId, FixedAssetSettingsDto s, int userId, CancellationToken ct) =>
@@ -33,7 +33,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
             CompanyId = companyId, s.IfrsBookEnabled, s.IntakeFromInvoiceMode, s.AutoCommissionOnIntake, s.DepreciationRunDay, s.DepreciationByCostCenter,
             s.DepreciationPostingDetail, s.ConservationSuspendsBook, s.ConservationSuspendsTax, s.RevaluationMethod, s.RevaluationSurplusTransfer,
             s.BelowThresholdPolicy, s.InUseTracking, s.AutoInUseFromStockIssue, s.InUseIndividualNumbers, s.RequireApprovalKinds, s.ComponentDefault,
-            s.CountRequiresScan, s.RowVersion, UserId = userId,
+            s.CountRequiresScan, s.RowVersion, UserId = userId, s.CapitalizeBorrowingCostsInBook,
         }, ct));
 
     public async Task<IReadOnlyList<AssetThresholdDto>> ListThresholdsAsync(int companyId, CancellationToken ct) =>
@@ -136,7 +136,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     private sealed record SettingsRow(bool IfrsBookEnabled, byte IntakeFromInvoiceMode, bool AutoCommissionOnIntake, byte DepreciationRunDay,
         bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
         byte RevaluationSurplusTransfer, byte BelowThresholdPolicy, byte InUseTracking, bool AutoInUseFromStockIssue, bool InUseIndividualNumbers,
-        string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateTime? IfrsEnabledAt, byte[] RowVersion);
+        string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateTime? IfrsEnabledAt, byte[] RowVersion, bool CapitalizeBorrowingCostsInBook);
 
     private sealed record ThresholdRow(int Id, DateTime ValidFrom, decimal Amount, string LegalReference);
 

@@ -34,8 +34,8 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
             h.TargetClassificationCode, h.Budget, h.AccumulatedAmount, h.SettledAmount, h.Status, h.Notes, h.CreatedAt, h.CreatedBy,
             [.. costs.Select(c => new ConstructionCostDto(c.Id, c.TransactionTypeId, c.TransactionCode, c.CostKind, DateOnly.FromDateTime(c.CostDate), c.Amount, c.Qty,
                 c.Description, c.PartnerId, c.PartnerName, c.CostCenterId, c.SourceDocumentType, c.SourceDocumentId, c.SourceLineId, c.SourceDocumentRef, c.Status,
-                c.ReversalDate is { } r ? DateOnly.FromDateTime(r) : null, c.ReversalReason))],
-            h.RowVersion);
+                c.ReversalDate is { } r ? DateOnly.FromDateTime(r) : null, c.ReversalReason, c.IfrsOnly))],
+            h.RowVersion, h.IfrsOnlyAmount, h.IfrsOnlySettled);
     }
 
     public Task<SavedConstruction> SaveAsync(ConstructionRecord construction, int userId, CancellationToken ct)
@@ -60,7 +60,17 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
         {
             cost.CompanyId, UserId = userId, cost.ConstructionId, cost.TransactionTypeId, CostKind = (byte)cost.Kind,
             CostDate = cost.CostDate.ToDateTime(TimeOnly.MinValue), cost.Amount, cost.Qty, cost.Description, cost.PartnerId, cost.CostCenterId,
-            cost.SourceDocumentType, cost.SourceDocumentId, cost.SourceLineId, cost.SourceDocumentRef,
+            cost.SourceDocumentType, cost.SourceDocumentId, cost.SourceLineId, cost.SourceDocumentRef, cost.IfrsOnly,
+        }, ct));
+    }
+
+    public Task SetIfrsExtraAsync(int companyId, long intakeId, IReadOnlyDictionary<long, decimal> lines, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return session.Connection.ExecuteAsync(Command("fa.usp_AssetIntakeLine_SetIfrsExtra", new
+        {
+            CompanyId = companyId, IntakeId = intakeId,
+            Lines = JsonSerializer.Serialize(lines.Select(l => new { IntakeLineId = l.Key, Amount = l.Value })),
         }, ct));
     }
 
@@ -92,12 +102,12 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string Number, string Name, DateTime StartDate, int AssetGroupId,
         string AssetGroupCode, int ProjectId, string ProjectCode, string ProjectName, int? TargetAssetGroupId, string? TargetAssetGroupCode,
-        int? TargetClassificationId, string? TargetClassificationCode, decimal? Budget, decimal AccumulatedAmount, decimal SettledAmount, byte Status, string? Notes,
-        DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
+        int? TargetClassificationId, string? TargetClassificationCode, decimal? Budget, decimal AccumulatedAmount, decimal SettledAmount, decimal IfrsOnlyAmount,
+        decimal IfrsOnlySettled, byte Status, string? Notes, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record CostRow(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateTime CostDate, decimal Amount, decimal? Qty,
         string? Description, int? PartnerId, string? PartnerName, int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-        string? SourceDocumentRef, byte Status, DateTime? ReversalDate, string? ReversalReason);
+        string? SourceDocumentRef, byte Status, DateTime? ReversalDate, string? ReversalReason, bool IfrsOnly);
 }
 
 /// <summary>

@@ -13,10 +13,12 @@ CREATE OR ALTER PROCEDURE fa.usp_Construction_AddCost
     @SourceDocumentType  varchar(40) = NULL,
     @SourceDocumentId    bigint = NULL,
     @SourceLineId        bigint = NULL,
-    @SourceDocumentRef   nvarchar(100) = NULL
+    @SourceDocumentRef   nvarchar(100) = NULL,
+    @IfrsOnly            bit = 0
 AS
 BEGIN
-    -- Un cost al investitiei in curs (02.15 M2 3.5, pasii M2.5a-b): factura de furnizor (INC-FF) sau bonul de consum (INC-BC; legatura CIP_IN o scrie apelantul) ori manopera proprie. Investitia e
+    -- Un cost al investitiei in curs (02.15 M2 3.5, pasii M2.5a-b): factura de furnizor (INC-FF) sau bonul de consum (INC-BC; legatura CIP_IN o scrie apelantul) ori manopera proprie ori dobanda capitalizabila
+    -- (CostKind 4; @IfrsOnly = 1 doar in IFRS, in afara acumulatului BOOK). Investitia e
     -- activa sau decontata partial (65120); costul e pozitiv, manopera cere centrul de cost (65121). Intoarce costul, totalurile si versiunea investitiei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -31,11 +33,15 @@ BEGIN
         THROW 65121, N'Costul investiției este pozitiv.', 1;
     IF @CostKind = 3 AND @CostCenterId IS NULL
         THROW 65121, N'Manopera proprie cere centrul de cost (contul 722).', 1;
+    IF @CostKind = 4 AND @IfrsOnly = 0 AND @CostCenterId IS NULL
+        THROW 65121, N'Dobânda capitalizată în BOOK cere centrul de cost (contul 722).', 1;
+    IF @IfrsOnly = 1 AND @CostKind <> 4
+        THROW 65121, N'Doar dobânda se poate adăuga numai în regimul IFRS.', 1;
 
     INSERT INTO fa.ConstructionCost (ConstructionId, TransactionTypeId, CostKind, CostDate, Amount, Qty, Description, PartnerId, CostCenterId, SourceDocumentType,
-        SourceDocumentId, SourceLineId, SourceDocumentRef, CreatedBy)
+        SourceDocumentId, SourceLineId, SourceDocumentRef, IfrsOnly, CreatedBy)
     VALUES (@ConstructionId, @TransactionTypeId, @CostKind, @CostDate, @Amount, @Qty, @Description, @PartnerId, @CostCenterId, @SourceDocumentType,
-        @SourceDocumentId, @SourceLineId, @SourceDocumentRef, @UserId);
+        @SourceDocumentId, @SourceLineId, @SourceDocumentRef, @IfrsOnly, @UserId);
     DECLARE @CostId bigint = SCOPE_IDENTITY();
 
     EXEC fa.usp_Construction_Refresh @CompanyId = @CompanyId, @Id = @ConstructionId;

@@ -17,7 +17,7 @@ import {
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
 
 type ToggleKey = 'ifrsBookEnabled' | 'autoCommissionOnIntake' | 'depreciationByCostCenter' | 'conservationSuspendsBook' | 'conservationSuspendsTax'
-  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan';
+  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook';
 type ChoiceKey = 'intakeFromInvoiceMode' | 'depreciationPostingDetail' | 'revaluationMethod' | 'revaluationSurplusTransfer' | 'belowThresholdPolicy'
   | 'inUseTracking' | 'componentDefault';
 
@@ -107,6 +107,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           {initial.ifrsEnabledAt != null && (
             <p className="muted small">{t('fa.cfg.ifrsSince', { date: formatDate(new Date(`${initial.ifrsEnabledAt}T12:00:00`)) })}</p>
           )}
+          {toggle('fa.cfg.interestInBook', 'fa.cfg.interestInBookHelp', 'capitalizeBorrowingCostsInBook')}
           <h3 className="sec-h">{t('fa.cfg.intake')}</h3>
           {choice('fa.cfg.intakeMode', 'fa.cfg.intakeModeHelp', 'intakeFromInvoiceMode',
             [[1, 'fa.cfg.intakeMode.1'], [2, 'fa.cfg.intakeMode.2'], [3, 'fa.cfg.intakeMode.3']])}

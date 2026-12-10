@@ -2,11 +2,15 @@ namespace Erp.FixedAssets.Application.Configuration;
 
 // Configurarea Mijloacelor fixe (02.15 M1 3.4–3.11): DTO-urile ecranelor m1-02..m1-06 si portul de date, implementat in Infrastructure.
 
-/// <summary>Setarile firmei (3.11); IfrsEnabledAt e pus de server la activarea regimului IFRS.</summary>
+/// <summary>
+/// Setarile firmei (3.11); IfrsEnabledAt e pus de server la activarea regimului IFRS. CapitalizeBorrowingCostsInBook (M2 3.5, pasul M2.5b): politica firmei de a
+/// capitaliza dobanda si in BOOK; fara ea, dobanda investitiei intra doar in IFRS.
+/// </summary>
 public sealed record FixedAssetSettingsDto(bool IfrsBookEnabled, byte IntakeFromInvoiceMode, bool AutoCommissionOnIntake, byte DepreciationRunDay,
     bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
     byte RevaluationSurplusTransfer, byte BelowThresholdPolicy, byte InUseTracking, bool AutoInUseFromStockIssue, bool InUseIndividualNumbers,
-    string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateOnly? IfrsEnabledAt, byte[] RowVersion);
+    string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateOnly? IfrsEnabledAt, byte[] RowVersion,
+    bool CapitalizeBorrowingCostsInBook = false);
 
 /// <summary>Un rand al istoricului pragului (3.7).</summary>
 public sealed record AssetThresholdDto(int Id, DateOnly ValidFrom, decimal Amount, string LegalReference);
