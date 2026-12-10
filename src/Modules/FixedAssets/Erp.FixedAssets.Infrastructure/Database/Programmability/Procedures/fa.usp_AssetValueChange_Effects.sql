@@ -9,7 +9,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT l.Id AS LineId, l.LineNumber, l.AssetId, l.ComponentAssetId, a.InventoryNumber, a.AssetGroupId, cc.CostCenterId, l.SourceDocumentType,
-           l.SourceDocumentId, l.SourceLineId, l.Amount
+           l.SourceDocumentId, l.SourceLineId, l.Amount, l.OldAssetGroupId
     FROM fa.AssetValueChangeLine AS l
     JOIN fa.AssetValueChange AS d ON d.Id = l.AssetValueChangeId AND d.CompanyId = @CompanyId
     JOIN fa.Asset AS a ON a.Id = COALESCE(l.ComponentAssetId, l.AssetId)

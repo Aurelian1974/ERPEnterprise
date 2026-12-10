@@ -13,6 +13,7 @@ import { DepreciationRunsPage } from '../fixedAssets/DepreciationRunsPage';
 import { TaxDepreciationPage } from '../fixedAssets/TaxDepreciationPage';
 import { TransfersPage } from '../fixedAssets/TransfersPage';
 import { ValueChangesPage } from '../fixedAssets/ValueChangesPage';
+import { EstimatesPage } from '../fixedAssets/EstimatesPage';
 import { ImpairmentsPage } from '../fixedAssets/ImpairmentsPage';
 import { RevaluationsPage } from '../fixedAssets/RevaluationsPage';
 import { UsageReadingsPage } from '../fixedAssets/UsageReadingsPage';
@@ -185,6 +186,7 @@ export const routes = [
       { path: 'mijloace-fixe/bonuri-miscare', element: <TransfersPage /> },
       { path: 'mijloace-fixe/modernizari', element: <ValueChangesPage /> },
       { path: 'mijloace-fixe/deprecieri', element: <ImpairmentsPage /> },
+      { path: 'mijloace-fixe/estimari', element: <EstimatesPage /> },
       { path: 'mijloace-fixe/reevaluari', element: <RevaluationsPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
       { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },

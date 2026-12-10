@@ -157,6 +157,12 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 - Liniile fără valoare justă rămân în ciornă (avertisment în previzualizare); validarea cere documentul întreg (`65406`), deci se completează sau se scot.
 - Nota pe grupă din previzualizare e orientativă (conturile grupei); nota reală e cea a reevaluării (M4.4), pe fișă.
 
+**Schimbarea estimărilor și reclasificarea**, precizări de implementare (M4.6, 10.12.2026; propuneri aprobate autonom):
+
+- `MVM-DNU` (felul `ESTIMATE`): fiecare linie numește regimul și cel puțin o estimare nouă (durata rămasă, profilul de amortizare, valoarea reziduală, unitățile totale la metoda pe unități). Pe `TAX` se schimbă numai durata, iar durata totală rezultată trebuie să fie în intervalul clasei din catalog (`65440`); profilul trebuie să fie activ și permis pe regim. Valoarea reziduală nu depășește valoarea netă. Fără sumă și fără notă: planul se recalculează de la luna efectului, iar fișa amortizată complet revine în funcțiune când primește o durată nouă.
+- `MVM-RCL` (felul `RECLASS`): fișa trece în grupa nouă (și, opțional, în clasa nouă, selectabilă și în vigoare), de aceeași natură (corporal/necorporal), activă pe firmă; aceeași grupă dă `65450`. Jurnalul primește `RECLASS_OUT` (−) și `RECLASS_IN` (+) pe fiecare regim cu sold, iar nota mută valoarea, amortizarea, deprecierea și rezerva între conturile grupelor (componentele `Reclass*In/Out` ale modelului `MijlocFixModificat`). Durata și planul rămân neschimbate.
+- Stornarea readuce valorile vechi (estimarea) sau grupa și clasa vechi (reclasificarea); un document de modificare validat ulterior pe aceleași fișe o blochează (`65490`, extins și la documentele `fa.AssetValueChange`).
+
 ### 3.3 Conservarea (`fa.AssetConservation`, `CNS`)
 
 `CNS-PUN` pune fișele în starea 3 și marchează regimurile suspendate după setările `ConservationSuspendsBook` (implicit 0) și `ConservationSuspendsTax` (implicit 1) din M1 §3.11, de la luna următoare documentului. `CNS-REP`, generată din punerea validată, le repune în starea 2 și reia amortizarea de la luna următoare; durata de amortizare se prelungește cu lunile suspendate pe regimurile suspendate. Fără notă contabilă. Cel mult o conservare deschisă pe fișă (`65460`).

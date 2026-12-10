@@ -55,6 +55,13 @@ BEGIN
     JOIN fa.AssetValueChangeBook AS x ON x.AssetBookId = b.Id
     JOIN fa.AssetValueChangeLine AS l ON l.Id = x.AssetValueChangeLineId AND l.AssetValueChangeId = @Id;
 
+    -- Reclasificarea (M4.6): fisa revine in grupa si clasa de dinaintea validarii.
+    UPDATE a
+    SET AssetGroupId = l.OldAssetGroupId, ClassificationId = l.OldClassificationId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fa.Asset AS a
+    JOIN fa.AssetValueChangeLine AS l ON l.AssetId = a.Id AND l.AssetValueChangeId = @Id
+    WHERE l.OldAssetGroupId IS NOT NULL;
+
     UPDATE a
     SET Status = 9, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a

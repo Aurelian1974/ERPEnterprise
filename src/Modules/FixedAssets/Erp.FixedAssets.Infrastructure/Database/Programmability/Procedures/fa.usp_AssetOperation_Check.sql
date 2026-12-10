@@ -54,6 +54,16 @@ BEGIN
             JOIN fa.Asset AS a ON a.Id = p.AssetId
             WHERE p.CreatedAt > @ValidatedAt AND NOT (p.SourceDocumentType = @DocumentType AND p.SourceDocumentId = @DocumentId)
             ORDER BY a.InventoryNumber);
+    -- Documentele de valoare fara sume nete (estimarea, reclasificarea, M4.6) se vad dupa validare, nu in jurnal.
+    IF @Later IS NULL
+        SET @Later = (
+            SELECT TOP (1) a.InventoryNumber
+            FROM fa.AssetValueChangeLine AS l
+            JOIN fa.AssetValueChange AS d ON d.Id = l.AssetValueChangeId
+            JOIN @Assets AS s ON s.Id = l.AssetId
+            JOIN fa.Asset AS a ON a.Id = l.AssetId
+            WHERE d.Status = 3 AND d.ValidatedAt > @ValidatedAt AND NOT (@DocumentType = 'FixedAssets.AssetValueChange' AND d.Id = @DocumentId)
+            ORDER BY a.InventoryNumber);
     IF @Later IS NOT NULL
     BEGIN
         DECLARE @LaterMessage nvarchar(400) = CONCAT(N'Fișa ', @Later, N' are o operație sau o amortizare validată după acest document; ',

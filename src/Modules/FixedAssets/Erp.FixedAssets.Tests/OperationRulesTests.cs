@@ -191,4 +191,22 @@ public sealed class OperationRulesTests
         Assert.Equal([("REV_DEP_OFF", "2812", "212", 199_400m), ("REV_RESERVE_UP", "212", "105", 91_600m), ("REV_RESERVE_DOWN", "105", "212", 11_000m),
             ("REV_LOSS", "6813", "212", 7_000m)], preview.Note.Select(n => (n.Operation, n.DebitAccount, n.CreditAccount, n.Amount)));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-4.9")]
+    public void The_reclassification_note_moves_each_book_balance_from_the_old_group_to_the_new_one()
+    {
+        var posted = new PostedValueChange([new ValueChangeEffectLine(8, 1, 77, null, "MF 000077", 5, 12, null, null, null, null, OldAssetGroupId: 4)],
+            [new ValueChangeEffectBook(8, 77, "BOOK", "RECLASS_IN", 60_000m, 5_000m, 0m, 1_000m), new ValueChangeEffectBook(8, 77, "BOOK", "RECLASS_OUT", -60_000m, -5_000m, 0m, -1_000m),
+             new ValueChangeEffectBook(8, 77, "TAX", "RECLASS_IN", 60_000m, 6_000m, 0m, 0m)], [1]);
+
+        var note = ValueChangeAccounting.Build(Document(ValueChangeKinds.Reclass), posted, "ValueChange.Reclassification", null, new DateOnly(2026, 11, 30),
+            reversal: false)!;
+
+        Assert.Equal(["ReclassGrossIn", "ReclassGrossOut", "ReclassDepreciationIn", "ReclassDepreciationOut", "ReclassReserveIn", "ReclassReserveOut"],
+            note.Components.Select(c => c.Component));
+        Assert.Equal([5, 4, 5, 4, 5, 4], note.Components.Select(c => c.AssetGroupId));
+        Assert.Equal([60_000m, 60_000m, 5_000m, 5_000m, 1_000m, 1_000m], note.Components.Select(c => c.AmountRon));
+        Assert.Null(ValueChangeAccounting.Build(Document(ValueChangeKinds.Estimate), posted, "ValueChange.UsefulLife", null, new DateOnly(2026, 11, 30), false));
+    }
 }

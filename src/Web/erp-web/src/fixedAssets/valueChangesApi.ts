@@ -323,3 +323,60 @@ export function useRevaluationPreview(id: number, enabled: boolean) {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes/{id}/revaluation-preview', { params: { path: { id } }, signal })),
   });
 }
+
+// ---------- Schimbarea estimărilor și reclasificarea (02.15 M4 3.2, 4.9; pasul M4.6) ----------
+
+export const ESTIMATE = 'ESTIMATE';
+export const RECLASS = 'RECLASS';
+export const ESTIMATE_BEHAVIOR = 'ValueChange.UsefulLife';
+export const RECLASS_BEHAVIOR = 'ValueChange.Reclassification';
+
+/** O linie: la estimare regimul și estimările noi (cel puțin una), la reclasificare grupa și, opțional, clasa nouă. */
+export interface EstimateLineDraft {
+  readonly assetId: number;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly bookCode: string;
+  readonly remainingLife: string;
+  readonly profileId: number | null;
+  readonly salvage: string;
+  readonly groupId: number | null;
+  readonly classificationId: number | null;
+}
+
+export type EstimateErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.lifeInvalid' | 'fa.est.changeRequired' | 'fa.est.salvageInvalid'
+  | 'fa.est.groupRequired';
+
+export function estimateErrors(kind: string, date: string, lines: readonly EstimateLineDraft[]): EstimateErrorKey[] {
+  const errors: EstimateErrorKey[] = [];
+  if (date === '') errors.push('fa.mvm.dateRequired');
+  if (lines.length === 0) errors.push('fa.mvm.linesRequired');
+  if (kind === RECLASS) {
+    if (lines.some((l) => l.groupId === null)) errors.push('fa.est.groupRequired');
+    return errors;
+  }
+  if (lines.some((l) => !lifeOk(l.remainingLife))) errors.push('fa.mvm.lifeInvalid');
+  if (lines.some((l) => l.salvage.trim() !== '' && (parseAmount(l.salvage) ?? -1) < 0)) errors.push('fa.est.salvageInvalid');
+  if (lines.some((l) => l.remainingLife.trim() === '' && l.profileId === null && l.salvage.trim() === '')) errors.push('fa.est.changeRequired');
+  return errors;
+}
+
+export const estimateLineBody = (kind: string, l: EstimateLineDraft) => (kind === RECLASS
+  ? { assetId: l.assetId, asComponent: false, newAssetGroupId: l.groupId, newClassificationId: l.classificationId }
+  : {
+    assetId: l.assetId, asComponent: false, bookCode: l.bookCode,
+    remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
+    newDepreciationProfileId: l.profileId,
+    newSalvageValue: l.salvage.trim() === '' ? null : (parseAmount(l.salvage) ?? null),
+  });
+
+export const estimateApi = {
+  create: async (kind: string, h: ImpairmentHeader, lines: readonly EstimateLineDraft[]) =>
+    unwrap(await api.POST('/api/fixed-assets/value-changes', {
+      body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map((l) => estimateLineBody(kind, l)), impairmentId: null },
+    })),
+  save: async (kind: string, id: number, h: ImpairmentHeader, lines: readonly EstimateLineDraft[], rowVersion: string) =>
+    unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
+      params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map((l) => estimateLineBody(kind, l)), rowVersion },
+    })),
+};

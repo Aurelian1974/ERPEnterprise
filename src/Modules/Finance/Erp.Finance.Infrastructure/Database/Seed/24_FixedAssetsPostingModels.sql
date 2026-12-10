@@ -217,7 +217,17 @@ FROM (VALUES
         (19, 'AssetRevaluation', N'REV_GAIN',         1, 'FixedAsset',               NULL,   0),
         (20, 'AssetRevaluation', N'REV_GAIN',         2, 'RevaluationGain',          N'7813', 4),
         (21, 'AssetRevaluation', N'REV_LOSS',         1, 'RevaluationLoss',          N'6813', 4),
-        (22, 'AssetRevaluation', N'REV_LOSS',         2, 'FixedAsset',               NULL,   0))
+        (22, 'AssetRevaluation', N'REV_LOSS',         2, 'FixedAsset',               NULL,   0),
+        -- Reclasificarea (pasul M4.6): soldurile trec din conturile grupei vechi (...Out) in cele ale grupei noi (...In): „21x nou = 21x vechi”,
+        -- „28xx vechi = 28xx nou”, „29xx vechi = 29xx nou”, „105 vechi = 105 nou”.
+        (23, 'ReclassGrossIn',         NULL, 1, 'FixedAsset',               NULL,   0),
+        (24, 'ReclassGrossOut',        NULL, 2, 'FixedAsset',               NULL,   0),
+        (25, 'ReclassDepreciationOut', NULL, 1, 'AccumulatedDepreciation',  NULL,   0),
+        (26, 'ReclassDepreciationIn',  NULL, 2, 'AccumulatedDepreciation',  NULL,   0),
+        (27, 'ReclassImpairmentOut',   NULL, 1, 'ImpairmentAllowance',      NULL,   0),
+        (28, 'ReclassImpairmentIn',    NULL, 2, 'ImpairmentAllowance',      NULL,   0),
+        (29, 'ReclassReserveOut',      NULL, 1, 'RevaluationReserve',       N'105',  0),
+        (30, 'ReclassReserveIn',       NULL, 2, 'RevaluationReserve',       N'105',  0))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixModificat' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90

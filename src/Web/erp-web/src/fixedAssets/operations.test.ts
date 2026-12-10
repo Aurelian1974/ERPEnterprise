@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
+import { ESTIMATE, estimateErrors, estimateLineBody, RECLASS, type EstimateLineDraft, impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
 
 const line = (assetId: number, locationId: number | null, costCenterId: number | null): TransferLineDraft => ({
@@ -113,5 +113,26 @@ describe('reevaluarea (m4-04)', () => {
 
   it('trimite valoarea justă ca valoare recuperabilă, fără sumă', () => {
     expect(revaluationLineBody(rev('1.080.000,00', '240'))).toEqual({ assetId: 7, recoverableValue: 1_080_000, remainingLifeMonths: 240, asComponent: false });
+  });
+});
+
+describe('estimări și reclasificări (M4.6)', () => {
+  const line: EstimateLineDraft = {
+    assetId: 7, inventoryNumber: 'MF7', name: 'Mașină', bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '', groupId: null, classificationId: null,
+  };
+
+  it('cere la estimare cel puțin o estimare nouă și o valoare reziduală pozitivă', () => {
+    expect(estimateErrors(ESTIMATE, '2026-12-10', [line])).toEqual(['fa.est.changeRequired']);
+    expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, salvage: '-5' }])).toEqual(['fa.est.salvageInvalid']);
+    expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, remainingLife: '12' }])).toEqual([]);
+  });
+
+  it('cere la reclasificare grupa nouă și trimite numai grupa și clasa', () => {
+    expect(estimateErrors(RECLASS, '2026-12-10', [line])).toEqual(['fa.est.groupRequired']);
+    expect(estimateLineBody(RECLASS, { ...line, groupId: 3, remainingLife: '12' }))
+      .toEqual({ assetId: 7, asComponent: false, newAssetGroupId: 3, newClassificationId: null });
+    expect(estimateLineBody(ESTIMATE, { ...line, bookCode: 'TAX', remainingLife: '60', salvage: '2.400,00' })).toEqual({
+      assetId: 7, asComponent: false, bookCode: 'TAX', remainingLifeMonths: 60, newDepreciationProfileId: null, newSalvageValue: 2400,
+    });
   });
 });

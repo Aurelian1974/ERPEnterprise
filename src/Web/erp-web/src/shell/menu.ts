@@ -275,6 +275,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-value-changes', label: 'menu.faValueChanges', path: '/mijloace-fixe/modernizari', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
       { id: 'fa-impairments', label: 'menu.faImpairments', path: '/mijloace-fixe/deprecieri', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
       { id: 'fa-revaluations', label: 'menu.faRevaluations', path: '/mijloace-fixe/reevaluari', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
+      { id: 'fa-estimates', label: 'menu.faEstimates', path: '/mijloace-fixe/estimari', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.ViewValues' },
       { id: 'fa-depreciation', label: 'menu.faDepreciation', path: '/mijloace-fixe/amortizare', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },
       { id: 'fa-readings', label: 'menu.faReadings', path: '/mijloace-fixe/citiri', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-tax', label: 'menu.faTaxDepreciation', path: '/mijloace-fixe/contabil-fiscal', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },

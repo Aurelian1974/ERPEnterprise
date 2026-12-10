@@ -19215,6 +19215,10 @@ export interface components {
             notes: null | string;
             /** Format: double */
             recoverableValue: null | number;
+            /** Format: int32 */
+            newClassificationId?: null | number;
+            /** Format: int32 */
+            oldAssetGroupId?: null | number;
         };
         AssetValueChangeLineInput: {
             /** Format: int64 */
@@ -19233,6 +19237,17 @@ export interface components {
             notes?: null | string;
             /** Format: double */
             recoverableValue?: null | number;
+            bookCode?: null | string;
+            /** Format: int32 */
+            newDepreciationProfileId?: null | number;
+            /** Format: double */
+            newSalvageValue?: null | number;
+            /** Format: double */
+            newUnitsTotal?: null | number;
+            /** Format: int32 */
+            newAssetGroupId?: null | number;
+            /** Format: int32 */
+            newClassificationId?: null | number;
         };
         AssetValueChangeListItemDto: {
             /** Format: int64 */

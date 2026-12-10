@@ -36,8 +36,6 @@ BEGIN
         THROW 65016, N'Documentul a fost modificat între timp de alt utilizator; reîncărcați documentul.', 1;
     IF NOT EXISTS (SELECT 1 FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id)
         THROW 65406, N'Documentul are cel puțin o fișă.', 1;
-    IF @Kind NOT IN ('IMPROVEMENT', 'IMPAIRMENT', 'IMPAIRMENT_REVERSAL', 'REVALUATION')
-        THROW 65406, N'Acest fel de document nu se poate valida încă.', 1;
 
     DECLARE @Assets fa.AssetIdList;
     INSERT INTO @Assets (Id) SELECT DISTINCT AssetId FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id;
@@ -244,6 +242,135 @@ BEGIN
         SELECT RowVersion FROM fa.AssetValueChange WHERE Id = @Id;
         RETURN;
     END;
+
+    -- Schimbarea estimarilor (M4.6): pe regimul liniei, durata totala noua = lunile amortizate + lunile pana la luna efectului + durata ramasa (ca la
+    -- modernizare), profilul, valoarea reziduala si unitatile noi; pe TAX durata totala ramane in intervalul clasei (65440). Valorile vechi raman in
+    -- fa.AssetValueChangeBook pentru stornare; fara jurnal si fara nota. Fisa amortizata complet cu durata noua revine in functiune.
+    IF @Kind = 'ESTIMATE'
+    BEGIN
+        DECLARE @Estimates TABLE (
+            LineId bigint NOT NULL PRIMARY KEY, AssetBookId bigint NOT NULL, AssetId bigint NOT NULL, BookCode varchar(4) NOT NULL, OldLife smallint NOT NULL,
+            NewLife int NOT NULL, OldProfileId int NOT NULL, NewProfileId int NOT NULL, NewMethod tinyint NOT NULL, OldSalvage decimal(19,4) NOT NULL,
+            NewSalvage decimal(19,4) NOT NULL, OldUnits decimal(19,4) NULL, NewUnits decimal(19,4) NULL, Net decimal(19,4) NOT NULL, ClassificationId int NULL);
+        INSERT INTO @Estimates (LineId, AssetBookId, AssetId, BookCode, OldLife, NewLife, OldProfileId, NewProfileId, NewMethod, OldSalvage, NewSalvage, OldUnits,
+            NewUnits, Net, ClassificationId)
+        SELECT l.Id, b.Id, b.AssetId, b.BookCode, b.UsefulLifeMonths,
+               CASE WHEN l.RemainingLifeMonths IS NULL OR np.Method = 5 THEN b.UsefulLifeMonths
+                    ELSE b.PriorDepreciationMonths + ISNULL(v.DepreciatedMonths, 0)
+                         + CASE WHEN n.NextMonth < @Month THEN DATEDIFF(MONTH, n.NextMonth, @Month) ELSE 0 END + l.RemainingLifeMonths END,
+               b.DepreciationProfileId, np.Id, np.Method, b.SalvageValue, COALESCE(l.NewSalvageValue, b.SalvageValue), b.UnitsTotal,
+               COALESCE(l.NewUnitsTotal, b.UnitsTotal),
+               ISNULL(v.GrossValue, 0) - ISNULL(v.AccumulatedDepreciation, 0) - ISNULL(v.Impairment, 0), a.ClassificationId
+        FROM fa.AssetValueChangeLine AS l
+        JOIN fa.Asset AS a ON a.Id = l.AssetId
+        JOIN fa.AssetBook AS b WITH (UPDLOCK) ON b.AssetId = l.AssetId AND b.BookCode = l.BookCode
+        JOIN fa.DepreciationProfile AS np ON np.Id = COALESCE(l.NewDepreciationProfileId, b.DepreciationProfileId)
+        LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = b.AssetId AND v.BookCode = b.BookCode
+        OUTER APPLY (
+            SELECT COALESCE(DATEADD(MONTH, 1, MAX(x.PeriodDate)), DATEADD(MONTH, b.PriorDepreciationMonths, b.DepreciationStart)) AS NextMonth
+            FROM (SELECT g.PeriodDate FROM fa.AssetLedger AS g
+                  WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'DEPRECIATION'
+                  GROUP BY g.PeriodDate
+                  HAVING SUM(CAST(g.MonthsDelta AS int)) > 0 OR SUM(g.DepreciationDelta) <> 0) AS x
+        ) AS n
+        WHERE l.AssetValueChangeId = @Id;
+
+        IF (SELECT COUNT(*) FROM @Estimates) <> (SELECT COUNT(*) FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id)
+            THROW 65406, N'Regimul unei linii nu mai există pe fișă.', 1;
+        IF EXISTS (SELECT 1 FROM @Estimates WHERE NewLife > 32767 OR (NewMethod NOT IN (4, 5) AND NewLife < 1))
+            THROW 65406, N'Durata totală nouă nu este validă.', 1;
+        IF EXISTS (SELECT 1 FROM @Estimates WHERE NewMethod = 4 AND (NewUnits IS NULL OR NewUnits <= 0))
+            THROW 65406, N'Metoda pe unități produse cere totalul de unități estimat.', 1;
+        IF EXISTS (SELECT 1 FROM @Estimates WHERE NewSalvage > Net AND NewSalvage <> OldSalvage)
+            THROW 65406, N'Valoarea reziduală nouă depășește valoarea netă a regimului.', 1;
+
+        DECLARE @EstimateTaxLife nvarchar(30) = (
+            SELECT TOP (1) a.InventoryNumber
+            FROM @Estimates AS e
+            JOIN fa.Asset AS a ON a.Id = e.AssetId
+            JOIN fa.AssetClassification AS c ON c.Id = e.ClassificationId
+            WHERE e.BookCode = 'TAX' AND e.NewLife <> e.OldLife AND c.MinLifeYears IS NOT NULL
+              AND (e.NewLife < CEILING(c.MinLifeYears * 12) OR (c.MaxLifeYears IS NOT NULL AND e.NewLife > FLOOR(c.MaxLifeYears * 12)))
+            ORDER BY a.InventoryNumber);
+        IF @EstimateTaxLife IS NOT NULL
+        BEGIN
+            DECLARE @EstimateTaxMessage nvarchar(400) = CONCAT(N'Durata fiscală totală nouă a fișei ', @EstimateTaxLife,
+                N' este în afara intervalului clasei din catalog (HG 2139/2004).');
+            THROW 65440, @EstimateTaxMessage, 1;
+        END;
+
+        UPDATE fa.AssetValueChange
+        SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+
+        UPDATE l SET PriorAssetStatus = a.Status
+        FROM fa.AssetValueChangeLine AS l JOIN fa.Asset AS a ON a.Id = l.AssetId
+        WHERE l.AssetValueChangeId = @Id;
+
+        INSERT INTO fa.AssetValueChangeBook (AssetValueChangeLineId, AssetBookId, OldUsefulLifeMonths, NewUsefulLifeMonths, OldDepreciationProfileId,
+            OldSalvageValue, OldUnitsTotal)
+        SELECT LineId, AssetBookId, OldLife, CAST(NewLife AS smallint), OldProfileId, OldSalvage, OldUnits
+        FROM @Estimates;
+
+        UPDATE b
+        SET UsefulLifeMonths = CAST(e.NewLife AS smallint), DepreciationProfileId = e.NewProfileId, SalvageValue = e.NewSalvage, UnitsTotal = e.NewUnits,
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        FROM fa.AssetBook AS b
+        JOIN @Estimates AS e ON e.AssetBookId = b.Id;
+
+        UPDATE a SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        FROM fa.Asset AS a
+        WHERE a.Status = 4 AND EXISTS (SELECT 1 FROM fa.AssetValueChangeLine AS l
+                                       WHERE l.AssetValueChangeId = @Id AND l.AssetId = a.Id AND l.RemainingLifeMonths IS NOT NULL);
+
+        EXEC fa.usp_AssetValueChange_Effects @CompanyId = @CompanyId, @Id = @Id;
+
+        SELECT RowVersion FROM fa.AssetValueChange WHERE Id = @Id;
+        RETURN;
+    END;
+
+    -- Reclasificarea (M4.6): fisa trece in grupa (si clasa) noua; pe fiecare regim cu sold, RECLASS_OUT scoate valoarea, amortizarea, deprecierea si
+    -- rezerva din grupa veche si RECLASS_IN le pune in cea noua, in luna efectului (suma neta zero); nota muta soldurile intre conturile grupelor.
+    -- Grupa si clasa vechi raman pe linie pentru stornare.
+    IF @Kind = 'RECLASS'
+    BEGIN
+        IF EXISTS (SELECT 1 FROM fa.AssetValueChangeLine AS l JOIN fa.Asset AS a ON a.Id = l.AssetId
+                   WHERE l.AssetValueChangeId = @Id AND a.AssetGroupId = l.NewAssetGroupId)
+            THROW 65450, N'Grupa nouă este aceeași cu grupa curentă a fișei.', 1;
+
+        UPDATE fa.AssetValueChange
+        SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id;
+
+        UPDATE l
+        SET PriorAssetStatus = a.Status, OldAssetGroupId = a.AssetGroupId, OldClassificationId = a.ClassificationId
+        FROM fa.AssetValueChangeLine AS l JOIN fa.Asset AS a ON a.Id = l.AssetId
+        WHERE l.AssetValueChangeId = @Id;
+
+        UPDATE a
+        SET AssetGroupId = l.NewAssetGroupId, ClassificationId = COALESCE(l.NewClassificationId, a.ClassificationId), ModifiedAt = SYSUTCDATETIME(),
+            ModifiedBy = @UserId
+        FROM fa.Asset AS a
+        JOIN fa.AssetValueChangeLine AS l ON l.AssetId = a.Id AND l.AssetValueChangeId = @Id;
+
+        INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, ImpairmentDelta, ReserveDelta, DocumentType,
+            DocumentId, DocumentLineId, CreatedBy)
+        SELECT l.AssetId, v.BookCode, @Month, m.MovementType, m.Sign * v.GrossValue, m.Sign * v.AccumulatedDepreciation, m.Sign * v.Impairment,
+               m.Sign * v.RevaluationReserve, 'FixedAssets.AssetValueChange', @Id, l.Id, @UserId
+        FROM fa.AssetValueChangeLine AS l
+        JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId
+        CROSS JOIN (VALUES ('RECLASS_OUT', -1), ('RECLASS_IN', 1)) AS m (MovementType, Sign)
+        WHERE l.AssetValueChangeId = @Id
+          AND (v.GrossValue <> 0 OR v.AccumulatedDepreciation <> 0 OR v.Impairment <> 0 OR v.RevaluationReserve <> 0);
+
+        EXEC fa.usp_AssetValueChange_Effects @CompanyId = @CompanyId, @Id = @Id;
+
+        SELECT RowVersion FROM fa.AssetValueChange WHERE Id = @Id;
+        RETURN;
+    END;
+
+    IF @Kind <> 'IMPROVEMENT'
+        THROW 65406, N'Acest fel de document nu se poate valida încă.', 1;
 
     -- Regimurile fiselor, cu valorile curente si luna de la care continua planul (dupa ultima luna amortizata neta).
     DECLARE @Books TABLE (

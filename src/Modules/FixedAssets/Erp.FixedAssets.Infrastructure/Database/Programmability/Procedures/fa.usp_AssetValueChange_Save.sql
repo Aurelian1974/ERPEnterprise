@@ -42,6 +42,12 @@ BEGIN
                                                            AND a.InventoryNumber IS NOT NULL))
         THROW 65015, N'O fișă aleasă nu există în firma curentă.', 1;
 
+    -- Campurile felurilor M4.6 apar numai pe felul lor: grupa si clasa noua la reclasificare, metoda, valoarea reziduala si unitatile la estimare.
+    IF @ChangeKind <> 'RECLASS' AND EXISTS (SELECT 1 FROM @Lines WHERE NewAssetGroupId IS NOT NULL OR NewClassificationId IS NOT NULL)
+        THROW 65406, N'Grupa și clasa nouă se schimbă numai prin reclasificare.', 1;
+    IF @ChangeKind <> 'ESTIMATE' AND EXISTS (SELECT 1 FROM @Lines WHERE NewDepreciationProfileId IS NOT NULL OR NewSalvageValue IS NOT NULL OR NewUnitsTotal IS NOT NULL)
+        THROW 65406, N'Metoda, valoarea reziduală și unitățile se schimbă numai prin schimbarea estimărilor.', 1;
+
     IF @ChangeKind = 'IMPROVEMENT'
     BEGIN
         IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.Status NOT IN (2, 3, 4))
@@ -96,6 +102,55 @@ BEGIN
             THROW 65406, N'Reevaluarea are pe linie numai valoarea justă și, opțional, durata rămasă nouă.', 1;
     END;
 
+    -- Schimbarea estimarilor (M4.6, MVM-DNU): pe un regim al fisei, durata ramasa noua (de la luna efectului) si/sau, pe regimurile contabile (BOOK,
+    -- IFRS), metoda (profilul) si valoarea reziduala; unitatile totale pe profilul pe unitati. Pe TAX se schimba numai durata (intervalul clasei,
+    -- 65440, la validare). Fara suma, valoare din raport, componenta sau sursa.
+    IF @ChangeKind = 'ESTIMATE'
+    BEGIN
+        IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.Status NOT IN (2, 3, 4))
+            THROW 65401, N'Estimările se schimbă numai pe fișele în funcțiune, în conservare sau amortizate complet.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.BookCode IS NULL
+                   OR NOT EXISTS (SELECT 1 FROM fa.AssetBook AS b WHERE b.AssetId = l.AssetId AND b.BookCode = l.BookCode))
+            THROW 65406, N'Alegeți regimul fișei pe care se schimbă estimarea.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE RemainingLifeMonths IS NULL AND NewDepreciationProfileId IS NULL AND NewSalvageValue IS NULL AND NewUnitsTotal IS NULL)
+            THROW 65406, N'Pe fiecare linie schimbați cel puțin durata, metoda, valoarea reziduală sau unitățile.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE BookCode = 'TAX' AND (NewDepreciationProfileId IS NOT NULL OR NewSalvageValue IS NOT NULL OR NewUnitsTotal IS NOT NULL))
+            THROW 65406, N'Pe regimul fiscal se schimbă numai durata, în intervalul clasei; metoda fiscală rămâne cea de la intrare.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines AS l
+                   WHERE l.NewDepreciationProfileId IS NOT NULL
+                     AND NOT EXISTS (SELECT 1 FROM fa.DepreciationProfile AS p
+                                     WHERE p.Id = l.NewDepreciationProfileId AND p.IsActive = 1
+                                       AND p.AllowedBooks & CASE l.BookCode WHEN 'BOOK' THEN 1 WHEN 'TAX' THEN 2 ELSE 4 END <> 0))
+            THROW 65406, N'Profilul de amortizare ales nu există, este inactiv sau nu se folosește pe regimul liniei.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE Amount IS NOT NULL OR RecoverableValue IS NOT NULL OR AsComponent = 1 OR SourceDocumentType IS NOT NULL)
+            THROW 65406, N'Schimbarea estimărilor nu are sumă, valoare din raport, componentă sau document sursă.', 1;
+    END;
+
+    -- Reclasificarea (M4.6, MVM-RCL): grupa noua (alta decat cea curenta, 65450; aceeasi natura, nu investitii sau obiecte de inventar) si, optional,
+    -- clasa noua din catalog; regimul, sumele si duratele raman.
+    IF @ChangeKind = 'RECLASS'
+    BEGIN
+        IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.Status NOT IN (2, 3, 4))
+            THROW 65401, N'Se reclasifică numai fișele în funcțiune, în conservare sau amortizate complet.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE NewAssetGroupId IS NULL)
+            THROW 65406, N'Alegeți grupa nouă pentru fiecare fișă.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.AssetGroupId = l.NewAssetGroupId)
+            THROW 65450, N'Grupa nouă este aceeași cu grupa curentă a fișei.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines AS l
+                   JOIN fa.Asset AS a ON a.Id = l.AssetId
+                   JOIN fa.AssetGroup AS o ON o.Id = a.AssetGroupId
+                   LEFT JOIN fa.AssetGroup AS n ON n.Id = l.NewAssetGroupId AND n.CompanyId = @CompanyId AND n.IsActive = 1
+                   WHERE n.Id IS NULL OR n.Nature <> o.Nature OR n.Nature IN (4, 5))
+            THROW 65406, N'Grupa nouă trebuie să fie o grupă activă a firmei, de aceeași natură (corporală, necorporală, teren).', 1;
+        IF EXISTS (SELECT 1 FROM @Lines AS l
+                   WHERE l.NewClassificationId IS NOT NULL
+                     AND NOT EXISTS (SELECT 1 FROM fa.AssetClassification AS c WHERE c.Id = l.NewClassificationId AND c.IsSelectable = 1 AND c.ValidTo IS NULL))
+            THROW 65406, N'Clasa nouă trebuie să fie o clasă în vigoare a catalogului, cu durate.', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE BookCode IS NOT NULL OR Amount IS NOT NULL OR RecoverableValue IS NOT NULL OR RemainingLifeMonths IS NOT NULL
+                   OR AsComponent = 1 OR SourceDocumentType IS NOT NULL)
+            THROW 65406, N'Reclasificarea are pe linie numai grupa și, opțional, clasa nouă.', 1;
+    END;
+
     IF @Id IS NULL
     BEGIN
         INSERT INTO fa.AssetValueChange (CompanyId, TransactionTypeId, ChangeKind, DocumentDate, EffectiveMonth, ReasonId, ConstructionId, Status, Notes,
@@ -123,9 +178,10 @@ BEGIN
     END
 
     INSERT INTO fa.AssetValueChangeLine (AssetValueChangeId, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName,
-        SourceDocumentType, SourceDocumentId, SourceLineId, NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue)
+        SourceDocumentType, SourceDocumentId, SourceLineId, NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue,
+        NewClassificationId)
     SELECT @Id, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName, SourceDocumentType, SourceDocumentId, SourceLineId,
-           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue
+           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue, NewClassificationId
     FROM @Lines;
 
     SELECT Id, RowVersion FROM fa.AssetValueChange WHERE Id = @Id;

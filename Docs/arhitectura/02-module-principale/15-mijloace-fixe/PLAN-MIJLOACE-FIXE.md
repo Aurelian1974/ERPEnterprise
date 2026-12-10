@@ -56,7 +56,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M4.3 | Deprecierea și reluarea ei (`MVM-DEP`, `MVM-DEPR`): `IMPAIRMENT` / `IMPAIRMENT_REVERSAL` în jurnal, limitele `65420`, `65421`, raportul de evaluare atașat cerut de tranzacție (`65430`), planul pe valoarea netă nouă, nota `6813` = `29xx` și `29xx` = `7813`; ecranul m4-03 | M4-A3 | ✓ |
 | M4.4 | Reevaluarea ocazională (`MVM-REV`): calculatorul în C# (metoda netă implicită, brută din setare), rezerva păstrată pe bun, creșterea în `105` și descreșterea mai întâi pe rezervă, apoi pe cheltuială; transferul surplusului în `AML` (linia `SURPLUS_TRANSFER`, `REVALUATION_TRANSFER` în jurnal, după `RevaluationSurplusTransfer`), regimul `TAX` numai pe grupele cu `RevaluationAffectsTax` și rezerva impozabilă în `IFiscalDepreciationQuery` (D101 rd. 8); ecranul m4-04 și transferul din m3-01 | M4-A4 | ✓ |
 | M4.5 | Reevaluarea în masă (`MVM-REVM`): filtrul (grupă, gestiune, loc), importul raportului evaluatorului (`FixedAssets.Revaluation.Import`, `65431`, nimic salvat dacă un rând e greșit), liniile cu creștere și scădere, nota pe grupă; ecranul m4-05 | M4-A5 | ✓ |
-| M4.6 | Schimbarea estimărilor (`MVM-DNU`: durata, metoda sau valoarea reziduală; durata fiscală în intervalul clasei `65440`) și reclasificarea în altă grupă (`MVM-RCL`: `RECLASS_OUT`/`RECLASS_IN`, componenta C2 `Reclassification`, `65450`), cu planul recalculat prospectiv | Cazurile 4.9 | De făcut |
+| M4.6 | Schimbarea estimărilor (`MVM-DNU`: durata, metoda sau valoarea reziduală; durata fiscală în intervalul clasei `65440`) și reclasificarea în altă grupă (`MVM-RCL`: `RECLASS_OUT`/`RECLASS_IN`, componenta C2 `Reclassification`, `65450`), cu planul recalculat prospectiv; ecranul „Estimări și reclasificări” | Cazurile 4.9 | ✓ |
 | M4.7 | Conservarea (`CNS-PUN`, `CNS-REP`): starea 3, regimurile suspendate după `ConservationSuspendsBook`/`ConservationSuspendsTax`, `65460`, repunerea care prelungește durata cu lunile suspendate (planul nou), `MijlocFixConservat`/`MijlocFixRepusInFunctiune`, legătura cu excepția `SUSPENDED` din `AML`; ecranul m4-06 | M4-A6 | De făcut |
 | M4.8 | Compunerea și descompunerea (`CDM-CMP`, `CDM-DSC`): `fa.AssetRestructure` cu sursele și țintele, `MERGE_OUT/IN` și `SPLIT_OUT/IN` pe fiecare regim, totalurile păstrate la ban (rotunjirea pe ultima țintă, `65473`/`65482` ca verificări de siguranță), `65470–65472`, `65480`, `65481`, sursele în starea 7 cu `core.DocumentLink`, procesul-verbal, `MijlocFixRestructurat`; ecranele m4-07 și m4-08 | M4-A7, A8 | De făcut |
 | M4.9 | Rapoartele M4 (bunuri pe responsabil, mișcări în perioadă, modernizări și reevaluări, deprecieri active, bunuri în conservare), tab-ul „Istoric” al fișei completat cu documentele M4, dezactivarea regimului IFRS cu documente (`65009`, rămasă din M1), și testul E2E al operațiilor, cu verificarea vizuală a ecranelor m4-01…m4-08 | M4-A1…A10 (fluxurile) | De făcut |
@@ -298,6 +298,17 @@ Teste:
 - unitare 79/79: citirea CSV-ului cu erorile pe rând, nota pe grupă din previzualizare;
 - Vitest 579/579; lint și tipurile fără erori.
 
+**M4.6 (10.12.2026).** Migrarea `2026.12.210_FixedAssets_EstimatesReclass`: pe `fa.AssetValueChangeLine` coloanele `NewClassificationId`, `OldAssetGroupId`, `OldClassificationId`, iar tipul `fa.AssetValueChangeLineList` primește `NewClassificationId`:
+- `MVM-DNU` (felul `ESTIMATE`): `fa.usp_AssetValueChange_Save` verifică regimul, schimbarea cerută, profilul activ și permis pe regim și interdicțiile pe `TAX`; validarea verifică unitățile, valoarea reziduală față de valoarea netă și durata fiscală în intervalul clasei (`65440`), păstrează valorile vechi în `fa.AssetValueChangeBook` și refăce planul de la luna efectului;
+- `MVM-RCL` (felul `RECLASS`): grupa de aceeași natură, activă (`65450` la aceeași grupă), clasa selectabilă; validarea mută fișa și scrie `RECLASS_OUT`/`RECLASS_IN` pe regimurile cu sold; nota `MijlocFixModificat` (componentele `Reclass*In/Out`, liniile 23–30 din seed) mută valoarea, amortizarea, deprecierea și rezerva între conturile grupelor;
+- stornarea readuce valorile, grupa și clasa vechi; `fa.usp_AssetOperation_Check` dă `65490` și când un document de modificare a fost validat ulterior pe aceleași fișe.
+Ecranul „Estimări și reclasificări” (`/mijloace-fixe/estimari`, fără machetă).
+
+Teste:
+- SQL în Docker, Mijloace fixe 89/89 (Finanțe și Contabilitate trecute): `EstimateReclassIntegrationTests` (cazurile 4.9: `65406` profil pe `TAX`, `65440`, planul pe `BOOK` cu 12 luni și valoarea reziduală, stornarea; reclasificarea AUTO → ECHIP cu nota `2131` = `2133`, `65450`, `65490` și stornarea);
+- unitare 80/80: nota reclasificării pe fiecare sold;
+- Vitest 581/581; lint și tipurile fără erori.
+
 Teste:
 - `PlacementAnalyticsIntegrationTests`: nota `214.TM.G02` = `214.CJ.G01`, stornarea inversă, bonul fără schimbare de analitic fără notă;
 - unitare: `OperationRulesTests` (componentele notei, stornarea) și `PostingEngineTests` (sufixul numai pe 21x/28xx/29x, nu peste contul de pe linie);
@@ -316,7 +327,7 @@ Teste:
 - unitare 63/63 și arhitectura 7/7;
 - Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
-## 5. Rămase de făcut (verificat la 10.12.2026, după M4.5)
+## 5. Rămase de făcut (verificat la 10.12.2026, după M4.6)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
@@ -327,6 +338,7 @@ Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în 
 - **M4.3, rămase.** Tabul „Reluări” din macheta m4-03 (reluările apar acum în aceeași listă) și verificarea vizuală a ecranului intră în M4.9. Limita IAS 36 a reluării (cel mult valoarea netă fără depreciere) nu e verificată separat: limita `65421` o acoperă cât timp amortizarea nu s-a schimbat (de confirmat cu contabilul).
 - **M4.4, rămase.** Rândul 8 al D101 (rezerva din reevaluare devenită impozabilă) nu e legat în fișa impozitului pe profit din Finanțe: FA dă suma în `RevaluationReserveTaxable`, iar legarea așteaptă confirmarea formularului D101 2026 (punct deschis din M3.7). Transferul rezervei rămase la ieșire intră în M5. Verificarea vizuală a ecranelor m4-04 și m4-05 intră în M4.9. Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero (aplicată ca metoda netă) sunt de confirmat cu contabilul.
 - **M4.5, rămase.** Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV. Filtrul nu are clasa de catalog (M4 §3.2 o numește; planul cere grupa, gestiunea și locul) și nu se păstrează pe document. Ambele se decid la verificarea vizuală din M4.9.
+- **M4.6, rămase.** Ecranul „Estimări și reclasificări” nu are machetă și nu are câmpul unităților totale (API-ul îl primește, pentru metoda pe unități); verificarea vizuală și reclasificarea unei grupe întregi (acum fișă cu fișă) se decid în M4.9. La reclasificare durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi (de confirmat cu contabilul).
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) intră în M4.9; cererea planului alternativ IFRS (C1) la activare rămâne deschisă.
 - **M3, amânate.** Achizițiile planificate din necesarul A2 în proiecție (cer marcajul de imobilizare pe linia necesarului); citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).
 - **M5–M7.** De detaliat la începutul fiecărei părți (secțiunea 3); M4 este detaliat (M4.1–M4.10).

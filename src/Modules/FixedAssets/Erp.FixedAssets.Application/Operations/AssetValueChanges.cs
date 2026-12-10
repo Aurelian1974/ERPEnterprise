@@ -48,7 +48,7 @@ public static class ValueChangeKinds
     };
 
     /// <summary>Felurile pe care le poate crea aceasta versiune (pasii M4 le adauga pe rand).</summary>
-    public static bool IsAvailable(string kind) => kind is Improvement or Impairment or ImpairmentReversal or Revaluation;
+    public static bool IsAvailable(string kind) => kind is Improvement or Impairment or ImpairmentReversal or Revaluation or Estimate or Reclass;
 
     /// <summary>Felurile cu linia „valoarea din raport” (recuperabila sau justa), scrise prin WriteAppraisalAsync.</summary>
     public static bool IsAppraisal(string kind) => kind is Impairment or ImpairmentReversal or Revaluation;
@@ -76,6 +76,9 @@ public static class ValueChangeOperations
 
     /// <summary>Componenta reevaluarii (M4.4); operatiile REV_* (RevaluationCalculator.Components).</summary>
     public const string RevaluationComponent = "AssetRevaluation";
+
+    /// <summary>Miscarea din jurnal care pune soldurile fisei in grupa noua (M4.6); nota foloseste componentele Reclass*In/Out.</summary>
+    public const string ReclassIn = "RECLASS_IN";
 }
 
 /// <summary>
@@ -83,12 +86,15 @@ public static class ValueChangeOperations
 /// amortizata complet si la componenta), varianta componenta noua cu denumirea ei, linia de factura (MVM-MOD) si observatiile.
 /// </summary>
 public sealed record AssetValueChangeLineInput(long AssetId, decimal? Amount = null, short? RemainingLifeMonths = null, bool AsComponent = false,
-    string? ComponentName = null, long? InvoiceId = null, long? InvoiceLineId = null, string? Notes = null, decimal? RecoverableValue = null);
+    string? ComponentName = null, long? InvoiceId = null, long? InvoiceLineId = null, string? Notes = null, decimal? RecoverableValue = null,
+    string? BookCode = null, int? NewDepreciationProfileId = null, decimal? NewSalvageValue = null, decimal? NewUnitsTotal = null, int? NewAssetGroupId = null,
+    int? NewClassificationId = null);
 
 public sealed record AssetValueChangeLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     int AssetGroupId, byte ComponentPolicy, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent, string? ComponentName,
     long? ComponentAssetId, string? ComponentInventoryNumber, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId,
-    int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue);
+    int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue, int? NewClassificationId = null,
+    int? OldAssetGroupId = null);
 
 /// <summary>
 /// Un regim al unei fise din document (si al componentelor create): valorile si durata curente, lunile ramase si sumele documentului (documentul se
@@ -111,14 +117,14 @@ public sealed record SavedAssetValueChange(long Id, byte[] RowVersion);
 
 public sealed record ValueChangeLineRecord(short LineNumber, long AssetId, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent,
     string? ComponentName, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId, int? NewDepreciationProfileId,
-    decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue = null);
+    decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue = null, int? NewClassificationId = null);
 
 public sealed record AssetValueChangeRecord(long? Id, int CompanyId, int TransactionTypeId, string ChangeKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
     int? ReasonId, long? ConstructionId, string? Notes, IReadOnlyList<ValueChangeLineRecord> Lines, byte[]? RowVersion);
 
 /// <summary>O linie validata: fisa contata pe BOOK (componenta, daca s-a creat), grupa, centrul de cost curent, sursa si suma.</summary>
 public sealed record ValueChangeEffectLine(long LineId, short LineNumber, long AssetId, long? ComponentAssetId, string InventoryNumber, int AssetGroupId,
-    int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, decimal? Amount);
+    int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, decimal? Amount, int? OldAssetGroupId = null);
 
 /// <summary>Sumele documentului din jurnal pe linie, fisa, regim si tip de miscare.</summary>
 public sealed record ValueChangeEffectBook(long LineId, long AssetId, string BookCode, string MovementType, decimal GrossDelta, decimal DepreciationDelta,
@@ -301,6 +307,11 @@ public static class ValueChangeAccounting
             return Revaluation(document, posted, date, reversal);
         }
 
+        if (document.ChangeKind == ValueChangeKinds.Reclass)
+        {
+            return Reclassification(document, posted, date, reversal);
+        }
+
         if (document.ChangeKind != ValueChangeKinds.Improvement)
         {
             return null;
@@ -397,6 +408,49 @@ public static class ValueChangeAccounting
             };
     }
 
+    /// <summary>
+    /// Reclasificarea (M4.6): soldurile BOOK ale fisei (RECLASS_IN) trec din conturile grupei vechi in cele ale grupei noi: „21x nou = 21x vechi”,
+    /// „28xx vechi = 28xx nou”, „29xx vechi = 29xx nou”, „105 vechi = 105 nou”; componentele ...In au grupa noua, ...Out grupa veche.
+    /// </summary>
+    private static AccountingPayload? Reclassification(AssetValueChangeDto document, PostedValueChange posted, DateOnly date, bool reversal)
+    {
+        var sign = reversal ? -1m : 1m;
+        var components = new List<AccountingComponent>();
+        foreach (var line in posted.Lines.Where(l => l.OldAssetGroupId is not null))
+        {
+            var moved = posted.Books.Where(b => b.LineId == line.LineId && b.BookCode == AssetBooks.Book && b.MovementType == ValueChangeOperations.ReclassIn).ToList();
+            void Pair(string kind, decimal amount)
+            {
+                if (amount == 0m)
+                {
+                    return;
+                }
+
+                foreach (var (suffix, group) in new[] { ("In", line.AssetGroupId), ("Out", line.OldAssetGroupId!.Value) })
+                {
+                    components.Add(new AccountingComponent("Reclass" + kind + suffix, sign * amount, sign * amount)
+                    {
+                        AssetGroupId = group, AssetId = line.AssetId, InventoryNumber = line.InventoryNumber, CostCenterId = line.CostCenterId,
+                        SourceLineRef = line.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    });
+                }
+            }
+
+            Pair("Gross", moved.Sum(b => b.GrossDelta));
+            Pair("Depreciation", moved.Sum(b => b.DepreciationDelta));
+            Pair("Impairment", moved.Sum(b => b.ImpairmentDelta));
+            Pair("Reserve", moved.Sum(b => b.ReserveDelta));
+        }
+
+        return components.Count == 0
+            ? null
+            : new AccountingPayload(FixedAssetDocumentTypes.AssetValueChange, document.Number, reversal ? date : document.DocumentDate,
+                reversal ? date : document.DocumentDate, "RON", 1m, [], components)
+            {
+                SourceModule = FixedAssetsModule.Code, DocumentId = document.Id, IsReversal = reversal, ReversedDocumentId = reversal ? document.Id : null,
+            };
+    }
+
     /// <summary>Efectele pe fisa si regim pentru eveniment (cu semn opus la stornare).</summary>
     public static List<AssetValueDelta> Deltas(PostedValueChange posted, IReadOnlyDictionary<long, string> numbers, bool reversal)
     {
@@ -441,7 +495,10 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
             throw ValueChangeRules.Invalid($"Tranzacția {tx.Code} nu este încă disponibilă în această versiune.");
         }
 
-        var saved = ValueChangeKinds.IsAppraisal(kind)
+        var saved = kind is ValueChangeKinds.Estimate or ValueChangeKinds.Reclass
+            ? await WriteEstimateAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.Notes, request.Lines, null,
+                cancellationToken).ConfigureAwait(false)
+            : ValueChangeKinds.IsAppraisal(kind)
             ? await WriteAppraisalAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.ConstructionId, request.Notes,
                 request.Lines, request.ImpairmentId, null, cancellationToken).ConfigureAwait(false)
             : await WriteAsync(null, tx, kind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.ConstructionId, request.Notes,
@@ -454,7 +511,10 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     {
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
         var tx = await transactions.GetAsync(document.TransactionTypeId, cancellationToken).ConfigureAwait(false);
-        var saved = ValueChangeKinds.IsAppraisal(document.ChangeKind)
+        var saved = document.ChangeKind is ValueChangeKinds.Estimate or ValueChangeKinds.Reclass
+            ? await WriteEstimateAsync(document.Id, tx, document.ChangeKind, request.DocumentDate, request.EffectiveMonth, request.ReasonId, request.Notes,
+                request.Lines, request.RowVersion, cancellationToken).ConfigureAwait(false)
+            : ValueChangeKinds.IsAppraisal(document.ChangeKind)
             ? await WriteAppraisalAsync(document.Id, tx, document.ChangeKind, request.DocumentDate, request.EffectiveMonth, request.ReasonId,
                 request.ConstructionId, request.Notes, request.Lines, document.Lines.FirstOrDefault(l => l.SourceDocumentId is not null)?.SourceDocumentId,
                 request.RowVersion, cancellationToken).ConfigureAwait(false)
@@ -582,6 +642,28 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
             sources.Count == 0 ? null : FixedAssetDocumentTypes.AssetValueChange, sources.Count == 0 ? null : impairmentId,
             sources.TryGetValue(l.AssetId, out var sourceLine) ? sourceLine : null, null, null, null, null, ValueChangeRules.Text(l.Notes),
             l.RecoverableValue)).ToList();
+        return await store.SaveAsync(new AssetValueChangeRecord(id, context.CompanyId, tx.Id, kind, documentDate,
+            ValueChangeRules.EffectiveMonth(documentDate, effective), reasonId, null, ValueChangeRules.Text(notes), lines, rowVersion),
+            context.UserId, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ciorna schimbarii estimarilor sau a reclasificarii (M4.6): pe linie regimul si estimarile noi, respectiv grupa si clasa noua; regulile sunt in
+    /// fa.usp_AssetValueChange_Save (65401, 65406, 65450).
+    /// </summary>
+    private async Task<SavedAssetValueChange> WriteEstimateAsync(long? id, TransactionTypeDto tx, string kind, DateOnly documentDate, DateOnly? effective,
+        int? reasonId, string? notes, IReadOnlyList<AssetValueChangeLineInput> inputs, byte[]? rowVersion, CancellationToken ct)
+    {
+        if (inputs.Any(l => l.InvoiceLineId is not null || l.AsComponent || l.Amount is not null || l.RecoverableValue is not null))
+        {
+            throw ValueChangeRules.Invalid("Schimbarea estimărilor și reclasificarea nu au sumă, factură sau componentă.");
+        }
+
+        var estimate = kind == ValueChangeKinds.Estimate;
+        var lines = inputs.Select((l, i) => new ValueChangeLineRecord((short)(i + 1), l.AssetId, estimate ? ValueChangeRules.Text(l.BookCode) : null, null,
+            estimate ? l.RemainingLifeMonths : null, false, null, null, null, null, estimate ? null : l.NewAssetGroupId,
+            estimate ? l.NewDepreciationProfileId : null, estimate ? l.NewSalvageValue : null, estimate ? l.NewUnitsTotal : null, ValueChangeRules.Text(l.Notes),
+            null, estimate ? null : l.NewClassificationId)).ToList();
         return await store.SaveAsync(new AssetValueChangeRecord(id, context.CompanyId, tx.Id, kind, documentDate,
             ValueChangeRules.EffectiveMonth(documentDate, effective), reasonId, null, ValueChangeRules.Text(notes), lines, rowVersion),
             context.UserId, ct).ConfigureAwait(false);

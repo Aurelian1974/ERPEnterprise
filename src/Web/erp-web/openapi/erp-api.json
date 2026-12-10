@@ -93861,6 +93861,20 @@
               "number"
             ],
             "format": "double"
+          },
+          "newClassificationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "oldAssetGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -93924,6 +93938,47 @@
               "number"
             ],
             "format": "double"
+          },
+          "bookCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newDepreciationProfileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "newSalvageValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "newUnitsTotal": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "newAssetGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "newClassificationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
