@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ESTIMATE, estimateErrors, estimateLineBody, RECLASS, type EstimateLineDraft, impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
+import { conservationErrors, monthsSince, settingsMask, suspendedBooks } from './conservationsApi';
 
 const line = (assetId: number, locationId: number | null, costCenterId: number | null): TransferLineDraft => ({
   assetId, inventoryNumber: `MF ${assetId}`, name: 'Laptop', from: '—', locationId, responsibleEmployeeId: null, costCenterId, departmentId: assetId,
@@ -134,5 +135,24 @@ describe('estimări și reclasificări (M4.6)', () => {
     expect(estimateLineBody(ESTIMATE, { ...line, bookCode: 'TAX', remainingLife: '60', salvage: '2.400,00' })).toEqual({
       assetId: 7, asComponent: false, bookCode: 'TAX', remainingLifeMonths: 60, newDepreciationProfileId: null, newSalvageValue: 2400,
     });
+  });
+});
+
+describe('conservarea (M4.7)', () => {
+  it('citește regimurile din masca liniei și din setări', () => {
+    expect(suspendedBooks(2)).toEqual(['TAX']);
+    expect(suspendedBooks(settingsMask(true, true))).toEqual(['BOOK', 'TAX', 'IFRS']);
+    expect(suspendedBooks(null)).toEqual([]);
+  });
+
+  it('numără lunile suspendate până la luna curentă', () => {
+    expect(monthsSince('2026-11-01', '2027-04-01')).toBe(5);
+    expect(monthsSince('2027-04-01', '2026-11-01')).toBe(0);
+    expect(monthsSince(null, '2027-04-01')).toBe(0);
+  });
+
+  it('cere data, fișele și o dată estimată după document', () => {
+    const draft = { transactionTypeId: 1, date: '2026-10-31', effectiveMonth: '', reasonId: null, expectedEnd: '2026-10-01', notes: '', assets: [] };
+    expect(conservationErrors(draft)).toEqual(['fa.mvm.linesRequired', 'fa.cns.expectedInvalid']);
   });
 });

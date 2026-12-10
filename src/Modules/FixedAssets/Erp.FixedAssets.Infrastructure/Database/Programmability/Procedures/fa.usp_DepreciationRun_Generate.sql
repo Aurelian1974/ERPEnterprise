@@ -68,7 +68,7 @@ BEGIN
     JOIN fa.AssetBook AS b ON b.Id = s.AssetBookId
     JOIN fa.Asset AS a ON a.Id = b.AssetId
     WHERE s.IsCurrent = 1 AND s.PeriodMonth = @PeriodMonth AND s.IsSuspended = 0 AND s.Amount > 0
-      AND a.CompanyId = @CompanyId AND a.Status IN (2, 3, 4) AND b.IsSuspended = 0
+      AND a.CompanyId = @CompanyId AND a.Status IN (2, 3, 4) AND (b.IsSuspended = 0 OR b.SuspendedFrom > s.PeriodMonth)
       AND NOT EXISTS (SELECT 1 FROM #Done AS d WHERE d.AssetId = a.Id AND d.BookCode = b.BookCode AND d.PeriodDate = s.PeriodMonth);
 
     INSERT INTO #Lines (AssetId, AssetBookId, BookCode, AssetGroupId, LineKind, PlanMonth, Amount, Units, IsLastMonth, Reason)
@@ -83,7 +83,7 @@ BEGIN
     JOIN fa.Asset AS a ON a.Id = b.AssetId
     JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
     WHERE s.IsCurrent = 1 AND s.PeriodMonth < @PeriodMonth AND s.IsSuspended = 0 AND s.Amount > 0 AND p.Method <> 4
-      AND a.CompanyId = @CompanyId AND a.Status IN (2, 3, 4) AND b.IsSuspended = 0
+      AND a.CompanyId = @CompanyId AND a.Status IN (2, 3, 4) AND (b.IsSuspended = 0 OR b.SuspendedFrom > s.PeriodMonth)
       AND EXISTS (SELECT 1 FROM fa.DepreciationRun AS r WHERE r.CompanyId = @CompanyId AND r.PeriodMonth = s.PeriodMonth AND r.Status = 3)
       AND NOT EXISTS (SELECT 1 FROM #Done AS d WHERE d.AssetId = a.Id AND d.BookCode = b.BookCode AND d.PeriodDate = s.PeriodMonth);
 
@@ -122,7 +122,7 @@ BEGIN
     FROM fa.AssetBook AS b
     JOIN fa.Asset AS a ON a.Id = b.AssetId
     JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId AND p.Method = 4
-    WHERE a.CompanyId = @CompanyId AND a.Status IN (2, 3) AND b.IsSuspended = 0 AND b.DepreciationStart <= @PeriodMonth
+    WHERE a.CompanyId = @CompanyId AND a.Status IN (2, 3) AND (b.IsSuspended = 0 OR b.SuspendedFrom > @PeriodMonth) AND b.DepreciationStart <= @PeriodMonth
       AND NOT EXISTS (SELECT 1 FROM fa.AssetUsageReading AS r WHERE r.AssetId = a.Id AND r.PeriodMonth = @PeriodMonth)
       AND NOT EXISTS (SELECT 1 FROM #Done AS d WHERE d.AssetId = a.Id AND d.BookCode = b.BookCode AND d.PeriodDate = @PeriodMonth);
 
@@ -130,7 +130,7 @@ BEGIN
     SELECT a.Id, b.BookCode, 'SUSPENDED', 0, N'Regim suspendat (conservare): fără amortizare în lună.'
     FROM fa.AssetBook AS b
     JOIN fa.Asset AS a ON a.Id = b.AssetId
-    WHERE a.CompanyId = @CompanyId AND a.Status IN (2, 3) AND b.IsSuspended = 1;
+    WHERE a.CompanyId = @CompanyId AND a.Status IN (2, 3) AND b.IsSuspended = 1 AND ISNULL(b.SuspendedFrom, @PeriodMonth) <= @PeriodMonth;
 
     INSERT INTO #Exceptions (AssetId, BookCode, Kind, IsBlocking, Detail)
     SELECT l.AssetId, l.BookCode, 'FULLY_DEPRECIATED', 0, N'Amortizat complet cu această lună.'

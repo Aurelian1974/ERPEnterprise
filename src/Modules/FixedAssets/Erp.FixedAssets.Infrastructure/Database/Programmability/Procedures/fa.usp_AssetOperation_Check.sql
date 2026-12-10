@@ -64,6 +64,16 @@ BEGIN
             JOIN fa.Asset AS a ON a.Id = l.AssetId
             WHERE d.Status = 3 AND d.ValidatedAt > @ValidatedAt AND NOT (@DocumentType = 'FixedAssets.AssetValueChange' AND d.Id = @DocumentId)
             ORDER BY a.InventoryNumber);
+    -- Conservarile (M4.7) nu scriu in jurnal: punerea sau repunerea validata ulterior pe aceleasi fise.
+    IF @Later IS NULL
+        SET @Later = (
+            SELECT TOP (1) a.InventoryNumber
+            FROM fa.AssetConservationLine AS l
+            JOIN fa.AssetConservation AS d ON d.Id = l.AssetConservationId
+            JOIN @Assets AS s ON s.Id = l.AssetId
+            JOIN fa.Asset AS a ON a.Id = l.AssetId
+            WHERE d.Status = 3 AND d.ValidatedAt > @ValidatedAt AND NOT (@DocumentType = 'FixedAssets.AssetConservation' AND d.Id = @DocumentId)
+            ORDER BY a.InventoryNumber);
     IF @Later IS NOT NULL
     BEGIN
         DECLARE @LaterMessage nvarchar(400) = CONCAT(N'Fișa ', @Later, N' are o operație sau o amortizare validată după acest document; ',

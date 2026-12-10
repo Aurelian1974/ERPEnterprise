@@ -30,7 +30,7 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         return [.. rows.Select(r => new DepreciationPlanBookData(r.AssetBookId, r.AssetId, r.BookCode, r.AssetStatus, r.Method, r.DegressiveCoefficients,
             r.AcceleratedFirstYearPct, r.SwitchToLinear, r.RoundingMode, r.StartConvention, r.UsefulLifeMonths, r.PriorDepreciationMonths, Date(r.DepreciationStart),
             r.SalvageValue, r.IsSuspended, r.UnitsTotal, r.GrossValue, r.AccumulatedDepreciation, r.Impairment, r.DepreciatedMonths, r.UnitsUsed,
-            Date(r.LastDepreciatedMonth), Date(r.OpeningMonth), r.Method == 4 ? [.. readings[r.AssetId]] : null, effectiveMonth, r.PlannedBeforeEffect))];
+            Date(r.LastDepreciatedMonth), Date(r.OpeningMonth), r.Method == 4 ? [.. readings[r.AssetId]] : null, effectiveMonth, r.PlannedBeforeEffect, r.PlannedMonthsBeforeEffect))];
     }
 
     public async Task<int> ReplaceAsync(int companyId, int userId, IReadOnlyList<DepreciationPlanReplacement> plans, string? sourceDocumentType,
@@ -89,7 +89,8 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
     private sealed record InputRow(long AssetBookId, long AssetId, string BookCode, byte AssetStatus, byte Method, string? DegressiveCoefficients,
         decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,
         DateTime? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
-        decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateTime? LastDepreciatedMonth, DateTime? OpeningMonth, decimal PlannedBeforeEffect);
+        decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateTime? LastDepreciatedMonth, DateTime? OpeningMonth, decimal PlannedBeforeEffect,
+        int PlannedMonthsBeforeEffect);
 
     private sealed record ReadingRow(long AssetId, DateTime PeriodMonth, decimal Units);
 

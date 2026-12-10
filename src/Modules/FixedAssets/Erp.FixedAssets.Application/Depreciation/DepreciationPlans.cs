@@ -13,7 +13,7 @@ public sealed record DepreciationPlanBookData(long AssetBookId, long AssetId, st
     decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,
     DateOnly? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
     decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateOnly? LastDepreciatedMonth, DateOnly? OpeningMonth,
-    IReadOnlyList<UsageMonth>? Readings = null, DateOnly? EffectiveMonth = null, decimal PlannedBeforeEffect = 0m);
+    IReadOnlyList<UsageMonth>? Readings = null, DateOnly? EffectiveMonth = null, decimal PlannedBeforeEffect = 0m, int? PlannedMonthsBeforeEffect = null);
 
 /// <summary>Citirea unei luni pentru unitati produse (fa.AssetUsageReading, M3 3.3).</summary>
 public sealed record UsageMonth(DateOnly PeriodMonth, decimal Units);
@@ -120,8 +120,9 @@ public sealed class DepreciationPlanService(IDepreciationPlanStore store, IPreci
         var skipped = 0;
         if (book.EffectiveMonth is { } effect && effect > from && method != DepreciationMethod.UnitsOfProduction)
         {
-            // Lunile dintre prima luna neamortizata si luna efectului pastreaza planul curent; versiunea noua continua dupa ele.
-            skipped = ((effect.Year - from.Year) * 12) + effect.Month - from.Month;
+            // Lunile dintre prima luna neamortizata si luna efectului pastreaza planul curent; versiunea noua continua dupa ele. Numai lunile cu rata
+            // consuma durata: cele suspendate in conservare (fara rand in plan) o prelungesc (M4 3.3).
+            skipped = book.PlannedMonthsBeforeEffect ?? (((effect.Year - from.Year) * 12) + effect.Month - from.Month);
             remainingValue -= book.PlannedBeforeEffect;
             from = effect;
         }

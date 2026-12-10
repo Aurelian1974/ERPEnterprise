@@ -57,10 +57,10 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M4.4 | Reevaluarea ocazională (`MVM-REV`): calculatorul în C# (metoda netă implicită, brută din setare), rezerva păstrată pe bun, creșterea în `105` și descreșterea mai întâi pe rezervă, apoi pe cheltuială; transferul surplusului în `AML` (linia `SURPLUS_TRANSFER`, `REVALUATION_TRANSFER` în jurnal, după `RevaluationSurplusTransfer`), regimul `TAX` numai pe grupele cu `RevaluationAffectsTax` și rezerva impozabilă în `IFiscalDepreciationQuery` (D101 rd. 8); ecranul m4-04 și transferul din m3-01 | M4-A4 | ✓ |
 | M4.5 | Reevaluarea în masă (`MVM-REVM`): filtrul (grupă, gestiune, loc), importul raportului evaluatorului (`FixedAssets.Revaluation.Import`, `65431`, nimic salvat dacă un rând e greșit), liniile cu creștere și scădere, nota pe grupă; ecranul m4-05 | M4-A5 | ✓ |
 | M4.6 | Schimbarea estimărilor (`MVM-DNU`: durata, metoda sau valoarea reziduală; durata fiscală în intervalul clasei `65440`) și reclasificarea în altă grupă (`MVM-RCL`: `RECLASS_OUT`/`RECLASS_IN`, componenta C2 `Reclassification`, `65450`), cu planul recalculat prospectiv; ecranul „Estimări și reclasificări” | Cazurile 4.9 | ✓ |
-| M4.7 | Conservarea (`CNS-PUN`, `CNS-REP`): starea 3, regimurile suspendate după `ConservationSuspendsBook`/`ConservationSuspendsTax`, `65460`, repunerea care prelungește durata cu lunile suspendate (planul nou), `MijlocFixConservat`/`MijlocFixRepusInFunctiune`, legătura cu excepția `SUSPENDED` din `AML`; ecranul m4-06 | M4-A6 | De făcut |
+| M4.7 | Conservarea (`CNS-PUN`, `CNS-REP`): starea 3, regimurile suspendate după `ConservationSuspendsBook`/`ConservationSuspendsTax`, `65460`, repunerea care prelungește durata cu lunile suspendate (planul nou), `MijlocFixConservat`/`MijlocFixRepusInFunctiune`, legătura cu excepția `SUSPENDED` din `AML`; ecranul m4-06 | M4-A6 | ✓ |
 | M4.8 | Compunerea și descompunerea (`CDM-CMP`, `CDM-DSC`): `fa.AssetRestructure` cu sursele și țintele, `MERGE_OUT/IN` și `SPLIT_OUT/IN` pe fiecare regim, totalurile păstrate la ban (rotunjirea pe ultima țintă, `65473`/`65482` ca verificări de siguranță), `65470–65472`, `65480`, `65481`, sursele în starea 7 cu `core.DocumentLink`, procesul-verbal, `MijlocFixRestructurat`; ecranele m4-07 și m4-08 | M4-A7, A8 | De făcut |
 | M4.9 | Rapoartele M4 (bunuri pe responsabil, mișcări în perioadă, modernizări și reevaluări, deprecieri active, bunuri în conservare), tab-ul „Istoric” al fișei completat cu documentele M4, dezactivarea regimului IFRS cu documente (`65009`, rămasă din M1), și testul E2E al operațiilor, cu verificarea vizuală a ecranelor m4-01…m4-08 | M4-A1…A10 (fluxurile) | De făcut |
-| M4.10 | Formularele M4 tipărite (QuestPDF), după celelalte operații M4 (decizia din 10.12.2026): bonul de mișcare 14-2-3A din bonul validat (modelul din anexa 3 la OMFP 2634/2015, rămas din M4.1) și procesul-verbal de compunere/descompunere (M4.7) | M4-A1 (formularul) | De făcut |
+| M4.10 | Formularele M4 tipărite (QuestPDF), după celelalte operații M4 (decizia din 10.12.2026): bonul de mișcare 14-2-3A din bonul validat (modelul din anexa 3 la OMFP 2634/2015, rămas din M4.1), procesul-verbal de compunere/descompunere (M4.8) și procesul-verbal de conservare (m4-06, M4.7) | M4-A1 (formularul) | De făcut |
 | M5 | Ieșirile, factura `FV-MF` cu `IAssetDisposalPort` | M5-A* | De detaliat |
 | M6 | Obiectele de inventar în folosință, `IInUseIssuePort` | M6-A* | De detaliat |
 | M7 | Inventarierea, scanarea, rapoartele, F40, D406 active (`Fin` 2.13), registrul inventar (`Fin` 2.14) | M7-A* | De detaliat |
@@ -309,6 +309,17 @@ Teste:
 - unitare 80/80: nota reclasificării pe fiecare sold;
 - Vitest 581/581; lint și tipurile fără erori.
 
+**M4.7 (10.12.2026).** Migrarea `2026.12.211_FixedAssets_Conservation`: `fa.AssetConservation` (`START`/`END`, `SourceConservationId`), `fa.AssetConservationLine` (starea dinainte, masca regimurilor suspendate, luna de la care, lunile suspendate, `IsOpen` cu index unic = `65460`) și `fa.AssetBook.SuspendedFrom`:
+- `CNS-PUN`: fișele în funcțiune sau amortizate complet trec în starea 3; regimurile din setări sunt suspendate de la luna efectului (`IFRS` după setarea contabilă); planul lor nu mai are rate;
+- `CNS-REP` (`CreateConservationEnd`, din punerea validată, cu toate sau o parte din fișe): starea dinainte, regimurile reluate; planul nou numără numai lunile cu rată (`PlannedMonthsBeforeEffect` din `fa.usp_DepreciationPlan_Inputs`), deci durata se prelungește cu lunile suspendate;
+- calculul lunar (`fa.usp_DepreciationRun_Generate`) amortizează luna documentului și semnalează `SUSPENDED` numai de la `SuspendedFrom`; `fa.usp_AssetOperation_Check` vede conservările ulterioare (`65490`);
+- evenimentele `MijlocFixConservat` și `MijlocFixRepusInFunctiune`, fără notă. Ecranul m4-06 „Conservare”.
+
+Teste:
+- SQL în Docker, Mijloace fixe 90/90: `ConservationIntegrationTests` acoperă M4-A6 (numai `TAX` suspendat, `BOOK` neschimbat, `65460`, repunerea cu 3 luni suspendate și planul fiscal terminat cu 3 luni mai târziu, `65490`, stornările în ordine inversă);
+- unitare 81/81: lunile suspendate nu consumă durata;
+- Vitest 584/584; lint și tipurile fără erori.
+
 Teste:
 - `PlacementAnalyticsIntegrationTests`: nota `214.TM.G02` = `214.CJ.G01`, stornarea inversă, bonul fără schimbare de analitic fără notă;
 - unitare: `OperationRulesTests` (componentele notei, stornarea) și `PostingEngineTests` (sufixul numai pe 21x/28xx/29x, nu peste contul de pe linie);
@@ -327,7 +338,7 @@ Teste:
 - unitare 63/63 și arhitectura 7/7;
 - Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
-## 5. Rămase de făcut (verificat la 10.12.2026, după M4.6)
+## 5. Rămase de făcut (verificat la 10.12.2026, după M4.7)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
@@ -339,6 +350,7 @@ Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în 
 - **M4.4, rămase.** Rândul 8 al D101 (rezerva din reevaluare devenită impozabilă) nu e legat în fișa impozitului pe profit din Finanțe: FA dă suma în `RevaluationReserveTaxable`, iar legarea așteaptă confirmarea formularului D101 2026 (punct deschis din M3.7). Transferul rezervei rămase la ieșire intră în M5. Verificarea vizuală a ecranelor m4-04 și m4-05 intră în M4.9. Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero (aplicată ca metoda netă) sunt de confirmat cu contabilul.
 - **M4.5, rămase.** Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV. Filtrul nu are clasa de catalog (M4 §3.2 o numește; planul cere grupa, gestiunea și locul) și nu se păstrează pe document. Ambele se decid la verificarea vizuală din M4.9.
 - **M4.6, rămase.** Ecranul „Estimări și reclasificări” nu are machetă și nu are câmpul unităților totale (API-ul îl primește, pentru metoda pe unități); verificarea vizuală și reclasificarea unei grupe întregi (acum fișă cu fișă) se decid în M4.9. La reclasificare durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi (de confirmat cu contabilul).
+- **M4.7, rămase.** Procesul-verbal de conservare (butonul „Proces-verbal” din m4-06) intră în M4.10, cu formularele; raportul „Bunuri în conservare” și apariția separată la inventariere intră în M4.9, respectiv M7. Normele metodologice (HG 1/2016) la art. 28 alin. (12) lit. k) nu au fost citite (de verificat cu contabilul). Verificarea vizuală a ecranului m4-06 intră în M4.9.
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) intră în M4.9; cererea planului alternativ IFRS (C1) la activare rămâne deschisă.
 - **M3, amânate.** Achizițiile planificate din necesarul A2 în proiecție (cer marcajul de imobilizare pe linia necesarului); citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).
 - **M5–M7.** De detaliat la începutul fiecărei părți (secțiunea 3); M4 este detaliat (M4.1–M4.10).

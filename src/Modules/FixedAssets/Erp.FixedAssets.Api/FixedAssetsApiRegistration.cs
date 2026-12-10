@@ -144,6 +144,25 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/transfers/{id:long}/cancel", (long id, CancelAssetTransfer body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetTransfer").Saves<SavedAssetTransfer>();
 
+        // Conservarea (M4.7, m4-06).
+        fa.MapGet("/conservations", (byte? status, bool? open, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetConservations(status, open ?? false), ct)).WithName("GetAssetConservations")
+            .Produces<IReadOnlyList<AssetConservationListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/conservations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetConservation(id), ct))
+            .WithName("GetAssetConservation").Produces<AssetConservationDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/conservations", (CreateAssetConservation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAssetConservation").Saves<SavedAssetConservation>();
+        fa.MapPost("/conservations/{id:long}/end", (long id, CreateConservationEnd body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { SourceConservationId = id }, ct)).WithName("CreateConservationEnd").Saves<SavedAssetConservation>();
+        fa.MapPut("/conservations/{id:long}", (long id, SaveAssetConservation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetConservation").Saves<SavedAssetConservation>();
+        fa.MapPost("/conservations/{id:long}/validate", (long id, ValidateAssetConservation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetConservation").Saves<SavedAssetConservation>();
+        fa.MapPost("/conservations/{id:long}/reverse", (long id, ReverseAssetConservation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetConservation").Saves<SavedAssetConservation>();
+        fa.MapPost("/conservations/{id:long}/cancel", (long id, CancelAssetConservation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetConservation").Saves<SavedAssetConservation>();
+
         // Repartizarea soldurilor pe analitice (M4.1c).
         fa.MapGet("/analytic-allocations/preview", (DateOnly date, ISender sender, CancellationToken ct) =>
             sender.Send(new GetAnalyticAllocationPreview(date), ct)).WithName("GetAnalyticAllocationPreview")

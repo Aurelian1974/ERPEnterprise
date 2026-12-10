@@ -167,6 +167,14 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 
 `CNS-PUN` pune fișele în starea 3 și marchează regimurile suspendate după setările `ConservationSuspendsBook` (implicit 0) și `ConservationSuspendsTax` (implicit 1) din M1 §3.11, de la luna următoare documentului. `CNS-REP`, generată din punerea validată, le repune în starea 2 și reia amortizarea de la luna următoare; durata de amortizare se prelungește cu lunile suspendate pe regimurile suspendate. Fără notă contabilă. Cel mult o conservare deschisă pe fișă (`65460`).
 
+Precizări de implementare (M4.7, 10.12.2026; propuneri aprobate autonom):
+
+- Sursa fiscală verificată: Codul fiscal, art. 28 alin. (12) lit. k) (textul ANAF actualizat prin Legea 204/2026): la trecerea în conservare, „în funcție de politica contabilă adoptată”, valoarea fiscală rămasă neamortizată se recuperează pe durata normală de utilizare rămasă, începând cu luna următoare ieșirii din conservare, prin recalcularea cotei. Setarea `ConservationSuspendsTax` (implicit 1) aplică această regulă; normele metodologice (HG 1/2016) nu au fost citite pentru acest punct.
+- Se pun în conservare fișele în funcțiune sau amortizate complet (`65401`); repunerea le readuce în starea dinainte. `IFRS` urmează setarea contabilă `ConservationSuspendsBook`.
+- Suspendarea începe în luna efectului (implicit luna următoare documentului; `fa.AssetBook.SuspendedFrom`): amortizarea lunii documentului se calculează încă. Planul regimului suspendat nu are rate de la luna efectului; la repunere planul nou împarte valoarea rămasă pe lunile rămase din durată, iar lunile suspendate nu se numără (durata se prelungește cu ele; linia repunerii păstrează lunile suspendate).
+- Repunerea poate lua o parte din fișele punerii; celelalte rămân în conservare. Legătura cu punerea e `SourceConservationId`, nu `core.DocumentLink`.
+- Stornarea punerii e blocată cât timp există o repunere validată pe fișele ei (`65490`, care vede și conservările ulterioare); stornarea repunerii readuce fișele în conservare.
+
 ### 3.4 Compunerea și descompunerea (`fa.AssetRestructure`, `CDM`)
 
 **Compunerea** (`CDM-CMP`): două sau mai multe fișe sursă (`65470`) devin o fișă nouă (sau se adaugă la o fișă țintă existentă). Exemple: server, unitate de stocare și UPS cumpărate separat, care funcționează ca un sistem; un utilaj asamblat din subansamble.

@@ -58,3 +58,18 @@ public sealed record MijlocFixModificat(long AssetValueChangeId, string Number, 
 {
     public AccountingPayload? Accounting { get; init; }
 }
+
+/// <summary>O fisa conservata sau repusa: regimurile suspendate (BOOK, TAX, IFRS), luna de la care si lunile suspendate (la repunere).</summary>
+public sealed record ConservedAsset(long AssetId, string InventoryNumber, IReadOnlyList<string> SuspendedBooks, DateOnly? SuspendedFrom,
+    short SuspendedMonths);
+
+/// <summary>
+/// Validarea (sau stornarea, IsReversal) unei puneri in conservare (02.15 M4 5): fisele, regimurile suspendate, luna efectului. Fara nota contabila.
+/// Consumatori: M3 (planul, scris in aceeasi tranzactie), M7.
+/// </summary>
+public sealed record MijlocFixConservat(long AssetConservationId, string Number, DateOnly DocumentDate, DateOnly EffectiveMonth, bool IsReversal,
+    IReadOnlyList<ConservedAsset> Assets) : IntegrationEvent;
+
+/// <summary>Validarea (sau stornarea) unei repuneri in functiune (02.15 M4 5): fisele, regimurile reluate si lunile suspendate.</summary>
+public sealed record MijlocFixRepusInFunctiune(long AssetConservationId, string Number, DateOnly DocumentDate, DateOnly EffectiveMonth, bool IsReversal,
+    IReadOnlyList<ConservedAsset> Assets) : IntegrationEvent;

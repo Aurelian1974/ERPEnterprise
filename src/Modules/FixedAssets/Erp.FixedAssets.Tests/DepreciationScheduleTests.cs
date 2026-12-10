@@ -169,6 +169,27 @@ public sealed class DepreciationScheduleTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M4-A6")]
+    public void The_months_suspended_in_conservation_do_not_consume_the_life_so_the_return_extends_it()
+    {
+        // Amortizat pana in august 2026 (20 de luni din 120), suspendat din septembrie (fara rand in plan), repus din ianuarie 2027: 98.400 − 20.500
+        // = 77.900 se impart pe toate cele 100 de luni ramase, de la ianuarie; durata se prelungeste cu cele 4 luni suspendate.
+        var book = Book(life: 120, accumulated: 20_500m, depreciatedMonths: 20, last: M(2026, 8)) with
+        {
+            EffectiveMonth = M(2027, 1), PlannedBeforeEffect = 0m, PlannedMonthsBeforeEffect = 0,
+        };
+
+        var plan = DepreciationPlanService.Plan(book, Round);
+
+        Assert.Equal(M(2027, 1), plan.FromMonth);
+        Assert.Equal(100, plan.Rows.Count);
+        Assert.Equal(M(2035, 4), plan.Rows[^1].PeriodMonth);
+
+        // Regimul inca suspendat nu are rate.
+        Assert.Empty(DepreciationPlanService.Plan(book with { IsSuspended = true }, Round).Rows);
+    }
+
+    [Fact]
     public void An_opening_asset_continues_after_its_prior_months_and_not_before_the_month_after_the_opening()
     {
         Assert.Equal(M(2026, 1), DepreciationPlanService.FirstPlanMonth(Book(prior: 12, accumulated: 12_300m), M(2025, 1)));
