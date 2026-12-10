@@ -243,6 +243,12 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/depreciation-runs/{id:long}/reverse", (long id, ReverseDepreciationRun body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("ReverseDepreciationRun").Saves<ReversedDepreciationRun>();
+        fa.MapGet("/depreciation-forecast", (DateOnly fromMonth, int years, string bookCode, bool includeConstructions, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDepreciationForecast(fromMonth, years, bookCode, includeConstructions), ct))
+            .WithName("GetDepreciationForecast").Produces<DepreciationForecastDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/constructions/{id:long}/estimated-commissioning", (long id, SetConstructionEstimatedCommissioning body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { Id = id }, ct))
+            .WithName("SetConstructionEstimatedCommissioning").Saves<long>();
     }
 
     private static RouteHandlerBuilder Saves<TResult>(this RouteHandlerBuilder builder) => builder

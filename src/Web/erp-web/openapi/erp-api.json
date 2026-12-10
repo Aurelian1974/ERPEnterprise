@@ -85817,6 +85817,164 @@
         }
       }
     },
+    "/api/fixed-assets/depreciation-forecast": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetDepreciationForecast",
+        "parameters": [
+          {
+            "name": "fromMonth",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "years",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "bookCode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeConstructions",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepreciationForecastDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/constructions/{id}/estimated-commissioning": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "SetConstructionEstimatedCommissioning",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetConstructionEstimatedCommissioning"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -106965,6 +107123,55 @@
           }
         }
       },
+      "DepreciationForecastDto": {
+        "required": [
+          "fromMonth",
+          "toMonth",
+          "bookCode",
+          "groups",
+          "years",
+          "months",
+          "constructions"
+        ],
+        "type": "object",
+        "properties": {
+          "fromMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "toMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookCode": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastGroupYearDto"
+            }
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastYearDto"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastMonthDto"
+            }
+          },
+          "constructions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastConstructionDto"
+            }
+          }
+        }
+      },
       "DepreciationNoteLineDto": {
         "required": [
           "creditAccount",
@@ -112702,6 +112909,111 @@
           }
         }
       },
+      "ForecastConstructionDto": {
+        "required": [
+          "constructionId",
+          "number",
+          "name",
+          "estimatedCommissioningDate",
+          "openAmount",
+          "assetGroupCode",
+          "firstMonth",
+          "amountInHorizon",
+          "missingLife"
+        ],
+        "type": "object",
+        "properties": {
+          "constructionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "estimatedCommissioningDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "openAmount": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "firstMonth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "amountInHorizon": {
+            "type": "string"
+          },
+          "missingLife": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ForecastGroupYearDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "year",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "ForecastMonthDto": {
+        "required": [
+          "periodMonth",
+          "plan",
+          "construction",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "construction": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
       "ForecastSettingsDto": {
         "required": [
           "collectionMode",
@@ -112725,6 +113037,40 @@
           },
           "autoSnapshot": {
             "type": "boolean"
+          }
+        }
+      },
+      "ForecastYearDto": {
+        "required": [
+          "year",
+          "start",
+          "end",
+          "plan",
+          "construction",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "construction": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
           }
         }
       },
@@ -164170,6 +164516,26 @@
           },
           "enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetConstructionEstimatedCommissioning": {
+        "required": [
+          "id",
+          "estimatedCommissioningDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estimatedCommissioningDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },

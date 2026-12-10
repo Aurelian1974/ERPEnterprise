@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activeRun, bookOrder, exceptionKey, monthLabel, runStatusKey, type DepreciationRunListItem, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
+  activeRun, bookOrder, exceptionKey, forecastGroupRows, forecastYearLabel, nextJanuary, monthLabel, runStatusKey, type DepreciationRunListItem, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
 } from './depreciationApi';
 
 const row = (bookCode: string, periodMonth: string, monthNo = 1): DepreciationScheduleRow => ({
@@ -87,5 +87,30 @@ describe('Mijloace fixe › amortizarea lunii (M3.6)', () => {
       'fa.run.status.reversed', 'fa.run.status.cancelled']);
     expect(exceptionKey('COST_CENTER_MISSING')).toBe('fa.run.exception.costCenter');
     expect(exceptionKey('ALTCEVA')).toBe('fa.run.exception.other');
+  });
+});
+
+describe('Mijloace fixe › proiecția amortizării (M3.8)', () => {
+  it('începe implicit din ianuarie anul următor', () => {
+    expect(nextJanuary('2026-12-10')).toBe('2027-01-01');
+  });
+
+  it('etichetează anul calendaristic sau intervalul de 12 luni', () => {
+    expect(forecastYearLabel({ start: '2027-01-01', end: '2027-12-01' })).toBe('2027');
+    expect(forecastYearLabel({ start: '2026-12-01', end: '2027-11-01' })).toBe('12.2026–11.2027');
+  });
+
+  it('așază grupele pe ani fără calcule, cu 0.00 unde lipsesc', () => {
+    const years = [{ year: 1, start: '2027-01-01', end: '2027-12-01', plan: '10.00', construction: '0.00', total: '10.00' },
+      { year: 2, start: '2028-01-01', end: '2028-12-01', plan: '5.00', construction: '0.00', total: '5.00' }];
+    const rows = forecastGroupRows({
+      years,
+      groups: [{ assetGroupId: 7, code: 'IT', name: 'Calculatoare', year: 2, amount: '5.00' },
+        { assetGroupId: 3, code: 'CLAD', name: 'Clădiri', year: 1, amount: '10.00' }],
+    });
+    expect(rows).toEqual([
+      { id: 7, code: 'IT', name: 'Calculatoare', amounts: ['0.00', '5.00'] },
+      { id: 3, code: 'CLAD', name: 'Clădiri', amounts: ['10.00', '0.00'] },
+    ]);
   });
 });

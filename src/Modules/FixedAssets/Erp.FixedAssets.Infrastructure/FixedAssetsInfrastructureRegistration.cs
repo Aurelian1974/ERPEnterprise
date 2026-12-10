@@ -54,6 +54,10 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Contracts.IDepreciationStatusQuery, Depreciation.DepreciationStatusQuery>();
         services.AddScoped<Finance.Contracts.Periods.IPeriodCloseCheck, Depreciation.DepreciationCloseCheck>();
         services.AddTransient<Depreciation.DepreciationRunJob>();
+        // Proiectia (M3 3.7; pasul M3.8): ecranul m3-05 si IDepreciationForecast pentru buget (02.13) si F5.
+        services.AddScoped<Application.Depreciation.IDepreciationForecastStore, Depreciation.DepreciationForecastStore>();
+        services.AddScoped<Application.Depreciation.DepreciationForecastService>();
+        services.AddScoped<Contracts.IDepreciationForecast>(sp => sp.GetRequiredService<Application.Depreciation.DepreciationForecastService>());
         services.AddScoped<ILinkableDocumentSource, Commissioning.AssetIntakeLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Commissioning.FixedAssetUsageProbe>();
         // Investitia in curs (M2.5a): fisa, costurile, sursa decontarii MFI-INC (SETTLE_CIP).

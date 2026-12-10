@@ -17141,6 +17141,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/depreciation-forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/constructions/{id}/estimated-commissioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetConstructionEstimatedCommissioning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -23018,6 +23050,17 @@ export interface components {
             amount: string;
             reason: null | string;
         };
+        DepreciationForecastDto: {
+            /** Format: date */
+            fromMonth: string;
+            /** Format: date */
+            toMonth: string;
+            bookCode: string;
+            groups: components["schemas"]["ForecastGroupYearDto"][];
+            years: components["schemas"]["ForecastYearDto"][];
+            months: components["schemas"]["ForecastMonthDto"][];
+            constructions: components["schemas"]["ForecastConstructionDto"][];
+        };
         DepreciationNoteLineDto: {
             creditAccount: null | string;
             amount: string;
@@ -24575,6 +24618,36 @@ export interface components {
             /** @default false */
             capitalizeBorrowingCostsInBook: boolean;
         };
+        ForecastConstructionDto: {
+            /** Format: int64 */
+            constructionId: number;
+            number: string;
+            name: string;
+            /** Format: date */
+            estimatedCommissioningDate: null | string;
+            openAmount: string;
+            assetGroupCode: string;
+            /** Format: date */
+            firstMonth: null | string;
+            amountInHorizon: string;
+            missingLife: boolean;
+        };
+        ForecastGroupYearDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            year: number;
+            amount: string;
+        };
+        ForecastMonthDto: {
+            /** Format: date */
+            periodMonth: string;
+            plan: string;
+            construction: string;
+            total: string;
+        };
         ForecastSettingsDto: {
             /** Format: uint8 */
             collectionMode: number;
@@ -24583,6 +24656,17 @@ export interface components {
             /** Format: int32 */
             historyMonths: number;
             autoSnapshot: boolean;
+        };
+        ForecastYearDto: {
+            /** Format: int32 */
+            year: number;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            plan: string;
+            construction: string;
+            total: string;
         };
         FxAccountTotalDto: {
             glAccountCode: string;
@@ -38600,6 +38684,12 @@ export interface components {
             /** Format: int32 */
             id: number;
             enabled: boolean;
+        };
+        SetConstructionEstimatedCommissioning: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            estimatedCommissioningDate: null | string;
         };
         SetCurrencyActiveBody: {
             isActive: boolean;
@@ -107290,6 +107380,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReversedDepreciationRun"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationForecast: {
+        parameters: {
+            query: {
+                fromMonth: string;
+                years: number;
+                bookCode: string;
+                includeConstructions: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationForecastDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetConstructionEstimatedCommissioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetConstructionEstimatedCommissioning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
             /** @description Bad Request */

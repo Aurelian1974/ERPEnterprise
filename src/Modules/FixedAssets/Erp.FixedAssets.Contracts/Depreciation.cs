@@ -33,3 +33,17 @@ public interface IDepreciationStatusQuery
 }
 
 public sealed record DepreciationMonthStatusDto(bool IsValidated, string? RunNumber, int EligibleAssets, int MissingAssets, decimal BookAmount, decimal TaxAmount);
+
+/// <summary>
+/// Proiectia amortizarii (02.15 M3 3.7, 6): planurile curente si, optional, investitiile in curs cu data PIF estimata, pe luna, grupa si centru de cost,
+/// pentru bugetul 02.13 si F5 (cheltuiala necash). Achizitiile planificate nu sunt inca incluse (necesarul A2 nu are felul imobilizarii).
+/// </summary>
+public interface IDepreciationForecast
+{
+    Task<IReadOnlyList<DepreciationForecastRowDto>> ForecastAsync(DepreciationForecastRequestDto request, CancellationToken ct);
+}
+
+public sealed record DepreciationForecastRequestDto(int CompanyId, DateOnly FromMonth, int Months, string BookCode, bool IncludeConstructionInProgress,
+    bool IncludePlannedPurchases);
+
+public sealed record DepreciationForecastRowDto(DateOnly PeriodMonth, int AssetGroupId, int? CostCenterId, decimal Amount);

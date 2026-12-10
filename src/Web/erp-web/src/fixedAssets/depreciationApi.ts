@@ -225,3 +225,64 @@ export const runApi = {
   cancel: async (id: number, rowVersion: string) =>
     unwrap(await api.POST('/api/fixed-assets/depreciation-runs/{id}/cancel', { params: { path: { id } }, body: { id, rowVersion } })),
 };
+
+// Proiectia amortizarii (M3.8, macheta m3-05): calculul e pe server (planurile curente si investitiile in curs cu data PIF estimata); ecranul doar aseaza.
+export type DepreciationForecast = components['schemas']['DepreciationForecastDto'];
+export type ForecastYear = components['schemas']['ForecastYearDto'];
+export type ForecastConstruction = components['schemas']['ForecastConstructionDto'];
+
+export interface ForecastFilter {
+  readonly fromMonth: string;
+  readonly years: number;
+  readonly bookCode: string;
+  readonly includeConstructions: boolean;
+}
+
+export const forecastKeys = {
+  all: ['fixed-assets', 'depreciation-forecast'] as const,
+  one: (f: ForecastFilter) => ['fixed-assets', 'depreciation-forecast', f.fromMonth, f.years, f.bookCode, f.includeConstructions] as const,
+};
+
+export function useDepreciationForecast(filter: ForecastFilter) {
+  return useQuery({
+    queryKey: forecastKeys.one(filter),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/depreciation-forecast', { params: { query: { ...filter } }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const forecastApi = {
+  setEstimatedCommissioning: async (id: number, estimatedCommissioningDate: string | null) =>
+    unwrap(await api.POST('/api/fixed-assets/constructions/{id}/estimated-commissioning', {
+      params: { path: { id } }, body: { id, estimatedCommissioningDate },
+    })),
+};
+
+/** Ianuarie urmator: implicitul ecranului (anii calendaristici din macheta). */
+export function nextJanuary(todayIsoDate: string): string {
+  return `${Number(todayIsoDate.slice(0, 4)) + 1}-01-01`;
+}
+
+/** Eticheta unui an al proiectiei: anul calendaristic cand incepe in ianuarie, altfel intervalul „12.2026–11.2027”. */
+export function forecastYearLabel(year: Pick<ForecastYear, 'start' | 'end'>): string {
+  const mm = (iso: string) => `${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+  return year.start.slice(5, 7) === '01' ? year.start.slice(0, 4) : `${mm(year.start)}–${mm(year.end)}`;
+}
+
+/** Grupele ca randuri, cu suma pe fiecare an al proiectiei (lipsa = „0.00”); fara calcule, doar asezare. */
+export function forecastGroupRows(forecast: Pick<DepreciationForecast, 'groups' | 'years'>):
+  { readonly id: number; readonly code: string; readonly name: string; readonly amounts: readonly string[] }[] {
+  const rows = new Map<number, { id: number; code: string; name: string; amounts: string[] }>();
+  for (const g of forecast.groups) {
+    let row = rows.get(g.assetGroupId);
+    if (row === undefined) {
+      row = { id: g.assetGroupId, code: g.code, name: g.name, amounts: forecast.years.map(() => '0.00') };
+      rows.set(g.assetGroupId, row);
+    }
+    const index = forecast.years.findIndex((y) => y.year === g.year);
+    if (index >= 0) {
+      row.amounts[index] = g.amount;
+    }
+  }
+  return [...rows.values()];
+}
