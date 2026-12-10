@@ -12,7 +12,7 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { AssetLineFields, emptyLine, lineErrors, lineFields, money, ReversePanel, useDocumentOptions, type AssetLineDraft, type DocumentOptions } from './DocumentParts';
-import { faDocumentApi, faDocumentKeys, useConstruction, useConstructions, usePendingIntakes, type Construction } from './documentsApi';
+import { faDocumentApi, faDocumentKeys, useConstruction, useConstructions, useConstructionStockIssues, usePendingIntakes, type Construction } from './documentsApi';
 import { parseAmount } from './fixedAssetsApi';
 
 const STATUSES = [1, 2, 3, 9] as const;
@@ -20,7 +20,7 @@ const statusKey = (status: number) => `fa.inc.status.${status}` as TextKey;
 const statusPill = (status: number) => (status === 1 ? 'pill ok' : status === 2 ? 'pill warn' : status === 3 ? 'pill violet' : 'pill off');
 const METHODS = [1, 2, 3] as const;
 
-/** Mijloace fixe › Investiții în curs (m2-05): lista investitiilor, fisa cu costurile, manopera, facturile din coada si decontarea pe fise noi. */
+/** Mijloace fixe › Investiții în curs (m2-05): lista investitiilor, fisa cu costurile, manopera, facturile din coada, bonurile de consum si decontarea pe fise noi. */
 export function ConstructionsPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
@@ -128,6 +128,7 @@ function ConstructionPanel({ id, options, canManage }: { readonly id: number; re
         <>
           <LaborForm construction={data} options={options} />
           <InvoicesForm construction={data} options={options} />
+          <StockIssuesForm construction={data} options={options} />
           {(data.remainingAmount ?? 0) > 0 && <SettleForm construction={data} options={options} />}
         </>
       )}
@@ -412,6 +413,73 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
             constructionId: construction.id, transactionTypeId: transaction.id,
             lines: lines.filter((l) => chosen.has(l.lineId)).map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: l.remainingQty })),
           }), 'fa.inc.invoicesAdded').then((ok) => ok && setChosen(new Set()))}>
+          {t('fa.inc.addInvoices')}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** Bonurile de consum validate pe proiectul investitiei (INC-BC): materialele contate deja „231.INV = 3xx”; adaugarea nu mai face nota, doar acumuleaza costul. */
+function StockIssuesForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
+  const queue = useConstructionStockIssues(construction.id);
+  const { busy, error, run } = useRun();
+  const [picked, setPicked] = useState<ReadonlyMap<number, string>>(new Map());
+  const lines = queue.data ?? [];
+  const transaction = options.lookups.transactions.find((x) => x.documentType === 'FixedAssets.ConstructionCost' && x.behavior === 'Construction.AddStockIssue');
+  if (lines.length === 0 || transaction === undefined) {
+    return null;
+  }
+  return (
+    <fieldset>
+      <legend>{t('fa.inc.stockIssues')}</legend>
+      <table className="simple">
+        <thead>
+          <tr>
+            <th scope="col"><span className="sr-only">{t('fa.pending.actions')}</span></th>
+            <th scope="col">{t('fa.asset.document')}</th>
+            <th scope="col">{t('fa.inc.material')}</th>
+            <th scope="col" className="num">{t('fa.inc.remainingQty')}</th>
+            <th scope="col" className="num">{t('fa.inc.amount')}</th>
+            <th scope="col" className="num">{t('fa.inc.qtyToAdd')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.lineId}>
+              <td>
+                <input type="checkbox" checked={picked.has(l.lineId)} aria-label={t('fa.inc.pickStockIssue', { number: l.number, line: l.lineNumber })}
+                  onChange={(e) => {
+                    const next = new Map(picked);
+                    if (e.target.checked) {
+                      next.set(l.lineId, String(l.remainingQty));
+                    } else {
+                      next.delete(l.lineId);
+                    }
+                    setPicked(next);
+                  }} />
+              </td>
+              <td>{l.number}<div className="muted small">{dateText(l.documentDate)}{l.warehouseCode ? ` · ${l.warehouseCode}` : ''}</div></td>
+              <td>{l.variantCode} · {l.itemName}</td>
+              <td className="num">{String(l.remainingQty)}</td>
+              <td className="num">{money(l.remainingAmount)}</td>
+              <td className="num">
+                {picked.has(l.lineId) && (
+                  <input className="num" inputMode="decimal" value={picked.get(l.lineId)} aria-label={t('fa.inc.qtyToAdd')}
+                    onChange={(e) => setPicked(new Map(picked).set(l.lineId, e.target.value))} />
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={busy || picked.size === 0}
+          onClick={() => void run(() => faDocumentApi.addStockIssues({
+            constructionId: construction.id, transactionTypeId: transaction.id,
+            lines: lines.filter((l) => picked.has(l.lineId)).map((l) => ({ documentId: l.documentId, lineId: l.lineId, qty: parseAmount(picked.get(l.lineId) ?? '') ?? 0 })),
+          }), 'fa.inc.stockIssuesAdded').then((ok) => ok && setPicked(new Map()))}>
           {t('fa.inc.addInvoices')}
         </button>
       </div>

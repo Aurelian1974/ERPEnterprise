@@ -19,6 +19,14 @@ public sealed record StockMovementEventLine(long MovementId, int WarehouseId, in
     /// <summary>Centrul de cost al miscarii sau, lipsa, cel implicit al gestiunii (pentru conturile 6 si 7).</summary>
     public int? CostCenterId { get; init; }
 
+    /// <summary>
+    /// Iesirea pe investitia in curs (02.15 M2.5b, aditiv): linia bonului de consum pe proiectul unei investitii deschise; contrapartida e 231.INV
+    /// (componenta CipPending, cu proiectul), nu cheltuiala.
+    /// </summary>
+    public bool ToConstruction { get; init; }
+
+    public int? ProjectId { get; init; }
+
     /// <summary>Lotul (CKU) miscarii (S4 5.1, aditiv): Id-ul, codul de lot, codul si id-ul CKU-ului, termenul.</summary>
     public int? LotId { get; init; }
 

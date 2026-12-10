@@ -16,7 +16,7 @@ CREATE OR ALTER PROCEDURE fa.usp_Construction_AddCost
     @SourceDocumentRef   nvarchar(100) = NULL
 AS
 BEGIN
-    -- Un cost al investitiei in curs (02.15 M2 3.5, pasul M2.5a): factura de furnizor (INC-FF; legatura CIP_IN o scrie apelantul) sau manopera proprie. Investitia e
+    -- Un cost al investitiei in curs (02.15 M2 3.5, pasii M2.5a-b): factura de furnizor (INC-FF) sau bonul de consum (INC-BC; legatura CIP_IN o scrie apelantul) ori manopera proprie. Investitia e
     -- activa sau decontata partial (65120); costul e pozitiv, manopera cere centrul de cost (65121). Intoarce costul, totalurile si versiunea investitiei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

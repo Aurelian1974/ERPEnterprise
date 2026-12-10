@@ -9,6 +9,7 @@ namespace Erp.Inventory.Application.Costing;
 /// Componentele, cu semnul lor (stornarile vin cu semn opus, notate in rosu):
 ///   intrare: StockIn (stocul, la cost sau la pret cu amanuntul), CounterIn (contrapartida, la cost), MarkupIn si VatIn (378, 4428, la amanunt);
 ///   iesire:  StockOut, CounterOut (la cost sau, la amanunt cu metoda 1, la pretul cu amanuntul), MarkupOut si VatOut (la amanunt cu metoda 2).
+///   iesirea pe investitia in curs (bonul de consum pe proiectul unei investitii, 02.15 M2.5b): CipPending in locul CounterOut („231.INV = 3xx”, cu proiectul).
 /// Predarile si primirile nu au contrapartida (stocul trece dintr-o gestiune in alta), custodia nu se conteaza (bunuri ale tertilor).
 /// </summary>
 public static class StockAccounting
@@ -35,6 +36,7 @@ public static class StockAccounting
             AccountingComponent C(string name, decimal amount) => new(name, amount, amount)
             {
                 OperationTypeCode = m.MovementTypeCode, WarehouseId = m.WarehouseId, CostCenterId = m.CostCenterId, ItemVariantId = m.ItemVariantId,
+                ProjectId = m.ProjectId,
                 SourceLineRef = m.MovementId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
 
@@ -65,7 +67,7 @@ public static class StockAccounting
 
                 if (!NoCounter.Contains(m.MovementTypeCode))
                 {
-                    components.Add(C("CounterOut", byK ? retail!.Value : cost));
+                    components.Add(C(m.ToConstruction ? "CipPending" : "CounterOut", byK ? retail!.Value : cost));
                 }
             }
         }

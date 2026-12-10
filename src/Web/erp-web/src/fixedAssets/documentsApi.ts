@@ -24,6 +24,7 @@ export type ConstructionListItem = S['ConstructionListItemDto'];
 export type Construction = S['ConstructionDto'];
 export type ConstructionCost = S['ConstructionCostDto'];
 export type SettlementLine = S['ConstructionSettlementLineInput'];
+export type ConstructionStockIssue = S['ConstructionStockIssueDto'];
 
 export const DocumentTypes = {
   intake: 'FixedAssets.AssetIntake',
@@ -50,6 +51,7 @@ export const faDocumentKeys = {
   constructions: ['fixed-assets', 'constructions'] as const,
   constructionList: (status: number | undefined) => ['fixed-assets', 'constructions', 'list', status ?? 0] as const,
   construction: (id: number) => ['fixed-assets', 'constructions', 'detail', id] as const,
+  constructionStockIssues: (id: number) => ['fixed-assets', 'constructions', 'stock-issues', id] as const,
 };
 
 export function useDocumentLookups() {
@@ -112,6 +114,14 @@ export function useConstruction(id: number | undefined) {
   });
 }
 
+/** Liniile de investitie ale bonurilor de consum de pe proiectul investitiei, cu ce a ramas de adaugat (INC-BC, M2.5b). */
+export function useConstructionStockIssues(id: number) {
+  return useQuery({
+    queryKey: faDocumentKeys.constructionStockIssues(id),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/constructions/{id}/stock-issues', { params: { path: { id } }, signal })),
+  });
+}
+
 const version = (rowVersion: string) => ({ rowVersion });
 
 export const faDocumentApi = {
@@ -166,6 +176,9 @@ export const faDocumentApi = {
   },
   async addInvoices(body: S['AddInvoicesToConstruction']) {
     return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/invoices', { params: { path: { id: body.constructionId } }, body }));
+  },
+  async addStockIssues(body: S['AddStockIssuesToConstruction']) {
+    return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/stock-issues', { params: { path: { id: body.constructionId } }, body }));
   },
   async reverseCost(costId: number, reason: string, reversalDate: string | null) {
     return unwrap(await api.POST('/api/fixed-assets/construction-costs/{costId}/reverse', { params: { path: { costId } }, body: { costId, reason, reversalDate } }));

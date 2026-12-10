@@ -132,3 +132,21 @@ public sealed class ConstructionLinkSource(IDbSession session) : ILinkableDocume
 
     private sealed record LineRow(long DocumentId, byte DocumentStatus, decimal Amount, string Label);
 }
+
+/// <summary>Proiectele investitiilor in curs deschise (02.15 M2.5b), pentru contarea bonului de consum pe 231.INV in Stocuri.</summary>
+public sealed class ConstructionProjectCheck(IDbSession session) : Erp.Inventory.Contracts.IConstructionProjectCheck
+{
+    public async Task<IReadOnlySet<int>> OpenConstructionProjectsAsync(int companyId, IReadOnlyCollection<int> projectIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(projectIds);
+        if (projectIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var rows = await session.Connection.QueryAsync<int>(new CommandDefinition("fa.usp_Construction_OpenProjects",
+            new { CompanyId = companyId, ProjectIds = JsonSerializer.Serialize(projectIds) }, session.Transaction, commandType: CommandType.StoredProcedure,
+            cancellationToken: ct)).ConfigureAwait(false);
+        return rows.ToHashSet();
+    }
+}

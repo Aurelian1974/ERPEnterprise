@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\Finance\Erp.Finance.Contracts\Erp.Finance.Contracts.csproj" />
     <!-- Liniile de imobilizare ale facturilor de furnizor (coada M2.4) prin contractele Achizitiilor. -->
     <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Contracts\Erp.Purchasing.Contracts.csproj" />
+    <ProjectReference Include="..\..\Inventory\Erp.Inventory.Contracts\Erp.Inventory.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

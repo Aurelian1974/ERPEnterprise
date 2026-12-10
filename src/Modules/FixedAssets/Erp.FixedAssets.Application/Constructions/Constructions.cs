@@ -7,7 +7,8 @@ using FluentValidation;
 namespace Erp.FixedAssets.Application.Constructions;
 
 // Investitia in curs (02.15 M2 3.5, pasul M2.5a; ecranul m2-05): fisa INC cu bugetul, costurile (factura INC-FF din coada, manopera proprie „231.INV = 722”),
-// stornarea costurilor si decontarea MFI-INC pe una sau mai multe fise noi, cu repartizare. Bonul de consum (INC-BC) si dobanda capitalizabila vin cu M2.5b.
+// stornarea costurilor si decontarea MFI-INC pe una sau mai multe fise noi, cu repartizare. Bonul de consum (INC-BC, M2.5b): liniile bonurilor validate pe proiectul
+// investitiei, contate de Stocuri „231.INV = 3xx”; adaugarea nu are nota.
 
 /// <summary>Un cost al investitiei. CostKind: 1 factura · 2 bon de consum · 3 manopera proprie · 4 dobanda. Status: 2 Activ · 3 Stornat.</summary>
 public sealed record ConstructionCostDto(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateOnly CostDate, decimal Amount, decimal? Qty,
@@ -86,6 +87,15 @@ public static class ConstructionErrorCodes
 /// <summary>O linie de factura de investitie (NonStockAssetKind 2) adaugata la investitie: cantitatea luata (de regula tot ramasul).</summary>
 public sealed record ConstructionInvoicePick(long InvoiceId, long InvoiceLineId, decimal Qty);
 
+/// <summary>O linie de bon de consum de adaugat (INC-BC): bonul, linia si cantitatea de baza luata.</summary>
+public sealed record ConstructionStockIssuePick(int DocumentId, long LineId, decimal Qty);
+
+/// <summary>
+/// O linie de bon de consum pe proiectul investitiei, de adaugat (M2.5b): cantitatea si costul liniei, ramasul (cantitatea nelegata pe CIP_IN si valoarea ei).
+/// </summary>
+public sealed record ConstructionStockIssueDto(int DocumentId, string Number, DateOnly DocumentDate, long LineId, int LineNumber, string VariantCode, string ItemName,
+    string? WarehouseCode, decimal QtyBase, decimal CostAmount, decimal RemainingQty, decimal RemainingAmount);
+
 /// <summary>
 /// O fisa noua din decontare: denumirea, grupa (lipsind, grupa propusa a investitiei), clasa (lipsind, cea propusa), partea (procent, valoare sau ponderea cheii, dupa
 /// metoda), locul, responsabilul, seria si regimurile (lipsind, ale grupei).
@@ -101,6 +111,11 @@ public sealed record GetConstructions(byte? Status = null) : IQuery<IReadOnlyLis
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
 public sealed record GetConstruction(long Id) : IQuery<ConstructionDto>;
+
+/// <summary>Bonurile de consum de adaugat la investitie (M2.5b): liniile de investitie pe proiectul ei, cu ramas.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
+public sealed record GetConstructionStockIssues(long ConstructionId) : IQuery<IReadOnlyList<ConstructionStockIssueDto>>;
 
 /// <summary>Investitia noua (Id null; numarul din seria INC, tranzactia INC-MAN) sau modificata.</summary>
 [Module(FixedAssetsModule.Code)]
@@ -131,6 +146,17 @@ public sealed record AddConstructionLabor(long ConstructionId, DateOnly CostDate
 public sealed record AddInvoicesToConstruction(long ConstructionId, int TransactionTypeId, IReadOnlyList<ConstructionInvoicePick> Lines)
     : GenerateFromSourcesCommand<ConstructionCostsAdded>(TransactionTypeId,
         [.. (Lines ?? []).Select(l => new GenerationPick(FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Qty, null, null))]);
+
+/// <summary>
+/// „Adauga la investitie” (INC-BC, M2 3.5, pasul M2.5b): liniile de investitie ale bonurilor de consum validate, pe grupul CIP_IN. Proiectul liniei e al investitiei
+/// (65121); costul = partea cantitatii luate din costul inregistrat al liniei, deja contat de bon pe 231.INV (fara nota la adaugare).
+/// </summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.ConstructionManage)]
+[Audited("FixedAssets.Construction.AddStockIssues")]
+public sealed record AddStockIssuesToConstruction(long ConstructionId, int TransactionTypeId, IReadOnlyList<ConstructionStockIssuePick> Lines)
+    : GenerateFromSourcesCommand<ConstructionCostsAdded>(TransactionTypeId,
+        [.. (Lines ?? []).Select(l => new GenerationPick(FixedAssetBehaviors.StockIssue, l.DocumentId, l.LineId, l.Qty, null, null))]);
 
 /// <summary>Storneaza un cost: factura redevine de adaugat, manopera primeste nota de storno; refuzat daca valoarea e deja decontata (65106).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -178,6 +204,18 @@ internal sealed class AddInvoicesToConstructionValidator : AbstractValidator<Add
         RuleFor(x => x.Lines).NotEmpty().WithName("lines").WithMessage("Alegeți cel puțin o linie de investiție din coadă.");
         RuleFor(x => x.Lines).Must(l => l is null || l.Select(x => x.InvoiceLineId).Distinct().Count() == l.Count).WithName("lines")
             .WithMessage("O linie a facturii apare de două ori.");
+        RuleForEach(x => x.Lines).ChildRules(l => l.RuleFor(x => x.Qty).GreaterThan(0m).WithMessage("Cantitatea de adăugat este pozitivă."))
+            .OverridePropertyName("lines");
+    }
+}
+
+internal sealed class AddStockIssuesToConstructionValidator : AbstractValidator<AddStockIssuesToConstruction>
+{
+    public AddStockIssuesToConstructionValidator()
+    {
+        RuleFor(x => x.Lines).NotEmpty().WithName("lines").WithMessage("Alegeți cel puțin o linie de bon de consum.");
+        RuleFor(x => x.Lines).Must(l => l is null || l.Select(x => x.LineId).Distinct().Count() == l.Count).WithName("lines")
+            .WithMessage("O linie a bonului apare de două ori.");
         RuleForEach(x => x.Lines).ChildRules(l => l.RuleFor(x => x.Qty).GreaterThan(0m).WithMessage("Cantitatea de adăugat este pozitivă."))
             .OverridePropertyName("lines");
     }

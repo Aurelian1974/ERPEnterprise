@@ -130,3 +130,15 @@ JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Bonul de consum pe investitia in curs (02.05 S2 3.7; 02.15 M2 3.5, pasul M2.5b): linia de pe proiectul unei investitii deschise trimite „CipPending” in locul
+-- contrapartidei de cheltuiala (CounterOut), deci „231.INV = 3xx”, cu proiectul; stornarea bonului, cu minus. Se adauga variantei standard a miscarilor de stoc,
+-- doar daca lipseste, dupa ultima linie.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + 1, 'CipPending', NULL, 1, 'ConstructionInProgress', a.Id,
+       8, N'{DocumentNumber}'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'231.INV'
+WHERE pm.EventType = 'MiscareStocValidata' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'CipPending');

@@ -1,9 +1,12 @@
+using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Documents;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Domain;
+using Erp.Inventory.Infrastructure.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Inventory.Tests.Sql;
 
@@ -165,6 +168,103 @@ public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : 
         await Send(new ValidateStockDocument(draft.Id, draft.RowVersion));
         Assert.Equal(costCenter, await Query<int>("SELECT CostCenterId FROM inv.StockMovement WHERE SourceModule = 'inv' AND SourceDocumentId = @Id",
             new { draft.Id }));
+    }
+
+    /// <summary>Mijloacele fixe (IConstructionProjectCheck) in test: proiectele date sunt ale unei investitii deschise.</summary>
+    private sealed class OpenConstructions(params int[] projects) : IConstructionProjectCheck
+    {
+        public Task<IReadOnlySet<int>> OpenConstructionProjectsAsync(int companyId, IReadOnlyCollection<int> projectIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<int>>(projectIds.Where(projects.Contains).ToHashSet());
+    }
+
+    /// <summary>Comportamentul INC-BC al Mijloacelor fixe, declarat in test (modulul nu e incarcat aici).</summary>
+    private sealed record AddStockIssueBehavior : ITransactionBehavior
+    {
+        public string Module => "fa";
+
+        public string DocumentType => "FixedAssets.ConstructionCost";
+
+        public string Behavior => "Construction.AddStockIssue";
+
+        public TransactionMode Mode => TransactionMode.FromSource;
+
+        public string? ConsumptionGroup => "CIP_IN";
+
+        public IReadOnlyList<SourceSpec> Sources { get; } =
+            [new(ConstructionSource.DocumentType, true, LinkLevel.Line, LinkMeasure.Quantity, [2], [])];
+
+        public IReadOnlyList<string> AllowedDefaults => [];
+
+        public bool ForbidsTolerance => false;
+
+        public bool LimitsConsumption => true;
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task A_consumption_line_on_a_construction_project_is_posted_on_231_and_offered_to_the_construction()
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var costCenter = await Query<int>("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@C, 'COST_CENTER', @Code, N'Șantier', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { C = Database.CompanyId, Code = Unique("SAN") });
+        var project = await Query<int>("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@C, 'PROJECT', @Code, N'Rampă', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { C = Database.CompanyId, Code = Unique("PRJ") });
+        ExtraServices.Add(s => s.AddSingleton<IConstructionProjectCheck>(new OpenConstructions(project))
+            .AddSingleton<ITransactionBehavior>(new AddStockIssueBehavior()));
+        var (depot, _) = await NewDepot(costCenter);
+        var (_, variants) = await NewItem(Unique("MAT"), true, "U");
+        await Load(depot, variants[0], "10", "4");
+
+        // Bonul: linia 1 pe proiectul investitiei (2 × 4,00), linia 2 fara proiect (1 × 4,00).
+        var draft = await Send(new SaveStockDocument(null, StockDocumentTypes.Consumption, Today, null, null, depot, null, null, null, null, null, null, null, null,
+            [Line(variants[0], "2") with { ProjectId = project }, Line(variants[0], "1")], null));
+        await Send(new ValidateStockDocument(draft.Id, draft.RowVersion));
+        var document = await Send(new GetStockDocument(draft.Id));
+        Assert.Equal([true, false], document.Lines.OrderBy(l => l.LineNo).Select(l => l.ToConstruction));
+
+        // Contarea: „231.INV = 371” cu proiectul pentru linia de investitie, „6028 = 371” pentru cealalta.
+        var payload = await Query<string>("""
+            SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.MiscareStocValidata' AND Payload LIKE @D ORDER BY Id DESC
+            """, new { D = $"%\"documentId\":{draft.Id},%" });
+        var evt = JsonSerializer.Deserialize<MiscareStocValidata>(payload, json)!;
+        Assert.Equal([("CipPending", 8m, (int?)project), ("CounterOut", 4m, null)], evt.Accounting!.Components
+            .Where(c => c.Component is "CipPending" or "CounterOut").OrderBy(c => c.Component, StringComparer.Ordinal).Select(c => (c.Component, c.AmountRon, c.ProjectId)));
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<PostStockEvents>(sp).HandleAsync(evt, Ct));
+        Assert.Equal(8m, await Query<decimal>("""
+            SELECT SUM(l.DebitRon - l.CreditRon) FROM fin.JournalLine AS l JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            WHERE e.SourceDocumentId = @Id AND g.Code = N'231.INV' AND l.ProjectId = @Project
+            """, new { draft.Id, Project = project }));
+
+        // Mijloacele fixe vad linia de investitie (cititorul si sursa legaturilor CIP_IN).
+        var lines = await WithService<IConstructionStockIssueReader, IReadOnlyList<ConstructionStockIssueLineDto>>(r => r.ListAsync(Database.CompanyId, null, project, Ct));
+        var line = Assert.Single(lines);
+        Assert.Equal((draft.Id, 2m, 8m, (int?)project), (line.DocumentId, line.QtyBase, line.CostAmount, line.ProjectId));
+        var sourceLines = await WithService<IEnumerable<ILinkableDocumentSource>, IReadOnlyList<SourceLineRow>>(sources => sources
+            .Single(x => x.DocumentType == ConstructionSource.DocumentType).GetLinesAsync(Database.CompanyId, [draft.Id], Ct));
+        Assert.Equal(2, sourceLines.Count);
+
+        // Linia adaugata la investitie (legatura CIP_IN activa) blocheaza stornarea bonului; fara legatura, stornarea iese tot din 231.INV.
+        var key = new SourceLineKey(ConstructionSource.Module, ConstructionSource.DocumentType, draft.Id, line.LineId, "CIP_IN");
+        var cost = new DocumentRef("fa", "FixedAssets.ConstructionCost", 900_000 + draft.Id);
+        var transaction = await Query<int>("SELECT Id FROM core.TransactionType WHERE Code = N'INC-BC' AND CompanyId IS NULL");
+        await InTransaction(sp => sp.GetRequiredService<IDocumentLinkService>().ConsumeAsync(Database.CompanyId, cost, transaction,
+            [new LinkRequest(key, null, 2m, null, null)], LinkState.Active, Ct));
+        var locked = await Assert.ThrowsAsync<ErpException>(() => Send(new ReverseStockDocument(draft.Id, null, document.RowVersion)));
+        Assert.Equal(DocumentLinkErrorCodes.SourceLineLocked, locked.Code);
+
+        await InTransaction(sp => sp.GetRequiredService<IDocumentLinkService>().DeactivateAsync(cost, Ct));
+        var reversal = await Send(new ReverseStockDocument(draft.Id, null, document.RowVersion));
+        var reversed = JsonSerializer.Deserialize<MiscareStocValidata>(await Query<string>("""
+            SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.MiscareStocValidata' AND Payload LIKE @D ORDER BY Id DESC
+            """, new { D = $"%\"documentId\":{reversal.Id},%" }), json)!;
+        Assert.Contains(reversed.Accounting!.Components, c => c.Component == "CipPending" && c.AmountRon == -8m && c.ProjectId == project);
+        Assert.Empty(await WithService<IConstructionStockIssueReader, IReadOnlyList<ConstructionStockIssueLineDto>>(r =>
+            r.ListAsync(Database.CompanyId, null, project, Ct)));
     }
 
     [Fact]

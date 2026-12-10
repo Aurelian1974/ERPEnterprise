@@ -18,7 +18,8 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// <summary>
 /// Investiția în curs (02.15 M2 3.5, pasul M2.5a): INC 000004 „Rampă de încărcare depozit Cluj” (exemplul 4.2) cu facturile de investiție (INC-FF, contate de factură pe
 /// 231.INV cu proiectul), manopera proprie „231.INV = 722”, decontarea valorică MFI-INC pe două fișe și refuzul decontării suplimentare (M2-A6). Bonul de consum din stoc
-/// (INC-BC, 8.240,00 în exemplu) vine cu M2.5b: aici materialele sunt o a treia factură de investiție, ca totalul să rămână 186.500,00. Facturile se scriu direct (validate).
+/// (INC-BC, 8.240,00 în exemplu, M2.5b) are testul lui; în exemplul complet materialele sunt o a treia factură de investiție, ca totalul să rămână 186.500,00. Facturile
+/// și bonurile de consum se scriu direct (validate).
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
@@ -288,5 +289,83 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
             .HandleAsync(JsonSerializer.Deserialize<ImobilizareReincadrata>(payload, Json)!, Ct));
         Assert.Equal([("231.INV", 0m, 2_500m), ("628", 2_500m, 0m)], await Entries(ImobilizareReincadrata.DocumentType, lineId));
         Assert.Equal(0m, await ConstructionBalance(other));
+    }
+    /// <summary>Bonul de consum validat al Stocurilor, scris direct: o linie de investiție pe fiecare proiect dat (cantitatea și costul contat pe 231.INV).</summary>
+    private async Task<(int DocumentId, long[] LineIds)> StockIssue(string number, params (int Project, decimal Qty, decimal Cost)[] lines)
+    {
+        var document = await Query<int>("""
+            INSERT INTO inv.StockDocument (CompanyId, DocumentType, Number, DocumentDate, AccountingDate, IsReversal, [Status], ValidatedAt, ValidatedBy, CreatedBy)
+            VALUES (@CompanyId, 'BC', @Number, @Day, @Day, 0, 2, SYSUTCDATETIME(), 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, Number = number, Day = Day.ToDateTime(TimeOnly.MinValue) });
+        var ids = new List<long>();
+        foreach (var (project, qty, cost) in lines)
+        {
+            ids.Add(await Query<long>("""
+                DECLARE @Variant int = (SELECT Id FROM core.ItemVariant WHERE Code = N'MAT-BETON');
+                IF @Variant IS NULL
+                BEGIN
+                    DECLARE @Set int, @Uom int, @Vat int = (SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = 21 ORDER BY Id);
+                    SELECT TOP (1) @Set = l.UomSetId, @Uom = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+                    INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+                    VALUES (N'MAT-BETON', N'Beton C25/30', 3, @Set, @Uom, @Vat, 1, 1);
+                    DECLARE @Item int = SCOPE_IDENTITY();
+                    INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Uom, 1);
+                    INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@Item, N'MAT-BETON', N'Beton C25/30', 1);
+                    SET @Variant = SCOPE_IDENTITY();
+                END;
+                INSERT INTO inv.StockDocumentLine (DocumentId, LineNumber, ItemVariantId, ItemNameSnapshot, Qty, QtyBase, UnitCostPosted, CostAmountPosted, ProjectId,
+                    ToConstruction)
+                VALUES (@Document, @LineNumber, @Variant, N'Beton C25/30', @Qty, @Qty, @Cost / @Qty, @Cost, @Project, 1);
+                SELECT CAST(SCOPE_IDENTITY() AS bigint);
+                """, new { Document = document, LineNumber = ids.Count + 1, Qty = qty, Cost = cost, Project = project }));
+        }
+
+        return (document, [.. ids]);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task A_stock_issue_on_the_construction_project_is_added_in_parts_without_a_second_posting_and_its_reversal_returns_it_to_the_queue()
+    {
+        Allow();
+        var (rampId, project) = await Ramp("PRJ-SANTIER");
+        var other = await Dimension("PROJECT", "PRJ-ALT2", "Alt proiect");
+        var (voucher, lineIds) = await StockIssue("BC 8240", (project, 10m, 8_240m), (other, 1m, 100m));
+        var tx = await Transaction("INC-BC");
+
+        // Coada investiției: numai linia de pe proiectul ei, cu tot costul.
+        var queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
+        Assert.Equal((lineIds[0], 10m, 8_240m), (queue.LineId, queue.RemainingQty, queue.RemainingAmount));
+
+        // Linia de pe alt proiect e refuzată; tranzacția facturilor (INC-FF) nu primește bonuri (pipeline-ul Nucleului).
+        Assert.Equal(ConstructionErrorCodes.Invalid, await Error(() => Send(new AddStockIssuesToConstruction(rampId, tx,
+            [new ConstructionStockIssuePick(voucher, lineIds[1], 1m)]))));
+        var invoiceTx = await Transaction("INC-FF");
+        Assert.Equal(DocumentLinkErrorCodes.SourceTypeNotAllowed, await Error(() => Send(new AddStockIssuesToConstruction(rampId, invoiceTx,
+            [new ConstructionStockIssuePick(voucher, lineIds[0], 1m)]))));
+
+        // Întâi 4 din 10 (3.296,00), apoi restul exact (4.944,00): investiția acumulează 8.240,00, fără notă (bonul a contat deja „231.INV = 3xx”).
+        var before = await LastOutbox();
+        var first = await Send(new AddStockIssuesToConstruction(rampId, tx, [new ConstructionStockIssuePick(voucher, lineIds[0], 4m)]));
+        queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
+        Assert.Equal((6m, 4_944m), (queue.RemainingQty, queue.RemainingAmount));
+        var rest = await Send(new AddStockIssuesToConstruction(rampId, tx, [new ConstructionStockIssuePick(voucher, lineIds[0], 6m)]));
+        Assert.Empty(await Send(new GetConstructionStockIssues(rampId)));
+        await PostEvents(before);
+        Assert.Empty(await Entries(FixedAssetDocumentTypes.ConstructionCost, first.CostIds.Single()));
+        var ramp = await Send(new GetConstruction(rampId));
+        Assert.Equal(8_240m, ramp.AccumulatedAmount);
+        Assert.Equal([3_296m, 4_944m], (await QueryList<decimal>("SELECT Amount FROM fa.ConstructionCost WHERE ConstructionId = @Id ORDER BY Id", new { Id = rampId })));
+
+        // Cantitatea peste disponibil e refuzată de pipeline (50045).
+        Assert.Equal(DocumentLinkErrorCodes.LinkQtyExceeded, await Error(() => Send(new AddStockIssuesToConstruction(rampId, tx,
+            [new ConstructionStockIssuePick(voucher, lineIds[0], 1m)]))));
+
+        // Stornarea costului eliberează linia: revine în coadă cu partea ei.
+        await Send(new ReverseConstructionCost(rest.CostIds.Single(), null, "Material returnat în depozit"));
+        queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
+        Assert.Equal((6m, 4_944m), (queue.RemainingQty, queue.RemainingAmount));
+        Assert.Equal(3_296m, (await Send(new GetConstruction(rampId))).AccumulatedAmount);
     }
 }

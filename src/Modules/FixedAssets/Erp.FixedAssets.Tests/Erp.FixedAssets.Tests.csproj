@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\Finance\Erp.Finance.Infrastructure\Erp.Finance.Infrastructure.csproj" />
     <!-- Factura de furnizor ca sursa a intrarii (M2.4), ca in Erp.Host. -->
     <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Infrastructure\Erp.Purchasing.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
   </ItemGroup>
 

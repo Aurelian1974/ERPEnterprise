@@ -14,6 +14,9 @@ public static class InventoryInfrastructureRegistration
     {
         services.AddSingleton<ISqlErrorMap, InventorySqlErrors>();
         services.AddScoped<IWarehouseStore, WarehouseStore>();
+        // Bonul de consum pe investitia in curs (02.15 M2.5b): sursa INC-BC si liniile citite de Mijloace fixe.
+        services.AddScoped<Erp.Core.Contracts.ILinkableDocumentSource, Documents.ConsumptionLinkSource>();
+        services.AddScoped<Contracts.IConstructionStockIssueReader, Documents.ConstructionStockIssueReader>();
         services.AddScoped<IStockSettingsStore, StockSettingsStore>();
         services.AddScoped<IStockCompanySetup, StockCompanySetup>();
         services.AddScoped<IWarehouseKeeperStore, WarehouseKeeperStore>();

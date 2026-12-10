@@ -39,7 +39,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             l.ItemNameSnapshot, l.UomId, Quantity.Format(l.Qty), Quantity.Format(l.UomFactor), Quantity.Format(l.QtyBase), Quantity.Format(l.UnitCost),
             l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId, l.CostCenterId, l.ProjectId, Quantity.Format(l.ReceivedQtyBase),
             Quantity.Format(l.DifferenceQtyBase), l.DifferenceResolution, l.ReversedLineId, Quantity.Format(l.UnitCostPosted), Money(l.CostAmountPosted),
-            l.ShipmentLineId, l.LotCode, l.ExpiryDate is { } expiry ? DateOnly.FromDateTime(expiry) : null, l.ConfirmNewExpiry))
+            l.ShipmentLineId, l.LotCode, l.ExpiryDate is { } expiry ? DateOnly.FromDateTime(expiry) : null, l.ConfirmNewExpiry) { ToConstruction = l.ToConstruction })
             .ToList();
         return new StockDocumentDto(d.Id, d.DocumentType, d.Number, DateOnly.FromDateTime(d.DocumentDate), DateOnly.FromDateTime(d.AccountingDate), d.FromDepotId,
             d.FromWarehouseId, d.FromWarehouseCode, d.ToDepotId, d.ToWarehouseId, d.ToWarehouseCode, d.ReasonId, d.ReasonCode, d.ReasonName,
@@ -165,6 +165,19 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
 
     private static IReadOnlyList<int> Dimensions(int? from, int? to) => new[] { from, to }.OfType<int>().ToList();
 
+    public async Task MarkConstructionLinesAsync(int companyId, int documentId, IReadOnlyCollection<long> lineIds, CancellationToken ct)
+    {
+        using var ids = new DataTable();
+        ids.Columns.Add("Id", typeof(long));
+        foreach (var id in lineIds)
+        {
+            ids.Rows.Add(id);
+        }
+
+        await session.Connection.ExecuteAsync(Command("inv.usp_StockDocumentLine_MarkConstruction",
+            new { CompanyId = companyId, DocumentId = documentId, LineIds = ids.AsTableValuedParameter("core.BigIdList") }, ct)).ConfigureAwait(false);
+    }
+
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
         new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
@@ -182,7 +195,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
     private sealed record LineRow(long Id, int LineNumber, int ItemVariantId, string VariantCode, string ItemNameSnapshot, int? UomId, decimal Qty, decimal UomFactor,
         decimal QtyBase, decimal? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
         decimal? ReceivedQtyBase, decimal? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, decimal? UnitCostPosted,
-        decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateTime? ExpiryDate, bool ConfirmNewExpiry);
+        decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateTime? ExpiryDate, bool ConfirmNewExpiry, bool ToConstruction);
 
     private sealed record ReasonRow(int Id, string Code, string Name, short Direction, byte VatTreatment, bool IsDeductible, bool RequiresAttachment,
         decimal? ApprovalThreshold, string? ApproverRoleCode, bool NoPosting, byte CostSource, bool IsSystem, bool IsActive);

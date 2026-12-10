@@ -16757,6 +16757,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/constructions/{id}/stock-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConstructionStockIssues"];
+        put?: never;
+        post: operations["AddStockIssuesToConstruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/construction-costs/{costId}/reverse": {
         parameters: {
             query?: never;
@@ -17169,6 +17185,14 @@ export interface components {
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        AddStockIssuesToConstruction: {
+            /** Format: int64 */
+            constructionId: number;
+            lines: components["schemas"]["ConstructionStockIssuePick"][];
+            /** Format: int32 */
+            transactionTypeId: number;
+            picks?: components["schemas"]["GenerationPick"][];
         };
         AdvanceBalanceDto: {
             /** Format: int64 */
@@ -20853,6 +20877,36 @@ export interface components {
             warrantyUntil?: null | string;
             notes?: null | string;
             books?: null | components["schemas"]["AssetIntakeBookInput"][];
+        };
+        ConstructionStockIssueDto: {
+            /** Format: int32 */
+            documentId: number;
+            number: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int32 */
+            lineNumber: number;
+            variantCode: string;
+            itemName: string;
+            warehouseCode: null | string;
+            /** Format: double */
+            qtyBase: number;
+            /** Format: double */
+            costAmount: number;
+            /** Format: double */
+            remainingQty: number;
+            /** Format: double */
+            remainingAmount: number;
+        };
+        ConstructionStockIssuePick: {
+            /** Format: int32 */
+            documentId: number;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: double */
+            qty: number;
         };
         ConsumerPriceIndexDto: {
             /** Format: int16 */
@@ -39024,6 +39078,7 @@ export interface components {
             expiryDate?: null | string;
             /** @default false */
             confirmNewExpiry: boolean;
+            toConstruction?: boolean;
         };
         StockDocumentLineInput: {
             /** Format: int32 */
@@ -105478,6 +105533,99 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddInvoicesToConstruction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionCostsAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConstructionStockIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionStockIssueDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddStockIssuesToConstruction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddStockIssuesToConstruction"];
             };
         };
         responses: {

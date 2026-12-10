@@ -16,6 +16,11 @@ public static class ConstructionWorkflow
 {
     public const string ManualBehavior = "Construction.Manual";
     public const string AddInvoiceBehavior = "Construction.AddInvoice";
+    public const string AddStockIssueBehavior = "Construction.AddStockIssue";
+
+    /// <summary>Linia bonului de consum pe grupul CIP_IN (INC-BC, M2.5b).</summary>
+    public static SourceLineKey StockIssueKey(Erp.Inventory.Contracts.ConstructionStockIssueLineDto line) => new(Erp.Inventory.Contracts.ConstructionSource.Module,
+        Erp.Inventory.Contracts.ConstructionSource.DocumentType, line.DocumentId, line.LineId, FixedAssetConsumptionGroups.CipIn);
     public const string SettleBehavior = "Intake.FromConstruction";
 
     /// <summary>Operatia decontarii pe componenta AssetCost: doar debitul 21x; creditul 231.INV vine din componenta ConstructionCost.</summary>
@@ -69,9 +74,32 @@ public static class ConstructionWorkflow
     }
 }
 
-internal sealed class GetConstructionsHandler(IConstructionStore store, ICurrentContext context)
-    : IQueryHandler<GetConstructions, IReadOnlyList<ConstructionListItemDto>>, IQueryHandler<GetConstruction, ConstructionDto>
+internal sealed class GetConstructionsHandler(IConstructionStore store, Erp.Inventory.Contracts.IConstructionStockIssueReader stockIssues, IDocumentLinkService links,
+    IPrecisionService precision, ICurrentContext context)
+    : IQueryHandler<GetConstructions, IReadOnlyList<ConstructionListItemDto>>, IQueryHandler<GetConstruction, ConstructionDto>,
+    IQueryHandler<GetConstructionStockIssues, IReadOnlyList<ConstructionStockIssueDto>>
 {
+    public async Task<IReadOnlyList<ConstructionStockIssueDto>> Handle(GetConstructionStockIssues request, CancellationToken cancellationToken)
+    {
+        var construction = await store.GetAsync(context.CompanyId, request.ConstructionId, cancellationToken).ConfigureAwait(false)
+            ?? throw ConstructionWorkflow.NotFound();
+        var lines = await stockIssues.ListAsync(context.CompanyId, null, construction.ProjectId, cancellationToken).ConfigureAwait(false);
+        if (lines.Count == 0)
+        {
+            return [];
+        }
+
+        var available = await links.GetAvailableAsync([.. lines.Select(ConstructionWorkflow.StockIssueKey)], cancellationToken).ConfigureAwait(false);
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        return [.. lines.Select(l =>
+        {
+            var remaining = available.FirstOrDefault(a => a.Line.LineId == l.LineId)?.Available ?? 0m;
+            var amount = remaining >= l.QtyBase || l.QtyBase == 0m ? l.CostAmount : precision.RoundAmount(l.CostAmount * remaining / l.QtyBase, info);
+            return new ConstructionStockIssueDto(l.DocumentId, l.Number, l.DocumentDate, l.LineId, l.LineNumber, l.VariantCode, l.ItemName, l.WarehouseCode, l.QtyBase,
+                l.CostAmount, remaining, amount);
+        }).Where(l => l.RemainingQty > 0m)];
+    }
+
     public Task<IReadOnlyList<ConstructionListItemDto>> Handle(GetConstructions request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.Status, cancellationToken);
 
@@ -115,9 +143,67 @@ internal sealed class SaveConstructionHandler(IConstructionStore store, ITransac
 }
 
 internal sealed class AddConstructionCostHandler(IConstructionStore store, IAssetPurchaseLineReader purchases, IDocumentLinkService links,
-    ITransactionTypeService transactions, IAccountingPeriodGuard periods, IPrecisionService precision, IOutbox outbox, ICurrentContext context, IAuditScope audit)
-    : ICommandHandler<AddConstructionLabor, ConstructionCostsAdded>, ICommandHandler<AddInvoicesToConstruction, ConstructionCostsAdded>
+    ITransactionTypeService transactions, IAccountingPeriodGuard periods, IPrecisionService precision, IOutbox outbox, ICurrentContext context, IAuditScope audit,
+    Erp.Inventory.Contracts.IConstructionStockIssueReader stockIssues)
+    : ICommandHandler<AddConstructionLabor, ConstructionCostsAdded>, ICommandHandler<AddInvoicesToConstruction, ConstructionCostsAdded>,
+    ICommandHandler<AddStockIssuesToConstruction, ConstructionCostsAdded>
 {
+    public async Task<ConstructionCostsAdded> Handle(AddStockIssuesToConstruction request, CancellationToken cancellationToken)
+    {
+        // Tranzactia, sursele, starea bonului si disponibilul pe CIP_IN (50045) le-a verificat pipeline-ul; aici: linia e de investitie, pe proiectul investitiei.
+        var construction = await OpenAsync(request.ConstructionId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        if (tx.Behavior != ConstructionWorkflow.AddStockIssueBehavior)
+        {
+            throw new ErpException(ErpErrorKind.Validation, IntakeErrorCodes.TransactionNotSupported, $"Tranzacția {tx.Code} nu adaugă bonuri de consum la investiție.");
+        }
+
+        var lines = (await stockIssues.ListAsync(context.CompanyId, [.. request.Lines.Select(l => l.LineId)], null, cancellationToken).ConfigureAwait(false))
+            .ToDictionary(l => l.LineId);
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var ids = new List<long>();
+        AddedConstructionCost? last = null;
+        foreach (var pick in request.Lines)
+        {
+            if (!lines.TryGetValue(pick.LineId, out var line) || line.DocumentId != pick.DocumentId)
+            {
+                throw ConstructionWorkflow.Invalid("Linia aleasă nu este o linie de investiție a unui bon de consum validat (bonul pe proiectul unei investiții în curs).");
+            }
+
+            if (line.ProjectId != construction.ProjectId)
+            {
+                throw ConstructionWorkflow.Invalid($"Linia {line.LineNumber} a bonului {line.Number} este pe alt proiect decât investiția {construction.Number}.");
+            }
+
+            // Valoarea luata: partea cantitatii din costul liniei; ultima parte ia restul exact (ce n-au luat costurile active anterioare ale liniei).
+            var key = ConstructionWorkflow.StockIssueKey(line);
+            var remaining = (await links.GetAvailableAsync([key], cancellationToken).ConfigureAwait(false)).Single().Available;
+            var amount = pick.Qty >= remaining
+                ? line.CostAmount - await store.SourceLineTotalAsync(context.CompanyId, FixedAssetBehaviors.StockIssue, line.LineId, cancellationToken)
+                    .ConfigureAwait(false)
+                : precision.RoundAmount(line.CostAmount * pick.Qty / line.QtyBase, info);
+            if (amount <= 0m)
+            {
+                throw ConstructionWorkflow.Invalid($"Linia {line.LineNumber} a bonului {line.Number} nu are cost de adăugat.");
+            }
+
+            last = await store.AddCostAsync(new ConstructionCostRecord(context.CompanyId, construction.Id, tx.Id, ConstructionCostKind.StockIssue,
+                line.DocumentDate, amount, pick.Qty, line.ItemName, null, line.CostCenterId, FixedAssetBehaviors.StockIssue, line.DocumentId, line.LineId, line.Number),
+                context.UserId, cancellationToken).ConfigureAwait(false);
+            await links.ConsumeAsync(context.CompanyId, ConstructionWorkflow.CostRef(last.CostId), tx.Id, [new LinkRequest(key, null, pick.Qty, null, null)],
+                LinkState.Active, cancellationToken).ConfigureAwait(false);
+            await outbox.EnqueueAsync(new InvestitieCostAdaugat(construction.Id, construction.Number, last.CostId, (byte)ConstructionCostKind.StockIssue,
+                line.DocumentDate, amount, FixedAssetBehaviors.StockIssue, line.DocumentId, line.LineId)
+            {
+                CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+            }, cancellationToken).ConfigureAwait(false);
+            ids.Add(last.CostId);
+        }
+
+        audit.Describe("FixedAssets.Construction", construction.Id, new { StockIssues = request.Lines.Count, Costs = ids });
+        return new ConstructionCostsAdded(ids, ConstructionRules.IsOverBudget(last!.Budget, last.AccumulatedAmount), last.RowVersion);
+    }
+
     public async Task<ConstructionCostsAdded> Handle(AddConstructionLabor request, CancellationToken cancellationToken)
     {
         var construction = await OpenAsync(request.ConstructionId, cancellationToken).ConfigureAwait(false);
@@ -232,7 +318,7 @@ internal sealed class ReverseConstructionCostHandler(IConstructionStore store, I
         var saved = await store.ReverseCostAsync(context.CompanyId, context.UserId, request.CostId, date, reason, cancellationToken).ConfigureAwait(false);
         if (cost.SourceDocumentType is not null)
         {
-            // Linia facturii redevine de adaugat (CIP_IN).
+            // Linia facturii sau a bonului de consum redevine de adaugat (CIP_IN).
             await links.DeactivateAsync(ConstructionWorkflow.CostRef(cost.Id), cancellationToken).ConfigureAwait(false);
         }
 

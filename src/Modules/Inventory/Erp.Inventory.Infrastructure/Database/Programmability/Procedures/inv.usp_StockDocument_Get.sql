@@ -20,7 +20,7 @@ BEGIN
     SELECT l.Id, l.LineNumber, l.ItemVariantId, v.Code AS VariantCode, l.ItemNameSnapshot, l.UomId, l.Qty, l.UomFactor, l.QtyBase, l.UnitCost, l.FromDepotId,
         l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId, l.CostCenterId, l.ProjectId, l.ReceivedQtyBase, l.DifferenceQtyBase, l.DifferenceResolution,
         l.ReversedLineId, l.UnitCostPosted, l.CostAmountPosted, l.ShipmentLineId, COALESCE(lt.LotCode, l.NewLotCode) AS LotCode,
-        COALESCE(lt.ExpiryDate, l.ExpiryDate) AS ExpiryDate, l.ConfirmNewExpiry
+        COALESCE(lt.ExpiryDate, l.ExpiryDate) AS ExpiryDate, l.ConfirmNewExpiry, l.ToConstruction
     FROM inv.StockDocumentLine AS l
     JOIN inv.StockDocument AS d ON d.Id = l.DocumentId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId

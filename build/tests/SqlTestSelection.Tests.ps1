@@ -24,7 +24,7 @@ Describe 'Select-ErpSqlTestProjects' {
 
     It 'alege si modulele care depind de modulul schimbat' {
         (Select-For @('src/Modules/Finance/Erp.Finance.Domain/X.cs')).Projects | Should -Be @('Finance', 'Inventory', 'Purchasing', 'Sales', 'FixedAssets')
-        (Select-For @('src/Modules/Inventory/Erp.Inventory.Infrastructure/X.cs')).Projects | Should -Be @('Inventory', 'Purchasing', 'Sales')
+        (Select-For @('src/Modules/Inventory/Erp.Inventory.Infrastructure/X.cs')).Projects | Should -Be @('Inventory', 'Purchasing', 'Sales', 'FixedAssets')
     }
 
     It 'alege toate modulele pentru Nucleu' {

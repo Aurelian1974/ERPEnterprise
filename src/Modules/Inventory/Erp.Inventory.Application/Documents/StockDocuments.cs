@@ -14,7 +14,11 @@ public sealed record StockDocumentLineInput(int ItemVariantId, int? UomId, strin
 public sealed record StockDocumentLineDto(long Id, int LineNo, int ItemVariantId, string VariantCode, string ItemName, int? UomId, string Qty, string UomFactor,
     string QtyBase, string? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
     string? ReceivedQtyBase, string? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, string? UnitCostPosted, string? CostAmountPosted,
-    long? ShipmentLineId, string? LotCode = null, DateOnly? ExpiryDate = null, bool ConfirmNewExpiry = false);
+    long? ShipmentLineId, string? LotCode = null, DateOnly? ExpiryDate = null, bool ConfirmNewExpiry = false)
+{
+    /// <summary>Linia bonului de consum pe proiectul unei investitii in curs (02.15 M2.5b): contata pe 231.INV, sursa INC-BC. Se stabileste la validare.</summary>
+    public bool ToConstruction { get; init; }
+}
 
 /// <summary>Documentul de stoc cu liniile lui (machetele s2-01…s2-04). Status: 1 Ciorna, 2 Validat, 3 Stornat, 4 Anulat.</summary>
 public sealed record StockDocumentDto(int Id, string DocumentType, string? Number, DateOnly DocumentDate, DateOnly AccountingDate, int? FromDepotId,
@@ -65,6 +69,9 @@ public interface IStockDocumentStore
     Task<int> CreateReversalAsync(int companyId, int id, DateOnly documentDate, byte[] rowVersion, int userId, CancellationToken ct);
 
     Task MarkReversedAsync(int companyId, int id, int reversalId, string number, int userId, CancellationToken ct);
+
+    /// <summary>Liniile de investitie ale bonului de consum in validare (02.15 M2.5b); celelalte linii raman pe cheltuiala.</summary>
+    Task MarkConstructionLinesAsync(int companyId, int documentId, IReadOnlyCollection<long> lineIds, CancellationToken ct);
 
     Task<InventorySaved> CancelAsync(int companyId, int id, byte[] rowVersion, int userId, CancellationToken ct);
 
@@ -274,7 +281,7 @@ internal sealed class SaveStockDocumentHandler(IStockDocumentStore store, IWareh
 }
 
 internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, StockLedger ledger, INumberSeriesService numbers, ICurrentContext context, TimeProvider time,
-    TransferService transfers, IAuditScope audit) : ICommandHandler<ValidateStockDocument, InventorySaved>, ICommandHandler<ReverseStockDocument, InventorySaved>,
+    TransferService transfers, IAuditScope audit, IEnumerable<Contracts.IConstructionProjectCheck> constructions, IDocumentLinkService links) : ICommandHandler<ValidateStockDocument, InventorySaved>, ICommandHandler<ReverseStockDocument, InventorySaved>,
     ICommandHandler<CancelStockDocument, InventorySaved>, ICommandHandler<ApproveStockDocument, InventorySaved>
 {
     public async Task<InventorySaved> Handle(ValidateStockDocument request, CancellationToken cancellationToken)
@@ -300,11 +307,41 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
             kind.Direction * (Quantity.ParseOptional(l.QtyBase) ?? 0), kind.Direction > 0 ? Quantity.ParseOptional(l.UnitCost) : null, null,
             kind.Direction > 0 ? l.LotCode : null, kind.Direction > 0 ? l.ExpiryDate : null, null,
             l.CostCenterId ?? document.CostCenterId, l.ProjectId ?? document.ProjectId, document.ReasonId) { ConfirmNewExpiry = kind.Direction > 0 && l.ConfirmNewExpiry }).ToList();
+        var construction = await ConstructionLinesAsync(document, cancellationToken).ConfigureAwait(false);
         await ledger.PostWithOutcomeAsync(new StockPostingRequest(context.CompanyId, "inv", document.DocumentType, document.Id, number.Formatted,
-            document.DocumentDate, document.AccountingDate, document.PartnerId, false, lines), document.EmployeeId, cancellationToken).ConfigureAwait(false);
+            document.DocumentDate, document.AccountingDate, document.PartnerId, false, lines), document.EmployeeId, cancellationToken, construction).ConfigureAwait(false);
         var saved = await store.MarkValidatedAsync(context.CompanyId, request.Id, number.Formatted, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { Number = number.Formatted, Validated = true });
         return saved;
+    }
+
+    /// <summary>
+    /// Bonul de consum (02.15 M2.5b): liniile pe proiectul unei investitii in curs deschise (propunerea Mijloacelor fixe) se marcheaza si se conteaza pe 231.INV;
+    /// fara modul sau pe alte documente, nimic.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<long, int>?> ConstructionLinesAsync(StockDocumentDto document, CancellationToken ct)
+    {
+        if (document.DocumentType != StockDocumentTypes.Consumption)
+        {
+            return null;
+        }
+
+        var projects = document.Lines.Select(l => (l.Id, Project: l.ProjectId ?? document.ProjectId)).Where(l => l.Project is not null)
+            .ToDictionary(l => l.Id, l => l.Project!.Value);
+        if (projects.Count == 0)
+        {
+            return null;
+        }
+
+        var open = new HashSet<int>();
+        foreach (var check in constructions)
+        {
+            open.UnionWith(await check.OpenConstructionProjectsAsync(context.CompanyId, [.. projects.Values.Distinct()], ct).ConfigureAwait(false));
+        }
+
+        var marked = projects.Where(p => open.Contains(p.Value)).ToDictionary(p => p.Key, p => p.Value);
+        await store.MarkConstructionLinesAsync(context.CompanyId, document.Id, [.. marked.Keys], ct).ConfigureAwait(false);
+        return marked.Count > 0 ? marked : null;
     }
 
     public async Task<InventorySaved> Handle(ReverseStockDocument request, CancellationToken cancellationToken)
@@ -313,11 +350,19 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         var kind = DocumentAccess.Kind(document.DocumentType);
         DocumentAccess.Require(context, InventoryPermissions.DocumentReverse, document.WarehouseDimensions);
         var date = request.DocumentDate ?? BusinessDay.Today(time);
+        // Liniile adaugate la o investitie (INC-BC, legaturile CIP_IN) nu se storneaza cat costul e activ (Nucleu 3.6.2); stornarea celorlalte iese tot din 231.INV.
+        var construction = document.Lines.Where(l => l.ToConstruction).ToDictionary(l => l.Id, l => l.ProjectId ?? document.ProjectId ?? 0);
+        if (construction.Count > 0)
+        {
+            await links.EnsureSourceFreeAsync(new DocumentRef(Contracts.ConstructionSource.Module, Contracts.ConstructionSource.DocumentType, document.Id), [.. construction.Keys], cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var reversalId = await store.CreateReversalAsync(context.CompanyId, request.Id, date, request.RowVersion, context.UserId, cancellationToken)
             .ConfigureAwait(false);
         var number = await numbers.NextAsync(context.CompanyId, kind.NumberSeriesType, date, cancellationToken).ConfigureAwait(false);
         await ledger.ReverseWithOutcomeAsync(new StockReversalRequest(context.CompanyId, "inv", request.Id, null, date, document.DocumentType, reversalId,
-            number.Formatted), cancellationToken).ConfigureAwait(false);
+            number.Formatted), cancellationToken, construction.Count > 0 ? construction : null).ConfigureAwait(false);
         await store.MarkReversedAsync(context.CompanyId, request.Id, reversalId, number.Formatted, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { ReversedBy = reversalId, Number = number.Formatted });
         var reversal = await store.GetAsync(context.CompanyId, reversalId, cancellationToken).ConfigureAwait(false) ?? throw DocumentAccess.NotFound();

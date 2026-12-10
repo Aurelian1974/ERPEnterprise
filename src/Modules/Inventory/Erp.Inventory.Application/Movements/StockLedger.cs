@@ -89,7 +89,9 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         Result(await PostWithOutcomeAsync(request, null, ct).ConfigureAwait(false));
 
     /// <summary>Inregistrarea cu angajatul documentului (bon de consum) si cu rezultatul complet, pentru documentele Stocurilor.</summary>
-    public async Task<StockPostingOutcome> PostWithOutcomeAsync(StockPostingRequest request, int? employeeId, CancellationToken ct)
+    /// <param name="constructionLines">Liniile bonului de consum pe investitia in curs (02.15 M2.5b), cu proiectul: contate pe 231.INV, nu pe cheltuiala.</param>
+    public async Task<StockPostingOutcome> PostWithOutcomeAsync(StockPostingRequest request, int? employeeId, CancellationToken ct,
+        IReadOnlyDictionary<long, int>? constructionLines = null)
     {
         if (!IsEnabled || request.Lines.Count == 0)
         {
@@ -114,7 +116,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
             }
 
             await PublishAsync(request.CompanyId, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId, request.SourceDocumentNumber,
-                request.MovementDate, request.AccountingDate, false, outcome, ct, request.PartnerId).ConfigureAwait(false);
+                request.MovementDate, request.AccountingDate, false, outcome, ct, request.PartnerId, constructionLines).ConfigureAwait(false);
         }
 
         return outcome;
@@ -123,7 +125,9 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
     public async Task<StockPostingResult> ReverseAsync(StockReversalRequest request, CancellationToken ct) =>
         Result(await ReverseWithOutcomeAsync(request, ct).ConfigureAwait(false));
 
-    public async Task<StockPostingOutcome> ReverseWithOutcomeAsync(StockReversalRequest request, CancellationToken ct)
+    /// <param name="constructionLines">Liniile originale pe investitia in curs (02.15 M2.5b): stornarea lor iese tot din 231.INV.</param>
+    public async Task<StockPostingOutcome> ReverseWithOutcomeAsync(StockReversalRequest request, CancellationToken ct,
+        IReadOnlyDictionary<long, int>? constructionLines = null)
     {
         if (!IsEnabled)
         {
@@ -139,7 +143,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         if (!outcome.Replayed)
         {
             await PublishAsync(request.CompanyId, request.SourceModule, request.ReversalDocumentType, request.ReversalDocumentId,
-                request.ReversalDocumentNumber, request.MovementDate, request.MovementDate, true, outcome, ct).ConfigureAwait(false);
+                request.ReversalDocumentNumber, request.MovementDate, request.MovementDate, true, outcome, ct, constructionLines: constructionLines).ConfigureAwait(false);
         }
 
         return outcome;
@@ -397,13 +401,16 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
     }
 
     private async Task PublishAsync(int companyId, string module, string documentType, long documentId, string? number, DateOnly movementDate,
-        DateOnly accountingDate, bool reversal, StockPostingOutcome outcome, CancellationToken ct, int? partnerId = null)
+        DateOnly accountingDate, bool reversal, StockPostingOutcome outcome, CancellationToken ct, int? partnerId = null,
+        IReadOnlyDictionary<long, int>? constructionLines = null)
     {
         var lines = outcome.Movements.Select(m => new StockMovementEventLine(m.MovementId, m.WarehouseId, m.DepotId, m.ItemVariantId, m.QtyBase, m.UnitCost,
             m.CostAmount, m.MovementTypeCode, m.ReasonCode, m.IsForcedNegative)
         {
             RetailAmount = m.RetailAmount, RetailVatAmount = m.RetailVatAmount, RetailDischargeMethod = m.RetailDischargeMethod, CostCenterId = m.CostCenterId,
             LotId = m.LotId, LotCode = m.LotCode, CkuCode = m.CkuCode, CkuUid = m.CkuUid, ExpiryDate = m.ExpiryDate, SerialId = m.SerialId, SerialNo = m.SerialNo,
+            ToConstruction = constructionLines?.ContainsKey(m.SourceLineId) == true,
+            ProjectId = constructionLines is not null && constructionLines.TryGetValue(m.SourceLineId, out var project) ? project : null,
         }).ToList();
         await outbox.EnqueueAsync(new MiscareStocValidata(module, documentType, documentId, number, movementDate, accountingDate, reversal, lines)
         {

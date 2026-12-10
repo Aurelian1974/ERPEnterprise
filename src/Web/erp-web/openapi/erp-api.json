@@ -84035,6 +84035,129 @@
         }
       }
     },
+    "/api/fixed-assets/constructions/{id}/stock-issues": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetConstructionStockIssues",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConstructionStockIssueDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AddStockIssuesToConstruction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStockIssuesToConstruction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConstructionCostsAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/construction-costs/{costId}/reverse": {
       "post": {
         "tags": [
@@ -85526,6 +85649,36 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "AddStockIssuesToConstruction": {
+        "required": [
+          "constructionId",
+          "lines",
+          "transactionTypeId"
+        ],
+        "type": "object",
+        "properties": {
+          "constructionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConstructionStockIssuePick"
+            }
+          },
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenerationPick"
+            }
           }
         }
       },
@@ -98993,6 +99146,94 @@
             "items": {
               "$ref": "#/components/schemas/AssetIntakeBookInput"
             }
+          }
+        }
+      },
+      "ConstructionStockIssueDto": {
+        "required": [
+          "documentId",
+          "number",
+          "documentDate",
+          "lineId",
+          "lineNumber",
+          "variantCode",
+          "itemName",
+          "warehouseCode",
+          "qtyBase",
+          "costAmount",
+          "remainingQty",
+          "remainingAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "number": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "warehouseCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qtyBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "costAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "remainingQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "remainingAmount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ConstructionStockIssuePick": {
+        "required": [
+          "documentId",
+          "lineId",
+          "qty"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -165610,6 +165851,9 @@
           "confirmNewExpiry": {
             "type": "boolean",
             "default": false
+          },
+          "toConstruction": {
+            "type": "boolean"
           }
         }
       },

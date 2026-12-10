@@ -152,6 +152,10 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { ConstructionId = id }, ct)).WithName("AddConstructionLabor").Saves<ConstructionCostsAdded>();
         fa.MapPost("/constructions/{id:long}/invoices", (long id, AddInvoicesToConstruction body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { ConstructionId = id }, ct)).WithName("AddInvoicesToConstruction").Saves<ConstructionCostsAdded>();
+        fa.MapGet("/constructions/{id:long}/stock-issues", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetConstructionStockIssues(id), ct))
+            .WithName("GetConstructionStockIssues").Produces<IReadOnlyList<ConstructionStockIssueDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/constructions/{id:long}/stock-issues", (long id, AddStockIssuesToConstruction body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { ConstructionId = id }, ct)).WithName("AddStockIssuesToConstruction").Saves<ConstructionCostsAdded>();
         fa.MapPost("/construction-costs/{costId:long}/reverse", (long costId, ReverseConstructionCost body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { CostId = costId }, ct)).WithName("ReverseConstructionCost").Saves<SavedConstruction>();
         fa.MapPost("/constructions/{id:long}/settle", (long id, SettleConstruction body, ISender sender, CancellationToken ct) =>
