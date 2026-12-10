@@ -49,6 +49,12 @@ public sealed record AccountingComponent(string Component, decimal Amount, decim
     public long? AssetId { get; init; }
     public string? InventoryNumber { get; init; }
     public string? SourceLineRef { get; init; }
+
+    /// <summary>
+    /// Analiticul de loc si gestiune al fisei (02.15 M4 3.1, pasul M4.1b), de exemplu „CJ.G01”: la cheile din AssetAccountKeys.PlacementAnalytic,
+    /// contul gasit pe grupa sau rol primeste sufixul „.CJ.G01”. Gol = contul grupei; contul de pe linie (override) nu se schimba.
+    /// </summary>
+    public string? AccountAnalytic { get; init; }
 }
 
 /// <summary>
@@ -152,6 +158,9 @@ public static class AssetAccountKeys
     public const string InventoryObjectInUse = "InventoryObjectInUse";
     public const string ContributionInKind = "ContributionInKind";
     public const string DonationReceived = "DonationReceived";
+
+    /// <summary>Cheile care primesc analiticul de loc si gestiune al fisei (21x, 28xx, 29x; M4.1b).</summary>
+    public static IReadOnlyList<string> PlacementAnalytic { get; } = [FixedAsset, AccumulatedDepreciation, ImpairmentAllowance];
 
     /// <summary>Cheile care se pot lua din grupa (contul ei), apoi din rol.</summary>
     public static IReadOnlyList<string> FromGroup { get; } =

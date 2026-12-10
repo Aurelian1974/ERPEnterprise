@@ -18897,6 +18897,10 @@ export interface components {
             /** Format: date-time */
             receivedAt: null | string;
             receivedByName: null | string;
+            /** Format: int32 */
+            fromCustodyId: null | number;
+            /** Format: int32 */
+            custodyId: null | number;
         };
         AssetTransferLineInput: {
             /** Format: int64 */
@@ -18909,6 +18913,8 @@ export interface components {
             costCenterId: null | number;
             /** Format: int32 */
             departmentId: null | number;
+            /** Format: int32 */
+            custodyId?: null | number;
         };
         AssetTransferListItemDto: {
             /** Format: int64 */
@@ -25171,6 +25177,13 @@ export interface components {
             rowVersion: string;
             /** @default false */
             capitalizeBorrowingCostsInBook: boolean;
+            /**
+             * Format: uint8
+             * @default 0
+             */
+            placementAccountAnalytics: number;
+            /** @default false */
+            custodyAccountAnalytics: boolean;
         };
         ForecastConstructionDto: {
             /** Format: int64 */
@@ -41539,6 +41552,8 @@ export interface components {
             departmentId: null | number;
             /** Format: date */
             validFrom: string;
+            /** Format: int32 */
+            custodyId: null | number;
         };
         TransitItemDto: {
             kind: components["schemas"]["TransitKind"];

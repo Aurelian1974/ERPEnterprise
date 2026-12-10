@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Contracts;
@@ -12,12 +13,13 @@ namespace Erp.FixedAssets.Application.Operations;
 // validarea care muta locul in fa.AssetPlacement (MijlocFixMutat), confirmarea primirii pe linie, stornarea numai a ultimei operatii, anularea ciornei.
 
 /// <summary>Locul nou al unei fise; un camp gol inseamna „fara” (nu „neschimbat”): ecranul porneste de la locul curent.</summary>
-public sealed record AssetTransferLineInput(long AssetId, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId);
+public sealed record AssetTransferLineInput(long AssetId, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId,
+    int? CustodyId = null);
 
 public sealed record AssetTransferLineDto(long Id, short LineNumber, long AssetId, string? InventoryNumber, string AssetName, byte AssetStatus,
     int? FromLocationId, string? FromLocationName, int? FromResponsibleEmployeeId, string? FromResponsibleName, int? FromCostCenterId,
     string? FromCostCenterCode, int? FromDepartmentId, int? LocationId, string? LocationName, int? ResponsibleEmployeeId, string? ResponsibleName,
-    int? CostCenterId, string? CostCenterCode, int? DepartmentId, DateTime? ReceivedAt, string? ReceivedByName);
+    int? CostCenterId, string? CostCenterCode, int? DepartmentId, DateTime? ReceivedAt, string? ReceivedByName, int? FromCustodyId, int? CustodyId);
 
 /// <summary>Bonul de miscare (m4-01). Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat.</summary>
 public sealed record AssetTransferDto(long Id, int TransactionTypeId, string TransactionCode, string? Number, DateOnly DocumentDate, int? ReasonId,
@@ -30,7 +32,7 @@ public sealed record AssetTransferListItemDto(long Id, string? Number, DateOnly 
 
 /// <summary>O fisa propusa in selectia bonului, cu locul la data lui (numele schemei difera de AssetPlacementDto al fisei din registru).</summary>
 public sealed record TransferCandidateDto(long AssetId, string InventoryNumber, string Name, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId,
-    int? DepartmentId, DateOnly ValidFrom);
+    int? DepartmentId, DateOnly ValidFrom, int? CustodyId);
 
 public sealed record SavedAssetTransfer(long Id, byte[] RowVersion);
 
@@ -40,6 +42,10 @@ public sealed record AssetTransferRecord(long? Id, int CompanyId, int Transactio
     int? ToEmployeeId, string? Notes, IReadOnlyList<AssetTransferLineInput> Lines, byte[]? RowVersion);
 
 public sealed record PostedAssetTransfer(IReadOnlyList<AssetMove> Assets, byte[] RowVersion);
+
+/// <summary>O linie a notei bonului cu analitice pe loc si gestiune (M4.1b): analiticul vechi si nou si soldurile BOOK ale fisei.</summary>
+public sealed record TransferAccountingLine(short LineNumber, long AssetId, string InventoryNumber, int AssetGroupId, int? CostCenterId, string? FromAnalytic,
+    string? ToAnalytic, decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment);
 
 /// <summary>
 /// Portul bonurilor de miscare si al locului la o data (fa.usp_AssetTransfer_*, fa.usp_AssetPlacement_At). Erorile SQL: 65015 inexistenta, 65016
@@ -63,6 +69,57 @@ public interface IAssetTransferStore
     Task<SavedAssetTransfer> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 
     Task<IReadOnlyList<AssetPlacementDto>> PlacementsAsync(int companyId, DateOnly date, long? assetId, int? employeeId, int? locationId, CancellationToken ct);
+
+    /// <summary>Liniile notei de mutare intre analitice (fa.usp_AssetTransfer_Accounting); goala fara analitice pe loc sau gestiune.</summary>
+    Task<IReadOnlyList<TransferAccountingLine>> AccountingAsync(int companyId, long id, CancellationToken ct);
+}
+
+/// <summary>
+/// Nota bonului de miscare cu analitice pe loc si gestiune (02.15 M4 3.1, pasul M4.1b): pe fiecare fisa, valoarea bruta, amortizarea cumulata si
+/// deprecierea trec de pe analiticul vechi pe cel nou (componentele ...In cu analiticul nou, ...Out cu cel vechi); la stornare sumele au semn opus.
+/// Fara linii (firma fara analitice sau acelasi analitic), fara bloc de contare.
+/// </summary>
+public static class TransferAccounting
+{
+    public static AccountingPayload? Build(long id, string number, DateOnly date, bool reversal, IReadOnlyList<TransferAccountingLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var sign = reversal ? -1m : 1m;
+        var components = new List<AccountingComponent>();
+        foreach (var l in lines)
+        {
+            Add("PlacementGross", l.GrossValue);
+            Add("PlacementDepreciation", l.AccumulatedDepreciation);
+            Add("PlacementImpairment", l.Impairment);
+
+            void Add(string component, decimal amount)
+            {
+                if (amount == 0m)
+                {
+                    return;
+                }
+
+                var value = sign * amount;
+                var reference = l.LineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                components.Add(new AccountingComponent(component + "In", value, value)
+                {
+                    AssetGroupId = l.AssetGroupId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber, CostCenterId = l.CostCenterId,
+                    AccountAnalytic = l.ToAnalytic ?? string.Empty, SourceLineRef = reference,
+                });
+                components.Add(new AccountingComponent(component + "Out", value, value)
+                {
+                    AssetGroupId = l.AssetGroupId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber, CostCenterId = l.CostCenterId,
+                    AccountAnalytic = l.FromAnalytic ?? string.Empty, SourceLineRef = reference,
+                });
+            }
+        }
+
+        return components.Count == 0 ? null
+            : new AccountingPayload(FixedAssetDocumentTypes.AssetTransfer, number, date, date, "RON", 1m, [], components)
+            {
+                SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
+            };
+    }
 }
 
 /// <summary>Codurile de eroare ale operatiilor M4 (02.15 M4 7; 65405 si 65406 adaugate la M4.1).</summary>
@@ -235,7 +292,7 @@ internal sealed class AssetTransferQueryHandlers(IAssetTransferStore store, ICur
         var placements = await store.PlacementsAsync(context.CompanyId, request.Date, request.AssetId, request.EmployeeId, request.LocationId, cancellationToken)
             .ConfigureAwait(false);
         return [.. placements.Select(p => new TransferCandidateDto(p.AssetId, p.InventoryNumber, p.Name, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId,
-            p.DepartmentId, p.ValidFrom))];
+            p.DepartmentId, p.ValidFrom, p.CustodyId))];
     }
 }
 
@@ -281,9 +338,11 @@ internal sealed class AssetTransferCommandHandlers(IAssetTransferStore store, IT
             .ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, number.Formatted,
             TransferDefaults.RequiresReceipt(tx.DefaultsJson), cancellationToken).ConfigureAwait(false);
+        var accounting = TransferAccounting.Build(document.Id, number.Formatted, document.DocumentDate, reversal: false,
+            await store.AccountingAsync(context.CompanyId, document.Id, cancellationToken).ConfigureAwait(false));
         await outbox.EnqueueAsync(new MijlocFixMutat(document.Id, number.Formatted, document.DocumentDate, false, posted.Assets)
         {
-            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId, Accounting = accounting,
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetTransfer", document.Id, new { Validated = true, document.DocumentDate, Assets = posted.Assets.Count });
         return new SavedAssetTransfer(document.Id, posted.RowVersion);
@@ -307,9 +366,12 @@ internal sealed class AssetTransferCommandHandlers(IAssetTransferStore store, IT
         var reason = request.Reason.Trim();
         var posted = await store.ReverseAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, date, reason, cancellationToken)
             .ConfigureAwait(false);
+        // Nota stornarii: aceleasi linii ale bonului (locul fixat la validare), cu semn opus, la data stornarii.
+        var accounting = TransferAccounting.Build(document.Id, document.Number ?? string.Empty, date, reversal: true,
+            await store.AccountingAsync(context.CompanyId, document.Id, cancellationToken).ConfigureAwait(false));
         await outbox.EnqueueAsync(new MijlocFixMutat(document.Id, document.Number ?? string.Empty, document.DocumentDate, true, posted.Assets)
         {
-            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId, Accounting = accounting,
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetTransfer", document.Id, new { Reversed = true, ReversalDate = date, Reason = reason });
         return new SavedAssetTransfer(document.Id, posted.RowVersion);

@@ -50,7 +50,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M3.8 | Proiecția: `IDepreciationForecast` pe planurile curente, 1–5 ani, pe lună, grupă și centru de cost; investițiile în curs cu data PIF estimată (coloană nouă pe `fa.ConstructionInProgress`) și profilul grupei țintă; ecranul m3-05 cu exportul; dreptul `FixedAssets.Forecast.View` | — | ✓ Făcut (10.12.2026) |
 | M3.9 | Rapoartele M3 (fișa de amortizare tipăribilă pe bun, amortizarea lunii cu comparația față de luna anterioară, fișele amortizate complet încă în folosință) și testul E2E al fluxului lunar (PIF → ciornă → citire → validare → nota → C3), cu verificarea vizuală a ecranelor m3-01…m3-05 | M3-A4 (fluxul complet), A8 | ✓ Făcut (10.12.2026) |
 | M4.1 | Baza operațiilor și bonul de mișcare: migrarea care reface `CK_AssetLedger_MovementType` (tipurile noi M4 și `REVALUATION_TRANSFER`), regulile comune (starea fișei `65401`, luna efectului după ultimul `AML` validat al fișei `65402`, `RowVersion` `65403`, stornarea numai a ultimei operații `65490`), permisiunile M4 și erorile `65400–65599` în harta modulului; `fa.AssetTransfer` + linii (`BMF-MAN`, `65404`), validarea care închide locul vechi și deschide locul nou în `fa.AssetPlacement`, confirmarea primitorului, stornarea, formularul 14-2-3A (QuestPDF), `IAssetPlacementQuery`, `MijlocFixMutat`; ecranul m4-01 și lista bonurilor | M4-A1, A9 | ✓ Făcut (10.12.2026); formularul 14-2-3A rămas |
-| M4.1b | Analiticele pe loc și pe gestiune (decizia din 10.12.2026): setarea `PlacementAccountAnalytics`, gestiunile de mijloace fixe și `CustodyId` pe loc și pe bon, analiticul 21x/28xx rezolvat la contare, nota bonului de mișcare (valoarea brută și amortizarea) și analiticul la amortizarea lunară | M4-A1 (cu analitice) | De făcut |
+| M4.1b | Analiticele pe loc și pe gestiune (decizia din 10.12.2026): setarea `PlacementAccountAnalytics`, gestiunile de mijloace fixe și `CustodyId` pe loc și pe bon, analiticul 21x/28xx rezolvat la contare, nota bonului de mișcare (valoarea brută și amortizarea) și analiticul la amortizarea lunară | M4-A1 (cu analitice) | ✓ Făcut (10.12.2026) |
 | M4.2 | Modernizarea: `fa.AssetValueChange` + linii (felul `IMPROVEMENT`), din factură (`MVM-MOD`: linia consumată o singură dată `65411`, componenta nouă numai pe `BOOK` și valoarea adăugată pe `TAX`, `LinieImobilizarePreluata`) și manuală din investiție sau producție proprie (`MVM-MODM`); `65410`, `65412` (fișa amortizată complet revine în funcțiune cu durata nouă); planul recalculat prospectiv în tranzacție; nota, `MijlocFixModificat`, stornarea; ecranul m4-02 | M4-A2, A10 | ✓ Făcut (10.12.2026) |
 | M4.3 | Deprecierea și reluarea ei (`MVM-DEP`, `MVM-DEPR`): `IMPAIRMENT` / `IMPAIRMENT_REVERSAL` în jurnal, limitele `65420`, `65421`, raportul de evaluare atașat cerut de tranzacție (`65430`), planul pe valoarea netă nouă, nota `6813` = `29xx` și `29xx` = `7813`; ecranul m4-03 | M4-A3 | De făcut |
 | M4.4 | Reevaluarea ocazională (`MVM-REV`): calculatorul în C# (metoda netă implicită, brută din setare), rezerva păstrată pe bun, creșterea în `105` și descreșterea mai întâi pe rezervă, apoi pe cheltuială; transferul surplusului în `AML` (linia `SURPLUS_TRANSFER`, `REVALUATION_TRANSFER` în jurnal, după `RevaluationSurplusTransfer`), regimul `TAX` numai pe grupele cu `RevaluationAffectsTax` și rezerva impozabilă în `IFiscalDepreciationQuery` (D101 rd. 8); ecranul m4-04 și transferul din m3-01 | M4-A4 | De făcut |
@@ -222,6 +222,36 @@ Ecranul m4-02, „Modernizări” (`/mijloace-fixe/modernizari`, secțiunea „O
 
 Precizările sunt în M4 §3.2. Ce a rămas deschis este în secțiunea 5 („M4.2, rămase”).
 
+**M4.1b (10.12.2026).** Migrarea `2026.12.206` adaugă:
+- gestiunile firmei (`fa.AssetCustody`), ca nomenclatorul `CUSTODY`;
+- setările `PlacementAccountAnalytics` și `CustodyAccountAnalytics`;
+- `CustodyId` pe `fa.AssetPlacement` și `CustodyId`/`FromCustodyId` pe linia bonului;
+- tipul `fa.AssetTransferLineList`, refăcut.
+
+Pentru analitic:
+- `fa.fn_AssetAccountAnalytic` dă analiticul fișei la o dată, iar `fa.usp_AssetAccountAnalytic_List` îl dă consumatorului;
+- `fa.usp_AssetTransfer_Accounting` dă soldurile BOOK de mutat;
+- `fa.usp_DepreciationRun_Accounting` grupează și pe analitic.
+
+Finanțele:
+- `AccountingComponent.AccountAnalytic` și `AssetAccountKeys.PlacementAnalytic`;
+- `PostingEngine` pune sufixul numai pe 21x/28xx/29x;
+- modelul `MijlocFixMutat` (`PlacementGross`, `PlacementDepreciation` și `PlacementImpairment`, fiecare cu `In`/`Out`).
+
+`PostFixedAssetEvents` completează analiticul la toate evenimentele Mijloacelor fixe.
+
+Interfața:
+- setările „Analitice de imobilizări”;
+- nomenclatorul „Gestiuni”;
+- coloana „Gestiune” pe bonul de mișcare.
+
+Precizările sunt în M4 §3.1. Ce a rămas deschis este în secțiunea 5 („M4.1b, rămase”).
+
+Teste:
+- `PlacementAnalyticsIntegrationTests`: nota `214.TM.G02` = `214.CJ.G01`, stornarea inversă, bonul fără schimbare de analitic fără notă;
+- unitare: `OperationRulesTests` (componentele notei, stornarea) și `PostingEngineTests` (sufixul numai pe 21x/28xx/29x, nu peste contul de pe linie);
+- Vitest 575/575.
+
 Teste:
 - SQL în Docker, Mijloace fixe 78/78: `ValueChangeIntegrationTests` acoperă:
   - M4-A2: bateria ca componentă, 295,83 lei pe lună, `TAX` pe părinte, nota `231.PRL`, linia consumată o singură dată;
@@ -235,7 +265,7 @@ Teste:
 - unitare 63/63 și arhitectura 7/7;
 - Vitest 70/70 (meniul și bonul), lint și tipurile fără erori.
 
-## 5. Rămase de făcut (actualizat la 10.12.2026, după M4.2)
+## 5. Rămase de făcut (actualizat la 10.12.2026, după M4.1b)
 
 Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în care intră fiecare punct e în paranteză.
 
@@ -253,18 +283,13 @@ Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; pasul în 
     - predătorul și primitorul sunt locurile de folosință;
     - „în baza” primește motivul și observațiile bonului;
     - valoarea de inventar e valoarea brută BOOK și se tipărește numai cu permisiunea de valori.
-  - Nota pe analitice de gestiune și `CustodyId`: **decizia responsabilului proiectului (10.12.2026)**. Imobilizările (21x) și amortizarea lor (28xx) se țin pe analitice:
-    - pe locație, punct de lucru sau sucursală;
-    - pe gestiune.
-
-    La bonul de mișcare se mută și valoarea brută, și amortizarea cumulată (`21x.nou` = `21x.vechi`, `28xx.vechi` = `28xx.nou`). Amortizarea lunară se contează pe analiticul locului valabil la sfârșitul lunii. Intră în pasul **M4.1b**, făcut după M4.2, care are:
-    - setarea `PlacementAccountAnalytics` în M1 §3.11;
-    - nomenclatorul gestiunilor de mijloace fixe și `CustodyId` pe `fa.AssetPlacement` și pe linia bonului;
-    - analiticul contului după loc (locație, punct de lucru sau sucursală) și după gestiune, rezolvat la contare în Finanțe;
-    - nota bonului (`MijlocFixMutat` cu `Accounting`) și analiticul la amortizarea lunară și la operațiile M4/M5.
-
-    Forma analiticului (sufixul contului, de exemplu `2131.CJ.G01`, ori o dimensiune a liniei de notă) se alege la începutul pasului, după cum rezolvă Finanțele conturile (C2 3.3).
+  - Nota pe analitice de gestiune și `CustodyId`: decise la 10.12.2026 și făcute în M4.1b (ce a rămas e mai jos, „M4.1b, rămase”).
   - Verificarea vizuală în browser (E2E-ul M4.9).
+- **M4.1b, rămase.**
+  - Gestiunea la intrare, la punerea în funcțiune și la preluarea inițială: acum se pune numai prin bonul de mișcare. Fără ea, cu analitic pe gestiune, notele acelor documente rămân în coadă.
+  - Crearea conturilor analitice: acum se fac manual în planul de conturi (lipsa lor trimite nota în coada „De contat”); o creare automată la prima folosire rămâne de decis.
+  - Activarea analiticelor pe o firmă cu solduri: soldurile existente stau pe contul sintetic; e nevoie de o notă de repartizare pe analitice la activare (de decis cu contabilul).
+  - Ieșirile (M5) și celelalte operații M4 primesc analiticul automat, la consumator; testele lor intră cu pașii respectivi.
 - **M4.2, rămase.** Sursa „investiție în curs” a modernizării manuale nu are test de integrare: intră în E2E-ul M4.9. Butonul „Adaugă ca modernizare” din coada „Imobilizări de preluat” (acum linia se alege din ecranul Modernizări) și verificarea vizuală a ecranului m4-02 rămân tot pentru M4.9.
 - **M4.** Dezactivarea regimului IFRS cu documente (`65009`) intră în M4.9; cererea planului alternativ IFRS (C1) la activare rămâne deschisă.
 - **M3, amânate.** Achizițiile planificate din necesarul A2 în proiecție (cer marcajul de imobilizare pe linia necesarului); citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).

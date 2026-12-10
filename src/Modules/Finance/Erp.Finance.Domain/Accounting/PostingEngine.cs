@@ -245,11 +245,17 @@ public static class PostingEngine
         };
         if (Found.Item1 is { Length: > 0 } code)
         {
-            return (code, Found.Item2, tried);
+            return (Analytic(code, Found.Item2), Found.Item2, tried);
         }
 
         tried.Add("contul implicit al modelului");
-        return (line.DefaultAccountCode, ResolvedFrom.Default, tried);
+        return (line.DefaultAccountCode is null ? null : Analytic(line.DefaultAccountCode, ResolvedFrom.Default), ResolvedFrom.Default, tried);
+
+        // Analiticul de loc si gestiune al fisei (02.15 M4.1b): numai pe cheile 21x/28xx/29x si nu peste contul de pe linie.
+        string Analytic(string account, ResolvedFrom from) =>
+            from != ResolvedFrom.Override && !string.IsNullOrWhiteSpace(c.AccountAnalytic) && AssetAccountKeys.PlacementAnalytic.Contains(line.AccountKey)
+                ? $"{account}.{c.AccountAnalytic.Trim()}"
+                : account;
     }
 
     private static (string?, ResolvedFrom) First(params (string? Code, ResolvedFrom From)[] options) =>

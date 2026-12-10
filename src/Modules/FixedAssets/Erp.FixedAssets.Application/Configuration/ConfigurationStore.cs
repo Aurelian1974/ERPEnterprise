@@ -4,13 +4,14 @@ namespace Erp.FixedAssets.Application.Configuration;
 
 /// <summary>
 /// Setarile firmei (3.11); IfrsEnabledAt e pus de server la activarea regimului IFRS. CapitalizeBorrowingCostsInBook (M2 3.5, pasul M2.5b): politica firmei de a
-/// capitaliza dobanda si in BOOK; fara ea, dobanda investitiei intra doar in IFRS.
+/// capitaliza dobanda si in BOOK; fara ea, dobanda investitiei intra doar in IFRS. PlacementAccountAnalytics (M4.1b): 0 fara analitic de loc, 1 pe
+/// locatie, 2 pe punctul de lucru al locatiei; CustodyAccountAnalytics adauga segmentul gestiunii (21x/28xx/29x „.loc.gestiune”).
 /// </summary>
 public sealed record FixedAssetSettingsDto(bool IfrsBookEnabled, byte IntakeFromInvoiceMode, bool AutoCommissionOnIntake, byte DepreciationRunDay,
     bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
     byte RevaluationSurplusTransfer, byte BelowThresholdPolicy, byte InUseTracking, bool AutoInUseFromStockIssue, bool InUseIndividualNumbers,
     string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateOnly? IfrsEnabledAt, byte[] RowVersion,
-    bool CapitalizeBorrowingCostsInBook = false);
+    bool CapitalizeBorrowingCostsInBook = false, byte PlacementAccountAnalytics = 0, bool CustodyAccountAnalytics = false);
 
 /// <summary>Un rand al istoricului pragului (3.7).</summary>
 public sealed record AssetThresholdDto(int Id, DateOnly ValidFrom, decimal Amount, string LegalReference);
@@ -78,7 +79,8 @@ public interface IFixedAssetConfigurationStore
     /// <summary>Motivele, modurile, starile, formatele de eticheta si seriile numerelor de inventar ale firmei.</summary>
     Task<FixedAssetNomenclaturesDto> ListNomenclaturesAsync(int companyId, CancellationToken ct);
 
-    Task<SavedItem> SaveNomenclatureAsync(NomenclatureItemDto item, int userId, CancellationToken ct);
+    /// <summary>Gestiunile (CUSTODY, M4.1b) sunt ale firmei; celelalte nomenclatoare sunt comune.</summary>
+    Task<SavedItem> SaveNomenclatureAsync(int companyId, NomenclatureItemDto item, int userId, CancellationToken ct);
 
 }
 

@@ -53,7 +53,7 @@ Reguli de business:
 
 **Linia**: fișa, locul vechi (citit, nu editat), locul nou: `LocationId`, `ResponsibleEmployeeId`, `CostCenterId`, `DepartmentId`, `CustodyId` (gestiunea de mijloace fixe, opțional). Selecția în masă: toate fișele unui responsabil, ale unei locații sau dintr-un filtru salvat (folosită la plecarea unui angajat, împreună cu M6).
 
-**Validarea**: scrie `fa.AssetPlacement`; publică `MijlocFixMutat` v1. Fără notă contabilă implicit. Cu setarea `PlacementAccountAnalytics = 1` (analitice pe gestiuni sau puncte de lucru), publică și `Accounting` cu mutarea valorii brute și a amortizării între analitice (`21x.CJ` = `21x.TM`, `28xx.TM` = `28xx.CJ`).
+**Validarea**: scrie `fa.AssetPlacement`; publică `MijlocFixMutat` v1. Fără notă contabilă implicit. Cu analitice pe loc sau gestiune (`PlacementAccountAnalytics` > 0 sau `CustodyAccountAnalytics`, M1 §3.11), publică și `Accounting` cu mutarea valorii brute, a amortizării și a deprecierii între analitice (`21x.TM` = `21x.CJ`, `28xx.CJ` = `28xx.TM`).
 
 **Confirmarea primitorului**: dacă tranzacția cere confirmare (`RequireReceiverConfirmation`), bonul validat rămâne „în așteptarea primirii” până confirmă primitorul (în aplicație sau prin scanarea etichetei); locul se schimbă la data bonului, dar raportul „bunuri neconfirmate” îl arată administratorului de patrimoniu.
 
@@ -62,9 +62,13 @@ Reguli de business:
 - `RequireReceiverConfirmation` este cheia `requireReceiverConfirmation` din `DefaultsJson` al tranzacției `BMF-MAN`, fără coloană nouă în Nucleu. La validare se copiază pe bon (`RequiresReceipt`). Confirmarea se face pe linie, prin scanarea etichetei sau pentru toate liniile odată. Responsabilul de loc fără `Transfer.Validate` confirmă numai ca primitor al bonului sau ca responsabil nou al liniei.
 - Stornarea bonului cere `FixedAssets.Transfer.Validate`. `Operation.Reverse` rămâne pentru modificările de valoare, conservare și restructurare.
 - Pe un loc nou, un câmp gol înseamnă „fără”, nu „neschimbat”: ecranul pornește de la locul curent.
-- **Rămase** (detaliile sunt în planul părții, secțiunea 5, „M4.1, rămase”):
-  - formularul 14-2-3A: sursa e verificată în [anexele 2 și 3 la OMFP 2634/2015](anexe2_3ordin2634_2015.pdf) și intră în M4.9;
-  - nota cu analitice pe gestiuni (`PlacementAccountAnalytics`) și câmpul `CustodyId`: decise la 10.12.2026 (analitice pe loc și pe gestiune, amortizarea se mută și ea), se implementează în pasul M4.1b.
+- **Analiticele pe loc și gestiune (M4.1b; decizia responsabilului proiectului din 10.12.2026; forma propusă și aprobată autonom):**
+  - Analiticul e sufixul contului grupei: `<cont>.<loc>.<gestiune>`, de exemplu `2131.CJ.G01`. „Locul” e codul locației (`PlacementAccountAnalytics = 1`) sau al punctului de lucru al locației (`= 2`). Gestiunea e codul din nomenclatorul firmei `CUSTODY` (`fa.AssetCustody`), dacă `CustodyAccountAnalytics = 1`. Se aplică numai la cheile `FixedAsset`, `AccumulatedDepreciation` și `ImpairmentAllowance` (21x, 28xx, 29x); cheltuielile și contul de pe linie rămân neschimbate.
+  - Modulul trimite segmentele (`AccountingComponent.AccountAnalytic`), iar Finanțele lipesc sufixul la contul găsit pe grupă. Contul analitic trebuie să existe în planul de conturi; altfel nota intră în coada „De contat” (`AccountInvalid`), cu contul lipsă.
+  - Bonul de mișcare: `CustodyId` pe linie și pe `fa.AssetPlacement`. Pe fiecare linie la care analiticul se schimbă, nota `MijlocFixMutat` mută soldurile BOOK: `21x.nou` = `21x.vechi` (valoarea brută), `28xx.vechi` = `28xx.nou` (amortizarea cumulată), `29x.vechi` = `29x.nou` (deprecierea). Stornarea face aceeași notă cu semn opus. Un bon care nu schimbă analiticul nu are notă.
+  - Amortizarea lunii se contează pe analiticul locului valabil la sfârșitul lunii (`fa.fn_AssetAccountAnalytic`). Celelalte evenimente cu fișă (intrarea, modernizarea etc.) primesc analiticul fișei la data contării, la consumator. O fișă încă neașezată ia primul ei loc.
+  - Un segment cerut care lipsește (loc fără locație, fără gestiune) lasă analiticul gol, deci nota merge pe contul sintetic și intră în coadă.
+- **Rămase** (detaliile sunt în planul părții, secțiunea 5): formularul 14-2-3A (M4.9; sursa e verificată în [anexele 2 și 3 la OMFP 2634/2015](anexe2_3ordin2634_2015.pdf)) și ce a rămas din M4.1b.
 
 ### 3.2 Documentul de modificare a valorii (`fa.AssetValueChange`, `MVM`)
 

@@ -15,7 +15,7 @@ public interface IAssetPlacementQuery
 }
 
 public sealed record AssetPlacementDto(long AssetId, string InventoryNumber, string Name, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId,
-    int? DepartmentId, DateOnly ValidFrom);
+    int? DepartmentId, DateOnly ValidFrom, int? CustodyId = null);
 
 /// <summary>Un loc: locatia, responsabilul, centrul de cost, departamentul.</summary>
 public sealed record AssetPlace(int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId);
@@ -24,11 +24,15 @@ public sealed record AssetPlace(int? LocationId, int? ResponsibleEmployeeId, int
 public sealed record AssetMove(long AssetId, string InventoryNumber, AssetPlace From, AssetPlace To);
 
 /// <summary>
-/// Validarea (sau stornarea, IsReversal) unui bon de miscare (02.15 M4 5): fisele, locul vechi si nou, data. Fara nota contabila (analiticele pe
-/// gestiuni nu sunt inca implementate). Consumatori: M3 (centrul de cost, citit din fa.AssetPlacement), M7, 02.11 HR.
+/// Validarea (sau stornarea, IsReversal) unui bon de miscare (02.15 M4 5): fisele, locul vechi si nou, data. Nota contabila numai cu analiticele
+/// pe loc si gestiune (M4.1b): valoarea bruta, amortizarea si deprecierea trec de pe analiticul vechi pe cel nou. Consumatori: M3 (centrul de cost,
+/// citit din fa.AssetPlacement), M7, 02.11 HR, C2.
 /// </summary>
 public sealed record MijlocFixMutat(long AssetTransferId, string Number, DateOnly TransferDate, bool IsReversal, IReadOnlyList<AssetMove> Assets)
-    : IntegrationEvent;
+    : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
 
 /// <summary>Efectul unui document de modificare a valorii pe o fisa si un regim (cu semn opus la stornare).</summary>
 public sealed record AssetValueDelta(long AssetId, string InventoryNumber, string BookCode, string MovementType, decimal GrossDelta, decimal DepreciationDelta,

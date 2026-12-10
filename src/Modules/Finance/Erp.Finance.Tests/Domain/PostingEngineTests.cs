@@ -192,4 +192,30 @@ public sealed class PostingEngineTests
 
         static (string?, ResolvedFrom) Pick((string? Code, ResolvedFrom From, IReadOnlyList<string> Tried) r) => (r.Code, r.From);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A1")]
+    public void The_placement_analytic_suffixes_only_the_fixed_asset_accumulated_depreciation_and_impairment_accounts()
+    {
+        // Analiticul de loc si gestiune (02.15 M4.1b): 214.CJ.G01 si 2814.CJ.G01; cheltuiala 6811 si contul de pe linie raman neschimbate.
+        var data = new Erp.Finance.Application.Accounting.ResolutionData([new("DepreciationExpense", null, null, null, "6811")],
+            new Dictionary<int, string>(), new Dictionary<string, string>(), new Dictionary<string, string>(), new Dictionary<int, byte>(), new Dictionary<string, byte>())
+        {
+            AssetGroupAccounts = new Dictionary<(int, string), string>
+            {
+                [(6, AssetAccountKeys.FixedAsset)] = "214", [(6, AssetAccountKeys.AccumulatedDepreciation)] = "2814",
+            },
+        };
+        var ctx = data.ToContext(0.05m);
+        var payload = Invoice();
+        var laptop = new AccountingComponent("Depreciation", 125m, 125m) { AssetGroupId = 6, AccountAnalytic = "CJ.G01" };
+
+        Assert.Equal("2814.CJ.G01", PostingEngine.Resolve(new ModelLineDef(1, "Depreciation", 2, AssetAccountKeys.AccumulatedDepreciation), laptop, payload, null, ctx).Code);
+        Assert.Equal("214.CJ.G01", PostingEngine.Resolve(new ModelLineDef(2, "Depreciation", 1, AssetAccountKeys.FixedAsset), laptop, payload, null, ctx).Code);
+        Assert.Equal("6811", PostingEngine.Resolve(new ModelLineDef(3, "Depreciation", 1, AssetAccountKeys.DepreciationExpense), laptop, payload, null, ctx).Code);
+        Assert.Equal("2813", PostingEngine.Resolve(new ModelLineDef(4, "Depreciation", 2, AssetAccountKeys.AccumulatedDepreciation),
+            laptop with { GlAccountOverride = "2813" }, payload, null, ctx).Code);
+        Assert.Equal("2814", PostingEngine.Resolve(new ModelLineDef(5, "Depreciation", 2, AssetAccountKeys.AccumulatedDepreciation),
+            laptop with { AccountAnalytic = "" }, payload, null, ctx).Code);
+    }
 }

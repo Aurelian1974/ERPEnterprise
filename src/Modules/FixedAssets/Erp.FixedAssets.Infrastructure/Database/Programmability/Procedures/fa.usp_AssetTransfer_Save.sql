@@ -41,8 +41,9 @@ BEGIN
                   OR (l.CostCenterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS x WHERE x.Id = l.CostCenterId
                       AND x.CompanyId = @CompanyId AND x.DimensionType = 'COST_CENTER'))
                   OR (l.DepartmentId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS x WHERE x.Id = l.DepartmentId
-                      AND x.CompanyId = @CompanyId)))
-        THROW 65406, N'Locul nou are o locație, un responsabil, un centru de cost sau un departament care nu sunt ale firmei.', 1;
+                      AND x.CompanyId = @CompanyId))
+                  OR (l.CustodyId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM fa.AssetCustody AS x WHERE x.Id = l.CustodyId AND x.CompanyId = @CompanyId)))
+        THROW 65406, N'Locul nou are o locație, un responsabil, un centru de cost, un departament sau o gestiune care nu sunt ale firmei.', 1;
 
     IF @Id IS NULL
     BEGIN
@@ -69,8 +70,8 @@ BEGIN
         DELETE FROM fa.AssetTransferLine WHERE AssetTransferId = @Id;
     END
 
-    INSERT INTO fa.AssetTransferLine (AssetTransferId, LineNumber, AssetId, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId)
-    SELECT @Id, LineNumber, AssetId, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId
+    INSERT INTO fa.AssetTransferLine (AssetTransferId, LineNumber, AssetId, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, CustodyId)
+    SELECT @Id, LineNumber, AssetId, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, CustodyId
     FROM @Lines;
 
     SELECT Id, RowVersion FROM fa.AssetTransfer WHERE Id = @Id;

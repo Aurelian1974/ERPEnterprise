@@ -29,6 +29,8 @@ export interface TransferLineDraft {
   readonly responsibleEmployeeId: number | null;
   readonly costCenterId: number | null;
   readonly departmentId: number | null;
+  /** Gestiunea de mijloace fixe (M4.1b): segmentul analiticului cand firma tine analitice pe gestiune. */
+  readonly custodyId: number | null;
 }
 
 export interface TransferDraft {
@@ -64,7 +66,9 @@ export function applyPlaceToAll(lines: readonly TransferLineDraft[]): TransferLi
   if (first === undefined) {
     return [];
   }
-  return lines.map((l) => ({ ...l, locationId: first.locationId, responsibleEmployeeId: first.responsibleEmployeeId, costCenterId: first.costCenterId }));
+  return lines.map((l) => ({
+    ...l, locationId: first.locationId, responsibleEmployeeId: first.responsibleEmployeeId, costCenterId: first.costCenterId, custodyId: first.custodyId,
+  }));
 }
 
 /** Adauga fisele din selectia in masa, fara dubluri; locul nou porneste de la cel curent. */
@@ -74,6 +78,7 @@ export function addCandidates(lines: readonly TransferLineDraft[], candidates: r
   return [...lines, ...candidates.filter((c) => !present.has(c.assetId)).map((c) => ({
     assetId: c.assetId, inventoryNumber: c.inventoryNumber, name: c.name, from: describe(c), locationId: c.locationId ?? null,
     responsibleEmployeeId: c.responsibleEmployeeId ?? null, costCenterId: c.costCenterId ?? null, departmentId: c.departmentId ?? null,
+    custodyId: c.custodyId ?? null,
   }))];
 }
 
@@ -113,6 +118,7 @@ export function useTransfer(id: number | undefined) {
 
 const lineBody = (l: TransferLineDraft) => ({
   assetId: l.assetId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId, costCenterId: l.costCenterId, departmentId: l.departmentId,
+  custodyId: l.custodyId,
 });
 
 export const transferApi = {

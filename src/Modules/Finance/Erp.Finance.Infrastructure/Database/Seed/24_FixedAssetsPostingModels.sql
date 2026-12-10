@@ -200,3 +200,31 @@ JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixModificat' AND pm.IsSyst
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Bonul de miscare cu analitice pe loc si gestiune (02.15 M4 3.1, pasul M4.1b; MijlocFixMutat): fiecare suma vine de doua ori, cu analiticul nou
+-- (...In) si cu cel vechi (...Out); contul e al grupei, cu sufixul analiticului (AccountingComponent.AccountAnalytic). „21x.nou = 21x.vechi”,
+-- „28xx.vechi = 28xx.nou”, „29x.vechi = 29x.nou”; stornarea vine cu sumele de semn opus. Fara analitice, evenimentul nu are bloc de contare.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'MijlocFixMutat', N'Mutarea mijloacelor fixe între analiticele de loc și gestiune', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'MijlocFixMutat');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'MijlocFixMutat' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, NULL, 4, N'{DocumentNumber}'
+FROM (VALUES
+        (1, 'PlacementGrossIn',         1, 'FixedAsset'),
+        (2, 'PlacementGrossOut',        2, 'FixedAsset'),
+        (3, 'PlacementDepreciationOut', 1, 'AccumulatedDepreciation'),
+        (4, 'PlacementDepreciationIn',  2, 'AccumulatedDepreciation'),
+        (5, 'PlacementImpairmentOut',   1, 'ImpairmentAllowance'),
+        (6, 'PlacementImpairmentIn',    2, 'ImpairmentAllowance'))
+    AS x (LineNumber, Component, Side, AccountKey)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixMutat' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

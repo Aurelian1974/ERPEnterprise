@@ -19,7 +19,9 @@ CREATE OR ALTER PROCEDURE fa.usp_FixedAssetSettings_Save
     @CountRequiresScan          bit,
     @RowVersion                 binary(8),
     @UserId                     int,
-    @CapitalizeBorrowingCostsInBook bit
+    @CapitalizeBorrowingCostsInBook bit,
+    @PlacementAccountAnalytics  tinyint = NULL,
+    @CustodyAccountAnalytics    bit = NULL
 AS
 BEGIN
     -- Salvarea setarilor firmei (02.15 M1 3.11). IfrsEnabledAt se pune la prima activare a regimului IFRS si se pastreaza (4.5).
@@ -43,6 +45,9 @@ BEGIN
         AutoInUseFromStockIssue = @AutoInUseFromStockIssue, InUseIndividualNumbers = @InUseIndividualNumbers,
         RequireApprovalKinds = @RequireApprovalKinds, ComponentDefault = @ComponentDefault, CountRequiresScan = @CountRequiresScan,
         CapitalizeBorrowingCostsInBook = @CapitalizeBorrowingCostsInBook,
+        -- Analiticele pe loc si gestiune (M4.1b); NULL = neschimbate.
+        PlacementAccountAnalytics = ISNULL(@PlacementAccountAnalytics, PlacementAccountAnalytics),
+        CustodyAccountAnalytics = ISNULL(@CustodyAccountAnalytics, CustodyAccountAnalytics),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId;
 

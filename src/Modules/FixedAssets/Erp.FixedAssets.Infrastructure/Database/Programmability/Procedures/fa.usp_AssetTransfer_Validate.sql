@@ -37,7 +37,7 @@ BEGIN
 
     UPDATE l
     SET FromLocationId = p.LocationId, FromResponsibleEmployeeId = p.ResponsibleEmployeeId, FromCostCenterId = p.CostCenterId,
-        FromDepartmentId = p.DepartmentId
+        FromDepartmentId = p.DepartmentId, FromCustodyId = p.CustodyId
     FROM fa.AssetTransferLine AS l
     LEFT JOIN fa.AssetPlacement AS p ON p.AssetId = l.AssetId AND p.ValidTo IS NULL
     WHERE l.AssetTransferId = @Id;
@@ -60,8 +60,8 @@ BEGIN
         FROM fa.AssetTransferLine AS l
         JOIN fa.Asset AS a ON a.Id = l.AssetId
         WHERE l.AssetTransferId = @Id
-          AND EXISTS (SELECT l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId
-                      INTERSECT SELECT l.FromLocationId, l.FromResponsibleEmployeeId, l.FromCostCenterId, l.FromDepartmentId)
+          AND EXISTS (SELECT l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.CustodyId
+                      INTERSECT SELECT l.FromLocationId, l.FromResponsibleEmployeeId, l.FromCostCenterId, l.FromDepartmentId, l.FromCustodyId)
         ORDER BY a.InventoryNumber);
     IF @Same IS NOT NULL
     BEGIN
@@ -75,9 +75,9 @@ BEGIN
     JOIN @Assets AS s ON s.Id = p.AssetId
     WHERE p.ValidTo IS NULL;
 
-    INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
-        CreatedBy)
-    SELECT l.AssetId, @Date, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, 'FixedAssets.AssetTransfer', @Id, @UserId
+    INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, CustodyId, SourceDocumentType,
+        SourceDocumentId, CreatedBy)
+    SELECT l.AssetId, @Date, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.CustodyId, 'FixedAssets.AssetTransfer', @Id, @UserId
     FROM fa.AssetTransferLine AS l
     WHERE l.AssetTransferId = @Id;
 

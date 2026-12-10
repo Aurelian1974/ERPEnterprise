@@ -9,7 +9,8 @@ import { t, type TextKey } from '../i18n';
 import { fixedAssetApi, fixedAssetKeys, useFixedAssetNomenclatures, type NomenclatureItem } from './fixedAssetsApi';
 
 /** Nomenclatoarele editabile (M1 3.10), in ordinea ecranului m1-06. */
-export const NOMENCLATURE_KINDS = ['MODE', 'REASON', 'CONDITION'] as const;
+/** CUSTODY = gestiunile de mijloace fixe ale firmei (M4.1b): codul e segmentul analiticului 21x/28xx/29x. */
+export const NOMENCLATURE_KINDS = ['MODE', 'REASON', 'CONDITION', 'CUSTODY'] as const;
 type Kind = (typeof NOMENCLATURE_KINDS)[number];
 type Section = Kind | 'LABEL' | 'SERIES';
 
@@ -113,14 +114,14 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
         </table>
       )}
 
-      {(section === 'MODE' || section === 'REASON' || section === 'CONDITION') && (
+      {(section === 'MODE' || section === 'REASON' || section === 'CONDITION' || section === 'CUSTODY') && (
         <>
           <table className="simple">
             <thead>
               <tr>
                 <th scope="col">{t('fa.nom.code')}</th><th scope="col">{t('fa.nom.name')}</th>
                 {section === 'MODE' && <th scope="col">{t('fa.nom.intakeBehavior')}</th>}
-                {section !== 'MODE' && <th scope="col">{t(section === 'REASON' ? 'fa.nom.requiresAttachment' : 'fa.nom.suggestsImpairment')}</th>}
+                {section !== 'MODE' && section !== 'CUSTODY' && <th scope="col">{t(section === 'REASON' ? 'fa.nom.requiresAttachment' : 'fa.nom.suggestsImpairment')}</th>}
                 <th scope="col">{t('fa.nom.status')}</th>
                 {canSave && <th scope="col"><span className="sr-only">{t('common.edit')}</span></th>}
               </tr>
@@ -131,7 +132,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                   <td className="mono">{i.code}{i.isSystem && <span className="pill">{t('fa.nom.system')}</span>}</td>
                   <td>{i.name}</td>
                   {section === 'MODE' && <td className="muted small">{i.intakeBehavior ?? '—'}</td>}
-                  {section !== 'MODE' && <td>{t(i.flag ? 'common.yes' : 'common.no')}</td>}
+                  {section !== 'MODE' && section !== 'CUSTODY' && <td>{t(i.flag ? 'common.yes' : 'common.no')}</td>}
                   <td>{t(i.isActive ? 'common.active' : 'common.inactive')}</td>
                   {canSave && <td><button type="button" className="link-button" onClick={() => setEditing(i)}>{t('common.edit')}</button></td>}
                 </tr>
@@ -198,7 +199,7 @@ function NomenclatureForm({ initial, onDone }: { readonly initial: NomenclatureI
             onChange={(e) => set({ intakeBehavior: e.target.value === '' ? null : e.target.value })} />
         </label>
       )}
-      {draft.kind !== 'MODE' && (
+      {draft.kind !== 'MODE' && draft.kind !== 'CUSTODY' && (
         <label className="check inline"><input type="checkbox" checked={draft.flag} onChange={(e) => set({ flag: e.target.checked })} />{t(flagLabel)}</label>
       )}
       <label className="check inline"><input type="checkbox" checked={draft.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{t('common.active')}</label>

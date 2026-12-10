@@ -6,11 +6,13 @@ namespace Erp.FixedAssets.Infrastructure.Events;
 
 /// <summary>
 /// Contarea evenimentelor Mijloacelor fixe (02.15 M2 5.1; C2 4.1): blocul de contare ajunge la C2 prin IEventAccountingPort (modelul tipului de
-/// eveniment, idempotent pe EventId, coada „De contat” la esec). Evenimentele fara bloc (preluarea initiala) nu se conteaza.
+/// eveniment, idempotent pe EventId, coada „De contat” la esec). Evenimentele fara bloc (preluarea initiala, bonul de miscare fara analitice) nu se
+/// conteaza. Inainte de contare, componentele cu fisa primesc analiticul ei de loc si gestiune (M4.1b).
 /// </summary>
-public sealed class PostFixedAssetEvents(IEventAccountingPort accounting) : IIntegrationEventHandler<MijlocFixIntrat>, IIntegrationEventHandler<MijlocFixAnulat>,
-    IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>, IIntegrationEventHandler<AmortizareCalculata>,
-    IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>
+public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetAccountAnalytics analytics) : IIntegrationEventHandler<MijlocFixIntrat>,
+    IIntegrationEventHandler<MijlocFixAnulat>, IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>,
+    IIntegrationEventHandler<AmortizareCalculata>, IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>,
+    IIntegrationEventHandler<MijlocFixMutat>
 {
     public Task HandleAsync(MijlocFixIntrat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIntrat), evt.Accounting, ct);
 
@@ -29,6 +31,17 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting) : IInt
     /// <summary>Operatiile de valoare M4 (modernizarea, M4.2): validarea si stornarea au acelasi model, sumele stornarii vin cu semn opus.</summary>
     public Task HandleAsync(MijlocFixModificat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixModificat), evt.Accounting, ct);
 
-    private Task Post(IntegrationEvent evt, string type, AccountingPayload? payload, CancellationToken ct) =>
-        payload is null || payload.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, type, evt.CompanyId, payload, ct);
+    /// <summary>Bonul de miscare cu analitice pe loc si gestiune (M4.1b): mutarea valorii bruta, a amortizarii si a deprecierii intre analitice.</summary>
+    public Task HandleAsync(MijlocFixMutat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixMutat), evt.Accounting, ct);
+
+    private async Task Post(IntegrationEvent evt, string type, AccountingPayload? payload, CancellationToken ct)
+    {
+        if (payload is null || payload.Components.Count == 0)
+        {
+            return;
+        }
+
+        var withAnalytics = await analytics.ApplyAsync(evt.CompanyId, payload, ct).ConfigureAwait(false);
+        await accounting.PostAsync(evt.EventId, type, evt.CompanyId, withAnalytics, ct).ConfigureAwait(false);
+    }
 }

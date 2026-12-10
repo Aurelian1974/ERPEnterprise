@@ -27,6 +27,9 @@ public static class NomenclatureKinds
     public const string Reason = "REASON";
     public const string Mode = "MODE";
     public const string Condition = "CONDITION";
+
+    /// <summary>Gestiunile de mijloace fixe ale firmei (M4.1b): segmentul analiticului 21x/28xx/29x si gestiunea de pe loc si bon.</summary>
+    public const string Custody = "CUSTODY";
 }
 
 internal sealed class SaveFixedAssetNomenclatureValidator : AbstractValidator<SaveFixedAssetNomenclature>
@@ -34,7 +37,8 @@ internal sealed class SaveFixedAssetNomenclatureValidator : AbstractValidator<Sa
     public SaveFixedAssetNomenclatureValidator()
     {
         RuleFor(x => x.Item).NotNull();
-        RuleFor(x => x.Item.Kind).Must(k => k is NomenclatureKinds.Reason or NomenclatureKinds.Mode or NomenclatureKinds.Condition).WithName("kind")
+        RuleFor(x => x.Item.Kind).Must(k => k is NomenclatureKinds.Reason or NomenclatureKinds.Mode or NomenclatureKinds.Condition or NomenclatureKinds.Custody)
+            .WithName("kind")
             .WithMessage("Nomenclatorul nu este recunoscut.");
         RuleFor(x => x.Item.Code).NotEmpty().MaximumLength(20).Matches("^[A-Za-z0-9_.-]+$").WithName("code")
             .WithMessage("Codul are litere, cifre, „.”, „-” și „_”, cel mult 20 de caractere.");
@@ -72,7 +76,7 @@ internal sealed class SaveFixedAssetNomenclatureHandler(IFixedAssetConfiguration
             ReasonKind = request.Item.Kind == NomenclatureKinds.Reason ? request.Item.ReasonKind : null,
             IntakeBehavior = request.Item.Kind == NomenclatureKinds.Mode ? request.Item.IntakeBehavior?.Trim() : null,
         };
-        var saved = await store.SaveNomenclatureAsync(item, context.UserId, cancellationToken).ConfigureAwait(false);
+        var saved = await store.SaveNomenclatureAsync(context.CompanyId, item, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.Nomenclature." + item.Kind, saved.Id, item with { RowVersion = null });
         return saved;
     }

@@ -92476,7 +92476,9 @@
           "costCenterCode",
           "departmentId",
           "receivedAt",
-          "receivedByName"
+          "receivedByName",
+          "fromCustodyId",
+          "custodyId"
         ],
         "type": "object",
         "properties": {
@@ -92609,6 +92611,20 @@
               "null",
               "string"
             ]
+          },
+          "fromCustodyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "custodyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -92648,6 +92664,13 @@
             "format": "int32"
           },
           "departmentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "custodyId": {
             "type": [
               "null",
               "integer"
@@ -115406,6 +115429,15 @@
             "format": "byte"
           },
           "capitalizeBorrowingCostsInBook": {
+            "type": "boolean",
+            "default": false
+          },
+          "placementAccountAnalytics": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 0
+          },
+          "custodyAccountAnalytics": {
             "type": "boolean",
             "default": false
           }
@@ -175534,7 +175566,8 @@
           "responsibleEmployeeId",
           "costCenterId",
           "departmentId",
-          "validFrom"
+          "validFrom",
+          "custodyId"
         ],
         "type": "object",
         "properties": {
@@ -175579,6 +175612,13 @@
           "validFrom": {
             "type": "string",
             "format": "date"
+          },
+          "custodyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

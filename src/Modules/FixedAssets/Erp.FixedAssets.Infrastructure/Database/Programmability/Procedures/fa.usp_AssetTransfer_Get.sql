@@ -26,12 +26,12 @@ BEGIN
            l.LocationId, CASE WHEN nl.Id IS NOT NULL THEN CONCAT(nl.Code, N' · ', nl.Name) END AS LocationName,
            l.ResponsibleEmployeeId, CASE WHEN nr.Id IS NOT NULL THEN CONCAT(nr.FirstName, N' ', nr.LastName) END AS ResponsibleName,
            l.CostCenterId, nc.Code AS CostCenterCode, l.DepartmentId, l.ReceivedAt,
-           CASE WHEN ru.Id IS NOT NULL THEN ru.UserName END AS ReceivedByName
+           CASE WHEN ru.Id IS NOT NULL THEN ru.UserName END AS ReceivedByName, f.CustodyId AS FromCustodyId, l.CustodyId
     FROM fa.AssetTransferLine AS l
     JOIN fa.AssetTransfer AS t ON t.Id = l.AssetTransferId AND t.CompanyId = @CompanyId
     JOIN fa.Asset AS a ON a.Id = l.AssetId
     OUTER APPLY (
-        SELECT TOP (1) p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId
+        SELECT TOP (1) p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, p.CustodyId
         FROM fa.AssetPlacement AS p
         WHERE p.AssetId = l.AssetId AND p.ValidTo IS NULL
         ORDER BY p.ValidFrom DESC
@@ -40,7 +40,8 @@ BEGIN
         SELECT CASE WHEN t.Status IN (3, 8) THEN l.FromLocationId ELSE cur.LocationId END AS LocationId,
                CASE WHEN t.Status IN (3, 8) THEN l.FromResponsibleEmployeeId ELSE cur.ResponsibleEmployeeId END AS ResponsibleEmployeeId,
                CASE WHEN t.Status IN (3, 8) THEN l.FromCostCenterId ELSE cur.CostCenterId END AS CostCenterId,
-               CASE WHEN t.Status IN (3, 8) THEN l.FromDepartmentId ELSE cur.DepartmentId END AS DepartmentId
+               CASE WHEN t.Status IN (3, 8) THEN l.FromDepartmentId ELSE cur.DepartmentId END AS DepartmentId,
+               CASE WHEN t.Status IN (3, 8) THEN l.FromCustodyId ELSE cur.CustodyId END AS CustodyId
     ) AS f
     LEFT JOIN core.Location AS fl ON fl.Id = f.LocationId
     LEFT JOIN core.Employee AS fr ON fr.Id = f.ResponsibleEmployeeId

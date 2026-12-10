@@ -8,10 +8,12 @@ CREATE OR ALTER PROCEDURE fa.usp_FixedAssetNomenclature_Save
     @Flag            bit,
     @IsActive        bit,
     @RowVersion      binary(8) = NULL,
-    @UserId          int
+    @UserId          int,
+    @CompanyId       int = NULL
 AS
 BEGIN
-    -- Un motiv, un mod de obtinere sau o stare fizica (02.15 M1 3.10). La valorile livrate codul ramane cel livrat; codul e unic (65017).
+    -- Un motiv, un mod de obtinere, o stare fizica (02.15 M1 3.10) sau o gestiune a firmei (CUSTODY, M4.1b). La valorile livrate codul ramane cel
+    -- livrat; codul e unic (65017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -59,6 +61,27 @@ BEGIN
             WHERE Id = @Id;
         END;
         SELECT Id, RowVersion FROM fa.AcquisitionMode WHERE Id = @Id;
+    END
+    ELSE IF @Kind = 'CUSTODY'
+    BEGIN
+        IF EXISTS (SELECT 1 FROM fa.AssetCustody WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId AND CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
+            THROW 65017, N'Există deja o gestiune cu acest cod.', 1;
+        IF @Id IS NULL
+        BEGIN
+            INSERT INTO fa.AssetCustody (CompanyId, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, @Code, @Name, @IsActive, @UserId);
+            SET @Id = CAST(SCOPE_IDENTITY() AS int);
+        END
+        ELSE
+        BEGIN
+            SELECT @Current = RowVersion FROM fa.AssetCustody WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+            IF @Current IS NULL THROW 65015, N'Gestiunea nu există.', 1;
+            IF @Current <> @RowVersion THROW 65016, N'Gestiunea a fost modificată de alt utilizator.', 1;
+            -- Codul e segmentul analiticului (21x.loc.gestiune): schimbat dupa contari, notele noi merg pe alt analitic.
+            UPDATE fa.AssetCustody
+            SET Code = @Code, Name = @Name, IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            WHERE Id = @Id;
+        END;
+        SELECT Id, RowVersion FROM fa.AssetCustody WHERE Id = @Id;
     END
     ELSE
     BEGIN

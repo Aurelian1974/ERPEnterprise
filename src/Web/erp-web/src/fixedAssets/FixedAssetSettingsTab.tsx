@@ -17,9 +17,9 @@ import {
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
 
 type ToggleKey = 'ifrsBookEnabled' | 'autoCommissionOnIntake' | 'depreciationByCostCenter' | 'conservationSuspendsBook' | 'conservationSuspendsTax'
-  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook';
+  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook' | 'custodyAccountAnalytics';
 type ChoiceKey = 'intakeFromInvoiceMode' | 'depreciationPostingDetail' | 'revaluationMethod' | 'revaluationSurplusTransfer' | 'belowThresholdPolicy'
-  | 'inUseTracking' | 'componentDefault';
+  | 'inUseTracking' | 'componentDefault' | 'placementAccountAnalytics';
 
 /** Lista de aprobari („DISPOSAL,REVALUATION”) ca multime, si inapoi in ordinea fixa. */
 export const approvalSet = (text: string) => new Set(text.split(',').map((k) => k.trim()).filter((k) => k !== ''));
@@ -123,6 +123,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           </label>
           {toggle('fa.cfg.byCostCenter', 'fa.cfg.byCostCenterHelp', 'depreciationByCostCenter')}
           {choice('fa.cfg.postingDetail', 'fa.cfg.postingDetailHelp', 'depreciationPostingDetail', [[1, 'fa.cfg.postingDetail.1'], [2, 'fa.cfg.postingDetail.2']])}
+          <h3 className="sec-h">{t('fa.cfg.analytics')}</h3>
+          {choice('fa.cfg.placementAnalytics', 'fa.cfg.placementAnalyticsHelp', 'placementAccountAnalytics',
+            [[0, 'fa.cfg.placementAnalytics.0'], [1, 'fa.cfg.placementAnalytics.1'], [2, 'fa.cfg.placementAnalytics.2']])}
+          {toggle('fa.cfg.custodyAnalytics', 'fa.cfg.custodyAnalyticsHelp', 'custodyAccountAnalytics')}
         </fieldset>
         <fieldset>
           <legend>{t('fa.cfg.conservation')}</legend>

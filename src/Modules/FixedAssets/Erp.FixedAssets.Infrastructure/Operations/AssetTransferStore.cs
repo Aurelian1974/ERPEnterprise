@@ -44,11 +44,12 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         lines.Columns.Add("ResponsibleEmployeeId", typeof(int));
         lines.Columns.Add("CostCenterId", typeof(int));
         lines.Columns.Add("DepartmentId", typeof(int));
+        lines.Columns.Add("CustodyId", typeof(int));
         short number = 0;
         foreach (var l in record.Lines)
         {
             lines.Rows.Add(++number, l.AssetId, (object?)l.LocationId ?? DBNull.Value, (object?)l.ResponsibleEmployeeId ?? DBNull.Value,
-                (object?)l.CostCenterId ?? DBNull.Value, (object?)l.DepartmentId ?? DBNull.Value);
+                (object?)l.CostCenterId ?? DBNull.Value, (object?)l.DepartmentId ?? DBNull.Value, (object?)l.CustodyId ?? DBNull.Value);
         }
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetTransfer_Save", new
@@ -99,8 +100,12 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
             CompanyId = companyId, Date = Date(date), AssetId = assetId, EmployeeId = employeeId, LocationId = locationId,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPlacementDto(r.AssetId, r.InventoryNumber, r.Name, r.LocationId, r.ResponsibleEmployeeId, r.CostCenterId,
-            r.DepartmentId, DateOnly.FromDateTime(r.ValidFrom)))];
+            r.DepartmentId, DateOnly.FromDateTime(r.ValidFrom), r.CustodyId))];
     }
+
+    public async Task<IReadOnlyList<TransferAccountingLine>> AccountingAsync(int companyId, long id, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<TransferAccountingLine>(Command("fa.usp_AssetTransfer_Accounting", new { CompanyId = companyId, Id = id }, ct))
+            .ConfigureAwait(false)];
 
     private async Task<PostedAssetTransfer> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
@@ -145,7 +150,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         int? FromDepartmentId, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId);
 
     private sealed record PlacementRow(long AssetId, string InventoryNumber, string Name, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId,
-        int? DepartmentId, DateTime ValidFrom);
+        int? DepartmentId, DateTime ValidFrom, int? CustodyId);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

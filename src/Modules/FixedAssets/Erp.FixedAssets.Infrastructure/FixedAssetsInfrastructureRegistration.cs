@@ -22,6 +22,7 @@ public static class FixedAssetsInfrastructureRegistration
 
         services.AddScoped<IFixedAssetCompanySetup, FixedAssetCompanySetup>();
         services.AddScoped<IAssetThresholdPolicy, AssetThresholdPolicy>();
+        services.AddScoped<Events.AssetAccountAnalytics>();
         services.AddScoped<IAssetCatalogQueries, AssetCatalogQueries>();
         services.AddScoped<Application.Configuration.IFixedAssetConfigurationStore, FixedAssetConfigurationStore>();
         services.AddScoped<IAssetRegisterQueries, Register.AssetRegisterQueries>();

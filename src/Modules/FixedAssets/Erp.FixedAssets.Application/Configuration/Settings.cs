@@ -51,6 +51,8 @@ internal sealed class SaveFixedAssetSettingsValidator : AbstractValidator<SaveFi
         RuleFor(x => x.Settings.InUseTracking).Must(v => v is 0 or 1).WithName("inUseTracking").WithMessage("Evidența de folosință este 0 sau 1.");
         RuleFor(x => x.Settings.ComponentDefault).LessThanOrEqualTo((byte)2).WithName("componentDefault")
             .WithMessage("Politica implicită a componentelor este 0, 1 sau 2.");
+        RuleFor(x => x.Settings.PlacementAccountAnalytics).LessThanOrEqualTo((byte)2).WithName("placementAccountAnalytics")
+            .WithMessage("Analiticul de loc este 0 (fără), 1 (locația) sau 2 (punctul de lucru).");
         RuleFor(x => x.Settings.RequireApprovalKinds).NotNull().MaximumLength(100)
             .Must(v => v is null || v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(ApprovalKinds.Contains))
             .WithName("requireApprovalKinds").WithMessage("Documentele care cer aprobare nu sunt recunoscute.");

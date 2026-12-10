@@ -130,7 +130,8 @@ public sealed record ValidatedDepreciationRun(byte[] RowVersion, IReadOnlyList<C
 public sealed record CompletedAsset(long AssetId, string InventoryNumber);
 
 /// <summary>O componenta Depreciation a notei (regimul BOOK).</summary>
-public sealed record DepreciationAccountingLine(int AssetGroupId, int? CostCenterId, long? AssetId, string? InventoryNumber, decimal Amount);
+public sealed record DepreciationAccountingLine(int AssetGroupId, int? CostCenterId, long? AssetId, string? InventoryNumber, decimal Amount,
+    string? AccountAnalytic);
 
 /// <summary>Stornarea: RowVersion-ul documentului stornat si Id-ul ciornei noi a lunii.</summary>
 public sealed record ReversedDepreciationRun(byte[] RowVersion, long DraftId);
@@ -405,7 +406,7 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
         var components = lines.Select((l, i) => new AccountingComponent("Depreciation", sign * l.Amount, sign * l.Amount)
         {
             AssetGroupId = l.AssetGroupId, CostCenterId = l.CostCenterId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber,
-            SourceLineRef = (i + 1).ToString(CultureInfo.InvariantCulture),
+            SourceLineRef = (i + 1).ToString(CultureInfo.InvariantCulture), AccountAnalytic = l.AccountAnalytic ?? string.Empty,
         }).ToList();
         return new AccountingPayload(FixedAssetDocumentTypes.DepreciationRun, number, date, date, "RON", 1m, [], components)
         {

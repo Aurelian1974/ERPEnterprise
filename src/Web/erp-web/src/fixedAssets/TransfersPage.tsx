@@ -19,12 +19,15 @@ import {
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 
-/** Locul ca text: locatia · responsabilul · centrul de cost. */
-function placeText(options: DocumentOptions, p: { locationId?: number | null; responsibleEmployeeId?: number | null; costCenterId?: number | null }) {
+/** Locul ca text: locatia · responsabilul · centrul de cost · gestiunea. */
+function placeText(options: DocumentOptions, p: {
+  locationId?: number | null; responsibleEmployeeId?: number | null; costCenterId?: number | null; custodyId?: number | null;
+}) {
   const location = options.lookups.locations.find((l) => l.id === p.locationId)?.name;
   const person = options.lookups.employees.find((e) => e.id === p.responsibleEmployeeId)?.name;
   const center = options.lookups.dimensions.find((d) => d.id === p.costCenterId)?.code;
-  return [location, person, center].filter((x) => x != null).join(' · ') || '—';
+  const custody = options.reasons.find((r) => r.kind === 'CUSTODY' && r.id === p.custodyId)?.code;
+  return [location, person, center, custody].filter((x) => x != null).join(' · ') || '—';
 }
 
 /** Mijloace fixe › Bonuri de mișcare (m4-01): lista (cu bunurile neconfirmate), bonul nou sau ales, validarea, primirea prin scanare, stornarea. */
@@ -159,7 +162,10 @@ function TransferLines({ transfer, options }: { readonly transfer: Transfer; rea
         {transfer.lines.map((l) => (
           <tr key={l.id}>
             <td><Link to={`/mijloace-fixe/fise?id=${l.assetId}`}><span className="mono">{l.inventoryNumber ?? '—'}</span> {l.assetName}</Link></td>
-            <td className="small">{placeText(options, { locationId: l.fromLocationId, responsibleEmployeeId: l.fromResponsibleEmployeeId, costCenterId: l.fromCostCenterId })}</td>
+            <td className="small">
+              {placeText(options, { locationId: l.fromLocationId, responsibleEmployeeId: l.fromResponsibleEmployeeId, costCenterId: l.fromCostCenterId,
+                custodyId: l.fromCustodyId })}
+            </td>
             <td className="small">{placeText(options, l)}</td>
             {transfer.requiresReceipt && (
               <td className="small">{l.receivedAt == null ? t('fa.bmf.notReceived') : t('fa.bmf.received', { date: dateText(l.receivedAt.slice(0, 10)) })}</td>
@@ -183,6 +189,7 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
   const reasons = useMemo(() => options.reasons.filter((r) => r.kind === 'REASON' && r.reasonKind === 7 && (r.isActive || r.id === transfer?.reasonId)),
     [options, transfer]);
   const costCenters = useMemo(() => options.lookups.dimensions.filter((d) => d.dimensionType === 'COST_CENTER'), [options]);
+  const custodies = useMemo(() => options.reasons.filter((r) => r.kind === 'CUSTODY' && r.isActive), [options]);
   const describe = (c: TransferCandidate) => placeText(options, c);
   const baseline = useMemo<TransferDraft>(() => (transfer === undefined
     ? { transactionTypeId: transactions[0]?.id ?? null, date: todayIso(), reasonId: null, fromEmployeeId: null, toEmployeeId: null, notes: '', lines: [] }
@@ -191,9 +198,10 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
       fromEmployeeId: transfer.fromEmployeeId ?? null, toEmployeeId: transfer.toEmployeeId ?? null, notes: transfer.notes ?? '',
       lines: transfer.lines.map((l) => ({
         assetId: l.assetId, inventoryNumber: l.inventoryNumber ?? '', name: l.assetName,
-        from: placeText(options, { locationId: l.fromLocationId, responsibleEmployeeId: l.fromResponsibleEmployeeId, costCenterId: l.fromCostCenterId }),
+        from: placeText(options, { locationId: l.fromLocationId, responsibleEmployeeId: l.fromResponsibleEmployeeId, costCenterId: l.fromCostCenterId,
+          custodyId: l.fromCustodyId }),
         locationId: l.locationId ?? null, responsibleEmployeeId: l.responsibleEmployeeId ?? null, costCenterId: l.costCenterId ?? null,
-        departmentId: l.departmentId ?? null,
+        departmentId: l.departmentId ?? null, custodyId: l.custodyId ?? null,
       })),
     }), [transfer, transactions, options]);
   const [draft, setDraft] = useState(baseline);
@@ -236,7 +244,7 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
     setDraft({
       ...draft,
       lines: addCandidates(draft.lines, [place ?? { assetId: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, locationId: null, responsibleEmployeeId: null, costCenterId: null,
-        departmentId: null, validFrom: draft.date }], describe),
+        departmentId: null, validFrom: draft.date, custodyId: null }], describe),
     });
     setSearch('');
   });
@@ -332,6 +340,7 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
                 <th scope="col">{t('fa.asset.location')}</th>
                 <th scope="col">{t('fa.asset.responsible')}</th>
                 <th scope="col">{t('fa.asset.costCenter')}</th>
+                {custodies.length > 0 && <th scope="col">{t('fa.bmf.custody')}</th>}
                 <th scope="col"><span className="sr-only">{t('fa.bmf.remove')}</span></th>
               </tr>
             </thead>
@@ -359,6 +368,14 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
                       {costCenters.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
                     </select>
                   </td>
+                  {custodies.length > 0 && (
+                    <td>
+                      <select className="cell-input" value={l.custodyId ?? ''} aria-label={t('fa.bmf.custody')} onChange={(e) => setLine(i, { custodyId: idOf(e.target.value) })}>
+                        <option value="">—</option>
+                        {custodies.map((x) => <option key={x.id} value={x.id ?? ''}>{`${x.code} · ${x.name}`}</option>)}
+                      </select>
+                    </td>
+                  )}
                   <td>
                     <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}>{t('fa.bmf.remove')}</button>
                   </td>

@@ -11,10 +11,10 @@ BEGIN
     -- randul inceput cel mai tarziu (bonul din ziua respectiva). Fisele iesite, compuse sau anulate nu apar pe responsabil sau locatie.
     SET NOCOUNT ON;
 
-    SELECT a.Id AS AssetId, a.InventoryNumber, a.Name, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, p.ValidFrom
+    SELECT a.Id AS AssetId, a.InventoryNumber, a.Name, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, p.ValidFrom, p.CustodyId
     FROM fa.Asset AS a
     CROSS APPLY (
-        SELECT TOP (1) x.LocationId, x.ResponsibleEmployeeId, x.CostCenterId, x.DepartmentId, x.ValidFrom
+        SELECT TOP (1) x.LocationId, x.ResponsibleEmployeeId, x.CostCenterId, x.DepartmentId, x.ValidFrom, x.CustodyId
         FROM fa.AssetPlacement AS x
         WHERE x.AssetId = a.Id AND x.ValidFrom <= @Date AND (x.ValidTo IS NULL OR x.ValidTo >= @Date)
         ORDER BY x.ValidFrom DESC, x.Id DESC

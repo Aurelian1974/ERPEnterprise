@@ -112,6 +112,7 @@ builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.Investitie
 builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.AmortizareCalculata, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.AmortizareStornata, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.MijlocFixModificat, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.MijlocFixMutat, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
 // Mijloace fixe M2.4b: diferenta de pret NIR -> factura (MFI-ADJ) si generarea automata a fiselor din factura sau NIR (IntakeFromInvoiceMode 2 si 3).
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DiferentaPretFactura, Erp.FixedAssets.Infrastructure.Events.AdjustAssetsOnPriceDifference>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaFurnizorValidata, Erp.FixedAssets.Infrastructure.Events.GenerateIntakesOnInvoice>();
