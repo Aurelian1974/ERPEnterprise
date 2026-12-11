@@ -5,7 +5,7 @@ AS
 BEGIN
     -- Iesirea (ecranul m5-03; M5 3.1): antetul cu tranzactia, motivul, partenerul si aprobarea; liniile (componentele cu linia parintelui); valorile
     -- pe linie si regim: dupa validare cele fixate la iesire, la ciorna estimarea la data documentului (soldul plus lunile planului curent pana la luna
-    -- iesirii inca neinregistrate); comisia.
+    -- iesirii inca neinregistrate); comisia; materialele recuperate (pasul M5.2), cu gestiunea si intrarea NIR-REC pe antet.
     SET NOCOUNT ON;
 
     DECLARE @Status tinyint, @Date date;
@@ -14,7 +14,8 @@ BEGIN
 
     SELECT d.Id, d.TransactionTypeId, tt.Code AS TransactionCode, tt.Name AS TransactionName, d.DisposalKind, d.Number, d.DocumentDate, d.ReasonId,
            r.Name AS ReasonName, d.PartnerId, p.Name AS PartnerName, d.SourceDocumentType, d.SourceDocumentId, d.ApprovedAt, u.DisplayName AS ApprovedByName,
-           d.Status, d.Notes, d.ValidatedAt, d.ReversalDate, d.ReversalReason, d.CreatedAt, d.CreatedBy, d.RowVersion
+           d.Status, d.Notes, d.ValidatedAt, d.ReversalDate, d.ReversalReason, d.CreatedAt, d.CreatedBy, d.RecoveryWarehouseId, d.RecoveryStockDocumentId,
+           d.RecoveryStockNumber, d.RowVersion
     FROM fa.AssetDisposal AS d
     JOIN core.TransactionType AS tt ON tt.Id = d.TransactionTypeId
     LEFT JOIN fa.AssetReason AS r ON r.Id = d.ReasonId
@@ -66,4 +67,13 @@ BEGIN
     JOIN core.Employee AS e ON e.Id = m.EmployeeId
     WHERE m.AssetDisposalId = @Id
     ORDER BY m.IsChairman DESC, e.LastName, e.FirstName;
+
+    SELECT r.Id, r.LineNumber, r.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, u.Code AS UomCode, r.Qty, r.UnitPrice, r.Amount
+    FROM fa.AssetDisposalRecovery AS r
+    JOIN fa.AssetDisposal AS d ON d.Id = r.AssetDisposalId AND d.CompanyId = @CompanyId
+    JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId
+    JOIN core.Item AS i ON i.Id = v.ItemId
+    JOIN core.UnitOfMeasure AS u ON u.Id = i.BaseUomId
+    WHERE r.AssetDisposalId = @Id
+    ORDER BY r.LineNumber;
 END;

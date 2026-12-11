@@ -90,6 +90,9 @@ public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>Licenta testului; testele care trec prin Stocuri (materialele recuperate, M5.2) adauga modulul.</summary>
+    protected FakeLicense License { get; } = new();
+
     protected HashSet<string> Permissions { get; } = new(StringComparer.Ordinal)
     {
         FixedAssetsPermissions.ConfigurationView, FixedAssetsPermissions.ConfigurationManage, FixedAssetsPermissions.ClassificationManage,
@@ -144,7 +147,7 @@ public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
         // Stocurile: bonul de consum ca sursa INC-BC si liniile lui de investitie (M2.5b).
         Erp.Inventory.Infrastructure.InventoryInfrastructureRegistration.AddInventoryInfrastructure(services);
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<ILicenseInfo>(new FakeLicense());
+        services.AddSingleton<ILicenseInfo>(License);
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         services.AddSingleton<ICurrentContext>(context);

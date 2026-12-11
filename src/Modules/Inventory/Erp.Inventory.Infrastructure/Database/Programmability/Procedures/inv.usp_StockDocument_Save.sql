@@ -19,11 +19,12 @@ CREATE OR ALTER PROCEDURE inv.usp_StockDocument_Save
     @UserId          int
 AS
 BEGIN
-    -- Ciorna unui document de stoc (02.05, S2 3.3, 3.5–3.9): gestiunile dupa tip (NI, PF, CI intra; ND, BC, CE ies; NP are ambele), motivul la
+    -- Ciorna unui document de stoc (02.05, S2 3.3, 3.5–3.9): gestiunile dupa tip (NI, PF, CI, RC intra; ND, BC, CE ies; NP are ambele), motivul la
     -- incarcare si descarcare (54110), centrul de cost la bonul de consum (54115), custodia doar pe gestiunile de custodie (54116), niciun document
     -- direct pe tranzit (54108), liniile cu cantitate pozitiva (54104) pe variante stocabile (54105), costul introdus unde e cerut (54119).
     -- Descarcarea peste pragul motivului (valoarea estimata la costul mediu curent) trece in „De aprobat” (S2 3.6). Liniile inlocuiesc liniile
-    -- ciornei. Coduri: 54001, 54117 versiune, 54118 documentul nu e ciorna.
+    -- ciornei. RC (intrarea din recuperari, 02.15 M5.2) se creeaza numai din casarea mijloacelor fixe, cu pretul de valorificare ca si cost.
+    -- Coduri: 54001, 54117 versiune, 54118 documentul nu e ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -37,7 +38,7 @@ BEGIN
             THROW 54118, N'Doar ciornele se modifică, fără schimbarea tipului.', 1;
     END;
 
-    DECLARE @In bit = CASE WHEN @DocumentType IN ('NI', 'PF', 'CI') THEN 1 ELSE 0 END,
+    DECLARE @In bit = CASE WHEN @DocumentType IN ('NI', 'PF', 'CI', 'RC') THEN 1 ELSE 0 END,
             @Out bit = CASE WHEN @DocumentType IN ('ND', 'BC', 'CE') THEN 1 ELSE 0 END;
     IF @In = 1 SELECT @FromWarehouseId = NULL, @FromDepotId = NULL;
     IF @Out = 1 SELECT @ToWarehouseId = NULL, @ToDepotId = NULL;
@@ -50,7 +51,7 @@ BEGIN
     IF @DocumentType <> 'NR' AND EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id IN (@FromWarehouseId, @ToWarehouseId) AND Kind = 3)
         THROW 54108, N'Pe gestiunea de tranzit nu se fac documente directe.', 1;
     IF (@DocumentType IN ('CI', 'CE') AND EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id IN (@FromWarehouseId, @ToWarehouseId) AND Kind <> 4))
-       OR (@DocumentType IN ('NI', 'ND', 'BC', 'PF') AND EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id IN (@FromWarehouseId, @ToWarehouseId) AND Kind = 4))
+       OR (@DocumentType IN ('NI', 'ND', 'BC', 'PF', 'RC') AND EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id IN (@FromWarehouseId, @ToWarehouseId) AND Kind = 4))
         THROW 54116, N'Custodia are doar intrări și ieșiri de custodie, pe gestiunile de custodie.', 1;
     IF @DocumentType IN ('NI', 'ND') AND NOT EXISTS (SELECT 1 FROM inv.MovementReason WHERE Id = @ReasonId AND IsActive = 1
         AND (CompanyId IS NULL OR CompanyId = @CompanyId) AND Direction = CASE WHEN @DocumentType = 'NI' THEN 1 ELSE -1 END)
@@ -72,7 +73,7 @@ BEGIN
                            LEFT JOIN inv.ItemStockSettings AS s ON s.CompanyId = @CompanyId AND s.ItemId = v.ItemId
                            WHERE (NULLIF(LTRIM(RTRIM(l.NewLotCode)), N'') IS NOT NULL OR l.ExpiryDate IS NOT NULL) AND ISNULL(s.TrackingMode, 0) NOT IN (1, 2, 4))
         THROW 54474, N'Lotul și termenul se cer doar articolelor urmărite pe lot; setați urmărirea în setările de stoc ale articolului.', 1;
-    IF @DocumentType IN ('PF', 'CI') AND EXISTS (SELECT 1 FROM @Lines WHERE UnitCost IS NULL)
+    IF @DocumentType IN ('PF', 'CI', 'RC') AND EXISTS (SELECT 1 FROM @Lines WHERE UnitCost IS NULL)
         THROW 54119, N'Linia cere costul (costul standard la predarea produselor, valoarea declarată de proprietar la custodie).', 1;
     IF @DocumentType = 'NI' AND EXISTS (SELECT 1 FROM inv.MovementReason WHERE Id = @ReasonId AND CostSource = 1)
        AND EXISTS (SELECT 1 FROM @Lines WHERE UnitCost IS NULL)
@@ -118,7 +119,7 @@ BEGIN
     SELECT @Id, l.LineNumber, l.ItemVariantId, v.Name, l.UomId, l.Qty, l.UomFactor, ROUND(l.Qty * l.UomFactor, 6), l.UnitCost,
         CASE WHEN @In = 1 THEN NULL ELSE l.FromDepotId END, CASE WHEN @In = 1 THEN NULL ELSE l.FromWarehouseId END,
         CASE WHEN @Out = 1 THEN NULL ELSE l.ToDepotId END, CASE WHEN @Out = 1 THEN NULL ELSE l.ToWarehouseId END, l.CostCenterId, l.ProjectId,
-        -- Lotul si termenul se dau doar la intrari (NI, PF, CI); la iesiri lotul se alege FEFO la validare.
+        -- Lotul si termenul se dau doar la intrari (NI, PF, CI, RC); la iesiri lotul se alege FEFO la validare.
         CASE WHEN @In = 1 THEN NULLIF(LTRIM(RTRIM(l.NewLotCode)), N'') END, CASE WHEN @In = 1 THEN l.ExpiryDate END,
         CASE WHEN @In = 1 THEN l.ConfirmNewExpiry ELSE 0 END
     FROM @Lines AS l

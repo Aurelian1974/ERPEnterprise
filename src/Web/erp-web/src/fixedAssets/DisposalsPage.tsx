@@ -13,9 +13,10 @@ import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
+import { PdfButton } from './PdfButton';
 import {
-  bookOf, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, needsApproval, SCRAP_BEHAVIOR, useDisposal, useDisposals, type Disposal,
-  type DisposalDraft, type DisposalMemberDraft,
+  bookOf, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, needsApproval, SCRAP_BEHAVIOR, searchRecoveryVariants, useDisposal, useDisposals,
+  useRecoveryWarehouses, type Disposal, type DisposalDraft, type DisposalMemberDraft, type RecoveryDraft,
 } from './disposalsApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -26,8 +27,9 @@ const VALIDATE = 'FixedAssets.Disposal.Validate';
 const REVERSE = 'FixedAssets.Disposal.Reverse';
 
 /**
- * Mijloace fixe › Ieșiri (m5-03, pasul M5.1): casarea cu comisia și aprobarea șefului administrativ; la validare ieșirea scrie cota lunii, scoate fișele
- * din evidență (starea „Ieșită”) și dă nota „6811 = 28xx”, „28xx = 21x”, „6583 = 21x”, „105 = 1175”. Vânzarea pornește din factură (M5.3).
+ * Mijloace fixe › Ieșiri (m5-03, pașii M5.1, M5.2): casarea cu comisia și aprobarea șefului administrativ; la validare ieșirea scrie cota lunii, scoate fișele
+ * din evidență (starea „Ieșită”) și dă nota „6811 = 28xx”, „28xx = 21x”, „6583 = 21x”, „105 = 1175”; materialele recuperate intră în stoc (NIR-REC, „3xx = 7588”).
+ * Procesul-verbal de scoatere din funcțiune (14-2-3/aA) se tipărește din document. Vânzarea pornește din factură (M5.3).
  */
 export function DisposalsPage() {
   const [params, setParams] = useSearchParams();
@@ -144,7 +146,7 @@ function DisposalPanel({ id, options, permissions }: {
       <DisposalValues document={data} />
       {data.status === 1
         ? <DisposalForm key={data.rowVersion} document={data} options={options} canSave={canSave} onSaved={() => undefined} />
-        : <Committee document={data} />}
+        : <><Committee document={data} /><Recoveries document={data} /></>}
       <DisposalActions document={data} permissions={permissions} />
     </div>
   );
@@ -207,12 +209,52 @@ function Committee({ document }: { readonly document: Disposal }) {
   );
 }
 
+const plain = new Intl.NumberFormat('ro-RO', { useGrouping: false, maximumFractionDigits: 6 });
+const quantity = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 6 });
+
+/** Materialele recuperate ale unei casări validate sau stornate, cu intrarea NIR-REC. */
+function Recoveries({ document }: { readonly document: Disposal }) {
+  if (document.recoveries.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <h3>{t('fa.imf.recoveries')}</h3>
+      <table className="simple">
+        <thead>
+          <tr>
+            <th scope="col">{t('fa.imf.material')}</th>
+            <th scope="col" className="num">{t('fa.imf.qty')}</th>
+            <th scope="col" className="num">{t('fa.imf.unitPrice')}</th>
+            <th scope="col" className="num">{t('fa.imf.amount')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {document.recoveries.map((r) => (
+            <tr key={r.id}>
+              <td><span className="mono">{r.variantCode}</span> {r.variantName}</td>
+              <td className="num">{quantity.format(r.qty)} {r.uomCode}</td>
+              <td className="num">{quantity.format(r.unitPrice)}</td>
+              <td className="num">{money(r.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {document.recoveryStockNumber != null && <p className="muted small">{t('fa.imf.recoveryDocument', { number: document.recoveryStockNumber })}</p>}
+    </>
+  );
+}
+
 const draftOf = (document: Disposal | undefined): DisposalDraft => ({
   transactionTypeId: document?.transactionTypeId ?? null, date: document?.documentDate ?? todayIso(), reasonId: document?.reasonId ?? null,
   notes: document?.notes ?? '',
   assets: (document?.lines ?? []).filter((l) => l.parentLineId == null)
     .map((l) => ({ id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName })),
   members: (document?.members ?? []).map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: m.role ?? '' })),
+  warehouseId: document?.recoveryWarehouseId ?? null,
+  recoveries: (document?.recoveries ?? []).map((r) => ({
+    itemVariantId: r.itemVariantId, label: `${r.variantCode} · ${r.variantName}`, uomCode: r.uomCode, qty: plain.format(r.qty), unitPrice: plain.format(r.unitPrice),
+  })),
 });
 
 /** Ciorna casării: data, motivul, fișele (componentele active se adaugă la salvare) și comisia. */
@@ -231,6 +273,8 @@ function DisposalForm({ document, options, canSave, onSaved }: {
   const baseline = useMemo(() => draftOf(document), [document]);
   const [draft, setDraft] = useState(baseline);
   const [search, setSearch] = useState('');
+  const [material, setMaterial] = useState('');
+  const warehouses = useRecoveryWarehouses(canSave || draft.recoveries.length > 0);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const errors = disposalErrors(draft);
@@ -261,6 +305,22 @@ function DisposalForm({ document, options, canSave, onSaved }: {
     }
     setSearch('');
   });
+
+  const addMaterial = () => guarded(async () => {
+    const found = await searchRecoveryVariants(material.trim());
+    const exact = found.find((v) => v.code.toUpperCase() === material.trim().toUpperCase()) ?? (found.length === 1 ? found[0] : undefined);
+    if (exact === undefined) {
+      setError(t(found.length === 0 ? 'fa.imf.materialNotFound' : 'fa.imf.materialAmbiguous'));
+      return;
+    }
+    if (!draft.recoveries.some((r) => r.itemVariantId === exact.id)) {
+      setDraft({ ...draft, recoveries: [...draft.recoveries, { itemVariantId: exact.id, label: `${exact.code} · ${exact.name}`, uomCode: exact.uomCode, qty: '', unitPrice: '' }] });
+    }
+    setMaterial('');
+  });
+
+  const setRecovery = (index: number, patch: Partial<RecoveryDraft>) =>
+    setDraft({ ...draft, recoveries: draft.recoveries.map((r, i) => (i === index ? { ...r, ...patch } : r)) });
 
   const setMember = (index: number, patch: Partial<DisposalMemberDraft>) =>
     setDraft({ ...draft, members: draft.members.map((m, i) => (i === index ? { ...m, ...patch } : patch.isChairman === true ? { ...m, isChairman: false } : m)) });
@@ -356,6 +416,62 @@ function DisposalForm({ document, options, canSave, onSaved }: {
           </button>
         )}
       </fieldset>
+      <fieldset disabled={!canSave}>
+        <legend>{t('fa.imf.recoveries')}</legend>
+        <div className="cols3">
+          <label className="stacked">{t('fa.imf.warehouse')}
+            <select className="cell-input" value={draft.warehouseId ?? ''} onChange={(e) => setDraft({ ...draft, warehouseId: idOf(e.target.value) })}>
+              <option value="">—</option>
+              {(warehouses.data ?? []).map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+            </select>
+          </label>
+          {canSave && (
+            <>
+              <label className="stacked">{t('fa.imf.materialCode')}
+                <input className="cell-input mono" value={material} maxLength={50} onChange={(e) => setMaterial(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && material.trim() !== '') { e.preventDefault(); void addMaterial(); } }} />
+              </label>
+              <div className="stacked">
+                <button type="button" className="btn ghost" disabled={busy || material.trim() === ''} onClick={() => void addMaterial()}>{t('fa.imf.addMaterial')}</button>
+              </div>
+            </>
+          )}
+        </div>
+        {draft.recoveries.length === 0 && <p className="muted small">{t('fa.imf.noRecoveries')}</p>}
+        {draft.recoveries.length > 0 && (
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.imf.material')}</th>
+                <th scope="col">{t('fa.imf.qty')}</th>
+                <th scope="col">{t('fa.imf.unitPrice')}</th>
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {draft.recoveries.map((r, i) => (
+                <tr key={r.itemVariantId}>
+                  <td>{r.label}</td>
+                  <td>
+                    <input className="cell-input num" inputMode="decimal" value={r.qty} aria-label={`${t('fa.imf.qty')} ${r.label}`}
+                      onChange={(e) => setRecovery(i, { qty: e.target.value })} /> {r.uomCode}
+                  </td>
+                  <td>
+                    <input className="cell-input num" inputMode="decimal" value={r.unitPrice} aria-label={`${t('fa.imf.unitPrice')} ${r.label}`}
+                      onChange={(e) => setRecovery(i, { unitPrice: e.target.value })} />
+                  </td>
+                  <td>
+                    <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, recoveries: draft.recoveries.filter((_, j) => j !== i) })}>
+                      {t('fa.bmf.remove')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="muted small">{t('fa.imf.recoveriesHint')}</p>
+      </fieldset>
       {canSave && (
         <>
           {transaction === undefined && document === undefined && <p className="field-error" role="alert">{t('fa.imf.noTransaction')}</p>}
@@ -397,6 +513,9 @@ function DisposalActions({ document, permissions }: { readonly document: Disposa
       <ErrorBanner message={error} />
       {document.status === 3 && <p className="muted small">{t('fa.imf.done')}</p>}
       <div className="actions">
+        {manual && (
+          <PdfButton path={`/api/fixed-assets/disposals/${String(document.id)}/pdf`} fileName='pv-scoatere-din-functiune.pdf' label={t('fa.imf.record')} />
+        )}
         {draft && manual && permissions.includes(CREATE) && (
           <button type="button" className="btn ghost" disabled={busy} onClick={() => {
             if (window.confirm(t('fa.doc.cancelConfirm'))) {

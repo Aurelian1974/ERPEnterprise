@@ -88211,6 +88211,115 @@
         }
       }
     },
+    "/api/fixed-assets/disposals/recovery-variants": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetRecoveryVariants",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveryVariantDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/disposals/recovery-warehouses": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetRecoveryWarehouses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveryWarehouseDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/disposals/{id}/pdf": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintAssetDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/transfers/{id}/pdf": {
       "get": {
         "tags": [
@@ -93951,6 +94060,10 @@
           "lines",
           "books",
           "members",
+          "recoveryWarehouseId",
+          "recoveryStockDocumentId",
+          "recoveryStockNumber",
+          "recoveries",
           "rowVersion"
         ],
         "type": "object",
@@ -94088,6 +94201,32 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AssetDisposalMemberDto"
+            }
+          },
+          "recoveryWarehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "recoveryStockDocumentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "recoveryStockNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recoveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalRecoveryDto"
             }
           },
           "rowVersion": {
@@ -94313,6 +94452,77 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "AssetDisposalRecoveryDto": {
+        "required": [
+          "id",
+          "lineNumber",
+          "itemVariantId",
+          "variantCode",
+          "variantName",
+          "uomCode",
+          "qty",
+          "unitPrice",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineNumber": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "uomCode": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "AssetDisposalRecoveryInput": {
+        "required": [
+          "itemVariantId",
+          "qty",
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "itemVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qty": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -107726,6 +107936,22 @@
             ],
             "items": {
               "$ref": "#/components/schemas/DisposalMemberInput"
+            }
+          },
+          "recoveryWarehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "recoveries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalRecoveryInput"
             }
           }
         }
@@ -148553,6 +148779,50 @@
           }
         }
       },
+      "RecoveryVariantDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "uomCode"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "uomCode": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryWarehouseDto": {
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Recurrence": {
         "type": "integer"
       },
@@ -158512,6 +158782,22 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "recoveryWarehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "recoveries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalRecoveryInput"
+            }
           }
         }
       },

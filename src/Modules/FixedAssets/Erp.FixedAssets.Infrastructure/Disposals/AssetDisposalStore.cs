@@ -29,10 +29,11 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var lines = await grid.ReadAsync<AssetDisposalLineDto>().ConfigureAwait(false);
         var books = await grid.ReadAsync<AssetDisposalBookDto>().ConfigureAwait(false);
         var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
+        var recoveries = await grid.ReadAsync<AssetDisposalRecoveryDto>().ConfigureAwait(false);
         return new AssetDisposalDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
             h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
-            [.. lines], [.. books], [.. members], h.RowVersion);
+            [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion);
     }
 
     public async Task<SavedAssetDisposal> SaveAsync(AssetDisposalRecord record, int userId, CancellationToken ct)
@@ -42,7 +43,8 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.DisposalKind, DocumentDate = Date(record.DocumentDate),
             record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
-            Lines = LineTable(record.Lines), Members = MemberTable(record.Members),
+            Lines = LineTable(record.Lines), Members = MemberTable(record.Members), record.RecoveryWarehouseId,
+            Recoveries = RecoveryTable(record.Recoveries),
         }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
     }
@@ -70,6 +72,28 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
+    }
+
+    public Task<byte[]> SetRecoveryAsync(int companyId, long id, int? stockDocumentId, string? stockNumber, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetDisposal_SetRecovery",
+            new { CompanyId = companyId, Id = id, StockDocumentId = stockDocumentId, StockNumber = stockNumber }, ct));
+
+    public async Task<IReadOnlyList<RecoveryVariantDto>> SearchRecoveryVariantsAsync(string? search, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<RecoveryVariantDto>(Command("fa.usp_RecoveryVariant_Search", new { Search = search }, ct)).ConfigureAwait(false)];
+
+    private static SqlMapper.ICustomQueryParameter RecoveryTable(IEnumerable<AssetDisposalRecoveryRecord> recoveries)
+    {
+        var table = new DataTable();
+        table.Columns.Add("ItemVariantId", typeof(int));
+        table.Columns.Add("Qty", typeof(decimal));
+        table.Columns.Add("UnitPrice", typeof(decimal));
+        table.Columns.Add("Amount", typeof(decimal));
+        foreach (var r in recoveries)
+        {
+            table.Rows.Add(r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount);
+        }
+
+        return table.AsTableValuedParameter("fa.AssetDisposalRecoveryList");
     }
 
     private async Task<PostedAssetDisposal> PostedAsync(string procedure, object parameters, CancellationToken ct)
@@ -121,7 +145,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
         DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
         DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason,
-        DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
+        DateTime CreatedAt, int CreatedBy, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber, byte[] RowVersion);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 }

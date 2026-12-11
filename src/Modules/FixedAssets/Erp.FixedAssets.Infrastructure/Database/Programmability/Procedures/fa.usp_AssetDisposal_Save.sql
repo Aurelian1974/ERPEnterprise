@@ -12,12 +12,15 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetDisposal_Save
     @Notes               nvarchar(1000) = NULL,
     @RowVersion          binary(8) = NULL,
     @Lines               fa.AssetDisposalLineList READONLY,
-    @Members             fa.AssetDisposalMemberList READONLY
+    @Members             fa.AssetDisposalMemberList READONLY,
+    @RecoveryWarehouseId int = NULL,
+    @Recoveries          fa.AssetDisposalRecoveryList READONLY
 AS
 BEGIN
     -- Ciorna iesirii (02.15 M5 3.1), in tranzactia aplicatiei (SP-03): antetul, fisele si comisia, inlocuite la fiecare salvare; aprobarea data se
     -- anuleaza (documentul s-a schimbat dupa ea). Fisele firmei in starile 1-4 (65601), neincluse in alta iesire in ciorna (65604); componentele
     -- active ale parintilor se adauga automat, cu linia parintelui (M5 2 regula 2). Motivul: de casare (4) la SCRAP, de iesire (3) in rest.
+    -- Materialele recuperate (M5 3.3, pasul M5.2) numai la casare, cu gestiunea lor, pe variante stocabile active; gestiunea o verifica Stocurile la validare.
     -- 65015 inexistenta, 65016 versiunea, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -39,6 +42,16 @@ BEGIN
         THROW 65406, N'Un membru al comisiei nu este angajat al firmei.', 1;
     IF (SELECT COUNT(*) FROM @Members WHERE IsChairman = 1) > 1
         THROW 65406, N'Comisia are un singur președinte.', 1;
+    IF EXISTS (SELECT 1 FROM @Recoveries) AND @DisposalKind <> 'SCRAP'
+        THROW 65406, N'Materialele recuperate se trec numai la casare.', 1;
+    IF EXISTS (SELECT 1 FROM @Recoveries) AND @RecoveryWarehouseId IS NULL
+        THROW 65406, N'Alegeți gestiunea în care intră materialele recuperate.', 1;
+    IF EXISTS (SELECT 1 FROM @Recoveries WHERE Qty <= 0 OR UnitPrice < 0 OR Amount < 0)
+        THROW 65406, N'Materialul recuperat are cantitate pozitivă și preț de valorificare cel puțin zero.', 1;
+    IF EXISTS (SELECT 1 FROM @Recoveries AS r LEFT JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId LEFT JOIN core.Item AS i ON i.Id = v.ItemId
+               WHERE v.Id IS NULL OR v.IsActive = 0 OR i.IsStockable = 0)
+        THROW 65406, N'Un material recuperat nu este un articol stocabil activ.', 1;
+    IF NOT EXISTS (SELECT 1 FROM @Recoveries) SET @RecoveryWarehouseId = NULL;
     IF EXISTS (SELECT 1 FROM @Lines AS s WHERE NOT EXISTS (SELECT 1 FROM fa.Asset AS a WHERE a.Id = s.AssetId AND a.CompanyId = @CompanyId))
         THROW 65015, N'O fișă aleasă nu există în firma curentă.', 1;
 
@@ -53,9 +66,9 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO fa.AssetDisposal (CompanyId, TransactionTypeId, DisposalKind, DocumentDate, ReasonId, PartnerId, SourceDocumentType, SourceDocumentId,
-            Status, Notes, CreatedBy)
+            Status, Notes, RecoveryWarehouseId, CreatedBy)
         VALUES (@CompanyId, @TransactionTypeId, @DisposalKind, @DocumentDate, @ReasonId, @PartnerId, @SourceDocumentType, @SourceDocumentId, 1, @Notes,
-            @UserId);
+            @RecoveryWarehouseId, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -75,12 +88,13 @@ BEGIN
 
         UPDATE fa.AssetDisposal
         SET DocumentDate = @DocumentDate, ReasonId = @ReasonId, PartnerId = @PartnerId, SourceDocumentType = @SourceDocumentType,
-            SourceDocumentId = @SourceDocumentId, Notes = @Notes, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            SourceDocumentId = @SourceDocumentId, Notes = @Notes, RecoveryWarehouseId = @RecoveryWarehouseId, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
 
         DELETE FROM fa.AssetDisposalLine WHERE AssetDisposalId = @Id AND ParentLineId IS NOT NULL;
         DELETE FROM fa.AssetDisposalLine WHERE AssetDisposalId = @Id;
         DELETE FROM fa.AssetDisposalMember WHERE AssetDisposalId = @Id;
+        DELETE FROM fa.AssetDisposalRecovery WHERE AssetDisposalId = @Id;
     END;
 
     -- Fisele alese si componentele active ale lor (un singur nivel: componenta nu are componente, M2 3.5).
@@ -122,6 +136,11 @@ BEGIN
 
     INSERT INTO fa.AssetDisposalMember (AssetDisposalId, EmployeeId, IsChairman, [Role])
     SELECT @Id, EmployeeId, IsChairman, [Role] FROM @Members;
+
+    INSERT INTO fa.AssetDisposalRecovery (AssetDisposalId, LineNumber, ItemVariantId, Qty, UnitPrice, Amount)
+    SELECT @Id, CAST(ROW_NUMBER() OVER (ORDER BY v.Code, r.ItemVariantId) AS smallint), r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount
+    FROM @Recoveries AS r
+    JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId;
 
     SELECT Id, RowVersion FROM fa.AssetDisposal WHERE Id = @Id;
 END;

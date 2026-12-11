@@ -18,7 +18,8 @@ USING (VALUES
     (N'Inventory.ValuationMethodChange', N'Inventory', N'Schimbare metodă de evaluare (SM)', 0),
     (N'Inventory.LotChange',      N'Inventory', N'Schimbare lot (SL)',       0),
     (N'Inventory.Recall',         N'Inventory', N'Retragere lot (RL)',       0),
-    (N'Inventory.CountDifference', N'Inventory', N'Diferențe de inventar (DI)', 0)
+    (N'Inventory.CountDifference', N'Inventory', N'Diferențe de inventar (DI)', 0),
+    (N'Inventory.RecoveredMaterial', N'Inventory', N'Intrare din recuperări (NIR-REC)', 0)
 ) AS source (Code, ModuleCode, Name, IsFiscalDefault)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.IsFiscalDefault <> source.IsFiscalDefault) THEN

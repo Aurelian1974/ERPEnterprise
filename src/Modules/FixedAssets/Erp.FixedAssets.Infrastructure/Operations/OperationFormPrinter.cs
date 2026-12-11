@@ -182,6 +182,106 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
+    public byte[] Disposal(Application.Disposals.AssetDisposalDto disposal, bool showValues, string? warehouseName, CompanySnapshotDto company)
+    {
+        ArgumentNullException.ThrowIfNull(disposal);
+        ArgumentNullException.ThrowIfNull(company);
+        var findings = string.Join(" ", new[] { disposal.ReasonName is null ? null : $"Motivul: {disposal.ReasonName}.", disposal.Notes }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        return Page(company, "PROCES-VERBAL DE SCOATERE DIN FUNCȚIUNE A MIJLOACELOR FIXE / DE DECLASARE A UNOR BUNURI MATERIALE", "Cod 14-2-3/aA",
+            disposal.Number, disposal.DocumentDate, disposal.Status, c =>
+        {
+            c.Item().Text("I. CONSTATĂRILE ȘI CONCLUZIILE COMISIEI").Bold();
+            c.Item().Text(string.IsNullOrWhiteSpace(findings)
+                ? "Comisia a verificat starea mijloacelor fixe de mai jos și propune scoaterea lor din funcțiune."
+                : findings);
+            if (disposal.ApprovedAt is { } approved)
+            {
+                c.Item().Text($"Propunerea a fost aprobată de {Or(disposal.ApprovedByName)} la {Day(DateOnly.FromDateTime(approved))}.");
+            }
+
+            c.Item().Text("II. MIJLOACELE FIXE SCOASE DIN FUNCȚIUNE").Bold();
+            c.Item().Table(table =>
+            {
+                table.ColumnsDefinition(cols =>
+                {
+                    cols.ConstantColumn(28);
+                    cols.RelativeColumn(5);
+                    cols.RelativeColumn(2);
+                    cols.ConstantColumn(30);
+                    cols.ConstantColumn(40);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                });
+                Header(table, "Nr. crt.", "Denumirea (nr. de inventar)", "Cod", "U/M", "Cant.", "Preț unitar", "Valoarea", "Amortizarea până la scoaterea din funcțiune");
+                var i = 0;
+                foreach (var l in disposal.Lines)
+                {
+                    var book = disposal.Books.FirstOrDefault(b => b.LineId == l.Id && b.BookCode == "BOOK");
+                    var gross = showValues && book is not null ? Money(book.GrossValue) : string.Empty;
+                    Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                    Cell(table, $"{l.InventoryNumber} {l.AssetName}{(l.ParentInventoryNumber is null ? string.Empty : $" (componentă a {l.ParentInventoryNumber})")}");
+                    Cell(table, l.AssetGroupCode);
+                    Cell(table, "buc");
+                    Cell(table, "1", right: true);
+                    Cell(table, gross, right: true);
+                    Cell(table, gross, right: true);
+                    Cell(table, showValues && book is not null ? Money(book.AccumulatedDepreciation) : string.Empty, right: true);
+                }
+            });
+
+            c.Item().Text("III. ANSAMBLE, SUBANSAMBLE, PIESE, COMPONENTE ȘI MATERIALE REZULTATE").Bold();
+            if (disposal.Recoveries.Count == 0)
+            {
+                c.Item().Text("Nu au rezultat materiale recuperabile.");
+            }
+            else
+            {
+                c.Item().Text(t =>
+                {
+                    t.Span("Documentul: ").Bold();
+                    t.Span($"{disposal.RecoveryStockNumber ?? "(la validare)"} din {Day(disposal.DocumentDate)} · Predător: comisia de casare · Primitor: {Or(warehouseName)}");
+                });
+                c.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.ConstantColumn(28);
+                        cols.RelativeColumn(5);
+                        cols.RelativeColumn(2);
+                        cols.ConstantColumn(34);
+                        cols.RelativeColumn(2);
+                        cols.RelativeColumn(2);
+                        cols.RelativeColumn(2);
+                    });
+                    Header(table, "Nr. crt.", "Denumirea", "Cod", "U/M", "Cantitatea", "Preț unitar", "Valoarea");
+                    var i = 0;
+                    foreach (var r in disposal.Recoveries)
+                    {
+                        Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                        Cell(table, r.VariantName);
+                        Cell(table, r.VariantCode);
+                        Cell(table, r.UomCode);
+                        Cell(table, r.Qty.ToString("0.######", Romanian), right: true);
+                        Cell(table, r.UnitPrice.ToString("#,##0.00####", Romanian), right: true);
+                        Cell(table, Money(r.Amount), right: true);
+                    }
+                });
+            }
+
+            c.Item().PaddingTop(8).Text("Comisia (numele și prenumele, semnătura)").Bold();
+            var names = disposal.Members.Select(m => m.IsChairman ? $"{m.EmployeeName} (președinte)" : m.EmployeeName).ToList();
+            Signatures(c, names.Count > 0 ? names : ["Președinte", "Membru", "Membru"]);
+            c.Item().PaddingTop(10).Row(r =>
+            {
+                r.RelativeItem().Text("Delegați la dezmembrare (numele, semnătura)");
+                r.RelativeItem().AlignRight().Text("Primit în gestiune (numele, semnătura)");
+            });
+        });
+    }
+
     /// <summary>Brutul BOOK mutat de pe sursa (din efectul validarii), pozitiv.</summary>
     private static decimal? Out(AssetRestructureDto r, long assetId)
     {

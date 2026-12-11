@@ -394,5 +394,8 @@ public static class FakePartnerServices
 
         public Task<NumberSeriesOptions> GetOptionsAsync(int companyId, string documentType, DateOnly documentDate, int? branchId,
             NumberSeriesChoice? choice, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<bool> EnsureDefaultAsync(int companyId, string documentType, short year, string prefix, byte padding, int userId, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 }

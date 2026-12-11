@@ -17605,6 +17605,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/disposals/recovery-variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRecoveryVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/recovery-warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRecoveryWarehouses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintAssetDisposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/transfers/{id}/pdf": {
         parameters: {
             query?: never;
@@ -19139,6 +19187,12 @@ export interface components {
             lines: components["schemas"]["AssetDisposalLineDto"][];
             books: components["schemas"]["AssetDisposalBookDto"][];
             members: components["schemas"]["AssetDisposalMemberDto"][];
+            /** Format: int32 */
+            recoveryWarehouseId: null | number;
+            /** Format: int32 */
+            recoveryStockDocumentId: null | number;
+            recoveryStockNumber: null | string;
+            recoveries: components["schemas"]["AssetDisposalRecoveryDto"][];
             /** Format: byte */
             rowVersion: string;
         };
@@ -19202,6 +19256,31 @@ export interface components {
             employeeName: string;
             isChairman: boolean;
             role: null | string;
+        };
+        AssetDisposalRecoveryDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int32 */
+            itemVariantId: number;
+            variantCode: string;
+            variantName: string;
+            uomCode: string;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            amount: number;
+        };
+        AssetDisposalRecoveryInput: {
+            /** Format: int32 */
+            itemVariantId: number;
+            /** Format: double */
+            qty: number;
+            /** Format: double */
+            unitPrice: number;
         };
         AssetGroupBookDto: {
             bookCode: string;
@@ -22889,6 +22968,9 @@ export interface components {
             notes: null | string;
             lines: components["schemas"]["AssetDisposalLineInput"][];
             members: null | components["schemas"]["DisposalMemberInput"][];
+            /** Format: int32 */
+            recoveryWarehouseId?: null | number;
+            recoveries?: null | components["schemas"]["AssetDisposalRecoveryInput"][];
         };
         CreateAssetRestructure: {
             /** Format: int32 */
@@ -34181,6 +34263,19 @@ export interface components {
         RecoveryCodesDto: {
             codes: string[];
         };
+        RecoveryVariantDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            uomCode: string;
+        };
+        RecoveryWarehouseDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
         Recurrence: number;
         RecurringLineInput: {
             /** Format: int32 */
@@ -36952,6 +37047,9 @@ export interface components {
             members: null | components["schemas"]["DisposalMemberInput"][];
             /** Format: byte */
             rowVersion: string;
+            /** Format: int32 */
+            recoveryWarehouseId?: null | number;
+            recoveries?: null | components["schemas"]["AssetDisposalRecoveryInput"][];
         };
         SaveAssetIntake: {
             /** Format: int64 */
@@ -111195,6 +111293,95 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecoveryVariants: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryVariantDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecoveryWarehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryWarehouseDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -17,6 +17,8 @@ public static class InventoryInfrastructureRegistration
         // Bonul de consum pe investitia in curs (02.15 M2.5b): sursa INC-BC si liniile citite de Mijloace fixe.
         services.AddScoped<Erp.Core.Contracts.ILinkableDocumentSource, Documents.ConsumptionLinkSource>();
         services.AddScoped<Contracts.IConstructionStockIssueReader, Documents.ConstructionStockIssueReader>();
+        // Materialele recuperate la casarea mijloacelor fixe (02.15 M5.2): intrarea NIR-REC si stornarea ei, in tranzactia casarii.
+        services.AddScoped<Contracts.IRecoveredMaterialIntakePort, Application.Documents.RecoveredMaterialIntakePort>();
         services.AddScoped<IStockSettingsStore, StockSettingsStore>();
         services.AddScoped<IStockCompanySetup, StockCompanySetup>();
         services.AddScoped<IWarehouseKeeperStore, WarehouseKeeperStore>();

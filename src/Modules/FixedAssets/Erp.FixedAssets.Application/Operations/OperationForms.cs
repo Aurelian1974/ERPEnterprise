@@ -24,6 +24,9 @@ public interface IOperationFormPrinter
     byte[] Conservation(AssetConservationDto conservation, bool showValues, CompanySnapshotDto company);
 
     byte[] Restructure(AssetRestructureDto restructure, bool showValues, CompanySnapshotDto company);
+
+    /// <summary>Procesul-verbal de scoatere din functiune 14-2-3/aA (M5.2); warehouseName = gestiunea in care au intrat materialele recuperate.</summary>
+    byte[] Disposal(Disposals.AssetDisposalDto disposal, bool showValues, string? warehouseName, CompanySnapshotDto company);
 }
 
 /// <summary>Bonul de miscare 14-2-3A al bonului (de regula validat; ciorna se tipareste marcata).</summary>

@@ -21,7 +21,8 @@ USING (VALUES
     (15, 'CUSTODY_IN',           N'Intrare în custodie',            1, 'CustodyMovement'),
     (16, 'CUSTODY_OUT',          N'Ieșire din custodie',           -1, 'CustodyMovement'),
     (17, 'LOT_CHANGE_OUT',       N'Schimbare lot (ieșire)',        -1, 'LotChange'),
-    (18, 'LOT_CHANGE_IN',        N'Schimbare lot (intrare)',        1, 'LotChange')
+    (18, 'LOT_CHANGE_IN',        N'Schimbare lot (intrare)',        1, 'LotChange'),
+    (19, 'RECOVERY_IN',          N'Intrare din recuperări',         1, 'RecoveredMaterialReceipt')
 ) AS source (Id, Code, Name, Direction, PostingDocumentType)
 ON target.Id = source.Id
 WHEN MATCHED AND (target.Code <> source.Code OR target.Name <> source.Name OR target.Direction <> source.Direction

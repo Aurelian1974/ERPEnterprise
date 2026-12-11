@@ -181,6 +181,16 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetDisposal").Saves<SavedAssetDisposal>();
         fa.MapPost("/disposals/{id:long}/cancel", (long id, CancelAssetDisposal body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetDisposal").Saves<SavedAssetDisposal>();
+        fa.MapGet("/disposals/recovery-variants", (string? search, ISender sender, CancellationToken ct) => sender.Send(new GetRecoveryVariants(search), ct))
+            .WithName("GetRecoveryVariants").Produces<IReadOnlyList<RecoveryVariantDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/disposals/recovery-warehouses", (ISender sender, CancellationToken ct) => sender.Send(new GetRecoveryWarehouses(), ct))
+            .WithName("GetRecoveryWarehouses").Produces<IReadOnlyList<RecoveryWarehouseDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/disposals/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetDisposal(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintAssetDisposal").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/transfers/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
             {
                 var file = await sender.Send(new PrintAssetTransfer(id), ct);

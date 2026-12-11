@@ -13,6 +13,12 @@ public interface INumberSeriesService
     /// <summary>Seriile din care se poate alege pe document si cea propusa de reguli (doar citire; numarul se aloca la validare).</summary>
     Task<NumberSeriesOptions> GetOptionsAsync(int companyId, string documentType, DateOnly documentDate, int? branchId, NumberSeriesChoice? choice,
         CancellationToken ct);
+
+    /// <summary>
+    /// Seria implicita nefiscala a unui tip de document fara numerotare legala, creata la prima folosire in tranzactia documentului
+    /// (core.usp_NumberSeries_EnsureDefault); nu face nimic daca firma are deja o serie pentru tip si an. Intoarce true daca a creat-o.
+    /// </summary>
+    Task<bool> EnsureDefaultAsync(int companyId, string documentType, short year, string prefix, byte padding, int userId, CancellationToken ct);
 }
 
 /// <summary>Tipul partenerului pentru regulile de alegere a seriei: Romania, UE, non-UE (de exemplu facturile de export).</summary>

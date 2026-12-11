@@ -169,6 +169,12 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 /// <summary>INumberSeriesService (02.01, 4.2) peste core.usp_NumberSeries_Next, in tranzactia documentului.</summary>
 public sealed class NumberSeriesService(IDbSession session) : INumberSeriesService
 {
+    public Task<bool> EnsureDefaultAsync(int companyId, string documentType, short year, string prefix, byte padding, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<bool>(new CommandDefinition("core.usp_NumberSeries_EnsureDefault", new
+            {
+                CompanyId = companyId, DocumentTypeCode = documentType, Year = year, Prefix = prefix, Padding = padding, UserId = userId,
+            }, session.Transaction, commandType: System.Data.CommandType.StoredProcedure, cancellationToken: ct));
+
     public async Task<DocumentNumber> NextAsync(int companyId, string documentType, DateOnly documentDate, CancellationToken ct, int? branchId = null,
         NumberSeriesChoice? choice = null)
     {

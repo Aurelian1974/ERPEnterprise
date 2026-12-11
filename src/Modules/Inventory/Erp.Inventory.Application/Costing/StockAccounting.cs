@@ -17,6 +17,7 @@ public static class StockAccounting
     private static readonly HashSet<string> Inbound = new(StringComparer.Ordinal)
     {
         "RECEIPT_PURCHASE", "RETURN_FROM_CUSTOMER", "TRANSFER_IN", "LOAD", "PRODUCTION_IN", "COUNT_PLUS", "CUSTODY_IN", "LOT_CHANGE_IN",
+        "RECOVERY_IN",
     };
 
     private static readonly HashSet<string> NoCounter = new(StringComparer.Ordinal) { "TRANSFER_IN", "TRANSFER_OUT" };

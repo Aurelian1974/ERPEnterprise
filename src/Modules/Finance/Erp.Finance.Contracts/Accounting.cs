@@ -165,6 +165,9 @@ public static class AssetAccountKeys
     public const string ContributionInKind = "ContributionInKind";
     public const string DonationReceived = "DonationReceived";
 
+    /// <summary>Venitul din materialele recuperate la casare (7588), contrapartida intrarii NIR-REC (M5.2).</summary>
+    public const string RecoveredMaterialIncome = "RecoveredMaterialIncome";
+
     /// <summary>Cheile care primesc analiticul de loc si gestiune al fisei (21x, 28xx, 29x; M4.1b).</summary>
     public static IReadOnlyList<string> PlacementAnalytic { get; } = [FixedAsset, AccumulatedDepreciation, ImpairmentAllowance];
 
@@ -192,5 +195,6 @@ public static class AssetAccountKeys
         [InventoryObjectInUse] = "InventoryObjectInUse",
         [ContributionInKind] = "ContributionInKind",
         [DonationReceived] = "DonationReceived",
+        [RecoveredMaterialIncome] = "RecoveredMaterialIncome",
     };
 }

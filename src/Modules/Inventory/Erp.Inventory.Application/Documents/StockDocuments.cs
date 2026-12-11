@@ -180,7 +180,7 @@ internal sealed class SaveStockDocumentValidator : AbstractValidator<SaveStockDo
 {
     public SaveStockDocumentValidator()
     {
-        RuleFor(x => x.DocumentType).Must(t => StockDocumentTypes.IsSimple(t) || t == StockDocumentTypes.TransferNote)
+        RuleFor(x => x.DocumentType).Must(t => (StockDocumentTypes.IsSimple(t) && !StockDocumentTypes.IsSystemOnly(t)) || t == StockDocumentTypes.TransferNote)
             .WithMessage("Tipul documentului nu e cunoscut.");
         RuleFor(x => x.Lines).NotEmpty().WithMessage("Documentul are cel puțin o linie.");
         RuleForEach(x => x.Lines).Must(l => Quantity.TryParse(l.Qty, out var q) && q > 0).WithMessage("Cantitatea este pozitivă, cu cel mult șase zecimale.");
@@ -215,6 +215,16 @@ internal static class DocumentAccess
         if (!context.HasPermission(permission) || !warehouseDimensions.All(d => context.HasPermission(permission, new DimensionRef(DimensionTypes.Warehouse, d))))
         {
             throw new ErpException(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden, "Nu aveți dreptul pe acest document sau pe gestiunile lui.");
+        }
+    }
+
+    /// <summary>Intrarea din recuperari (RC) apartine casarii mijlocului fix: se storneaza numai prin stornarea casarii.</summary>
+    public static void RefuseSystemOnly(StockDocumentDto document)
+    {
+        if (StockDocumentTypes.IsSystemOnly(document.DocumentType))
+        {
+            throw new ErpException(ErpErrorKind.Validation, "INV_DOCUMENT_SYSTEM_ONLY",
+                "Intrarea din recuperări se creează și se stornează numai din casarea mijlocului fix.");
         }
     }
 
@@ -288,6 +298,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
         var kind = DocumentAccess.Kind(document.DocumentType);
+        DocumentAccess.RefuseSystemOnly(document);
         if (document.DocumentType == StockDocumentTypes.TransferNote)
         {
             return await transfers.ValidateTransferAsync(document, kind, request.RowVersion, cancellationToken).ConfigureAwait(false);
@@ -348,6 +359,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
         var kind = DocumentAccess.Kind(document.DocumentType);
+        DocumentAccess.RefuseSystemOnly(document);
         DocumentAccess.Require(context, InventoryPermissions.DocumentReverse, document.WarehouseDimensions);
         var date = request.DocumentDate ?? BusinessDay.Today(time);
         // Liniile adaugate la o investitie (INC-BC, legaturile CIP_IN) nu se storneaza cat costul e activ (Nucleu 3.6.2); stornarea celorlalte iese tot din 231.INV.
@@ -372,6 +384,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     public async Task<InventorySaved> Handle(CancelStockDocument request, CancellationToken cancellationToken)
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
+        DocumentAccess.RefuseSystemOnly(document);
         DocumentAccess.Require(context, DocumentAccess.Kind(document.DocumentType).EditPermission, document.WarehouseDimensions);
         var saved = await store.CancelAsync(context.CompanyId, request.Id, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { Cancelled = true });

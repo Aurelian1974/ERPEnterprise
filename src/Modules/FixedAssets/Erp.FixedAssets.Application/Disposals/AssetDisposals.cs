@@ -4,6 +4,7 @@ using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
+using Erp.Inventory.Contracts;
 using FluentValidation;
 
 namespace Erp.FixedAssets.Application.Disposals;
@@ -11,6 +12,8 @@ namespace Erp.FixedAssets.Application.Disposals;
 // Iesirile (02.15 M5; pasul M5.1): documentul IMF cu fisele (componentele active adaugate automat), comisia si aprobarea Sefului administrativ la
 // casare; validarea scrie cota lunii iesirii, valorile la iesire pe regim si randul DISPOSAL, trece fisele in starea 8 si publica MijlocFixIesit cu
 // nota (numai BOOK). Stornarea numai in luna deschisa si fara amortizare validata dupa iesire (65690); vanzarea doar prin stornarea facturii (M5.3).
+// Materialele recuperate la casare (pasul M5.2) intra in stoc la validare prin IRecoveredMaterialIntakePort (NIR-REC, „3xx = 7588”) si se storneaza odata cu
+// casarea, numai daca sunt inca in gestiune.
 
 /// <summary>O fisa a iesirii: componenta are linia parintelui; venitul (pretul facturii, valoarea de aport) cand exista.</summary>
 public sealed record AssetDisposalLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
@@ -23,12 +26,29 @@ public sealed record AssetDisposalBookDto(long LineId, string BookCode, decimal 
 
 public sealed record AssetDisposalMemberDto(int EmployeeId, string EmployeeName, bool IsChairman, string? Role);
 
+/// <summary>Un material recuperat la casare: varianta, cantitatea in UM de baza, pretul de valorificare si valoarea.</summary>
+public sealed record AssetDisposalRecoveryDto(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, string UomCode,
+    decimal Qty, decimal UnitPrice, decimal Amount);
+
+/// <summary>Materialul recuperat din ciorna: valoarea o calculeaza serverul (cantitatea × pretul, rotunjita la valoare).</summary>
+public sealed record AssetDisposalRecoveryInput(int ItemVariantId, decimal Qty, decimal UnitPrice);
+
+/// <summary>Materialul recuperat salvat: cu valoarea calculata.</summary>
+public sealed record AssetDisposalRecoveryRecord(int ItemVariantId, decimal Qty, decimal UnitPrice, decimal Amount);
+
+/// <summary>O varianta stocabila pentru materialele recuperate.</summary>
+public sealed record RecoveryVariantDto(int Id, string Code, string Name, string UomCode);
+
+/// <summary>Gestiunile in care pot intra materialele recuperate (cele active ale firmei vazute de utilizator, fara tranzit si custodie).</summary>
+public sealed record RecoveryWarehouseDto(int Id, string Code, string Name);
+
 /// <summary>Iesirea (m5-03). Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat. Books e gol fara dreptul de valori.</summary>
 public sealed record AssetDisposalDto(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
     DateOnly DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
     DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason,
     DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetDisposalLineDto> Lines, IReadOnlyList<AssetDisposalBookDto> Books,
-    IReadOnlyList<AssetDisposalMemberDto> Members, byte[] RowVersion);
+    IReadOnlyList<AssetDisposalMemberDto> Members, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber,
+    IReadOnlyList<AssetDisposalRecoveryDto> Recoveries, byte[] RowVersion);
 
 public sealed record AssetDisposalListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string DisposalKind, byte Status,
     string? ReasonName, string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
@@ -41,7 +61,12 @@ public sealed record DisposalMemberInput(int EmployeeId, bool IsChairman, string
 
 public sealed record AssetDisposalRecord(long? Id, int CompanyId, int TransactionTypeId, string DisposalKind, DateOnly DocumentDate, int? ReasonId,
     int? PartnerId, string? SourceDocumentType, long? SourceDocumentId, string? Notes, IReadOnlyList<AssetDisposalLineInput> Lines,
-    IReadOnlyList<DisposalMemberInput> Members, byte[]? RowVersion);
+    IReadOnlyList<DisposalMemberInput> Members, byte[]? RowVersion)
+{
+    public int? RecoveryWarehouseId { get; init; }
+
+    public IReadOnlyList<AssetDisposalRecoveryRecord> Recoveries { get; init; } = [];
+}
 
 /// <summary>Valorile unei linii pe un regim dupa validare sau stornare (fa.usp_AssetDisposal_Effects).</summary>
 public sealed record DisposalEffect(long LineId, long AssetId, string InventoryNumber, int? AssetGroupId, int? CostCenterId, long? ParentLineId,
@@ -71,6 +96,11 @@ public interface IAssetDisposalStore
         CancellationToken ct);
 
     Task<SavedAssetDisposal> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+
+    /// <summary>Legatura spre intrarea NIR-REC creata la validare (fa.usp_AssetDisposal_SetRecovery); intoarce RowVersion.</summary>
+    Task<byte[]> SetRecoveryAsync(int companyId, long id, int? stockDocumentId, string? stockNumber, CancellationToken ct);
+
+    Task<IReadOnlyList<RecoveryVariantDto>> SearchRecoveryVariantsAsync(string? search, CancellationToken ct);
 }
 
 /// <summary>Felurile iesirii (M5 3.1) dupa comportamentul tranzactiei.</summary>
@@ -111,6 +141,7 @@ public static class DisposalErrorCodes
     public const string SaleOnlyFromSales = "FA_SALE_ONLY_FROM_SALES";
     public const string CommitteeRequired = "FA_COMMITTEE_REQUIRED";
     public const string ReverseBlocked = "FA_EXIT_REVERSE_BLOCKED";
+    public const string RecoveryNeedsStock = "FA_RECOVERY_NEEDS_STOCK";
 }
 
 /// <summary>
@@ -189,13 +220,15 @@ public sealed record GetAssetDisposal(long Id) : IQuery<AssetDisposalDto>;
 [RequiresPermission(FixedAssetsPermissions.DisposalCreate)]
 [Audited("FixedAssets.AssetDisposal.Create")]
 public sealed record CreateAssetDisposal(int TransactionTypeId, DateOnly DocumentDate, int? ReasonId, int? PartnerId, string? Notes,
-    IReadOnlyList<AssetDisposalLineInput> Lines, IReadOnlyList<DisposalMemberInput>? Members) : ICommand<SavedAssetDisposal>;
+    IReadOnlyList<AssetDisposalLineInput> Lines, IReadOnlyList<DisposalMemberInput>? Members, int? RecoveryWarehouseId = null,
+    IReadOnlyList<AssetDisposalRecoveryInput>? Recoveries = null) : ICommand<SavedAssetDisposal>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.DisposalCreate)]
 [Audited("FixedAssets.AssetDisposal.Save")]
 public sealed record SaveAssetDisposal(long Id, DateOnly DocumentDate, int? ReasonId, int? PartnerId, string? Notes, IReadOnlyList<AssetDisposalLineInput> Lines,
-    IReadOnlyList<DisposalMemberInput>? Members, byte[] RowVersion) : ICommand<SavedAssetDisposal>;
+    IReadOnlyList<DisposalMemberInput>? Members, byte[] RowVersion, int? RecoveryWarehouseId = null,
+    IReadOnlyList<AssetDisposalRecoveryInput>? Recoveries = null) : ICommand<SavedAssetDisposal>;
 
 /// <summary>Aprobarea ciornei (Seful administrativ) sau retragerea ei (Approve = false).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -218,12 +251,29 @@ public sealed record ReverseAssetDisposal(long Id, DateOnly? ReversalDate, strin
 [Audited("FixedAssets.AssetDisposal.Cancel")]
 public sealed record CancelAssetDisposal(long Id, byte[] RowVersion) : ICommand<SavedAssetDisposal>;
 
+/// <summary>Variantele stocabile pentru materialele recuperate, dupa prefixul codului sau al denumirii.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.DisposalCreate)]
+public sealed record GetRecoveryVariants(string? Search = null) : IQuery<IReadOnlyList<RecoveryVariantDto>>;
+
+/// <summary>Gestiunile pentru materialele recuperate.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.DisposalCreate)]
+public sealed record GetRecoveryWarehouses : IQuery<IReadOnlyList<RecoveryWarehouseDto>>;
+
 internal static class DisposalRules
 {
     public static void Lines<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> notes,
         System.Linq.Expressions.Expression<Func<T, IReadOnlyList<AssetDisposalLineInput>>> lines,
-        System.Linq.Expressions.Expression<Func<T, IReadOnlyList<DisposalMemberInput>?>> members)
+        System.Linq.Expressions.Expression<Func<T, IReadOnlyList<DisposalMemberInput>?>> members,
+        System.Linq.Expressions.Expression<Func<T, IReadOnlyList<AssetDisposalRecoveryInput>?>> recoveries)
     {
+        validator.RuleFor(recoveries).Must(r => r is null || r.Count <= 100).WithName("recoveries").WithMessage("O casare are cel mult 100 de materiale recuperate.");
+        validator.RuleFor(recoveries).Must(r => r is null || r.Select(x => x.ItemVariantId).Distinct().Count() == r.Count).WithName("recoveries")
+            .WithMessage("Un material recuperat apare de două ori.");
+        validator.RuleFor(recoveries).Must(r => r is null || r.All(x => x.Qty > 0m && x.UnitPrice >= 0m && decimal.Round(x.Qty, 6) == x.Qty
+            && decimal.Round(x.UnitPrice, 6) == x.UnitPrice)).WithName("recoveries")
+            .WithMessage("Materialul recuperat are cantitate pozitivă și preț cel puțin zero, cu cel mult șase zecimale.");
         validator.RuleFor(notes).MaximumLength(1000).WithName("notes").WithMessage("Observațiile au cel mult 1000 de caractere.");
         validator.RuleFor(lines).NotEmpty().WithName("lines").WithMessage("Alegeți cel puțin o fișă.");
         validator.RuleFor(lines).Must(l => l is null || l.Count <= 1000).WithName("lines").WithMessage("O ieșire are cel mult 1000 de fișe.");
@@ -247,7 +297,7 @@ internal sealed class CreateAssetDisposalValidator : AbstractValidator<CreateAss
     public CreateAssetDisposalValidator()
     {
         RuleFor(x => x.TransactionTypeId).GreaterThan(0).WithName("transactionTypeId").WithMessage("Alegeți tranzacția.");
-        DisposalRules.Lines(this, x => x.Notes, x => x.Lines, x => x.Members);
+        DisposalRules.Lines(this, x => x.Notes, x => x.Lines, x => x.Members, x => x.Recoveries);
     }
 }
 
@@ -256,7 +306,7 @@ internal sealed class SaveAssetDisposalValidator : AbstractValidator<SaveAssetDi
     public SaveAssetDisposalValidator()
     {
         RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
-        DisposalRules.Lines(this, x => x.Notes, x => x.Lines, x => x.Members);
+        DisposalRules.Lines(this, x => x.Notes, x => x.Lines, x => x.Members, x => x.Recoveries);
     }
 }
 
@@ -269,9 +319,26 @@ internal sealed class ReverseAssetDisposalValidator : AbstractValidator<ReverseA
     }
 }
 
-internal sealed class AssetDisposalQueryHandlers(IAssetDisposalStore store, ICurrentContext context)
-    : IQueryHandler<GetAssetDisposals, IReadOnlyList<AssetDisposalListItemDto>>, IQueryHandler<GetAssetDisposal, AssetDisposalDto>
+internal sealed class AssetDisposalQueryHandlers(IAssetDisposalStore store, IEnumerable<IWarehouseLookup> warehouses, ICurrentContext context)
+    : IQueryHandler<GetAssetDisposals, IReadOnlyList<AssetDisposalListItemDto>>, IQueryHandler<GetAssetDisposal, AssetDisposalDto>,
+    IQueryHandler<GetRecoveryVariants, IReadOnlyList<RecoveryVariantDto>>, IQueryHandler<GetRecoveryWarehouses, IReadOnlyList<RecoveryWarehouseDto>>
 {
+    public Task<IReadOnlyList<RecoveryVariantDto>> Handle(GetRecoveryVariants request, CancellationToken cancellationToken) =>
+        store.SearchRecoveryVariantsAsync(request.Search, cancellationToken);
+
+    public async Task<IReadOnlyList<RecoveryWarehouseDto>> Handle(GetRecoveryWarehouses request, CancellationToken cancellationToken)
+    {
+        var lookup = warehouses.FirstOrDefault();
+        if (lookup is null)
+        {
+            return [];
+        }
+
+        var rows = await lookup.ListForUserAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        return [.. rows.Where(w => w.Kind is not (WarehouseKind.Transit or WarehouseKind.Custody)).OrderBy(w => w.Code, StringComparer.Ordinal)
+            .Select(w => new RecoveryWarehouseDto(w.Id, w.Code, w.Name))];
+    }
+
     public async Task<IReadOnlyList<AssetDisposalListItemDto>> Handle(GetAssetDisposals request, CancellationToken cancellationToken)
     {
         var rows = await store.ListAsync(context.CompanyId, request.Status, request.Kind, cancellationToken).ConfigureAwait(false);
@@ -290,7 +357,8 @@ internal sealed class AssetDisposalQueryHandlers(IAssetDisposalStore store, ICur
 }
 
 internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
-    OperationPeriodGuard periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    OperationPeriodGuard periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit, IPrecisionService precision,
+    IEnumerable<IRecoveredMaterialIntakePort> intakes)
     : ICommandHandler<CreateAssetDisposal, SavedAssetDisposal>, ICommandHandler<SaveAssetDisposal, SavedAssetDisposal>,
     ICommandHandler<ApproveAssetDisposal, SavedAssetDisposal>, ICommandHandler<ValidateAssetDisposal, SavedAssetDisposal>,
     ICommandHandler<ReverseAssetDisposal, SavedAssetDisposal>, ICommandHandler<CancelAssetDisposal, SavedAssetDisposal>
@@ -316,8 +384,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         }
 
         var saved = await store.SaveAsync(new AssetDisposalRecord(null, context.CompanyId, tx.Id, kind, request.DocumentDate, request.ReasonId,
-            request.PartnerId, null, null, TransferErrors.Text(request.Notes), request.Lines, request.Members ?? [], null), context.UserId, cancellationToken)
-            .ConfigureAwait(false);
+            request.PartnerId, null, null, TransferErrors.Text(request.Notes), request.Lines, request.Members ?? [], null)
+        {
+            RecoveryWarehouseId = request.RecoveryWarehouseId,
+            Recoveries = await RecoveriesAsync(request.Recoveries, cancellationToken).ConfigureAwait(false),
+        }, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetDisposal", saved.Id, new { tx.Code, request.DocumentDate, Assets = request.Lines.Count });
         return saved;
     }
@@ -332,8 +403,12 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
 
         var saved = await store.SaveAsync(new AssetDisposalRecord(document.Id, context.CompanyId, document.TransactionTypeId, document.DisposalKind,
             request.DocumentDate, request.ReasonId, request.PartnerId, document.SourceDocumentType, document.SourceDocumentId, TransferErrors.Text(request.Notes),
-            request.Lines, request.Members ?? [], request.RowVersion), context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("FixedAssets.AssetDisposal", saved.Id, new { request.DocumentDate, Assets = request.Lines.Count });
+            request.Lines, request.Members ?? [], request.RowVersion)
+        {
+            RecoveryWarehouseId = request.RecoveryWarehouseId,
+            Recoveries = await RecoveriesAsync(request.Recoveries, cancellationToken).ConfigureAwait(false),
+        }, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetDisposal", saved.Id, new { request.DocumentDate, Assets = request.Lines.Count, Recoveries = request.Recoveries?.Count ?? 0 });
         return saved;
     }
 
@@ -358,9 +433,21 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             .ConfigureAwait(false);
         var posted = await store.ValidateAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, number.Formatted, cancellationToken)
             .ConfigureAwait(false);
+        var rowVersion = posted.RowVersion;
+        string? intakeNumber = null;
+        if (document.Recoveries.Count > 0)
+        {
+            var intake = await Intake().CreateAsync(new RecoveredMaterialIntakeRequest(context.CompanyId, document.RecoveryWarehouseId ?? 0, document.DocumentDate,
+                number.Formatted, [.. document.Recoveries.Select(r => new RecoveredMaterialLine(r.ItemVariantId, r.Qty, r.UnitPrice))],
+                posted.Effects.Select(e => e.CostCenterId).FirstOrDefault(c => c is not null)), cancellationToken)
+                .ConfigureAwait(false);
+            intakeNumber = intake.Number;
+            rowVersion = await store.SetRecoveryAsync(context.CompanyId, document.Id, intake.StockDocumentId, intake.Number, cancellationToken).ConfigureAwait(false);
+        }
+
         await EnqueueAsync(document with { Number = number.Formatted }, posted, document.DocumentDate, reversal: false, cancellationToken).ConfigureAwait(false);
-        audit.Describe("FixedAssets.AssetDisposal", document.Id, new { Validated = true, Number = number.Formatted, Assets = document.Lines.Count });
-        return new SavedAssetDisposal(document.Id, posted.RowVersion);
+        audit.Describe("FixedAssets.AssetDisposal", document.Id, new { Validated = true, Number = number.Formatted, Assets = document.Lines.Count, Recovery = intakeNumber });
+        return new SavedAssetDisposal(document.Id, rowVersion);
     }
 
     public async Task<SavedAssetDisposal> Handle(ReverseAssetDisposal request, CancellationToken cancellationToken)
@@ -370,6 +457,12 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         await periods.EnsureOpenAsync(document.DocumentDate, cancellationToken).ConfigureAwait(false);
         await periods.EnsureOpenAsync(date, cancellationToken).ConfigureAwait(false);
         var reason = request.Reason.Trim();
+        if (document.RecoveryStockDocumentId is { } intake)
+        {
+            // Intrarea NIR-REC se storneaza intai: daca materialele au iesit din gestiune, stornarea casarii e refuzata (INV_RECOVERY_ALREADY_ISSUED).
+            await Intake().ReverseAsync(context.CompanyId, intake, date, cancellationToken).ConfigureAwait(false);
+        }
+
         var posted = await store.ReverseAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, date, reason, fromInvoice: false,
             cancellationToken).ConfigureAwait(false);
         await EnqueueAsync(document, posted, date, reversal: true, cancellationToken).ConfigureAwait(false);
@@ -383,6 +476,22 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         audit.Describe("FixedAssets.AssetDisposal", request.Id, new { Cancelled = true });
         return saved;
     }
+
+    /// <summary>Valoarea fiecarui material (cantitatea × pretul, rotunjita la valoare, IPrecisionService).</summary>
+    private async Task<IReadOnlyList<AssetDisposalRecoveryRecord>> RecoveriesAsync(IReadOnlyList<AssetDisposalRecoveryInput>? recoveries, CancellationToken ct)
+    {
+        if (recoveries is null || recoveries.Count == 0)
+        {
+            return [];
+        }
+
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        return [.. recoveries.Select(r => new AssetDisposalRecoveryRecord(r.ItemVariantId, r.Qty, r.UnitPrice, precision.RoundAmount(r.Qty * r.UnitPrice, info)))];
+    }
+
+    private IRecoveredMaterialIntakePort Intake() => intakes.FirstOrDefault()
+        ?? throw new ErpException(ErpErrorKind.Validation, DisposalErrorCodes.RecoveryNeedsStock,
+            "Materialele recuperate intră în stoc prin modulul Stocuri, care nu este disponibil; scoateți-le din casare sau activați Stocurile.");
 
     private Task EnqueueAsync(AssetDisposalDto document, PostedAssetDisposal posted, DateOnly date, bool reversal, CancellationToken ct) =>
         outbox.EnqueueAsync(new MijlocFixIesit(document.Id, document.Number ?? string.Empty, document.TransactionCode, document.DisposalKind,

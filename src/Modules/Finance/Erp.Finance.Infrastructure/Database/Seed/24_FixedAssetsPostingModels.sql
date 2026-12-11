@@ -322,3 +322,15 @@ JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem =
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Materialele recuperate la casare (02.15 M5 3.3, pasul M5.2): intrarea NIR-REC a Stocurilor (miscarea RECOVERY_IN) are contrapartida „7588” (cheia
+-- RecoveredMaterialIncome), deci nota „3xx = 7588” (stocul dupa articol sau gestiune, ca la orice intrare). Se adauga variantei standard a modelului
+-- MiscareStocValidata, doar daca lipseste, dupa ultima linie.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + 1, 'CounterIn', N'RECOVERY_IN', 2,
+       'RecoveredMaterialIncome', a.Id, 20, N'{DocumentNumber}'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'7588'
+WHERE pm.EventType = 'MiscareStocValidata' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'CounterIn' AND l.FilterOperationTypeCode = N'RECOVERY_IN');

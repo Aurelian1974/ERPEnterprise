@@ -16,6 +16,9 @@ public static class StockDocumentTypes
     public const string TransferNote = "NP";
     public const string ReceiptNote = "NR";
 
+    /// <summary>Intrarea din recuperari NIR-REC (02.15 M5.2): creata si validata numai de casarea mijloacelor fixe, stornata numai odata cu ea.</summary>
+    public const string RecoveredMaterial = "RC";
+
     private static readonly IReadOnlyDictionary<string, StockDocumentKind> Kinds = new Dictionary<string, StockDocumentKind>(StringComparer.Ordinal)
     {
         [Load] = new(Load, 1, "LOAD", "Inventory.Load", "Inv.LoadUnload.Edit", "Inv.LoadUnload.Validate"),
@@ -26,6 +29,7 @@ public static class StockDocumentTypes
         [CustodyOut] = new(CustodyOut, -1, "CUSTODY_OUT", "Inventory.CustodyOut", "Inv.Custody.Edit", "Inv.Custody.Validate"),
         [TransferNote] = new(TransferNote, 0, "TRANSFER_OUT", "Inventory.TransferNote", "Inv.Transfer.Edit", "Inv.Transfer.Validate"),
         [ReceiptNote] = new(ReceiptNote, 0, "TRANSFER_IN", "Inventory.ReceiptNote", "Inv.Transfer.Edit", "Inv.Transfer.Validate"),
+        [RecoveredMaterial] = new(RecoveredMaterial, 1, "RECOVERY_IN", "Inventory.RecoveredMaterial", "Inv.LoadUnload.Edit", "Inv.LoadUnload.Validate"),
     };
 
     public static StockDocumentKind? Find(string code) => Kinds.GetValueOrDefault(code);
@@ -34,4 +38,7 @@ public static class StockDocumentTypes
 
     /// <summary>Documentele cu o singura miscare pe linie (intrare sau iesire), fara transferuri.</summary>
     public static bool IsSimple(string code) => Kinds.TryGetValue(code, out var kind) && kind.Direction != 0;
+
+    /// <summary>Documentele create numai de alte module, prin porturi (RC): nu se salveaza, nu se valideaza si nu se storneaza din Stocuri.</summary>
+    public static bool IsSystemOnly(string code) => code == RecoveredMaterial;
 }
