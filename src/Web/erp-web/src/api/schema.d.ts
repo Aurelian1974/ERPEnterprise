@@ -18021,6 +18021,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/asset-counts/scan-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCountScanScope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/scan-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCountScanList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordAssetCountScans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/scans/{scanId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AttachAssetCountScanPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/third-party-assets": {
         parameters: {
             query?: never;
@@ -19770,6 +19834,22 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        AssetCountExtraScanDto: {
+            /** Format: uuid */
+            scanId: string;
+            /** Format: uint8 */
+            resultKind: number;
+            code: null | string;
+            description: null | string;
+            /** Format: double */
+            quantity: null | number;
+            /** Format: uint8 */
+            condition: null | number;
+            /** Format: date-time */
+            scannedAt: string;
+            /** Format: int32 */
+            photoAttachmentId: null | number;
+        };
         AssetCountLineDto: {
             /** Format: int64 */
             id: number;
@@ -19863,6 +19943,106 @@ export interface components {
             id: number;
             code: string;
             name: string;
+        };
+        AssetCountScanHeaderDto: {
+            /** Format: int64 */
+            assetCountId: number;
+            number: string;
+            /** Format: date */
+            countDate: string;
+            /** Format: int32 */
+            locationId: number;
+            locationCode: string;
+            locationName: string;
+            /** Format: int16 */
+            committeeNo: number;
+            committeeName: string;
+        };
+        AssetCountScanInput: {
+            /** Format: uuid */
+            scanId: string;
+            /** Format: int32 */
+            locationId: number;
+            code: null | string;
+            /** Format: double */
+            quantity: null | number;
+            /** Format: uint8 */
+            condition: null | number;
+            description: null | string;
+            /** Format: date-time */
+            scannedAt: string;
+        };
+        AssetCountScanLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uint8 */
+            lineKind: number;
+            labelCode: string;
+            name: string;
+            /** Format: int32 */
+            expectedLocationId: null | number;
+            expectedLocationName: null | string;
+            /** Format: double */
+            expectedQuantity: number;
+            /** Format: uint8 */
+            checkMode: number;
+            isConserved: boolean;
+            /** Format: double */
+            foundQuantity: null | number;
+            /** Format: int32 */
+            foundLocationId: null | number;
+            /** Format: uint8 */
+            condition: null | number;
+            /** Format: date-time */
+            scannedAt: null | string;
+        };
+        AssetCountScanListDto: {
+            header: components["schemas"]["AssetCountScanHeaderDto"];
+            lines: components["schemas"]["AssetCountScanLineDto"][];
+            extras: components["schemas"]["AssetCountExtraScanDto"][];
+        };
+        AssetCountScanResultDto: {
+            /** Format: uuid */
+            scanId: string;
+            /** Format: uint8 */
+            resultKind: number;
+            /** Format: int64 */
+            lineId: null | number;
+            code: null | string;
+            labelCode: null | string;
+            name: null | string;
+            /** Format: uint8 */
+            lineKind: null | number;
+            /** Format: int32 */
+            expectedLocationId: null | number;
+            expectedLocationName: null | string;
+            /** Format: double */
+            expectedQuantity: null | number;
+            /** Format: double */
+            foundQuantity: null | number;
+            /** Format: uint8 */
+            condition: null | number;
+            duplicate: boolean;
+            /** Format: int16 */
+            alreadyFoundCommitteeNo: null | number;
+        };
+        AssetCountScopeDto: {
+            /** Format: int64 */
+            assetCountId: number;
+            number: string;
+            /** Format: date */
+            countDate: string;
+            /** Format: int32 */
+            locationId: number;
+            locationCode: string;
+            locationName: string;
+            /** Format: int16 */
+            committeeNo: number;
+            committeeName: string;
+            /** Format: int32 */
+            expected: number;
+            /** Format: int32 */
+            found: number;
         };
         AssetDepreciationPlanDto: {
             /** Format: int64 */
@@ -21011,6 +21191,15 @@ export interface components {
             customerGroupId: null | number;
             /** Format: int32 */
             priceListId: null | number;
+        };
+        AttachAssetCountScanPhoto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            scanId: string;
+            fileName: string;
+            /** Format: byte */
+            content: string;
         };
         AttachCompensationScan: {
             /** Format: int32 */
@@ -35727,6 +35916,11 @@ export interface components {
             subledger: string;
             difference: string;
             explanations: components["schemas"]["ReconciliationExplanationDto"][];
+        };
+        RecordAssetCountScans: {
+            /** Format: int64 */
+            id: number;
+            scans: components["schemas"]["AssetCountScanInput"][];
         };
         RecordBalanceConfirmationResponse: {
             /** Format: int32 */
@@ -114250,6 +114444,202 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetCountScanScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountScopeDto"][];
+                };
+            };
+        };
+    };
+    GetAssetCountScanList: {
+        parameters: {
+            query: {
+                locationId: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountScanListDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordAssetCountScans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordAssetCountScans"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountScanResultDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AttachAssetCountScanPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                scanId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachAssetCountScanPhoto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

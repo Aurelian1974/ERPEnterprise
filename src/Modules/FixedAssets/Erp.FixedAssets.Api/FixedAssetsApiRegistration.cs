@@ -245,6 +245,17 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintAssetCountLists").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        // Scanarea inventarului (M7 3.2, pasul M7.2; m7-02): locatiile comisiei, lista locatiei, loturile de scanari (deduplicate pe ScanId) si poza.
+        fa.MapGet("/asset-counts/scan-scope", (ISender sender, CancellationToken ct) => sender.Send(new GetAssetCountScanScope(), ct))
+            .WithName("GetAssetCountScanScope").Produces<IReadOnlyList<AssetCountScopeDto>>();
+        fa.MapGet("/asset-counts/{id:long}/scan-list", (long id, int locationId, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetCountScanList(id, locationId), ct)).WithName("GetAssetCountScanList").Produces<AssetCountScanListDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        fa.MapPost("/asset-counts/{id:long}/scans", (long id, RecordAssetCountScans body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("RecordAssetCountScans").Saves<IReadOnlyList<AssetCountScanResultDto>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/asset-counts/{id:long}/scans/{scanId:guid}/photo", (long id, Guid scanId, AttachAssetCountScanPhoto body, ISender sender,
+            CancellationToken ct) => sender.Send(body with { Id = id, ScanId = scanId }, ct)).WithName("AttachAssetCountScanPhoto").Saves<int>();
         // Bunurile tertilor (M6 3.6, pasul M6.7; m6-05): lista si raportul expirarilor, inregistrarea, restituirea sau anularea.
         fa.MapGet("/third-party-assets", (byte? status, int? ownerPartnerId, int? employeeId, int? expiringDays, ISender sender, CancellationToken ct) =>
             sender.Send(new GetThirdPartyAssets(status, ownerPartnerId, employeeId, expiringDays), ct))

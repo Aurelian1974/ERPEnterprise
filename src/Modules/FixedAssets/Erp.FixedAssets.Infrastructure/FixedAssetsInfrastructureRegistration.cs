@@ -83,6 +83,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.InUse.IThirdPartyAssetStore, InUse.ThirdPartyAssetStore>();
         // Inventarierea (M7 3.1, pasul M7.1).
         services.AddScoped<Application.Counts.IAssetCountStore, Counts.AssetCountStore>();
+        services.AddScoped<Application.Counts.IAssetCountScanStore, Counts.AssetCountScanStore>();
         services.AddSingleton<Application.Counts.IAssetCountPrinter, Counts.AssetCountPrinter>();
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider, InUse.InUseSubledgerBalanceProvider>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
@@ -227,6 +228,8 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         // M7 Inventarierea (M7 7; pasul M7.1).
         [65850] = (ErpErrorKind.Conflict, "FA_COUNT_STATUS"),
         [65851] = (ErpErrorKind.Conflict, "FA_COUNT_OVERLAP"),
+        [65852] = (ErpErrorKind.Conflict, "FA_COUNT_NOT_RUNNING"),
+        [65853] = (ErpErrorKind.Forbidden, "FA_COUNT_LOCATION_NOT_ASSIGNED"),
         [65854] = (ErpErrorKind.Validation, "FA_COUNT_INVALID"),
         [65770] = (ErpErrorKind.Validation, "FA_INUSE_COMMITTEE_REQUIRED"),
         [65780] = (ErpErrorKind.Conflict, "FA_INUSE_REVERSE_BLOCKED"),

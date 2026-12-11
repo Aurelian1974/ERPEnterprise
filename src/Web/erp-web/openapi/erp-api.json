@@ -89863,6 +89863,274 @@
         }
       }
     },
+    "/api/fixed-assets/asset-counts/scan-scope": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetCountScanScope",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetCountScopeDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/scan-list": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetCountScanList",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountScanListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/scans": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "RecordAssetCountScans",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAssetCountScans"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetCountScanResultDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/scans/{scanId}/photo": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AttachAssetCountScanPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "scanId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachAssetCountScanPhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/third-party-assets": {
       "get": {
         "tags": [
@@ -96834,6 +97102,66 @@
           }
         }
       },
+      "AssetCountExtraScanDto": {
+        "required": [
+          "scanId",
+          "resultKind",
+          "code",
+          "description",
+          "quantity",
+          "condition",
+          "scannedAt",
+          "photoAttachmentId"
+        ],
+        "type": "object",
+        "properties": {
+          "scanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resultKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "scannedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photoAttachmentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "AssetCountLineDto": {
         "required": [
           "id",
@@ -97159,6 +97487,370 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "AssetCountScanHeaderDto": {
+        "required": [
+          "assetCountId",
+          "number",
+          "countDate",
+          "locationId",
+          "locationCode",
+          "locationName",
+          "committeeNo",
+          "committeeName"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "countDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "locationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "committeeNo": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "committeeName": {
+            "type": "string"
+          }
+        }
+      },
+      "AssetCountScanInput": {
+        "required": [
+          "scanId",
+          "locationId",
+          "code",
+          "quantity",
+          "condition",
+          "description",
+          "scannedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "scanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scannedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssetCountScanLineDto": {
+        "required": [
+          "id",
+          "lineKind",
+          "labelCode",
+          "name",
+          "expectedLocationId",
+          "expectedLocationName",
+          "expectedQuantity",
+          "checkMode",
+          "isConserved",
+          "foundQuantity",
+          "foundLocationId",
+          "condition",
+          "scannedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "expectedLocationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "expectedLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "checkMode": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "isConserved": {
+            "type": "boolean"
+          },
+          "foundQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foundLocationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "scannedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AssetCountScanListDto": {
+        "required": [
+          "header",
+          "lines",
+          "extras"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/AssetCountScanHeaderDto"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetCountScanLineDto"
+            }
+          },
+          "extras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetCountExtraScanDto"
+            }
+          }
+        }
+      },
+      "AssetCountScanResultDto": {
+        "required": [
+          "scanId",
+          "resultKind",
+          "lineId",
+          "code",
+          "labelCode",
+          "name",
+          "lineKind",
+          "expectedLocationId",
+          "expectedLocationName",
+          "expectedQuantity",
+          "foundQuantity",
+          "condition",
+          "duplicate",
+          "alreadyFoundCommitteeNo"
+        ],
+        "type": "object",
+        "properties": {
+          "scanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resultKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "lineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labelCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lineKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "expectedLocationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "expectedLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foundQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "alreadyFoundCommitteeNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          }
+        }
+      },
+      "AssetCountScopeDto": {
+        "required": [
+          "assetCountId",
+          "number",
+          "countDate",
+          "locationId",
+          "locationCode",
+          "locationName",
+          "committeeNo",
+          "committeeName",
+          "expected",
+          "found"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "countDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "locationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "committeeNo": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "committeeName": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "found": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -101422,6 +102114,32 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "AttachAssetCountScanPhoto": {
+        "required": [
+          "id",
+          "scanId",
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -154691,6 +155409,25 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReconciliationExplanationDto"
+            }
+          }
+        }
+      },
+      "RecordAssetCountScans": {
+        "required": [
+          "id",
+          "scans"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetCountScanInput"
             }
           }
         }

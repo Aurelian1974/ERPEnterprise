@@ -1,0 +1,118 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { fileToBase64 } from '../api/download';
+import { unwrap } from '../api/problem';
+import type { components } from '../api/schema';
+
+// Scanarea inventarului pe telefon (02.15 M7 3.2; pasul M7.2; ecranul m7-02): locațiile comisiei, lista locației păstrată pentru lucrul offline,
+// coada scanărilor (fiecare cu ScanId generat aici, ca o retrimitere să nu dubleze, M7-A2) și aplicarea locală a unei scanări până la confirmarea
+// serverului.
+
+type S = components['schemas'];
+export type ScanScope = S['AssetCountScopeDto'];
+export type ScanList = S['AssetCountScanListDto'];
+export type ScanLine = S['AssetCountScanLineDto'];
+export type ExtraScan = S['AssetCountExtraScanDto'];
+export type ScanResult = S['AssetCountScanResultDto'];
+
+export interface QueuedScan {
+  readonly countId: number;
+  readonly scanId: string;
+  readonly locationId: number;
+  readonly code: string | null;
+  readonly quantity: number | null;
+  readonly condition: number | null;
+  readonly description: string | null;
+  readonly scannedAt: string;
+}
+
+export const scanKeys = {
+  all: ['fa', 'count-scan'] as const,
+  scope: () => [...scanKeys.all, 'scope'] as const,
+  list: (countId: number, locationId: number) => [...scanKeys.all, 'list', countId, locationId] as const,
+};
+
+const listKey = (countId: number, locationId: number) => `erp.fa.scan.list.${String(countId)}.${String(locationId)}`;
+const queueKey = 'erp.fa.scan.queue';
+
+/** Lista locației salvată pe telefon (pentru lucrul offline). */
+export function storedList(countId: number, locationId: number): ScanList | undefined {
+  const raw = localStorage.getItem(listKey(countId, locationId));
+  return raw === null ? undefined : (JSON.parse(raw) as ScanList);
+}
+
+export function storeList(list: ScanList): void {
+  localStorage.setItem(listKey(list.header.assetCountId, list.header.locationId), JSON.stringify(list));
+}
+
+export function readQueue(): QueuedScan[] {
+  const raw = localStorage.getItem(queueKey);
+  return raw === null ? [] : (JSON.parse(raw) as QueuedScan[]);
+}
+
+export function writeQueue(queue: readonly QueuedScan[]): void {
+  if (queue.length === 0) localStorage.removeItem(queueKey);
+  else localStorage.setItem(queueKey, JSON.stringify(queue));
+}
+
+export function newScan(countId: number, locationId: number, fields: Partial<Pick<QueuedScan, 'code' | 'quantity' | 'condition' | 'description'>>,
+  now: Date = new Date()): QueuedScan {
+  const code = fields.code?.trim() ?? '';
+  return {
+    countId, locationId, scanId: crypto.randomUUID(), code: code === '' ? null : code, quantity: fields.quantity ?? null,
+    condition: fields.condition ?? null, description: fields.description?.trim() || null, scannedAt: now.toISOString(),
+  };
+}
+
+export type LocalOutcome = 'found' | 'otherLocation' | 'unknown' | 'unlabeled';
+
+/**
+ * Aplică scanarea pe lista locației, ca pe server: eticheta de pe listă = găsit (cantitatea numărată sau +1 pe pozițiile OB, 1 în rest);
+ * eticheta necunoscută local rămâne „de verificat” până răspunde serverul (poate fi a altei locații sau extra).
+ */
+export function applyScan(list: ScanList, scan: QueuedScan): { list: ScanList; outcome: LocalOutcome; line?: ScanLine } {
+  if (scan.code === null) return { list, outcome: 'unlabeled' };
+  const key = scan.code.toUpperCase();
+  const index = list.lines.findIndex((l) => l.labelCode.toUpperCase() === key);
+  const line = list.lines[index];
+  if (line === undefined) return { list, outcome: 'unknown' };
+  const found = line.lineKind !== 2 ? 1 : scan.quantity ?? (line.foundQuantity ?? 0) + 1;
+  const updated: ScanLine = {
+    ...line, foundQuantity: found, foundLocationId: scan.locationId, condition: scan.condition ?? line.condition, scannedAt: scan.scannedAt,
+  };
+  const lines = list.lines.map((l, i) => (i === index ? updated : l));
+  const outcome = line.expectedLocationId === null || line.expectedLocationId === scan.locationId ? 'found' : 'otherLocation';
+  return { list: { ...list, lines }, outcome, line: updated };
+}
+
+/** Contoarele de pe telefon: liniile așteptate în locație, câte sunt găsite și câte lipsesc. */
+export function scanCounters(list: ScanList): { expected: number; found: number; missing: number } {
+  const here = list.lines.filter((l) => l.expectedLocationId === list.header.locationId);
+  const found = here.filter((l) => l.scannedAt !== null).length;
+  return { expected: here.length, found, missing: here.length - found };
+}
+
+export function useScanScope() {
+  return useQuery({
+    queryKey: scanKeys.scope(),
+    queryFn: async () => unwrap(await api.GET('/api/fixed-assets/asset-counts/scan-scope')),
+  });
+}
+
+export const scanApi = {
+  list: async (countId: number, locationId: number) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/scan-list', {
+    params: { path: { id: countId }, query: { locationId } },
+  })),
+  /** Trimite scanările; o eroare de rețea aruncă (coada rămâne), o eroare a serverului întoarce problema. */
+  send: async (countId: number, scans: readonly QueuedScan[]) => api.POST('/api/fixed-assets/asset-counts/{id}/scans', {
+    params: { path: { id: countId } },
+    body: {
+      id: countId,
+      scans: scans.map((s) => ({ scanId: s.scanId, locationId: s.locationId, code: s.code, quantity: s.quantity, condition: s.condition,
+        description: s.description, scannedAt: s.scannedAt })),
+    },
+  }),
+  photo: async (countId: number, scanId: string, file: File) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/scans/{scanId}/photo', {
+    params: { path: { id: countId, scanId } }, body: { id: countId, scanId, fileName: file.name, content: await fileToBase64(file) },
+  })),
+};
