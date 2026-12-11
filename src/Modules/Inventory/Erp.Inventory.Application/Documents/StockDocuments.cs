@@ -9,7 +9,7 @@ namespace Erp.Inventory.Application.Documents;
 /// <summary>O linie de document de stoc; cantitatea in UM liniei si factorul spre UM de baza (Nucleu 3.3), costul doar unde se introduce.</summary>
 public sealed record StockDocumentLineInput(int ItemVariantId, int? UomId, string Qty, string UomFactor, string? UnitCost, int? FromDepotId,
     int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId, string? LotCode = null, DateOnly? ExpiryDate = null,
-    bool ConfirmNewExpiry = false);
+    bool ConfirmNewExpiry = false, int? EmployeeId = null, int? LocationId = null);
 
 public sealed record StockDocumentLineDto(long Id, int LineNo, int ItemVariantId, string VariantCode, string ItemName, int? UomId, string Qty, string UomFactor,
     string QtyBase, string? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
@@ -18,6 +18,16 @@ public sealed record StockDocumentLineDto(long Id, int LineNo, int ItemVariantId
 {
     /// <summary>Linia bonului de consum pe proiectul unei investitii in curs (02.15 M2.5b): contata pe 231.INV, sursa INC-BC. Se stabileste la validare.</summary>
     public bool ToConstruction { get; init; }
+
+    /// <summary>Primitorul obiectului de inventar pe bonul de consum (02.15 M6.2): persoana si locatia; darea in folosinta se creeaza la validare.</summary>
+    public int? EmployeeId { get; init; }
+
+    public int? LocationId { get; init; }
+
+    public string? EmployeeName { get; init; }
+
+    /// <summary>Articolul liniei e obiect de inventar (ItemType 9): pe bonul de consum linia cere primitorul.</summary>
+    public bool IsInventoryObject { get; init; }
 }
 
 /// <summary>Documentul de stoc cu liniile lui (machetele s2-01…s2-04). Status: 1 Ciorna, 2 Validat, 3 Stornat, 4 Anulat.</summary>
@@ -50,7 +60,7 @@ public sealed record StockDocumentRecord(int? Id, int CompanyId, string Document
 
 public sealed record StockDocumentLineRecord(int LineNo, int ItemVariantId, int? UomId, decimal Qty, decimal UomFactor, decimal? UnitCost, int? FromDepotId,
     int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId, string? LotCode = null, DateOnly? ExpiryDate = null,
-    bool ConfirmNewExpiry = false);
+    bool ConfirmNewExpiry = false, int? EmployeeId = null, int? LocationId = null);
 
 /// <summary>Accesul la date pentru documentele de stoc (inv.usp_StockDocument_*).</summary>
 public interface IStockDocumentStore
@@ -280,7 +290,8 @@ internal sealed class SaveStockDocumentHandler(IStockDocumentStore store, IWareh
 
         var lines = request.Lines.Select((l, i) => new StockDocumentLineRecord(i + 1, l.ItemVariantId, l.UomId, Quantity.ParseOptional(l.Qty) ?? 0,
             Quantity.ParseOptional(l.UomFactor) ?? 1, Quantity.ParseOptional(l.UnitCost), l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId,
-            l.CostCenterId, l.ProjectId, string.IsNullOrWhiteSpace(l.LotCode) ? null : l.LotCode.Trim(), l.ExpiryDate, l.ConfirmNewExpiry)).ToList();
+            l.CostCenterId, l.ProjectId, string.IsNullOrWhiteSpace(l.LotCode) ? null : l.LotCode.Trim(), l.ExpiryDate, l.ConfirmNewExpiry, l.EmployeeId,
+            l.LocationId)).ToList();
         var record = new StockDocumentRecord(request.Id, context.CompanyId, request.DocumentType, request.DocumentDate, request.AccountingDate ?? request.DocumentDate,
             request.FromDepotId, from, request.ToDepotId, to, request.ReasonId, request.PartnerId, costCenter, request.ProjectId, request.EmployeeId,
             string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(), lines, request.RowVersion);
@@ -291,7 +302,8 @@ internal sealed class SaveStockDocumentHandler(IStockDocumentStore store, IWareh
 }
 
 internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, StockLedger ledger, INumberSeriesService numbers, ICurrentContext context, TimeProvider time,
-    TransferService transfers, IAuditScope audit, IEnumerable<Contracts.IConstructionProjectCheck> constructions, IDocumentLinkService links) : ICommandHandler<ValidateStockDocument, InventorySaved>, ICommandHandler<ReverseStockDocument, InventorySaved>,
+    TransferService transfers, IAuditScope audit, IEnumerable<Contracts.IConstructionProjectCheck> constructions, IDocumentLinkService links,
+    IEnumerable<Contracts.IInUseIssuePort> inUse) : ICommandHandler<ValidateStockDocument, InventorySaved>, ICommandHandler<ReverseStockDocument, InventorySaved>,
     ICommandHandler<CancelStockDocument, InventorySaved>, ICommandHandler<ApproveStockDocument, InventorySaved>
 {
     public async Task<InventorySaved> Handle(ValidateStockDocument request, CancellationToken cancellationToken)
@@ -322,6 +334,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         await ledger.PostWithOutcomeAsync(new StockPostingRequest(context.CompanyId, "inv", document.DocumentType, document.Id, number.Formatted,
             document.DocumentDate, document.AccountingDate, document.PartnerId, false, lines), document.EmployeeId, cancellationToken, construction).ConfigureAwait(false);
         var saved = await store.MarkValidatedAsync(context.CompanyId, request.Id, number.Formatted, context.UserId, cancellationToken).ConfigureAwait(false);
+        await IssueInUseAsync(document, number.Formatted, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { Number = number.Formatted, Validated = true });
         return saved;
     }
@@ -355,6 +368,28 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         return marked.Count > 0 ? marked : null;
     }
 
+    /// <summary>
+    /// Bonul de consum (02.15 M6.2): liniile cu costul de iesire inregistrat trec la Mijloace fixe, care dau in folosinta obiectele de inventar
+    /// (celelalte linii le ignora), in aceeasi tranzactie. Linia stornata dintr-un bon de stornare nu ajunge aici (numai bonurile directe).
+    /// </summary>
+    private async Task IssueInUseAsync(StockDocumentDto document, string number, CancellationToken ct)
+    {
+        if (document.DocumentType != StockDocumentTypes.Consumption || document.IsReversal)
+        {
+            return;
+        }
+
+        var posted = await store.GetAsync(context.CompanyId, document.Id, ct).ConfigureAwait(false) ?? throw DocumentAccess.NotFound();
+        var lines = posted.Lines.Where(l => !l.ToConstruction).Select(l => new Contracts.InUseFromStockLine(l.Id, l.ItemVariantId,
+            Math.Abs(Quantity.ParseOptional(l.QtyBase) ?? 0), Math.Abs(Quantity.ParseOptional(l.CostAmountPosted) ?? 0), l.EmployeeId, l.LocationId,
+            l.CostCenterId ?? posted.CostCenterId)).ToList();
+        foreach (var port in inUse)
+        {
+            await port.IssueFromStockAsync(new Contracts.InUseFromStockRequest(context.CompanyId, document.Id, number, document.DocumentDate, lines), ct)
+                .ConfigureAwait(false);
+        }
+    }
+
     public async Task<InventorySaved> Handle(ReverseStockDocument request, CancellationToken cancellationToken)
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
@@ -368,6 +403,15 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         {
             await links.EnsureSourceFreeAsync(new DocumentRef(Contracts.ConstructionSource.Module, Contracts.ConstructionSource.DocumentType, document.Id), [.. construction.Keys], cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        // Darea in folosinta a obiectelor de inventar din bon se storneaza intai (02.15 M6.2; refuzata daca pozitiile s-au mutat, 65780).
+        if (document.DocumentType == StockDocumentTypes.Consumption)
+        {
+            foreach (var port in inUse)
+            {
+                await port.ReverseAsync(context.CompanyId, document.Id, date, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         var reversalId = await store.CreateReversalAsync(context.CompanyId, request.Id, date, request.RowVersion, context.UserId, cancellationToken)

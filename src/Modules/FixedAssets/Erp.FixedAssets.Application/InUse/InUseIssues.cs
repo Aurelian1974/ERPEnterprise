@@ -60,10 +60,13 @@ public sealed record InUsePiece(long IssueLineId, short Seq, decimal Quantity, d
 
 public sealed record PostedInUseIssue(IReadOnlyList<InUsePositionValue> Positions, byte[] RowVersion);
 
+/// <summary>Contextul unui bon de consum pentru port: tranzactia OBF-BC activa, darea existenta (ciorna sau validata), articolele OB pe variante.</summary>
+public sealed record InUseStockContext(int? TransactionTypeId, long? IssueId, IReadOnlyDictionary<int, int> Items);
+
 /// <summary>
 /// Portul darilor in folosinta (fa.usp_InUseIssue_*, fa.usp_InUseRecord_List, fa.usp_InUseItem_Search). Erorile SQL: 65015 inexistenta, 65016
 /// versiunea, 65112 seria OB lipsa, 65750 starea, 65751 linie fara primitor, 65752 angajat inactiv, 65753 articolul nu e obiect de inventar, 65755
-/// cantitate fractionara cu numere individuale, 65756 date invalide.
+/// cantitate fractionara cu numere individuale, 65756 date invalide, 65780 pozitie mutata dupa dare (la stornare).
 /// </summary>
 public interface IInUseIssueStore
 {
@@ -76,7 +79,12 @@ public interface IInUseIssueStore
     Task<PostedInUseIssue> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, IReadOnlyList<InUsePiece> pieces,
         CancellationToken ct);
 
-    Task<SavedInUseIssue> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+    Task<SavedInUseIssue> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct, bool fromSource = false);
+
+    /// <summary>Stornarea darii validate (fa.usp_InUseIssue_Reverse; 65780 pozitie mutata): pozitiile cu valoarea stornata.</summary>
+    Task<PostedInUseIssue> ReverseAsync(int companyId, int userId, long id, DateOnly reversalDate, string reason, CancellationToken ct);
+
+    Task<InUseStockContext> StockContextAsync(int companyId, long stockIssueId, IReadOnlyCollection<int> variantIds, CancellationToken ct);
 
     Task<InUseRecordPage> ListRecordsAsync(int companyId, DateOnly atDate, int? employeeId, int? locationId, int? itemId, string? search, int skip, int take,
         CancellationToken ct);
@@ -279,8 +287,8 @@ internal sealed class InUseIssueQueryHandlers(IInUseIssueStore store, ICurrentCo
         store.SearchItemsAsync(TransferErrors.Text(request.Search), 30, cancellationToken);
 }
 
-internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, IFixedAssetConfigurationStore configuration, ITransactionTypeService transactions,
-    INumberSeriesService numbers, OperationPeriodGuard periods, IPrecisionService precision, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIssueService service, ITransactionTypeService transactions,
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<CreateInUseIssue, SavedInUseIssue>, ICommandHandler<SaveInUseIssue, SavedInUseIssue>,
     ICommandHandler<ValidateInUseIssue, SavedInUseIssue>, ICommandHandler<CancelInUseIssue, SavedInUseIssue>
 {
@@ -329,34 +337,8 @@ internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, IFixedAs
             throw ErpException.Conflict(InUseErrorCodes.Status, "Numai ciorna se validează.");
         }
 
-        var missing = document.Lines.FirstOrDefault(l => l.EmployeeId is null && l.LocationId is null);
-        if (missing is not null)
-        {
-            throw new ErpException(ErpErrorKind.Validation, InUseErrorCodes.ReceiverRequired,
-                $"Linia {missing.LineNumber} ({missing.ItemName}) nu are persoana primitoare și nici locația.");
-        }
-
-        await periods.EnsureOpenAsync(document.DocumentDate, cancellationToken).ConfigureAwait(false);
-        var settings = await configuration.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
-        var pieces = InUseCalculations.Pieces(document.Lines, settings?.InUseIndividualNumbers ?? false, v => precision.RoundAmount(v, info));
-        var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.InUseIssue, document.DocumentDate, cancellationToken)
-            .ConfigureAwait(false);
-        var posted = await store.ValidateAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, number.Formatted, pieces, cancellationToken)
-            .ConfigureAwait(false);
-        var evt = new ObiectInventarDatInFolosinta(document.Id, number.Formatted, document.TransactionCode, document.DocumentDate, document.SourceStockIssueId,
-            false, posted.Positions)
-        {
-            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
-            Accounting = document.PostsOffBalance
-                ? InUseCalculations.Accounting(document.Id, number.Formatted, document.DocumentDate, posted.Positions, false,
-                    settings?.InUsePersonAnalytics ?? false)
-                : null,
-        };
-        await outbox.EnqueueAsync(evt, cancellationToken).ConfigureAwait(false);
-        audit.Describe("FixedAssets.InUseIssue", document.Id,
-            new { Validated = true, Number = number.Formatted, Positions = posted.Positions.Count, Value = posted.Positions.Sum(p => p.Value) });
-        return new SavedInUseIssue(document.Id, posted.RowVersion);
+        var rowVersion = await service.ValidateAsync(document, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        return new SavedInUseIssue(document.Id, rowVersion);
     }
 
     public async Task<SavedInUseIssue> Handle(CancelInUseIssue request, CancellationToken cancellationToken)

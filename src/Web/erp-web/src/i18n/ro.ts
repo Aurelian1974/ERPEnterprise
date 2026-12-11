@@ -10090,6 +10090,9 @@ export const ro = {
   'menu.faDisposals': 'Ieșiri',
   // M6 Obiectele de inventar în folosință (m6-01, m6-02; pasul M6.1).
   'fa.menu.inventoryObjects': 'Obiecte de inventar',
+  'inv.doc.receiver': 'Primitor',
+  'inv.doc.receiverLocation': 'Locația primitoare',
+  'inv.doc.receiverHint': 'Obiectele de inventar se dau în folosință la validare, persoanei sau locației de pe linie; pe celelalte articole primitorul se ignoră.',
   'menu.faInUse': 'Obiecte în folosință',
   'menu.faInUseIssues': 'Dare în folosință',
   'fa.inuse.subtitle': 'Obiectele de inventar date în folosință, pe persoană și locație, ținute în afara bilanțului (8039).',

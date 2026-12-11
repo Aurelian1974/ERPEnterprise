@@ -178487,6 +178487,29 @@
           },
           "toConstruction": {
             "type": "boolean"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "employeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isInventoryObject": {
+            "type": "boolean"
           }
         }
       },
@@ -178587,6 +178610,20 @@
           "confirmNewExpiry": {
             "type": "boolean",
             "default": false
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

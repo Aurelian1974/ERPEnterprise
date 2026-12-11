@@ -42175,6 +42175,12 @@ export interface components {
             /** @default false */
             confirmNewExpiry: boolean;
             toConstruction?: boolean;
+            /** Format: int32 */
+            employeeId?: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
+            employeeName?: null | string;
+            isInventoryObject?: boolean;
         };
         StockDocumentLineInput: {
             /** Format: int32 */
@@ -42201,6 +42207,10 @@ export interface components {
             expiryDate?: null | string;
             /** @default false */
             confirmNewExpiry: boolean;
+            /** Format: int32 */
+            employeeId?: null | number;
+            /** Format: int32 */
+            locationId?: null | number;
         };
         StockIntervalRowDto: {
             /** Format: int32 */

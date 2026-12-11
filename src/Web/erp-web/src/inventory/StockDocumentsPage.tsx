@@ -11,6 +11,8 @@ import {
 } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
+import { EmployeePicker } from './CountPickers';
+import { useOrgTree } from '../org/orgApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
@@ -136,7 +138,11 @@ function DocumentEditor({ type, document, user, onSaved }: {
   const [lines, setLines] = useState<EditorLine[]>(() => (document?.lines ?? []).map((l) => ({
     itemVariantId: l.itemVariantId, label: `${l.variantCode} · ${l.itemName}`, qty: l.qty.replace('.', ','), unitCost: (l.unitCost ?? '').replace('.', ','),
     lotCode: l.lotCode ?? '', expiry: l.expiryDate ?? '', confirmNewExpiry: l.confirmNewExpiry,
+    employee: l.employeeId == null ? null : { id: l.employeeId, name: l.employeeName ?? String(l.employeeId) },
+    locationId: l.locationId == null ? '' : String(l.locationId), inventoryObject: l.isInventoryObject === true,
   })));
+  const tree = useOrgTree();
+  const locations = (tree.data?.locations ?? []).filter((x) => x.companyId === user.companyId && x.isActive);
   const [rejectNote, setRejectNote] = useState('');
   // Validarea, aprobarea si stornarea lucreaza pe versiunea salvata: cu modificari nesalvate, intai „Salvează”.
   const snapshot = JSON.stringify([date, from, to, reason, notes, lines]);
@@ -215,6 +221,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
         </div>
         {info.costCenter === true && <p className="muted small">{t('inv.doc.costCenterHint')}</p>}
         {withLot && <p className="muted small">{t('inv.doc.lotHint')}</p>}
+        {info.receivers === true && <p className="muted small">{t('inv.doc.receiverHint')}</p>}
         <table className="inline-table report-table doc-lines">
           <thead>
             <tr>
@@ -223,6 +230,8 @@ function DocumentEditor({ type, document, user, onSaved }: {
               {info.unitCost !== undefined && <th scope="col" className="num">{t('inv.doc.unitCost')}</th>}
               {withLot && <th scope="col">{t('inv.doc.lot')}</th>}
               {withLot && <th scope="col">{t('inv.doc.bbd')}</th>}
+              {info.receivers === true && <th scope="col">{t('inv.doc.receiver')}</th>}
+              {info.receivers === true && <th scope="col">{t('inv.doc.receiverLocation')}</th>}
               {!draft && <th scope="col" className="num">{t('inv.doc.cost')}</th>}
               {draft && <th scope="col"><span className="sr-only">{t('inv.depots.remove')}</span></th>}
             </tr>
@@ -255,6 +264,29 @@ function DocumentEditor({ type, document, user, onSaved }: {
                   <td className="date">
                     <DateInput value={line.expiry} aria-label={t('inv.doc.bbd')} disabled={!draft}
                       onChange={(v) => setLines(lines.map((l, i) => (i === index ? { ...l, expiry: v } : l)))} />
+                  </td>
+                )}
+                {info.receivers === true && (
+                  <td>
+                    {line.inventoryObject === false
+                      ? '—'
+                      : draft
+                        ? <EmployeePicker value={line.employee ?? undefined} placeholder={t('inv.doc.receiver')}
+                          onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, employee: e ?? null } : l)))} />
+                        : (line.employee?.name ?? '—')}
+                  </td>
+                )}
+                {info.receivers === true && (
+                  <td>
+                    {line.inventoryObject === false
+                      ? '—'
+                      : (
+                        <select className="cell-input" value={line.locationId ?? ''} aria-label={t('inv.doc.receiverLocation')}
+                          onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, locationId: e.target.value } : l)))}>
+                          <option value="">{t('common.none')}</option>
+                          {locations.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
+                        </select>
+                      )}
                   </td>
                 )}
                 {!draft && <td className="num">{document?.lines[index]?.costAmountPosted ?? ''}</td>}

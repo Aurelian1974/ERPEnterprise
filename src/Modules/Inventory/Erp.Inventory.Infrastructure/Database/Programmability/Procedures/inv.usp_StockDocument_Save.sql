@@ -24,7 +24,8 @@ BEGIN
     -- direct pe tranzit (54108), liniile cu cantitate pozitiva (54104) pe variante stocabile (54105), costul introdus unde e cerut (54119).
     -- Descarcarea peste pragul motivului (valoarea estimata la costul mediu curent) trece in „De aprobat” (S2 3.6). Liniile inlocuiesc liniile
     -- ciornei. RC (intrarea din recuperari, 02.15 M5.2) se creeaza numai din casarea mijloacelor fixe, cu pretul de valorificare ca si cost.
-    -- Coduri: 54001, 54117 versiune, 54118 documentul nu e ciorna.
+    -- Pe bonul de consum, linia unui obiect de inventar poate avea persoana si locatia primitoare (02.15 M6.2), ale firmei (54018); pe celelalte
+    -- documente si linii ele se ignora. Coduri: 54001, 54117 versiune, 54118 documentul nu e ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -62,6 +63,11 @@ BEGIN
         THROW 54115, N'Bonul de consum cere un centru de cost activ al firmei.', 1;
     IF @EmployeeId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Employee WHERE Id = @EmployeeId AND CompanyId = @CompanyId)
         THROW 54018, N'Angajatul nu aparține firmei.', 1;
+
+    IF @DocumentType = 'BC' AND EXISTS (SELECT 1 FROM @Lines AS l
+        WHERE (l.EmployeeId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Employee AS e WHERE e.Id = l.EmployeeId AND e.CompanyId = @CompanyId))
+           OR (l.LocationId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Location AS x WHERE x.Id = l.LocationId AND x.CompanyId = @CompanyId)))
+        THROW 54018, N'Persoana sau locația primitoare nu aparține firmei.', 1;
 
     IF NOT EXISTS (SELECT 1 FROM @Lines) OR EXISTS (SELECT 1 FROM @Lines WHERE Qty <= 0 OR UomFactor <= 0)
         THROW 54104, N'Documentul are cel puțin o linie, cu cantitate pozitivă.', 1;
@@ -115,15 +121,17 @@ BEGIN
     END;
 
     INSERT INTO inv.StockDocumentLine (DocumentId, LineNumber, ItemVariantId, ItemNameSnapshot, UomId, Qty, UomFactor, QtyBase, UnitCost, FromDepotId,
-        FromWarehouseId, ToDepotId, ToWarehouseId, CostCenterId, ProjectId, NewLotCode, ExpiryDate, ConfirmNewExpiry)
+        FromWarehouseId, ToDepotId, ToWarehouseId, CostCenterId, ProjectId, NewLotCode, ExpiryDate, ConfirmNewExpiry, EmployeeId, LocationId)
     SELECT @Id, l.LineNumber, l.ItemVariantId, v.Name, l.UomId, l.Qty, l.UomFactor, ROUND(l.Qty * l.UomFactor, 6), l.UnitCost,
         CASE WHEN @In = 1 THEN NULL ELSE l.FromDepotId END, CASE WHEN @In = 1 THEN NULL ELSE l.FromWarehouseId END,
         CASE WHEN @Out = 1 THEN NULL ELSE l.ToDepotId END, CASE WHEN @Out = 1 THEN NULL ELSE l.ToWarehouseId END, l.CostCenterId, l.ProjectId,
         -- Lotul si termenul se dau doar la intrari (NI, PF, CI, RC); la iesiri lotul se alege FEFO la validare.
         CASE WHEN @In = 1 THEN NULLIF(LTRIM(RTRIM(l.NewLotCode)), N'') END, CASE WHEN @In = 1 THEN l.ExpiryDate END,
-        CASE WHEN @In = 1 THEN l.ConfirmNewExpiry ELSE 0 END
+        CASE WHEN @In = 1 THEN l.ConfirmNewExpiry ELSE 0 END,
+        CASE WHEN @DocumentType = 'BC' AND i.ItemType = 9 THEN l.EmployeeId END, CASE WHEN @DocumentType = 'BC' AND i.ItemType = 9 THEN l.LocationId END
     FROM @Lines AS l
-    JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId;
+    JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    JOIN core.Item AS i ON i.Id = v.ItemId;
 
     SELECT Id, RowVersion FROM inv.StockDocument WHERE Id = @Id;
 END;

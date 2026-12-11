@@ -24,6 +24,8 @@ export interface DocumentTypeInfo {
   readonly costCenter?: boolean;
   readonly unitCost?: 'required' | 'optional';
   readonly custody?: boolean;
+  /** Bonul de consum: obiectele de inventar au persoana sau locatia primitoare (02.15 M6.2), pentru darea in folosinta. */
+  readonly receivers?: boolean;
 }
 
 export const documentTypes: Readonly<Record<string, DocumentTypeInfo>> = {
@@ -31,7 +33,7 @@ export const documentTypes: Readonly<Record<string, DocumentTypeInfo>> = {
   NR: { code: 'NR', label: 'inv.doc.NR', from: true, to: true },
   NI: { code: 'NI', label: 'inv.doc.NI', from: false, to: true, reason: 1, unitCost: 'optional' },
   ND: { code: 'ND', label: 'inv.doc.ND', from: true, to: false, reason: -1 },
-  BC: { code: 'BC', label: 'inv.doc.BC', from: true, to: false, costCenter: true },
+  BC: { code: 'BC', label: 'inv.doc.BC', from: true, to: false, costCenter: true, receivers: true },
   PF: { code: 'PF', label: 'inv.doc.PF', from: false, to: true, unitCost: 'required' },
   CI: { code: 'CI', label: 'inv.doc.CI', from: false, to: true, unitCost: 'required', custody: true },
   CE: { code: 'CE', label: 'inv.doc.CE', from: true, to: false, custody: true },
@@ -84,6 +86,11 @@ export interface EditorLine {
   readonly lotCode: string;
   readonly expiry: string;
   readonly confirmNewExpiry: boolean;
+  /** Primitorul obiectului de inventar pe bonul de consum (02.15 M6.2); serverul il pastreaza numai pe articolele de tip obiect de inventar. */
+  readonly employee?: { readonly id: number; readonly name: string } | null;
+  readonly locationId?: string;
+  /** Linia salvata e obiect de inventar (true/false); necunoscut (undefined) pana la salvare. */
+  readonly inventoryObject?: boolean;
 }
 
 export function toLinesBody(lines: readonly EditorLine[]): SaveStockDocument['lines'] {
@@ -91,7 +98,8 @@ export function toLinesBody(lines: readonly EditorLine[]): SaveStockDocument['li
     itemVariantId: l.itemVariantId, uomId: null, qty: l.qty.trim().replace(',', '.'), uomFactor: '1',
     unitCost: l.unitCost.trim() === '' ? null : l.unitCost.trim().replace(',', '.'), fromDepotId: null, fromWarehouseId: null, toDepotId: null,
     toWarehouseId: null, costCenterId: null, projectId: null, lotCode: l.lotCode.trim() === '' ? null : l.lotCode.trim(),
-    expiryDate: l.expiry === '' ? null : l.expiry, confirmNewExpiry: l.confirmNewExpiry,
+    expiryDate: l.expiry === '' ? null : l.expiry, confirmNewExpiry: l.confirmNewExpiry, employeeId: l.employee?.id ?? null,
+    locationId: l.locationId === undefined || l.locationId === '' ? null : Number(l.locationId),
   }));
 }
 

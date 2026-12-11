@@ -87,17 +87,43 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
             Records = table.AsTableValuedParameter("fa.InUseRecordValueList"),
         }, ct)).ConfigureAwait(false);
+        return await PostedAsync(grid).ConfigureAwait(false);
+    }
+
+    public async Task<SavedInUseIssue> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct, bool fromSource = false)
+    {
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseIssue_Cancel",
+            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, FromSource = fromSource }, ct)).ConfigureAwait(false);
+        return new SavedInUseIssue(row.Id, row.RowVersion);
+    }
+
+    public async Task<PostedInUseIssue> ReverseAsync(int companyId, int userId, long id, DateOnly reversalDate, string reason, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseIssue_Reverse", new
+        {
+            CompanyId = companyId, UserId = userId, Id = id, ReversalDate = Date(reversalDate), Reason = reason,
+        }, ct)).ConfigureAwait(false);
+        return await PostedAsync(grid).ConfigureAwait(false);
+    }
+
+    public async Task<InUseStockContext> StockContextAsync(int companyId, long stockIssueId, IReadOnlyCollection<int> variantIds, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseStock_Context", new
+        {
+            CompanyId = companyId, SourceStockIssueId = stockIssueId, VariantIds = System.Text.Json.JsonSerializer.Serialize(variantIds),
+        }, ct)).ConfigureAwait(false);
+        var transaction = await grid.ReadSingleOrDefaultAsync<int?>().ConfigureAwait(false);
+        var issue = await grid.ReadSingleOrDefaultAsync<long?>().ConfigureAwait(false);
+        var items = (await grid.ReadAsync<(int ItemVariantId, int ItemId)>().ConfigureAwait(false)).ToDictionary(x => x.ItemVariantId, x => x.ItemId);
+        return new InUseStockContext(transaction, issue, items);
+    }
+
+    private static async Task<PostedInUseIssue> PostedAsync(SqlMapper.GridReader grid)
+    {
         var positions = (await grid.ReadAsync<PositionRow>().ConfigureAwait(false)).ToList();
         var version = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedInUseIssue([.. positions.Select(p => new InUsePositionValue(p.RecordId, p.ItemId, p.ItemName, p.EmployeeId, p.LocationId,
             p.CostCenterId, p.IndividualNumber, p.Quantity, p.Value))], version);
-    }
-
-    public async Task<SavedInUseIssue> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
-    {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseIssue_Cancel",
-            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
-        return new SavedInUseIssue(row.Id, row.RowVersion);
     }
 
     public async Task<InUseRecordPage> ListRecordsAsync(int companyId, DateOnly atDate, int? employeeId, int? locationId, int? itemId, string? search,

@@ -68,6 +68,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
         services.AddScoped<Application.InUse.IInUseIssueStore, InUse.InUseIssueStore>();
+        services.AddScoped<Application.InUse.InUseIssueService>();
+        services.AddScoped<Erp.Inventory.Contracts.IInUseIssuePort, Application.InUse.InUseStockIssuePort>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
         // Vanzarea din factura FV-MF (M5 3.2, pasul M5.3): portul folosit de Vanzari in tranzactia facturii.
         services.AddScoped<Application.Disposals.GroupTransferIntakes>();
@@ -200,5 +202,6 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65753] = (ErpErrorKind.Validation, "FA_INUSE_ITEM_NOT_OB"),
         [65755] = (ErpErrorKind.Validation, "FA_INUSE_INDIVIDUAL_QTY"),
         [65756] = (ErpErrorKind.Validation, "FA_INUSE_INVALID"),
+        [65780] = (ErpErrorKind.Conflict, "FA_INUSE_MOVED"),
     };
 }

@@ -2,11 +2,12 @@ CREATE OR ALTER PROCEDURE fa.usp_InUseIssue_Cancel
     @CompanyId  int,
     @UserId     int,
     @Id         bigint,
-    @RowVersion binary(8)
+    @RowVersion binary(8),
+    @FromSource bit = 0
 AS
 BEGIN
     -- Renuntarea la ciorna darii in folosinta (02.15 M6 3.1): documentul ramane, anulat, cu liniile lui. Ciorna din bonul de consum (OBF-BC) se
-    -- anuleaza numai prin stornarea bonului (M6.2).
+    -- anuleaza numai prin stornarea bonului (@FromSource = 1, apelul portului din Stocuri, pasul M6.2).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -18,7 +19,7 @@ BEGIN
         THROW 65750, N'Se anulează numai ciorna; o dare validată se stornează.', 1;
     IF @Current <> @RowVersion
         THROW 65016, N'Darea în folosință a fost modificată între timp de alt utilizator; reîncărcați documentul.', 1;
-    IF @Source IS NOT NULL
+    IF @Source IS NOT NULL AND @FromSource = 0
         THROW 65756, N'Darea din bonul de consum se anulează prin stornarea bonului.', 1;
 
     UPDATE fa.InUseIssue SET Status = 9, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
