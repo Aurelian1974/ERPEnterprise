@@ -17141,6 +17141,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/reports/disposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDisposalRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/disposal-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDisposalResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDisposalCharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/recovered-materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRecoveredMaterials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/reports/{code}/export": {
         parameters: {
             query?: never;
@@ -25346,11 +25410,93 @@ export interface components {
             /** Format: date-time */
             dispatchAt?: null | string;
         };
+        DisposalChargeReportDto: {
+            /** Format: int64 */
+            disposalId: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            /** Format: int32 */
+            employeeId: null | number;
+            personName: null | string;
+            isEmployee: boolean;
+            amount: string;
+            /** Format: date */
+            dueDate: null | string;
+            decisionRef: null | string;
+        };
         DisposalMemberInput: {
             /** Format: int32 */
             employeeId: number;
             isChairman: boolean;
             role: null | string;
+        };
+        DisposalRegisterDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["DisposalRegisterRowDto"][];
+            totals: components["schemas"]["DisposalRegisterTotalDto"][];
+        };
+        DisposalRegisterRowDto: {
+            /** Format: int64 */
+            disposalId: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            transactionCode: string;
+            disposalKind: string;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            assetGroupCode: string;
+            isComponent: boolean;
+            partnerName: null | string;
+            grossValue: string;
+            accumulatedDepreciation: string;
+            impairment: string;
+            netValue: string;
+            taxNetValue: string;
+            incomeAmount: null | string;
+            result: string;
+        };
+        DisposalRegisterTotalDto: {
+            transactionCode: string;
+            /** Format: int32 */
+            assets: number;
+            grossValue: string;
+            netValue: string;
+            incomeAmount: string;
+            result: string;
+        };
+        DisposalResultDto: {
+            /** Format: int32 */
+            year: number;
+            rows: components["schemas"]["DisposalResultRowDto"][];
+            income: string;
+            netValue: string;
+            result: string;
+        };
+        DisposalResultRowDto: {
+            /** Format: int64 */
+            disposalId: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            transactionCode: string;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            income: string;
+            netValue: string;
+            result: string;
         };
         DocumentDiscountDto: {
             /** Format: int16 */
@@ -34387,6 +34533,20 @@ export interface components {
         };
         RecountBody: {
             lineIds: number[];
+        };
+        RecoveredMaterialReportDto: {
+            /** Format: int64 */
+            disposalId: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            variantCode: string;
+            variantName: string;
+            uomCode: string;
+            qty: string;
+            unitPrice: string;
+            amount: string;
+            recoveryStockNumber: null | string;
         };
         RecoveryCodesDto: {
             codes: string[];
@@ -109454,6 +109614,172 @@ export interface operations {
             };
         };
     };
+    GetDisposalRegister: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                transactionTypeId?: number;
+                assetGroupId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalRegisterDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDisposalResults: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDisposalCharges: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                employeeId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalChargeReportDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecoveredMaterials: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveredMaterialReportDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ExportFixedAssetReport: {
         parameters: {
             query?: {
@@ -109468,6 +109794,7 @@ export interface operations {
                 year?: number;
                 employeeId?: number;
                 assetGroupId?: number;
+                transactionTypeId?: number;
             };
             header?: never;
             path: {

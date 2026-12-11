@@ -378,11 +378,24 @@ public static class FixedAssetsApiRegistration
             .WithName("GetActiveImpairments").Produces<IReadOnlyList<ActiveImpairmentDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/conservations", (ISender sender, CancellationToken ct) => sender.Send(new GetConservedAssets(), ct))
             .WithName("GetConservedAssets").Produces<IReadOnlyList<ConservedAssetReportDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/disposals", (DateOnly? from, DateOnly? to, int? transactionTypeId, int? assetGroupId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDisposalRegister(from, to, transactionTypeId, assetGroupId), ct))
+            .WithName("GetDisposalRegister").Produces<DisposalRegisterDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/disposal-results", (int? year, ISender sender, CancellationToken ct) => sender.Send(new GetDisposalResults(year), ct))
+            .WithName("GetDisposalResults").Produces<DisposalResultDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/charges", (DateOnly? from, DateOnly? to, int? employeeId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDisposalCharges(from, to, employeeId), ct))
+            .WithName("GetDisposalCharges").Produces<IReadOnlyList<DisposalChargeReportDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/recovered-materials", (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetRecoveredMaterials(from, to), ct))
+            .WithName("GetRecoveredMaterials").Produces<IReadOnlyList<RecoveredMaterialReportDto>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, DateOnly? periodMonth,
-            long? assetId, string? bookCode, int? year, int? employeeId, int? assetGroupId, ISender sender, CancellationToken ct) =>
+            long? assetId, string? bookCode, int? year, int? employeeId, int? assetGroupId, int? transactionTypeId, ISender sender, CancellationToken ct) =>
             {
                 var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel, periodMonth, assetId, bookCode, year,
-                    employeeId, assetGroupId), ct);
+                    employeeId, assetGroupId, transactionTypeId), ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("ExportFixedAssetReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);

@@ -60,4 +60,14 @@ public interface IFiscalDepreciationQuery
 
 /// <summary>RevaluationReserveTaxable: rezerva din reevaluare devenita impozabila in an, din transferul lunar de pe TAX (M4.4).</summary>
 public sealed record FiscalDepreciationSummaryDto(int Year, int ThroughMonth, decimal BookDepreciation, decimal TaxDepreciation, decimal TaxNonDeductible,
-    decimal TaxDeductible, decimal RevaluationReserveTaxable);
+    decimal TaxDeductible, decimal RevaluationReserveTaxable)
+{
+    /// <summary>Valoarea fiscala ramasa a fiselor vandute, transferate in grup sau casate in perioada (deductibila; M5.7).</summary>
+    public decimal DisposedTaxNetValue { get; init; }
+
+    /// <summary>Valoarea fiscala ramasa a lipsurilor neimputabile (nedeductibila, cu exceptiile legii decise de C4; M5.7).</summary>
+    public decimal ShortageNonDeductible { get; init; }
+
+    /// <summary>Valoarea neta contabila a donatiilor marcate sponsorizare (baza creditului fiscal; M5.7).</summary>
+    public decimal SponsorshipValue { get; init; }
+}

@@ -22,6 +22,11 @@ public sealed class TaxDepreciationStore(IDbSession session) : ITaxDepreciationS
             new { CompanyId = companyId, Year = year, ThroughMonth = (byte)throughMonth }, session.Transaction, commandType: CommandType.StoredProcedure,
             cancellationToken: ct));
 
+    public Task<FiscalDisposalValues> DisposalsAsync(int companyId, int year, int throughMonth, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<FiscalDisposalValues>(new CommandDefinition("fa.usp_TaxDepreciation_Disposals",
+            new { CompanyId = companyId, Year = year, ThroughMonth = (byte)throughMonth }, session.Transaction, commandType: CommandType.StoredProcedure,
+            cancellationToken: ct));
+
     private sealed record Row(long AssetId, string InventoryNumber, string Name, int AssetGroupId, string AssetGroupCode, string AssetGroupName,
         DateTime PeriodMonth, decimal BookAmount, decimal TaxAmount, decimal? MonthlyCap, decimal? NonDeductibleShare);
 }

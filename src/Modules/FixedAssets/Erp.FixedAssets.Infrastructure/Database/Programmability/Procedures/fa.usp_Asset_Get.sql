@@ -112,6 +112,9 @@ BEGIN
         UNION ALL
         SELECT x.Number, tt.Code, x.DocumentDate FROM fa.AssetRestructure AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
         WHERE e.DocumentType = 'FixedAssets.AssetRestructure' AND x.Id = e.DocumentId
+        UNION ALL
+        SELECT x.Number, tt.Code, x.DocumentDate FROM fa.AssetDisposal AS x JOIN core.TransactionType AS tt ON tt.Id = x.TransactionTypeId
+        WHERE e.DocumentType = 'FixedAssets.AssetDisposal' AND x.Id = e.DocumentId
     ) AS d
     ORDER BY COALESCE(d.DocumentDate, e.PeriodDate), CASE WHEN e.FirstId = 0 THEN 1 ELSE 0 END, e.FirstId;
 

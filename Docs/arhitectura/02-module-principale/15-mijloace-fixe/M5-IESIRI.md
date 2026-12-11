@@ -226,6 +226,8 @@ Procedurile: `fa.usp_AssetDisposal_Validate` (în tranzacția apelantului când 
 | Imputări | Pe persoană: sume, TVA, încasate sau reținute |
 | Materiale recuperate | Din casări: cantități, valori, valorificare |
 
+**Precizări M5.7 (11.12.2026):** rapoartele sunt în „Mijloace fixe › Rapoarte”, cu exportul comun, și cer dreptul de valori; cuprind numai ieșirile validate și nestornate. Registrul ieșirilor (`disposals`) are o linie pe fișă (componentele marcate), valorile BOOK la ieșire, valoarea fiscală rămasă, venitul liniei (prețul facturii, valoarea de aport) și rezultatul = venitul − valoarea netă, cu totaluri pe tranzacție; filtrele sunt perioada (implicit anul până azi), grupa și, numai prin API/export, tranzacția. Rezultatul din cedări (`disposal-results`) cuprinde vânzarea și transferul în grup. Imputările (`charges`) se filtrează pe angajat și arată suma fără TVA (vezi 3.4); încasarea sau reținerea nu se urmăresc în FA. Materialele recuperate (`recovered-materials`) arată și intrarea `NIR-REC`. Ieșirea apare în „Istoric” pe fișă. `IFiscalDepreciationQuery` (rezumatul anului) adaugă pentru D101: `DisposedTaxNetValue` (valoarea fiscală rămasă a fișelor vândute, transferate sau casate), `ShortageNonDeductible` (valoarea fiscală rămasă a lipsurilor neimputabile) și `SponsorshipValue` (valoarea netă contabilă a donațiilor marcate sponsorizare).
+
 ## 11. Ecrane principale
 
 Machetele sunt în [ecrane/m5-iesiri/](ecrane/m5-iesiri/).

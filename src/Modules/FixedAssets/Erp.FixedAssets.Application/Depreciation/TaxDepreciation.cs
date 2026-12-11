@@ -18,10 +18,15 @@ public interface ITaxDepreciationStore
 
     /// <summary>Rezerva din reevaluare devenita impozabila (transferul de pe TAX, M4.4), cumulat pe an pana la luna data.</summary>
     Task<decimal> TaxableReserveAsync(int companyId, int year, int throughMonth, CancellationToken ct);
+
+    /// <summary>Valorile fiscale la iesire de la inceputul anului (fa.usp_TaxDepreciation_Disposals, M5.7).</summary>
+    Task<FiscalDisposalValues> DisposalsAsync(int companyId, int year, int throughMonth, CancellationToken ct);
 }
 
 /// <summary>O luna cu partea deductibila calculata.</summary>
 public sealed record TaxDepreciationLine(TaxDepreciationRow Row, decimal Deductible, decimal NonDeductible);
+
+public sealed record FiscalDisposalValues(decimal DisposedTaxNetValue, decimal ShortageNonDeductible, decimal SponsorshipValue);
 
 /// <summary>Calculul partii deductibile, folosit de ecran si de Finante (IFiscalDepreciationQuery).</summary>
 public sealed class TaxDepreciationService(ITaxDepreciationStore store, IPrecisionService precision, ILicenseInfo license) : IFiscalDepreciationQuery
@@ -53,8 +58,13 @@ public sealed class TaxDepreciationService(ITaxDepreciationStore store, IPrecisi
         var month = Math.Clamp(throughMonth, 1, 12);
         var lines = await LinesAsync(companyId, year, month, ct).ConfigureAwait(false);
         var taxableReserve = await store.TaxableReserveAsync(companyId, year, month, ct).ConfigureAwait(false);
+        var disposals = await store.DisposalsAsync(companyId, year, month, ct).ConfigureAwait(false);
         return new FiscalDepreciationSummaryDto(year, throughMonth, lines.Sum(l => l.Row.BookAmount), lines.Sum(l => l.Row.TaxAmount),
-            lines.Sum(l => l.NonDeductible), lines.Sum(l => l.Deductible), taxableReserve);
+            lines.Sum(l => l.NonDeductible), lines.Sum(l => l.Deductible), taxableReserve)
+        {
+            DisposedTaxNetValue = disposals.DisposedTaxNetValue, ShortageNonDeductible = disposals.ShortageNonDeductible,
+            SponsorshipValue = disposals.SponsorshipValue,
+        };
     }
 }
 

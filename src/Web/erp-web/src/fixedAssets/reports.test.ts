@@ -4,7 +4,7 @@ import { exportQuery, reportFrom, visibleReports } from './reportsApi';
 describe('Mijloace fixe › rapoartele (M2.7f)', () => {
   it('intrările în perioadă cer dreptul de valori', () => {
     expect(visibleReports(false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated', 'by-responsible', 'movements', 'conservations']);
-    expect(visibleReports(true).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'intakes', 'fully-depreciated', 'by-responsible', 'movements', 'value-changes', 'impairments', 'conservations']);
+    expect(visibleReports(true).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'intakes', 'fully-depreciated', 'by-responsible', 'movements', 'value-changes', 'impairments', 'conservations', 'disposals', 'disposal-results', 'charges', 'recovered-materials']);
   });
 
   it('alege raportul din adresă numai dacă e vizibil', () => {
@@ -51,5 +51,23 @@ describe('rapoartele M4 (M4.9)', () => {
   it('modernizările și deprecierile cer dreptul de valori', () => {
     expect(visibleReports(false).map((r) => r.code)).toEqual(expect.not.arrayContaining(['value-changes', 'impairments']));
     expect(visibleReports(true).map((r) => r.code)).toEqual(expect.arrayContaining(['by-responsible', 'movements', 'value-changes', 'impairments', 'conservations']));
+  });
+});
+
+describe('rapoartele M5 (M5.7)', () => {
+  const filters = { minAgeDays: 0, days: 60, from: '2026-01-01', to: '2026-12-11', employeeId: null, atDate: '2026-12-11', year: 2026, assetGroupId: null };
+
+  it('trimite la export perioada cu grupa sau angajatul ales și anul rezultatului', () => {
+    expect(exportQuery('disposals', filters, 'Excel')).toEqual({ from: '2026-01-01', to: '2026-12-11', format: 'Excel' });
+    expect(exportQuery('disposals', { ...filters, assetGroupId: 4 }, 'Excel')).toEqual({ from: '2026-01-01', to: '2026-12-11', assetGroupId: 4, format: 'Excel' });
+    expect(exportQuery('disposal-results', filters, 'Pdf')).toEqual({ year: 2026, format: 'Pdf' });
+    expect(exportQuery('charges', { ...filters, employeeId: 9 }, 'Csv')).toEqual({ from: '2026-01-01', to: '2026-12-11', employeeId: 9, format: 'Csv' });
+    expect(exportQuery('recovered-materials', filters, 'Csv')).toEqual({ from: '2026-01-01', to: '2026-12-11', format: 'Csv' });
+  });
+
+  it('rapoartele ieșirilor cer dreptul de valori', () => {
+    const m5 = ['disposals', 'disposal-results', 'charges', 'recovered-materials'];
+    expect(visibleReports(false).map((r) => r.code)).toEqual(expect.not.arrayContaining(m5));
+    expect(visibleReports(true).map((r) => r.code)).toEqual(expect.arrayContaining(m5));
   });
 });

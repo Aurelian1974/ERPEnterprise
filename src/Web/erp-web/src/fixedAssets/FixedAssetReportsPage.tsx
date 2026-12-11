@@ -17,6 +17,7 @@ import {
   useFullyDepreciatedAssets, visibleReports, type FaReport,
 } from './reportsApi';
 import { monthLabel, previousMonth } from './depreciationApi';
+import { DisposalChargesReport, DisposalRegisterReport, DisposalResultsReport, RecoveredMaterialsReport } from './DisposalReports';
 import { ByResponsibleReport, ConservationsReport, ImpairmentsReport, MovementsReport, ValueChangesReport } from './OperationReports';
 
 const money = (value: string | null | undefined) => (value == null ? '—' : formatAmount(value));
@@ -104,6 +105,10 @@ export function FixedAssetReportsPage() {
         {report === 'value-changes' && <ValueChangesReport year={year} groupId={assetGroupId} onYear={setYear} onGroup={setAssetGroupId} />}
         {report === 'impairments' && <ImpairmentsReport />}
         {report === 'conservations' && <ConservationsReport />}
+        {report === 'disposals' && <DisposalRegisterReport from={from} to={to} groupId={assetGroupId} onFrom={setFrom} onTo={setTo} onGroup={setAssetGroupId} />}
+        {report === 'disposal-results' && <DisposalResultsReport year={year} onYear={setYear} />}
+        {report === 'charges' && <DisposalChargesReport from={from} to={to} employeeId={employeeId} onFrom={setFrom} onTo={setTo} onEmployee={setEmployeeId} />}
+        {report === 'recovered-materials' && <RecoveredMaterialsReport from={from} to={to} onFrom={setFrom} onTo={setTo} />}
       </section>
     </div>
   );

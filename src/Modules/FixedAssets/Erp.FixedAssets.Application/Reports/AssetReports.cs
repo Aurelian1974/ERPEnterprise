@@ -76,7 +76,7 @@ public sealed record GetAssetIntakeSummary(DateOnly? From = null, DateOnly? To =
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record ExportFixedAssetReport(string Code, int? MinAgeDays = null, int? Days = null, DateOnly? From = null, DateOnly? To = null,
     ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null, int? Year = null,
-    int? EmployeeId = null, int? AssetGroupId = null)
+    int? EmployeeId = null, int? AssetGroupId = null, int? TransactionTypeId = null)
     : IQuery<ExportedFile>;
 
 /// <summary>Verificarile parametrilor (pipeline-ul valideaza doar comenzile, deci interogarile se verifica in handler).</summary>
@@ -311,6 +311,9 @@ internal sealed class ExportFixedAssetReportHandler(ISender sender, IReportExpor
                     break;
                 }
 
+            case var code when DisposalReportTables.Handles(code):
+                (table, fileName) = await DisposalReportTables.BuildAsync(sender, request, cancellationToken).ConfigureAwait(false);
+                break;
             case var code when OperationReportTables.Handles(code):
                 (table, fileName) = await OperationReportTables.BuildAsync(sender, request, today, cancellationToken).ConfigureAwait(false);
                 break;

@@ -85563,6 +85563,260 @@
         }
       }
     },
+    "/api/fixed-assets/reports/disposals": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetDisposalRegister",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "transactionTypeId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "assetGroupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalRegisterDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/disposal-results": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetDisposalResults",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/charges": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetDisposalCharges",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DisposalChargeReportDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/recovered-materials": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetRecoveredMaterials",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveredMaterialReportDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/reports/{code}/export": {
       "get": {
         "tags": [
@@ -85658,6 +85912,14 @@
           },
           {
             "name": "assetGroupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "transactionTypeId",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -116566,6 +116828,81 @@
           }
         }
       },
+      "DisposalChargeReportDto": {
+        "required": [
+          "disposalId",
+          "number",
+          "documentDate",
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "employeeId",
+          "personName",
+          "isEmployee",
+          "amount",
+          "dueDate",
+          "decisionRef"
+        ],
+        "type": "object",
+        "properties": {
+          "disposalId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isEmployee": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "decisionRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DisposalMemberInput": {
         "required": [
           "employeeId",
@@ -116586,6 +116923,244 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DisposalRegisterDto": {
+        "required": [
+          "from",
+          "to",
+          "rows",
+          "totals"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisposalRegisterRowDto"
+            }
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisposalRegisterTotalDto"
+            }
+          }
+        }
+      },
+      "DisposalRegisterRowDto": {
+        "required": [
+          "disposalId",
+          "number",
+          "documentDate",
+          "transactionCode",
+          "disposalKind",
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "assetGroupCode",
+          "isComponent",
+          "partnerName",
+          "grossValue",
+          "accumulatedDepreciation",
+          "impairment",
+          "netValue",
+          "taxNetValue",
+          "incomeAmount",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "disposalId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactionCode": {
+            "type": "string"
+          },
+          "disposalKind": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "isComponent": {
+            "type": "boolean"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grossValue": {
+            "type": "string"
+          },
+          "accumulatedDepreciation": {
+            "type": "string"
+          },
+          "impairment": {
+            "type": "string"
+          },
+          "netValue": {
+            "type": "string"
+          },
+          "taxNetValue": {
+            "type": "string"
+          },
+          "incomeAmount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "DisposalRegisterTotalDto": {
+        "required": [
+          "transactionCode",
+          "assets",
+          "grossValue",
+          "netValue",
+          "incomeAmount",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionCode": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grossValue": {
+            "type": "string"
+          },
+          "netValue": {
+            "type": "string"
+          },
+          "incomeAmount": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "DisposalResultDto": {
+        "required": [
+          "year",
+          "rows",
+          "income",
+          "netValue",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisposalResultRowDto"
+            }
+          },
+          "income": {
+            "type": "string"
+          },
+          "netValue": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "DisposalResultRowDto": {
+        "required": [
+          "disposalId",
+          "number",
+          "documentDate",
+          "transactionCode",
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "income",
+          "netValue",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "disposalId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactionCode": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "income": {
+            "type": "string"
+          },
+          "netValue": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
           }
         }
       },
@@ -149202,6 +149777,61 @@
               "type": "integer",
               "format": "int64"
             }
+          }
+        }
+      },
+      "RecoveredMaterialReportDto": {
+        "required": [
+          "disposalId",
+          "number",
+          "documentDate",
+          "variantCode",
+          "variantName",
+          "uomCode",
+          "qty",
+          "unitPrice",
+          "amount",
+          "recoveryStockNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "disposalId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "variantCode": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "uomCode": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "recoveryStockNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

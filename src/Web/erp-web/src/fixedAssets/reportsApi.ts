@@ -14,11 +14,12 @@ export type DepreciationMonthReport = components['schemas']['DepreciationMonthRe
 export type FullyDepreciatedAsset = components['schemas']['FullyDepreciatedAssetDto'];
 
 export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes' | 'depreciation-month' | 'fully-depreciated'
-  | 'by-responsible' | 'movements' | 'value-changes' | 'impairments' | 'conservations';
+  | 'by-responsible' | 'movements' | 'value-changes' | 'impairments' | 'conservations' | 'disposals' | 'disposal-results' | 'charges'
+  | 'recovered-materials';
 
 type FaReportLabel = 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpiring' | 'fa.report.intakes' | 'fa.report.depreciationMonth'
   | 'fa.report.fullyDepreciated' | 'fa.report.byResponsible' | 'fa.report.movements' | 'fa.report.valueChanges' | 'fa.report.impairments'
-  | 'fa.report.conservations';
+  | 'fa.report.conservations' | 'fa.report.disposals' | 'fa.report.disposalResults' | 'fa.report.charges' | 'fa.report.recoveredMaterials';
 
 export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaReportLabel; readonly values: boolean; readonly depreciation?: boolean }[] = [
   { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', values: false },
@@ -31,6 +32,10 @@ export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaR
   { code: 'value-changes', label: 'fa.report.valueChanges', values: true },
   { code: 'impairments', label: 'fa.report.impairments', values: true },
   { code: 'conservations', label: 'fa.report.conservations', values: false },
+  { code: 'disposals', label: 'fa.report.disposals', values: true },
+  { code: 'disposal-results', label: 'fa.report.disposalResults', values: true },
+  { code: 'charges', label: 'fa.report.charges', values: true },
+  { code: 'recovered-materials', label: 'fa.report.recoveredMaterials', values: true },
 ];
 
 /** Rapoartele vizibile: intrarile in perioada cer dreptul de valori, amortizarea lunii dreptul de amortizare. */
@@ -60,6 +65,15 @@ export function exportQuery(code: FaReport,
   }
   if (code === 'value-changes') {
     return filters.assetGroupId == null ? { year: filters.year ?? 0, format } : { year: filters.year ?? 0, assetGroupId: filters.assetGroupId, format };
+  }
+  if (code === 'disposals' && filters.assetGroupId != null) {
+    return { from: filters.from, to: filters.to, assetGroupId: filters.assetGroupId, format };
+  }
+  if (code === 'disposal-results') {
+    return { year: filters.year ?? 0, format };
+  }
+  if (code === 'charges' && filters.employeeId != null) {
+    return { from: filters.from, to: filters.to, employeeId: filters.employeeId, format };
   }
   if (code === 'fully-depreciated' || code === 'impairments' || code === 'conservations') {
     return { format };
