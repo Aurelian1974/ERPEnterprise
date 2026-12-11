@@ -32,6 +32,43 @@ public sealed class EntityPropertyService(IEntityPropertyStore store, ICurrentCo
                 v.ValueUserId))], context.UserId, ct).ConfigureAwait(false);
     }
 
+    public async Task CopyAsync(string entityType, long fromEntityId, int toCompanyId, long toEntityId, CancellationToken ct)
+    {
+        var source = await store.GetAsync(Known(entityType), fromEntityId, context.CompanyId, ct).ConfigureAwait(false);
+        if (source.Values.Count == 0)
+        {
+            return;
+        }
+
+        var target = await store.GetAsync(entityType, toEntityId, toCompanyId, ct).ConfigureAwait(false);
+        var definitions = target.Definitions.ToDictionary(d => d.Code, StringComparer.OrdinalIgnoreCase);
+        var copied = new List<EntityPropertyValue>();
+        foreach (var value in source.Values)
+        {
+            var from = source.Definitions.FirstOrDefault(d => d.Id == value.PropertyDefinitionId);
+            if (from is null || !definitions.TryGetValue(from.Code, out var to) || to.DataType != from.DataType)
+            {
+                continue;
+            }
+
+            int? option = null;
+            if (value.ValueOptionId is { } sourceOption)
+            {
+                var code = source.Options.FirstOrDefault(o => o.Id == sourceOption)?.Code;
+                option = target.Options.FirstOrDefault(o => o.PropertyDefinitionId == to.Id && o.IsActive
+                    && string.Equals(o.Code, code, StringComparison.OrdinalIgnoreCase))?.Id;
+                if (option is null)
+                {
+                    continue;
+                }
+            }
+
+            copied.Add(value with { PropertyDefinitionId = to.Id, ValueOptionId = option });
+        }
+
+        await store.SaveAsync(entityType, toEntityId, toCompanyId, copied, context.UserId, ct).ConfigureAwait(false);
+    }
+
     private static string Known(string entityType) => entityType == PropertyEntities.Asset
         ? entityType
         : throw new ErpValidationException(new Dictionary<string, string[]> { ["entityType"] = ["Entitatea nu are proprietăți."] });

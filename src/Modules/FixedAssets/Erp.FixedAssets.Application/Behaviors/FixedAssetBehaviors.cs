@@ -100,7 +100,8 @@ public static class FixedAssetBehaviors
         From("Disposal.CountShortage", D.AssetDisposal, G.CountDiff, Line(D.AssetCount, [3]), Reason),
         Manual("Disposal.Donation", D.AssetDisposal, Reason),
         Manual("Disposal.Contribution", D.AssetDisposal, Reason),
-        Manual("Disposal.IntraGroup", D.AssetDisposal, Reason),
+        // Transferul in grup (M5.4): ca vanzarea, din linia cu fisa a facturii FV-MF catre o firma a grupului.
+        From("Disposal.IntraGroup", D.AssetDisposal, G.Dispose, Line(SalesInvoice, [3, 4], filters: "ASSET_LINES_ONLY"), Reason),
         Manual("Disposal.ToInventoryObject", D.AssetDisposal, Reason),
         // Obiecte de inventar in folosinta (M6).
         From("InUse.FromStockIssue", D.InUseIssue, G.InUse, Line(StockIssue, [2], filters: "INVENTORY_OBJECT_LINES_ONLY"), Placement),
@@ -151,7 +152,7 @@ public static class FixedAssetBehaviors
         new("IMF-LIP", "Lipsă la inventar", "Disposal.CountShortage"),
         new("IMF-DON", "Ieșire prin donație sau sponsorizare", "Disposal.Donation", AllowManualLines: true),
         new("IMF-APT", "Ieșire prin aport la capitalul altei societăți", "Disposal.Contribution", AllowManualLines: true),
-        new("IMF-GRP", "Transfer în altă firmă a grupului", "Disposal.IntraGroup", AllowManualLines: true),
+        new("IMF-GRP", "Transfer în altă firmă a grupului", "Disposal.IntraGroup"),
         new("IMF-OB", "Trecere în obiecte de inventar", "Disposal.ToInventoryObject", AllowManualLines: true),
         new("OBF-BC", "Dare în folosință din bonul de consum", "InUse.FromStockIssue"),
         new("OBF-INI", "Preluare inițială în folosință", "InUse.OpeningBalance", AllowManualLines: true),

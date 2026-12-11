@@ -116,13 +116,32 @@ public interface IAssetDisposalStore
     Task<IReadOnlyList<AssetSalePreviewBook>> PreviewSaleAsync(int companyId, long assetId, DateOnly date, CancellationToken ct);
 
     /// <summary>Tranzactia IMF-VZ (Disposal.Sale) activa a firmei; null daca lipseste.</summary>
-    Task<int?> SaleTransactionAsync(int companyId, CancellationToken ct);
+    /// <summary>Tranzactia iesirii facturii FV-MF: IMF-GRP catre o firma a grupului, altfel IMF-VZ (65650 partenerul e chiar firma); null daca lipseste.</summary>
+    Task<AssetSaleTransaction?> SaleTransactionAsync(int companyId, int partnerId, CancellationToken ct);
+
+    /// <summary>Datele ciornei MFI-GRP din iesirea IMF-GRP validata (fa.usp_GroupTransfer_Source; 65651 firma primitoare nepregatita).</summary>
+    /// <summary>Ciorna sau intrarea MFI-GRP (neanulata) creata de iesire, din orice firma primitoare; null daca nu exista.</summary>
+    Task<GroupTransferIntake?> GroupTransferIntakeAsync(int companyId, long disposalId, CancellationToken ct);
+
+    Task<GroupTransferSource> GroupTransferSourceAsync(int companyId, long disposalId, int targetCompanyId, CancellationToken ct);
 
     /// <summary>Iesirea validata a unui document sursa (factura); null daca nu exista.</summary>
     Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
 }
 
 /// <summary>Valorile estimate ale unei fise vandute, pe un regim.</summary>
+public sealed record GroupTransferIntake(long Id, int CompanyId, byte Status, string? Number, byte[] RowVersion);
+
+public sealed record AssetSaleTransaction(int Id, string DisposalKind, int? GroupCompanyId);
+
+public sealed record GroupTransferSource(int TransactionTypeId, int? SellerPartnerId, string? Number, DateOnly DocumentDate,
+    IReadOnlyList<GroupTransferLine> Lines, IReadOnlyList<GroupTransferBook> Books);
+
+public sealed record GroupTransferLine(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId, int? ClassificationId,
+    string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateOnly? WarrantyUntil);
+
+public sealed record GroupTransferBook(long DisposalLineId, string BookCode, int DepreciationProfileId, short UsefulLifeMonths, short RemainingMonths);
+
 public sealed record AssetSalePreviewBook(long AssetId, string InventoryNumber, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation,
     decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue);
 

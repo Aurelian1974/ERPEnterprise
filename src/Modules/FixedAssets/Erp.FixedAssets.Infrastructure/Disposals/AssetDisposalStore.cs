@@ -114,8 +114,30 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         [.. await session.Connection.QueryAsync<AssetSalePreviewBook>(Command("fa.usp_AssetSale_Preview",
             new { CompanyId = companyId, AssetId = assetId, Date = Date(date) }, ct)).ConfigureAwait(false)];
 
-    public Task<int?> SaleTransactionAsync(int companyId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(Command("fa.usp_AssetSale_Transaction", new { CompanyId = companyId }, ct));
+    public Task<AssetSaleTransaction?> SaleTransactionAsync(int companyId, int partnerId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<AssetSaleTransaction?>(Command("fa.usp_AssetSale_Transaction",
+            new { CompanyId = companyId, PartnerId = partnerId }, ct));
+
+    public Task<GroupTransferIntake?> GroupTransferIntakeAsync(int companyId, long disposalId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<GroupTransferIntake?>(Command("fa.usp_GroupTransfer_Intake",
+            new { CompanyId = companyId, AssetDisposalId = disposalId }, ct));
+
+    public async Task<GroupTransferSource> GroupTransferSourceAsync(int companyId, long disposalId, int targetCompanyId, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_GroupTransfer_Source",
+            new { CompanyId = companyId, AssetDisposalId = disposalId, TargetCompanyId = targetCompanyId }, ct)).ConfigureAwait(false);
+        var head = await grid.ReadSingleAsync<GroupTransferHeadRow>().ConfigureAwait(false);
+        var lines = (await grid.ReadAsync<GroupTransferLineRow>().ConfigureAwait(false)).Select(r => new GroupTransferLine(r.DisposalLineId, r.AssetId,
+            r.InventoryNumber, r.Name, r.ItemId, r.ItemVariantId, r.ClassificationId, r.GroupCode, r.TargetGroupId, r.IncomeAmount, r.SerialNumber, r.ManufactureYear,
+            r.WarrantyUntil is { } w ? DateOnly.FromDateTime(w) : null)).ToList();
+        var books = (await grid.ReadAsync<GroupTransferBook>().ConfigureAwait(false)).ToList();
+        return new GroupTransferSource(head.TransactionTypeId, head.SellerPartnerId, head.Number, DateOnly.FromDateTime(head.DocumentDate), lines, books);
+    }
+
+    private sealed record GroupTransferLineRow(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
+        int? ClassificationId, string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateTime? WarrantyUntil);
+
+    private sealed record GroupTransferHeadRow(int TransactionTypeId, int? SellerPartnerId, string? Number, DateTime DocumentDate);
 
     public Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<long?>(Command("fa.usp_AssetDisposal_FindBySource",

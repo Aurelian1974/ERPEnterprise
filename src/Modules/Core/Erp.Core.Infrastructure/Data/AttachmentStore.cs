@@ -103,6 +103,13 @@ public sealed class AttachmentStore(IDbSession session, ICurrentContext context)
             CompanyId = context.CompanyId == 0 ? (int?)null : context.CompanyId, EntityType = entityType, EntityId = entityId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).Select(Info).ToList();
 
+    public Task<int> CopyAsync(string entityType, long fromEntityId, int toCompanyId, string toEntityType, long toEntityId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Attachment_Copy", new
+        {
+            FromCompanyId = context.CompanyId, EntityType = entityType, FromEntityId = fromEntityId, ToCompanyId = toCompanyId, ToEntityType = toEntityType,
+            ToEntityId = toEntityId, context.UserId,
+        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+
     private Task<Row?> GetRowAsync(int id, bool withContent, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<Row?>(new CommandDefinition("core.usp_Attachment_Get", new
         {

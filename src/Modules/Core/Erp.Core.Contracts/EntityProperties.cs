@@ -32,4 +32,10 @@ public interface IEntityPropertyService
     Task<EntityPropertiesDto> GetAsync(string entityType, long entityId, CancellationToken ct);
 
     Task SaveAsync(string entityType, long entityId, IReadOnlyList<EntityPropertyValue> values, CancellationToken ct);
+
+    /// <summary>
+    /// Copiaza valorile entitatii firmei curente la entitatea altei firme (de exemplu fisa transferata in grup, 02.15 M5 3.6): proprietatea si optiunea
+    /// dupa cod, numai cele active si vizibile in firma tinta; cele fara pereche se sar. Fara verificarea obligatoriilor: tinta e o ciorna.
+    /// </summary>
+    Task CopyAsync(string entityType, long fromEntityId, int toCompanyId, long toEntityId, CancellationToken ct);
 }

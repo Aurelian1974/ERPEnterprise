@@ -124,6 +124,12 @@ public interface IAttachmentStore
     Task<AttachmentInfo?> GetInfoAsync(int attachmentId, CancellationToken ct);
 
     Task<IReadOnlyList<AttachmentInfo>> ListAsync(string entityType, long entityId, CancellationToken ct);
+
+    /// <summary>
+    /// Copiaza atasamentele unei entitati a firmei curente la o entitate a altei firme din aceeasi baza (de exemplu fisa transferata in grup, 02.15 M5 3.6),
+    /// in tranzactia apelantului; intoarce cate s-au copiat. Modulul apelant verifica dreptul pe ambele entitati.
+    /// </summary>
+    Task<int> CopyAsync(string entityType, long fromEntityId, int toCompanyId, string toEntityType, long toEntityId, CancellationToken ct);
 }
 
 /// <summary>Un email de trimis din aplicatie (02.01, 4.7): destinatarul, subiectul, textul si atasamentele (core.Attachment ale firmei).</summary>

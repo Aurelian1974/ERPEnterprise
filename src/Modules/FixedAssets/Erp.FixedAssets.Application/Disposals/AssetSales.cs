@@ -9,11 +9,12 @@ namespace Erp.FixedAssets.Application.Disposals;
 /// <summary>
 /// IAssetDisposalPort (02.15 M5 3.2, 6; pasul M5.3): vanzarea din factura FV-MF a Vanzarilor, in tranzactia facturii. Ciorna facturii rezerva fisele;
 /// validarea facturii creeaza si valideaza iesirea IMF-VZ (venitul liniei = valoarea fara TVA in lei, linia sursa = linia facturii), consuma linia facturii
-/// pe grupul DISPOSE (concordanta ASSET_SALES) si publica MijlocFixIesit; nota de credit integrala o storneaza. Fara licenta: cautarea e goala, iar
+/// pe grupul DISPOSE (concordanta ASSET_SALES) si publica MijlocFixIesit; nota de credit integrala o storneaza. Catre o firma a grupului iesirea e
+/// IMF-GRP (M5.4), cu ciorna MFI-GRP in firma primitoare (GroupTransferIntakes). Fara licenta: cautarea e goala, iar
 /// liniile cu fisa sunt refuzate (FA_MODULE_INACTIVE).
 /// </summary>
 public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesService numbers, IDocumentLinkService links, IOutbox outbox,
-    OperationPeriodGuard periods, ICurrentContext context, ILicenseInfo license, TimeProvider time) : IAssetDisposalPort
+    OperationPeriodGuard periods, GroupTransferIntakes groupTransfers, ICurrentContext context, ILicenseInfo license, TimeProvider time) : IAssetDisposalPort
 {
     /// <summary>Documentul sursa al iesirii: factura de vanzare (Vanzari, SalesDocumentTypes.Invoice).</summary>
     public const string SalesModule = "Sales";
@@ -66,10 +67,12 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureActive();
-        var transactionId = await store.SaleTransactionAsync(request.CompanyId, ct).ConfigureAwait(false)
-            ?? throw ErpException.Conflict("FA_SALE_TRANSACTION_MISSING", "Nu există o tranzacție activă de ieșire prin vânzare (IMF-VZ) în Mijloace fixe.");
+        var transaction = await store.SaleTransactionAsync(request.CompanyId, request.PartnerId, ct).ConfigureAwait(false)
+            ?? throw ErpException.Conflict("FA_SALE_TRANSACTION_MISSING",
+                "Nu există o tranzacție activă de ieșire prin vânzare (IMF-VZ) sau prin transfer în grup (IMF-GRP) în Mijloace fixe.");
+        var transactionId = transaction.Id;
         await periods.EnsureOpenAsync(request.InvoiceDate, ct).ConfigureAwait(false);
-        var saved = await store.SaveAsync(new AssetDisposalRecord(null, request.CompanyId, transactionId, DisposalKinds.Sale, request.InvoiceDate, null,
+        var saved = await store.SaveAsync(new AssetDisposalRecord(null, request.CompanyId, transactionId, transaction.DisposalKind, request.InvoiceDate, null,
             request.PartnerId, SalesInvoice, request.SalesInvoiceId, $"Factura {request.InvoiceNumber}",
             [.. request.Lines.Select(l => new AssetDisposalLineInput(l.AssetId, l.NetSaleAmount, l.SalesInvoiceLineId))], [], null), context.UserId, ct)
             .ConfigureAwait(false);
@@ -84,6 +87,11 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
                 1m, null, null))], LinkState.Active, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(DisposalAccounting.Event(document, posted, request.InvoiceDate, false, request.CompanyId, context.CorrelationId), ct)
             .ConfigureAwait(false);
+        if (transaction.GroupCompanyId is { } target)
+        {
+            await groupTransfers.CreateAsync(saved.Id, target, request.InvoiceNumber, ct).ConfigureAwait(false);
+        }
+
         return saved.Id;
     }
 
@@ -95,6 +103,7 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
         }
 
         var document = await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw DisposalRules.NotFound();
+        await groupTransfers.ReverseAsync(id, ct).ConfigureAwait(false);
         await periods.EnsureOpenAsync(document.DocumentDate, ct).ConfigureAwait(false);
         await periods.EnsureOpenAsync(reversalDate, ct).ConfigureAwait(false);
         var posted = await store.ReverseAsync(companyId, context.UserId, id, null, reversalDate, $"Stornarea facturii de vânzare ({document.Notes})", fromInvoice: true, ct)

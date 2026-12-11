@@ -43,7 +43,7 @@ public static class IntakeOperations
     public static bool IsManual(string behavior) => Manual.ContainsKey(behavior);
 
     public static string? OperationOf(string behavior) =>
-        behavior is FromSupplierInvoiceBehavior or FromReceiptBehavior or PriceAdjustmentBehavior ? SupplierInvoice
+        behavior is FromSupplierInvoiceBehavior or FromReceiptBehavior or PriceAdjustmentBehavior or IntraGroupBehavior ? SupplierInvoice
         : behavior == ConstructionWorkflow.SettleBehavior ? ConstructionWorkflow.SettleOperation
         : Manual.GetValueOrDefault(behavior);
 
@@ -56,6 +56,9 @@ public static class IntakeOperations
     };
 
     public const string FinanceLeaseBehavior = "Intake.FinanceLease";
+
+    /// <summary>Intrarea prin transfer in grup (MFI-GRP, M5 3.6): ciorna creata de iesirea IMF-GRP a firmei vanzatoare; contrapartida 231.PRL, ca la factura de furnizor.</summary>
+    public const string IntraGroupBehavior = "Intake.IntraGroup";
 
     /// <summary>Preluarea initiala (MFI-INI, M2.6): din import, fara nota.</summary>
     public const string OpeningBehavior = "Intake.OpeningBalance";
@@ -218,11 +221,14 @@ public sealed record IntakeLineSource(string DocumentType, long DocumentId, long
 /// </summary>
 public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAssetCatalogQueries catalog, IPrecisionService precision, ICurrentContext context)
 {
-    public async Task<List<AssetIntakeLineRecord>> BuildAsync(IReadOnlyList<AssetIntakeLineInput> inputs, IReadOnlyList<IntakeLineSource?>? sources, CancellationToken ct)
+    /// <param name="companyId">Firma ciornei; implicit firma curenta (alta firma numai la transferul in grup, M5 3.6).</param>
+    public async Task<List<AssetIntakeLineRecord>> BuildAsync(IReadOnlyList<AssetIntakeLineInput> inputs, IReadOnlyList<IntakeLineSource?>? sources, CancellationToken ct,
+        int? companyId = null)
     {
         ArgumentNullException.ThrowIfNull(inputs);
-        var settings = await config.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false);
-        var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        var company = companyId ?? context.CompanyId;
+        var settings = await config.GetSettingsAsync(company, ct).ConfigureAwait(false);
+        var info = await precision.ResolveAsync(company, null, null, ct).ConfigureAwait(false);
         decimal Round(decimal v) => precision.RoundAmount(v, info);
 
         var groups = new Dictionary<int, AssetGroupEditDto>();
@@ -242,7 +248,7 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
             var source = sources is not null && index < sources.Count ? sources[index] : null;
             if (!groups.TryGetValue(input.AssetGroupId, out var group))
             {
-                group = await config.GetGroupAsync(context.CompanyId, input.AssetGroupId, ct).ConfigureAwait(false)
+                group = await config.GetGroupAsync(company, input.AssetGroupId, ct).ConfigureAwait(false)
                     ?? throw IntakeRules.Invalid(FixedAssetErrorCodes.NotFound, "Grupa aleasă nu există în firmă.");
                 groups[group.Id!.Value] = group;
             }

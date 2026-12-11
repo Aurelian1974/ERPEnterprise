@@ -209,6 +209,89 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             null, null, [new SalesInvoiceLineInput(null, null, "Serviciu", null, 1m, 10m, null, null, null, null, truck)], null, null))));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A7")]
+    public async Task The_invoice_to_a_group_company_creates_the_group_exit_and_the_receivers_intake_draft_with_the_asset_data()
+    {
+        await Allow();
+        var (laptop, _) = await Asset("Laptop Dell Latitude (grup)", 5_890m);
+        var number = await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = laptop });
+        // Seria, garantia, o data tehnica si un atasament ale fisei vanzatorului.
+        var property = await Query<int>("""
+            UPDATE fa.Asset SET SerialNumber = N'7XK2Q94', ManufactureYear = 2026, WarrantyUntil = '2029-11-10' WHERE Id = @Id;
+            IF NOT EXISTS (SELECT 1 FROM core.PropertyDefinition WHERE EntityType = 'Asset' AND CompanyId IS NULL AND Code = N'PROCESOR')
+                INSERT INTO core.PropertyDefinition (EntityType, Code, Name, DataType, Section, CreatedBy) VALUES ('Asset', N'PROCESOR', N'Procesor', 1, N'Tehnic', 1);
+            DECLARE @P int = (SELECT Id FROM core.PropertyDefinition WHERE EntityType = 'Asset' AND CompanyId IS NULL AND Code = N'PROCESOR');
+            INSERT INTO core.PropertyValue (PropertyDefinitionId, EntityId, ValueText, CreatedBy) VALUES (@P, @Id, N'Intel Core Ultra 7', 1);
+            INSERT INTO core.Attachment (CompanyId, EntityType, EntityId, FileName, ContentType, Size, Sha256, StorageKind, Content, CreatedBy)
+            VALUES (@CompanyId, 'FixedAssets.Asset', @Id, N'garantie.pdf', 'application/pdf', 4, HASHBYTES('SHA2_256', 0x25504446), 1, 0x25504446, 1);
+            SELECT @P;
+            """, new { Id = laptop, Database.CompanyId });
+        var group = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
+                IntraGroupCompanyId, CreatedBy)
+            VALUES (@Code, N'Exemplu Producție SRL', 1, @Fiscal, 1, 0, 1, N'Str. Fabricii 1', N'Cluj-Napoca', N'CJ', 'RO', 1, @Other, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = Random.Shared.Next(1000000, 9999999).ToString(),
+            Other = Database.OtherCompanyId });
+        var seller = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
+                IntraGroupCompanyId, CreatedBy)
+            VALUES (@Code, N'Exemplu Distribuție SRL', 1, @Fiscal, 0, 1, 1, N'Str. Exemplu 1', N'Cluj-Napoca', N'CJ', 'RO', 1, @Company, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = Random.Shared.Next(1000000, 9999999).ToString(),
+            Company = Database.CompanyId });
+
+        // Factura FV-MF catre firma grupului: iesirea e IMF-GRP, iar in firma primitoare apare ciorna MFI-GRP.
+        var saved = await AssetDraft(group, laptop, 5_000m);
+        await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
+        var disposalId = await SaleOf(saved.Id) ?? throw new InvalidOperationException("Factura validata nu are iesire.");
+        var disposal = await Send(new GetAssetDisposal(disposalId));
+        Assert.Equal(("IMF-GRP", DisposalKinds.Group, (byte)3), (disposal.TransactionCode, disposal.DisposalKind, disposal.Status));
+        Assert.Equal((byte)8, await AssetStatus(laptop));
+
+        var intakeId = await Query<long>("""
+            SELECT i.Id FROM fa.AssetIntake AS i JOIN fa.AssetIntakeLine AS l ON l.AssetIntakeId = i.Id
+            WHERE i.CompanyId = @Other AND l.SourceDocumentType = 'FixedAssets.AssetDisposal' AND l.SourceDocumentId = @Id
+            """, new { Other = Database.OtherCompanyId, Id = disposalId });
+        var intake = await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId);
+        Assert.Equal(("MFI-GRP", (byte)1, (int?)seller), (intake.TransactionCode, intake.Status, intake.PartnerId));
+        var line = Assert.Single(intake.Lines);
+        Assert.Equal(("Laptop Dell Latitude (grup)", "AUTO", 5_000m, "7XK2Q94", (short?)2026, (DateOnly?)new DateOnly(2029, 11, 10)),
+            (line.Name, line.AssetGroupCode, line.IntakeValue, line.SerialNumber, line.ManufactureYear, line.WarrantyUntil));
+        Assert.Equal((FixedAssetDocumentTypes.AssetDisposal, disposalId, disposal.Lines.Single().Id),
+            (line.SourceDocumentType, line.SourceDocumentId!.Value, line.SourceLineId!.Value));
+        Assert.Contains(number, line.Notes!, StringComparison.Ordinal);
+        // Durata propusa: cea ramasa la vanzator (acelasi profil liniar).
+        var remaining = await Query<short>("""
+            SELECT CAST(b.UsefulLifeMonths - b.PriorDepreciationMonths - ISNULL((SELECT SUM(MonthsDelta) FROM fa.AssetLedger
+                WHERE AssetId = b.AssetId AND BookCode = b.BookCode), 0) AS smallint)
+            FROM fa.AssetBook AS b WHERE b.AssetId = @Id AND b.BookCode = 'BOOK'
+            """, new { Id = laptop });
+        Assert.True(remaining > 0);
+        Assert.Equal(remaining, line.Books.Single(b => b.BookCode == AssetBooks.Book).UsefulLifeMonths);
+        // Datele tehnice si atasamentul, copiate la fisa noua.
+        Assert.Equal("Intel Core Ultra 7", await Query<string>(
+            "SELECT ValueText FROM core.PropertyValue WHERE PropertyDefinitionId = @P AND EntityId = @Id", new { P = property, Id = line.AssetId }));
+        Assert.Equal((1, Database.OtherCompanyId), await Query<(int, int)>(
+            "SELECT COUNT(*), MAX(CompanyId) FROM core.Attachment WHERE EntityType = 'FixedAssets.Asset' AND EntityId = @Id", new { Id = line.AssetId }));
+
+        // Stornarea facturii anuleaza ciorna primitorului si readuce fisa.
+        var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = N'EROARE'");
+        var credit = await Send(new CreateInvoiceReversal(saved.Id, reason, "Transfer anulat"));
+        await Send(new ValidateInvoice(credit.Id, (await Send(new GetInvoice(credit.Id))).Header.RowVersion));
+        Assert.Equal((byte)4, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).Status);
+        Assert.Equal((byte)2, await AssetStatus(laptop));
+
+        // Partenerul de grup care e chiar firma vanzatoare e refuzat (65650) la validarea facturii.
+        var self = await Query<int>("""
+            UPDATE core.Partner SET IntraGroupCompanyId = @Company WHERE Id = @Id; SELECT @Id;
+            """, new { Company = Database.CompanyId, Id = group });
+        var wrong = await AssetDraft(self, laptop, 5_000m);
+        Assert.Equal("FA_GROUP_PARTNER_NOT_COMPANY", await Code(async () =>
+            await Send(new ValidateInvoice(wrong.Id, (await Send(new GetInvoice(wrong.Id))).Header.RowVersion))));
+    }
+
     private sealed class ValidVies : IViesClient
     {
         public Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct) =>
