@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { fileToBase64 } from '../api/download';
+import { downloadFile, fileToBase64 } from '../api/download';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
@@ -307,3 +307,63 @@ export const inUseOperationApi = {
 };
 
 export const inUseOperationPdfUrl = (id: number) => `/api/fixed-assets/in-use/operations/${id}/print`;
+
+// Fișa pe persoană sau locație și „Bunurile mele” (pasul M6.5, m6-03).
+export type InUseSheet = S['InUseSheetDto'];
+export type InUseSheetPosition = S['InUseSheetPositionDto'];
+
+export interface InUseSheetFilters {
+  readonly mode: 'person' | 'location';
+  readonly employeeId: number | null;
+  readonly locationId: number | null;
+  readonly date: string;
+  readonly from: string;
+  readonly includeAssets: boolean;
+  readonly showValues: boolean;
+}
+
+/** Parametrii fișei; undefined până se alege persoana sau locația (serverul o cere). */
+export function sheetQuery(f: InUseSheetFilters): Record<string, string | number | boolean> | undefined {
+  const target = f.mode === 'person' ? f.employeeId : f.locationId;
+  if (target === null) return undefined;
+  return {
+    ...(f.mode === 'person' ? { employeeId: target } : { locationId: target }),
+    ...(f.date === '' ? {} : { date: f.date }), ...(f.from === '' ? {} : { from: f.from }),
+    includeAssets: f.mode === 'person' && f.includeAssets, showValues: f.showValues,
+  };
+}
+
+/** Pozițiile încă neconfirmate de persoană. */
+export const unconfirmedIds = (positions: readonly { readonly id: number; readonly lastConfirmedOn: string | null }[]) =>
+  positions.filter((p) => p.lastConfirmedOn === null).map((p) => p.id);
+
+export const inUseSheetKeys = {
+  sheet: (q: Record<string, string | number | boolean> | undefined) => ['fixed-assets', 'in-use', 'sheet', q ?? null] as const,
+  mine: ['fixed-assets', 'in-use', 'mine'] as const,
+};
+
+export function useInUseSheet(filters: InUseSheetFilters) {
+  const query = sheetQuery(filters);
+  return useQuery({
+    queryKey: inUseSheetKeys.sheet(query),
+    enabled: query !== undefined,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/sheet', { params: { query: query ?? {} }, signal })),
+  });
+}
+
+export function useMyInUseItems() {
+  return useQuery({
+    queryKey: inUseSheetKeys.mine,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/mine', { signal })),
+  });
+}
+
+export const inUseSheetApi = {
+  /** Confirmă primirea pozițiilor date (toate cele proprii, fără listă); o confirmare pe poziție și an. */
+  confirm: async (recordIds: readonly number[] | null) => unwrap(await api.POST('/api/fixed-assets/in-use/mine/confirm', {
+    body: { recordIds: recordIds === null ? null : [...recordIds] },
+  })),
+  print: (query: Record<string, string | number | boolean>) =>
+    downloadFile('/api/fixed-assets/in-use/sheet/print', query, 'fisa-obiecte-inventar.pdf'),
+};

@@ -17733,6 +17733,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInUseSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/sheet/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintInUseSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyInUseItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/mine/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConfirmInUseReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/in-use/opening-check": {
         parameters: {
             query?: never;
@@ -19221,6 +19285,8 @@ export interface components {
             /** Format: date */
             since: string;
             bookGross: null | string;
+            kind: string;
+            quantity: string;
         };
         AssetCommissioningDto: {
             /** Format: int64 */
@@ -22819,6 +22885,9 @@ export interface components {
             category: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        ConfirmInUseReceipt: {
+            recordIds: null | number[];
         };
         ConfirmLineInput: {
             /** Format: int64 */
@@ -28521,6 +28590,10 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        InUseReceiptConfirmed: {
+            /** Format: int32 */
+            confirmed: number;
+        };
         InUseRecordPage: {
             rows: components["schemas"]["InUseRecordRow"][];
             /** Format: int32 */
@@ -28560,6 +28633,74 @@ export interface components {
             issueId: number;
             issueNumber: null | string;
             transactionCode: string;
+        };
+        InUseSheetAssetDto: {
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: string;
+            name: string;
+            locationName: null | string;
+            /** Format: date */
+            since: string;
+            bookGross: null | string;
+        };
+        InUseSheetDto: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            fromDate: null | string;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            positions: components["schemas"]["InUseSheetPositionDto"][];
+            movements: components["schemas"]["InUseSheetMovementDto"][];
+            assets: null | components["schemas"]["InUseSheetAssetDto"][];
+            value: null | string;
+            /** Format: date */
+            lastConfirmedOn: null | string;
+        };
+        InUseSheetMovementDto: {
+            /** Format: date */
+            movementDate: string;
+            movementType: string;
+            /** Format: int64 */
+            inUseRecordId: number;
+            itemName: string;
+            individualNumber: null | string;
+            quantity: string;
+            value: null | string;
+            documentNumber: null | string;
+            transactionCode: null | string;
+        };
+        InUseSheetPositionDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemId: number;
+            itemCode: string;
+            itemName: string;
+            uomCode: string;
+            individualNumber: null | string;
+            quantity: string;
+            unitValue: null | string;
+            value: null | string;
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            placedOn: string;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            issueNumber: null | string;
+            transactionCode: string;
+            /** Format: date */
+            lastConfirmedOn: null | string;
         };
         InventoryCountDto: {
             /** Format: int64 */
@@ -112536,6 +112677,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InUseOpeningImportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInUseSheet: {
+        parameters: {
+            query?: {
+                employeeId?: number;
+                locationId?: number;
+                date?: string;
+                from?: string;
+                includeAssets?: boolean;
+                showValues?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseSheetDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintInUseSheet: {
+        parameters: {
+            query?: {
+                employeeId?: number;
+                locationId?: number;
+                date?: string;
+                from?: string;
+                includeAssets?: boolean;
+                showValues?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyInUseItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseSheetDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmInUseReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmInUseReceipt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseReceiptConfirmed"];
                 };
             };
             /** @description Bad Request */

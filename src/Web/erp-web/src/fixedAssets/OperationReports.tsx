@@ -42,15 +42,15 @@ export function ByResponsibleReport({ employeeId, atDate, onEmployee, onDate }: 
       {employeeId !== null && (
         <table className="simple">
           <thead><tr><th>{t('fa.report.asset')}</th><th>{t('fa.report.group')}</th><th>{t('fa.report.serial')}</th><th>{t('fa.report.location')}</th>
-            <th>{t('fa.report.since')}</th>{values && <th className="num">{t('fa.report.bookValue')}</th>}</tr></thead>
+            <th>{t('fa.report.since')}</th><th className="num">{t('fa.inuse.col.quantity')}</th>{values && <th className="num">{t('fa.report.bookValue')}</th>}</tr></thead>
           <tbody>
             {(rows.data ?? []).map((r) => (
-              <tr key={r.id}>
-                <td>{assetLink(r.id, r.inventoryNumber, r.name)}</td><td className="mono">{r.assetGroupCode}</td><td>{r.serialNumber ?? '—'}</td>
-                <td>{r.locationName ?? '—'}</td><td>{dateText(r.since)}</td>{values && <td className="num">{money(r.bookGross)}</td>}
+              <tr key={`${r.kind}-${String(r.id)}`}>
+                <td>{r.kind === 'OB' ? <><span className="mono">{r.inventoryNumber}</span> {r.name} <span className="pill">{t('fa.report.inUseObject')}</span></> : assetLink(r.id, r.inventoryNumber, r.name)}</td><td className="mono">{r.assetGroupCode}</td><td>{r.serialNumber ?? '—'}</td>
+                <td>{r.locationName ?? '—'}</td><td>{dateText(r.since)}</td><td className="num">{r.quantity}</td>{values && <td className="num">{money(r.bookGross)}</td>}
               </tr>
             ))}
-            {rows.data?.length === 0 && <tr><td colSpan={values ? 6 : 5} className="muted">{t('fa.report.emptyByResponsible')}</td></tr>}
+            {rows.data?.length === 0 && <tr><td colSpan={values ? 7 : 6} className="muted">{t('fa.report.emptyByResponsible')}</td></tr>}
           </tbody>
         </table>
       )}

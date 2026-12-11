@@ -10,8 +10,10 @@ namespace Erp.FixedAssets.Application.Reports;
 // Rapoartele partii M4 (02.15 M4 10; pasul M4.9): bunuri pe responsabil, miscari in perioada, modernizari si reevaluari, deprecieri active, bunuri in
 // conservare. Sumele pleaca spre client ca text invariant; coloanele de valori lipsesc fara dreptul de valori. Exportul trece prin ExportFixedAssetReport.
 
+/// <summary>Un bun al responsabilului: Kind „MF” (fisa, valoarea bruta BOOK) sau „OB” (obiectul de inventar in folosinta, M6.5: Id = pozitia,
+/// InventoryNumber = numarul individual sau codul articolului, cantitatea si valoarea pozitiei).</summary>
 public sealed record AssetByResponsibleDto(long Id, string InventoryNumber, string Name, string AssetGroupCode, string? SerialNumber, string? LocationName,
-    DateOnly Since, string? BookGross);
+    DateOnly Since, string? BookGross, string Kind, string Quantity);
 
 public sealed record AssetMovementDto(long TransferId, string? Number, string TransactionCode, DateOnly DocumentDate, long AssetId, string InventoryNumber,
     string Name, string? FromLocationName, string? FromResponsibleName, string? ToLocationName, string? ToResponsibleName, bool AwaitingReceipt);
@@ -28,7 +30,7 @@ public sealed record ConservedAssetReportDto(long Id, string InventoryNumber, st
     string? BookGross);
 
 public sealed record AssetByResponsibleRow(long Id, string InventoryNumber, string Name, string AssetGroupCode, string? SerialNumber, string? LocationName,
-    DateOnly Since, decimal BookGross);
+    DateOnly Since, decimal BookGross, string Kind, decimal Quantity);
 
 public sealed record AssetValueChangeReportRow(long DocumentId, string? Number, string TransactionCode, string ChangeKind, DateOnly DocumentDate, long AssetId,
     string InventoryNumber, string Name, string AssetGroupCode, decimal GrossDelta, decimal DepreciationDelta, decimal ReserveDelta, decimal ReserveRemaining);
@@ -97,7 +99,7 @@ internal sealed class OperationReportHandlers(IOperationReportStore store, ICurr
         var rows = await store.ByResponsibleAsync(context.CompanyId, request.EmployeeId, request.AtDate ?? BusinessDay.Today(time), cancellationToken)
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetByResponsibleDto(r.Id, r.InventoryNumber, r.Name, r.AssetGroupCode, r.SerialNumber, r.LocationName, r.Since,
-            RegisterMoney.Text(r.BookGross, visible)))];
+            RegisterMoney.Text(r.BookGross, visible), r.Kind, r.Quantity.ToString("0.######", CultureInfo.InvariantCulture)))];
     }
 
     public Task<IReadOnlyList<AssetMovementDto>> Handle(GetAssetMovements request, CancellationToken cancellationToken)
@@ -161,8 +163,8 @@ internal static class OperationReportTables
                     var values = rows.Any(r => r.BookGross is not null);
                     List<ReportColumn> columns =
                     [
-                        new("number", "Nr. inventar"), new("name", "Denumire"), new("group", "Grupa"), new("serial", "Seria"), new("location", "Locația"),
-                        new("since", "De la"),
+                        new("kind", "Fel"), new("number", "Nr. inventar"), new("name", "Denumire"), new("group", "Grupa"), new("serial", "Seria"),
+                        new("location", "Locația"), new("since", "De la"), new("quantity", "Cantitate", true),
                     ];
                     if (values)
                     {
@@ -171,7 +173,8 @@ internal static class OperationReportTables
 
                     var lines = rows.Select(r =>
                     {
-                        List<string?> line = [r.InventoryNumber, r.Name, r.AssetGroupCode, r.SerialNumber, r.LocationName, ReportText.Day(r.Since)];
+                        List<string?> line = [r.Kind, r.InventoryNumber, r.Name, r.AssetGroupCode, r.SerialNumber, r.LocationName, ReportText.Day(r.Since),
+                            r.Quantity.Replace('.', ',')];
                         if (values)
                         {
                             line.Add(ReportText.Money(r.BookGross));
@@ -180,7 +183,7 @@ internal static class OperationReportTables
                         return (IReadOnlyList<string?>)line;
                     }).ToList();
                     return (new ReportTable("Bunuri pe responsabil", "Pe responsabil", columns, lines,
-                        [$"Mijloacele fixe în grija responsabilului la {ReportText.Day(at)}: {rows.Count}"]), $"bunuri-responsabil-{at:yyyyMMdd}");
+                        [$"Mijloacele fixe în grija responsabilului la {ReportText.Day(at)}: {rows.Count(r => r.Kind == "MF")}; obiectele de inventar în folosință: {rows.Count(r => r.Kind == "OB")}"]), $"bunuri-responsabil-{at:yyyyMMdd}");
                 }
 
             case OperationReportCodes.Movements:

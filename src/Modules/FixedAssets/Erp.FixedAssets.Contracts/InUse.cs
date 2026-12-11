@@ -59,3 +59,16 @@ public sealed record ObiectInventarScosDinFolosinta(long InUseOperationId, strin
 public sealed record ImputareObiectInventarInregistrata(long InUseOperationId, string Number, DateOnly DocumentDate, long InUseRecordId, int ItemId,
     string ItemName, string? IndividualNumber, int? EmployeeId, int? PartnerId, decimal Amount, DateOnly? DueDate, string? DecisionRef, bool IsReversal)
     : IntegrationEvent;
+
+/// <summary>
+/// Obiectele de inventar in folosinta unei persoane la o data (02.15 M6 6, pasul M6.5), din jurnalul miscarilor. Folosit de 02.11 HR (fisa angajatului),
+/// de „Bunurile mele” si de M7. CompanyId explicit, ca la celelalte interogari din Contracts.
+/// </summary>
+public interface IInUseQuery
+{
+    Task<IReadOnlyList<InUsePositionDto>> GetByEmployeeAsync(int companyId, int employeeId, DateOnly date, CancellationToken ct);
+}
+
+/// <summary>O pozitie in folosinta: numarul individual, articolul, cantitatea si valoarea unitara, locatia si data darii.</summary>
+public sealed record InUsePositionDto(long InUseRecordId, string? IndividualNumber, int ItemId, string ItemName, decimal Quantity, decimal UnitValue,
+    int? LocationId, DateOnly IssuedOn);

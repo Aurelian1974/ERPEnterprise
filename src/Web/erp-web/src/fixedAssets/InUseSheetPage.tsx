@@ -1,0 +1,209 @@
+import { useState, type ReactNode } from 'react';
+import { problemMessage } from '../api/problem';
+import { DateInput } from '../components/DateInput';
+import { ErrorBanner } from '../components/Field';
+import { formatAmount } from '../finance/cashApi';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { t, type TextKey } from '../i18n';
+import { dateText } from '../sales/salesApi';
+import { useDocumentLookups } from './documentsApi';
+import { inUseSheetApi, sheetQuery, useInUseSheet, type InUseSheet, type InUseSheetFilters } from './inUseApi';
+
+const idOf = (value: string) => (value === '' ? null : Number(value));
+const money = (value: string) => formatAmount(value);
+
+/**
+ * Mijloace fixe › Fișa pe persoană (m6-03, pasul M6.5): obiectele de inventar ale persoanei sau ale locației la data aleasă (din jurnal, M6-A7),
+ * mișcările perioadei, opțional mijloacele fixe ale persoanei, ultima confirmare a primirii și tipărirea PDF cu semnăturile.
+ */
+export function InUseSheetPage() {
+  const lookups = useDocumentLookups();
+  const today = todayIso();
+  const [filters, setFilters] = useState<InUseSheetFilters>({
+    mode: 'person', employeeId: null, locationId: null, date: today, from: `${today.slice(0, 4)}-01-01`, includeAssets: true, showValues: true,
+  });
+  const sheet = useInUseSheet(filters);
+  const [error, setError] = useState<string | undefined>();
+  const [printing, setPrinting] = useState(false);
+  const update = (patch: Partial<InUseSheetFilters>) => setFilters({ ...filters, ...patch });
+  const query = sheetQuery(filters);
+  const print = async () => {
+    if (query === undefined) return;
+    setPrinting(true);
+    setError(undefined);
+    try {
+      await inUseSheetApi.print(query);
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faInUseSheet')}</div>
+      <div className="head">
+        <div>
+          <h1>{t('menu.faInUseSheet')}</h1>
+          <div className="sub2">{t('fa.sheet.subtitle')}</div>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" disabled={query === undefined || printing} onClick={() => void print()}>{t('fa.sheet.print')}</button>
+        </div>
+      </div>
+      <section className="card">
+        <div className="seg" role="tablist" aria-label={t('fa.sheet.mode')}>
+          {(['person', 'location'] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={filters.mode === m} className={filters.mode === m ? 'on' : undefined}
+              onClick={() => update({ mode: m })}>{t(`fa.sheet.mode.${m}` as TextKey)}</button>
+          ))}
+        </div>
+        <div className="cols3">
+          {filters.mode === 'person' ? (
+            <label className="stacked">{t('fa.inuse.person')}
+              <select className="cell-input" value={filters.employeeId ?? ''} onChange={(e) => update({ employeeId: idOf(e.target.value) })}>
+                <option value="">{t('fa.sheet.choose')}</option>
+                {(lookups.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+              </select>
+            </label>
+          ) : (
+            <label className="stacked">{t('fa.inuse.location')}
+              <select className="cell-input" value={filters.locationId ?? ''} onChange={(e) => update({ locationId: idOf(e.target.value) })}>
+                <option value="">{t('fa.sheet.choose')}</option>
+                {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="stacked">{t('fa.sheet.date')}
+            <DateInput value={filters.date} onChange={(value) => update({ date: value })} aria-label={t('fa.sheet.date')} />
+          </label>
+          <label className="stacked">{t('fa.sheet.from')}
+            <DateInput value={filters.from} onChange={(value) => update({ from: value })} aria-label={t('fa.sheet.from')} />
+          </label>
+          {filters.mode === 'person' && (
+            <label className="check"><input type="checkbox" checked={filters.includeAssets} onChange={(e) => update({ includeAssets: e.target.checked })} />
+              {t('fa.sheet.includeAssets')}</label>
+          )}
+          <label className="check"><input type="checkbox" checked={filters.showValues} onChange={(e) => update({ showValues: e.target.checked })} />
+            {t('fa.sheet.showValues')}</label>
+        </div>
+        <ErrorBanner message={error} />
+        {query === undefined && <p className="muted">{t('fa.sheet.pick')}</p>}
+        {sheet.isError && sheet.data === undefined && <LoadError message={sheet.error.message} onRetry={() => void sheet.refetch()} />}
+      </section>
+      {query !== undefined && sheet.data !== undefined && <SheetBody sheet={sheet.data} busy={sheet.isFetching} />}
+    </div>
+  );
+}
+
+/** Corpul fișei (comun cu „Bunurile mele”): pozițiile, mișcările și mijloacele fixe. */
+export function SheetBody({ sheet, busy, actions }: {
+  readonly sheet: InUseSheet; readonly busy: boolean; readonly actions?: (id: number, confirmed: string | null) => ReactNode;
+}) {
+  return (
+    <>
+      <section className="card" aria-busy={busy}>
+        <h2>{t('fa.sheet.positions')}</h2>
+        <p className="muted small">
+          {[sheet.employeeName, sheet.locationName].filter((s) => s != null).join(' · ')} · {t('fa.sheet.atDate', { date: dateText(sheet.date) })}
+          {sheet.value != null && ` · ${t('fa.sheet.total', { value: money(sheet.value) })}`}
+          {' · '}{sheet.lastConfirmedOn == null ? t('fa.sheet.notConfirmed') : t('fa.sheet.lastConfirmed', { date: dateText(sheet.lastConfirmedOn) })}
+        </p>
+        {sheet.positions.length === 0 ? <p className="muted">{t('fa.inuse.empty')}</p> : (
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.inuse.col.item')}</th>
+                <th scope="col">{t('fa.inuse.col.number')}</th>
+                {sheet.employeeId == null && <th scope="col">{t('fa.inuse.person')}</th>}
+                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.unitValue')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                <th scope="col">{t('fa.inuse.col.issuedOn')}</th>
+                <th scope="col">{t('fa.asset.document')}</th>
+                <th scope="col">{t('fa.sheet.confirmed')}</th>
+                {actions !== undefined && <th scope="col" />}
+              </tr>
+            </thead>
+            <tbody>
+              {sheet.positions.map((p) => (
+                <tr key={p.id}>
+                  <td><span className="mono">{p.itemCode}</span> {p.itemName}</td>
+                  <td className="mono">{p.individualNumber ?? '—'}</td>
+                  {sheet.employeeId == null && <td>{p.employeeName ?? '—'}</td>}
+                  <td className="num">{p.quantity} {p.uomCode}</td>
+                  <td className="num">{p.unitValue == null ? '—' : money(p.unitValue)}</td>
+                  <td className="num">{p.value == null ? '—' : money(p.value)}</td>
+                  <td>{dateText(p.issuedOn)}</td>
+                  <td>{p.transactionCode} {p.issueNumber ?? ''}</td>
+                  <td>{p.lastConfirmedOn == null ? '—' : dateText(p.lastConfirmedOn)}</td>
+                  {actions !== undefined && <td>{actions(p.id, p.lastConfirmedOn)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {sheet.assets != null && (
+        <section className="card">
+          <h2>{t('fa.sheet.assets')}</h2>
+          {sheet.assets.length === 0 ? <p className="muted">{t('fa.sheet.noAssets')}</p> : (
+            <table className="simple">
+              <thead>
+                <tr>
+                  <th scope="col">{t('fa.sheet.inventoryNumber')}</th>
+                  <th scope="col">{t('fa.inuse.col.item')}</th>
+                  <th scope="col">{t('fa.inuse.location')}</th>
+                  <th scope="col">{t('fa.sheet.since')}</th>
+                  <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.assets.map((a) => (
+                  <tr key={a.id}>
+                    <td className="mono">{a.inventoryNumber}</td>
+                    <td>{a.name}</td>
+                    <td>{a.locationName ?? '—'}</td>
+                    <td>{dateText(a.since)}</td>
+                    <td className="num">{a.bookGross == null ? '—' : money(a.bookGross)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+      {sheet.movements.length > 0 && (
+        <section className="card">
+          <h2>{t('fa.sheet.movements')}</h2>
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.sheet.date')}</th>
+                <th scope="col">{t('fa.sheet.movement')}</th>
+                <th scope="col">{t('fa.inuse.col.item')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                <th scope="col">{t('fa.asset.document')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sheet.movements.map((m, i) => (
+                <tr key={`${String(m.inUseRecordId)}-${String(i)}`}>
+                  <td>{dateText(m.movementDate)}</td>
+                  <td>{t(`fa.sheet.mv.${m.movementType}` as TextKey)}</td>
+                  <td>{m.itemName}{m.individualNumber == null ? '' : ` (${m.individualNumber})`}</td>
+                  <td className="num">{m.quantity}</td>
+                  <td className="num">{m.value == null ? '—' : money(m.value)}</td>
+                  <td>{m.transactionCode ?? ''} {m.documentNumber ?? ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </>
+  );
+}

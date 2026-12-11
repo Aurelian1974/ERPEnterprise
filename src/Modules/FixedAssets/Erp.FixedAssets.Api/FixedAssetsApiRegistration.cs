@@ -186,6 +186,20 @@ public static class FixedAssetsApiRegistration
         // Preluarea initiala (M6.4): importul CSV in ciorna OBF-INI si comparatia cu soldul 8039 (65790).
         fa.MapPost("/in-use/opening-import", (ImportInUseOpening body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ImportInUseOpening").Saves<InUseOpeningImportDto>();
+        // Fisa pe persoana sau locatie la data, tiparita, si „Bunurile mele” cu confirmarea primirii (M6 3.4, pasul M6.5; m6-03).
+        fa.MapGet("/in-use/sheet", (int? employeeId, int? locationId, DateOnly? date, DateOnly? from, bool? includeAssets, bool? showValues, ISender sender,
+            CancellationToken ct) => sender.Send(new GetInUseSheet(employeeId, locationId, date, from, includeAssets ?? false, showValues ?? true), ct))
+            .WithName("GetInUseSheet").Produces<InUseSheetDto>().ProducesValidationProblem();
+        fa.MapGet("/in-use/sheet/print", async (int? employeeId, int? locationId, DateOnly? date, DateOnly? from, bool? includeAssets, bool? showValues,
+            ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintInUseSheet(employeeId, locationId, date, from, includeAssets ?? false, showValues ?? true), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            }).WithName("PrintInUseSheet").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesValidationProblem();
+        fa.MapGet("/in-use/mine", (ISender sender, CancellationToken ct) => sender.Send(new GetMyInUseItems(), ct))
+            .WithName("GetMyInUseItems").Produces<InUseSheetDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/in-use/mine/confirm", (ConfirmInUseReceipt body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ConfirmInUseReceipt").Saves<InUseReceiptConfirmed>();
         fa.MapGet("/in-use/opening-check", (DateOnly date, long? issueId, ISender sender, CancellationToken ct) =>
             sender.Send(new GetInUseOpeningCheck(date, issueId), ct)).WithName("GetInUseOpeningCheck").Produces<InUseOpeningCheckDto>();
         // Miscarile si iesirile din folosinta (M6.3): transferul, restituirea, casarea si lipsa, cu procesul-verbal de scoatere din folosinta.

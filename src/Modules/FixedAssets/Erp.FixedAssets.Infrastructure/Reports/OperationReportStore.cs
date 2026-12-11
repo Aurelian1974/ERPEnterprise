@@ -13,7 +13,7 @@ public sealed class OperationReportStore(IDbSession session) : IOperationReportS
         var rows = await session.Connection.QueryAsync<ByResponsibleRow>(Command("fa.usp_AssetReport_ByResponsible",
             new { CompanyId = companyId, EmployeeId = employeeId, AtDate = Date(atDate) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetByResponsibleRow(r.Id, r.InventoryNumber, r.Name, r.AssetGroupCode, r.SerialNumber, r.LocationName,
-            DateOnly.FromDateTime(r.Since), r.BookGross))];
+            DateOnly.FromDateTime(r.Since), r.BookGross, r.Kind, r.Quantity))];
     }
 
     public async Task<IReadOnlyList<AssetMovementDto>> MovementsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
@@ -55,8 +55,8 @@ public sealed class OperationReportStore(IDbSession session) : IOperationReportS
 
     private static DateOnly? Day(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
 
-    private sealed record ByResponsibleRow(long Id, string InventoryNumber, string Name, string AssetGroupCode, string? SerialNumber, string? LocationName,
-        DateTime Since, decimal BookGross);
+    private sealed record ByResponsibleRow(string Kind, long Id, string InventoryNumber, string Name, string AssetGroupCode, string? SerialNumber,
+        string? LocationName, DateTime Since, decimal BookGross, decimal Quantity, string SortKey);
 
     private sealed record MovementRow(long TransferId, string? Number, string TransactionCode, DateTime DocumentDate, long AssetId, string InventoryNumber,
         string Name, string? FromLocationName, string? FromResponsibleName, string? ToLocationName, string? ToResponsibleName, bool AwaitingReceipt);
