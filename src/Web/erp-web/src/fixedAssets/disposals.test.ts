@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bookOf, disposalErrors, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
+import { bookOf, disposalErrors, emptyCharge, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
 
 // Ieșirile (02.15 M5.1, M5.2, M5.5): erorile de formă ale ciornei casării (cu materialele recuperate), ale donației și aportului, valorile pe regim
 // și aprobarea cerută.
 
 const draft = (patch: Partial<DisposalDraft> = {}): DisposalDraft => ({
   kind: 'SCRAP', transactionTypeId: 1, date: '2026-12-15', reasonId: null, notes: '', partner: null, contractRef: '', isSponsorship: false,
-  investmentAccountCode: '', assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Stivuitor Balkancar', incomeAmount: '' }],
+  investmentAccountCode: '', assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Stivuitor Balkancar', incomeAmount: '', charge: emptyCharge }],
   members: [{ employeeId: 7, isChairman: true, role: 'Președinte' }], warehouseId: null, recoveries: [], ...patch,
 });
 
@@ -35,11 +35,22 @@ describe('ciorna ieșirii', () => {
     expect(disposalErrors(draft({ kind: 'CONTRIBUTION', members: [], partner, contractRef: 'AGA 3', investmentAccountCode: '267' })))
       .toEqual(['fa.imf.investmentAccountInvalid', 'fa.imf.contributionValueInvalid']);
     const contribution = draft({ kind: 'CONTRIBUTION', members: [], partner, contractRef: 'AGA 3', investmentAccountCode: '263.1',
-      assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Presă', incomeAmount: '16.000,00' }] });
+      assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Presă', incomeAmount: '16.000,00', charge: emptyCharge }] });
     expect(disposalErrors(contribution)).toEqual([]);
     expect([investmentAccountValid('265'), investmentAccountValid('261.01'), investmentAccountValid('2651'), investmentAccountValid('264')])
       .toEqual([true, true, false, false]);
     expect([isManualKind('DONATION'), isManualKind('CONTRIBUTION'), isManualKind('SALE')]).toEqual([true, true, false]);
+  });
+
+  it('cere tratamentul fiecărei fișe lipsă și, la imputare, o singură persoană și suma pozitivă', () => {
+    const asset = { id: 402, inventoryNumber: 'MF 000402', name: 'Videoproiector', incomeAmount: '' };
+    const shortage = (charge: Partial<typeof emptyCharge>) => draft({ kind: 'SHORTAGE', members: [], assets: [{ ...asset, charge: { ...emptyCharge, ...charge } }] });
+    expect(disposalErrors(shortage({}))).toEqual(['fa.imf.treatmentRequired']);
+    expect(disposalErrors(shortage({ treatment: 2 }))).toEqual([]);
+    expect(disposalErrors(shortage({ treatment: 1 }))).toEqual(['fa.imf.chargePersonRequired', 'fa.imf.chargeAmountInvalid']);
+    expect(disposalErrors(shortage({ treatment: 1, employeeId: 7, partner: { id: 9, name: 'Terț' }, amount: '2.100,00' }))).toEqual(['fa.imf.chargePersonRequired']);
+    expect(disposalErrors(shortage({ treatment: 1, employeeId: 7, amount: '2.100,00' }))).toEqual([]);
+    expect(isManualKind('SHORTAGE')).toBe(true);
   });
 
   it('găsește valorile liniei pe regim și cere aprobarea numai la casare și trecerea în OB', () => {

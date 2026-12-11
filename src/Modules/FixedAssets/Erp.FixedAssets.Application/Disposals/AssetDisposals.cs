@@ -57,7 +57,25 @@ public sealed record AssetDisposalDto(long Id, int TransactionTypeId, string Tra
 
     /// <summary>Contul titlurilor primite la aport (261, 262, 263, 265 sau analitic).</summary>
     public string? InvestmentAccountCode { get; init; }
+
+    /// <summary>Tratamentul fiselor lipsa (M5.6): imputata, neimputabila sau acoperita de asigurare.</summary>
+    public IReadOnlyList<AssetDisposalChargeDto> Charges { get; init; } = [];
 }
+
+/// <summary>Tratamentul lipsei unei fise (M5 3.4, pasul M5.6).</summary>
+public static class ShortageTreatments
+{
+    public const byte Imputed = 1;
+    public const byte NonImputable = 2;
+    public const byte Insured = 3;
+}
+
+/// <summary>Tratamentul unei fise lipsa, cu persoana (angajatul sau tertul), suma fara TVA, scadenta si actul de imputare la lipsa imputata.</summary>
+public sealed record AssetDisposalChargeInput(long AssetId, byte Treatment, int? EmployeeId = null, int? PartnerId = null, decimal? Amount = null,
+    DateOnly? DueDate = null, string? DecisionRef = null);
+
+public sealed record AssetDisposalChargeDto(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName,
+    decimal? Amount, DateOnly? DueDate, string? DecisionRef);
 
 public sealed record AssetDisposalListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string DisposalKind, byte Status,
     string? ReasonName, string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
@@ -81,6 +99,8 @@ public sealed record AssetDisposalRecord(long? Id, int CompanyId, int Transactio
     public bool IsSponsorship { get; init; }
 
     public string? InvestmentAccountCode { get; init; }
+
+    public IReadOnlyList<AssetDisposalChargeInput> Charges { get; init; } = [];
 }
 
 /// <summary>Valorile unei linii pe un regim dupa validare sau stornare (fa.usp_AssetDisposal_Effects).</summary>
@@ -183,8 +203,8 @@ public static class DisposalKinds
         _ => null,
     };
 
-    /// <summary>Felurile create manual: casarea (M5.1), donatia si aportul (M5.5); celelalte vin cu pasii lor.</summary>
-    public static bool IsManual(string kind) => kind is Scrap or Donation or Contribution;
+    /// <summary>Felurile create manual: casarea (M5.1), donatia si aportul (M5.5), lipsa (M5.6); trecerea in OB vine cu M6.</summary>
+    public static bool IsManual(string kind) => kind is Scrap or Donation or Contribution or Shortage;
 
     /// <summary>Vanzarea si transferul in grup pornesc numai din factura FV-MF (65610).</summary>
     public static bool FromInvoiceOnly(string kind) => kind is Sale or Group;
@@ -229,8 +249,13 @@ public static class DisposalAccounting
     public const string ContributionLoss = "CONTRIBUTION_LOSS";
     public const string ContributionComponent = "AssetContribution";
 
+    /// <summary>Lipsa imputata (M5.6): „4282 = 7581” pentru angajat, „461 = 7581” pentru tert (cu partenerul), fara TVA.</summary>
+    public const string ChargeComponent = "AssetCharge";
+    public const string ChargeEmployee = "CHARGE_EMPLOYEE";
+    public const string ChargeThirdParty = "CHARGE_THIRD_PARTY";
+
     public static IReadOnlyList<AccountingComponent> Components(IEnumerable<DisposalEffect> effects, bool reversal, string? kind = null,
-        string? investmentAccount = null)
+        string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeDto>? charges = null)
     {
         var sign = reversal ? -1m : 1m;
         var book = effects.Where(e => e.BookCode == AssetBooks.Book).ToList();
@@ -264,6 +289,22 @@ public static class DisposalAccounting
             }
         }
 
+        foreach (var c in (charges ?? []).Where(c => c.Treatment == ShortageTreatments.Imputed && c.Amount is > 0m))
+        {
+            var e = book.FirstOrDefault(x => x.AssetId == c.AssetId);
+            if (e is null)
+            {
+                continue;
+            }
+
+            components.Add(new AccountingComponent(ChargeComponent, sign * c.Amount!.Value, sign * c.Amount!.Value)
+            {
+                AssetGroupId = e.AssetGroupId, AssetId = e.AssetId, InventoryNumber = e.InventoryNumber,
+                OperationTypeCode = c.EmployeeId is null ? ChargeThirdParty : ChargeEmployee, CostCenterId = e.CostCenterId, PartnerId = c.PartnerId,
+                SourceLineRef = e.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            });
+        }
+
         return components;
 
         void Add(DisposalEffect e, string component, string operation, decimal amount, int? costCenter)
@@ -283,15 +324,24 @@ public static class DisposalAccounting
     }
 
     public static AccountingPayload? Build(long id, string? number, int? partnerId, DateOnly date, IEnumerable<DisposalEffect> effects, bool reversal,
-        string? kind = null, string? investmentAccount = null)
+        string? kind = null, string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeDto>? charges = null)
     {
-        var components = Components(effects, reversal, kind, investmentAccount);
+        var components = Components(effects, reversal, kind, investmentAccount, charges);
         return components.Count == 0
             ? null
             : new AccountingPayload(FixedAssetDocumentTypes.AssetDisposal, number, date, date, "RON", 1m, [], components)
             {
                 SourceModule = FixedAssetsModule.Code, DocumentId = id, PartnerId = partnerId, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
+                // Analiticul de angajat al lui 4282 vine din document: numai cand toate imputarile sunt catre acelasi angajat.
+                EmployeeId = ChargedEmployee(charges),
             };
+    }
+
+    private static int? ChargedEmployee(IReadOnlyList<AssetDisposalChargeDto>? charges)
+    {
+        var employees = (charges ?? []).Where(c => c.Treatment == ShortageTreatments.Imputed && c.EmployeeId is not null).Select(c => c.EmployeeId)
+            .Distinct().ToList();
+        return employees.Count == 1 ? employees[0] : null;
     }
 
     /// <summary>MijlocFixIesit cu nota: la validare pe data documentului, la stornare pe data stornarii.</summary>
@@ -300,21 +350,52 @@ public static class DisposalAccounting
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(posted);
         return new MijlocFixIesit(document.Id, document.Number ?? string.Empty, document.TransactionCode, document.DisposalKind, document.DocumentDate,
-            document.PartnerId, reversal, Values(posted.Effects, reversal))
+            document.PartnerId, reversal, Values(posted.Effects, reversal, document.DisposalKind == DisposalKinds.Shortage ? document.Charges : null))
         {
             CompanyId = companyId, CorrelationId = correlationId,
             IsSponsorship = document.IsSponsorship,
             IsFreeSupply = document.DisposalKind == DisposalKinds.Donation,
             Accounting = Build(document.Id, document.Number, document.PartnerId, reversal ? date : document.DocumentDate, posted.Effects, reversal,
-                document.DisposalKind, document.InvestmentAccountCode),
+                document.DisposalKind, document.InvestmentAccountCode, document.DisposalKind == DisposalKinds.Shortage ? document.Charges : null),
         };
     }
 
-    public static IReadOnlyList<DisposedAssetValue> Values(IEnumerable<DisposalEffect> effects, bool reversal)
+    /// <summary>
+    /// Valorile pe fisa si regim; la lipsa (charges), marcajele fiscale dupa tratamentul fisei alese (componentele il mostenesc): neimputabila =
+    /// nedeductibila; imputata sau neimputabila = ajustarea TVA dedus (acoperita de asigurare: fara marcaje, C4 decide pe baza dovezilor).
+    /// </summary>
+    public static IReadOnlyList<DisposedAssetValue> Values(IEnumerable<DisposalEffect> effects, bool reversal,
+        IReadOnlyList<AssetDisposalChargeDto>? charges = null)
     {
         var sign = reversal ? -1m : 1m;
-        return [.. effects.Select(e => new DisposedAssetValue(e.AssetId, e.InventoryNumber, e.BookCode, sign * e.GrossValue, sign * e.AccumulatedDepreciation,
-            sign * e.ExitDepreciation, sign * e.Impairment, sign * e.RevaluationReserve, sign * e.NetValue, e.IncomeAmount))];
+        var list = effects.ToList();
+        var assetOfLine = list.GroupBy(e => e.LineId).ToDictionary(g => g.Key, g => g.First().AssetId);
+        var treatment = (charges ?? []).ToDictionary(c => c.AssetId, c => c.Treatment);
+        return [.. list.Select(e =>
+        {
+            var owner = e.ParentLineId is { } parent && assetOfLine.TryGetValue(parent, out var p) ? p : e.AssetId;
+            var t = treatment.TryGetValue(owner, out var x) ? x : (byte)0;
+            return new DisposedAssetValue(e.AssetId, e.InventoryNumber, e.BookCode, sign * e.GrossValue, sign * e.AccumulatedDepreciation,
+                sign * e.ExitDepreciation, sign * e.Impairment, sign * e.RevaluationReserve, sign * e.NetValue, e.IncomeAmount)
+            {
+                IsNonDeductible = t == ShortageTreatments.NonImputable,
+                RequiresVatAdjustment = t is ShortageTreatments.Imputed or ShortageTreatments.NonImputable,
+            };
+        })];
+    }
+
+    /// <summary>Imputarile lipsei (M5.6), la validare sau stornare.</summary>
+    public static IReadOnlyList<ImputareInregistrata> Charges(AssetDisposalDto document, string number, bool reversal, int companyId, Guid correlationId)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var sign = reversal ? -1m : 1m;
+        return [.. document.Charges.Where(c => c.Treatment == ShortageTreatments.Imputed && c.Amount is not null).Select(c =>
+            new ImputareInregistrata(document.Id, number, document.DocumentDate, c.AssetId,
+                document.Lines.FirstOrDefault(l => l.AssetId == c.AssetId)?.InventoryNumber ?? string.Empty, c.EmployeeId, c.PartnerId,
+                sign * c.Amount!.Value, c.DueDate, c.DecisionRef, reversal)
+            {
+                CompanyId = companyId, CorrelationId = correlationId,
+            })];
     }
 }
 
@@ -333,7 +414,7 @@ public sealed record GetAssetDisposal(long Id) : IQuery<AssetDisposalDto>;
 public sealed record CreateAssetDisposal(int TransactionTypeId, DateOnly DocumentDate, int? ReasonId, int? PartnerId, string? Notes,
     IReadOnlyList<AssetDisposalLineInput> Lines, IReadOnlyList<DisposalMemberInput>? Members, int? RecoveryWarehouseId = null,
     IReadOnlyList<AssetDisposalRecoveryInput>? Recoveries = null, string? ContractRef = null, bool IsSponsorship = false,
-    string? InvestmentAccountCode = null) : ICommand<SavedAssetDisposal>;
+    string? InvestmentAccountCode = null, IReadOnlyList<AssetDisposalChargeInput>? Charges = null) : ICommand<SavedAssetDisposal>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.DisposalCreate)]
@@ -341,7 +422,7 @@ public sealed record CreateAssetDisposal(int TransactionTypeId, DateOnly Documen
 public sealed record SaveAssetDisposal(long Id, DateOnly DocumentDate, int? ReasonId, int? PartnerId, string? Notes, IReadOnlyList<AssetDisposalLineInput> Lines,
     IReadOnlyList<DisposalMemberInput>? Members, byte[] RowVersion, int? RecoveryWarehouseId = null,
     IReadOnlyList<AssetDisposalRecoveryInput>? Recoveries = null, string? ContractRef = null, bool IsSponsorship = false,
-    string? InvestmentAccountCode = null) : ICommand<SavedAssetDisposal>;
+    string? InvestmentAccountCode = null, IReadOnlyList<AssetDisposalChargeInput>? Charges = null) : ICommand<SavedAssetDisposal>;
 
 /// <summary>Aprobarea ciornei (Seful administrativ) sau retragerea ei (Approve = false).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -451,6 +532,22 @@ internal static class DisposalRules
     public static bool InvestmentAccount(string code) =>
         code.Length >= 3 && code[..3] is "261" or "262" or "263" or "265" && (code.Length == 3 || code[3] == '.');
 
+    public static void Charges<T>(AbstractValidator<T> validator,
+        System.Linq.Expressions.Expression<Func<T, IReadOnlyList<AssetDisposalChargeInput>?>> charges)
+    {
+        validator.RuleFor(charges).Must(c => c is null || c.Select(x => x.AssetId).Distinct().Count() == c.Count).WithName("charges")
+            .WithMessage("O fișă are un singur tratament al lipsei.");
+        validator.RuleFor(charges).Must(c => c is null || c.All(x => x.Treatment is >= ShortageTreatments.Imputed and <= ShortageTreatments.Insured))
+            .WithName("charges").WithMessage("Tratamentul lipsei este imputată, neimputabilă sau acoperită de asigurare.");
+        validator.RuleFor(charges).Must(c => c is null || c.All(x => x.Amount is null || (x.Amount > 0m && decimal.Round(x.Amount.Value, 2) == x.Amount)))
+            .WithName("charges").WithMessage("Suma imputată este pozitivă, cu cel mult două zecimale.");
+        validator.RuleFor(charges).Must(c => c is null || c.All(x => x.DecisionRef is null || x.DecisionRef.Length <= 100)).WithName("charges")
+            .WithMessage("Actul de imputare are cel mult 100 de caractere.");
+    }
+
+    public static IReadOnlyList<AssetDisposalChargeInput> Clean(IReadOnlyList<AssetDisposalChargeInput>? charges) =>
+        [.. (charges ?? []).Select(c => c with { DecisionRef = TransferErrors.Text(c.DecisionRef) })];
+
     public static ErpException NotFound() => ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Ieșirea nu există în firma curentă.");
 }
 
@@ -463,6 +560,7 @@ internal sealed class CreateAssetDisposalValidator : AbstractValidator<CreateAss
         RuleFor(x => x.ContractRef).MaximumLength(100).WithName("contractRef").WithMessage("Contractul are cel mult 100 de caractere.");
         RuleFor(x => x.InvestmentAccountCode).MaximumLength(20).WithName("investmentAccountCode")
             .WithMessage("Contul titlurilor are cel mult 20 de caractere.");
+        DisposalRules.Charges(this, x => x.Charges);
     }
 }
 
@@ -475,6 +573,7 @@ internal sealed class SaveAssetDisposalValidator : AbstractValidator<SaveAssetDi
         RuleFor(x => x.ContractRef).MaximumLength(100).WithName("contractRef").WithMessage("Contractul are cel mult 100 de caractere.");
         RuleFor(x => x.InvestmentAccountCode).MaximumLength(20).WithName("investmentAccountCode")
             .WithMessage("Contul titlurilor are cel mult 20 de caractere.");
+        DisposalRules.Charges(this, x => x.Charges);
     }
 }
 
@@ -557,6 +656,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             request.PartnerId, null, null, TransferErrors.Text(request.Notes), request.Lines, request.Members ?? [], null)
         {
             ContractRef = TransferErrors.Text(request.ContractRef), IsSponsorship = request.IsSponsorship, InvestmentAccountCode = investment,
+            Charges = DisposalRules.Clean(request.Charges),
             RecoveryWarehouseId = request.RecoveryWarehouseId,
             Recoveries = await RecoveriesAsync(request.Recoveries, cancellationToken).ConfigureAwait(false),
         }, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -579,6 +679,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             request.Lines, request.Members ?? [], request.RowVersion)
         {
             ContractRef = TransferErrors.Text(request.ContractRef), IsSponsorship = request.IsSponsorship, InvestmentAccountCode = investment,
+            Charges = DisposalRules.Clean(request.Charges),
             RecoveryWarehouseId = request.RecoveryWarehouseId,
             Recoveries = await RecoveriesAsync(request.Recoveries, cancellationToken).ConfigureAwait(false),
         }, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -620,6 +721,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         }
 
         await EnqueueAsync(document with { Number = number.Formatted }, posted, document.DocumentDate, reversal: false, cancellationToken).ConfigureAwait(false);
+        foreach (var charge in DisposalAccounting.Charges(document, number.Formatted, reversal: false, context.CompanyId, context.CorrelationId))
+        {
+            await outbox.EnqueueAsync(charge, cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("FixedAssets.AssetDisposal", document.Id, new { Validated = true, Number = number.Formatted, Assets = document.Lines.Count, Recovery = intakeNumber });
         return new SavedAssetDisposal(document.Id, rowVersion);
     }
@@ -640,6 +746,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         var posted = await store.ReverseAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, date, reason, fromInvoice: false,
             cancellationToken).ConfigureAwait(false);
         await EnqueueAsync(document, posted, date, reversal: true, cancellationToken).ConfigureAwait(false);
+        foreach (var charge in DisposalAccounting.Charges(document, document.Number ?? string.Empty, reversal: true, context.CompanyId, context.CorrelationId))
+        {
+            await outbox.EnqueueAsync(charge, cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("FixedAssets.AssetDisposal", document.Id, new { Reversed = true, ReversalDate = date, Reason = reason });
         return new SavedAssetDisposal(document.Id, posted.RowVersion);
     }

@@ -19197,6 +19197,38 @@ export interface components {
             /** Format: double */
             netValue: number;
         };
+        AssetDisposalChargeDto: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: uint8 */
+            treatment: number;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            /** Format: double */
+            amount: null | number;
+            /** Format: date */
+            dueDate: null | string;
+            decisionRef: null | string;
+        };
+        AssetDisposalChargeInput: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: uint8 */
+            treatment: number;
+            /** Format: int32 */
+            employeeId?: null | number;
+            /** Format: int32 */
+            partnerId?: null | number;
+            /** Format: double */
+            amount?: null | number;
+            /** Format: date */
+            dueDate?: null | string;
+            decisionRef?: null | string;
+        };
         AssetDisposalDto: {
             /** Format: int64 */
             id: number;
@@ -19246,6 +19278,7 @@ export interface components {
             contractRef?: null | string;
             isSponsorship?: boolean;
             investmentAccountCode?: null | string;
+            charges?: components["schemas"]["AssetDisposalChargeDto"][];
         };
         AssetDisposalLineDto: {
             /** Format: int64 */
@@ -23040,6 +23073,7 @@ export interface components {
             /** @default false */
             isSponsorship: boolean;
             investmentAccountCode?: null | string;
+            charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
         };
         CreateAssetRestructure: {
             /** Format: int32 */
@@ -37153,6 +37187,7 @@ export interface components {
             /** @default false */
             isSponsorship: boolean;
             investmentAccountCode?: null | string;
+            charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
         };
         SaveAssetIntake: {
             /** Format: int64 */

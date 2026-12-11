@@ -17,7 +17,8 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetDisposal_Save
     @Recoveries          fa.AssetDisposalRecoveryList READONLY,
     @ContractRef         nvarchar(100) = NULL,
     @IsSponsorship       bit = 0,
-    @InvestmentAccountCode varchar(20) = NULL
+    @InvestmentAccountCode varchar(20) = NULL,
+    @Charges             fa.AssetDisposalChargeList READONLY
 AS
 BEGIN
     -- Ciorna iesirii (02.15 M5 3.1), in tranzactia aplicatiei (SP-03): antetul, fisele si comisia, inlocuite la fiecare salvare; aprobarea data se
@@ -26,6 +27,8 @@ BEGIN
     -- Fisa rezervata de alta factura FV-MF (pasul M5.3) e refuzata (65603).
     -- Materialele recuperate (M5 3.3, pasul M5.2) numai la casare, cu gestiunea lor, pe variante stocabile active; gestiunea o verifica Stocurile la validare.
     -- Donatia si aportul (pasul M5.5): contractul, marcajul de sponsorizare (numai la donatie) si contul titlurilor (numai la aport, 26x).
+    -- Lipsa (pasul M5.6): tratamentul fiselor alese (1 imputata, 2 neimputabila, 3 asigurata), numai la SHORTAGE; imputata cere exact o persoana
+    -- (angajatul firmei sau un tert) si suma pozitiva (65630). Tratamentul lipsa si suma sub valoarea neta se verifica la validare.
     -- 65015 inexistenta, 65016 versiunea, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -57,6 +60,21 @@ BEGIN
                WHERE v.Id IS NULL OR v.IsActive = 0 OR i.IsStockable = 0)
         THROW 65406, N'Un material recuperat nu este un articol stocabil activ.', 1;
     IF NOT EXISTS (SELECT 1 FROM @Recoveries) SET @RecoveryWarehouseId = NULL;
+    IF EXISTS (SELECT 1 FROM @Charges) AND @DisposalKind <> 'SHORTAGE'
+        THROW 65406, N'Tratamentul lipsei se trece numai la ieșirea prin lipsă.', 1;
+    IF EXISTS (SELECT 1 FROM @Charges AS c WHERE NOT EXISTS (SELECT 1 FROM @Lines AS l WHERE l.AssetId = c.AssetId))
+        THROW 65406, N'Tratamentul lipsei privește o fișă care nu e pe document.', 1;
+    IF EXISTS (SELECT 1 FROM @Charges WHERE Treatment NOT IN (1, 2, 3)
+                   OR (Treatment <> 1 AND (EmployeeId IS NOT NULL OR PartnerId IS NOT NULL OR Amount IS NOT NULL)))
+        THROW 65406, N'Persoana și suma se trec numai la lipsa imputată.', 1;
+    IF EXISTS (SELECT 1 FROM @Charges WHERE Treatment = 1
+                   AND (Amount IS NULL OR Amount <= 0 OR (EmployeeId IS NULL AND PartnerId IS NULL) OR (EmployeeId IS NOT NULL AND PartnerId IS NOT NULL)))
+        THROW 65630, N'Lipsa imputată cere o singură persoană (angajat sau terț) și suma imputată.', 1;
+    IF EXISTS (SELECT 1 FROM @Charges AS c WHERE c.EmployeeId IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM core.Employee AS e WHERE e.Id = c.EmployeeId AND e.CompanyId = @CompanyId))
+        THROW 65406, N'Persoana imputată nu este angajat al firmei.', 1;
+    IF EXISTS (SELECT 1 FROM @Charges AS c WHERE c.PartnerId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Partner AS p WHERE p.Id = c.PartnerId))
+        THROW 65406, N'Terțul imputat nu există.', 1;
     IF EXISTS (SELECT 1 FROM @Lines AS s WHERE NOT EXISTS (SELECT 1 FROM fa.Asset AS a WHERE a.Id = s.AssetId AND a.CompanyId = @CompanyId))
         THROW 65015, N'O fișă aleasă nu există în firma curentă.', 1;
 
@@ -101,6 +119,7 @@ BEGIN
         DELETE FROM fa.AssetDisposalLine WHERE AssetDisposalId = @Id;
         DELETE FROM fa.AssetDisposalMember WHERE AssetDisposalId = @Id;
         DELETE FROM fa.AssetDisposalRecovery WHERE AssetDisposalId = @Id;
+        DELETE FROM fa.AssetDisposalCharge WHERE AssetDisposalId = @Id;
     END;
 
     -- Fisele alese si componentele active ale lor (un singur nivel: componenta nu are componente, M2 3.5).
@@ -161,6 +180,9 @@ BEGIN
     SELECT @Id, CAST(ROW_NUMBER() OVER (ORDER BY v.Code, r.ItemVariantId) AS smallint), r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount
     FROM @Recoveries AS r
     JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId;
+
+    INSERT INTO fa.AssetDisposalCharge (AssetDisposalId, AssetId, Treatment, EmployeeId, PartnerId, Amount, DueDate, DecisionRef)
+    SELECT @Id, AssetId, Treatment, EmployeeId, PartnerId, Amount, DueDate, DecisionRef FROM @Charges;
 
     SELECT Id, RowVersion FROM fa.AssetDisposal WHERE Id = @Id;
 END;

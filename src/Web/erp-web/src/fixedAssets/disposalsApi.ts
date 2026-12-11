@@ -13,13 +13,16 @@ export type Disposal = S['AssetDisposalDto'];
 export type DisposalLine = S['AssetDisposalLineDto'];
 export type DisposalBook = S['AssetDisposalBookDto'];
 export type RecoveryVariant = S['RecoveryVariantDto'];
+export type DisposalCharge = S['AssetDisposalChargeDto'];
 
 export const DISPOSAL_DOCUMENT_TYPE = 'FixedAssets.AssetDisposal';
 export const SCRAP_BEHAVIOR = 'Disposal.Scrap';
 export const DISPOSAL_KINDS = ['SALE', 'SCRAP', 'SHORTAGE', 'DONATION', 'CONTRIBUTION', 'GROUP', 'TO_OB'] as const;
 
-/** Ieșirile create din acest ecran, cu comportamentul tranzacției lor: casarea (M5.1), donația și aportul (M5.5). */
-export const MANUAL_KINDS = { SCRAP: 'Disposal.Scrap', DONATION: 'Disposal.Donation', CONTRIBUTION: 'Disposal.Contribution' } as const;
+/** Ieșirile create din acest ecran, cu comportamentul tranzacției lor: casarea (M5.1), donația și aportul (M5.5), lipsa (M5.6). */
+export const MANUAL_KINDS = {
+  SCRAP: 'Disposal.Scrap', DONATION: 'Disposal.Donation', CONTRIBUTION: 'Disposal.Contribution', SHORTAGE: 'Disposal.CountShortage',
+} as const;
 export type ManualKind = keyof typeof MANUAL_KINDS;
 export const isManualKind = (kind: string): kind is ManualKind => Object.hasOwn(MANUAL_KINDS, kind);
 
@@ -41,12 +44,28 @@ export interface RecoveryDraft {
   readonly unitPrice: string;
 }
 
-/** O fișă din ciornă; valoarea de aport (numai la aport) ca text românesc. */
+/** Tratamentul lipsei: 1 imputată, 2 neimputabilă, 3 acoperită de asigurare (0 = neales). */
+export const SHORTAGE_TREATMENTS = [1, 2, 3] as const;
+
+/** Imputarea unei fișe lipsă: angajatul sau terțul, suma fără TVA (text românesc), scadența și actul de imputare. */
+export interface ChargeDraft {
+  readonly treatment: number;
+  readonly employeeId: number | null;
+  readonly partner: { readonly id: number; readonly name: string } | null;
+  readonly amount: string;
+  readonly dueDate: string;
+  readonly decisionRef: string;
+}
+
+export const emptyCharge: ChargeDraft = { treatment: 0, employeeId: null, partner: null, amount: '', dueDate: '', decisionRef: '' };
+
+/** O fișă din ciornă; valoarea de aport (numai la aport) ca text românesc; tratamentul lipsei (numai la lipsă). */
 export interface DisposalAssetDraft {
   readonly id: number;
   readonly inventoryNumber: string;
   readonly name: string;
   readonly incomeAmount: string;
+  readonly charge: ChargeDraft;
 }
 
 export interface DisposalDraft {
@@ -67,7 +86,8 @@ export interface DisposalDraft {
 
 export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.pif.memberRequired' | 'fa.pif.oneChairman' | 'fa.pif.duplicateMember'
   | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid' | 'fa.imf.partnerRequired'
-  | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid';
+  | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid' | 'fa.imf.treatmentRequired'
+  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid';
 
 /**
  * Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări); la donație și aport partenerul și contractul,
@@ -84,7 +104,13 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
   if (draft.recoveries.length > 0 && draft.warehouseId === null) errors.push('fa.imf.recoveryWarehouseRequired');
   if (draft.recoveries.some((r) => !((parseAmount(r.qty) ?? 0) > 0))) errors.push('fa.imf.recoveryQtyInvalid');
   if (draft.recoveries.some((r) => !((parseAmount(r.unitPrice) ?? -1) >= 0))) errors.push('fa.imf.recoveryPriceInvalid');
-  if (draft.kind !== 'SCRAP') {
+  if (draft.kind === 'SHORTAGE') {
+    if (draft.assets.some((a) => a.charge.treatment === 0)) errors.push('fa.imf.treatmentRequired');
+    const imputed = draft.assets.filter((a) => a.charge.treatment === 1).map((a) => a.charge);
+    if (imputed.some((c) => (c.employeeId === null) === (c.partner === null))) errors.push('fa.imf.chargePersonRequired');
+    if (imputed.some((c) => !((parseAmount(c.amount) ?? 0) > 0))) errors.push('fa.imf.chargeAmountInvalid');
+  }
+  if (draft.kind === 'DONATION' || draft.kind === 'CONTRIBUTION') {
     if (draft.partner === null) errors.push('fa.imf.partnerRequired');
     if (draft.contractRef.trim() === '') errors.push('fa.imf.contractRequired');
   }
@@ -129,13 +155,21 @@ export function useDisposal(id: number | undefined) {
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
 
 const body = (d: DisposalDraft) => ({
-  documentDate: d.date, reasonId: d.reasonId, partnerId: d.kind === 'SCRAP' ? null : d.partner?.id ?? null, notes: text(d.notes),
+  documentDate: d.date, reasonId: d.reasonId, partnerId: d.kind === 'DONATION' || d.kind === 'CONTRIBUTION' ? d.partner?.id ?? null : null, notes: text(d.notes),
   contractRef: text(d.contractRef), isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
   investmentAccountCode: d.kind === 'CONTRIBUTION' ? text(d.investmentAccountCode) : null,
   lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   recoveryWarehouseId: d.recoveries.length === 0 ? null : d.warehouseId,
   recoveries: d.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),
+  charges: d.kind !== 'SHORTAGE' ? [] : d.assets.filter((a) => a.charge.treatment > 0).map((a) => {
+    const imputed = a.charge.treatment === 1;
+    return {
+      assetId: a.id, treatment: a.charge.treatment, employeeId: imputed ? a.charge.employeeId : null, partnerId: imputed ? a.charge.partner?.id ?? null : null,
+      amount: imputed ? parseAmount(a.charge.amount) ?? null : null, dueDate: imputed && a.charge.dueDate !== '' ? a.charge.dueDate : null,
+      decisionRef: imputed ? text(a.charge.decisionRef) : null,
+    };
+  }),
 });
 
 export function useRecoveryWarehouses(enabled: boolean) {

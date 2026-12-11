@@ -367,3 +367,20 @@ JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem =
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Lipsa imputata (02.15 M5 3.4, pasul M5.6): componenta AssetCharge, „4282 = 7581” catre angajat (CHARGE_EMPLOYEE, analiticul angajatului din document)
+-- si „461 = 7581” catre tert (CHARGE_THIRD_PARTY, cu partenerul), venitul cu centrul de cost. Fara TVA: suma imputata nu e in sfera TVA (normele
+-- Codului fiscal pct. 7 alin. 5 si pct. 79 alin. 10); ajustarea TVA dedus o propune C4. Se adauga variantei standard a modelului MijlocFixIesit,
+-- doar daca lipsesc.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (30, 'AssetCharge', N'CHARGE_EMPLOYEE',    1, 'ChargeReceivableEmployee',   N'4282', 2),
+        (31, 'AssetCharge', N'CHARGE_EMPLOYEE',    2, 'ChargeIncome',               N'7581', 4),
+        (32, 'AssetCharge', N'CHARGE_THIRD_PARTY', 1, 'ChargeReceivableThirdParty', N'461',  1),
+        (33, 'AssetCharge', N'CHARGE_THIRD_PARTY', 2, 'ChargeIncome',               N'7581', 4))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

@@ -94195,6 +94195,127 @@
           }
         }
       },
+      "AssetDisposalChargeDto": {
+        "required": [
+          "assetId",
+          "treatment",
+          "employeeId",
+          "employeeName",
+          "partnerId",
+          "partnerName",
+          "amount",
+          "dueDate",
+          "decisionRef"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "treatment": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "employeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "decisionRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AssetDisposalChargeInput": {
+        "required": [
+          "assetId",
+          "treatment"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "treatment": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "decisionRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AssetDisposalDto": {
         "required": [
           "id",
@@ -94409,6 +94530,12 @@
               "null",
               "string"
             ]
+          },
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalChargeDto"
+            }
           }
         }
       },
@@ -108186,6 +108313,15 @@
               "null",
               "string"
             ]
+          },
+          "charges": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalChargeInput"
+            }
           }
         }
       },
@@ -159138,6 +159274,15 @@
               "null",
               "string"
             ]
+          },
+          "charges": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalChargeInput"
+            }
           }
         }
       },

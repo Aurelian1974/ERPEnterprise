@@ -246,6 +246,68 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M5-A5")]
+    public async Task The_imputed_shortage_needs_a_treatment_at_least_the_net_value_and_books_4282_7581_without_vat()
+    {
+        Allow();
+        var projector = await Asset("Videoproiector Epson (lipsă)", 7_200m, 5_400m);
+        var screen = await Asset("Ecran proiecție (lipsă)", 900m, 300m);
+        var rate = await DecemberRate(projector);
+        var screenRate = await DecemberRate(screen);
+        var net = 7_200m - 5_400m - rate;
+        var employee = await Admin();
+        var shortage = await Transaction("IMF-LIP");
+        var lines = new[] { new AssetDisposalLineInput(projector), new AssetDisposalLineInput(screen) };
+
+        // Fara tratament validarea e refuzata (65630); imputata fara persoana, la salvare (65630).
+        var saved = await Send(new CreateAssetDisposal(shortage, ExitDay, null, null, "Lipsă la inventar", lines, null));
+        var draft = await Send(new GetAssetDisposal(saved.Id));
+        Assert.Equal("FA_CHARGE_PERSON_REQUIRED", await Error(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion))));
+        Assert.Equal("FA_CHARGE_PERSON_REQUIRED", await Error(() => Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null,
+            draft.RowVersion, Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, Amount: 2_100m)]))));
+
+        // Suma sub valoarea neta e refuzata la validare (65631).
+        await Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null, draft.RowVersion,
+            Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, employee, Amount: 100m, DueDate: ExitDay, DecisionRef: "Decizia 21/2026"),
+                new AssetDisposalChargeInput(screen, ShortageTreatments.NonImputable)]));
+        draft = await Send(new GetAssetDisposal(saved.Id));
+        Assert.Equal(2, draft.Charges.Count);
+        Assert.Equal("FA_CHARGE_BELOW_NET", await Error(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion))));
+
+        await Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null, draft.RowVersion,
+            Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, employee, Amount: 2_100m, DueDate: ExitDay, DecisionRef: "Decizia 21/2026"),
+                new AssetDisposalChargeInput(screen, ShortageTreatments.NonImputable)]));
+        draft = await Send(new GetAssetDisposal(saved.Id));
+        await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+        Assert.Equal((byte)8, await Status(projector));
+
+        var charge = JsonSerializer.Deserialize<Erp.FixedAssets.Contracts.ImputareInregistrata>(await Query<string>(
+            "SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.ImputareInregistrata' AND Payload LIKE @Id ORDER BY Id",
+            new { Id = $"%\"assetDisposalId\":{draft.Id},%" }), Json)!;
+        Assert.Equal((projector, (int?)employee, 2_100m, "Decizia 21/2026"), (charge.AssetId, charge.EmployeeId, charge.Amount, charge.DecisionRef));
+        var exited = JsonSerializer.Deserialize<MijlocFixIesit>(await Query<string>(
+            "SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.MijlocFixIesit' AND Payload LIKE @Id ORDER BY Id",
+            new { Id = $"%\"assetDisposalId\":{draft.Id},%" }), Json)!;
+        Assert.All(exited.Assets.Where(a => a.AssetId == screen), a => Assert.True(a.IsNonDeductible && a.RequiresVatAdjustment));
+        Assert.All(exited.Assets.Where(a => a.AssetId == projector), a => Assert.True(!a.IsNonDeductible && a.RequiresVatAdjustment));
+
+        await Post(draft.Id);
+        var entries = await Entries(draft.Id);
+        Assert.Contains(entries, e => e.Account == "4282" && e.Debit == 2_100m);
+        Assert.Contains(entries, e => e.Account == "7581" && e.Credit == 2_100m);
+        Assert.Contains(entries, e => e.Account == "6583" && e.Debit == net + 900m - 300m - screenRate);
+        Assert.DoesNotContain(entries, e => e.Account == "4427");
+
+        // Stornarea publica imputarea cu semn opus.
+        var done = await Send(new GetAssetDisposal(draft.Id));
+        await Send(new ReverseAssetDisposal(done.Id, ExitDay, "Bunul a fost găsit", done.RowVersion));
+        Assert.Equal(-2_100m, await Query<decimal>("""
+            SELECT SUM(CAST(JSON_VALUE(Payload, '$.amount') AS decimal(19,2))) FROM core.Outbox
+            WHERE EventType LIKE N'%.ImputareInregistrata' AND Payload LIKE @Id AND JSON_VALUE(Payload, '$.isReversal') = 'true'
+            """, new { Id = $"%\"assetDisposalId\":{draft.Id},%" }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M5-A6")]
     public async Task The_parent_leaves_with_its_active_components_and_a_scrap_needs_them_on_the_document()
     {

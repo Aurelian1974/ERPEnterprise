@@ -100,7 +100,65 @@ public sealed class DisposalRulesTests
         DisposalRules.Details(DisposalKinds.Scrap, null, null, false, null, [new AssetDisposalLineInput(118)]);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A5")]
+    public void The_imputed_shortage_books_the_receivable_on_the_employee_or_the_third_party_without_vat()
+    {
+        var effects = new[] { Effect("BOOK", 7_200m, 5_400m, 0m) with { AssetId = 402, InventoryNumber = "MF 000402" },
+            Effect("BOOK", 3_000m, 3_000m, 0m) with { LineId = 9, AssetId = 403, InventoryNumber = "MF 000403" } };
+        var charges = new[]
+        {
+            new AssetDisposalChargeDto(402, ShortageTreatments.Imputed, 17, "Pavel Mihnea", null, null, 2_100m, new DateOnly(2026, 12, 31), "Decizia 21/2026"),
+            new AssetDisposalChargeDto(403, ShortageTreatments.Imputed, null, null, 44, "Transport Exemplu SRL", 300m, null, null),
+        };
+
+        var payload = DisposalAccounting.Build(34, "IMF 000034", null, new DateOnly(2026, 12, 31), effects, reversal: false, DisposalKinds.Shortage,
+            null, charges)!;
+
+        var charged = payload.Components.Where(c => c.Component == DisposalAccounting.ChargeComponent).ToList();
+        Assert.Equal([(DisposalAccounting.ChargeEmployee, 2_100m, (int?)null), (DisposalAccounting.ChargeThirdParty, 300m, (int?)44)],
+            charged.Select(c => (c.OperationTypeCode, c.AmountRon, c.PartnerId)));
+        Assert.All(charged, c => Assert.Equal(12, c.CostCenterId));
+        Assert.Equal(17, payload.EmployeeId);
+        Assert.Equal(1_800m, payload.Components.Single(c => c.OperationTypeCode == DisposalAccounting.Net).AmountRon);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A5")]
+    public void The_shortage_marks_the_vat_adjustment_and_the_non_deductible_expense_by_treatment_and_the_components_inherit_it()
+    {
+        var parent = Effect("BOOK", 7_200m, 5_400m, 0m) with { AssetId = 402 };
+        var child = Effect("BOOK", 500m, 100m, 0m) with { LineId = 8, AssetId = 404, ParentLineId = 7 };
+        var insured = Effect("BOOK", 900m, 100m, 0m) with { LineId = 10, AssetId = 405 };
+
+        var values = DisposalAccounting.Values([parent, child, insured], reversal: false,
+        [
+            new AssetDisposalChargeDto(402, ShortageTreatments.NonImputable, null, null, null, null, null, null, null),
+            new AssetDisposalChargeDto(405, ShortageTreatments.Insured, null, null, null, null, null, null, null),
+        ]);
+
+        Assert.Equal([(true, true), (true, true), (false, false)], values.Select(v => (v.IsNonDeductible, v.RequiresVatAdjustment)));
+        Assert.All(DisposalAccounting.Values([parent], reversal: false), v => Assert.False(v.IsNonDeductible || v.RequiresVatAdjustment));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A5")]
+    public void The_charge_event_carries_the_person_the_amount_and_is_negative_on_reversal()
+    {
+        var document = new AssetDisposalDto(34, 5, "IMF-LIP", "Lipsă", DisposalKinds.Shortage, "IMF 000034", new DateOnly(2026, 12, 31), null, null, null, null,
+            null, null, null, null, 3, null, null, null, null, DateTime.UtcNow, 1,
+            [new AssetDisposalLineDto(7, 1, 402, "MF 000402", "Videoproiector", 8, 3, "IT", null, null, null, null, 2, true)], [], [], null, null, null, [], [1])
+        {
+            Charges = [new AssetDisposalChargeDto(402, ShortageTreatments.Imputed, 17, "Pavel Mihnea", null, null, 2_100m, new DateOnly(2026, 12, 31), "D 21")],
+        };
+
+        var charge = Assert.Single(DisposalAccounting.Charges(document, "IMF 000034", reversal: true, 1, Guid.Empty));
+
+        Assert.Equal(("MF 000402", 17, -2_100m, true), (charge.InventoryNumber, charge.EmployeeId!.Value, charge.Amount, charge.IsReversal));
+    }
+
     [Theory]
+    [InlineData("Disposal.CountShortage", "SHORTAGE", true)]
     [InlineData("Disposal.Donation", "DONATION", true)]
     [InlineData("Disposal.Contribution", "CONTRIBUTION", true)]
     [InlineData("Disposal.Scrap", "SCRAP", true)]

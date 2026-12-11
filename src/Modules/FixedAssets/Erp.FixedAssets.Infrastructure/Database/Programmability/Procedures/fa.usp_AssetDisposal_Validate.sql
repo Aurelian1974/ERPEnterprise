@@ -32,6 +32,11 @@ BEGIN
     IF @Kind IN ('SCRAP', 'TO_OB')
        AND (NOT EXISTS (SELECT 1 FROM fa.AssetDisposalMember WHERE AssetDisposalId = @Id AND IsChairman = 1) OR @ApprovedAt IS NULL)
         THROW 65620, N'Casarea și trecerea în obiecte de inventar cer comisia, cu președinte, și aprobarea șefului administrativ.', 1;
+    -- Lipsa (pasul M5.6): fiecare fisa aleasa (nu componentele adaugate automat) are tratamentul (65630).
+    IF @Kind = 'SHORTAGE' AND EXISTS (SELECT 1 FROM fa.AssetDisposalLine AS l
+                                      WHERE l.AssetDisposalId = @Id AND l.ParentLineId IS NULL
+                                        AND NOT EXISTS (SELECT 1 FROM fa.AssetDisposalCharge AS c WHERE c.AssetDisposalId = @Id AND c.AssetId = l.AssetId))
+        THROW 65630, N'Alegeți tratamentul fiecărei fișe lipsă: imputată, neimputabilă sau acoperită de asigurare.', 1;
 
     DECLARE @Month date = DATEFROMPARTS(YEAR(@Date), MONTH(@Date), 1);
     DECLARE @Assets fa.AssetIdList;
@@ -115,6 +120,21 @@ BEGIN
                  WHERE g.DocumentType = 'FixedAssets.AssetDisposal' AND g.DocumentId = @Id AND g.DocumentLineId = l.Id AND g.BookCode = v.BookCode
                    AND g.MovementType = 'DEPRECIATION') AS x
     WHERE l.AssetDisposalId = @Id;
+
+    -- Suma imputata e cel putin valoarea neta BOOK a fisei cu componentele ei (M5 3.4; 65631).
+    DECLARE @BelowNet nvarchar(400) = (
+        SELECT TOP (1) CONCAT(N'Suma imputată pentru ', a.InventoryNumber, N' (', FORMAT(c.Amount, 'N2', 'ro-RO'), N') este sub valoarea netă (',
+                              FORMAT(n.NetValue, 'N2', 'ro-RO'), N').')
+        FROM fa.AssetDisposalCharge AS c
+        JOIN fa.Asset AS a ON a.Id = c.AssetId
+        JOIN fa.AssetDisposalLine AS l ON l.AssetDisposalId = @Id AND l.AssetId = c.AssetId
+        CROSS APPLY (SELECT SUM(k.NetValue) AS NetValue
+                     FROM fa.AssetDisposalLine AS x
+                     JOIN fa.AssetDisposalLineBook AS k ON k.AssetDisposalLineId = x.Id AND k.BookCode = 'BOOK'
+                     WHERE x.AssetDisposalId = @Id AND (x.Id = l.Id OR x.ParentLineId = l.Id)) AS n
+        WHERE c.AssetDisposalId = @Id AND c.Treatment = 1 AND c.Amount < n.NetValue);
+    IF @BelowNet IS NOT NULL
+        THROW 65631, @BelowNet, 1;
 
     INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, ImpairmentDelta, ReserveDelta, DocumentType,
         DocumentId, DocumentLineId, CreatedBy)

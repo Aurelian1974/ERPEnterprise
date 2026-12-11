@@ -178,13 +178,15 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65482] = (ErpErrorKind.Conflict, "FA_SPLIT_TOTALS_MISMATCH"),
         [65490] = (ErpErrorKind.Conflict, "FA_REVERSE_BLOCKED"),
 
-        // M5 Iesirile (65600–65749, M5 7; 65604 adaugat la M5.1, 65651 la M5.4).
+        // M5 Iesirile (65600–65749, M5 7; 65604 adaugat la M5.1, 65651 la M5.4, 65631 la M5.6).
         [65601] = (ErpErrorKind.Conflict, "FA_ASSET_CANNOT_EXIT"),
         [65602] = (ErpErrorKind.Conflict, "FA_EXIT_BEFORE_LAST_OPERATION"),
         [65603] = (ErpErrorKind.Conflict, "FA_ASSET_RESERVED_BY_INVOICE"),
         [65604] = (ErpErrorKind.Conflict, "FA_ASSET_ON_OTHER_DISPOSAL"),
         [65610] = (ErpErrorKind.Validation, "FA_SALE_ONLY_FROM_SALES"),
         [65620] = (ErpErrorKind.Validation, "FA_COMMITTEE_REQUIRED"),
+        [65630] = (ErpErrorKind.Validation, "FA_CHARGE_PERSON_REQUIRED"),
+        [65631] = (ErpErrorKind.Validation, "FA_CHARGE_BELOW_NET"),
         [65650] = (ErpErrorKind.Validation, "FA_GROUP_PARTNER_NOT_COMPANY"),
         [65651] = (ErpErrorKind.Conflict, "FA_GROUP_TARGET_NOT_READY"),
         [65690] = (ErpErrorKind.Conflict, "FA_EXIT_REVERSE_BLOCKED"),

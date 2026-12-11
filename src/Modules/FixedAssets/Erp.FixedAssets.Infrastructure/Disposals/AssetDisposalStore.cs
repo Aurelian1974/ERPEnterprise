@@ -31,12 +31,14 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var books = await grid.ReadAsync<AssetDisposalBookDto>().ConfigureAwait(false);
         var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
         var recoveries = await grid.ReadAsync<AssetDisposalRecoveryDto>().ConfigureAwait(false);
+        var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeDto(c.AssetId, c.Treatment, c.EmployeeId,
+            c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, Date(c.DueDate), c.DecisionRef)).ToList();
         return new AssetDisposalDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
             h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion)
         {
-            ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode,
+            ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode, Charges = charges,
         };
     }
 
@@ -49,6 +51,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
             Lines = LineTable(record.Lines), Members = MemberTable(record.Members), record.RecoveryWarehouseId,
             Recoveries = RecoveryTable(record.Recoveries), record.ContractRef, record.IsSponsorship, record.InvestmentAccountCode,
+            Charges = ChargeTable(record.Charges),
         }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
     }
@@ -161,6 +164,25 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         return table.AsTableValuedParameter("fa.AssetDisposalRecoveryList");
     }
 
+    private static SqlMapper.ICustomQueryParameter ChargeTable(IEnumerable<AssetDisposalChargeInput> charges)
+    {
+        var table = new DataTable();
+        table.Columns.Add("AssetId", typeof(long));
+        table.Columns.Add("Treatment", typeof(byte));
+        table.Columns.Add("EmployeeId", typeof(int));
+        table.Columns.Add("PartnerId", typeof(int));
+        table.Columns.Add("Amount", typeof(decimal));
+        table.Columns.Add("DueDate", typeof(DateTime));
+        table.Columns.Add("DecisionRef", typeof(string));
+        foreach (var c in charges)
+        {
+            table.Rows.Add(c.AssetId, c.Treatment, (object?)c.EmployeeId ?? DBNull.Value, (object?)c.PartnerId ?? DBNull.Value, (object?)c.Amount ?? DBNull.Value,
+                (object?)Date(c.DueDate) ?? DBNull.Value, (object?)c.DecisionRef ?? DBNull.Value);
+        }
+
+        return table.AsTableValuedParameter("fa.AssetDisposalChargeList");
+    }
+
     private async Task<PostedAssetDisposal> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
@@ -206,6 +228,9 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, string DisposalKind, byte Status, string? ReasonName,
         string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
+
+    private sealed record ChargeRow(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName, decimal? Amount,
+        DateTime? DueDate, string? DecisionRef);
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
         DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,

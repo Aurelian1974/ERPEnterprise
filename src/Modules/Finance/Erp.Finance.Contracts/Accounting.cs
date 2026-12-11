@@ -178,6 +178,11 @@ public static class AssetAccountKeys
     public const string AssetContributionGain = "AssetContributionGain";
     public const string AssetContributionLoss = "AssetContributionLoss";
 
+    /// <summary>Lipsa imputata (M5.6): creanta asupra angajatului (4282) sau a tertului (461) si venitul din imputare (7581), fara TVA.</summary>
+    public const string ChargeReceivableEmployee = "ChargeReceivableEmployee";
+    public const string ChargeReceivableThirdParty = "ChargeReceivableThirdParty";
+    public const string ChargeIncome = "ChargeIncome";
+
     /// <summary>Cheile care primesc analiticul de loc si gestiune al fisei (21x, 28xx, 29x; M4.1b).</summary>
     public static IReadOnlyList<string> PlacementAnalytic { get; } = [FixedAsset, AccumulatedDepreciation, ImpairmentAllowance];
 
@@ -210,5 +215,8 @@ public static class AssetAccountKeys
         [ContributedInvestment] = "ContributedInvestment",
         [AssetContributionGain] = "AssetContributionGain",
         [AssetContributionLoss] = "AssetContributionLoss",
+        [ChargeReceivableEmployee] = "ChargeReceivableEmployee",
+        [ChargeReceivableThirdParty] = "ChargeReceivableThirdParty",
+        [ChargeIncome] = "ChargeIncome",
     };
 }

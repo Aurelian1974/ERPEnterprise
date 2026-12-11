@@ -86,13 +86,35 @@ public sealed record MijlocFixRestructurat(long AssetRestructureId, string Numbe
 /// deprecierea, rezerva din reevaluare transferata, valoarea neta si venitul liniei (pretul facturii, valoarea de aport), cand exista.
 /// </summary>
 public sealed record DisposedAssetValue(long AssetId, string InventoryNumber, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation,
-    decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue, decimal? IncomeAmount);
+    decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue, decimal? IncomeAmount)
+{
+    /// <summary>
+    /// Lipsa neimputabila, neacoperita de asigurare (M5.6): cheltuiala si TVA-ul aferent sunt nedeductibile la impozitul pe profit (Codul fiscal
+    /// art. 25 alin. 4 lit. c), cu exceptiile legii, pe care le decide C4.
+    /// </summary>
+    public bool IsNonDeductible { get; init; }
+
+    /// <summary>
+    /// Lipsa fisei (imputata sau neimputabila, M5.6): C4 ajusteaza TVA-ul dedus pentru bunul de capital in perioada de ajustare (art. 305 alin. 4
+    /// lit. d; normele pct. 79 alin. 10), fara TVA colectat pe suma imputata.
+    /// </summary>
+    public bool RequiresVatAdjustment { get; init; }
+}
+
+/// <summary>
+/// Imputarea unei fise lipsa (02.15 M5 3.4, pasul M5.6), la validarea iesirii IMF-LIP sau la stornarea ei (IsReversal): angajatul sau tertul,
+/// suma (fara TVA: suma imputata nu e in sfera TVA, normele Codului fiscal pct. 79 alin. 10), scadenta si actul de imputare. Nota („4282” sau
+/// „461” = „7581”) e pe MijlocFixIesit; consumatori: 02.11 (retinerea, viitor), M6 (predarea la plecare).
+/// </summary>
+public sealed record ImputareInregistrata(long AssetDisposalId, string Number, DateOnly DocumentDate, long AssetId, string InventoryNumber, int? EmployeeId,
+    int? PartnerId, decimal Amount, DateOnly? DueDate, string? DecisionRef, bool IsReversal) : IntegrationEvent;
 
 /// <summary>
 /// Validarea (sau stornarea, IsReversal) unei iesiri (02.15 M5 5): tranzactia (IMF-CAS, IMF-VZ...), felul (SALE, SCRAP, SHORTAGE, DONATION,
 /// CONTRIBUTION, GROUP, TO_OB), data, partenerul si valorile pe fisa si regim. Accounting (numai BOOK): componenta AssetDisposal cu operatia
 /// EXIT_DEPRECIATION, DISPOSAL_DEPRECIATION, DISPOSAL_IMPAIRMENT, DISPOSAL_NET (DONATION_NET la donatie, CONTRIBUTION_NET la aport, cu
-/// CONTRIBUTION_GAIN/CONTRIBUTION_LOSS si componenta AssetContribution pentru titluri), DISPOSAL_RESERVE. Consumatori: C2 (nota), C4, M3, M7, 02.13.
+/// CONTRIBUTION_GAIN/CONTRIBUTION_LOSS si componenta AssetContribution pentru titluri), DISPOSAL_RESERVE; la lipsa imputata componenta AssetCharge
+/// (CHARGE_EMPLOYEE, CHARGE_THIRD_PARTY). Consumatori: C2 (nota), C4, M3, M7, 02.13.
 /// </summary>
 public sealed record MijlocFixIesit(long AssetDisposalId, string Number, string TransactionCode, string DisposalKind, DateOnly DocumentDate, int? PartnerId,
     bool IsReversal, IReadOnlyList<DisposedAssetValue> Assets) : IntegrationEvent, IAccountable

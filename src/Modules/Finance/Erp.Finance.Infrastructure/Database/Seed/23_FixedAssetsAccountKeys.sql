@@ -30,7 +30,10 @@ USING (VALUES
     ('DonationExpense',            N'Donații acordate (6582)',                          N'Override → rolul DonationExpense → implicit'),
     ('ContributedInvestment',      N'Titlurile primite pentru aport (261-265)',         N'Override (contul ales pe document) → rolul ContributedInvestment → implicit'),
     ('AssetContributionGain',      N'Diferența favorabilă la aport (768)',              N'Override → rolul AssetContributionGain → implicit'),
-    ('AssetContributionLoss',      N'Diferența nefavorabilă la aport (668)',            N'Override → rolul AssetContributionLoss → implicit')
+    ('AssetContributionLoss',      N'Diferența nefavorabilă la aport (668)',            N'Override → rolul AssetContributionLoss → implicit'),
+    ('ChargeReceivableEmployee',   N'Creanța din imputarea către angajat (4282)',        N'Override → rolul ChargeReceivableEmployee → implicit'),
+    ('ChargeReceivableThirdParty', N'Creanța din imputarea către terț (461)',            N'Override → rolul ChargeReceivableThirdParty → implicit'),
+    ('ChargeIncome',               N'Venitul din imputarea lipsurilor (7581)',          N'Override → rolul ChargeIncome → implicit')
 ) AS source (Code, Name, Chain)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
@@ -69,7 +72,8 @@ FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), (
              ('AssetSaleIncome', N'7583'), ('ConstructionInProgress', N'231.INV'), ('OwnProductionAssetIncome', N'722'), ('AssetSupplierPayable', N'404'),
              ('AssetPendingIntake', N'231.PRL'), ('LeaseLiability', N'167'), ('InventoryObjectInUse', N'8039'), ('ContributionInKind', N'456'),
              ('DonationReceived', N'4753'), ('RecoveredMaterialIncome', N'7588'), ('DonationExpense', N'6582'), ('ContributedInvestment', N'265'),
-             ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668')) AS v (Role, Code)
+             ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668'), ('ChargeReceivableEmployee', N'4282'),
+             ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code
 WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = v.Role AND r.PartnerKind IS NULL
                   AND r.CurrencyCode IS NULL);
