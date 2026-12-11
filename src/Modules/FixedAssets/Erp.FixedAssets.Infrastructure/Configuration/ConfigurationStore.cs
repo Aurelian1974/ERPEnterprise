@@ -136,6 +136,20 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
             UserId = userId,
         }, ct));
 
+    public Task<SavedItem> SaveLabelFormatAsync(LabelFormatDto format, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_LabelFormat_Save", new
+        {
+            Id = format.Id > 0 ? format.Id : (int?)null, format.Code, format.Name, format.Symbology, format.WidthMm, format.HeightMm, format.Fields,
+            format.Material, format.IsActive, format.RowVersion, UserId = userId,
+        }, ct));
+
+    public Task<SavedItem> SaveInventoryNumberSeriesAsync(int companyId, InventoryNumberSeriesDto series, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_InventoryNumberSeries_Save", new
+        {
+            CompanyId = companyId, Id = series.Id > 0 ? series.Id : (int?)null, series.Kind, series.Prefix, series.NextNumber, series.Padding,
+            series.IsDefault, series.IsActive, series.RowVersion, UserId = userId,
+        }, ct));
+
     private sealed record SettingsRow(bool IfrsBookEnabled, byte IntakeFromInvoiceMode, bool AutoCommissionOnIntake, byte DepreciationRunDay,
         bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
         byte RevaluationSurplusTransfer, byte BelowThresholdPolicy, byte InUseTracking, bool AutoInUseFromStockIssue, bool InUseIndividualNumbers,

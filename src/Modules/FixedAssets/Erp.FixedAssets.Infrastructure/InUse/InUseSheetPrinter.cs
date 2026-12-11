@@ -161,6 +161,43 @@ public sealed class InUseSheetPrinter : IInUseSheetPrinter
                     }
                 }
 
+                if (sheet.ThirdParty is { } goods)
+                {
+                    c.Item().Text(sheet.Assets is null ? "III. BUNURILE TERȚILOR ÎN GRIJA PERSOANEI" : "IV. BUNURILE TERȚILOR ÎN GRIJA PERSOANEI").Bold();
+                    if (goods.Count == 0)
+                    {
+                        c.Item().Text("Nu are bunuri ale terților la această dată.");
+                    }
+                    else
+                    {
+                        c.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.ConstantColumn(28);
+                                cols.RelativeColumn(2);
+                                cols.RelativeColumn(4);
+                                cols.RelativeColumn(3);
+                                cols.ConstantColumn(36);
+                                cols.ConstantColumn(60);
+                                cols.RelativeColumn(2);
+                            });
+                            Header(table, "Nr. crt.", "Nr. inventar", "Denumirea", "Proprietarul", "Cont", "Primit la", "Valoare declarată");
+                            var i = 0;
+                            foreach (var g in goods)
+                            {
+                                Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                                Cell(table, g.InventoryNumber ?? string.Empty);
+                                Cell(table, g.Name);
+                                Cell(table, g.OwnerName);
+                                Cell(table, g.OffBalanceAccountCode);
+                                Cell(table, Day(g.ReceivedOn));
+                                Cell(table, Money(g.DeclaredValue), right: true);
+                            }
+                        });
+                    }
+                }
+
                 c.Item().Text(sheet.LastConfirmedOn is { } confirmed
                     ? $"Primirea tuturor pozițiilor a fost confirmată în aplicație; ultima confirmare completă: {Day(confirmed)}."
                     : "Primirea nu este confirmată în aplicație pentru toate pozițiile.");

@@ -22,6 +22,12 @@ export interface DocumentPlan {
   readonly needsLocation: boolean;
 }
 
+/** Rezolvările permise: bunurile terților (BT, M7.7b) doar predate succesorului, restituite proprietarului sau rămase pe locație, fără document generat. */
+export const resolutionsFor = (kind: string): readonly Resolution[] => (kind === 'BT' ? [1, 2, 3] : RESOLUTIONS);
+
+/** Bunul terților nu are document: rezolvarea se notează direct, iar restituirea se face din ecranul Bunurile terților. */
+export const isThirdParty = (kind: string) => kind === 'BT';
+
 export function documentPlan(kind: string, resolution: Resolution): DocumentPlan {
   if (kind === 'MF') {
     if (resolution === 4) return { target: 'disposal', transactionCode: 'IMF-LIP', documentType: 'FixedAssets.AssetDisposal', needsLocation: false };

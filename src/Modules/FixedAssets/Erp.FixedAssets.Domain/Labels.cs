@@ -143,8 +143,18 @@ public static class ZplLabels
             }
             else
             {
-                var magnification = Math.Clamp((height - 32) / 30, 2, 10);
-                zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BQN,2,{magnification}^FDQA,{Escape(label.InventoryNumber)}^FS");
+                if (layout.Symbology == LabelSymbology.DataMatrix)
+                {
+                    // ^BX: DataMatrix ECC 200 (calitatea 200), modulul in puncte dupa inaltimea etichetei; simbolul patrat il alege imprimanta.
+                    var module = Math.Clamp((height - 32) / 24, 2, 12);
+                    zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BXN,{module},200^FD{Escape(label.InventoryNumber)}^FS");
+                }
+                else
+                {
+                    var magnification = Math.Clamp((height - 32) / 30, 2, 10);
+                    zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BQN,2,{magnification}^FDQA,{Escape(label.InventoryNumber)}^FS");
+                }
+
                 textX = Math.Min(height, width / 2);
                 var y = 16;
                 foreach (var line in label.Lines)

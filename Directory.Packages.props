@@ -26,6 +26,8 @@
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <!-- Codul QR pentru activarea 2FA (MIT, SVG fara System.Drawing). -->
     <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <!-- Codul DataMatrix al etichetelor de mijloace fixe (Apache-2.0; codificarea si, in teste, decodificarea, fara System.Drawing). -->
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
   <ItemGroup Label="Host si Worker">
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />

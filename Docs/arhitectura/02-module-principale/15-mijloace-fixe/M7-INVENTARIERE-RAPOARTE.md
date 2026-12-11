@@ -242,6 +242,8 @@ Machetele sunt în [ecrane/m7-inventariere-rapoarte/](ecrane/m7-inventariere-rap
 
 **Precizări M7.7a (11.12.2026):** tabloul de bord (3.5, m7-07) e pe regimul contabil, la o dată aleasă, fără obiectele de inventar în valori (acestea au indicatorul lor, „Obiecte în folosință”); amortizarea lunii fără AML validat se arată ca estimare din planul curent. „Încheie locația” (m7-02) e informativ: păstrează momentul, utilizatorul și comisia, nu blochează scanările (o scanare nouă redeschide locația) și nu e condiție pentru închiderea inventarului. Eticheta deteriorată (4.3): bunul se caută în lista locației după cod, denumire sau serie și se marchează „găsit, etichetă de reînnoit” (scanarea cu marcaj, păstrată și offline); coada etichetelor de reînnoit e a mijloacelor fixe (singurele cu tipărire de etichete) și se golește la tipărirea etichetei după scanare.
 
+**Precizări M7.7b (11.12.2026):** bunurile terților intră în fișa pe persoană numai la cerere (opțiunea m6-03) și mereu în „Bunurile mele”; în predarea la plecare au rezolvările 1, 2 și 3, fără document generat, iar restituirea rămâne în ecranul Bunurile terților. Formatele de etichetă livrate rămân doar de citit (numai starea); numărul următor al unei serii nu scade. DataMatrix se codează cu ZXing.Net (Apache-2.0).
+
 ## Precizări din 02.13 Raportare și BI (aplicate pe 27.11.2026)
 
 Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțile BI1–BI5) a fost documentat pe 27.11.2026. Precizările de mai jos completează acest document; unde textul de mai sus spune altceva, precizarea are prioritate. Vederile publicate sunt doar citire și sunt contracte versionate: o schimbare incompatibilă cere o versiune nouă a vederii (`_v2`), cu vechea păstrată o versiune de produs.

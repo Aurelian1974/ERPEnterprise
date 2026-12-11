@@ -12,12 +12,15 @@ BEGIN
     -- Rezolvarea unei pozitii a predarii (02.15 M6 3.5; pasul M6.6): felul si documentul care o face; fara document, doar felul ales (documentul se leaga
     -- dupa ce e creat); fara fel, rezolvarea se sterge. Documentul trebuie sa contina pozitia si sa se potriveasca felului: mijlocul fix cu bonul de
     -- miscare (1-3), lipsa IMF-LIP (4) sau casarea IMF-CAS (5); obiectul de inventar cu transferul (1, 3), restituirea (2), lipsa (4) sau casarea (5).
-    -- 65763 predarea nu e deschisa, 65762 documentul nu se potriveste (anulat, stornat, fara pozitie sau alt fel), 65016 versiunea.
+    -- 65763 predarea nu e deschisa, 65762 documentul nu se potriveste (anulat, stornat, fara pozitie sau alt fel), 65016 versiunea. Pasul M7.7b: bunul
+    -- tertilor se rezolva fara document: predat succesorului (cere succesorul), restituit proprietarului sau ramas pe locatie; lipsa si casarea nu
+    -- se aplica (65762).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @Current binary(8);
-    SELECT @Status = Status, @Current = RowVersion FROM fa.EmployeeHandover WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    DECLARE @Status tinyint, @Current binary(8), @SuccessorId int;
+    SELECT @Status = Status, @Current = RowVersion, @SuccessorId = SuccessorEmployeeId
+    FROM fa.EmployeeHandover WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 65015, N'Predarea la plecare nu există în firma curentă.', 1;
     IF @Status <> 1
@@ -25,10 +28,15 @@ BEGIN
     IF @Current <> @RowVersion
         THROW 65016, N'Predarea la plecare a fost modificată între timp de alt utilizator; reîncărcați documentul.', 1;
 
-    DECLARE @AssetId bigint, @RecordId bigint;
-    SELECT @AssetId = AssetId, @RecordId = InUseRecordId FROM fa.EmployeeHandoverItem WHERE Id = @ItemId AND EmployeeHandoverId = @Id;
-    IF @AssetId IS NULL AND @RecordId IS NULL
+    DECLARE @AssetId bigint, @RecordId bigint, @ThirdPartyId bigint;
+    SELECT @AssetId = AssetId, @RecordId = InUseRecordId, @ThirdPartyId = ThirdPartyAssetId
+    FROM fa.EmployeeHandoverItem WHERE Id = @ItemId AND EmployeeHandoverId = @Id;
+    IF @AssetId IS NULL AND @RecordId IS NULL AND @ThirdPartyId IS NULL
         THROW 65762, N'Poziția nu este pe această predare.', 1;
+    IF @ThirdPartyId IS NOT NULL AND (@DocumentId IS NOT NULL OR @Resolution IN (4, 5))
+        THROW 65762, N'Bunul terților se predă succesorului, se restituie proprietarului sau rămâne pe locație, fără document de lipsă sau casare.', 1;
+    IF @ThirdPartyId IS NOT NULL AND @Resolution = 1 AND @SuccessorId IS NULL
+        THROW 65762, N'Predarea nu are succesor: bunul terților nu i se poate preda.', 1;
 
     IF @DocumentId IS NOT NULL AND NOT (
         (@AssetId IS NOT NULL AND @DocumentType = 'FixedAssets.AssetTransfer' AND @Resolution IN (1, 2, 3)

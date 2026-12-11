@@ -9,7 +9,8 @@ namespace Erp.FixedAssets.Application.InUse;
 // Predarea la plecarea angajatului (02.15 M6 3.5, 4.3; decizia 7; pasul M6.6; ecranul m6-04; M6-A4): deschiderea manuala (02.11 nu exista inca),
 // pozitiile persoanei (mijloacele fixe in raspunderea ei si obiectele de inventar in folosinta ei), rezolvarea fiecareia cu documentul care o face
 // (BMF, IMF-LIP, IMF-CAS; OBT, OBR, OBC-LIP, OBC-MAN), creat din ecran prin rutele documentelor si legat aici; inchiderea cu toate documentele validate
-// (65760), suma de retinut si PredareLaPlecareInchisa.
+// (65760), suma de retinut si PredareLaPlecareInchisa. Pasul M7.7b: bunurile tertilor in grija persoanei (predate succesorului, restituite
+// proprietarului din ecranul lor sau ramase pe locatie; persoana bunului se schimba la inchidere).
 
 public static class HandoverResolutions
 {
@@ -20,9 +21,13 @@ public static class HandoverResolutions
     public const byte WriteOff = 5;
 }
 
+/// <summary>
+/// Pozitia predarii: mijlocul fix (MF), obiectul de inventar (OB) sau bunul tertilor (BT, pasul M7.7b; fara document: DocumentStatus 3 cand bunul e
+/// in starea ceruta de rezolvare, restituit sau inca activ).
+/// </summary>
 public sealed record EmployeeHandoverItemDto(long Id, string Kind, long? AssetId, long? InUseRecordId, string? Code, string Name, string? LocationName,
     decimal Quantity, decimal Value, byte? Resolution, string? ResolutionDocumentType, long? ResolutionDocumentId, string? DocumentNumber,
-    string? DocumentTransactionCode, byte? DocumentStatus);
+    string? DocumentTransactionCode, byte? DocumentStatus, long? ThirdPartyAssetId = null);
 
 public sealed record EmployeeHandoverDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
     int? SuccessorEmployeeId, string? SuccessorName, byte Status, decimal? ChargeTotal, string? Notes, IReadOnlyList<EmployeeHandoverItemDto> Items,

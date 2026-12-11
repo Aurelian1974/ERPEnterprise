@@ -23,10 +23,17 @@ public sealed record InUseSheetMovementDto(DateOnly MovementDate, string Movemen
 /// <summary>Un mijloc fix al persoanei pe fisa (optional): numarul de inventar, denumirea, locul, de cand si valoarea bruta BOOK.</summary>
 public sealed record InUseSheetAssetDto(long Id, string InventoryNumber, string Name, string? LocationName, DateOnly Since, string? BookGross);
 
-/// <summary>Fisa la data: antetul, pozitiile, miscarile din perioada, mijloacele fixe (optional), valoarea totala si ultima confirmare.</summary>
+/// <summary>
+/// Un bun al tertilor pe fisa (optional, „Include bunurile tertilor”, m6-03; pasul M7.7b): primit pana la data fisei si nerestituit la ea, in grija
+/// persoanei (sau pe locatie, la fisa locatiei); contul extrabilantier, proprietarul, contractul si valoarea declarata.
+/// </summary>
+public sealed record InUseSheetThirdPartyDto(long Id, string? InventoryNumber, string Name, string OffBalanceAccountCode, string OwnerName,
+    string? ContractNumber, DateOnly? ContractEnd, string LocationName, DateOnly ReceivedOn, string? DeclaredValue);
+
+/// <summary>Fisa la data: antetul, pozitiile, miscarile din perioada, mijloacele fixe si bunurile tertilor (optional), valoarea totala si ultima confirmare.</summary>
 public sealed record InUseSheetDto(DateOnly Date, DateOnly? FromDate, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
     IReadOnlyList<InUseSheetPositionDto> Positions, IReadOnlyList<InUseSheetMovementDto> Movements, IReadOnlyList<InUseSheetAssetDto>? Assets,
-    string? Value, DateOnly? LastConfirmedOn);
+    string? Value, DateOnly? LastConfirmedOn, IReadOnlyList<InUseSheetThirdPartyDto>? ThirdParty = null);
 
 public sealed record InUseSheetPositionRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
     decimal UnitValue, decimal Value, DateOnly IssuedOn, DateOnly PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
@@ -55,13 +62,13 @@ public interface IInUseSheetStore
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.InUseView)]
 public sealed record GetInUseSheet(int? EmployeeId, int? LocationId, DateOnly? Date = null, DateOnly? From = null, bool IncludeAssets = false,
-    bool ShowValues = true) : IQuery<InUseSheetDto>;
+    bool ShowValues = true, bool IncludeThirdParty = false) : IQuery<InUseSheetDto>;
 
 /// <summary>Fisa tiparita (PDF, cu randurile de semnatura).</summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.InUseView)]
 public sealed record PrintInUseSheet(int? EmployeeId, int? LocationId, DateOnly? Date = null, DateOnly? From = null, bool IncludeAssets = false,
-    bool ShowValues = true) : IQuery<ExportedFile>;
+    bool ShowValues = true, bool IncludeThirdParty = false) : IQuery<ExportedFile>;
 
 /// <summary>„Bunurile mele”: fisa angajatului utilizatorului la azi, cu mijloacele fixe; 404 FA_INUSE_NO_EMPLOYEE fara angajat.</summary>
 [Module(FixedAssetsModule.Code)]
@@ -106,20 +113,21 @@ public interface IInUseSheetPrinter
     byte[] Print(InUseSheetDto sheet, CompanySnapshotDto company);
 }
 
-internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationReportStore reports, IInUseSheetPrinter printer, ICompanyDirectory companies,
-    ICurrentContext context, TimeProvider time)
+internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationReportStore reports, IThirdPartyAssetStore thirdParty, IInUseSheetPrinter printer,
+    ICompanyDirectory companies, ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetInUseSheet, InUseSheetDto>, IQueryHandler<PrintInUseSheet, ExportedFile>, IQueryHandler<GetMyInUseItems, InUseSheetDto>,
     ICommandHandler<ConfirmInUseReceipt, InUseReceiptConfirmed>
 {
     public const string NoEmployee = "FA_INUSE_NO_EMPLOYEE";
 
     public Task<InUseSheetDto> Handle(GetInUseSheet request, CancellationToken cancellationToken) =>
-        SheetAsync(request.EmployeeId, request.LocationId, request.Date, request.From, request.IncludeAssets, request.ShowValues, cancellationToken);
+        SheetAsync(request.EmployeeId, request.LocationId, request.Date, request.From, request.IncludeAssets, request.ShowValues, cancellationToken,
+            includeThirdParty: request.IncludeThirdParty);
 
     public async Task<ExportedFile> Handle(PrintInUseSheet request, CancellationToken cancellationToken)
     {
         var sheet = await SheetAsync(request.EmployeeId, request.LocationId, request.Date, request.From, request.IncludeAssets, request.ShowValues,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, includeThirdParty: request.IncludeThirdParty).ConfigureAwait(false);
         var company = await companies.GetAtAsync(context.CompanyId, sheet.Date, cancellationToken).ConfigureAwait(false);
         var who = request.EmployeeId is > 0 ? $"persoana-{request.EmployeeId}" : $"locatia-{request.LocationId}";
         return new ExportedFile($"fisa-obiecte-inventar-{who}-{sheet.Date:yyyyMMdd}.pdf", "application/pdf", printer.Print(sheet, company));
@@ -129,7 +137,7 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
     {
         var employeeId = await store.EmployeeOfUserAsync(context.UserId, cancellationToken).ConfigureAwait(false)
             ?? throw ErpException.NotFound(NoEmployee, "Utilizatorul nu este legat de un angajat: nu are bunuri în folosință.");
-        return await SheetAsync(employeeId, null, null, null, true, true, cancellationToken, own: true).ConfigureAwait(false);
+        return await SheetAsync(employeeId, null, null, null, true, true, cancellationToken, own: true, includeThirdParty: true).ConfigureAwait(false);
     }
 
     public async Task<InUseReceiptConfirmed> Handle(ConfirmInUseReceipt request, CancellationToken cancellationToken)
@@ -140,7 +148,7 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
     }
 
     private async Task<InUseSheetDto> SheetAsync(int? employeeId, int? locationId, DateOnly? date, DateOnly? from, bool includeAssets, bool showValues,
-        CancellationToken ct, bool own = false)
+        CancellationToken ct, bool own = false, bool includeThirdParty = false)
     {
         var at = date ?? BusinessDay.Today(time);
         var start = from ?? new DateOnly(at.Year, 1, 1);
@@ -158,6 +166,17 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
                 assetValues ? Text(r.BookGross) : null))];
         }
 
+        IReadOnlyList<InUseSheetThirdPartyDto>? goods = null;
+        if (includeThirdParty)
+        {
+            // Bunurile primite pana la data si nerestituite la ea; persoana si locatia sunt cele curente ale fisei bunului (fara istoric).
+            var rows = await thirdParty.ListAsync(context.CompanyId, null, null, employeeId is > 0 ? employeeId : null, null, null, ct).ConfigureAwait(false);
+            goods = [.. rows.Where(r => r.Status != 9 && r.ReceivedOn <= at && (r.ReturnedOn is null || r.ReturnedOn > at)
+                    && (employeeId is > 0 || r.LocationId == locationId))
+                .Select(r => new InUseSheetThirdPartyDto(r.Id, r.InventoryNumber, r.Name, r.OffBalanceAccountCode, r.OwnerName, r.ContractNumber, r.ContractEnd,
+                    r.LocationName, r.ReceivedOn, values ? Text(r.DeclaredValue) : null))];
+        }
+
         return new InUseSheetDto(at, start, employeeId, data.EmployeeName, locationId, data.LocationName,
             [.. data.Positions.Select(p => new InUseSheetPositionDto(p.Id, p.ItemId, p.ItemCode, p.ItemName, p.UomCode, p.IndividualNumber, Qty(p.Quantity),
                 values ? Price(p.UnitValue) : null, values ? Text(p.Value) : null, p.IssuedOn, p.PlacedOn, p.EmployeeId, p.EmployeeName, p.LocationId,
@@ -165,7 +184,8 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
             [.. data.Movements.Select(m => new InUseSheetMovementDto(m.MovementDate, m.MovementType, m.InUseRecordId, m.ItemName, m.IndividualNumber,
                 Qty(m.Quantity), values ? Text(m.Value) : null, m.DocumentNumber, m.TransactionCode))],
             assets, values ? Text(data.Positions.Sum(p => p.Value)) : null,
-            data.Positions.Count == 0 ? null : data.Positions.Any(p => p.LastConfirmedOn is null) ? null : data.Positions.Min(p => p.LastConfirmedOn));
+            data.Positions.Count == 0 ? null : data.Positions.Any(p => p.LastConfirmedOn is null) ? null : data.Positions.Min(p => p.LastConfirmedOn),
+            goods);
     }
 
     private static string Text(decimal v) => decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture);

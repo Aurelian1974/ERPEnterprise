@@ -13,7 +13,7 @@ import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
-  RESOLUTIONS, documentLink, documentPlan, handoverApi, handoverKeys, useHandover, useHandovers, type Handover, type HandoverItem, type Resolution,
+  documentLink, isThirdParty, resolutionsFor, documentPlan, handoverApi, handoverKeys, useHandover, useHandovers, type Handover, type HandoverItem, type Resolution,
 } from './handoverApi';
 
 const statusKey = (status: number) => `fa.plp.status.${String(status)}` as TextKey;
@@ -187,7 +187,8 @@ function ItemRow({ handover, item, editable, run }: {
   const lookups = useDocumentLookups();
   const [resolution, setResolution] = useState<Resolution | 0>((item.resolution ?? 0) as Resolution | 0);
   const [locationId, setLocationId] = useState(0);
-  const plan = resolution === 0 ? undefined : documentPlan(item.kind, resolution);
+  const thirdParty = isThirdParty(item.kind);
+  const plan = resolution === 0 || thirdParty ? undefined : documentPlan(item.kind, resolution);
   const transaction = useMemo(() => (plan === undefined ? undefined : lookups.data?.transactions.find((x) => x.code === plan.transactionCode)),
     [plan, lookups.data]);
   const link = documentLink(item.resolutionDocumentType, item.resolutionDocumentId);
@@ -207,12 +208,23 @@ function ItemRow({ handover, item, editable, run }: {
       <td className="num">{item.quantity}</td>
       <td className="num">{money(item.value)}</td>
       <td>
-        {editable && item.resolutionDocumentId == null ? (
+        {editable && thirdParty ? (
           <div className="row-actions">
             <select className="cell-input" value={resolution} aria-label={t('fa.plp.resolution')}
               onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}>
               <option value={0}>{t('fa.sheet.choose')}</option>
-              {RESOLUTIONS.map((r) => <option key={r} value={r}>{t(`fa.plp.res.${String(r)}` as TextKey)}</option>)}
+              {resolutionsFor(item.kind).map((r) => <option key={r} value={r}>{t(`fa.plp.res.${String(r)}` as TextKey)}</option>)}
+            </select>
+            <button type="button" className="btn ghost sm" disabled={resolution === 0 || resolution === item.resolution}
+              onClick={() => void run(() => handoverApi.resolve(handover.id, item.id, resolution, null, null, handover.rowVersion), 'fa.plp.noted')}>
+              {t('fa.plp.setResolution')}</button>
+          </div>
+        ) : editable && item.resolutionDocumentId == null ? (
+          <div className="row-actions">
+            <select className="cell-input" value={resolution} aria-label={t('fa.plp.resolution')}
+              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}>
+              <option value={0}>{t('fa.sheet.choose')}</option>
+              {resolutionsFor(item.kind).map((r) => <option key={r} value={r}>{t(`fa.plp.res.${String(r)}` as TextKey)}</option>)}
             </select>
             {plan?.needsLocation === true && (
               <select className="cell-input" value={locationId} aria-label={t('fa.inuse.location')} onChange={(e) => setLocationId(Number(e.target.value))}>
@@ -226,7 +238,13 @@ function ItemRow({ handover, item, editable, run }: {
         ) : (item.resolution == null ? '—' : t(`fa.plp.res.${String(item.resolution)}` as TextKey))}
       </td>
       <td>
-        {link === undefined ? '—' : (
+        {thirdParty ? (
+          item.documentStatus === 3 ? t('fa.plp.thirdPartyDone') : (
+            <span className="muted small">{item.resolution === 2
+              ? <>{t('fa.plp.thirdPartyReturn')} <Link to="/mijloace-fixe/bunuri-terti">{t('menu.faThirdParty')}</Link></>
+              : t('fa.plp.thirdPartyOnClose')}</span>
+          )
+        ) : link === undefined ? '—' : (
           <>
             <Link to={link}>{`${item.documentTransactionCode ?? ''} ${item.documentNumber ?? t('fa.plp.draft')}`}</Link>
             {item.documentStatus !== 3 && <span className="muted small">{` · ${t('fa.plp.notValidated')}`}</span>}

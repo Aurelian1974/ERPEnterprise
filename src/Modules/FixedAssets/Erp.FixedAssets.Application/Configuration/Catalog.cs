@@ -81,3 +81,83 @@ internal sealed class SaveFixedAssetNomenclatureHandler(IFixedAssetConfiguration
         return saved;
     }
 }
+
+/// <summary>Un format de eticheta (pasul M7.7b): Id 0 = format nou; cele livrate se pot doar activa sau dezactiva.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.NomenclatureManage)]
+[Audited("FixedAssets.LabelFormat.Save")]
+public sealed record SaveLabelFormat(LabelFormatDto Format) : ICommand<SavedItem>;
+
+/// <summary>O serie a numerelor de inventar ale firmei (pasul M7.7b): Id 0 = serie noua; numarul urmator nu scade.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.NomenclatureManage)]
+[Audited("FixedAssets.InventoryNumberSeries.Save")]
+public sealed record SaveInventoryNumberSeries(InventoryNumberSeriesDto Series) : ICommand<SavedItem>;
+
+/// <summary>Regulile formatului de eticheta: simbologia, dimensiunile tiparibile si campurile cunoscute (M1 3.10).</summary>
+public static class LabelFormatRules
+{
+    public static readonly IReadOnlyList<string> Symbologies = ["Code128", "QR", "DataMatrix"];
+
+    public static readonly IReadOnlyList<string> Fields = ["InventoryNumber", "Name", "Company", "Location", "CommissioningDate"];
+
+    /// <summary>Campurile date sunt cunoscute, fara repetari, cel putin unul.</summary>
+    public static bool ValidFields(string? fields)
+    {
+        var parts = (fields ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length > 0 && parts.All(p => Fields.Contains(p, StringComparer.Ordinal)) && parts.Distinct(StringComparer.Ordinal).Count() == parts.Length;
+    }
+}
+
+internal sealed class SaveLabelFormatValidator : AbstractValidator<SaveLabelFormat>
+{
+    public SaveLabelFormatValidator()
+    {
+        RuleFor(x => x.Format).NotNull();
+        RuleFor(x => x.Format.Code).NotEmpty().MaximumLength(20).Matches("^[A-Za-z0-9_.-]+$").WithName("code")
+            .WithMessage("Codul are litere, cifre, „.”, „-” și „_”, cel mult 20 de caractere.");
+        RuleFor(x => x.Format.Name).NotEmpty().MaximumLength(100).WithName("name").WithMessage("Denumirea este obligatorie (cel mult 100 de caractere).");
+        RuleFor(x => x.Format.Symbology).Must(s => LabelFormatRules.Symbologies.Contains(s, StringComparer.Ordinal)).WithName("symbology")
+            .WithMessage("Codul etichetei este Code128, QR sau DataMatrix.");
+        RuleFor(x => x.Format.WidthMm).InclusiveBetween(10m, 200m).WithName("widthMm").WithMessage("Lățimea este între 10 și 200 mm.");
+        RuleFor(x => x.Format.HeightMm).InclusiveBetween(10m, 200m).WithName("heightMm").WithMessage("Înălțimea este între 10 și 200 mm.");
+        RuleFor(x => x.Format.Fields).Must(LabelFormatRules.ValidFields).WithName("fields")
+            .WithMessage("Alegeți cel puțin un câmp, fiecare o dată: număr de inventar, denumire, firmă, locație, data PIF.");
+        RuleFor(x => x.Format.Material).InclusiveBetween((byte)1, (byte)3).WithName("material").WithMessage("Materialul este între 1 și 3.");
+        RuleFor(x => x.Format.RowVersion).NotEmpty().When(x => x.Format.Id > 0).WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
+    }
+}
+
+internal sealed class SaveInventoryNumberSeriesValidator : AbstractValidator<SaveInventoryNumberSeries>
+{
+    public SaveInventoryNumberSeriesValidator()
+    {
+        RuleFor(x => x.Series).NotNull();
+        RuleFor(x => x.Series.Kind).InclusiveBetween((byte)1, (byte)2).WithName("kind").WithMessage("Seria este pentru mijloace fixe sau obiecte de inventar.");
+        RuleFor(x => x.Series.Prefix).NotEmpty().MaximumLength(20).WithName("prefix").WithMessage("Prefixul este obligatoriu (cel mult 20 de caractere).");
+        RuleFor(x => x.Series.NextNumber).GreaterThanOrEqualTo(1).WithName("nextNumber").WithMessage("Numărul următor este cel puțin 1.");
+        RuleFor(x => x.Series.Padding).InclusiveBetween((byte)1, (byte)12).WithName("padding").WithMessage("Numărul are între 1 și 12 cifre.");
+        RuleFor(x => x.Series.RowVersion).NotEmpty().When(x => x.Series.Id > 0).WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
+    }
+}
+
+internal sealed class SaveLabelSettingsHandlers(IFixedAssetConfigurationStore store, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SaveLabelFormat, SavedItem>, ICommandHandler<SaveInventoryNumberSeries, SavedItem>
+{
+    public async Task<SavedItem> Handle(SaveLabelFormat request, CancellationToken cancellationToken)
+    {
+        var fields = string.Join(',', request.Format.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        var format = request.Format with { Code = request.Format.Code.Trim(), Name = request.Format.Name.Trim(), Fields = fields };
+        var saved = await store.SaveLabelFormatAsync(format, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.LabelFormat", saved.Id, format with { RowVersion = null });
+        return saved;
+    }
+
+    public async Task<SavedItem> Handle(SaveInventoryNumberSeries request, CancellationToken cancellationToken)
+    {
+        var series = request.Series with { Prefix = request.Series.Prefix.TrimStart() };
+        var saved = await store.SaveInventoryNumberSeriesAsync(context.CompanyId, series, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.InventoryNumberSeries", saved.Id, series with { RowVersion = null });
+        return saved;
+    }
+}

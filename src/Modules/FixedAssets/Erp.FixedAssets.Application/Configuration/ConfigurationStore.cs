@@ -47,10 +47,11 @@ public sealed record NomenclatureItemDto(int? Id, string Kind, string Code, stri
 
 /// <summary>Un format de eticheta (3.10), doar de citit in M1.</summary>
 public sealed record LabelFormatDto(int Id, string Code, string Name, string Symbology, decimal WidthMm, decimal HeightMm, string Fields, byte Material,
-    bool IsSystem, bool IsActive);
+    bool IsSystem, bool IsActive, byte[]? RowVersion = null);
 
 /// <summary>O serie de numere de inventar (3.8), doar de citit in M1 (alocarea e in M2).</summary>
-public sealed record InventoryNumberSeriesDto(int Id, byte Kind, string Prefix, long NextNumber, byte Padding, bool IsDefault, bool IsActive);
+public sealed record InventoryNumberSeriesDto(int Id, byte Kind, string Prefix, long NextNumber, byte Padding, bool IsDefault, bool IsActive,
+    byte[]? RowVersion = null);
 
 public sealed record SavedItem(int Id, byte[] RowVersion);
 
@@ -82,6 +83,12 @@ public interface IFixedAssetConfigurationStore
 
     /// <summary>Gestiunile (CUSTODY, M4.1b) sunt ale firmei; celelalte nomenclatoare sunt comune.</summary>
     Task<SavedItem> SaveNomenclatureAsync(int companyId, NomenclatureItemDto item, int userId, CancellationToken ct);
+
+    /// <summary>fa.usp_LabelFormat_Save (pasul M7.7b); Id 0 = format nou.</summary>
+    Task<SavedItem> SaveLabelFormatAsync(LabelFormatDto format, int userId, CancellationToken ct);
+
+    /// <summary>fa.usp_InventoryNumberSeries_Save (pasul M7.7b); Id 0 = serie noua.</summary>
+    Task<SavedItem> SaveInventoryNumberSeriesAsync(int companyId, InventoryNumberSeriesDto series, int userId, CancellationToken ct);
 
 }
 

@@ -11,7 +11,7 @@ AS
 BEGIN
     -- Deschiderea predarii la plecare (02.15 M6 3.5; pasul M6.6), manual: pozitiile sunt mijloacele fixe active cu persoana responsabila acum
     -- (fa.AssetPlacement curent) si obiectele de inventar cu cantitate in folosinta ei, din jurnal. 65761 predare deschisa deja, 65756 persoana sau
-    -- succesorul din alta firma ori data plecarii inaintea deschiderii.
+    -- succesorul din alta firma ori data plecarii inaintea deschiderii. Pasul M7.7b: si bunurile tertilor active in grija persoanei (valoarea declarata).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -42,6 +42,11 @@ BEGIN
     WHERE r.CompanyId = @CompanyId AND r.EmployeeId = @EmployeeId
     GROUP BY r.Id
     HAVING SUM(m.QuantityDelta) <> 0;
+
+    INSERT INTO fa.EmployeeHandoverItem (EmployeeHandoverId, ThirdPartyAssetId, Quantity, Value)
+    SELECT @Id, b.Id, 1, b.DeclaredValue
+    FROM fa.ThirdPartyAsset AS b
+    WHERE b.CompanyId = @CompanyId AND b.EmployeeId = @EmployeeId AND b.Status = 1;
 
     SELECT Id, RowVersion FROM fa.EmployeeHandover WHERE Id = @Id;
 END;

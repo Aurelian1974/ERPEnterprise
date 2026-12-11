@@ -21,7 +21,7 @@ export function InUseSheetPage() {
   const lookups = useDocumentLookups();
   const today = todayIso();
   const [filters, setFilters] = useState<InUseSheetFilters>({
-    mode: 'person', employeeId: null, locationId: null, date: today, from: `${today.slice(0, 4)}-01-01`, includeAssets: true, showValues: true,
+    mode: 'person', employeeId: null, locationId: null, date: today, from: `${today.slice(0, 4)}-01-01`, includeAssets: true, includeThirdParty: false, showValues: true,
   });
   const sheet = useInUseSheet(filters);
   const [error, setError] = useState<string | undefined>();
@@ -86,6 +86,8 @@ export function InUseSheetPage() {
             <label className="check"><input type="checkbox" checked={filters.includeAssets} onChange={(e) => update({ includeAssets: e.target.checked })} />
               {t('fa.sheet.includeAssets')}</label>
           )}
+          <label className="check"><input type="checkbox" checked={filters.includeThirdParty} onChange={(e) => update({ includeThirdParty: e.target.checked })} />
+            {t('fa.sheet.includeThirdParty')}</label>
           <label className="check"><input type="checkbox" checked={filters.showValues} onChange={(e) => update({ showValues: e.target.checked })} />
             {t('fa.sheet.showValues')}</label>
         </div>
@@ -168,6 +170,39 @@ export function SheetBody({ sheet, busy, actions }: {
                     <td>{a.locationName ?? '—'}</td>
                     <td>{dateText(a.since)}</td>
                     <td className="num">{a.bookGross == null ? '—' : money(a.bookGross)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+      {sheet.thirdParty != null && (
+        <section className="card">
+          <h2>{t('fa.sheet.thirdParty')}</h2>
+          {sheet.thirdParty.length === 0 ? <p className="muted">{t('fa.sheet.noThirdParty')}</p> : (
+            <table className="simple">
+              <thead>
+                <tr>
+                  <th scope="col">{t('fa.sheet.inventoryNumber')}</th>
+                  <th scope="col">{t('fa.inuse.col.item')}</th>
+                  <th scope="col">{t('fa.sheet.owner')}</th>
+                  <th scope="col">{t('fa.sheet.contract')}</th>
+                  <th scope="col">{t('fa.inuse.location')}</th>
+                  <th scope="col">{t('fa.sheet.since')}</th>
+                  <th scope="col" className="num">{t('fa.sheet.declaredValue')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.thirdParty.map((a) => (
+                  <tr key={a.id}>
+                    <td className="mono">{a.inventoryNumber ?? '—'}</td>
+                    <td>{a.name} <span className="muted small">{a.offBalanceAccountCode}</span></td>
+                    <td>{a.ownerName}</td>
+                    <td>{a.contractNumber ?? '—'}{a.contractEnd == null ? '' : ` · ${dateText(a.contractEnd)}`}</td>
+                    <td>{a.locationName}</td>
+                    <td>{dateText(a.receivedOn)}</td>
+                    <td className="num">{a.declaredValue == null ? '—' : money(a.declaredValue)}</td>
                   </tr>
                 ))}
               </tbody>

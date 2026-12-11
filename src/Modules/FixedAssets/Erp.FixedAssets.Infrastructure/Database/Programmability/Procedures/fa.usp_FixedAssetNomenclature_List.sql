@@ -21,11 +21,11 @@ BEGIN
     WHERE CompanyId = @CompanyId
     ORDER BY Kind, ReasonKind, Code;
 
-    SELECT Id, Code, Name, Symbology, WidthMm, HeightMm, Fields, Material, IsSystem, IsActive
+    SELECT Id, Code, Name, Symbology, WidthMm, HeightMm, Fields, Material, IsSystem, IsActive, RowVersion
     FROM fa.LabelFormat
     ORDER BY Code;
 
-    SELECT Id, Kind, Prefix, NextNumber, Padding, IsDefault, IsActive
+    SELECT Id, Kind, Prefix, NextNumber, Padding, IsDefault, IsActive, RowVersion
     FROM fa.InventoryNumberSeries
     WHERE CompanyId = @CompanyId
     ORDER BY Kind, Prefix;

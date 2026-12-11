@@ -43,7 +43,7 @@ public sealed class AssetLabelPrinter : IAssetLabelPrinter
                                 foreach (var label in row)
                                 {
                                     r.ConstantItem(width, Unit.Millimetre).Height(height, Unit.Millimetre).Border(0.3f).BorderColor(Colors.Grey.Lighten1)
-                                        .Padding(1.5f, Unit.Millimetre).Element(cell => Label(cell, layout, label, height));
+                                        .Padding(1.5f, Unit.Millimetre).Element(cell => Label(cell, layout, label, width, height));
                                 }
                             });
                         }
@@ -53,15 +53,31 @@ public sealed class AssetLabelPrinter : IAssetLabelPrinter
         }).GeneratePdf();
     }
 
-    private static void Label(IContainer cell, LabelLayout layout, LabelContent label, float heightMm)
+    /// <summary>Latimea minima a textului langa codul patrat; sub ea (etichete patrate sau inguste) codul sta deasupra textului.</summary>
+    private const float SideTextMinMm = 12f;
+
+    private static void Label(IContainer cell, LabelLayout layout, LabelContent label, float widthMm, float heightMm)
     {
-        if (layout.Symbology == LabelSymbology.Qr)
+        if (layout.Symbology is LabelSymbology.Qr or LabelSymbology.DataMatrix)
         {
-            var side = heightMm - 3f;
-            cell.Row(row =>
+            var innerWidth = widthMm - 3f;
+            var innerHeight = heightMm - 3f;
+            var code = layout.Symbology == LabelSymbology.Qr ? QrSvg(label.InventoryNumber) : DataMatrixCode.Svg(label.InventoryNumber);
+            if (innerWidth - innerHeight >= SideTextMinMm + 1.5f)
             {
-                row.ConstantItem(side, Unit.Millimetre).Height(side, Unit.Millimetre).Svg(QrSvg(label.InventoryNumber));
-                row.RelativeItem().PaddingLeft(1.5f, Unit.Millimetre).Column(text => Lines(text, label));
+                cell.Row(row =>
+                {
+                    row.ConstantItem(innerHeight, Unit.Millimetre).Height(innerHeight, Unit.Millimetre).Svg(code);
+                    row.RelativeItem().PaddingLeft(1.5f, Unit.Millimetre).Column(text => Lines(text, label));
+                });
+                return;
+            }
+
+            var side = Math.Min(innerWidth, innerHeight * 0.6f);
+            cell.Column(column =>
+            {
+                column.Item().AlignCenter().Width(side, Unit.Millimetre).Height(side, Unit.Millimetre).Svg(code);
+                column.Item().PaddingTop(0.5f, Unit.Millimetre).ScaleToFit().Column(text => Lines(text, label));
             });
             return;
         }

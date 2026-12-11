@@ -101,11 +101,6 @@ internal sealed class AssetLabelHandlers(IAssetLabelStore store, IAssetLabelPrin
             cancellationToken).ConfigureAwait(false);
         var layouts = formats.ToDictionary(f => f.Id, f => new LabelLayout(f.Code, LabelLayout.ParseSymbology(f.Symbology), f.WidthMm, f.HeightMm,
             LabelLayout.ParseFields(f.Fields)));
-        if (layouts.Values.FirstOrDefault(l => l.Symbology == LabelSymbology.DataMatrix) is { } matrix)
-        {
-            throw Invalid("labelFormatId", $"Formatul {matrix.Code} folosește DataMatrix, care nu se tipărește încă; alegeți un format cu cod de bare sau QR.");
-        }
-
         if (labels.FirstOrDefault(l => layouts[l.LabelFormatId].Symbology == LabelSymbology.Code128 && !Code128.CanEncode(l.InventoryNumber)) is { } bad)
         {
             throw Invalid("assetIds", $"Numărul de inventar {bad.InventoryNumber} nu se poate coda în Code 128; alegeți un format QR.");

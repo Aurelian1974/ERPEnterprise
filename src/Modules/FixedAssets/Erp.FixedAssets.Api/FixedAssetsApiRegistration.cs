@@ -76,6 +76,16 @@ public static class FixedAssetsApiRegistration
             .Saves<SavedItem>();
         fa.MapPut("/nomenclatures/{id:int}", (int id, NomenclatureItemDto body, ISender sender, CancellationToken ct) =>
             sender.Send(new SaveFixedAssetNomenclature(body with { Id = id }), ct)).WithName("UpdateFixedAssetNomenclature").Saves<SavedItem>();
+        // Formatele de eticheta si seriile numerelor de inventar (M1 3.10; pasul M7.7b).
+        fa.MapPost("/label-formats", (LabelFormatDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveLabelFormat(body with { Id = 0, RowVersion = null }), ct)).WithName("CreateLabelFormat").Saves<SavedItem>();
+        fa.MapPut("/label-formats/{id:int}", (int id, LabelFormatDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveLabelFormat(body with { Id = id }), ct)).WithName("UpdateLabelFormat").Saves<SavedItem>();
+        fa.MapPost("/inventory-number-series", (InventoryNumberSeriesDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveInventoryNumberSeries(body with { Id = 0, RowVersion = null }), ct)).WithName("CreateInventoryNumberSeries")
+            .Saves<SavedItem>();
+        fa.MapPut("/inventory-number-series/{id:int}", (int id, InventoryNumberSeriesDto body, ISender sender, CancellationToken ct) =>
+            sender.Send(new SaveInventoryNumberSeries(body with { Id = id }), ct)).WithName("UpdateInventoryNumberSeries").Saves<SavedItem>();
     }
 
     // Intrarile (M2 3.4; ecranul m2-04).
@@ -188,13 +198,15 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/in-use/opening-import", (ImportInUseOpening body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ImportInUseOpening").Saves<InUseOpeningImportDto>();
         // Fisa pe persoana sau locatie la data, tiparita, si „Bunurile mele” cu confirmarea primirii (M6 3.4, pasul M6.5; m6-03).
-        fa.MapGet("/in-use/sheet", (int? employeeId, int? locationId, DateOnly? date, DateOnly? from, bool? includeAssets, bool? showValues, ISender sender,
-            CancellationToken ct) => sender.Send(new GetInUseSheet(employeeId, locationId, date, from, includeAssets ?? false, showValues ?? true), ct))
+        fa.MapGet("/in-use/sheet", (int? employeeId, int? locationId, DateOnly? date, DateOnly? from, bool? includeAssets, bool? showValues,
+            bool? includeThirdParty, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInUseSheet(employeeId, locationId, date, from, includeAssets ?? false, showValues ?? true, includeThirdParty ?? false), ct))
             .WithName("GetInUseSheet").Produces<InUseSheetDto>().ProducesValidationProblem();
         fa.MapGet("/in-use/sheet/print", async (int? employeeId, int? locationId, DateOnly? date, DateOnly? from, bool? includeAssets, bool? showValues,
-            ISender sender, CancellationToken ct) =>
+            bool? includeThirdParty, ISender sender, CancellationToken ct) =>
             {
-                var file = await sender.Send(new PrintInUseSheet(employeeId, locationId, date, from, includeAssets ?? false, showValues ?? true), ct);
+                var file = await sender.Send(new PrintInUseSheet(employeeId, locationId, date, from, includeAssets ?? false, showValues ?? true,
+                    includeThirdParty ?? false), ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintInUseSheet").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesValidationProblem();
         fa.MapGet("/in-use/mine", (ISender sender, CancellationToken ct) => sender.Send(new GetMyInUseItems(), ct))

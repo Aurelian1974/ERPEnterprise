@@ -319,6 +319,7 @@ export interface InUseSheetFilters {
   readonly date: string;
   readonly from: string;
   readonly includeAssets: boolean;
+  readonly includeThirdParty: boolean;
   readonly showValues: boolean;
 }
 
@@ -329,7 +330,7 @@ export function sheetQuery(f: InUseSheetFilters): Record<string, string | number
   return {
     ...(f.mode === 'person' ? { employeeId: target } : { locationId: target }),
     ...(f.date === '' ? {} : { date: f.date }), ...(f.from === '' ? {} : { from: f.from }),
-    includeAssets: f.mode === 'person' && f.includeAssets, showValues: f.showValues,
+    includeAssets: f.mode === 'person' && f.includeAssets, includeThirdParty: f.includeThirdParty, showValues: f.showValues,
   };
 }
 

@@ -8,11 +8,13 @@ BEGIN
     -- Inchiderea predarii la plecare (02.15 M6 3.5, M6-A4; pasul M6.6): toate pozitiile rezolvate cu documentul validat (65760); suma de retinut este
     -- imputarea catre persoana din documentele de lipsa ale pozitiilor (OBC-LIP: linia pozitiei; IMF-LIP: imputarea fisei), fara TVA (ca la M5.6, M6.3).
     -- 65763 predarea nu e deschisa, 65016 versiunea. Intoarce RowVersion si suma; al doilea set: pozitiile cu rezolvarea, pentru eveniment.
+    -- Pasul M7.7b: bunul tertilor cere rezolvarea, iar restituirea cere bunul restituit (din ecranul bunurilor tertilor, cu nota lui); la inchidere
+    -- bunul predat succesorului trece la acesta, iar cel ramas pe locatie ramane fara persoana.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @Current binary(8), @EmployeeId int;
-    SELECT @Status = Status, @Current = RowVersion, @EmployeeId = EmployeeId
+    DECLARE @Status tinyint, @Current binary(8), @EmployeeId int, @SuccessorId int;
+    SELECT @Status = Status, @Current = RowVersion, @EmployeeId = EmployeeId, @SuccessorId = SuccessorEmployeeId
     FROM fa.EmployeeHandover WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 65015, N'Predarea la plecare nu există în firma curentă.', 1;
@@ -28,7 +30,14 @@ BEGIN
         LEFT JOIN fa.AssetDisposal AS d ON i.ResolutionDocumentType = 'FixedAssets.AssetDisposal' AND d.Id = i.ResolutionDocumentId
         LEFT JOIN fa.InUseOperation AS o ON i.ResolutionDocumentType IN ('FixedAssets.InUseTransfer', 'FixedAssets.InUseReturn', 'FixedAssets.InUseWriteOff')
                                            AND o.Id = i.ResolutionDocumentId
-        WHERE i.EmployeeHandoverId = @Id AND COALESCE(t.Status, d.Status, o.Status, 0) <> 3)
+        WHERE i.EmployeeHandoverId = @Id AND i.ThirdPartyAssetId IS NULL AND COALESCE(t.Status, d.Status, o.Status, 0) <> 3)
+       OR EXISTS (
+        SELECT 1
+        FROM fa.EmployeeHandoverItem AS i
+        JOIN fa.ThirdPartyAsset AS b ON b.Id = i.ThirdPartyAssetId
+        WHERE i.EmployeeHandoverId = @Id
+          AND (i.Resolution IS NULL OR (i.Resolution = 2 AND b.Status <> 2) OR (i.Resolution IN (1, 3) AND b.Status <> 1)
+               OR (i.Resolution = 1 AND @SuccessorId IS NULL)))
         THROW 65760, N'Predarea are poziții nerezolvate sau documente nevalidate.', 1;
 
     DECLARE @Charge decimal(19,2) =
@@ -42,6 +51,11 @@ BEGIN
                 JOIN fa.AssetDisposalCharge AS c ON c.AssetDisposalId = i.ResolutionDocumentId AND c.AssetId = i.AssetId
                 WHERE i.EmployeeHandoverId = @Id AND i.ResolutionDocumentType = 'FixedAssets.AssetDisposal' AND c.Treatment = 1
                   AND c.EmployeeId = @EmployeeId), 0);
+
+    UPDATE b SET EmployeeId = CASE i.Resolution WHEN 1 THEN @SuccessorId ELSE NULL END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fa.ThirdPartyAsset AS b
+    JOIN fa.EmployeeHandoverItem AS i ON i.ThirdPartyAssetId = b.Id
+    WHERE i.EmployeeHandoverId = @Id AND i.Resolution IN (1, 3);
 
     UPDATE fa.EmployeeHandover
     SET Status = 3, ChargeTotal = @Charge, ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

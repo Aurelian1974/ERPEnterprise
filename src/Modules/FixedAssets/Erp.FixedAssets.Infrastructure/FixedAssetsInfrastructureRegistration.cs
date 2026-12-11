@@ -141,6 +141,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65015] = (ErpErrorKind.NotFound, "FA_NOT_FOUND"),
         [65016] = (ErpErrorKind.Conflict, CoreErrorCodes.ConcurrencyConflict),
         [65017] = (ErpErrorKind.Conflict, "FA_CODE_DUPLICATE"),
+        [65018] = (ErpErrorKind.Conflict, "FA_SERIES_NUMBER_BACKWARDS"),
 
         // M2 Registrul si intrarile (65100–65249, M2 7).
         [65101] = (ErpErrorKind.Validation, "FA_CLASSIFICATION_REQUIRED"),

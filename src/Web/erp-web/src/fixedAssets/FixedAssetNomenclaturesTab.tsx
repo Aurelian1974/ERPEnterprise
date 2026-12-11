@@ -6,6 +6,7 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
+import { LabelFormatForm, SeriesForm, blankLabelFormat, blankSeries, type InventoryNumberSeries, type LabelFormat } from './LabelSettingsForms';
 import { fixedAssetApi, fixedAssetKeys, useFixedAssetNomenclatures, type NomenclatureItem } from './fixedAssetsApi';
 
 /** Nomenclatoarele editabile (M1 3.10), in ordinea ecranului m1-06. */
@@ -38,6 +39,8 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
   const [section, setSection] = useState<Section>('MODE');
   const [reasonKind, setReasonKind] = useState<number>(1);
   const [editing, setEditing] = useState<NomenclatureItem | undefined>();
+  const [editingFormat, setEditingFormat] = useState<LabelFormat | undefined>();
+  const [editingSeries, setEditingSeries] = useState<InventoryNumberSeries | undefined>();
 
   const items = useMemo(
     () => (data.data?.items ?? []).filter((i) => i.kind === section && (section !== 'REASON' || i.reasonKind === reasonKind)),
@@ -51,6 +54,8 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
   const pick = (next: Section) => {
     setSection(next);
     setEditing(undefined);
+    setEditingFormat(undefined);
+    setEditingSeries(undefined);
   };
 
   return (
@@ -79,6 +84,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
             <tr>
               <th scope="col">{t('fa.nom.code')}</th><th scope="col">{t('fa.nom.name')}</th><th scope="col">{t('fa.nom.symbology')}</th>
               <th scope="col" className="num">{t('fa.nom.size')}</th><th scope="col">{t('fa.nom.fields')}</th><th scope="col">{t('fa.nom.status')}</th>
+              {canSave && <th scope="col"><span className="sr-only">{t('common.edit')}</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -90,16 +96,23 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                 <td className="num">{`${l.widthMm.toLocaleString('ro-RO')} × ${l.heightMm.toLocaleString('ro-RO')} mm`}</td>
                 <td className="muted small">{l.fields}</td>
                 <td>{t(l.isActive ? 'common.active' : 'common.inactive')}</td>
+                {canSave && <td><button type="button" className="link-button" onClick={() => setEditingFormat(l)}>{t('common.edit')}</button></td>}
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {section === 'LABEL' && canSave && (editingFormat === undefined ? (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setEditingFormat(blankLabelFormat())}>{t('fa.lbl.addFormat')}</button>
+        </div>
+      ) : <LabelFormatForm key={editingFormat.id} initial={editingFormat} onDone={() => setEditingFormat(undefined)} />)}
 
       {section === 'SERIES' && (
         <table className="simple">
           <thead>
-            <tr><th scope="col">{t('fa.nom.seriesKind')}</th><th scope="col">{t('fa.nom.prefix')}</th><th scope="col">{t('fa.nom.nextNumber')}</th><th scope="col">{t('fa.nom.status')}</th></tr>
+            <tr><th scope="col">{t('fa.nom.seriesKind')}</th><th scope="col">{t('fa.nom.prefix')}</th><th scope="col">{t('fa.nom.nextNumber')}</th><th scope="col">{t('fa.nom.status')}</th>
+              {canSave && <th scope="col"><span className="sr-only">{t('common.edit')}</span></th>}</tr>
           </thead>
           <tbody>
             {data.data.inventoryNumberSeries.map((s) => (
@@ -108,11 +121,17 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                 <td>{s.prefix}</td>
                 <td className="mono">{`${s.prefix} ${String(s.nextNumber).padStart(s.padding, '0')}`}</td>
                 <td>{t(s.isActive ? 'common.active' : 'common.inactive')}</td>
+                {canSave && <td><button type="button" className="link-button" onClick={() => setEditingSeries(s)}>{t('common.edit')}</button></td>}
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {section === 'SERIES' && canSave && (editingSeries === undefined ? (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setEditingSeries(blankSeries(1))}>{t('fa.lbl.addSeries')}</button>
+        </div>
+      ) : <SeriesForm key={editingSeries.id} initial={editingSeries} onDone={() => setEditingSeries(undefined)} />)}
 
       {(section === 'MODE' || section === 'REASON' || section === 'CONDITION' || section === 'CUSTODY') && (
         <>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentLink, documentPlan } from './handoverApi';
+import { RESOLUTIONS, documentLink, documentPlan, isThirdParty, resolutionsFor } from './handoverApi';
 
 describe('predarea la plecare (M6.6, m6-04)', () => {
   it('alege documentul după fel și rezolvare', () => {
@@ -11,6 +11,13 @@ describe('predarea la plecare (M6.6, m6-04)', () => {
     expect(documentPlan('OB', 3)).toMatchObject({ transactionCode: 'OBT-MAN', needsLocation: true });
     expect(documentPlan('OB', 4).transactionCode).toBe('OBC-LIP');
     expect(documentPlan('OB', 5)).toMatchObject({ transactionCode: 'OBC-MAN', documentType: 'FixedAssets.InUseWriteOff' });
+  });
+
+  it('bunurile terților (BT, M7.7b) au doar predarea, restituirea și rămânerea pe locație', () => {
+    expect(resolutionsFor('BT')).toEqual([1, 2, 3]);
+    expect(resolutionsFor('MF')).toBe(RESOLUTIONS);
+    expect(isThirdParty('BT')).toBe(true);
+    expect(isThirdParty('OB')).toBe(false);
   });
 
   it('leagă documentul de ecranul lui', () => {

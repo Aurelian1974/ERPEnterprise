@@ -28,7 +28,7 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
 
         var items = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(i => new EmployeeHandoverItemDto(i.Id, i.Kind, i.AssetId, i.InUseRecordId,
             i.Code, i.Name, i.LocationName, i.Quantity, i.Value, i.Resolution, i.ResolutionDocumentType, i.ResolutionDocumentId, i.DocumentNumber,
-            i.DocumentTransactionCode, i.DocumentStatus)).ToList();
+            i.DocumentTransactionCode, (byte?)i.DocumentStatus, i.ThirdPartyAssetId)).ToList();
         return new EmployeeHandoverDto(h.Id, h.Number, h.EmployeeId, h.EmployeeName, DateOnly.FromDateTime(h.OpenedOn), DateOnly.FromDateTime(h.LeaveDate),
             h.SuccessorEmployeeId, h.SuccessorName, h.Status, h.ChargeTotal, h.Notes, items, h.RowVersion);
     }
@@ -76,7 +76,7 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
 
     private sealed record ItemRow(long Id, string Kind, long? AssetId, long? InUseRecordId, string? Code, string Name, string? LocationName,
         decimal Quantity, decimal Value, byte? Resolution, string? ResolutionDocumentType, long? ResolutionDocumentId, string? DocumentNumber,
-        string? DocumentTransactionCode, byte? DocumentStatus);
+        string? DocumentTransactionCode, int? DocumentStatus, long? ThirdPartyAssetId);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
