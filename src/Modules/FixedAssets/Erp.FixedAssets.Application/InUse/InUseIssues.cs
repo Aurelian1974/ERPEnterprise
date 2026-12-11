@@ -96,6 +96,10 @@ public static class InUseBehaviors
 {
     public const string FromStockIssue = "InUse.FromStockIssue";
     public const string OpeningBalance = "InUse.OpeningBalance";
+    public const string Transfer = "InUse.Transfer";
+    public const string Return = "InUse.Return";
+    public const string WriteOff = "InUse.WriteOff";
+    public const string Shortage = "InUse.Shortage";
 }
 
 public static class InUseErrorCodes

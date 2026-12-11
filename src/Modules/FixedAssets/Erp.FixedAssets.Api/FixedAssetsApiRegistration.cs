@@ -183,6 +183,28 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ValidateInUseIssue").Saves<SavedInUseIssue>();
         fa.MapPost("/in-use/issues/{id:long}/cancel", (long id, CancelInUseIssue body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelInUseIssue").Saves<SavedInUseIssue>();
+        // Miscarile si iesirile din folosinta (M6.3): transferul, restituirea, casarea si lipsa, cu procesul-verbal de scoatere din folosinta.
+        fa.MapGet("/in-use/operations", (byte? kind, byte? status, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetInUseOperations(kind, status), ct)).WithName("GetInUseOperations")
+            .Produces<IReadOnlyList<InUseOperationListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/in-use/operations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInUseOperation(id), ct))
+            .WithName("GetInUseOperation").Produces<InUseOperationDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/in-use/operations", (CreateInUseOperation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateInUseOperation").Saves<SavedInUseOperation>();
+        fa.MapPut("/in-use/operations/{id:long}", (long id, SaveInUseOperation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveInUseOperation").Saves<SavedInUseOperation>();
+        fa.MapPost("/in-use/operations/{id:long}/validate", (long id, ValidateInUseOperation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateInUseOperation").Saves<SavedInUseOperation>();
+        fa.MapPost("/in-use/operations/{id:long}/cancel", (long id, CancelInUseOperation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelInUseOperation").Saves<SavedInUseOperation>();
+        fa.MapPost("/in-use/operations/{id:long}/reverse", (long id, ReverseInUseOperation body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseInUseOperation").Saves<SavedInUseOperation>();
+        fa.MapGet("/in-use/operations/{id:long}/print", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintInUseOperation(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            }).WithName("PrintInUseOperation").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound);
         // Iesirile (M5.1): lista, fisa, ciorna, aprobarea, validarea, stornarea, anularea.
         fa.MapGet("/disposals", (byte? status, string? kind, ISender sender, CancellationToken ct) =>
             sender.Send(new GetAssetDisposals(status, kind), ct)).WithName("GetAssetDisposals")

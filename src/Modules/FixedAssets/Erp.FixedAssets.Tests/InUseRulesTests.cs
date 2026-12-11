@@ -68,4 +68,76 @@ public sealed class InUseRulesTests
         Assert.True(reversal.IsReversal);
         Assert.Null(InUseCalculations.Accounting(9, "OBF 000009", new DateOnly(2026, 12, 11), [Position(1, 7, 0m)], false, false));
     }
+
+    private static InUseOperationPosition Removed(long line, int? holder, decimal value, byte? treatment = null, int? chargeEmployee = null,
+        int? chargePartner = null, decimal? amount = null) =>
+        new(line, 100 + line, null, 5, "Monitor", null, holder, null, 12, null, null, null, 1m, value, null, treatment, chargeEmployee, chargePartner, amount,
+            null, null);
+
+    [Theory]
+    [Trait("Criteriu", "02.15-M6-A3")]
+    [InlineData(3, 3_720, 3, 3_720)]
+    [InlineData(3, 3_720, 1, 1_240)]
+    [InlineData(3, 1_000, 1, 333.33)]
+    [InlineData(3, 1_000, 5, 1_000)]
+    public void The_moved_part_takes_the_whole_value_or_the_rounded_share(decimal recordQty, decimal recordValue, decimal qty, decimal expected) =>
+        Assert.Equal(expected, InUseOperationCalculations.LineValue(recordQty, recordValue, qty, v => decimal.Round(v, 2, MidpointRounding.AwayFromZero)));
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-A3")]
+    public void The_write_off_credits_8039_and_the_charged_shortage_adds_4282_or_461_without_vat()
+    {
+        var note = InUseOperationCalculations.Accounting(4, "OBC 000004", new DateOnly(2026, 12, 11),
+            [Removed(1, 7, 1_240m, 1, chargeEmployee: 7, amount: 1_500m), Removed(2, 7, 300m, 1, chargePartner: 44, amount: 200m), Removed(3, 7, 50m, 2)],
+            reversal: false, personAnalytics: false)!;
+        Assert.Equal(FixedAssetDocumentTypes.InUseWriteOff, note.DocumentType);
+        Assert.Equal(["InUseValue", "InUseCharge", "InUseValue", "InUseCharge", "InUseValue"], note.Components.Select(c => c.Component));
+        Assert.Equal([1_240m, 1_500m, 300m, 200m, 50m], note.Components.Select(c => c.AmountRon));
+        Assert.Equal([null, "CHARGE_EMPLOYEE", null, "CHARGE_THIRD_PARTY", null], note.Components.Select(c => c.OperationTypeCode));
+        Assert.Equal(44, note.Components[3].PartnerId);
+        Assert.Equal(7, note.EmployeeId);
+        Assert.True(InUseOperationCalculations.RequiresVatAdjustment(2));
+        Assert.False(InUseOperationCalculations.RequiresVatAdjustment(3));
+
+        var reversal = InUseOperationCalculations.Accounting(4, "OBC 000004", new DateOnly(2026, 12, 12), [Removed(1, 7, 1_240m)], reversal: true,
+            personAnalytics: true)!;
+        Assert.Equal([-1_240m], reversal.Components.Select(c => c.AmountRon));
+        Assert.Equal(7, reversal.EmployeeId);
+        Assert.Null(InUseOperationCalculations.Accounting(4, "OBC 000004", new DateOnly(2026, 12, 11), [Removed(1, 7, 0m, 2)], false, false));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-A5")]
+    public void Ten_thousand_random_moves_keep_the_total_value_and_leave_no_value_without_quantity()
+    {
+        // Concordanta IN_USE: transferurile si restituirile (fara nota) muta valoarea intre pozitii; casarile scad soldul cu valoarea notei (8039 credit).
+        var random = new Random(20261211);
+        var positions = new List<(decimal Qty, decimal Value)> { (37m, 12_345.67m), (5m, 1_000m), (3m, 999.99m) };
+        var ledger = positions.Sum(p => p.Value);
+        for (var i = 0; i < 10_000; i++)
+        {
+            var index = random.Next(positions.Count);
+            var (qty, value) = positions[index];
+            if (qty == 0)
+            {
+                continue;
+            }
+
+            var moved = random.Next(1, (int)qty + 1);
+            var part = InUseOperationCalculations.LineValue(qty, value, moved, v => decimal.Round(v, 2, MidpointRounding.AwayFromZero));
+            Assert.InRange(part, 0m, value);
+            positions[index] = (qty - moved, value - part);
+            if (random.Next(10) == 0)
+            {
+                ledger -= part;
+            }
+            else
+            {
+                positions.Add((moved, part));
+            }
+        }
+
+        Assert.Equal(ledger, positions.Sum(p => p.Value));
+        Assert.DoesNotContain(positions, p => p.Qty == 0 && p.Value != 0);
+    }
 }

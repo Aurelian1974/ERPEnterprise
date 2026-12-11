@@ -160,9 +160,9 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
         var moved = (await IssueOf(second.Id))!.Value;
         await Execute("""
             INSERT INTO fa.InUseMovement (InUseRecordId, MovementDate, MovementType, DocumentType, DocumentId, QuantityDelta, ValueDelta, CreatedBy)
-            SELECT Id, @Today, 'TRANSFER_OUT', 'Test', 1, 0, 0, 1 FROM fa.InUseRecord WHERE IssueId = @Id
+            SELECT Id, @Today, 'TRANSFER_OUT', 'Test', 1, -1, -1, 1 FROM fa.InUseRecord WHERE IssueId = @Id
             """, new { Id = moved, Today });
-        Assert.Equal("FA_INUSE_MOVED", await Error(async () =>
+        Assert.Equal("FA_INUSE_REVERSE_BLOCKED", await Error(async () =>
             await Send(new ReverseStockDocument(done.Id, null, (await Send(new GetStockDocument(done.Id))).RowVersion))));
         Assert.Equal((byte)2, (await Send(new GetStockDocument(done.Id))).Status);
         Assert.Equal((byte)3, (await Send(new GetInUseIssue(moved))).Status);

@@ -17,6 +17,7 @@ import { ConservationsPage } from '../fixedAssets/ConservationsPage';
 import { RestructuresPage } from '../fixedAssets/RestructuresPage';
 import { DisposalsPage } from '../fixedAssets/DisposalsPage';
 import { InUseIssuesPage } from '../fixedAssets/InUseIssuesPage';
+import { InUseOperationsPage } from '../fixedAssets/InUseOperationsPage';
 import { InUsePage } from '../fixedAssets/InUsePage';
 import { EstimatesPage } from '../fixedAssets/EstimatesPage';
 import { ImpairmentsPage } from '../fixedAssets/ImpairmentsPage';
@@ -197,6 +198,7 @@ export const routes = [
       { path: 'mijloace-fixe/iesiri', element: <DisposalsPage /> },
       { path: 'mijloace-fixe/obiecte-folosinta', element: <InUsePage /> },
       { path: 'mijloace-fixe/dare-folosinta', element: <InUseIssuesPage /> },
+      { path: 'mijloace-fixe/miscari-folosinta', element: <InUseOperationsPage /> },
       { path: 'mijloace-fixe/reevaluari', element: <RevaluationsPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
       { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },

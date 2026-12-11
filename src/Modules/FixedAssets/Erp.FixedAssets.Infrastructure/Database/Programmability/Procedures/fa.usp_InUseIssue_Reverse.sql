@@ -25,10 +25,14 @@ BEGIN
         SELECT TOP (1) CONCAT(N'Obiectul ', i.Name, ISNULL(N' ' + r.IndividualNumber, N''), N' a fost mutat după dare (', m.MovementType,
                               N'); stornați întâi mișcarea lui.')
         FROM fa.InUseRecord AS r
-        JOIN fa.InUseMovement AS m ON m.InUseRecordId = r.Id
+        -- Documentele ulterioare stornate (efect net zero pe pozitie) nu mai blocheaza.
+        JOIN (SELECT InUseRecordId, DocumentType, DocumentId, MIN(Id) AS FirstId, MIN(CASE WHEN MovementType <> 'REVERSAL' THEN MovementType END) AS MovementType
+              FROM fa.InUseMovement
+              GROUP BY InUseRecordId, DocumentType, DocumentId
+              HAVING SUM(QuantityDelta) <> 0 OR SUM(ValueDelta) <> 0) AS m ON m.InUseRecordId = r.Id
         JOIN core.Item AS i ON i.Id = r.ItemId
-        WHERE r.IssueId = @Id AND r.CompanyId = @CompanyId AND NOT (m.MovementType = 'ISSUE' AND m.DocumentType = 'FixedAssets.InUseIssue' AND m.DocumentId = @Id)
-        ORDER BY m.Id);
+        WHERE r.IssueId = @Id AND r.CompanyId = @CompanyId AND NOT (m.DocumentType = 'FixedAssets.InUseIssue' AND m.DocumentId = @Id)
+        ORDER BY m.FirstId);
     IF @Moved IS NOT NULL
         THROW 65780, @Moved, 1;
 
@@ -38,7 +42,8 @@ BEGIN
     FROM fa.InUseRecord AS r
     JOIN fa.InUseMovement AS m ON m.InUseRecordId = r.Id
     WHERE r.IssueId = @Id AND r.CompanyId = @CompanyId
-    GROUP BY r.Id;
+    GROUP BY r.Id
+    HAVING SUM(m.QuantityDelta) <> 0 OR SUM(m.ValueDelta) <> 0;
 
     INSERT INTO fa.InUseMovement (InUseRecordId, MovementDate, MovementType, DocumentType, DocumentId, QuantityDelta, ValueDelta, CreatedBy)
     SELECT p.RecordId, @ReversalDate, 'REVERSAL', 'FixedAssets.InUseIssue', @Id, -p.Quantity, -p.Value, @UserId

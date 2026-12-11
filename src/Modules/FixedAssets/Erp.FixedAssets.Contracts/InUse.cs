@@ -17,3 +17,45 @@ public sealed record ObiectInventarDatInFolosinta(long InUseIssueId, string Numb
 {
     public AccountingPayload? Accounting { get; init; }
 }
+
+/// <summary>
+/// O pozitie mutata, casata sau lipsa (02.15 M6 5): pozitia sursa si unde era, pozitia noua si primitorul (transfer, restituire), cantitatea si valoarea,
+/// starea la restituire (1 bun, 2 uzat, 3 defect).
+/// </summary>
+public sealed record InUseMovedPosition(long InUseRecordId, long? NewRecordId, int ItemId, string ItemName, string? IndividualNumber, int? FromEmployeeId,
+    int? FromLocationId, int? FromCostCenterId, int? ToEmployeeId, int? ToLocationId, int? ToCostCenterId, decimal Quantity, decimal Value,
+    byte? Condition);
+
+/// <summary>
+/// Transferul (OBT) sau restituirea (OBR) obiectelor de inventar in folosinta (02.15 M6 3.2, 5; pasul M6.3), la validare sau la stornare (IsReversal).
+/// Kind: TRANSFER sau RETURN. Soldul 8039 nu se schimba (decizia 5), deci fara nota. Consumatori: M7 (inventarierea pe locuri), 02.11.
+/// </summary>
+public sealed record ObiectInventarMutat(long InUseOperationId, string Number, string TransactionCode, string Kind, DateOnly DocumentDate, bool IsReversal,
+    IReadOnlyList<InUseMovedPosition> Positions) : IntegrationEvent;
+
+/// <summary>
+/// Tratamentul unei pozitii lipsa: 1 imputata (angajatul sau tertul, suma fara TVA), 2 neimputabila, 3 acoperita de asigurare. RequiresVatAdjustment:
+/// semnalul pentru C4 ca la mijloacele fixe (M5.6): lipsa imputata sau neimputabila poate cere ajustarea TVA dedus la achizitie.
+/// </summary>
+public sealed record InUseRemovedPosition(long InUseRecordId, int ItemId, string ItemName, string? IndividualNumber, int? EmployeeId, int? LocationId,
+    int? CostCenterId, decimal Quantity, decimal Value, byte? Treatment, int? ChargeEmployeeId, int? ChargePartnerId, decimal? ChargeAmount,
+    bool RequiresVatAdjustment);
+
+/// <summary>
+/// Casarea (OBC-MAN) sau lipsa (OBC-LIP) obiectelor de inventar in folosinta (02.15 M6 3.3, 5; pasul M6.3), la validare sau la stornare (IsReversal,
+/// sumele cu semn opus). Kind: WRITE_OFF sau SHORTAGE. Accounting: componenta InUseValue pe „8039” credit (partida simpla) si, la lipsa imputata,
+/// componenta InUseCharge („4282 = 7581” catre angajat, „461 = 7581” catre tert), fara TVA si fara cheltuiala noua. Consumatori: C2 (nota), C3, C4.
+/// </summary>
+public sealed record ObiectInventarScosDinFolosinta(long InUseOperationId, string Number, string TransactionCode, string Kind, DateOnly DocumentDate,
+    bool IsReversal, IReadOnlyList<InUseRemovedPosition> Positions) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
+
+/// <summary>
+/// Imputarea unui obiect de inventar lipsa (02.15 M6 3.3; pasul M6.3), la validarea OBC-LIP sau la stornarea ei (IsReversal): angajatul sau tertul, suma
+/// (fara TVA, ca la mijloacele fixe, M5.6), scadenta si actul. Nota e pe ObiectInventarScosDinFolosinta. Consumatori: 02.11 (retinerea, viitor), M6.6.
+/// </summary>
+public sealed record ImputareObiectInventarInregistrata(long InUseOperationId, string Number, DateOnly DocumentDate, long InUseRecordId, int ItemId,
+    string ItemName, string? IndividualNumber, int? EmployeeId, int? PartnerId, decimal Amount, DateOnly? DueDate, string? DecisionRef, bool IsReversal)
+    : IntegrationEvent;

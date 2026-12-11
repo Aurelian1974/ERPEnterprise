@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { inUseOperationErrors, type InUseOperationDraft, type InUseOperationLineDraft } from './inUseApi';
+
+// Mișcările în folosință (02.15 M6 3.2-3.4; pasul M6.3): regulile ciornei de transfer, restituire, casare și lipsă.
+
+const line = (patch: Partial<InUseOperationLineDraft> = {}): InUseOperationLineDraft => ({
+  lineNumber: 1, recordId: 10, label: 'MON · Monitor', available: '3', quantity: '2', toEmployeeId: null, toLocationId: null, toCostCenterId: null,
+  condition: null, treatment: null, chargeEmployeeId: null, chargePartner: null, chargeAmount: '', dueDate: '', decisionRef: '', ...patch,
+});
+const draft = (kind: number, lines: InUseOperationLineDraft[], patch: Partial<InUseOperationDraft> = {}): InUseOperationDraft => ({
+  transactionTypeId: 7, kind, date: '2026-12-11', reason: '', notes: '', lines, members: [], ...patch,
+});
+
+describe('mișcările în folosință (M6.3)', () => {
+  it('ciorna cere tranzacția, data, liniile și o cantitate pozitivă cel mult cât e în folosință', () => {
+    expect(inUseOperationErrors(draft(1, [], { transactionTypeId: null, date: '' })))
+      .toEqual(['fa.inuse.op.transactionRequired', 'fa.mvm.dateRequired', 'fa.mvm.linesRequired']);
+    expect(inUseOperationErrors(draft(3, [line({ quantity: '0' })], { members: [{ employeeId: 1, isChairman: true }] }))).toEqual(['fa.inuse.quantityInvalid']);
+    expect(inUseOperationErrors(draft(3, [line({ quantity: '3,5' })], { members: [{ employeeId: 1, isChairman: true }] }))).toEqual(['fa.inuse.op.quantityExceeds']);
+  });
+
+  it('transferul cere primitorul, restituirea magazia, casarea comisia', () => {
+    expect(inUseOperationErrors(draft(1, [line()]))).toEqual(['fa.inuse.op.receiverRequired']);
+    expect(inUseOperationErrors(draft(1, [line({ toLocationId: 4 })]))).toEqual([]);
+    expect(inUseOperationErrors(draft(2, [line({ toEmployeeId: 5 })]))).toEqual(['fa.inuse.op.locationRequired']);
+    expect(inUseOperationErrors(draft(3, [line()]))).toEqual(['fa.inuse.op.committeeRequired']);
+  });
+
+  it('lipsa cere tratamentul, iar cea imputată persoana și o valoare pozitivă', () => {
+    expect(inUseOperationErrors(draft(4, [line()]))).toEqual(['fa.inuse.op.treatmentRequired']);
+    expect(inUseOperationErrors(draft(4, [line({ treatment: 1, chargeAmount: '100' })]))).toEqual(['fa.inuse.op.chargeRequired']);
+    expect(inUseOperationErrors(draft(4, [line({ treatment: 1, chargePartner: { id: 2, name: 'T' }, chargeAmount: '0' })]))).toEqual(['fa.inuse.op.chargeRequired']);
+    expect(inUseOperationErrors(draft(4, [line({ treatment: 1, chargeEmployeeId: 9, chargeAmount: '1100' })]))).toEqual([]);
+    expect(inUseOperationErrors(draft(4, [line({ treatment: 2 })]))).toEqual([]);
+  });
+});

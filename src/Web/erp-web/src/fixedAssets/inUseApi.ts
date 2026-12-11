@@ -155,3 +155,129 @@ export const inUseApi = {
     params: { path: { id } }, body: { id, rowVersion },
   })),
 };
+
+// Mișcările și ieșirile din folosință (02.15 M6 3.2, 3.3; pasul M6.3): transferul, restituirea, casarea și lipsa.
+export type InUseOperation = S['InUseOperationDto'];
+export type InUseOperationLine = S['InUseOperationLineDto'];
+export type InUseOperationListItem = S['InUseOperationListItemDto'];
+
+export const IN_USE_OPERATION_TYPES = ['FixedAssets.InUseTransfer', 'FixedAssets.InUseReturn', 'FixedAssets.InUseWriteOff'] as const;
+export const IN_USE_KIND_BY_BEHAVIOR: Readonly<Record<string, number>> = {
+  'InUse.Transfer': 1, 'InUse.Return': 2, 'InUse.WriteOff': 3, 'InUse.Shortage': 4,
+};
+export const IN_USE_KIND_PERMISSION: Readonly<Record<number, string>> = {
+  1: 'FixedAssets.InUse.Transfer', 2: 'FixedAssets.InUse.Return', 3: 'FixedAssets.InUse.WriteOff', 4: 'FixedAssets.InUse.WriteOff',
+};
+
+export interface InUseOperationLineDraft {
+  readonly lineNumber: number;
+  readonly recordId: number;
+  readonly label: string;
+  readonly available: string;
+  readonly quantity: string;
+  readonly toEmployeeId: number | null;
+  readonly toLocationId: number | null;
+  readonly toCostCenterId: number | null;
+  readonly condition: number | null;
+  readonly treatment: number | null;
+  readonly chargeEmployeeId: number | null;
+  readonly chargePartner: { readonly id: number; readonly name: string } | null;
+  readonly chargeAmount: string;
+  readonly dueDate: string;
+  readonly decisionRef: string;
+}
+
+export interface InUseOperationDraft {
+  readonly transactionTypeId: number | null;
+  readonly kind: number;
+  readonly date: string;
+  readonly reason: string;
+  readonly notes: string;
+  readonly lines: readonly InUseOperationLineDraft[];
+  readonly members: readonly { readonly employeeId: number; readonly isChairman: boolean }[];
+}
+
+export type InUseOperationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.inuse.quantityInvalid' | 'fa.inuse.op.quantityExceeds'
+  | 'fa.inuse.op.receiverRequired' | 'fa.inuse.op.locationRequired' | 'fa.inuse.op.treatmentRequired' | 'fa.inuse.op.chargeRequired'
+  | 'fa.inuse.op.committeeRequired' | 'fa.inuse.op.transactionRequired';
+
+/**
+ * Erorile documentului înainte de salvare, după fel: transferul cere primitorul (65751), restituirea locația, lipsa tratamentul (cea imputată
+ * persoana și suma), casarea comisia (65770). Cantitatea nu depășește cantitatea poziției (65754); serverul rămâne autoritatea.
+ */
+export function inUseOperationErrors(draft: InUseOperationDraft): InUseOperationErrorKey[] {
+  const errors: InUseOperationErrorKey[] = [];
+  if (draft.transactionTypeId === null) errors.push('fa.inuse.op.transactionRequired');
+  if (draft.date === '') errors.push('fa.mvm.dateRequired');
+  if (draft.lines.length === 0) errors.push('fa.mvm.linesRequired');
+  if (draft.lines.some((l) => !positive(l.quantity))) errors.push('fa.inuse.quantityInvalid');
+  else if (draft.lines.some((l) => decimal(l.quantity) > decimal(l.available))) errors.push('fa.inuse.op.quantityExceeds');
+  if (draft.kind === 1 && draft.lines.some((l) => l.toEmployeeId === null && l.toLocationId === null)) errors.push('fa.inuse.op.receiverRequired');
+  if (draft.kind === 2 && draft.lines.some((l) => l.toLocationId === null)) errors.push('fa.inuse.op.locationRequired');
+  if (draft.kind === 4 && draft.lines.some((l) => l.treatment === null)) errors.push('fa.inuse.op.treatmentRequired');
+  if (draft.kind === 4 && draft.lines.some((l) => l.treatment === 1 && ((l.chargeEmployeeId === null && l.chargePartner === null) || !positive(l.chargeAmount)))) {
+    errors.push('fa.inuse.op.chargeRequired');
+  }
+  if (draft.kind === 3 && draft.members.length === 0) errors.push('fa.inuse.op.committeeRequired');
+  return errors;
+}
+
+export const inUseOperationKeys = {
+  all: ['fixed-assets', 'in-use', 'operations'] as const,
+  list: (kind: number | undefined) => ['fixed-assets', 'in-use', 'operations', 'list', kind ?? 0] as const,
+  one: (id: number) => ['fixed-assets', 'in-use', 'operations', 'one', id] as const,
+};
+
+export function useInUseOperations(kind: number | undefined) {
+  return useQuery({
+    queryKey: inUseOperationKeys.list(kind),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/operations', {
+      params: { query: kind === undefined ? {} : { kind } }, signal,
+    })),
+  });
+}
+
+export function useInUseOperation(id: number | undefined) {
+  return useQuery({
+    queryKey: inUseOperationKeys.one(id ?? 0),
+    enabled: id !== undefined,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/operations/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+  });
+}
+
+const operationLines = (d: InUseOperationDraft) => d.lines.map((l) => ({
+  lineNumber: l.lineNumber, inUseRecordId: l.recordId, quantity: decimal(l.quantity),
+  toEmployeeId: d.kind === 1 ? l.toEmployeeId : null, toLocationId: d.kind <= 2 ? l.toLocationId : null, toCostCenterId: d.kind === 1 ? l.toCostCenterId : null,
+  condition: d.kind === 2 ? l.condition : null, treatment: d.kind === 4 ? l.treatment : null,
+  chargeEmployeeId: d.kind === 4 && l.treatment === 1 ? l.chargeEmployeeId : null,
+  chargePartnerId: d.kind === 4 && l.treatment === 1 && l.chargeEmployeeId === null ? (l.chargePartner?.id ?? null) : null,
+  chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimal(l.chargeAmount) : null,
+  dueDate: d.kind === 4 && l.treatment === 1 && l.dueDate !== '' ? l.dueDate : null,
+  decisionRef: d.kind === 4 && l.treatment === 1 ? text(l.decisionRef) : null, notes: null,
+}));
+
+const operationMembers = (d: InUseOperationDraft) => (d.kind === 3 ? d.members.map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: null })) : []);
+
+export const inUseOperationApi = {
+  create: async (d: InUseOperationDraft) => unwrap(await api.POST('/api/fixed-assets/in-use/operations', {
+    body: { transactionTypeId: d.transactionTypeId ?? 0, documentDate: d.date, reason: text(d.reason), notes: text(d.notes), lines: operationLines(d),
+      members: operationMembers(d), recoveryWarehouseId: null, recoveries: [] },
+  })),
+  save: async (id: number, d: InUseOperationDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/in-use/operations/{id}', {
+    params: { path: { id } },
+    body: { id, documentDate: d.date, reason: text(d.reason), notes: text(d.notes), lines: operationLines(d), members: operationMembers(d), rowVersion,
+      recoveryWarehouseId: null, recoveries: [] },
+  })),
+  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/validate', {
+    params: { path: { id } }, body: { id, rowVersion },
+  })),
+  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/cancel', {
+    params: { path: { id } }, body: { id, rowVersion },
+  })),
+  reverse: async (id: number, reason: string, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/reverse', {
+    params: { path: { id } }, body: { id, reversalDate: null, reason, rowVersion },
+  })),
+};
+
+export const inUseOperationPdfUrl = (id: number) => `/api/fixed-assets/in-use/operations/${id}/print`;

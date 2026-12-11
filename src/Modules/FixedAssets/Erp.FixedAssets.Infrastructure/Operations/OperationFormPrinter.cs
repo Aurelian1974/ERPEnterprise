@@ -282,6 +282,102 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
+    public byte[] InUseWriteOff(Application.InUse.InUseOperationDto operation, string? warehouseName, CompanySnapshotDto company)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(company);
+        var shortage = operation.Kind == Application.InUse.InUseOperationKinds.Shortage;
+        var findings = string.Join(" ", new[] { operation.Reason is null ? null : $"Motivul: {operation.Reason}.", operation.Notes }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        return Page(company, "PROCES-VERBAL DE SCOATERE DIN FOLOSINȚĂ A OBIECTELOR DE INVENTAR", null, operation.Number, operation.DocumentDate,
+            operation.Status, c =>
+        {
+            c.Item().Text("I. CONSTATĂRILE ȘI CONCLUZIILE COMISIEI").Bold();
+            c.Item().Text(string.IsNullOrWhiteSpace(findings)
+                ? shortage
+                    ? "Comisia a constatat lipsa obiectelor de inventar de mai jos, cu tratamentul hotărât pentru fiecare."
+                    : "Comisia a verificat starea obiectelor de inventar de mai jos și propune scoaterea lor din folosință."
+                : findings);
+
+            c.Item().Text("II. OBIECTELE DE INVENTAR SCOASE DIN FOLOSINȚĂ").Bold();
+            c.Item().Table(table =>
+            {
+                table.ColumnsDefinition(cols =>
+                {
+                    cols.ConstantColumn(28);
+                    cols.RelativeColumn(5);
+                    cols.RelativeColumn(3);
+                    cols.ConstantColumn(34);
+                    cols.ConstantColumn(44);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(3);
+                });
+                Header(table, "Nr. crt.", "Denumirea (nr. individual)", "Persoana / locul", "U/M", "Cant.", "Valoarea", shortage ? "Tratamentul" : "Observații");
+                var i = 0;
+                foreach (var l in operation.Lines)
+                {
+                    Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                    Cell(table, l.IndividualNumber is null ? $"{l.ItemCode} {l.ItemName}" : $"{l.ItemCode} {l.ItemName} ({l.IndividualNumber})");
+                    Cell(table, string.Join(" · ", new[] { l.FromEmployeeName, l.FromLocationName }.Where(s => !string.IsNullOrWhiteSpace(s))));
+                    Cell(table, l.UomCode);
+                    Cell(table, l.Quantity.ToString("0.######", Romanian), right: true);
+                    Cell(table, l.Value is { } v ? Money(v) : string.Empty, right: true);
+                    Cell(table, shortage ? Treatment(l) : l.Notes ?? string.Empty);
+                }
+            });
+
+            if (!shortage)
+            {
+                c.Item().Text("III. MATERIALE REZULTATE").Bold();
+                if (operation.Recoveries.Count == 0)
+                {
+                    c.Item().Text("Nu au rezultat materiale recuperabile.");
+                }
+                else
+                {
+                    c.Item().Text($"Documentul: {operation.RecoveryStockNumber ?? "(la validare)"} din {Day(operation.DocumentDate)} · Primitor: {Or(warehouseName)}");
+                    c.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(cols =>
+                        {
+                            cols.ConstantColumn(28);
+                            cols.RelativeColumn(5);
+                            cols.RelativeColumn(2);
+                            cols.RelativeColumn(2);
+                            cols.RelativeColumn(2);
+                            cols.RelativeColumn(2);
+                        });
+                        Header(table, "Nr. crt.", "Denumirea", "Cod", "Cantitatea", "Preț unitar", "Valoarea");
+                        var i = 0;
+                        foreach (var r in operation.Recoveries)
+                        {
+                            Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                            Cell(table, r.ItemName);
+                            Cell(table, r.VariantCode);
+                            Cell(table, r.Qty.ToString("0.######", Romanian), right: true);
+                            Cell(table, r.UnitPrice.ToString("#,##0.00####", Romanian), right: true);
+                            Cell(table, Money(r.Amount), right: true);
+                        }
+                    });
+                }
+            }
+
+            c.Item().PaddingTop(8).Text("Comisia (numele și prenumele, semnătura)").Bold();
+            var names = operation.Members.Select(m => m.IsChairman ? $"{m.EmployeeName} (președinte)" : m.EmployeeName).ToList();
+            Signatures(c, names.Count > 0 ? names : ["Președinte", "Membru", "Membru"]);
+        });
+
+        static string Treatment(Application.InUse.InUseOperationLineDto l) => l.Treatment switch
+        {
+            1 => $"Imputată: {Or(l.ChargeEmployeeName ?? l.ChargePartnerName)}, {(l.ChargeAmount is { } a ? Money(a) : string.Empty)} lei"
+                + (l.DecisionRef is null ? string.Empty : $" ({l.DecisionRef})"),
+            2 => "Neimputabilă",
+            3 => "Acoperită de asigurare",
+            _ => string.Empty,
+        };
+    }
+
     /// <summary>Brutul BOOK mutat de pe sursa (din efectul validarii), pozitiv.</summary>
     private static decimal? Out(AssetRestructureDto r, long assetId)
     {

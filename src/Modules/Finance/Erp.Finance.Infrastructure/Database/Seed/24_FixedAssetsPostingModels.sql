@@ -406,3 +406,31 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'8039'
 WHERE pm.EventType = 'ObiectInventarDatInFolosinta' AND pm.IsSystem = 1
   AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = 1);
+
+-- Iesirea din folosinta a obiectelor de inventar (02.15 M6 3.3, pasul M6.3; ObiectInventarScosDinFolosinta): casarea si lipsa scad evidenta, componenta
+-- InUseValue pe „8039” credit (partida simpla, fara cheltuiala noua: costul s-a recunoscut la dare); lipsa imputata are componenta InUseCharge,
+-- „4282 = 7581” catre angajat (CHARGE_EMPLOYEE) si „461 = 7581” catre tert (CHARGE_THIRD_PARTY, cu partenerul), fara TVA, ca la mijloacele fixe (M5.6).
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'ObiectInventarScosDinFolosinta', N'Scoaterea din folosință a obiectelor de inventar', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'ObiectInventarScosDinFolosinta');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'ObiectInventarScosDinFolosinta' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (1, 'InUseValue',  NULL,                  2, 'InventoryObjectInUse',       N'8039', 2),
+        (2, 'InUseCharge', N'CHARGE_EMPLOYEE',    1, 'ChargeReceivableEmployee',   N'4282', 2),
+        (3, 'InUseCharge', N'CHARGE_EMPLOYEE',    2, 'ChargeIncome',               N'7581', 4),
+        (4, 'InUseCharge', N'CHARGE_THIRD_PARTY', 1, 'ChargeReceivableThirdParty', N'461',  1),
+        (5, 'InUseCharge', N'CHARGE_THIRD_PARTY', 2, 'ChargeIncome',               N'7581', 4))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'ObiectInventarScosDinFolosinta' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
