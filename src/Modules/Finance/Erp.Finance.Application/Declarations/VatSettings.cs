@@ -7,9 +7,10 @@ namespace Erp.Finance.Application.Declarations;
 
 /// <summary>
 /// Setarile de TVA ale firmei (C4.3b): pro-rata provizorie a anului (art. 300 Cod fiscal), null cand firma nu aplica pro-rata; pentru propunerea
-/// de OP a obligatiilor fiscale (C4.2b), contul bancar platitor si IBAN-ul contului unic al Trezoreriei (lipsind, obligatia doar se notifica).
+/// de OP a obligatiilor fiscale (C4.2b), contul bancar platitor si IBAN-ul contului unic al Trezoreriei (lipsind, obligatia doar se notifica); persoana
+/// de contact din antetul SAF-T (D406 active, 02.15 M7.6).
 /// </summary>
-public sealed record VatSettingsDto(string? ProrataPercent, int? TaxPaymentAccountId = null, string? BudgetIban = null);
+public sealed record VatSettingsDto(string? ProrataPercent, int? TaxPaymentAccountId = null, string? BudgetIban = null, string? SaftContactPerson = null);
 
 /// <summary>Setarile de TVA prin fin.usp_CompanySetting_* (NET-06).</summary>
 public interface IVatSettingsStore
@@ -29,6 +30,9 @@ public static class VatSettings
 
     /// <summary>IBAN-ul contului unic al Trezoreriei in care se platesc obligatiile la bugetul de stat (F2 regula 6, C4.2b).</summary>
     public const string BudgetIbanSetting = "Fin.Tax.BudgetIban";
+
+    /// <summary>Persoana de contact (numele complet) din antetul SAF-T (Header/Company/Contact; D406 active, 02.15 M7.6).</summary>
+    public const string SaftContactPersonSetting = "Fin.Saft.ContactPerson";
 }
 
 [Module(FinanceModule.Code)]
@@ -42,7 +46,9 @@ public sealed record GetVatSettings : IQuery<VatSettingsDto>;
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.TaxPrepare)]
 [Audited("Fin.Tax.VatSettings")]
-public sealed record SaveVatSettings(string? ProrataPercent, int? TaxPaymentAccountId = null, string? BudgetIban = null) : ICommand<VatSettingsDto>;
+/// SaftContactPerson null pastreaza valoarea salvata (clientii care nu o trimit nu o sterg); textul gol o sterge.
+public sealed record SaveVatSettings(string? ProrataPercent, int? TaxPaymentAccountId = null, string? BudgetIban = null, string? SaftContactPerson = null)
+    : ICommand<VatSettingsDto>;
 
 internal sealed class SaveVatSettingsValidator : AbstractValidator<SaveVatSettings>
 {
@@ -54,6 +60,7 @@ internal sealed class SaveVatSettingsValidator : AbstractValidator<SaveVatSettin
         RuleFor(x => x.BudgetIban)
             .Must(v => string.IsNullOrWhiteSpace(v) || Domain.Bank.PaymentOrderRules.IsValidIban(Domain.Bank.BankStatementRules.NormalizeIban(v)))
             .WithMessage("IBAN-ul contului unic nu este valid.");
+        RuleFor(x => x.SaftContactPerson).MaximumLength(200);
     }
 }
 
@@ -74,9 +81,10 @@ internal sealed class VatSettingsHandlers(IVatSettingsStore settings, ITaxReturn
         var prorata = Money.ParseOptional(await settings.GetAsync(context.CompanyId, VatSettings.ProrataSetting, cancellationToken).ConfigureAwait(false));
         var account = await settings.GetAsync(context.CompanyId, VatSettings.PaymentAccountSetting, cancellationToken).ConfigureAwait(false);
         var iban = await settings.GetAsync(context.CompanyId, VatSettings.BudgetIbanSetting, cancellationToken).ConfigureAwait(false);
+        var contact = await settings.GetAsync(context.CompanyId, VatSettings.SaftContactPersonSetting, cancellationToken).ConfigureAwait(false);
         return new VatSettingsDto(prorata is { } p ? Money.Format(p) : null,
             int.TryParse(account, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : null,
-            string.IsNullOrEmpty(iban) ? null : iban);
+            string.IsNullOrEmpty(iban) ? null : iban, string.IsNullOrEmpty(contact) ? null : contact);
     }
 
     public async Task<VatSettingsDto> Handle(SaveVatSettings request, CancellationToken cancellationToken)
@@ -87,8 +95,16 @@ internal sealed class VatSettingsHandlers(IVatSettingsStore settings, ITaxReturn
         await settings.SaveAsync(context.CompanyId, VatSettings.PaymentAccountSetting,
             request.TaxPaymentAccountId?.ToString(System.Globalization.CultureInfo.InvariantCulture), context.UserId, cancellationToken).ConfigureAwait(false);
         await settings.SaveAsync(context.CompanyId, VatSettings.BudgetIbanSetting, iban, context.UserId, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Fin.VatSettings", context.CompanyId, new { ProrataPercent = value, request.TaxPaymentAccountId, BudgetIban = iban });
-        return new VatSettingsDto(value, request.TaxPaymentAccountId, iban);
+        var contact = request.SaftContactPerson is null
+            ? await settings.GetAsync(context.CompanyId, VatSettings.SaftContactPersonSetting, cancellationToken).ConfigureAwait(false)
+            : request.SaftContactPerson.Trim();
+        if (request.SaftContactPerson is not null)
+        {
+            await settings.SaveAsync(context.CompanyId, VatSettings.SaftContactPersonSetting, contact, context.UserId, cancellationToken).ConfigureAwait(false);
+        }
+
+        audit.Describe("Fin.VatSettings", context.CompanyId, new { ProrataPercent = value, request.TaxPaymentAccountId, BudgetIban = iban, SaftContactPerson = contact });
+        return new VatSettingsDto(value, request.TaxPaymentAccountId, iban, string.IsNullOrEmpty(contact) ? null : contact);
     }
 
     public async Task<byte[]> Handle(SetVatRefundOption request, CancellationToken cancellationToken)

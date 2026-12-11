@@ -152,7 +152,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
         )}
         {(r.status === 2 || r.status === 3) && can('Fin.Tax.Generate') && !isGenerating(r) && (
           <button type="button" className="btn primary" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/generate',
-            { params: { path: { id: r.id } }, body })), r.formCode === 'D406' ? 'tax.generationQueued' : 'tax.generated')}>{t('tax.generate')}</button>
+            { params: { path: { id: r.id } }, body })), r.formCode.startsWith('D406') ? 'tax.generationQueued' : 'tax.generated')}>{t('tax.generate')}</button>
         )}
         {r.status === 3 && can('Fin.Tax.Generate') && !isGenerating(r) && r.files.some((f) => f.kind === 1 && f.fileName.toLowerCase().endsWith('.xml')) && (
           <button type="button" className="btn" title={t('tax.validateHint')} onClick={() => void act(async () => {
@@ -329,7 +329,7 @@ export function VatReturnPage() {
 
 /**
  * Setarile de TVA ale firmei (C4.3b): pro-rata provizorie aplicata achizitiilor marcate Pro-rata; contul platitor si IBAN-ul contului unic al
- * Trezoreriei pentru propunerea de OP a obligatiilor fiscale (C4.2b).
+ * Trezoreriei pentru propunerea de OP a obligatiilor fiscale (C4.2b); persoana de contact din antetul SAF-T (D406 active, 02.15 M7.6).
  */
 function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const { act, error } = useAct();
@@ -338,12 +338,14 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const [draft, setDraft] = useState<string | undefined>();
   const [account, setAccount] = useState<string | undefined>();
   const [iban, setIban] = useState<string | undefined>();
+  const [contact, setContact] = useState<string | undefined>();
   if (data.data === undefined) {
     return null;
   }
   const value = draft ?? data.data.prorataPercent ?? '';
   const accountValue = account ?? (data.data.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId));
   const ibanValue = iban ?? data.data.budgetIban ?? '';
+  const contactValue = contact ?? data.data.saftContactPerson ?? '';
   const banks = (accounts.data?.accounts ?? []).filter((a) => a.kind === 1 && a.isActive);
   return (
     <section className="card" aria-label={t('tax.vatSettings')}>
@@ -362,15 +364,21 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
         <label>{t('tax.budgetIban')}<input className="cell-input" maxLength={34} value={ibanValue} disabled={!canEdit} onChange={(e) => setIban(e.target.value)} /></label>
       </div>
       <p className="muted small">{t('tax.paymentHint')}</p>
+      <div className="row-between">
+        <label>{t('tax.saftContact')}<input className="cell-input" maxLength={200} value={contactValue} disabled={!canEdit} onChange={(e) => setContact(e.target.value)} /></label>
+      </div>
+      <p className="muted small">{t('tax.saftContactHint')}</p>
       {canEdit && <button type="button" className="btn" onClick={() => void act(async () => {
         unwrap(await api.PUT('/api/finance/vat-settings', { body: {
           prorataPercent: value.trim() === '' ? null : value.trim().replace(',', '.'),
           taxPaymentAccountId: accountValue === '' ? null : Number(accountValue),
           budgetIban: ibanValue.trim() === '' ? null : ibanValue.trim(),
+          saftContactPerson: contactValue.trim(),
         } }));
         setDraft(undefined);
         setAccount(undefined);
         setIban(undefined);
+        setContact(undefined);
       }, 'tax.vatSettingsSaved')}>{t('common.save')}</button>}
       <ErrorBanner message={error} />
     </section>

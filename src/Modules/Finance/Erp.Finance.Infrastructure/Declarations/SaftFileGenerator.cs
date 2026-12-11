@@ -141,7 +141,12 @@ public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, 
         xml.Flush();
     }
 
-    private static void WriteHeader(XmlWriter xml, CompanySnapshotDto company, DateOnly from, DateOnly to, int segment, int total)
+    /// <summary>
+    /// Antetul D406; comment = tipul declaratiei (L lunara, T trimestriala, A anuala), implicit dupa lungimea perioadei; contact = persoana de contact,
+    /// telefonul si conturile bancare ale firmei (Contact si BankAccount, cerute de schema 2.4.9; D406 active le scrie, D406 lunar inca nu, RAMAS 4.3).
+    /// </summary>
+    internal static void WriteHeader(XmlWriter xml, CompanySnapshotDto company, DateOnly from, DateOnly to, int segment, int total, string? comment = null,
+        (string Person, SaftCompanyContact Company)? contact = null)
     {
         var months = (to.Year - from.Year) * 12 + to.Month - from.Month + 1;
         xml.WriteStartElement("Header", Namespace);
@@ -155,6 +160,28 @@ public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, 
         Element(xml, "RegistrationNumber", company.FiscalCode);
         Element(xml, "Name", company.Name);
         WriteAddress(xml, company.Address, company.City, company.CountryCode);
+        if (contact is { } c)
+        {
+            xml.WriteStartElement("Contact", Namespace);
+            xml.WriteStartElement("ContactPerson", Namespace);
+            Element(xml, "FirstName", "NotUsed");
+            Element(xml, "LastName", c.Person);
+            xml.WriteEndElement();
+            Element(xml, "Telephone", c.Company.Phone ?? "-");
+            if (!string.IsNullOrWhiteSpace(c.Company.Email))
+            {
+                Element(xml, "Email", c.Company.Email);
+            }
+
+            xml.WriteEndElement();
+            foreach (var iban in c.Company.Ibans)
+            {
+                xml.WriteStartElement("BankAccount", Namespace);
+                Element(xml, "IBANNumber", iban);
+                xml.WriteEndElement();
+            }
+        }
+
         xml.WriteEndElement();
         Element(xml, "DefaultCurrencyCode", "RON");
         xml.WriteStartElement("SelectionCriteria", Namespace);
@@ -163,7 +190,7 @@ public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, 
         Element(xml, "PeriodEnd", to.Month.ToString(CultureInfo.InvariantCulture));
         Element(xml, "PeriodEndYear", to.Year.ToString(CultureInfo.InvariantCulture));
         xml.WriteEndElement();
-        Element(xml, "HeaderComment", months == 1 ? "L" : "T");
+        Element(xml, "HeaderComment", comment ?? (months == 1 ? "L" : "T"));
         Element(xml, "SegmentIndex", segment.ToString(CultureInfo.InvariantCulture));
         Element(xml, "TotalSegmentsInsequence", total.ToString(CultureInfo.InvariantCulture));
         Element(xml, "TaxAccountingBasis", "A");
@@ -541,9 +568,9 @@ public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, 
         xml.WriteEndElement();
     }
 
-    private static string Amount(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+    internal static string Amount(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 
-    private static void Element(XmlWriter xml, string name, string value) => xml.WriteElementString(name, Namespace, value);
+    internal static void Element(XmlWriter xml, string name, string value) => xml.WriteElementString(name, Namespace, value);
 
     private sealed class WriteContext(int companyId, CompanySnapshotDto company, DateOnly from, DateOnly to, Func<byte, string, Task> progress)
     {

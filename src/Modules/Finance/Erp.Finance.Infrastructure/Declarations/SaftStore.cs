@@ -62,6 +62,21 @@ public sealed class SaftStore(IDbSession session) : ISaftStore
             CompanyId = companyId, From = D(from), To = D(to), AfterEntryId = afterEntryId, AfterLine = afterLine, Take = take,
         }, ct)).ConfigureAwait(false)).ToList();
 
+    public async Task<SaftCompanyContact> CompanyContactAsync(int companyId, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Saft_ReadCompanyContact", new { CompanyId = companyId }, ct))
+            .ConfigureAwait(false);
+        var company = await grid.ReadSingleOrDefaultAsync<(string? Phone, string? Email)>().ConfigureAwait(false);
+        var ibans = (await grid.ReadAsync<string>().ConfigureAwait(false)).ToList();
+        return new SaftCompanyContact(company.Phone, company.Email, ibans);
+    }
+
+    public async Task<IReadOnlyDictionary<(string DocumentType, long DocumentId), string>> SourceEntriesAsync(int companyId, string documentTypePrefix,
+        CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(string SourceDocumentType, long SourceDocumentId, string EntryNumber)>(Command("fin.usp_Saft_ReadSourceEntries",
+            new { CompanyId = companyId, DocumentTypePrefix = documentTypePrefix }, ct)).ConfigureAwait(false))
+            .ToDictionary(r => (r.SourceDocumentType, r.SourceDocumentId), r => r.EntryNumber);
+
     private static object Period(int companyId, DateOnly from, DateOnly to) => new { CompanyId = companyId, From = D(from), To = D(to) };
 
     private static DateTime D(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);

@@ -181150,6 +181150,12 @@
               "null",
               "string"
             ]
+          },
+          "saftContactPerson": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -194057,6 +194063,12 @@
             "format": "int32"
           },
           "budgetIban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "saftContactPerson": {
             "type": [
               "null",
               "string"

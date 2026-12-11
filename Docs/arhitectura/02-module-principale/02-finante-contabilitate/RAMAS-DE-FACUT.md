@@ -90,7 +90,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | --- | --- | --- |
 | 4.1 | Data și forma în vigoare a Legii 70/2015 (plafoanele de numerar) — de verificat pe legislatie.just.ro | F1, cerințe legale |
 | 4.2 | Fișiere reale de extras (MT940, CAMT.053) de la bănci; testele folosesc fișiere construite după specificațiile publice | F2, TBD |
-| 4.3 | Numerele de rând și spațiul de nume ale XML-ului D300 (`D300Layout`, `D300XmlGenerator`), structura XML D394 și D390 (`InformativeXmlGenerator`) față de XSD-ul ANAF în vigoare; pragurile RO e-TVA din 2026 (5.000 lei și 20%) | C4 nota C4.3 |
+| 4.3 | Numerele de rând și spațiul de nume ale XML-ului D300 (`D300Layout`, `D300XmlGenerator`), structura XML D394 și D390 (`InformativeXmlGenerator`) față de XSD-ul ANAF în vigoare; D406 lunar față de schema SAF-T v2.4.9 (verificată în 02.15 M7.6 pentru D406 active: antetul lunar nu are încă `Contact` și `BankAccount`, iar secțiunile obligatorii `UOMTable`, `AnalysisTypeTable`, `MovementTypeTable`, `Owners`, `Assets`, `MovementOfGoods` lipsesc; spațiul de nume țintă al schemei publicate este `d406t`, al fișierelor aplicației `d406`); pragurile RO e-TVA din 2026 (5.000 lei și 20%) | C4 nota C4.3 |
 | 4.4 | Situațiile financiare față de XSD-ul ANAF și ordinul anual: spațiul de nume `mfp:anaf:dgti:s100x:declaratie:v15`, eticheta rândului 33j din F20 (acum zero), împărțirea conturilor 348 / 508 / 609 / 2675* pe rânduri; numerotarea F40 (ordinul MF rd. 01–56, structura ANAF rd. 1–53) — F40 intră în XML după confirmare; împărțirea „până la / peste un an” e convenție pe grupe de conturi (decizia P1.37) | C5 nota C5.2b |
 
 ## 5. Corecturi de documentație făcute la inventar

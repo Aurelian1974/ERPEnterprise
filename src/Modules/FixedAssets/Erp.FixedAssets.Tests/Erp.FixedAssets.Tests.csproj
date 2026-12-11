@@ -14,6 +14,11 @@
     <Using Include="Erp.Testing.Sql" />
   </ItemGroup>
 
+  <!-- Schema SAF-T ANAF v2.4.9 (static.anaf.ro, pagina D406), din testele Finantelor: D406 active validat pe date reale (M7-A7). -->
+  <ItemGroup>
+    <None Include="..\..\Finance\Erp.Finance.Tests\Declarations\Schemas\*.xsd" Link="Schemas\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Pipeline-ul comun si infrastructura Nucleului (conexiune, tranzactie, audit) compuse ca in Erp.Host. -->
   <ItemGroup>
     <ProjectReference Include="..\Erp.FixedAssets.Infrastructure\Erp.FixedAssets.Infrastructure.csproj" />

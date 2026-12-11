@@ -3,6 +3,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Declarations;
+using Erp.FixedAssets.Contracts;
 using FluentValidation;
 
 namespace Erp.Finance.Application.Declarations;
@@ -140,9 +141,9 @@ public interface ITaxReturnFileGenerator
 /// plata in prognoza F5, marcajul „De verificat” la redeschidere (C4-A11).
 /// </summary>
 public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IProfitTaxStore profitTax, IEnumerable<ITaxReturnFileGenerator> generators,
-    IEnumerable<IStreamingTaxFileGenerator> streaming, IOutbox outbox)
+    IEnumerable<IStreamingTaxFileGenerator> streaming, IOutbox outbox, IEnumerable<ISaftAssetsQuery> assets)
 {
-    public static readonly string[] SupportedForms = ["D300", "D394", "D390", "D406", "D100", "D101"];
+    public static readonly string[] SupportedForms = ["D300", "D394", "D390", "D406", "D406A", "D100", "D101"];
 
     public Task<TaxReturnCalculation> ComputeAsync(int companyId, string formCode, DateOnly from, DateOnly to, CancellationToken ct) =>
         ComputeAsync(companyId, formCode, from, to, null, ct);
@@ -166,6 +167,15 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
                 ?? throw new ErpException(ErpErrorKind.Conflict, "FIN_PROFIT_TAX_MISSING", "Calculați întâi fișa impozitului pe profit a perioadei.");
             var lines = sheet.Lines.Select((l, i) => new TaxLine(l.RowCode, "VALUE", l.Label, i + 1, Money.ParseOptional(l.Amount) ?? 0)).ToList();
             return new TaxReturnCalculation(new TaxComputation(lines, Money.ParseOptional(sheet.TaxDue) ?? 0, 0), sheet.Hash, null);
+        }
+
+        if (formCode == "D406A")
+        {
+            // D406 active (02.15 M7.6): rezumatul sectiunii de active din Mijloace fixe; fara modulul lor declaratia nu se poate calcula.
+            var query = assets.FirstOrDefault()
+                ?? throw new ErpException(ErpErrorKind.Conflict, "FIN_TAX_FORM_VERSION_MISSING", "D406 active cere modulul Mijloace fixe.");
+            return new TaxReturnCalculation(SaftAssetsComputation.Lines(await query.GetAsync(companyId, from, to, ct).ConfigureAwait(false), out var assetsHash),
+                assetsHash, null);
         }
 
         if (formCode == "D406")

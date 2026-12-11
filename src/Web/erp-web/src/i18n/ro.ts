@@ -4271,6 +4271,8 @@ export const ro = {
   'tax.paymentAccount': 'Contul din care se plătesc obligațiile',
   'tax.noPaymentAccount': 'Fără propunere de OP',
   'tax.budgetIban': 'IBAN-ul contului unic al Trezoreriei',
+  'tax.saftContact': 'Persoana de contact SAF-T',
+  'tax.saftContactHint': 'Numele complet din antetul fișierelor SAF-T; D406 active nu se generează fără ea, fără telefonul firmei și fără un cont bancar activ.',
   'tax.paymentHint': 'Cu ambele completate, la depunerea unei declarații cu sumă de plată se propune un OP ciornă către buget; altfel Contabilul șef primește doar notificarea.',
   'tax.manualRows': 'Rânduri completate manual',
   'tax.manualValue': 'Valoare',

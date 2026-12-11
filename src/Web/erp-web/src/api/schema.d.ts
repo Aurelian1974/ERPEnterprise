@@ -42802,6 +42802,7 @@ export interface components {
             /** Format: int32 */
             taxPaymentAccountId?: null | number;
             budgetIban?: null | string;
+            saftContactPerson?: null | string;
         };
         SaveVehicle: {
             /** Format: int32 */
@@ -46270,6 +46271,7 @@ export interface components {
             /** Format: int32 */
             taxPaymentAccountId?: null | number;
             budgetIban?: null | string;
+            saftContactPerson?: null | string;
         };
         VehicleDto: {
             /** Format: int32 */

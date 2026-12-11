@@ -88,6 +88,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Counts.IAssetCountResolutionStore, Counts.AssetCountResolutionStore>();
         services.AddScoped<Contracts.IAssetCountResultQuery, Counts.AssetCountResultQuery>();
         services.AddScoped<Contracts.IFixedAssetStatementQuery, Reports.FixedAssetStatementQuery>();
+        services.AddScoped<Contracts.ISaftAssetsQuery, Reports.SaftAssetsQuery>();
         services.AddSingleton<Application.Counts.IAssetCountPrinter, Counts.AssetCountPrinter>();
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider, InUse.InUseSubledgerBalanceProvider>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();

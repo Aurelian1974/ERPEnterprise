@@ -60,6 +60,7 @@ public static class FinanceInfrastructureRegistration
         services.AddScoped<Application.Declarations.ISaftStore, Declarations.SaftStore>();
         services.AddScoped<Application.Declarations.IProfitTaxStore, Declarations.ProfitTaxStore>();
         services.AddScoped<Application.Declarations.IStreamingTaxFileGenerator, Declarations.SaftFileGenerator>();
+        services.AddScoped<Application.Declarations.IStreamingTaxFileGenerator, Declarations.SaftAssetsFileGenerator>();
         foreach (var (code, severity, allowOverride, ok, fail) in Periods.SqlPeriodCloseCheck.Shipped)
         {
             services.AddScoped<Contracts.Periods.IPeriodCloseCheck>(sp => new Periods.SqlPeriodCloseCheck(sp.GetRequiredService<IDbSession>(), code, severity,

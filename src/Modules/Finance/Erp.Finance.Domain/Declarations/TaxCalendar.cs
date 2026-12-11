@@ -29,6 +29,9 @@ public static class TaxCalendar
         Add("D100", 3, Day25);
         Add("D406", 1, to => new DateOnly(to.Year, to.Month, 1).AddMonths(2).AddDays(-1));
         list.Add(new TaxDeadline("D101", yearStart, yearEnd, NextWorkingDay(new DateOnly(yearEnd.Year, yearEnd.Month, 1).AddMonths(3).AddDays(24))));
+        // D406 active (SAF-T Active, anuala; 02.15 M7.6): pana la termenul situatiilor financiare, 150 de zile de la incheierea exercitiului
+        // (clarificarea ANAF din 14.11.2022, sub rezerva modificarilor legislative).
+        list.Add(new TaxDeadline("D406A", yearStart, yearEnd, NextWorkingDay(yearEnd.AddDays(150))));
         return list;
     }
 
