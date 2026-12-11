@@ -1,0 +1,127 @@
+using System.Data;
+using Dapper;
+using Erp.Core.Contracts;
+using Erp.FixedAssets.Application.Disposals;
+
+namespace Erp.FixedAssets.Infrastructure.Disposals;
+
+/// <summary>Iesirile (fa.usp_AssetDisposal_*), in tranzactia sesiunii.</summary>
+public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
+{
+    public async Task<IReadOnlyList<AssetDisposalListItemDto>> ListAsync(int companyId, byte? status, string? kind, CancellationToken ct)
+    {
+        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetDisposal_List",
+            new { CompanyId = companyId, Status = status, Kind = kind }, ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new AssetDisposalListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.DisposalKind,
+            r.Status, r.ReasonName, r.PartnerName, r.ApprovedAt, r.AssetCount, r.GrossValue, r.NetValue))];
+    }
+
+    public async Task<AssetDisposalDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_Get", new { CompanyId = companyId, Id = id }, ct))
+            .ConfigureAwait(false);
+        var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
+        if (h is null)
+        {
+            return null;
+        }
+
+        var lines = await grid.ReadAsync<AssetDisposalLineDto>().ConfigureAwait(false);
+        var books = await grid.ReadAsync<AssetDisposalBookDto>().ConfigureAwait(false);
+        var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
+        return new AssetDisposalDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
+            DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
+            h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
+            [.. lines], [.. books], [.. members], h.RowVersion);
+    }
+
+    public async Task<SavedAssetDisposal> SaveAsync(AssetDisposalRecord record, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Save", new
+        {
+            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.DisposalKind, DocumentDate = Date(record.DocumentDate),
+            record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
+            Lines = LineTable(record.Lines), Members = MemberTable(record.Members),
+        }, ct)).ConfigureAwait(false);
+        return new SavedAssetDisposal(row.Id, row.RowVersion);
+    }
+
+    public async Task<SavedAssetDisposal> ApproveAsync(int companyId, int userId, long id, byte[] rowVersion, bool approve, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Approve",
+            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Approve = approve }, ct)).ConfigureAwait(false);
+        return new SavedAssetDisposal(row.Id, row.RowVersion);
+    }
+
+    public Task<PostedAssetDisposal> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct) =>
+        PostedAsync("fa.usp_AssetDisposal_Validate", new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number }, ct);
+
+    public Task<PostedAssetDisposal> ReverseAsync(int companyId, int userId, long id, byte[]? rowVersion, DateOnly reversalDate, string reason,
+        bool fromInvoice, CancellationToken ct) =>
+        PostedAsync("fa.usp_AssetDisposal_Reverse", new
+        {
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
+            FromInvoice = fromInvoice,
+        }, ct);
+
+    public async Task<SavedAssetDisposal> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Cancel",
+            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
+        return new SavedAssetDisposal(row.Id, row.RowVersion);
+    }
+
+    private async Task<PostedAssetDisposal> PostedAsync(string procedure, object parameters, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        var effects = (await grid.ReadAsync<DisposalEffect>().ConfigureAwait(false)).ToList();
+        var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
+        return new PostedAssetDisposal(effects, rowVersion);
+    }
+
+    private static SqlMapper.ICustomQueryParameter LineTable(IEnumerable<AssetDisposalLineInput> lines)
+    {
+        var table = new DataTable();
+        table.Columns.Add("AssetId", typeof(long));
+        table.Columns.Add("SourceLineId", typeof(long));
+        table.Columns.Add("IncomeAmount", typeof(decimal));
+        foreach (var line in lines)
+        {
+            table.Rows.Add(line.AssetId, (object?)line.SourceLineId ?? DBNull.Value, (object?)line.IncomeAmount ?? DBNull.Value);
+        }
+
+        return table.AsTableValuedParameter("fa.AssetDisposalLineList");
+    }
+
+    private static SqlMapper.ICustomQueryParameter MemberTable(IEnumerable<DisposalMemberInput> members)
+    {
+        var table = new DataTable();
+        table.Columns.Add("EmployeeId", typeof(int));
+        table.Columns.Add("IsChairman", typeof(bool));
+        table.Columns.Add("Role", typeof(string));
+        foreach (var member in members)
+        {
+            table.Rows.Add(member.EmployeeId, member.IsChairman, (object?)member.Role?.Trim() ?? DBNull.Value);
+        }
+
+        return table.AsTableValuedParameter("fa.AssetDisposalMemberList");
+    }
+
+    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
+        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+
+    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
+
+    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
+
+    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, string DisposalKind, byte Status, string? ReasonName,
+        string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
+
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
+        DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
+        DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason,
+        DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
+
+    private sealed record SavedRow(long Id, byte[] RowVersion);
+}

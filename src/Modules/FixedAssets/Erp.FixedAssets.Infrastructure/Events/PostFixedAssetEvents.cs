@@ -12,7 +12,7 @@ namespace Erp.FixedAssets.Infrastructure.Events;
 public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetAccountAnalytics analytics) : IIntegrationEventHandler<MijlocFixIntrat>,
     IIntegrationEventHandler<MijlocFixAnulat>, IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>,
     IIntegrationEventHandler<AmortizareCalculata>, IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>,
-    IIntegrationEventHandler<MijlocFixMutat>, IIntegrationEventHandler<MijloaceFixeRepartizate>
+    IIntegrationEventHandler<MijlocFixMutat>, IIntegrationEventHandler<MijloaceFixeRepartizate>, IIntegrationEventHandler<MijlocFixIesit>
 {
     public Task HandleAsync(MijlocFixIntrat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIntrat), evt.Accounting, ct);
 
@@ -36,6 +36,9 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetA
 
     /// <summary>Repartizarea soldurilor pe analitice (M4.1c): de pe contul sintetic (analiticul gol) pe analiticul fisei.</summary>
     public Task HandleAsync(MijloaceFixeRepartizate evt, CancellationToken ct) => Post(evt, nameof(MijloaceFixeRepartizate), evt.Accounting, ct);
+
+    /// <summary>Iesirea (M5.1): amortizarea lunii, scoaterea din evidenta si rezerva transferata; stornarea cu sumele de semn opus.</summary>
+    public Task HandleAsync(MijlocFixIesit evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIesit), evt.Accounting, ct);
 
     private async Task Post(IntegrationEvent evt, string type, AccountingPayload? payload, CancellationToken ct)
     {

@@ -191,7 +191,8 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
         Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Asset.ViewValues", "FixedAssets.Book.Ifrs",
             "FixedAssets.Classification.Manage", "FixedAssets.Commissioning.Manage", "FixedAssets.Configuration.Manage",
             "FixedAssets.Configuration.View", "FixedAssets.Conservation.Manage", "FixedAssets.Construction.Manage", "FixedAssets.Depreciation.Generate",
-            "FixedAssets.Depreciation.Reverse", "FixedAssets.Depreciation.Validate", "FixedAssets.Depreciation.View", "FixedAssets.Forecast.View",
+            "FixedAssets.Depreciation.Reverse", "FixedAssets.Depreciation.Validate", "FixedAssets.Depreciation.View", "FixedAssets.Disposal.Approve",
+            "FixedAssets.Disposal.Create", "FixedAssets.Disposal.Reverse", "FixedAssets.Disposal.Validate", "FixedAssets.Forecast.View",
             "FixedAssets.Intake.Create", "FixedAssets.Intake.Reverse", "FixedAssets.Intake.Validate", "FixedAssets.Label.Print",
             "FixedAssets.Nomenclature.Manage", "FixedAssets.Opening.Import", "FixedAssets.Operation.Reverse", "FixedAssets.Restructure.Create",
             "FixedAssets.Restructure.Validate", "FixedAssets.Revaluation.Import", "FixedAssets.Transfer.ConfirmReceipt", "FixedAssets.Transfer.Create",
@@ -202,15 +203,16 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             SELECT Code FROM core.Role WHERE Code IN (N'CONTABIL_MF', N'ADMIN_PATRIMONIU', N'SEF_ADMINISTRATIV', N'RESP_LOC') AND IsSystem = 1 ORDER BY Code
             """);
         Assert.Equal(["ADMIN_PATRIMONIU", "CONTABIL_MF", "RESP_LOC", "SEF_ADMINISTRATIV"], roles);
-        Assert.Equal(32, await Query<int>("""
+        // Toate permisiunile modulului, mai putin aprobarea iesirilor (Seful administrativ, M5 8).
+        Assert.Equal(35, await Query<int>("""
             SELECT COUNT(*) FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'CONTABIL_MF' AND p.ModuleCode = N'FixedAssets'
             """));
         // Administratorul de patrimoniu vede fisele fara valori, tipareste etichetele (M2 8), introduce citirile utilajelor (M3 8), muta bunurile,
-        // confirma primirea, conserva si face ciorna restructurarii (M4 8).
+        // confirma primirea, conserva si face ciorna restructurarii (M4 8) si a iesirii (M5 8).
         Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Commissioning.Manage", "FixedAssets.Conservation.Manage",
-            "FixedAssets.Label.Print", "FixedAssets.Nomenclature.Manage", "FixedAssets.Restructure.Create", "FixedAssets.Transfer.ConfirmReceipt",
-            "FixedAssets.Transfer.Create", "FixedAssets.Transfer.Validate", "FixedAssets.UsageReading.Enter"],
+            "FixedAssets.Disposal.Create", "FixedAssets.Label.Print", "FixedAssets.Nomenclature.Manage", "FixedAssets.Restructure.Create",
+            "FixedAssets.Transfer.ConfirmReceipt", "FixedAssets.Transfer.Create", "FixedAssets.Transfer.Validate", "FixedAssets.UsageReading.Enter"],
             await QueryList<string>("""
             SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'ADMIN_PATRIMONIU' AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code

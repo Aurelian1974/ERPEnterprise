@@ -80,3 +80,21 @@ public sealed record MijlocFixRepusInFunctiune(long AssetConservationId, string 
 /// </summary>
 public sealed record MijlocFixRestructurat(long AssetRestructureId, string Number, string RestructureKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
     bool IsReversal, IReadOnlyList<AssetValueDelta> Assets) : IntegrationEvent;
+
+/// <summary>
+/// Valorile unei fise la iesire pe un regim (02.15 M5 5): brutul, amortizarea cumulata (cu cota lunii iesirii, din care cota scrisa de iesire),
+/// deprecierea, rezerva din reevaluare transferata, valoarea neta si venitul liniei (pretul facturii, valoarea de aport), cand exista.
+/// </summary>
+public sealed record DisposedAssetValue(long AssetId, string InventoryNumber, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation,
+    decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue, decimal? IncomeAmount);
+
+/// <summary>
+/// Validarea (sau stornarea, IsReversal) unei iesiri (02.15 M5 5): tranzactia (IMF-CAS, IMF-VZ...), felul (SALE, SCRAP, SHORTAGE, DONATION,
+/// CONTRIBUTION, GROUP, TO_OB), data, partenerul si valorile pe fisa si regim. Accounting (numai BOOK): componenta AssetDisposal cu operatia
+/// EXIT_DEPRECIATION, DISPOSAL_DEPRECIATION, DISPOSAL_IMPAIRMENT, DISPOSAL_NET, DISPOSAL_RESERVE. Consumatori: C2 (nota), C4, M3, M7, 02.13.
+/// </summary>
+public sealed record MijlocFixIesit(long AssetDisposalId, string Number, string TransactionCode, string DisposalKind, DateOnly DocumentDate, int? PartnerId,
+    bool IsReversal, IReadOnlyList<DisposedAssetValue> Assets) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}

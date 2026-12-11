@@ -17509,6 +17509,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/disposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetDisposals"];
+        put?: never;
+        post: operations["CreateAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetDisposal"];
+        put: operations["SaveAssetDisposal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/disposals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/transfers/{id}/pdf": {
         parameters: {
             query?: never;
@@ -18606,6 +18702,13 @@ export interface components {
             /** Format: uint8 */
             minApprovers: number;
         };
+        ApproveAssetDisposal: {
+            /** Format: int64 */
+            id: number;
+            approve: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ApproveCommissionStatement: {
             /** Format: int64 */
             id: number;
@@ -18978,6 +19081,127 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             technicalData?: null | components["schemas"]["EntityPropertiesDto"];
+        };
+        AssetDisposalBookDto: {
+            /** Format: int64 */
+            lineId: number;
+            bookCode: string;
+            /** Format: double */
+            grossValue: number;
+            /** Format: double */
+            accumulatedDepreciation: number;
+            /** Format: double */
+            exitDepreciation: number;
+            /** Format: int16 */
+            exitMonths: number;
+            /** Format: double */
+            impairment: number;
+            /** Format: double */
+            revaluationReserve: number;
+            /** Format: double */
+            netValue: number;
+        };
+        AssetDisposalDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            transactionName: string;
+            disposalKind: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            reasonName: null | string;
+            /** Format: int32 */
+            partnerId: null | number;
+            partnerName: null | string;
+            sourceDocumentType: null | string;
+            /** Format: int64 */
+            sourceDocumentId: null | number;
+            /** Format: date-time */
+            approvedAt: null | string;
+            approvedByName: null | string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            lines: components["schemas"]["AssetDisposalLineDto"][];
+            books: components["schemas"]["AssetDisposalBookDto"][];
+            members: components["schemas"]["AssetDisposalMemberDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetDisposalLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            assetName: string;
+            /** Format: uint8 */
+            assetStatus: number;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            /** Format: int64 */
+            parentLineId: null | number;
+            parentInventoryNumber: null | string;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            /** Format: double */
+            incomeAmount: null | number;
+            /** Format: uint8 */
+            priorAssetStatus: null | number;
+            isPosted: boolean;
+        };
+        AssetDisposalLineInput: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: double */
+            incomeAmount?: null | number;
+            /** Format: int64 */
+            sourceLineId?: null | number;
+        };
+        AssetDisposalListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            transactionCode: string;
+            disposalKind: string;
+            /** Format: uint8 */
+            status: number;
+            reasonName: null | string;
+            partnerName: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: double */
+            grossValue: null | number;
+            /** Format: double */
+            netValue: null | number;
+        };
+        AssetDisposalMemberDto: {
+            /** Format: int32 */
+            employeeId: number;
+            employeeName: string;
+            isChairman: boolean;
+            role: null | string;
         };
         AssetGroupBookDto: {
             bookCode: string;
@@ -20668,6 +20892,12 @@ export interface components {
             rowVersion: string;
         };
         CancelAssetConservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelAssetDisposal: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -22646,6 +22876,19 @@ export interface components {
             expectedEndDate: null | string;
             notes: null | string;
             assetIds: number[];
+        };
+        CreateAssetDisposal: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["AssetDisposalLineInput"][];
+            members: null | components["schemas"]["DisposalMemberInput"][];
         };
         CreateAssetRestructure: {
             /** Format: int32 */
@@ -24917,6 +25160,12 @@ export interface components {
             rowVersion: string;
             /** Format: date-time */
             dispatchAt?: null | string;
+        };
+        DisposalMemberInput: {
+            /** Format: int32 */
+            employeeId: number;
+            isChairman: boolean;
+            role: null | string;
         };
         DocumentDiscountDto: {
             /** Format: int16 */
@@ -34749,6 +34998,15 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ReverseAssetDisposal: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            reversalDate: null | string;
+            reason: string;
+            /** Format: byte */
+            rowVersion: string;
+        };
         ReverseAssetIntake: {
             /** Format: int64 */
             id: number;
@@ -36680,6 +36938,21 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveAssetDisposal: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int32 */
+            reasonId: null | number;
+            /** Format: int32 */
+            partnerId: null | number;
+            notes: null | string;
+            lines: components["schemas"]["AssetDisposalLineInput"][];
+            members: null | components["schemas"]["DisposalMemberInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveAssetIntake: {
             /** Format: int64 */
             id: null | number;
@@ -37314,6 +37587,12 @@ export interface components {
             rowVersion: string;
         };
         SavedAssetConservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavedAssetDisposal: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -43161,6 +43440,12 @@ export interface components {
             rowVersion: string;
         };
         ValidateAssetConservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateAssetDisposal: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -110446,6 +110731,439 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedAssetConservation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetDisposals: {
+        parameters: {
+            query?: {
+                status?: number;
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDisposalListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssetDisposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetDisposal"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDisposalDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetDisposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetDisposal"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveAssetDisposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetDisposal"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateAssetDisposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetDisposal"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAssetDisposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetDisposal"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetDisposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetDisposal"];
                 };
             };
             /** @description Bad Request */

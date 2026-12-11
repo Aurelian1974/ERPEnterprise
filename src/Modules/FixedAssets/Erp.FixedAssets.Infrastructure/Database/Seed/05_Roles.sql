@@ -22,7 +22,8 @@ WHEN NOT MATCHED BY TARGET THEN
 WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT N'ADMIN', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets'
     UNION ALL
-    SELECT N'CONTABIL_MF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets'
+    -- Aprobarea iesirilor e a Sefului administrativ (M5 8), nu a contabilului.
+    SELECT N'CONTABIL_MF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets' AND p.Code <> N'FixedAssets.Disposal.Approve'
     UNION ALL
     SELECT N'AUDITOR', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets' AND p.Code LIKE N'%.View'
     UNION ALL
@@ -53,7 +54,11 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Transfer.Create'),
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Transfer.Validate'),
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Conservation.Manage'),
-        (N'RESP_LOC',          N'FixedAssets.Transfer.ConfirmReceipt')
+        (N'RESP_LOC',          N'FixedAssets.Transfer.ConfirmReceipt'),
+        -- M5 (M5 8): ciorna ieșirii, aprobarea, stornarea.
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Disposal.Create'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Disposal.Approve'),
+        (N'CONTABIL_SEF',      N'FixedAssets.Disposal.Reverse')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

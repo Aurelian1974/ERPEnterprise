@@ -37,7 +37,12 @@ USING (VALUES
     (N'FixedAssets.Conservation.Manage',     N'Punerea în conservare și repunerea în funcțiune'),
     (N'FixedAssets.Restructure.Create',      N'Compunerea și descompunerea fișelor: ciorna'),
     (N'FixedAssets.Restructure.Validate',    N'Validarea compunerii și descompunerii fișelor'),
-    (N'FixedAssets.Operation.Reverse',       N'Stornarea operațiilor (modificări de valoare, conservare, restructurare)')
+    (N'FixedAssets.Operation.Reverse',       N'Stornarea operațiilor (modificări de valoare, conservare, restructurare)'),
+    -- M5 Ieșirile (M5 8; pasul M5.1).
+    (N'FixedAssets.Disposal.Create',         N'Ieșirile de mijloace fixe (casare, donație, aport, trecere în obiecte de inventar): ciorna'),
+    (N'FixedAssets.Disposal.Approve',        N'Aprobarea ieșirilor de mijloace fixe (casarea, trecerea în obiecte de inventar)'),
+    (N'FixedAssets.Disposal.Validate',       N'Validarea ieșirilor de mijloace fixe'),
+    (N'FixedAssets.Disposal.Reverse',        N'Stornarea ieșirilor de mijloace fixe')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

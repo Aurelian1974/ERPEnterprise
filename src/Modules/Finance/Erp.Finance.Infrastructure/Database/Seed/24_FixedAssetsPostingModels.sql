@@ -288,3 +288,37 @@ FROM (VALUES
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijloaceFixeRepartizate' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Iesirea mijloacelor fixe (02.15 M5 3.2-3.5, pasul M5.1; MijlocFixIesit, validarea si stornarea cu sumele de semn opus): componenta AssetDisposal pe
+-- fisa, cu operatia: cota lunii iesirii scrisa de iesire „6811 = 28xx” (EXIT_DEPRECIATION, cu centrul de cost), amortizarea cumulata „28xx = 21x”,
+-- deprecierea „29xx = 21x”, valoarea neta „6583 = 21x” (DISPOSAL_NET, cu centrul de cost), rezerva ramasa „105 = 1175”. Pasii M5.2-M5.6 adauga
+-- liniile celorlalte iesiri, doar daca lipsesc. Jurnalul MF.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'MijlocFixIesit', N'Ieșirea mijloacelor fixe', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'MijlocFixIesit');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (1,  'AssetDisposal', N'EXIT_DEPRECIATION',     1, 'DepreciationExpense',        N'6811', 4),
+        (2,  'AssetDisposal', N'EXIT_DEPRECIATION',     2, 'AccumulatedDepreciation',    NULL,    0),
+        (3,  'AssetDisposal', N'DISPOSAL_DEPRECIATION', 1, 'AccumulatedDepreciation',    NULL,    0),
+        (4,  'AssetDisposal', N'DISPOSAL_DEPRECIATION', 2, 'FixedAsset',                 NULL,    0),
+        (5,  'AssetDisposal', N'DISPOSAL_IMPAIRMENT',   1, 'ImpairmentAllowance',        NULL,    0),
+        (6,  'AssetDisposal', N'DISPOSAL_IMPAIRMENT',   2, 'FixedAsset',                 NULL,    0),
+        (7,  'AssetDisposal', N'DISPOSAL_NET',          1, 'AssetDisposalExpense',       N'6583', 4),
+        (8,  'AssetDisposal', N'DISPOSAL_NET',          2, 'FixedAsset',                 NULL,    0),
+        (9,  'AssetDisposal', N'DISPOSAL_RESERVE',      1, 'RevaluationReserve',         N'105',  0),
+        (10, 'AssetDisposal', N'DISPOSAL_RESERVE',      2, 'RealizedRevaluationSurplus', N'1175', 0))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

@@ -47,6 +47,12 @@ public static class FixedAssetsPermissions
     public const string RestructureCreate = "FixedAssets.Restructure.Create";
     public const string RestructureValidate = "FixedAssets.Restructure.Validate";
     public const string OperationReverse = "FixedAssets.Operation.Reverse";
+
+    // M5 Iesirile (M5 8).
+    public const string DisposalCreate = "FixedAssets.Disposal.Create";
+    public const string DisposalApprove = "FixedAssets.Disposal.Approve";
+    public const string DisposalValidate = "FixedAssets.Disposal.Validate";
+    public const string DisposalReverse = "FixedAssets.Disposal.Reverse";
 }
 
 public static class FixedAssetsApplication

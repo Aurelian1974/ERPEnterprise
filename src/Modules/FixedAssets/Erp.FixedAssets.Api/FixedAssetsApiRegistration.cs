@@ -3,6 +3,7 @@ using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Depreciation;
+using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Application.Register;
@@ -162,6 +163,24 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetConservation").Saves<SavedAssetConservation>();
         fa.MapPost("/conservations/{id:long}/cancel", (long id, CancelAssetConservation body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetConservation").Saves<SavedAssetConservation>();
+        // Iesirile (M5.1): lista, fisa, ciorna, aprobarea, validarea, stornarea, anularea.
+        fa.MapGet("/disposals", (byte? status, string? kind, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetDisposals(status, kind), ct)).WithName("GetAssetDisposals")
+            .Produces<IReadOnlyList<AssetDisposalListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/disposals/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetDisposal(id), ct))
+            .WithName("GetAssetDisposal").Produces<AssetDisposalDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/disposals", (CreateAssetDisposal body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateAssetDisposal").Saves<SavedAssetDisposal>();
+        fa.MapPut("/disposals/{id:long}", (long id, SaveAssetDisposal body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetDisposal").Saves<SavedAssetDisposal>();
+        fa.MapPost("/disposals/{id:long}/approve", (long id, ApproveAssetDisposal body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ApproveAssetDisposal").Saves<SavedAssetDisposal>();
+        fa.MapPost("/disposals/{id:long}/validate", (long id, ValidateAssetDisposal body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetDisposal").Saves<SavedAssetDisposal>();
+        fa.MapPost("/disposals/{id:long}/reverse", (long id, ReverseAssetDisposal body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetDisposal").Saves<SavedAssetDisposal>();
+        fa.MapPost("/disposals/{id:long}/cancel", (long id, CancelAssetDisposal body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetDisposal").Saves<SavedAssetDisposal>();
         fa.MapGet("/transfers/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
             {
                 var file = await sender.Send(new PrintAssetTransfer(id), ct);

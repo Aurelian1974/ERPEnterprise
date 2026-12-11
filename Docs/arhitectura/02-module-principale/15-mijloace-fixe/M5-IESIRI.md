@@ -179,6 +179,8 @@ Procedurile: `fa.usp_AssetDisposal_Validate` (în tranzacția apelantului când 
 | 65650 | `FA_GROUP_PARTNER_NOT_COMPANY` | 400 | `IMF-GRP` către un partener care nu e firmă a grupului |
 | 65690 | `FA_EXIT_REVERSE_BLOCKED` | 409 | Stornare în lună închisă sau după amortizare validată |
 
+**Precizări M5.1 (11.12.2026):** eroarea nouă `65604` `FA_ASSET_ON_OTHER_DISPOSAL` (409, fișa e pe altă ieșire în ciornă); comisia e în `fa.AssetDisposalMember` (angajații firmei, un președinte), iar aprobarea e o acțiune separată pe ciornă (`ApprovedAt`, `ApprovedBy`), anulată de orice salvare; unicitatea ieșirii e pe linia validată (`IsPosted`), nu pe starea documentului. Cota lunii ieșirii cuprinde și lunile planului rămase neînregistrate înainte de ea; fișele ieșite se scot din ciornele `AML`, iar un `AML` validat nu se mai stornează dacă o fișă a lui a ieșit după el (`65253`). Nota folosește componenta `AssetDisposal` cu operația (`EXIT_DEPRECIATION`, `DISPOSAL_DEPRECIATION`, `DISPOSAL_IMPAIRMENT`, `DISPOSAL_NET`, `DISPOSAL_RESERVE`).
+
 ## 8. Permisiuni și roluri
 
 | Permisiune | Contabil mijloace fixe | Administrator patrimoniu | Șef administrativ | Membru comisie | Operator facturare |

@@ -67,6 +67,7 @@ public static class FixedAssetsInfrastructureRegistration
         // Operatiile M4 (pasul M4.1): bonul de miscare, locul la o data (IAssetPlacementQuery), perioada documentelor M4.
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
+        services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
         services.AddScoped<Application.Operations.IAssetRestructureStore, Operations.AssetRestructureStore>();
         services.AddScoped<Application.Reports.IOperationReportStore, Reports.OperationReportStore>();
         services.AddScoped<Application.Operations.IOperationFormStore, Operations.OperationFormStore>();
@@ -173,5 +174,14 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65481] = (ErpErrorKind.Validation, "FA_SPLIT_MIN_TARGETS"),
         [65482] = (ErpErrorKind.Conflict, "FA_SPLIT_TOTALS_MISMATCH"),
         [65490] = (ErpErrorKind.Conflict, "FA_REVERSE_BLOCKED"),
+
+        // M5 Iesirile (65600–65749, M5 7; 65604 adaugat la M5.1).
+        [65601] = (ErpErrorKind.Conflict, "FA_ASSET_CANNOT_EXIT"),
+        [65602] = (ErpErrorKind.Conflict, "FA_EXIT_BEFORE_LAST_OPERATION"),
+        [65603] = (ErpErrorKind.Conflict, "FA_ASSET_RESERVED_BY_INVOICE"),
+        [65604] = (ErpErrorKind.Conflict, "FA_ASSET_ON_OTHER_DISPOSAL"),
+        [65610] = (ErpErrorKind.Validation, "FA_SALE_ONLY_FROM_SALES"),
+        [65620] = (ErpErrorKind.Validation, "FA_COMMITTEE_REQUIRED"),
+        [65690] = (ErpErrorKind.Conflict, "FA_EXIT_REVERSE_BLOCKED"),
     };
 }
