@@ -87,9 +87,9 @@ export function ThirdPartyAssetsPage() {
         </div>
         <div className="actions"><button type="button" className="btn primary" onClick={() => edit(emptyDraft())}>{t('fa.bt.new')}</button></div>
       </div>
-      <div className="filters">
-        <select className="cell-input" aria-label={t('fa.bt.state')} value={status ?? 0} onChange={(e) => setStatus(Number(e.target.value) || undefined)}>
-          <option value={1}>{t('fa.bt.status.1')}</option>
+      <div className="toolbar-row">
+        <select className="cell-input" style={{ width: 'auto' }} aria-label={t('fa.bt.state')} value={status ?? 0} onChange={(e) => setStatus(Number(e.target.value) || undefined)}>
+          <option value={1}>{t('fa.bt.filter.active')}</option>
           <option value={2}>{t('fa.bt.status.2')}</option>
           <option value={9}>{t('fa.bt.status.9')}</option>
           <option value={0}>{t('fa.bt.all')}</option>

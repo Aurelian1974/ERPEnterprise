@@ -54,9 +54,9 @@ export function InUseSheetPage() {
         </div>
       </div>
       <section className="card">
-        <div className="seg" role="tablist" aria-label={t('fa.sheet.mode')}>
+        <div className="chips-row" role="tablist" aria-label={t('fa.sheet.mode')}>
           {(['person', 'location'] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={filters.mode === m} className={filters.mode === m ? 'on' : undefined}
+            <button key={m} type="button" role="tab" aria-selected={filters.mode === m} className={filters.mode === m ? 'chip on' : 'chip'}
               onClick={() => update({ mode: m })}>{t(`fa.sheet.mode.${m}` as TextKey)}</button>
           ))}
         </div>
