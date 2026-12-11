@@ -76,6 +76,9 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.InUse.IInUseSheetStore, InUse.InUseSheetStore>();
         services.AddSingleton<Application.InUse.IInUseSheetPrinter, InUse.InUseSheetPrinter>();
         services.AddScoped<Contracts.IInUseQuery, Application.InUse.InUseQuery>();
+        // Predarea la plecare (M6 3.5, pasul M6.6).
+        services.AddScoped<Application.InUse.IEmployeeHandoverStore, InUse.EmployeeHandoverStore>();
+        services.AddSingleton<Application.InUse.IEmployeeHandoverPrinter, InUse.EmployeeHandoverPrinter>();
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider, InUse.InUseSubledgerBalanceProvider>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
         // Vanzarea din factura FV-MF (M5 3.2, pasul M5.3): portul folosit de Vanzari in tranzactia facturii.
@@ -211,6 +214,10 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65755] = (ErpErrorKind.Validation, "FA_INUSE_INDIVIDUAL_QTY"),
         [65756] = (ErpErrorKind.Validation, "FA_INUSE_INVALID"),
         [65757] = (ErpErrorKind.Conflict, "FA_INUSE_NOT_YOURS"),
+        [65760] = (ErpErrorKind.Conflict, "FA_HANDOVER_OPEN_ITEMS"),
+        [65761] = (ErpErrorKind.Conflict, "FA_HANDOVER_EXISTS"),
+        [65762] = (ErpErrorKind.Validation, "FA_HANDOVER_DOCUMENT_MISMATCH"),
+        [65763] = (ErpErrorKind.Conflict, "FA_HANDOVER_STATUS"),
         [65770] = (ErpErrorKind.Validation, "FA_INUSE_COMMITTEE_REQUIRED"),
         [65780] = (ErpErrorKind.Conflict, "FA_INUSE_REVERSE_BLOCKED"),
     };

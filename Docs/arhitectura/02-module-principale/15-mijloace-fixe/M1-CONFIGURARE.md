@@ -94,6 +94,7 @@ Codul tipului de document e același în `core.NumberSeries`, în `core.Transact
 | `InUseReturn` | Restituire în magazie (la plecarea angajatului sau la schimbarea locului) | `OBR` | Extrabilanțier | M6 |
 | `InUseWriteOff` | Scoatere din folosință și casare a obiectelor de inventar | `OBC` | Extrabilanțier; materialele recuperate intră în stoc (Stocuri) | M6 |
 | `AssetCount` | Inventarierea mijloacelor fixe și a obiectelor în folosință: liste, scanare, diferențe | `INV` | Nu direct; diferențele generează intrări (plus) și ieșiri (lipsă) | M7 |
+| `EmployeeHandover` | Predarea bunurilor la plecarea angajatului (adăugat la pasul M6.6) | `PLP` | Nu; pozițiile se rezolvă cu documentele lor | M6 |
 
 Fișa mijlocului fix (`fa.Asset`) nu e document: e entitatea pe care o modifică documentele de mai sus, cu istoricul lor (P1). Seriile implicite se creează la activarea modulului pentru fiecare firmă (`MIG-06`) și se pot schimba în Configurare › Documente › Serii (Nucleu). Toate seriile modulului sunt interne (`IsFiscal = 0`), numerotate continuu pe an.
 

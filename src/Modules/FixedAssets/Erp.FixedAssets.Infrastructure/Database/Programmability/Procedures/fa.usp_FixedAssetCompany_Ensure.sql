@@ -87,7 +87,7 @@ BEGIN
             (N'FixedAssets.DepreciationRun', N'AML'), (N'FixedAssets.AssetTransfer', N'BMF'), (N'FixedAssets.AssetValueChange', N'MVM'),
             (N'FixedAssets.AssetConservation', N'CNS'), (N'FixedAssets.AssetRestructure', N'CDM'), (N'FixedAssets.AssetDisposal', N'IMF'),
             (N'FixedAssets.InUseIssue', N'OBF'), (N'FixedAssets.InUseTransfer', N'OBT'), (N'FixedAssets.InUseReturn', N'OBR'),
-            (N'FixedAssets.InUseWriteOff', N'OBC'), (N'FixedAssets.AssetCount', N'INV');
+            (N'FixedAssets.InUseWriteOff', N'OBC'), (N'FixedAssets.AssetCount', N'INV'), (N'FixedAssets.EmployeeHandover', N'PLP');
 
         DECLARE @Code nvarchar(50), @Prefix nvarchar(20);
         DECLARE @Saved TABLE (Id int, RowVersion binary(8));

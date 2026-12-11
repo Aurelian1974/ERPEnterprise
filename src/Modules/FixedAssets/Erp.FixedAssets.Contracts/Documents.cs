@@ -30,6 +30,7 @@ public static class FixedAssetDocumentTypes
     public const string InUseReturn = "FixedAssets.InUseReturn";
     public const string InUseWriteOff = "FixedAssets.InUseWriteOff";
     public const string AssetCount = "FixedAssets.AssetCount";
+    public const string EmployeeHandover = "FixedAssets.EmployeeHandover";
 }
 
 /// <summary>Grupurile de consum ale Mijloacelor fixe (02.15 M1 3.3).</summary>

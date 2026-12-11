@@ -1,0 +1,184 @@
+using Erp.Core.Contracts;
+using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Domain;
+using FluentValidation;
+
+namespace Erp.FixedAssets.Application.InUse;
+
+// Predarea la plecarea angajatului (02.15 M6 3.5, 4.3; decizia 7; pasul M6.6; ecranul m6-04; M6-A4): deschiderea manuala (02.11 nu exista inca),
+// pozitiile persoanei (mijloacele fixe in raspunderea ei si obiectele de inventar in folosinta ei), rezolvarea fiecareia cu documentul care o face
+// (BMF, IMF-LIP, IMF-CAS; OBT, OBR, OBC-LIP, OBC-MAN), creat din ecran prin rutele documentelor si legat aici; inchiderea cu toate documentele validate
+// (65760), suma de retinut si PredareLaPlecareInchisa.
+
+public static class HandoverResolutions
+{
+    public const byte Successor = 1;
+    public const byte Returned = 2;
+    public const byte StaysOnLocation = 3;
+    public const byte Shortage = 4;
+    public const byte WriteOff = 5;
+}
+
+public sealed record EmployeeHandoverItemDto(long Id, string Kind, long? AssetId, long? InUseRecordId, string? Code, string Name, string? LocationName,
+    decimal Quantity, decimal Value, byte? Resolution, string? ResolutionDocumentType, long? ResolutionDocumentId, string? DocumentNumber,
+    string? DocumentTransactionCode, byte? DocumentStatus);
+
+public sealed record EmployeeHandoverDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
+    int? SuccessorEmployeeId, string? SuccessorName, byte Status, decimal? ChargeTotal, string? Notes, IReadOnlyList<EmployeeHandoverItemDto> Items,
+    byte[] RowVersion);
+
+public sealed record EmployeeHandoverListItemDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
+    byte Status, decimal? ChargeTotal, int Items, int Resolved);
+
+public sealed record SavedEmployeeHandover(long Id, byte[] RowVersion);
+
+public sealed record ClosedEmployeeHandover(long Id, byte[] RowVersion, decimal ChargeTotal);
+
+/// <summary>Portul predarii (fa.usp_EmployeeHandover_*).</summary>
+public interface IEmployeeHandoverStore
+{
+    Task<IReadOnlyList<EmployeeHandoverListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct);
+
+    Task<EmployeeHandoverDto?> GetAsync(int companyId, long id, CancellationToken ct);
+
+    Task<SavedEmployeeHandover> OpenAsync(int companyId, int userId, int employeeId, string number, DateOnly openedOn, DateOnly leaveDate,
+        int? successorEmployeeId, string? notes, CancellationToken ct);
+
+    Task<byte[]> ResolveAsync(int companyId, int userId, long id, long itemId, byte? resolution, string? documentType, long? documentId, byte[] rowVersion,
+        CancellationToken ct);
+
+    Task<ClosedEmployeeHandover> CloseAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+
+    Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+}
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+public sealed record GetEmployeeHandovers(byte? Status = null) : IQuery<IReadOnlyList<EmployeeHandoverListItemDto>>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+public sealed record GetEmployeeHandover(long Id) : IQuery<EmployeeHandoverDto>;
+
+/// <summary>Deschiderea manuala a predarii pentru persoana care pleaca (data plecarii), cu succesorul propus.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+[Audited("FixedAssets.EmployeeHandover.Open")]
+public sealed record OpenEmployeeHandover(int EmployeeId, DateOnly LeaveDate, int? SuccessorEmployeeId, string? Notes) : ICommand<SavedEmployeeHandover>;
+
+/// <summary>Rezolvarea pozitiei: felul si documentul (DocumentType + DocumentId) care o face; Resolution null o sterge.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+[Audited("FixedAssets.EmployeeHandover.Resolve")]
+public sealed record ResolveEmployeeHandoverItem(long Id, long ItemId, byte? Resolution, string? DocumentType, long? DocumentId, byte[] RowVersion)
+    : ICommand<SavedEmployeeHandover>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+[Audited("FixedAssets.EmployeeHandover.Close")]
+public sealed record CloseEmployeeHandover(long Id, byte[] RowVersion) : ICommand<ClosedEmployeeHandover>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+[Audited("FixedAssets.EmployeeHandover.Cancel")]
+public sealed record CancelEmployeeHandover(long Id, byte[] RowVersion) : ICommand<SavedEmployeeHandover>;
+
+/// <summary>Fisa de predare tiparita (PDF): pozitiile, rezolvarea, documentele, suma de retinut si semnaturile.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+public sealed record PrintEmployeeHandover(long Id) : IQuery<ExportedFile>;
+
+public sealed class OpenEmployeeHandoverValidator : AbstractValidator<OpenEmployeeHandover>
+{
+    public OpenEmployeeHandoverValidator()
+    {
+        RuleFor(x => x.EmployeeId).GreaterThan(0).WithMessage("Alegeți persoana care pleacă.");
+        RuleFor(x => x.SuccessorEmployeeId).Must((x, s) => s is null || (s > 0 && s != x.EmployeeId)).WithMessage("Succesorul este altă persoană.");
+        RuleFor(x => x.Notes).MaximumLength(500);
+    }
+}
+
+public sealed class ResolveEmployeeHandoverItemValidator : AbstractValidator<ResolveEmployeeHandoverItem>
+{
+    private static readonly string[] Documents =
+    [
+        FixedAssetDocumentTypes.AssetTransfer, FixedAssetDocumentTypes.AssetDisposal, FixedAssetDocumentTypes.InUseTransfer,
+        FixedAssetDocumentTypes.InUseReturn, FixedAssetDocumentTypes.InUseWriteOff,
+    ];
+
+    public ResolveEmployeeHandoverItemValidator()
+    {
+        RuleFor(x => x.Resolution).InclusiveBetween((byte)1, (byte)5).When(x => x.Resolution is not null).WithMessage("Rezolvarea nu este cunoscută.");
+        RuleFor(x => x.DocumentType).Must(d => d is null || Documents.Contains(d, StringComparer.Ordinal)).WithMessage("Documentul nu este cunoscut.");
+        RuleFor(x => x).Must(x => (x.DocumentType is null) == (x.DocumentId is null) && (x.DocumentId is null || x.Resolution is not null))
+            .WithName("documentId").WithMessage("Documentul cere felul rezolvării.");
+        RuleFor(x => x.RowVersion).NotEmpty();
+    }
+}
+
+/// <summary>Formularul tiparit al predarii (QuestPDF, in Infrastructure).</summary>
+public interface IEmployeeHandoverPrinter
+{
+    byte[] Print(EmployeeHandoverDto handover, CompanySnapshotDto company);
+}
+
+internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INumberSeriesService numbers, IOutbox outbox, IEmployeeHandoverPrinter printer,
+    ICompanyDirectory companies, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    : IQueryHandler<GetEmployeeHandovers, IReadOnlyList<EmployeeHandoverListItemDto>>, IQueryHandler<GetEmployeeHandover, EmployeeHandoverDto>,
+    ICommandHandler<OpenEmployeeHandover, SavedEmployeeHandover>, ICommandHandler<ResolveEmployeeHandoverItem, SavedEmployeeHandover>,
+    ICommandHandler<CloseEmployeeHandover, ClosedEmployeeHandover>, ICommandHandler<CancelEmployeeHandover, SavedEmployeeHandover>,
+    IQueryHandler<PrintEmployeeHandover, ExportedFile>
+{
+    public Task<IReadOnlyList<EmployeeHandoverListItemDto>> Handle(GetEmployeeHandovers request, CancellationToken cancellationToken) =>
+        store.ListAsync(context.CompanyId, request.Status, cancellationToken);
+
+    public Task<EmployeeHandoverDto> Handle(GetEmployeeHandover request, CancellationToken cancellationToken) => LoadAsync(request.Id, cancellationToken);
+
+    public async Task<SavedEmployeeHandover> Handle(OpenEmployeeHandover request, CancellationToken cancellationToken)
+    {
+        var today = BusinessDay.Today(time);
+        var number = await numbers.NextAsync(context.CompanyId, FixedAssetDocumentTypes.EmployeeHandover, today, cancellationToken).ConfigureAwait(false);
+        var saved = await store.OpenAsync(context.CompanyId, context.UserId, request.EmployeeId, number.Formatted, today, request.LeaveDate,
+            request.SuccessorEmployeeId, request.Notes, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.EmployeeHandover", saved.Id, new { request.EmployeeId, request.LeaveDate, Number = number.Formatted });
+        return saved;
+    }
+
+    public async Task<SavedEmployeeHandover> Handle(ResolveEmployeeHandoverItem request, CancellationToken cancellationToken)
+    {
+        var version = await store.ResolveAsync(context.CompanyId, context.UserId, request.Id, request.ItemId, request.Resolution, request.DocumentType,
+            request.DocumentId, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.EmployeeHandover", request.Id, new { request.ItemId, request.Resolution, request.DocumentType, request.DocumentId });
+        return new SavedEmployeeHandover(request.Id, version);
+    }
+
+    public async Task<ClosedEmployeeHandover> Handle(CloseEmployeeHandover request, CancellationToken cancellationToken)
+    {
+        var closed = await store.CloseAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        var handover = await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(new PredareLaPlecareInchisa(handover.Id, handover.Number, handover.EmployeeId, handover.LeaveDate, closed.ChargeTotal,
+            [.. handover.Items.Select(i => new PredareLaPlecarePozitie(i.Kind, i.AssetId, i.InUseRecordId, i.Name, i.Quantity, i.Value, i.Resolution ?? 0,
+                i.ResolutionDocumentType ?? string.Empty, i.ResolutionDocumentId ?? 0))]), cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.EmployeeHandover", request.Id, new { closed.ChargeTotal });
+        return closed;
+    }
+
+    public async Task<SavedEmployeeHandover> Handle(CancelEmployeeHandover request, CancellationToken cancellationToken)
+    {
+        var version = await store.CancelAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        return new SavedEmployeeHandover(request.Id, version);
+    }
+
+    public async Task<ExportedFile> Handle(PrintEmployeeHandover request, CancellationToken cancellationToken)
+    {
+        var handover = await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
+        var company = await companies.GetAtAsync(context.CompanyId, handover.OpenedOn, cancellationToken).ConfigureAwait(false);
+        var name = string.Concat(handover.Number.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '-'));
+        return new ExportedFile($"predare-la-plecare-{name}.pdf", "application/pdf", printer.Print(handover, company));
+    }
+
+    private async Task<EmployeeHandoverDto> LoadAsync(long id, CancellationToken ct) =>
+        await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false)
+        ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Predarea la plecare nu există în firma curentă.");
+}

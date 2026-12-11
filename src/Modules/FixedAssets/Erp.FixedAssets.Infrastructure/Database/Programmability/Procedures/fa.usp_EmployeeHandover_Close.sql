@@ -1,0 +1,51 @@
+CREATE OR ALTER PROCEDURE fa.usp_EmployeeHandover_Close
+    @CompanyId   int,
+    @UserId      int,
+    @Id          bigint,
+    @RowVersion  binary(8)
+AS
+BEGIN
+    -- Inchiderea predarii la plecare (02.15 M6 3.5, M6-A4; pasul M6.6): toate pozitiile rezolvate cu documentul validat (65760); suma de retinut este
+    -- imputarea catre persoana din documentele de lipsa ale pozitiilor (OBC-LIP: linia pozitiei; IMF-LIP: imputarea fisei), fara TVA (ca la M5.6, M6.3).
+    -- 65763 predarea nu e deschisa, 65016 versiunea. Intoarce RowVersion si suma; al doilea set: pozitiile cu rezolvarea, pentru eveniment.
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Status tinyint, @Current binary(8), @EmployeeId int;
+    SELECT @Status = Status, @Current = RowVersion, @EmployeeId = EmployeeId
+    FROM fa.EmployeeHandover WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    IF @Status IS NULL
+        THROW 65015, N'Predarea la plecare nu există în firma curentă.', 1;
+    IF @Status <> 1
+        THROW 65763, N'Predarea la plecare nu mai este deschisă.', 1;
+    IF @Current <> @RowVersion
+        THROW 65016, N'Predarea la plecare a fost modificată între timp de alt utilizator; reîncărcați documentul.', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM fa.EmployeeHandoverItem AS i
+        LEFT JOIN fa.AssetTransfer AS t ON i.ResolutionDocumentType = 'FixedAssets.AssetTransfer' AND t.Id = i.ResolutionDocumentId
+        LEFT JOIN fa.AssetDisposal AS d ON i.ResolutionDocumentType = 'FixedAssets.AssetDisposal' AND d.Id = i.ResolutionDocumentId
+        LEFT JOIN fa.InUseOperation AS o ON i.ResolutionDocumentType IN ('FixedAssets.InUseTransfer', 'FixedAssets.InUseReturn', 'FixedAssets.InUseWriteOff')
+                                           AND o.Id = i.ResolutionDocumentId
+        WHERE i.EmployeeHandoverId = @Id AND COALESCE(t.Status, d.Status, o.Status, 0) <> 3)
+        THROW 65760, N'Predarea are poziții nerezolvate sau documente nevalidate.', 1;
+
+    DECLARE @Charge decimal(19,2) =
+        ISNULL((SELECT SUM(l.ChargeAmount)
+                FROM fa.EmployeeHandoverItem AS i
+                JOIN fa.InUseOperationLine AS l ON l.OperationId = i.ResolutionDocumentId AND l.InUseRecordId = i.InUseRecordId
+                WHERE i.EmployeeHandoverId = @Id AND i.ResolutionDocumentType = 'FixedAssets.InUseWriteOff' AND l.Treatment = 1
+                  AND l.ChargeEmployeeId = @EmployeeId), 0)
+      + ISNULL((SELECT SUM(c.Amount)
+                FROM fa.EmployeeHandoverItem AS i
+                JOIN fa.AssetDisposalCharge AS c ON c.AssetDisposalId = i.ResolutionDocumentId AND c.AssetId = i.AssetId
+                WHERE i.EmployeeHandoverId = @Id AND i.ResolutionDocumentType = 'FixedAssets.AssetDisposal' AND c.Treatment = 1
+                  AND c.EmployeeId = @EmployeeId), 0);
+
+    UPDATE fa.EmployeeHandover
+    SET Status = 3, ChargeTotal = @Charge, ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    WHERE Id = @Id;
+
+    SELECT RowVersion, ChargeTotal FROM fa.EmployeeHandover WHERE Id = @Id;
+END;

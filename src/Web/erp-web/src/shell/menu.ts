@@ -283,6 +283,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-in-use-issues', label: 'menu.faInUseIssues', path: '/mijloace-fixe/dare-folosinta', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.View' },
       { id: 'fa-in-use-operations', label: 'menu.faInUseOperations', path: '/mijloace-fixe/miscari-folosinta', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.View' },
       { id: 'fa-in-use-sheet', label: 'menu.faInUseSheet', path: '/mijloace-fixe/fisa-folosinta', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.View' },
+      { id: 'fa-handovers', label: 'menu.faHandovers', path: '/mijloace-fixe/predari-plecare', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.Handover.Manage' },
       { id: 'fa-my-items', label: 'menu.faMyItems', path: '/mijloace-fixe/bunurile-mele', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.ConfirmReceipt' },
       { id: 'fa-depreciation', label: 'menu.faDepreciation', path: '/mijloace-fixe/amortizare', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Depreciation.View' },
       { id: 'fa-readings', label: 'menu.faReadings', path: '/mijloace-fixe/citiri', section: 'fa.menu.depreciation', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },

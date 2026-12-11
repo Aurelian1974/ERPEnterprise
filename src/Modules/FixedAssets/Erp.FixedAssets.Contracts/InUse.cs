@@ -72,3 +72,15 @@ public interface IInUseQuery
 /// <summary>O pozitie in folosinta: numarul individual, articolul, cantitatea si valoarea unitara, locatia si data darii.</summary>
 public sealed record InUsePositionDto(long InUseRecordId, string? IndividualNumber, int ItemId, string ItemName, decimal Quantity, decimal UnitValue,
     int? LocationId, DateOnly IssuedOn);
+
+/// <summary>O pozitie a predarii la plecare: felul (MF/OB), fisa sau pozitia OB, rezolvarea (1 succesor, 2 restituit, 3 ramane pe locatie, 4 lipsa,
+/// 5 casat) si documentul care a facut-o.</summary>
+public sealed record PredareLaPlecarePozitie(string Kind, long? AssetId, long? InUseRecordId, string Name, decimal Quantity, decimal Value, byte Resolution,
+    string DocumentType, long DocumentId);
+
+/// <summary>
+/// Predarea la plecare inchisa (02.15 M6 3.5, 5; pasul M6.6): persoana, data plecarii, pozitiile rezolvate si suma de retinut (imputarile din documentele
+/// de lipsa ale pozitiilor, fara TVA, ca la M5.6). Consumatori: 02.11 HR (lichidarea, viitor), Finante (creanta, la factura de imputare V5).
+/// </summary>
+public sealed record PredareLaPlecareInchisa(long EmployeeHandoverId, string Number, int EmployeeId, DateOnly LeaveDate, decimal ChargeTotal,
+    IReadOnlyList<PredareLaPlecarePozitie> Positions) : IntegrationEvent;

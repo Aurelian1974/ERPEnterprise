@@ -104,6 +104,7 @@ public sealed class InUseSheetIntegrationTests(FixedAssetsDatabase database) : F
             .GetByEmployeeAsync(Database.CompanyId, admin, new DateOnly(2026, 12, 3), Ct));
         Assert.Equal(2, positions.Count);
 
+        Erp.Pdf.PdfSetup.Configure(null);
         var pdf = await Send(new PrintInUseSheet(admin, null, Returned, Issue, IncludeAssets: true));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.True(pdf.Content.Length > 1000);

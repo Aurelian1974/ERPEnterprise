@@ -22,7 +22,9 @@ USING (VALUES
     (N'FixedAssets.InUseTransfer',          N'Transfer de obiecte de inventar în folosință'),
     (N'FixedAssets.InUseReturn',            N'Restituire de obiecte de inventar în magazie'),
     (N'FixedAssets.InUseWriteOff',          N'Casare de obiecte de inventar în folosință'),
-    (N'FixedAssets.AssetCount',             N'Inventariere a mijloacelor fixe și a obiectelor în folosință')
+    (N'FixedAssets.AssetCount',             N'Inventariere a mijloacelor fixe și a obiectelor în folosință'),
+    -- Predarea la plecarea angajatului (M6 3.5, pasul M6.6), seria PLP.
+    (N'FixedAssets.EmployeeHandover',       N'Predare a bunurilor la plecarea angajatului')
 ) AS source (Code, Name)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Name <> source.Name THEN

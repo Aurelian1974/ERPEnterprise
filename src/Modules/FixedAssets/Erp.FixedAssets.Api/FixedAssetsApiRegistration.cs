@@ -200,6 +200,25 @@ public static class FixedAssetsApiRegistration
             .WithName("GetMyInUseItems").Produces<InUseSheetDto>().ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapPost("/in-use/mine/confirm", (ConfirmInUseReceipt body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ConfirmInUseReceipt").Saves<InUseReceiptConfirmed>();
+        // Predarea la plecare (M6 3.5, pasul M6.6; m6-04): lista, fisa, deschiderea, rezolvarea pozitiei, inchiderea, anularea, tiparirea.
+        fa.MapGet("/handovers", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new GetEmployeeHandovers(status), ct))
+            .WithName("GetEmployeeHandovers").Produces<IReadOnlyList<EmployeeHandoverListItemDto>>();
+        fa.MapGet("/handovers/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetEmployeeHandover(id), ct))
+            .WithName("GetEmployeeHandover").Produces<EmployeeHandoverDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/handovers", (OpenEmployeeHandover body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("OpenEmployeeHandover").Saves<SavedEmployeeHandover>();
+        fa.MapPost("/handovers/{id:long}/resolve", (long id, ResolveEmployeeHandoverItem body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ResolveEmployeeHandoverItem").Saves<SavedEmployeeHandover>();
+        fa.MapPost("/handovers/{id:long}/close", (long id, CloseEmployeeHandover body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CloseEmployeeHandover").Saves<ClosedEmployeeHandover>();
+        fa.MapPost("/handovers/{id:long}/cancel", (long id, CancelEmployeeHandover body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelEmployeeHandover").Saves<SavedEmployeeHandover>();
+        fa.MapGet("/handovers/{id:long}/print", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintEmployeeHandover(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            }).WithName("PrintEmployeeHandover").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/in-use/opening-check", (DateOnly date, long? issueId, ISender sender, CancellationToken ct) =>
             sender.Send(new GetInUseOpeningCheck(date, issueId), ct)).WithName("GetInUseOpeningCheck").Produces<InUseOpeningCheckDto>();
         // Miscarile si iesirile din folosinta (M6.3): transferul, restituirea, casarea si lipsa, cu procesul-verbal de scoatere din folosinta.

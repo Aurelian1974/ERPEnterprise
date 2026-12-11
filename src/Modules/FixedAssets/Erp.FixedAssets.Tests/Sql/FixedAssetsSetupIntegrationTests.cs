@@ -103,7 +103,8 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             WHERE CompanyId = @CompanyId
             """, new { Database.CompanyId });
         Assert.Equal(((byte)1, true, false, "DISPOSAL,REVALUATION,IMPAIRMENT,RESTRUCTURE"), settings);
-        Assert.Equal(14, await Query<int>("""
+        // 14 serii din M1 3.1 si seria PLP a predarii la plecare (M6.6).
+        Assert.Equal(15, await Query<int>("""
             SELECT COUNT(*) FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @CompanyId AND t.ModuleCode = N'FixedAssets' AND n.IsFiscal = 0
             """, new { Database.CompanyId }));
@@ -220,7 +221,8 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'ADMIN_PATRIMONIU' AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code
             """));
-        // Cele 14 din M1 3.1, costul investitiei (precizare M2.5) si repartizarea pe analitice (M4.1c), ultimele doua fara serie.
-        Assert.Equal(16, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
+        // Cele 14 din M1 3.1, costul investitiei (precizare M2.5) si repartizarea pe analitice (M4.1c), ultimele doua fara serie, si predarea la
+        // plecare (M6.6).
+        Assert.Equal(17, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
     }
 }
