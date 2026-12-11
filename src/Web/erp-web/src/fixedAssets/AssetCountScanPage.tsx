@@ -5,9 +5,10 @@ import { BarcodeCamera } from '../components/BarcodeCamera';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
+import { formatDateTime } from '../format/date';
 import { dateText } from '../sales/salesApi';
 import {
-  applyScan, newScan, readQueue, scanApi, scanCounters, scanKeys, storedList, storeList, useScanScope, writeQueue, type QueuedScan, type ScanLine,
+  applyScan, matchesSearch, newScan, readQueue, scanApi, scanCounters, scanKeys, storedList, storeList, useScanScope, writeQueue, type QueuedScan, type ScanLine,
   type ScanList, type ScanScope,
 } from './scanApi';
 
@@ -17,6 +18,7 @@ const conditionKey = (c: number) => `fa.scan.condition.${String(c)}` as TextKey;
  * Mijloace fixe › Inventariere › Scanare (m7-02, pasul M7.2): pagina de telefon a comisiei. Alegerea locației (din locațiile comisiei sau scanând
  * codul locației), lista așteptată, câmpul de scanare (terminalul trimite codul ca tastatură, Enter) și camera (ZXing), starea tehnică, cantitatea
  * numărată pe pozițiile OB, bunul fără etichetă și poza. Lista se păstrează pe telefon, scanările stau într-o coadă locală și pleacă la reconectare.
+ * Pasul M7.7a: căutarea după cod, denumire sau serie (eticheta deteriorată), „Găsit, etichetă de reînnoit” și „Încheie locația”.
  */
 export function AssetCountScanPage() {
   const scope = useScanScope();
@@ -52,6 +54,7 @@ export function AssetCountScanPage() {
                   <button type="button" className="link" onClick={() => setPlace(s)}>{`${s.locationCode} · ${s.locationName}`}</button>
                   {` — ${s.number} din ${dateText(s.countDate)} · ${t('fa.scan.committee', { no: s.committeeNo })} · `}
                   {t('fa.scan.foundOf', { found: s.found, expected: s.expected })}
+                  {s.finishedAt != null && ` · ${t('fa.scan.finishedAt', { time: formatDateTime(s.finishedAt) })}`}
                 </li>
               ))}
             </ul>
@@ -74,6 +77,9 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const [open, setOpen] = useState<number | undefined>();
   const [extra, setExtra] = useState(false);
   const [loadError, setLoadError] = useState<string | undefined>();
+  const [search, setSearch] = useState('');
+  const [finishedAt, setFinishedAt] = useState(place.finishedAt ?? null);
+  const [finishing, setFinishing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
 
@@ -135,11 +141,14 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const record = useCallback((fields: Parameters<typeof newScan>[2]) => {
     const scan: QueuedScan = newScan(countId, locationId, fields);
     writeQueue([...readQueue(), scan]);
+    // Serverul redeschide locația încheiată la o scanare nouă.
+    setFinishedAt(null);
     setPending(readQueue().filter((q) => q.countId === countId).length);
     if (list !== undefined) {
       const applied = applyScan(list, scan);
       keep(applied.list);
-      if (applied.outcome === 'found') notify(t('fa.scan.found', { label: applied.line?.labelCode ?? '' }));
+      if (scan.labelRenewal === true && applied.line !== undefined) notify(t('fa.scan.labelRenewalSaved', { label: applied.line.labelCode }));
+      else if (applied.outcome === 'found') notify(t('fa.scan.found', { label: applied.line?.labelCode ?? '' }));
       else if (applied.outcome === 'otherLocation') notify(t('fa.scan.otherLocation', { label: applied.line?.labelCode ?? '', location: applied.line?.expectedLocationName ?? '—' }));
       else if (applied.outcome === 'unknown') notify(t('fa.scan.checking', { code: scan.code ?? '' }));
       else notify(t('fa.scan.unlabeledSaved'));
@@ -168,12 +177,31 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     }
   };
 
+  const finish = async () => {
+    if (counters !== undefined && counters.missing > 0 && !window.confirm(t('fa.scan.finishConfirm', { count: counters.missing }))) return;
+    setFinishing(true);
+    try {
+      await flush();
+      if (!navigator.onLine || readQueue().some((q) => q.countId === countId)) { notify(t('fa.scan.finishOffline'), 'error'); return; }
+      const result = await scanApi.finish(countId, locationId);
+      setFinishedAt(result.finishedAt);
+      notify(t('fa.scan.finished', { found: result.found, expected: result.expected, missing: result.missing }));
+      void queryClient.invalidateQueries({ queryKey: scanKeys.scope() });
+    } catch (e) {
+      notify(problemMessage(e), 'error');
+    } finally {
+      setFinishing(false);
+    }
+  };
+
   const counters = list === undefined ? undefined : scanCounters(list);
+  const visible = list === undefined ? [] : list.lines.filter((l) => matchesSearch(l, search));
   return (
     <div className="page scan-page">
       <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.counting')} › {t('menu.faScan')}</div>
       <div className="scan-head">
-        <div><b>{place.locationName}</b><div className="muted">{`${place.number} · ${t('fa.scan.committee', { no: place.committeeNo })} · ${place.committeeName}`}</div></div>
+        <div><b>{place.locationName}</b><div className="muted">{`${place.number} · ${t('fa.scan.committee', { no: place.committeeNo })} · ${place.committeeName}`}
+          {finishedAt !== null && ` · ${t('fa.scan.finishedAt', { time: formatDateTime(finishedAt) })}`}</div></div>
         <button type="button" className="btn small" onClick={onBack}>{t('fa.scan.otherPlace')}</button>
       </div>
       {loadError !== undefined && list === undefined && <LoadError message={loadError} onRetry={() => void load()} />}
@@ -192,12 +220,17 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
         </div>
       )}
       {list !== undefined && (
+        <input className="cell-input" type="search" placeholder={t('fa.scan.search')} aria-label={t('fa.scan.search')} value={search}
+          onChange={(e) => setSearch(e.target.value)} />
+      )}
+      {list !== undefined && search.trim() !== '' && visible.length === 0 && <p className="muted">{t('fa.scan.noMatch')}</p>}
+      {list !== undefined && (
         <ul className="scan-list" aria-label={t('fa.scan.listLabel')}>
-          {list.lines.map((l) => (
+          {visible.map((l) => (
             <ScanRow key={l.id} line={l} locationId={locationId} open={open === l.id} onToggle={() => setOpen(open === l.id ? undefined : l.id)}
               onRecord={record} onPhoto={(s, f) => void photo(s, f)} />
           ))}
-          {list.extras.map((x) => (
+          {search.trim() === '' && list.extras.map((x) => (
             <li key={x.scanId} className="scan-row">
               <span className="scan-mark warn">?</span>
               <div className="scan-text"><b>{x.code ?? t('fa.scan.unlabeled')}</b><div className="muted">{x.description ?? t('fa.scan.extraHint')}</div></div>
@@ -213,7 +246,10 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
           if (file !== undefined) void photo(scan, file);
         }} />
       ) : (
-        <div className="scan-actions"><button type="button" className="btn ghost" onClick={() => setExtra(true)}>{t('fa.scan.addUnlabeled')}</button></div>
+        <div className="scan-actions">
+          <button type="button" className="btn ghost" onClick={() => setExtra(true)}>{t('fa.scan.addUnlabeled')}</button>
+          <button type="button" className="btn" disabled={finishing} onClick={() => void finish()}>{t('fa.scan.finish')}</button>
+        </div>
       )}
     </div>
   );
@@ -231,15 +267,16 @@ function ScanRow({ line, locationId, open, onToggle, onRecord, onPhoto }: {
     : !here ? t('fa.scan.otherState', { location: line.expectedLocationName ?? '—' })
       : line.lineKind === 2 ? `${(line.foundQuantity ?? 0).toLocaleString('ro-RO')} / ${line.expectedQuantity.toLocaleString('ro-RO')}`
         : t('fa.scan.foundState') + (line.condition !== null ? ` · ${t(conditionKey(line.condition))}` : '');
+  const renewal = line.labelRenewal === true ? ` · ${t('fa.scan.labelRenewalState')}` : '';
   const mark = !scanned ? 'neg' : here && !elsewhere ? 'pos' : 'warn';
   return (
     <li className="scan-row">
       <span className={`scan-mark ${mark}`}>{!scanned ? '✕' : mark === 'pos' ? '✓' : '!'}</span>
       <button type="button" className="scan-text link" aria-expanded={open} onClick={onToggle}>
         <b>{line.labelCode}</b>
-        <div className="muted">{line.name}{line.isConserved ? ` · ${t('fa.inv.conserved')}` : ''}{line.checkMode === 2 ? ` · ${t('fa.scan.documentary')}` : ''}</div>
+        <div className="muted">{line.name}{line.serialNumber != null ? ` · ${t('fa.scan.serial', { serial: line.serialNumber })}` : ''}{line.isConserved ? ` · ${t('fa.inv.conserved')}` : ''}{line.checkMode === 2 ? ` · ${t('fa.scan.documentary')}` : ''}</div>
       </button>
-      <span className={`scan-state ${mark}`}>{state}</span>
+      <span className={`scan-state ${mark}`}>{state}{renewal}</span>
       {open && (
         <div className="scan-detail">
           <div className="chips-row">
@@ -249,6 +286,10 @@ function ScanRow({ line, locationId, open, onToggle, onRecord, onPhoto }: {
               </button>
             ))}
           </div>
+          {line.lineKind === 1 && (
+            <button type="button" className="btn small" disabled={line.labelRenewal === true}
+              onClick={() => onRecord({ code: line.labelCode, labelRenewal: true })}>{t('fa.scan.labelRenewal')}</button>
+          )}
           {line.lineKind === 2 && (
             <div className="toolbar-row">
               <input className="cell-input num" inputMode="decimal" placeholder={t('fa.scan.countedQty')} aria-label={t('fa.scan.countedQty')} value={qty}

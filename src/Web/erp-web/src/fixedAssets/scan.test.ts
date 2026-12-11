@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyScan, newScan, readQueue, scanCounters, storedList, storeList, writeQueue, type ScanLine, type ScanList } from './scanApi';
+import { applyScan, matchesSearch, newScan, readQueue, scanCounters, storedList, storeList, writeQueue, type ScanLine, type ScanList } from './scanApi';
 
 // Scanarea pe telefon (02.15 M7 3.2; pasul M7.2): aplicarea locală a scanării ca pe server, contoarele locației și coada offline cu ScanId (M7-A2).
 
 const line = (over: Partial<ScanLine>): ScanLine => ({
   id: 1, lineKind: 1, labelCode: 'MF 000402', name: 'Videoproiector', expectedLocationId: 10, expectedLocationName: 'Sala', expectedQuantity: 1,
-  checkMode: 1, isConserved: false, foundQuantity: null, foundLocationId: null, condition: null, scannedAt: null, ...over,
+  checkMode: 1, isConserved: false, foundQuantity: null, foundLocationId: null, condition: null, scannedAt: null, serialNumber: null,
+  labelRenewal: false, ...over,
 });
 
 const list: ScanList = {
@@ -53,5 +54,23 @@ describe('scanarea inventarului', () => {
     expect(b).toMatchObject({ code: null, description: 'Tablă' });
     writeQueue([]);
     expect(readQueue()).toEqual([]);
+  });
+
+  it('găsește bunul cu eticheta deteriorată după cod, denumire sau serie, fără diacritice (pasul M7.7a)', () => {
+    const projector = line({ name: 'Videoproiector Epson în sală', serialNumber: 'X7KQ-0042' });
+    expect(matchesSearch(projector, '')).toBe(true);
+    expect(matchesSearch(projector, 'epson in sala')).toBe(true);
+    expect(matchesSearch(projector, 'x7kq')).toBe(true);
+    expect(matchesSearch(projector, '000402')).toBe(true);
+    expect(matchesSearch(projector, 'laptop')).toBe(false);
+  });
+
+  it('scanarea „etichetă de reînnoit” marchează linia și pleacă în coadă cu marcajul', () => {
+    const scan = newScan(7, 10, { code: 'MF 000402', labelRenewal: true });
+    expect(scan.labelRenewal).toBe(true);
+    const r = applyScan(list, scan);
+    expect(r.line).toMatchObject({ foundQuantity: 1, labelRenewal: true });
+    expect(applyScan(r.list, newScan(7, 10, { code: 'MF 000402' })).line?.labelRenewal).toBe(true);
+    expect(newScan(7, 10, { code: 'MF 000402' }).labelRenewal).toBe(false);
   });
 });

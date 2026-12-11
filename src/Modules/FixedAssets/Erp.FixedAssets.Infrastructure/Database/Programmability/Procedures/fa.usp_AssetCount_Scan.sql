@@ -10,6 +10,8 @@ BEGIN
     -- pe lista locatiei (sau linie fara locatie) = gasit, altfel gasit in alt loc; eticheta necunoscuta = extra; fara cod = bun fara eticheta.
     -- Linia: FoundQuantity = cantitatea numarata, daca s-a dat, altfel +1 la fiecare scanare (mijloacele fixe si bunurile tertilor: 1); locul, starea
     -- (ultima data), comisia si momentul ultimei scanari. Intoarce rezultatul fiecarei scanari din lot (inclusiv a celor primite deja).
+    -- Pasul M7.7a: scanarea cu LabelRenewal marcheaza linia „eticheta de reinnoit” (coada etichetelor); o scanare noua intr-o locatie incheiata
+    -- o redeschide (sterge randul din fa.AssetCountLocationFinish).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -31,12 +33,12 @@ BEGIN
 
     DECLARE @New TABLE (
         ScanId uniqueidentifier NOT NULL PRIMARY KEY, LocationId int NOT NULL, CommitteeId int NOT NULL, Code nvarchar(40) NULL,
-        Quantity decimal(19,6) NULL, Condition tinyint NULL, Description nvarchar(400) NULL, ScannedAt datetime2(3) NOT NULL,
+        Quantity decimal(19,6) NULL, Condition tinyint NULL, Description nvarchar(400) NULL, ScannedAt datetime2(3) NOT NULL, LabelRenewal bit NOT NULL,
         LineId bigint NULL, ExpectedLocationId int NULL, ResultKind tinyint NOT NULL DEFAULT (3), AlreadyFoundCommitteeNo smallint NULL);
 
-    INSERT INTO @New (ScanId, LocationId, CommitteeId, Code, Quantity, Condition, Description, ScannedAt)
+    INSERT INTO @New (ScanId, LocationId, CommitteeId, Code, Quantity, Condition, Description, ScannedAt, LabelRenewal)
     SELECT s.ScanId, s.LocationId, m.CommitteeId, NULLIF(LTRIM(RTRIM(s.Code)), N''), s.Quantity, s.Condition, NULLIF(LTRIM(RTRIM(s.Description)), N''),
-           s.ScannedAt
+           s.ScannedAt, s.LabelRenewal
     FROM @Scans AS s
     JOIN @Mine AS m ON m.LocationId = s.LocationId
     WHERE NOT EXISTS (SELECT 1 FROM fa.AssetCountScan AS x WITH (UPDLOCK, HOLDLOCK) WHERE x.ScanId = s.ScanId);
@@ -55,9 +57,13 @@ BEGIN
     WHERE l.ScannedAt IS NOT NULL AND l.CommitteeId <> n.CommitteeId;
 
     INSERT INTO fa.AssetCountScan (AssetCountId, AssetCountLineId, ScanId, LocationId, CommitteeId, Code, ResultKind, Quantity, Condition, Description,
-                                   ScannedAt, ScannedBy)
-    SELECT @AssetCountId, LineId, ScanId, LocationId, CommitteeId, Code, ResultKind, Quantity, Condition, Description, ScannedAt, @UserId
+                                   ScannedAt, ScannedBy, LabelRenewal)
+    SELECT @AssetCountId, LineId, ScanId, LocationId, CommitteeId, Code, ResultKind, Quantity, Condition, Description, ScannedAt, @UserId,
+           CASE WHEN LineId IS NULL THEN 0 ELSE LabelRenewal END
     FROM @New;
+
+    DELETE f FROM fa.AssetCountLocationFinish AS f
+    WHERE f.AssetCountId = @AssetCountId AND EXISTS (SELECT 1 FROM @New AS n WHERE n.LocationId = f.LocationId);
 
     -- Constatarea pe linie, din scanarile noi in ordinea momentului: ultima cantitate numarata plus scanarile fara cantitate de dupa ea.
     WITH Ordered AS (
@@ -73,7 +79,8 @@ BEGIN
                MAX(CASE WHEN o.RnLast = 1 THEN o.LocationId END) AS LocationId,
                MAX(CASE WHEN o.RnLast = 1 THEN o.CommitteeId END) AS CommitteeId,
                MAX(CASE WHEN o.RnCond = 1 THEN o.Condition END) AS Condition,
-               MAX(o.ScannedAt) AS ScannedAt
+               MAX(o.ScannedAt) AS ScannedAt,
+               MAX(CAST(o.LabelRenewal AS tinyint)) AS LabelRenewal
         FROM Ordered AS o
         GROUP BY o.LineId
     )
@@ -85,7 +92,8 @@ BEGIN
         Condition = ISNULL(p.Condition, l.Condition),
         CommitteeId = p.CommitteeId,
         ScannedAt = CASE WHEN l.ScannedAt > p.ScannedAt THEN l.ScannedAt ELSE p.ScannedAt END,
-        ScannedBy = @UserId
+        ScannedBy = @UserId,
+        LabelRenewal = CASE WHEN p.LabelRenewal = 1 THEN 1 ELSE l.LabelRenewal END
     FROM fa.AssetCountLine AS l
     JOIN PerLine AS p ON p.LineId = l.Id;
 

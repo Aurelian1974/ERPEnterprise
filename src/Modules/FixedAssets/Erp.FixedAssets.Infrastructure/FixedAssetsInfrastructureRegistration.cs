@@ -98,6 +98,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Operations.IAssetRestructureStore, Operations.AssetRestructureStore>();
         services.AddScoped<Application.Reports.IOperationReportStore, Reports.OperationReportStore>();
         services.AddScoped<Application.Reports.IRegisterReportStore, Reports.RegisterReportStore>();
+        services.AddScoped<Application.Reports.IFixedAssetDashboardStore, Reports.FixedAssetDashboardStore>();
         services.AddSingleton<Application.Reports.IAssetSheetPrinter, Reports.AssetSheetPrinter>();
         services.AddScoped<Application.Reports.IDisposalReportStore, Reports.DisposalReportStore>();
         services.AddScoped<Application.Operations.IOperationFormStore, Operations.OperationFormStore>();

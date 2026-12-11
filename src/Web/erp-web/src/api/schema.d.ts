@@ -17205,6 +17205,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFixedAssetDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/reports/group-balance": {
         parameters: {
             query?: never;
@@ -18255,6 +18271,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AttachAssetCountScanPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/locations/{locationId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FinishAssetCountLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/label-renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetLabelRenewals"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20152,6 +20200,20 @@ export interface components {
             /** Format: int32 */
             checked: number;
         };
+        AssetCountLocationFinishDto: {
+            /** Format: int64 */
+            assetCountId: number;
+            /** Format: int32 */
+            locationId: number;
+            /** Format: int32 */
+            expected: number;
+            /** Format: int32 */
+            found: number;
+            /** Format: int32 */
+            missing: number;
+            /** Format: date-time */
+            finishedAt: string;
+        };
         AssetCountMemberDto: {
             /** Format: int32 */
             employeeId: number;
@@ -20181,6 +20243,8 @@ export interface components {
             documentary: number;
             /** Format: double */
             bookValue: number;
+            /** Format: date-time */
+            finishedAt?: null | string;
         };
         AssetCountRefDto: {
             /** Format: int32 */
@@ -20234,6 +20298,8 @@ export interface components {
             description: null | string;
             /** Format: date-time */
             scannedAt: string;
+            /** @default false */
+            labelRenewal: boolean;
         };
         AssetCountScanLineDto: {
             /** Format: int64 */
@@ -20258,6 +20324,9 @@ export interface components {
             condition: null | number;
             /** Format: date-time */
             scannedAt: null | string;
+            serialNumber?: null | string;
+            /** @default false */
+            labelRenewal: boolean;
         };
         AssetCountScanListDto: {
             header: components["schemas"]["AssetCountScanHeaderDto"];
@@ -20306,6 +20375,8 @@ export interface components {
             expected: number;
             /** Format: int32 */
             found: number;
+            /** Format: date-time */
+            finishedAt?: null | string;
         };
         AssetDepreciationPlanDto: {
             /** Format: int64 */
@@ -20973,6 +21044,20 @@ export interface components {
             /** Format: int16 */
             copies: number;
             isReprint: boolean;
+        };
+        AssetLabelRenewalDto: {
+            /** Format: int64 */
+            assetCountId: number;
+            countNumber: string;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            locationName: null | string;
+            /** Format: date-time */
+            scannedAt: string;
         };
         AssetListItemDto: {
             /** Format: int64 */
@@ -27948,6 +28033,74 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             periods: components["schemas"]["AccountingPeriodDto"][];
+        };
+        FixedAssetDashboardDto: {
+            /** Format: date */
+            asOf: string;
+            kpis: components["schemas"]["FixedAssetDashboardKpisDto"];
+            groups: components["schemas"]["FixedAssetDashboardGroupDto"][];
+            months: components["schemas"]["FixedAssetDashboardMonthDto"][];
+            todo: components["schemas"]["FixedAssetDashboardTodoDto"];
+        };
+        FixedAssetDashboardGroupDto: {
+            groupCode: string;
+            groupName: string;
+            /** Format: double */
+            gross: number;
+            /** Format: double */
+            net: number;
+        };
+        FixedAssetDashboardKpisDto: {
+            /** Format: int32 */
+            assetCount: number;
+            /** Format: double */
+            gross: number;
+            /** Format: double */
+            net: number;
+            /** Format: double */
+            wearPercent: null | number;
+            /** Format: double */
+            monthDepreciation: number;
+            /** Format: uint8 */
+            runStatus: null | number;
+            /** Format: int32 */
+            constructionCount: number;
+            /** Format: double */
+            constructionAmount: number;
+            /** Format: double */
+            inUseValue: number;
+            /** Format: int32 */
+            inUsePersons: number;
+        };
+        FixedAssetDashboardMonthDto: {
+            /** Format: date */
+            periodMonth: string;
+            /** Format: double */
+            amount: number;
+            isEstimate: boolean;
+            /** Format: double */
+            planned: number;
+        };
+        FixedAssetDashboardTodoDto: {
+            /** Format: int32 */
+            pendingIntakes: null | number;
+            /** Format: int32 */
+            awaitingCommissioning: number;
+            /** Format: int32 */
+            unconfirmedTransfers: number;
+            /** Format: int32 */
+            unconfirmedInUse: number;
+            /** Format: int32 */
+            openHandovers: number;
+            /** Format: int32 */
+            warrantiesExpiring: number;
+            /** Format: int32 */
+            fullyDepreciated: number;
+            openCountNumber: null | string;
+            /** Format: int64 */
+            openCountId: null | number;
+            /** Format: int32 */
+            contractsExpiring: number;
         };
         FixedAssetDocumentLookupsDto: {
             transactions: components["schemas"]["FaTransactionDto"][];
@@ -111912,6 +112065,37 @@ export interface operations {
             };
         };
     };
+    GetFixedAssetDashboard: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAssetDashboardDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetAssetGroupBalance: {
         parameters: {
             query?: {
@@ -115557,6 +115741,96 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FinishAssetCountLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                locationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountLocationFinishDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetLabelRenewals: {
+        parameters: {
+            query?: {
+                assetCountId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLabelRenewalDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

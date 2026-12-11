@@ -64,7 +64,8 @@ BEGIN
            SUM(CASE WHEN l.LineKind = 1 THEN 1 ELSE 0 END) AS Assets, SUM(CASE WHEN l.LineKind = 2 THEN 1 ELSE 0 END) AS InUseRecords,
            SUM(CASE WHEN l.LineKind = 3 THEN 1 ELSE 0 END) AS ThirdParty,
            SUM(CASE WHEN l.CheckMode = 2 THEN 1 ELSE 0 END) AS Documentary,
-           SUM(CASE WHEN l.LineKind IN (1, 2) THEN l.BookValue ELSE 0 END) AS BookValue
+           SUM(CASE WHEN l.LineKind IN (1, 2) THEN l.BookValue ELSE 0 END) AS BookValue,
+           (SELECT f.FinishedAt FROM fa.AssetCountLocationFinish AS f WHERE f.AssetCountId = @Id AND f.LocationId = l.ExpectedLocationId) AS FinishedAt
     FROM fa.AssetCountLine AS l
     LEFT JOIN core.Location AS loc ON loc.Id = l.ExpectedLocationId
     WHERE l.AssetCountId = @Id AND EXISTS (SELECT 1 FROM fa.AssetCount WHERE Id = @Id AND CompanyId = @CompanyId)

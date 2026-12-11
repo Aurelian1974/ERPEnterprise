@@ -275,6 +275,13 @@ public static class FixedAssetsApiRegistration
             .ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPost("/asset-counts/{id:long}/scans/{scanId:guid}/photo", (long id, Guid scanId, AttachAssetCountScanPhoto body, ISender sender,
             CancellationToken ct) => sender.Send(body with { Id = id, ScanId = scanId }, ct)).WithName("AttachAssetCountScanPhoto").Saves<int>();
+        // Pasul M7.7a: „Incheie locatia” (m7-02) si coada etichetelor de reinnoit (eticheta deteriorata, M7 4.3).
+        fa.MapPost("/asset-counts/{id:long}/locations/{locationId:int}/finish", (long id, int locationId, ISender sender, CancellationToken ct) =>
+            sender.Send(new FinishAssetCountLocation(id, locationId), ct)).WithName("FinishAssetCountLocation").Saves<AssetCountLocationFinishDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/asset-counts/label-renewals", (long? assetCountId, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetLabelRenewals(assetCountId), ct)).WithName("GetAssetLabelRenewals").Produces<IReadOnlyList<AssetLabelRenewalDto>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         // Bunurile tertilor (M6 3.6, pasul M6.7; m6-05): lista si raportul expirarilor, inregistrarea, restituirea sau anularea.
         fa.MapGet("/third-party-assets", (byte? status, int? ownerPartnerId, int? employeeId, int? expiringDays, ISender sender, CancellationToken ct) =>
             sender.Send(new GetThirdPartyAssets(status, ownerPartnerId, employeeId, expiringDays), ct))
@@ -535,6 +542,8 @@ public static class FixedAssetsApiRegistration
                 sender.Send(new GetRecoveredMaterials(from, to), ct))
             .WithName("GetRecoveredMaterials").Produces<IReadOnlyList<RecoveredMaterialReportDto>>().ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/dashboard", (DateOnly? asOf, ISender sender, CancellationToken ct) => sender.Send(new GetFixedAssetDashboard(asOf), ct))
+            .WithName("GetFixedAssetDashboard").Produces<FixedAssetDashboardDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/group-balance", (DateOnly? fromMonth, DateOnly? toMonth, string? bookCode, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetAssetGroupBalance(fromMonth, toMonth, bookCode ?? "BOOK"), ct))
             .WithName("GetAssetGroupBalance").Produces<AssetGroupBalanceDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);

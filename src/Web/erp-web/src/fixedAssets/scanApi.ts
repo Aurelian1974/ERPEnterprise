@@ -24,6 +24,8 @@ export interface QueuedScan {
   readonly condition: number | null;
   readonly description: string | null;
   readonly scannedAt: string;
+  /** Bunul găsit are eticheta deteriorată (M7 4.3, pasul M7.7a): intră în coada etichetelor de reînnoit. */
+  readonly labelRenewal?: boolean;
 }
 
 export const scanKeys = {
@@ -55,12 +57,14 @@ export function writeQueue(queue: readonly QueuedScan[]): void {
   else localStorage.setItem(queueKey, JSON.stringify(queue));
 }
 
-export function newScan(countId: number, locationId: number, fields: Partial<Pick<QueuedScan, 'code' | 'quantity' | 'condition' | 'description'>>,
+export function newScan(countId: number, locationId: number,
+  fields: Partial<Pick<QueuedScan, 'code' | 'quantity' | 'condition' | 'description' | 'labelRenewal'>>,
   now: Date = new Date()): QueuedScan {
   const code = fields.code?.trim() ?? '';
   return {
     countId, locationId, scanId: crypto.randomUUID(), code: code === '' ? null : code, quantity: fields.quantity ?? null,
     condition: fields.condition ?? null, description: fields.description?.trim() || null, scannedAt: now.toISOString(),
+    labelRenewal: fields.labelRenewal === true,
   };
 }
 
@@ -79,10 +83,20 @@ export function applyScan(list: ScanList, scan: QueuedScan): { list: ScanList; o
   const found = line.lineKind !== 2 ? 1 : scan.quantity ?? (line.foundQuantity ?? 0) + 1;
   const updated: ScanLine = {
     ...line, foundQuantity: found, foundLocationId: scan.locationId, condition: scan.condition ?? line.condition, scannedAt: scan.scannedAt,
+    labelRenewal: line.labelRenewal || scan.labelRenewal === true,
   };
   const lines = list.lines.map((l, i) => (i === index ? updated : l));
   const outcome = line.expectedLocationId === null || line.expectedLocationId === scan.locationId ? 'found' : 'otherLocation';
   return { list: { ...list, lines }, outcome, line: updated };
+}
+
+/**
+ * Căutarea bunului cu eticheta deteriorată (M7 4.3): după cod, denumire sau serie, fără diacritice și majuscule; textul gol păstrează toată lista.
+ */
+export function matchesSearch(line: ScanLine, text: string): boolean {
+  const fold = (v: string | null | undefined) => (v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const needle = fold(text.trim());
+  return needle === '' || [line.labelCode, line.name, line.serialNumber].some((v) => fold(v).includes(needle));
 }
 
 /** Contoarele de pe telefon: liniile așteptate în locație, câte sunt găsite și câte lipsesc. */
@@ -109,9 +123,12 @@ export const scanApi = {
     body: {
       id: countId,
       scans: scans.map((s) => ({ scanId: s.scanId, locationId: s.locationId, code: s.code, quantity: s.quantity, condition: s.condition,
-        description: s.description, scannedAt: s.scannedAt })),
+        description: s.description, scannedAt: s.scannedAt, labelRenewal: s.labelRenewal === true })),
     },
   }),
+  finish: async (countId: number, locationId: number) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/locations/{locationId}/finish', {
+    params: { path: { id: countId, locationId } },
+  })),
   photo: async (countId: number, scanId: string, file: File) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/scans/{scanId}/photo', {
     params: { path: { id: countId, scanId } }, body: { id: countId, scanId, fileName: file.name, content: await fileToBase64(file) },
   })),

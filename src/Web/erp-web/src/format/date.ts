@@ -19,3 +19,8 @@ export function todayIso(now: Date = new Date()): string {
 export function formatDate(value: Date): string {
   return shortDate.format(value);
 }
+
+/** Momentul UTC din server afișat zz.ll.aaaa, oo:mm în Europe/Bucharest. */
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('ro-RO', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}

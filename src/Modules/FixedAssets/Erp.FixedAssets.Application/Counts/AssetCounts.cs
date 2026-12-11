@@ -39,7 +39,7 @@ public sealed record AssetCountCommitteeDto(short CommitteeNo, string Name, bool
     IReadOnlyList<AssetCountRefDto> Locations);
 
 public sealed record AssetCountProgressDto(int? LocationId, string? LocationName, int Lines, int Checked, int Assets, int InUseRecords, int ThirdParty,
-    int Documentary, decimal BookValue);
+    int Documentary, decimal BookValue, DateTime? FinishedAt = null);
 
 public sealed record AssetCountDto(long Id, string Number, int TransactionTypeId, string TransactionCode, DateOnly CountDate, DateOnly? DueDate,
     bool IncludeAssets, bool IncludeInUse, bool IncludeThirdParty, string? DecisionReference, byte Status, string? Notes, DateTime? StartedAt, int Lines,

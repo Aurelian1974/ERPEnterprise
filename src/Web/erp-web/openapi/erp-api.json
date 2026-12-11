@@ -85817,6 +85817,46 @@
         }
       }
     },
+    "/api/fixed-assets/reports/dashboard": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetFixedAssetDashboard",
+        "parameters": [
+          {
+            "name": "asOf",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixedAssetDashboardDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/reports/group-balance": {
       "get": {
         "tags": [
@@ -90821,6 +90861,129 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/locations/{locationId}/finish": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FinishAssetCountLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountLocationFinishDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/label-renewals": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetLabelRenewals",
+        "parameters": [
+          {
+            "name": "assetCountId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetLabelRenewalDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -98362,6 +98525,43 @@
           }
         }
       },
+      "AssetCountLocationFinishDto": {
+        "required": [
+          "assetCountId",
+          "locationId",
+          "expected",
+          "found",
+          "missing",
+          "finishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "locationId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AssetCountMemberDto": {
         "required": [
           "employeeId",
@@ -98452,6 +98652,13 @@
           "bookValue": {
             "type": "number",
             "format": "double"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -98634,6 +98841,10 @@
           "scannedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "labelRenewal": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -98720,6 +98931,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labelRenewal": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -98903,6 +99124,13 @@
           "found": {
             "type": "integer",
             "format": "int32"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -101358,6 +101586,52 @@
           },
           "isReprint": {
             "type": "boolean"
+          }
+        }
+      },
+      "AssetLabelRenewalDto": {
+        "required": [
+          "assetCountId",
+          "countNumber",
+          "lineId",
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "locationName",
+          "scannedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCountId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "countNumber": {
+            "type": "string"
+          },
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scannedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -126785,6 +127059,219 @@
             "items": {
               "$ref": "#/components/schemas/AccountingPeriodDto"
             }
+          }
+        }
+      },
+      "FixedAssetDashboardDto": {
+        "required": [
+          "asOf",
+          "kpis",
+          "groups",
+          "months",
+          "todo"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/FixedAssetDashboardKpisDto"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FixedAssetDashboardGroupDto"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FixedAssetDashboardMonthDto"
+            }
+          },
+          "todo": {
+            "$ref": "#/components/schemas/FixedAssetDashboardTodoDto"
+          }
+        }
+      },
+      "FixedAssetDashboardGroupDto": {
+        "required": [
+          "groupCode",
+          "groupName",
+          "gross",
+          "net"
+        ],
+        "type": "object",
+        "properties": {
+          "groupCode": {
+            "type": "string"
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FixedAssetDashboardKpisDto": {
+        "required": [
+          "assetCount",
+          "gross",
+          "net",
+          "wearPercent",
+          "monthDepreciation",
+          "runStatus",
+          "constructionCount",
+          "constructionAmount",
+          "inUseValue",
+          "inUsePersons"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "wearPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "monthDepreciation": {
+            "type": "number",
+            "format": "double"
+          },
+          "runStatus": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "constructionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "constructionAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "inUseValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "inUsePersons": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FixedAssetDashboardMonthDto": {
+        "required": [
+          "periodMonth",
+          "amount",
+          "isEstimate",
+          "planned"
+        ],
+        "type": "object",
+        "properties": {
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "isEstimate": {
+            "type": "boolean"
+          },
+          "planned": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FixedAssetDashboardTodoDto": {
+        "required": [
+          "pendingIntakes",
+          "awaitingCommissioning",
+          "unconfirmedTransfers",
+          "unconfirmedInUse",
+          "openHandovers",
+          "warrantiesExpiring",
+          "fullyDepreciated",
+          "openCountNumber",
+          "openCountId",
+          "contractsExpiring"
+        ],
+        "type": "object",
+        "properties": {
+          "pendingIntakes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "awaitingCommissioning": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unconfirmedTransfers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unconfirmedInUse": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openHandovers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warrantiesExpiring": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fullyDepreciated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openCountNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openCountId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "contractsExpiring": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

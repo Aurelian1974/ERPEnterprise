@@ -27,7 +27,8 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         var members = (await grid.ReadAsync<MemberRow>().ConfigureAwait(false)).ToList();
         var committeeLocations = (await grid.ReadAsync<CommitteeLocationRow>().ConfigureAwait(false)).ToList();
         var progress = (await grid.ReadAsync<ProgressRow>().ConfigureAwait(false)).Select(p => new AssetCountProgressDto(p.LocationId, p.LocationName,
-            p.Lines, p.Checked, p.Assets, p.InUseRecords, p.ThirdParty, p.Documentary, p.BookValue)).ToList();
+            p.Lines, p.Checked, p.Assets, p.InUseRecords, p.ThirdParty, p.Documentary, p.BookValue,
+            p.FinishedAt is { } f ? DateTime.SpecifyKind(f, DateTimeKind.Utc) : null)).ToList();
         if (h is null)
         {
             return null;
@@ -149,7 +150,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
     private sealed record CommitteeLocationRow(short CommitteeNo, int LocationId, string LocationName);
 
     private sealed record ProgressRow(int? LocationId, string? LocationName, int Lines, int Checked, int Assets, int InUseRecords, int ThirdParty,
-        int Documentary, decimal BookValue);
+        int Documentary, decimal BookValue, DateTime? FinishedAt);
 
     private sealed record LineRow(long Id, byte LineKind, long? AssetId, long? InUseRecordId, long? ThirdPartyAssetId, string LabelCode, string Name,
         string UomCode, int? ExpectedLocationId, string? ExpectedLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName,

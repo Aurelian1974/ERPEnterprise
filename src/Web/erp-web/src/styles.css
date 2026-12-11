@@ -4326,3 +4326,12 @@ th.num .label-line { justify-content: flex-end; }
 .scan-mark.warn, .scan-state.warn { color: var(--warn); }
 .scan-detail { grid-column: 2 / -1; display: grid; gap: 8px; padding-top: 4px; }
 .scan-actions { display: flex; gap: 8px; padding: 10px 0; }
+
+/* Tabloul de bord al mijloacelor fixe (m7-07): doua coloane si barele pe grupe. */
+.dash-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+@media (max-width: 900px) { .dash-grid { grid-template-columns: 1fr; } }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hbars li { display: grid; grid-template-columns: minmax(120px, 2fr) 3fr minmax(90px, auto); gap: 8px; align-items: center; font-size: 13px; }
+.hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { background: var(--line); border-radius: 4px; height: 10px; overflow: hidden; }
+.hbar-fill { display: block; height: 100%; background: var(--accent-core); border-radius: 4px; }

@@ -7,7 +7,8 @@ namespace Erp.FixedAssets.Application.Counts;
 // Scanarea inventarului (02.15 M7 3.2, decizia 3; pasul M7.2): pagina de telefon a comisiei vede locatiile ei (comisia pe locatie sau centrala),
 // descarca lista locatiei (si pentru lucrul offline) si trimite scanarile in loturi, fiecare cu ScanId-ul generat pe telefon: o scanare primita deja
 // nu se mai aplica (M7-A2). Codul citit de camera (ZXing) sau de terminalul-tastatura se potriveste cu eticheta liniei: gasit, gasit in alt loc,
-// extra; bunul fara eticheta se adauga cu descriere. Pozitiile OB pe cantitate primesc cantitatea numarata. Poza se ataseaza scanarii.
+// extra; bunul fara eticheta se adauga cu descriere. Pozitiile OB pe cantitate primesc cantitatea numarata. Poza se ataseaza scanarii. Pasul M7.7a:
+// eticheta deteriorata (bunul cautat dupa cod, denumire sau serie si marcat „gasit, eticheta de reinnoit”) si „Incheie locatia”.
 
 public static class AssetCountScanResults
 {
@@ -18,20 +19,30 @@ public static class AssetCountScanResults
 }
 
 public sealed record AssetCountScopeDto(long AssetCountId, string Number, DateOnly CountDate, int LocationId, string LocationCode, string LocationName,
-    short CommitteeNo, string CommitteeName, int Expected, int Found);
+    short CommitteeNo, string CommitteeName, int Expected, int Found, DateTime? FinishedAt = null);
 
 public sealed record AssetCountScanHeaderDto(long AssetCountId, string Number, DateOnly CountDate, int LocationId, string LocationCode, string LocationName,
     short CommitteeNo, string CommitteeName);
 
 public sealed record AssetCountScanLineDto(long Id, byte LineKind, string LabelCode, string Name, int? ExpectedLocationId, string? ExpectedLocationName,
-    decimal ExpectedQuantity, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId, byte? Condition, DateTime? ScannedAt);
+    decimal ExpectedQuantity, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId, byte? Condition, DateTime? ScannedAt,
+    string? SerialNumber = null, bool LabelRenewal = false);
 
 public sealed record AssetCountExtraScanDto(Guid ScanId, byte ResultKind, string? Code, string? Description, decimal? Quantity, byte? Condition,
     DateTime ScannedAt, int? PhotoAttachmentId);
 
 public sealed record AssetCountScanListDto(AssetCountScanHeaderDto Header, IReadOnlyList<AssetCountScanLineDto> Lines, IReadOnlyList<AssetCountExtraScanDto> Extras);
 
-public sealed record AssetCountScanInput(Guid ScanId, int LocationId, string? Code, decimal? Quantity, byte? Condition, string? Description, DateTime ScannedAt);
+/// <summary>O scanare; <c>LabelRenewal</c> = bunul gasit are eticheta deteriorata (M7 4.3): linia intra in coada etichetelor de reinnoit.</summary>
+public sealed record AssetCountScanInput(Guid ScanId, int LocationId, string? Code, decimal? Quantity, byte? Condition, string? Description, DateTime ScannedAt,
+    bool LabelRenewal = false);
+
+/// <summary>Locatia incheiata de comisie (pasul M7.7a): liniile asteptate, gasite si ramase lipsa la incheiere.</summary>
+/// <summary>Un mijloc fix din coada etichetelor de reinnoit (M7 4.3; pasul M7.7a): marcat la inventar si netiparit dupa scanare.</summary>
+public sealed record AssetLabelRenewalDto(long AssetCountId, string CountNumber, long LineId, long AssetId, string InventoryNumber, string Name,
+    string? LocationName, DateTime ScannedAt);
+
+public sealed record AssetCountLocationFinishDto(long AssetCountId, int LocationId, int Expected, int Found, int Missing, DateTime FinishedAt);
 
 public sealed record AssetCountScanResultDto(Guid ScanId, byte ResultKind, long? LineId, string? Code, string? LabelCode, string? Name, byte? LineKind,
     int? ExpectedLocationId, string? ExpectedLocationName, decimal? ExpectedQuantity, decimal? FoundQuantity, byte? Condition, bool Duplicate,
@@ -46,6 +57,10 @@ public interface IAssetCountScanStore
     Task<IReadOnlyList<AssetCountScanResultDto>> ScanAsync(int companyId, long id, int userId, IReadOnlyList<AssetCountScanInput> scans, CancellationToken ct);
 
     Task SetPhotoAsync(int companyId, long id, int userId, Guid scanId, int attachmentId, CancellationToken ct);
+
+    Task<IReadOnlyList<AssetLabelRenewalDto>> LabelRenewalsAsync(int companyId, long? id, CancellationToken ct);
+
+    Task<AssetCountLocationFinishDto> FinishLocationAsync(int companyId, long id, int userId, int locationId, CancellationToken ct);
 }
 
 [Module(FixedAssetsModule.Code)]
@@ -65,6 +80,17 @@ public sealed record RecordAssetCountScans(long Id, IReadOnlyList<AssetCountScan
 [RequiresPermission(FixedAssetsPermissions.CountScan)]
 [Audited("FixedAssets.AssetCount.ScanPhoto")]
 public sealed record AttachAssetCountScanPhoto(long Id, Guid ScanId, string FileName, byte[] Content) : ICommand<int>;
+
+/// <summary>Coada etichetelor de reinnoit: mijloacele fixe marcate „eticheta de reinnoit” la un inventar neanulat, fara eticheta tiparita dupa scanare.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.CountView)]
+public sealed record GetAssetLabelRenewals(long? AssetCountId = null) : IQuery<IReadOnlyList<AssetLabelRenewalDto>>;
+
+/// <summary>„Incheie locatia” (m7-02; pasul M7.7a): informativ, scanarile se primesc in continuare, iar o scanare noua in locatie o redeschide.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.CountScan)]
+[Audited("FixedAssets.AssetCount.FinishLocation")]
+public sealed record FinishAssetCountLocation(long Id, int LocationId) : ICommand<AssetCountLocationFinishDto>;
 
 public sealed class RecordAssetCountScansValidator : AbstractValidator<RecordAssetCountScans>
 {
@@ -86,6 +112,8 @@ public sealed class RecordAssetCountScansValidator : AbstractValidator<RecordAss
                 .WithMessage("Bunul fără etichetă are nevoie de o descriere.");
             s.RuleFor(x => x.Quantity).GreaterThanOrEqualTo(0).When(x => x.Quantity is not null).WithName("quantity")
                 .WithMessage("Cantitatea numărată nu poate fi negativă.");
+            s.RuleFor(x => x).Must(x => !x.LabelRenewal || !string.IsNullOrWhiteSpace(x.Code)).OverridePropertyName("labelRenewal")
+                .WithMessage("Eticheta de reînnoit se cere pentru un bun de pe listă.");
             s.RuleFor(x => x.Condition).InclusiveBetween((byte)1, (byte)4).When(x => x.Condition is not null).WithName("condition")
                 .WithMessage("Starea tehnică este bun, uzat, defect sau nefolosit.");
         });
@@ -104,8 +132,20 @@ public sealed class AttachAssetCountScanPhotoValidator : AbstractValidator<Attac
 
 internal sealed class AssetCountScanHandlers(IAssetCountScanStore store, IAttachmentStore attachments, ICurrentContext context, IAuditScope audit)
     : IQueryHandler<GetAssetCountScanScope, IReadOnlyList<AssetCountScopeDto>>, IQueryHandler<GetAssetCountScanList, AssetCountScanListDto>,
-    ICommandHandler<RecordAssetCountScans, IReadOnlyList<AssetCountScanResultDto>>, ICommandHandler<AttachAssetCountScanPhoto, int>
+    ICommandHandler<RecordAssetCountScans, IReadOnlyList<AssetCountScanResultDto>>, ICommandHandler<AttachAssetCountScanPhoto, int>,
+    ICommandHandler<FinishAssetCountLocation, AssetCountLocationFinishDto>, IQueryHandler<GetAssetLabelRenewals, IReadOnlyList<AssetLabelRenewalDto>>
 {
+    public Task<IReadOnlyList<AssetLabelRenewalDto>> Handle(GetAssetLabelRenewals request, CancellationToken cancellationToken) =>
+        store.LabelRenewalsAsync(context.CompanyId, request.AssetCountId, cancellationToken);
+
+    public async Task<AssetCountLocationFinishDto> Handle(FinishAssetCountLocation request, CancellationToken cancellationToken)
+    {
+        var result = await store.FinishLocationAsync(context.CompanyId, request.Id, context.UserId, request.LocationId, cancellationToken)
+            .ConfigureAwait(false);
+        audit.Describe("FixedAssets.AssetCount", request.Id, new { request.LocationId, result.Expected, result.Found, result.Missing });
+        return result;
+    }
+
     public Task<IReadOnlyList<AssetCountScopeDto>> Handle(GetAssetCountScanScope request, CancellationToken cancellationToken) =>
         store.ScopeAsync(context.CompanyId, context.UserId, cancellationToken);
 
@@ -123,6 +163,7 @@ internal sealed class AssetCountScanHandlers(IAssetCountScanStore store, IAttach
             Found = results.Count(r => !r.Duplicate && r.ResultKind == AssetCountScanResults.Found),
             OtherLocation = results.Count(r => !r.Duplicate && r.ResultKind == AssetCountScanResults.OtherLocation),
             Extra = results.Count(r => !r.Duplicate && r.ResultKind >= AssetCountScanResults.Extra),
+            LabelRenewal = scans.Count(s => s.LabelRenewal),
         });
         return results;
     }

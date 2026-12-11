@@ -11,7 +11,8 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// <summary>
 /// Scanarea inventarului, pasul M7.2 (02.15 M7 3.2): comisia scaneaza numai locatiile ei (65853), eticheta gasita pe lista, in alt loc, necunoscuta
 /// si bunul fara eticheta, cantitatea numarata pe pozitia OB, starea tehnica si poza; un lot offline trimis de doua ori nu dubleaza nimic (M7-A2);
-/// dupa anulare scanarile sunt refuzate (65852).
+/// dupa anulare scanarile sunt refuzate (65852). Pasul M7.7a: „Incheie locatia” (redeschisa de o scanare noua) si eticheta deteriorata (coada
+/// etichetelor de reinnoit, golita de tiparirea etichetei).
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
@@ -169,5 +170,65 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         await Send(new CancelAssetCount(draft.Id, (await Send(new GetAssetCount(draft.Id))).RowVersion));
         Assert.Equal("FA_COUNT_NOT_RUNNING",
             (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new RecordAssetCountScans(draft.Id, [Scan(room, projectorLabel)])))).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A2")]
+    public async Task Finishing_a_location_is_reopened_by_a_new_scan_and_a_damaged_label_goes_to_the_renewal_queue_until_printed()
+    {
+        Grant();
+        var admin = await Admin();
+        var other = await Employee("scan.radu", "Radu", "Ilie");
+        var store = await Location("SCAN-DEP", "Depozit Turda");
+        var hall = await Location("SCAN-HOL", "Hol Turda");
+        var forklift = await Asset("Transpalet electric Jungheinrich", 9_800m, admin, store);
+        var scale = await Asset("Cântar platformă 600 kg", 3_200m, admin, store);
+        await Asset("Vitrină frigorifică", 4_100m, admin, hall);
+
+        var draft = await Send(new SaveAssetCount(null, await Transaction("INV-ANUAL"), CountDate, new DateOnly(2026, 12, 31), true, true, false,
+            "Decizia 24/2026", null, [store, hall], [], [
+                new AssetCountCommitteeInput(1, "Comisia centrală", true, [new AssetCountMemberInput(other, true)], []),
+                new AssetCountCommitteeInput(2, "Comisia depozitului", false, [new AssetCountMemberInput(admin, true)], [store])], null));
+        await Send(new StartAssetCount(draft.Id, draft.RowVersion));
+        var lines = await Send(new GetAssetCountLines(draft.Id));
+        var forkliftLabel = lines.Single(l => l.AssetId == forklift).LabelCode;
+
+        // Incheierea locatiei: liniile asteptate, gasite si lipsa; holul nu e al comisiei (65853).
+        var finished = await Send(new FinishAssetCountLocation(draft.Id, store));
+        Assert.Equal((2, 0, 2), (finished.Expected, finished.Found, finished.Missing));
+        Assert.NotNull((await Send(new GetAssetCountScanScope())).Single(s => s.AssetCountId == draft.Id).FinishedAt);
+        Assert.NotNull((await Send(new GetAssetCount(draft.Id))).Progress.Single(p => p.LocationId == store).FinishedAt);
+        Assert.Equal("FA_COUNT_LOCATION_NOT_ASSIGNED",
+            (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new FinishAssetCountLocation(draft.Id, hall)))).Code);
+
+        // Transpaletul are eticheta deteriorata: gasit dupa denumire pe telefon si marcat; scanarea redeschide locatia.
+        await Send(new RecordAssetCountScans(draft.Id, [Scan(store, forkliftLabel, minute: 10) with { LabelRenewal = true }]));
+        Assert.Null((await Send(new GetAssetCountScanScope())).Single(s => s.AssetCountId == draft.Id).FinishedAt);
+        var list = await Send(new GetAssetCountScanList(draft.Id, store));
+        Assert.True(list.Lines.Single(l => l.LabelCode == forkliftLabel).LabelRenewal);
+        Assert.False(list.Lines.Single(l => l.LabelCode != forkliftLabel).LabelRenewal);
+        Assert.True(await Query<bool>("SELECT LabelRenewal FROM fa.AssetCountScan WHERE AssetCountId = @Id", new { draft.Id }));
+
+        var queue = await Send(new GetAssetLabelRenewals(draft.Id));
+        Assert.Equal([forklift], queue.Select(q => q.AssetId));
+        Assert.Equal(("Depozit Turda", (await Send(new GetAssetCount(draft.Id))).Number), (queue[0].LocationName, queue[0].CountNumber));
+
+        // Eticheta tiparita dupa scanare scoate bunul din coada.
+        await Execute("""
+            INSERT INTO fa.AssetLabelPrint (CompanyId, AssetId, LabelFormatId, OutputKind, Copies, IsReprint, PrintedBy)
+            SELECT @CompanyId, @Asset, (SELECT TOP (1) Id FROM fa.LabelFormat ORDER BY Id), 1, 1, 1, @User
+            """, new { Database.CompanyId, Asset = forklift, User = Database.AdminId });
+        Assert.Empty(await Send(new GetAssetLabelRenewals(draft.Id)));
+
+        // Marcajul cere un cod (bunul de pe lista); a doua incheiere actualizeaza progresul.
+        var invalid = await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new RecordAssetCountScans(draft.Id, [Scan(store, null, description: "Raft", minute: 11) with { LabelRenewal = true }])));
+        Assert.Contains(invalid.Errors.Keys, k => k.Contains("labelRenewal", StringComparison.OrdinalIgnoreCase));
+        finished = await Send(new FinishAssetCountLocation(draft.Id, store));
+        Assert.Equal((2, 1, 1), (finished.Expected, finished.Found, finished.Missing));
+        Assert.Contains(scale, lines.Select(l => l.AssetId ?? 0));
+
+        await Send(new CancelAssetCount(draft.Id, (await Send(new GetAssetCount(draft.Id))).RowVersion));
+        Assert.Equal("FA_COUNT_NOT_RUNNING", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new FinishAssetCountLocation(draft.Id, store)))).Code);
     }
 }

@@ -3,12 +3,13 @@ import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
 import { CountDifferences } from './CountDifferences';
+import { LabelRenewals } from './LabelRenewals';
 import { problemMessage } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { todayIso } from '../format/date';
+import { formatDateTime, todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
@@ -307,7 +308,8 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
                 const key = p.locationId ?? null;
                 return (
                   <tr key={p.locationId ?? 0} className={location === key ? 'sel' : undefined}>
-                    <td><button type="button" className="link" onClick={() => setLocation(key)}>{p.locationName ?? t('fa.inv.noLocation')}</button></td>
+                    <td><button type="button" className="link" onClick={() => setLocation(key)}>{p.locationName ?? t('fa.inv.noLocation')}</button>
+                      {p.finishedAt != null && <span className="muted small">{` · ${t('fa.inv.locationFinished', { time: formatDateTime(p.finishedAt) })}`}</span>}</td>
                     <td>{committee === undefined ? '—' : `${committee.name}${chair === undefined ? '' : ` · ${chair}`}`}</td>
                     <td className="num">{String(p.assets)}</td>
                     <td className="num">{String(p.inUseRecords)}</td>
@@ -346,6 +348,7 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
         </table>
       )}
       {c.status >= 2 && c.status <= 4 && <CountDifferences count={c} />}
+      {c.status >= 2 && c.status <= 4 && <LabelRenewals countId={c.id} />}
     </section>
   );
 }

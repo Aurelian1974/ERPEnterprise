@@ -8,6 +8,7 @@ import { AssetsPage } from '../fixedAssets/AssetsPage';
 import { CommissioningsPage } from '../fixedAssets/CommissioningsPage';
 import { ConstructionsPage } from '../fixedAssets/ConstructionsPage';
 import { FixedAssetReportsPage } from '../fixedAssets/FixedAssetReportsPage';
+import { FixedAssetDashboardPage } from '../fixedAssets/FixedAssetDashboardPage';
 import { DepreciationForecastPage } from '../fixedAssets/DepreciationForecastPage';
 import { DepreciationRunsPage } from '../fixedAssets/DepreciationRunsPage';
 import { TaxDepreciationPage } from '../fixedAssets/TaxDepreciationPage';
@@ -212,6 +213,7 @@ export const routes = [
       { path: 'mijloace-fixe/inventarieri', element: <AssetCountsPage /> },
       { path: 'mijloace-fixe/scanare', element: <AssetCountScanPage /> },
       { path: 'mijloace-fixe/reevaluari', element: <RevaluationsPage /> },
+      { path: 'mijloace-fixe/tablou-de-bord', element: <FixedAssetDashboardPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
       { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },
       { path: 'mijloace-fixe/proiectie', element: <DepreciationForecastPage /> },
