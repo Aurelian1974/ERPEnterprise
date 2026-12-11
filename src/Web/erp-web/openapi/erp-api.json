@@ -85817,6 +85817,342 @@
         }
       }
     },
+    "/api/fixed-assets/reports/group-balance": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetGroupBalance",
+        "parameters": [
+          {
+            "name": "fromMonth",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toMonth",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "bookCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetGroupBalanceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/depreciation-statement": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetDepreciationStatement",
+        "parameters": [
+          {
+            "name": "periodMonth",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "bookCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetGroupId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepreciationStatementDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/number-register": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetInventoryNumberRegister",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeDisposed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeCancelled",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeComponents",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberRegisterDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/in-use-grouped": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetInUseGroupedReport",
+        "parameters": [
+          {
+            "name": "asOf",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InUseGroupedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/assets/{id}/sheet": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintAssetSheet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "bookCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/reports/{code}/export": {
       "get": {
         "tags": [
@@ -99631,6 +99967,168 @@
           "unitPrice": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "AssetGroupBalanceCheckDto": {
+        "required": [
+          "accountCode",
+          "kind",
+          "register",
+          "ledger",
+          "difference"
+        ],
+        "type": "object",
+        "properties": {
+          "accountCode": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "register": {
+            "type": "string"
+          },
+          "ledger": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
+          }
+        }
+      },
+      "AssetGroupBalanceDto": {
+        "required": [
+          "fromMonth",
+          "toMonth",
+          "bookCode",
+          "rows",
+          "total",
+          "checks",
+          "concordant"
+        ],
+        "type": "object",
+        "properties": {
+          "fromMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "toMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookCode": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetGroupBalanceRowDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/AssetGroupBalanceRowDto"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetGroupBalanceCheckDto"
+            }
+          },
+          "concordant": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssetGroupBalanceRowDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "assetAccountCode",
+          "depreciationAccountCode",
+          "impairmentAccountCode",
+          "assets",
+          "grossOpening",
+          "grossIncrease",
+          "grossDecrease",
+          "grossClosing",
+          "depreciationOpening",
+          "depreciationIncrease",
+          "depreciationDecrease",
+          "depreciationClosing",
+          "impairmentOpening",
+          "impairmentIncrease",
+          "impairmentDecrease",
+          "impairmentClosing"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetAccountCode": {
+            "type": "string"
+          },
+          "depreciationAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "impairmentAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grossOpening": {
+            "type": "string"
+          },
+          "grossIncrease": {
+            "type": "string"
+          },
+          "grossDecrease": {
+            "type": "string"
+          },
+          "grossClosing": {
+            "type": "string"
+          },
+          "depreciationOpening": {
+            "type": "string"
+          },
+          "depreciationIncrease": {
+            "type": "string"
+          },
+          "depreciationDecrease": {
+            "type": "string"
+          },
+          "depreciationClosing": {
+            "type": "string"
+          },
+          "impairmentOpening": {
+            "type": "string"
+          },
+          "impairmentIncrease": {
+            "type": "string"
+          },
+          "impairmentDecrease": {
+            "type": "string"
+          },
+          "impairmentClosing": {
+            "type": "string"
           }
         }
       },
@@ -120879,6 +121377,142 @@
           }
         }
       },
+      "DepreciationStatementDto": {
+        "required": [
+          "periodMonth",
+          "bookCode",
+          "rows",
+          "groups",
+          "monthAmount",
+          "yearAmount",
+          "accumulated"
+        ],
+        "type": "object",
+        "properties": {
+          "periodMonth": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookCode": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationStatementRowDto"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationStatementGroupDto"
+            }
+          },
+          "monthAmount": {
+            "type": "string"
+          },
+          "yearAmount": {
+            "type": "string"
+          },
+          "accumulated": {
+            "type": "string"
+          }
+        }
+      },
+      "DepreciationStatementGroupDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "assets",
+          "monthAmount",
+          "yearAmount",
+          "accumulated"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthAmount": {
+            "type": "string"
+          },
+          "yearAmount": {
+            "type": "string"
+          },
+          "accumulated": {
+            "type": "string"
+          }
+        }
+      },
+      "DepreciationStatementRowDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "assetGroupId",
+          "assetGroupCode",
+          "commissioningDate",
+          "grossValue",
+          "monthAmount",
+          "yearAmount",
+          "accumulated",
+          "netValue"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "commissioningDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "grossValue": {
+            "type": "string"
+          },
+          "monthAmount": {
+            "type": "string"
+          },
+          "yearAmount": {
+            "type": "string"
+          },
+          "accumulated": {
+            "type": "string"
+          },
+          "netValue": {
+            "type": "string"
+          }
+        }
+      },
       "DifferenceDecision": {
         "type": "integer"
       },
@@ -131193,6 +131827,86 @@
           }
         }
       },
+      "InUseGroupedDto": {
+        "required": [
+          "asOf",
+          "groupBy",
+          "rows",
+          "positions",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "groupBy": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InUseGroupedRowDto"
+            }
+          },
+          "positions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "InUseGroupedRowDto": {
+        "required": [
+          "keyId",
+          "keyCode",
+          "keyName",
+          "positions",
+          "quantity",
+          "value",
+          "averageAgeDays"
+        ],
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "keyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "positions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "averageAgeDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "InUseIssueDto": {
         "required": [
           "id",
@@ -141272,6 +141986,111 @@
           },
           "defaultEmailMode": {
             "type": "string"
+          }
+        }
+      },
+      "NumberRegisterDto": {
+        "required": [
+          "rows",
+          "totalCount",
+          "lastNumber",
+          "numbers",
+          "disposedThisYear",
+          "cancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NumberRegisterRowDto"
+            }
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numbers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "disposedThisYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NumberRegisterRowDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "intakeDate",
+          "status",
+          "disposalDate",
+          "parentInventoryNumber",
+          "assetGroupCode",
+          "intakeId",
+          "intakeDocument"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "intakeDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "disposalDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "parentInventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assetGroupCode": {
+            "type": "string"
+          },
+          "intakeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "intakeDocument": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

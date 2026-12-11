@@ -535,6 +535,26 @@ public static class FixedAssetsApiRegistration
                 sender.Send(new GetRecoveredMaterials(from, to), ct))
             .WithName("GetRecoveredMaterials").Produces<IReadOnlyList<RecoveredMaterialReportDto>>().ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/group-balance", (DateOnly? fromMonth, DateOnly? toMonth, string? bookCode, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetAssetGroupBalance(fromMonth, toMonth, bookCode ?? "BOOK"), ct))
+            .WithName("GetAssetGroupBalance").Produces<AssetGroupBalanceDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/depreciation-statement", (DateOnly periodMonth, string? bookCode, int? assetGroupId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetDepreciationStatement(periodMonth, bookCode ?? "BOOK", assetGroupId), ct))
+            .WithName("GetDepreciationStatement").Produces<DepreciationStatementDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/number-register", (string? search, bool? includeDisposed, bool? includeCancelled, bool? includeComponents, int? offset, int? take,
+                ISender sender, CancellationToken ct) => sender.Send(new GetInventoryNumberRegister(search, includeDisposed ?? true, includeCancelled ?? true,
+                    includeComponents ?? true, offset ?? 0, take ?? 100), ct))
+            .WithName("GetInventoryNumberRegister").Produces<NumberRegisterDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/in-use-grouped", (DateOnly? asOf, byte? groupBy, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInUseGroupedReport(asOf, groupBy ?? InUseGroupings.ItemGroup), ct))
+            .WithName("GetInUseGroupedReport").Produces<InUseGroupedDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/assets/{id:long}/sheet", async (long id, string? bookCode, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetSheet(id, bookCode ?? "BOOK"), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintAssetSheet").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, DateOnly? periodMonth,
             long? assetId, string? bookCode, int? year, int? employeeId, int? assetGroupId, int? transactionTypeId, ISender sender, CancellationToken ct) =>
             {

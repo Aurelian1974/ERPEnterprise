@@ -314,6 +314,9 @@ internal sealed class ExportFixedAssetReportHandler(ISender sender, IReportExpor
             case var code when DisposalReportTables.Handles(code):
                 (table, fileName) = await DisposalReportTables.BuildAsync(sender, request, cancellationToken).ConfigureAwait(false);
                 break;
+            case var code when RegisterReportTables.Handles(code):
+                (table, fileName) = await RegisterReportTables.BuildAsync(sender, request, today, cancellationToken).ConfigureAwait(false);
+                break;
             case var code when OperationReportTables.Handles(code):
                 (table, fileName) = await OperationReportTables.BuildAsync(sender, request, today, cancellationToken).ConfigureAwait(false);
                 break;

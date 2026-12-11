@@ -15,13 +15,16 @@ export type FullyDepreciatedAsset = components['schemas']['FullyDepreciatedAsset
 
 export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes' | 'depreciation-month' | 'fully-depreciated'
   | 'by-responsible' | 'movements' | 'value-changes' | 'impairments' | 'conservations' | 'disposals' | 'disposal-results' | 'charges'
-  | 'recovered-materials';
+  | 'recovered-materials' | 'group-balance' | 'depreciation-statement' | 'number-register' | 'in-use-grouped';
 
 type FaReportLabel = 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpiring' | 'fa.report.intakes' | 'fa.report.depreciationMonth'
   | 'fa.report.fullyDepreciated' | 'fa.report.byResponsible' | 'fa.report.movements' | 'fa.report.valueChanges' | 'fa.report.impairments'
-  | 'fa.report.conservations' | 'fa.report.disposals' | 'fa.report.disposalResults' | 'fa.report.charges' | 'fa.report.recoveredMaterials';
+  | 'fa.report.conservations' | 'fa.report.disposals' | 'fa.report.disposalResults' | 'fa.report.charges' | 'fa.report.recoveredMaterials'
+  | 'fa.report.groupBalance' | 'fa.report.depreciationStatement' | 'fa.report.numberRegister' | 'fa.report.inUseGrouped';
 
-export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaReportLabel; readonly values: boolean; readonly depreciation?: boolean }[] = [
+export const FA_REPORTS: readonly {
+  readonly code: FaReport; readonly label: FaReportLabel; readonly values: boolean; readonly depreciation?: boolean; readonly inUse?: boolean;
+}[] = [
   { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', values: false },
   { code: 'warranty-expiring', label: 'fa.report.warrantyExpiring', values: false },
   { code: 'intakes', label: 'fa.report.intakes', values: true },
@@ -36,16 +39,20 @@ export const FA_REPORTS: readonly { readonly code: FaReport; readonly label: FaR
   { code: 'disposal-results', label: 'fa.report.disposalResults', values: true },
   { code: 'charges', label: 'fa.report.charges', values: true },
   { code: 'recovered-materials', label: 'fa.report.recoveredMaterials', values: true },
+  { code: 'number-register', label: 'fa.report.numberRegister', values: false },
+  { code: 'group-balance', label: 'fa.report.groupBalance', values: true },
+  { code: 'depreciation-statement', label: 'fa.report.depreciationStatement', values: false, depreciation: true },
+  { code: 'in-use-grouped', label: 'fa.report.inUseGrouped', values: false, inUse: true },
 ];
 
-/** Rapoartele vizibile: intrarile in perioada cer dreptul de valori, amortizarea lunii dreptul de amortizare. */
-export function visibleReports(canViewValues: boolean, canViewDepreciation = false) {
-  return FA_REPORTS.filter((r) => (!r.values || canViewValues) && (r.depreciation !== true || canViewDepreciation));
+/** Rapoartele vizibile: rapoartele de valori cer dreptul de valori, cele de amortizare dreptul de amortizare, obiectele în folosință dreptul lor. */
+export function visibleReports(canViewValues: boolean, canViewDepreciation = false, canViewInUse = false) {
+  return FA_REPORTS.filter((r) => (!r.values || canViewValues) && (r.depreciation !== true || canViewDepreciation) && (r.inUse !== true || canViewInUse));
 }
 
 /** Raportul din ?raport=, sau primul vizibil. */
-export function reportFrom(param: string | null, canViewValues: boolean, canViewDepreciation = false): FaReport {
-  const visible = visibleReports(canViewValues, canViewDepreciation);
+export function reportFrom(param: string | null, canViewValues: boolean, canViewDepreciation = false, canViewInUse = false): FaReport {
+  const visible = visibleReports(canViewValues, canViewDepreciation, canViewInUse);
   return visible.find((r) => r.code === param)?.code ?? visible[0]?.code ?? 'without-commissioning';
 }
 
@@ -55,8 +62,23 @@ export const STALE_DAYS = 30;
 /** Parametrii exportului, fara cei goi. */
 export function exportQuery(code: FaReport,
   filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string;
-    readonly employeeId?: number | null; readonly atDate?: string; readonly year?: number; readonly assetGroupId?: number | null },
+    readonly employeeId?: number | null; readonly atDate?: string; readonly year?: number; readonly assetGroupId?: number | null;
+    readonly groupBy?: number },
   format: string): Record<string, string | number> {
+  if (code === 'group-balance') {
+    return { from: `${String(filters.year ?? 0)}-01-01`, to: filters.month ?? '', format };
+  }
+  if (code === 'depreciation-statement') {
+    return filters.assetGroupId == null ? { periodMonth: filters.month ?? '', format }
+      : { periodMonth: filters.month ?? '', assetGroupId: filters.assetGroupId, format };
+  }
+  if (code === 'number-register') {
+    return { format };
+  }
+  if (code === 'in-use-grouped') {
+    // Exportul primeste gruparea in parametrul days (ExportFixedAssetReport, RegisterReportTables).
+    return { to: filters.atDate ?? filters.to, days: filters.groupBy ?? 1, format };
+  }
   if (code === 'depreciation-month') {
     return { periodMonth: filters.month ?? '', format };
   }

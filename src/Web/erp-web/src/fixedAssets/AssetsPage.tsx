@@ -15,6 +15,7 @@ import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
 import { TechnicalDataTab } from './TechnicalDataTab';
 import { AssetLabelsTab } from './AssetLabelsTab';
+import { PdfButton } from './PdfButton';
 import { DepreciationPlanTab } from './DepreciationPlanTab';
 import { canLabel, printLabels } from './labelsApi';
 import { useDocumentLookups } from './documentsApi';
@@ -231,6 +232,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
   const asset = useAsset(assetId);
   const user = useCurrentUser();
   const canPrint = user.data?.permissions.includes('FixedAssets.Label.Print') ?? false;
+  const canViewValues = user.data?.permissions.includes('FixedAssets.Asset.ViewValues') ?? false;
   const TABS = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false ? ALL_TABS : WITHOUT_PLAN;
   const [tab, setTab] = useState<AssetTab>('general');
   const buttons = useRef(new Map<AssetTab, HTMLButtonElement>());
@@ -263,6 +265,12 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
             {data.parentInventoryNumber != null && <span className="chip static">{t('fa.asset.componentOf', { number: data.parentInventoryNumber })}</span>}
           </div>
         </div>
+        {canViewValues && data.inventoryNumber != null && (
+          <div className="actions">
+            <PdfButton path={`/api/fixed-assets/assets/${String(data.id)}/sheet`} fileName={`fisa-mf-${data.inventoryNumber.replace(/ /g, '-')}.pdf`}
+              label={t('fa.asset.sheet')} />
+          </div>
+        )}
       </div>
       <div className="tabs" role="tablist" aria-label={data.name}>
         {TABS.map(([key, label], index) => (

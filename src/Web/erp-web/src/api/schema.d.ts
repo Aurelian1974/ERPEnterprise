@@ -17205,6 +17205,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/reports/group-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetGroupBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/depreciation-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDepreciationStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/number-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInventoryNumberRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/in-use-grouped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInUseGroupedReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/{id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintAssetSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/reports/{code}/export": {
         parameters: {
             query?: never;
@@ -20497,6 +20577,48 @@ export interface components {
             qty: number;
             /** Format: double */
             unitPrice: number;
+        };
+        AssetGroupBalanceCheckDto: {
+            accountCode: string;
+            /** Format: uint8 */
+            kind: number;
+            register: string;
+            ledger: string;
+            difference: string;
+        };
+        AssetGroupBalanceDto: {
+            /** Format: date */
+            fromMonth: string;
+            /** Format: date */
+            toMonth: string;
+            bookCode: string;
+            rows: components["schemas"]["AssetGroupBalanceRowDto"][];
+            total: components["schemas"]["AssetGroupBalanceRowDto"];
+            checks: components["schemas"]["AssetGroupBalanceCheckDto"][];
+            concordant: boolean;
+        };
+        AssetGroupBalanceRowDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            assetAccountCode: string;
+            depreciationAccountCode: null | string;
+            impairmentAccountCode: null | string;
+            /** Format: int32 */
+            assets: number;
+            grossOpening: string;
+            grossIncrease: string;
+            grossDecrease: string;
+            grossClosing: string;
+            depreciationOpening: string;
+            depreciationIncrease: string;
+            depreciationDecrease: string;
+            depreciationClosing: string;
+            impairmentOpening: string;
+            impairmentIncrease: string;
+            impairmentDecrease: string;
+            impairmentClosing: string;
         };
         AssetGroupBookDto: {
             bookCode: string;
@@ -26354,6 +26476,43 @@ export interface components {
             units: null | string;
             realized: null | string;
         };
+        DepreciationStatementDto: {
+            /** Format: date */
+            periodMonth: string;
+            bookCode: string;
+            rows: components["schemas"]["DepreciationStatementRowDto"][];
+            groups: components["schemas"]["DepreciationStatementGroupDto"][];
+            monthAmount: string;
+            yearAmount: string;
+            accumulated: string;
+        };
+        DepreciationStatementGroupDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            assets: number;
+            monthAmount: string;
+            yearAmount: string;
+            accumulated: string;
+        };
+        DepreciationStatementRowDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            /** Format: int32 */
+            assetGroupId: number;
+            assetGroupCode: string;
+            /** Format: date */
+            commissioningDate: null | string;
+            grossValue: string;
+            monthAmount: string;
+            yearAmount: string;
+            accumulated: string;
+            netValue: string;
+        };
         DifferenceDecision: number;
         DifferenceSettled: {
             /** Format: int64 */
@@ -29167,6 +29326,28 @@ export interface components {
             amount: string;
             matched: boolean;
         };
+        InUseGroupedDto: {
+            /** Format: date */
+            asOf: string;
+            /** Format: uint8 */
+            groupBy: number;
+            rows: components["schemas"]["InUseGroupedRowDto"][];
+            /** Format: int32 */
+            positions: number;
+            value: string;
+        };
+        InUseGroupedRowDto: {
+            /** Format: int64 */
+            keyId: null | number;
+            keyCode: null | string;
+            keyName: null | string;
+            /** Format: int32 */
+            positions: number;
+            quantity: string;
+            value: string;
+            /** Format: int32 */
+            averageAgeDays: number;
+        };
         InUseIssueDto: {
             /** Format: int64 */
             id: number;
@@ -31833,6 +32014,35 @@ export interface components {
             defaultInApp: boolean;
             defaultEmail: boolean;
             defaultEmailMode: string;
+        };
+        NumberRegisterDto: {
+            rows: components["schemas"]["NumberRegisterRowDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            lastNumber: null | string;
+            /** Format: int32 */
+            numbers: number;
+            /** Format: int32 */
+            disposedThisYear: number;
+            /** Format: int32 */
+            cancelled: number;
+        };
+        NumberRegisterRowDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+            /** Format: date */
+            intakeDate: string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: date */
+            disposalDate: null | string;
+            parentInventoryNumber: null | string;
+            assetGroupCode: string;
+            /** Format: int64 */
+            intakeId: null | number;
+            intakeDocument: null | string;
         };
         NumberSeriesDto: {
             /** Format: int32 */
@@ -111691,6 +111901,225 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetGroupBalance: {
+        parameters: {
+            query?: {
+                fromMonth?: string;
+                toMonth?: string;
+                bookCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetGroupBalanceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDepreciationStatement: {
+        parameters: {
+            query: {
+                periodMonth: string;
+                bookCode?: string;
+                assetGroupId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationStatementDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInventoryNumberRegister: {
+        parameters: {
+            query?: {
+                search?: string;
+                includeDisposed?: boolean;
+                includeCancelled?: boolean;
+                includeComponents?: boolean;
+                offset?: number;
+                take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberRegisterDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInUseGroupedReport: {
+        parameters: {
+            query?: {
+                asOf?: string;
+                groupBy?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseGroupedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintAssetSheet: {
+        parameters: {
+            query?: {
+                bookCode?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

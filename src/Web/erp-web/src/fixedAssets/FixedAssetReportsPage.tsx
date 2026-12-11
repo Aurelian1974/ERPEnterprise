@@ -18,6 +18,7 @@ import {
 } from './reportsApi';
 import { monthLabel, previousMonth } from './depreciationApi';
 import { DisposalChargesReport, DisposalRegisterReport, DisposalResultsReport, RecoveredMaterialsReport } from './DisposalReports';
+import { DepreciationStatementReport, GroupBalanceReport, InUseGroupedReport, NumberRegisterReport } from './RegisterReports';
 import { ByResponsibleReport, ConservationsReport, ImpairmentsReport, MovementsReport, ValueChangesReport } from './OperationReports';
 
 const money = (value: string | null | undefined) => (value == null ? '—' : formatAmount(value));
@@ -29,8 +30,9 @@ export function FixedAssetReportsPage() {
   const canViewValues = user.data?.permissions.includes('FixedAssets.Asset.ViewValues') ?? false;
   const [params, setParams] = useSearchParams();
   const canViewDepreciation = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false;
-  const report = reportFrom(params.get('raport'), canViewValues, canViewDepreciation);
-  const reports = visibleReports(canViewValues, canViewDepreciation);
+  const canViewInUse = user.data?.permissions.includes('FixedAssets.InUse.View') ?? false;
+  const report = reportFrom(params.get('raport'), canViewValues, canViewDepreciation, canViewInUse);
+  const reports = visibleReports(canViewValues, canViewDepreciation, canViewInUse);
   const today = todayIso();
   const [minAgeDays, setMinAgeDays] = useState(0);
   const [days, setDays] = useState(60);
@@ -41,6 +43,7 @@ export function FixedAssetReportsPage() {
   const [atDate, setAtDate] = useState(today);
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [assetGroupId, setAssetGroupId] = useState<number | null>(null);
+  const [groupBy, setGroupBy] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const { notify } = useNotifier();
@@ -57,7 +60,7 @@ export function FixedAssetReportsPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId }, format));
+      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId, groupBy }, format));
       notify(t('fa.report.downloaded'));
     } catch (e) {
       setError(problemMessage(e));
@@ -109,6 +112,10 @@ export function FixedAssetReportsPage() {
         {report === 'disposal-results' && <DisposalResultsReport year={year} onYear={setYear} />}
         {report === 'charges' && <DisposalChargesReport from={from} to={to} employeeId={employeeId} onFrom={setFrom} onTo={setTo} onEmployee={setEmployeeId} />}
         {report === 'recovered-materials' && <RecoveredMaterialsReport from={from} to={to} onFrom={setFrom} onTo={setTo} />}
+        {report === 'number-register' && <NumberRegisterReport />}
+        {report === 'group-balance' && <GroupBalanceReport year={year} month={month} onYear={setYear} onMonth={setMonth} />}
+        {report === 'depreciation-statement' && <DepreciationStatementReport month={month} groupId={assetGroupId} onMonth={setMonth} onGroup={setAssetGroupId} />}
+        {report === 'in-use-grouped' && <InUseGroupedReport atDate={atDate} groupBy={groupBy} onDate={setAtDate} onGroupBy={setGroupBy} />}
       </section>
     </div>
   );
