@@ -63,6 +63,16 @@ public static class FixedAssetsPermissions
     public const string InUseConfirmReceipt = "FixedAssets.InUse.ConfirmReceipt";
     public const string HandoverManage = "FixedAssets.Handover.Manage";
     public const string ThirdPartyManage = "FixedAssets.ThirdParty.Manage";
+
+    // M7 Inventarierea si rapoartele (M7 8).
+    public const string CountView = "FixedAssets.Count.View";
+    public const string CountCreate = "FixedAssets.Count.Create";
+    public const string CountStart = "FixedAssets.Count.Start";
+    public const string CountScan = "FixedAssets.Count.Scan";
+    public const string CountResolve = "FixedAssets.Count.Resolve";
+    public const string CountValidate = "FixedAssets.Count.Validate";
+    public const string ReportsView = "FixedAssets.Reports.View";
+    public const string ReportsStatutory = "FixedAssets.Reports.Statutory";
 }
 
 public static class FixedAssetsApplication

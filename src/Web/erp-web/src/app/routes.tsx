@@ -22,6 +22,7 @@ import { InUseSheetPage } from '../fixedAssets/InUseSheetPage';
 import { MyInUsePage } from '../fixedAssets/MyInUsePage';
 import { HandoversPage } from '../fixedAssets/HandoversPage';
 import { ThirdPartyAssetsPage } from '../fixedAssets/ThirdPartyAssetsPage';
+import { AssetCountsPage } from '../fixedAssets/AssetCountsPage';
 import { InUsePage } from '../fixedAssets/InUsePage';
 import { EstimatesPage } from '../fixedAssets/EstimatesPage';
 import { ImpairmentsPage } from '../fixedAssets/ImpairmentsPage';
@@ -207,6 +208,7 @@ export const routes = [
       { path: 'mijloace-fixe/bunurile-mele', element: <MyInUsePage /> },
       { path: 'mijloace-fixe/predari-plecare', element: <HandoversPage /> },
       { path: 'mijloace-fixe/bunuri-terti', element: <ThirdPartyAssetsPage /> },
+      { path: 'mijloace-fixe/inventarieri', element: <AssetCountsPage /> },
       { path: 'mijloace-fixe/reevaluari', element: <RevaluationsPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
       { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },

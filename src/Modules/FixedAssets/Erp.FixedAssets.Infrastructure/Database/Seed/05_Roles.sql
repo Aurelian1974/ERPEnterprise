@@ -23,7 +23,9 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT N'ADMIN', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets'
     UNION ALL
     -- Aprobarea iesirilor e a Sefului administrativ (M5 8), nu a contabilului.
-    SELECT N'CONTABIL_MF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets' AND p.Code <> N'FixedAssets.Disposal.Approve'
+    -- Scanarea e a comisiei, nu a contabilului (M7 8).
+    SELECT N'CONTABIL_MF', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets'
+        AND p.Code NOT IN (N'FixedAssets.Disposal.Approve', N'FixedAssets.Count.Scan')
     UNION ALL
     SELECT N'AUDITOR', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'FixedAssets' AND p.Code LIKE N'%.View'
     UNION ALL
@@ -74,7 +76,20 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'RESP_LOC',          N'FixedAssets.InUse.Issue'),
         (N'RESP_LOC',          N'FixedAssets.InUse.Transfer'),
         (N'RESP_LOC',          N'FixedAssets.InUse.Return'),
-        (N'RESP_LOC',          N'FixedAssets.InUse.ConfirmReceipt')
+        (N'RESP_LOC',          N'FixedAssets.InUse.ConfirmReceipt'),
+        -- M7 (M7 8): administratorul de patrimoniu pregateste, porneste, scaneaza si rezolva; seful administrativ valideaza (procesul-verbal);
+        -- membrii comisiei (rolul Stocurilor) si responsabilul de loc (la INV-PREDARE) scaneaza; situatiile statutare raman ale contabilului.
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Count.View'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Count.Create'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Count.Start'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Count.Scan'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Count.Resolve'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Reports.View'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Count.View'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Count.Validate'),
+        (N'SEF_ADMINISTRATIV', N'FixedAssets.Reports.View'),
+        (N'MEMBRU_COMISIE',    N'FixedAssets.Count.Scan'),
+        (N'RESP_LOC',          N'FixedAssets.Count.Scan')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

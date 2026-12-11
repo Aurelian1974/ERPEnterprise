@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
+using Erp.FixedAssets.Application.Counts;
 using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.InUse;
@@ -218,6 +219,31 @@ public static class FixedAssetsApiRegistration
                 var file = await sender.Send(new PrintEmployeeHandover(id), ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintEmployeeHandover").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        // Inventarierea (M7 3.1, 3.4; pasul M7.1; m7-01): lista, documentul, liniile, ciorna, pornirea cu instantaneul, reimprospatarea, anularea,
+        // listele tiparite si inventarele in desfasurare pe locatii (avertismentul miscarilor).
+        fa.MapGet("/asset-counts", (byte? status, ISender sender, CancellationToken ct) => sender.Send(new GetAssetCounts(status), ct))
+            .WithName("GetAssetCounts").Produces<IReadOnlyList<AssetCountListItemDto>>();
+        fa.MapGet("/asset-counts/running", (int[]? locationIds, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetRunningAssetCounts(locationIds ?? []), ct)).WithName("GetRunningAssetCounts").Produces<IReadOnlyList<RunningAssetCountDto>>();
+        fa.MapGet("/asset-counts/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetCount(id), ct))
+            .WithName("GetAssetCount").Produces<AssetCountDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/asset-counts/{id:long}/lines", (long id, int? locationId, byte? lineKind, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetCountLines(id, locationId, lineKind), ct)).WithName("GetAssetCountLines").Produces<IReadOnlyList<AssetCountLineDto>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/asset-counts", (SaveAssetCount body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveAssetCount").Saves<SavedAssetCount>();
+        fa.MapPost("/asset-counts/{id:long}/start", (long id, StartAssetCount body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("StartAssetCount").Saves<StartedAssetCount>();
+        fa.MapPost("/asset-counts/{id:long}/refresh", (long id, RefreshAssetCount body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("RefreshAssetCount").Saves<RefreshedAssetCount>();
+        fa.MapPost("/asset-counts/{id:long}/cancel", (long id, CancelAssetCount body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelAssetCount").Saves<SavedAssetCount>();
+        fa.MapGet("/asset-counts/{id:long}/lists", async (long id, int? locationId, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetCountLists(id, locationId), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            }).WithName("PrintAssetCountLists").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound);
         // Bunurile tertilor (M6 3.6, pasul M6.7; m6-05): lista si raportul expirarilor, inregistrarea, restituirea sau anularea.
         fa.MapGet("/third-party-assets", (byte? status, int? ownerPartnerId, int? employeeId, int? expiringDays, ISender sender, CancellationToken ct) =>

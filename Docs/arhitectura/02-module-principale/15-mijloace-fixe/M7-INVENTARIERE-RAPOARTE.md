@@ -165,9 +165,11 @@ Rapoartele mari (balanța pe grupe, situația activelor, D406) sunt proceduri se
 
 | Cod | Nume | HTTP | Când |
 | --- | --- | --- | --- |
+| 65850 | `FA_COUNT_STATUS` | 409 | Inventarul nu este în starea cerută (ciornă la salvare și pornire, în desfășurare la reîmprospătare; pasul M7.1) |
 | 65851 | `FA_COUNT_OVERLAP` | 409 | Alt inventar în desfășurare cu perimetru comun |
 | 65852 | `FA_COUNT_NOT_RUNNING` | 409 | Scanare într-un inventar care nu e în desfășurare |
 | 65853 | `FA_COUNT_LOCATION_NOT_ASSIGNED` | 403 | Comisia scanează într-o locație care nu e a ei |
+| 65854 | `FA_COUNT_INVALID` | 400 | Date invalide ale ciornei: tranzacția, locațiile, grupele, membrii comisiilor, președintele, locația comisiei în afara perimetrului (pasul M7.1) |
 | 65860 | `FA_COUNT_UNRESOLVED_DIFFERENCES` | 409 | Validare cu diferențe fără rezolvare |
 | 65861 | `FA_COUNT_DOCUMENTS_PENDING` | 409 | Închidere cu documente generate încă în ciornă |
 | 65870 | `FA_REPORT_PERIOD_OPEN` | 409 | Situația activelor imobilizate cerută pentru un an neînchis (avertisment, confirmabil pentru simulare) |
@@ -176,6 +178,7 @@ Rapoartele mari (balanța pe grupe, situația activelor, D406) sunt proceduri se
 
 | Permisiune | Contabil MF | Administrator patrimoniu | Șef administrativ | Membru comisie | Responsabil de loc |
 | --- | --- | --- | --- | --- | --- |
+| `FixedAssets.Count.View` (precizare M7.1) | ✓ | ✓ | ✓ | — | — |
 | `FixedAssets.Count.Create` / `.Start` | ✓ | ✓ | — | — | — |
 | `FixedAssets.Count.Scan` | — | ✓ | — | ✓ (locațiile comisiei) | ✓ (doar `INV-PREDARE`) |
 | `FixedAssets.Count.Resolve` / `.Validate` | ✓ | ✓ (rezolvare) | ✓ (aprobare PV) | — | — |
@@ -223,6 +226,8 @@ Machetele sunt în [ecrane/m7-inventariere-rapoarte/](ecrane/m7-inventariere-rap
 | M7-A6 | Situația activelor imobilizate: sold inițial + creșteri − reduceri = sold final pe fiecare categorie | Test de proprietăți |
 | M7-A7 | `ISaftAssetsQuery` produce secțiunea validă după schema XSD a SAF-T pentru datele de test | Test de integrare (cu C4) |
 | M7-A8 | Rapoartele mari rulează sub 5 secunde pe 10.000 de fișe | Test de performanță |
+
+**Precizări M7.1 (11.12.2026):** documentul `INV` (`fa.AssetCount`, migrarea `2026.12.228`, seria `INV` existentă) are perimetrul pe locații și grupe (fără rânduri = toate; grupele filtrează numai mijloacele fixe, ecranul alege doar locațiile), cele trei bife, decizia ca referință text (atașamentul semnat rămâne în fișierele documentului) și comisiile: cel mult una centrală, fiecare cu membri și exact un președinte, iar comisiile pe locații numai cu locații din perimetru (`65854`). Instantaneul (`fa.tvf_AssetCountSnapshot`) ia la pornire: mijloacele fixe intrate până la dată și neieșite la ea (o ieșire ulterioară le lasă în listă), fără componente și fără grupele de obiecte de inventar, cu locul și persoana din plasarea valabilă la dată și valoarea contabilă netă `BOOK` din jurnal (lunile până la data inventarului, inclusiv luna ei); necorporalele, terenurile și investițiile în curs ca „verificare documentară”; conservarea la dată marcată pe linie; pozițiile de obiecte de inventar cu cantitate la dată (o poziție fără locație intră numai în perimetrul complet); bunurile terților primite și nerestituite la dată. Suprapunerea (`65851`) înseamnă o categorie comună și o locație comună (perimetrul complet se suprapune cu orice); grupele nu intră în comparație. Avertismentul „evidența s-a schimbat după instantaneu” numără diferențele dintre liniile nescanate și instantaneul recalculat; „Reîmprospătează liniile nescanate” le șterge, actualizează sau adaugă, fără a atinge liniile cu constatare. Permisiunea nouă `FixedAssets.Count.View` (vederea inventarelor și a listelor; atributul de permisiune acceptă una singură); scanarea nu e a contabilului (rolul `CONTABIL_MF` primește toate drepturile modulului, mai puțin aprobarea ieșirilor și `Count.Scan`); `MEMBRU_COMISIE` (rolul Stocurilor) primește `Count.Scan`. `InventariereMfPornita` are perimetrul, categoriile și numărul liniilor; avertismentul pe bonul de mișcare și pe transferul de obiecte de inventar se citește sincron (`/asset-counts/running`) pentru locațiile de destinație ale liniilor (și sursele liniilor deja salvate ale bonului), nu din eveniment. Listele de inventariere urmează formularul Cod 14-3-12/b din OMFP 2634/2015 (anexa din dosarul modulului): câte o listă pe locație și fel, bunurile terților separat cu proprietarul și actul de predare, semnăturile comisiei locației (sau ale celei centrale) și ale gestionarului. Ecranul „Inventarieri” (`/mijloace-fixe/inventarieri`, m7-01) are lista, ciorna cu comisiile, pornirea, progresul pe locații cu liniile, avertismentul cu reîmprospătarea, listele PDF și anularea.
 
 ## Precizări din 02.13 Raportare și BI (aplicate pe 27.11.2026)
 

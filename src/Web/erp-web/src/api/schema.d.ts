@@ -17893,6 +17893,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/asset-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCounts"];
+        put?: never;
+        post: operations["SaveAssetCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRunningAssetCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetCountLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartAssetCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RefreshAssetCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelAssetCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintAssetCountLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/third-party-assets": {
         parameters: {
             query?: never;
@@ -19590,6 +19718,151 @@ export interface components {
             assetCount: number;
             /** Format: int32 */
             openCount: number;
+        };
+        AssetCountCommitteeDto: {
+            /** Format: int16 */
+            committeeNo: number;
+            name: string;
+            isCentral: boolean;
+            members: components["schemas"]["AssetCountMemberDto"][];
+            locations: components["schemas"]["AssetCountRefDto"][];
+        };
+        AssetCountCommitteeInput: {
+            /** Format: int16 */
+            committeeNo: number;
+            name: string;
+            isCentral: boolean;
+            members: components["schemas"]["AssetCountMemberInput"][];
+            locationIds: number[];
+        };
+        AssetCountDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            /** Format: date */
+            countDate: string;
+            /** Format: date */
+            dueDate: null | string;
+            includeAssets: boolean;
+            includeInUse: boolean;
+            includeThirdParty: boolean;
+            decisionReference: null | string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: int32 */
+            lines: number;
+            /** Format: int32 */
+            checked: number;
+            /** Format: double */
+            bookValue: number;
+            /** Format: int32 */
+            changedLines: number;
+            locations: components["schemas"]["AssetCountRefDto"][];
+            groups: components["schemas"]["AssetCountRefDto"][];
+            committees: components["schemas"]["AssetCountCommitteeDto"][];
+            progress: components["schemas"]["AssetCountProgressDto"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        AssetCountLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uint8 */
+            lineKind: number;
+            /** Format: int64 */
+            assetId: null | number;
+            /** Format: int64 */
+            inUseRecordId: null | number;
+            /** Format: int64 */
+            thirdPartyAssetId: null | number;
+            labelCode: string;
+            name: string;
+            uomCode: string;
+            /** Format: int32 */
+            expectedLocationId: null | number;
+            expectedLocationName: null | string;
+            /** Format: int32 */
+            expectedEmployeeId: null | number;
+            expectedEmployeeName: null | string;
+            /** Format: double */
+            expectedQuantity: number;
+            /** Format: double */
+            bookValue: number;
+            /** Format: uint8 */
+            checkMode: number;
+            isConserved: boolean;
+            /** Format: double */
+            foundQuantity: null | number;
+            /** Format: int32 */
+            foundLocationId: null | number;
+            foundLocationName: null | string;
+            /** Format: uint8 */
+            condition: null | number;
+            labelRenewal: boolean;
+            /** Format: date-time */
+            scannedAt: null | string;
+            ownerName: null | string;
+            contractNumber: null | string;
+            /** Format: date */
+            contractStart: null | string;
+        };
+        AssetCountListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            transactionCode: string;
+            /** Format: date */
+            countDate: string;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: uint8 */
+            status: number;
+            /** Format: int32 */
+            lines: number;
+            /** Format: int32 */
+            checked: number;
+        };
+        AssetCountMemberDto: {
+            /** Format: int32 */
+            employeeId: number;
+            employeeName: string;
+            isChair: boolean;
+        };
+        AssetCountMemberInput: {
+            /** Format: int32 */
+            employeeId: number;
+            isChair: boolean;
+        };
+        AssetCountProgressDto: {
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: int32 */
+            lines: number;
+            /** Format: int32 */
+            checked: number;
+            /** Format: int32 */
+            assets: number;
+            /** Format: int32 */
+            inUseRecords: number;
+            /** Format: int32 */
+            thirdParty: number;
+            /** Format: int32 */
+            documentary: number;
+            /** Format: double */
+            bookValue: number;
+        };
+        AssetCountRefDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
         };
         AssetDepreciationPlanDto: {
             /** Format: int64 */
@@ -21565,6 +21838,12 @@ export interface components {
             rowVersion: string;
         };
         CancelAssetConservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        CancelAssetCount: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -35628,6 +35907,24 @@ export interface components {
             validFrom: string;
             rate: string;
         };
+        RefreshAssetCount: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RefreshedAssetCount: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            removed: number;
+        };
         RegisterCardSettlement: {
             acquirerCode: string;
             /** Format: date */
@@ -36791,6 +37088,15 @@ export interface components {
             /** Format: int32 */
             month: number;
             final: boolean;
+        };
+        RunningAssetCountDto: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            countDate: string;
+            includeAssets: boolean;
+            includeInUse: boolean;
         };
         RunStockReconciliation: {
             /** Format: date */
@@ -38345,6 +38651,26 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveAssetCount: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            countDate: string;
+            /** Format: date */
+            dueDate: null | string;
+            includeAssets: boolean;
+            includeInUse: boolean;
+            includeThirdParty: boolean;
+            decisionReference: null | string;
+            notes: null | string;
+            locationIds: number[];
+            groupIds: number[];
+            committees: components["schemas"]["AssetCountCommitteeInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         SaveAssetDescriptive: {
             /** Format: int64 */
             id: number;
@@ -39016,6 +39342,12 @@ export interface components {
             rowVersion: string;
         };
         SavedAssetConservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SavedAssetCount: {
             /** Format: int64 */
             id: number;
             /** Format: byte */
@@ -42679,6 +43011,24 @@ export interface components {
             vatAmount: string;
             totalAmount: string;
             isCreditNote: boolean;
+        };
+        StartAssetCount: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        StartedAssetCount: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            assets: number;
+            /** Format: int32 */
+            inUseRecords: number;
+            /** Format: int32 */
+            thirdParty: number;
         };
         StartHandover: {
             /** Format: int32 */
@@ -113497,6 +113847,392 @@ export interface operations {
     PrintEmployeeHandover: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetCounts: {
+        parameters: {
+            query?: {
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountListItemDto"][];
+                };
+            };
+        };
+    };
+    SaveAssetCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetCount"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRunningAssetCounts: {
+        parameters: {
+            query?: {
+                locationIds?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningAssetCountDto"][];
+                };
+            };
+        };
+    };
+    GetAssetCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetCountLines: {
+        parameters: {
+            query?: {
+                locationId?: number;
+                lineKind?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountLineDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartAssetCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartAssetCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedAssetCount"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RefreshAssetCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshAssetCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshedAssetCount"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelAssetCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelAssetCount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAssetCount"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintAssetCountLists: {
+        parameters: {
+            query?: {
+                locationId?: number;
+            };
             header?: never;
             path: {
                 id: number;

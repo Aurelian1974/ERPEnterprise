@@ -13,6 +13,7 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
+import { RunningCountWarning } from './RunningCountWarning';
 import {
   addCandidates, applyPlaceToAll, OPERATION_STATUSES, operationPill, operationStatusKey, scannedLine, TRANSFER_DOCUMENT_TYPE, transferApi, transferErrors,
   transferKeys, useTransfer, useTransfers, type Transfer, type TransferCandidate, type TransferDraft, type TransferLineDraft,
@@ -389,6 +390,7 @@ function TransferForm({ transfer, options, canSave, onSaved }: {
       </fieldset>
       {canSave && (
         <>
+          <RunningCountWarning locationIds={[...draft.lines.map((l) => l.locationId), ...(transfer?.lines ?? []).map((l) => l.fromLocationId)]} />
           {errors.map((key) => <p key={key} className="field-error" role="alert">{t(key)}</p>)}
           <ErrorBanner message={error} />
           <div className="actions">

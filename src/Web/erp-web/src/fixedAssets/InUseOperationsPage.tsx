@@ -20,6 +20,7 @@ import {
   type InUseOperationLineDraft,
 } from './inUseApi';
 import { operationPill, operationStatusKey } from './transfersApi';
+import { RunningCountWarning } from './RunningCountWarning';
 
 type Lookups = NonNullable<ReturnType<typeof useDocumentLookups>['data']>;
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -400,6 +401,7 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
       {canSave && (
         <>
           {transactions.length === 0 && document === undefined && <p className="field-error" role="alert">{t('fa.inuse.op.noTransaction')}</p>}
+          <RunningCountWarning locationIds={draft.lines.map((l) => l.toLocationId)} />
           {errors.map((key) => <p key={key} className="field-error" role="alert">{t(key)}</p>)}
           <ErrorBanner message={error} />
           <div className="actions">

@@ -51,7 +51,16 @@ USING (VALUES
     (N'FixedAssets.InUse.WriteOff',          N'Casarea și lipsa obiectelor de inventar'),
     (N'FixedAssets.InUse.ConfirmReceipt',    N'Confirmarea primirii obiectelor de inventar („Bunurile mele”)'),
     (N'FixedAssets.Handover.Manage',         N'Predarea la plecarea angajatului'),
-    (N'FixedAssets.ThirdParty.Manage',       N'Bunurile terților în folosința firmei')
+    (N'FixedAssets.ThirdParty.Manage',       N'Bunurile terților în folosința firmei'),
+    -- M7 Inventarierea și rapoartele (M7 8; pasul M7.1).
+    (N'FixedAssets.Count.View',              N'Inventarierea: vederea inventarelor, a liniilor și a listelor'),
+    (N'FixedAssets.Count.Create',            N'Inventarierea: documentul, perimetrul și comisiile'),
+    (N'FixedAssets.Count.Start',             N'Inventarierea: pornirea cu instantaneul și reîmprospătarea liniilor'),
+    (N'FixedAssets.Count.Scan',              N'Inventarierea: scanarea și constatarea în locațiile comisiei'),
+    (N'FixedAssets.Count.Resolve',           N'Inventarierea: rezolvarea diferențelor'),
+    (N'FixedAssets.Count.Validate',          N'Inventarierea: validarea și închiderea, procesul-verbal'),
+    (N'FixedAssets.Reports.View',            N'Rapoartele mijloacelor fixe (registre, balanțe, tablou de bord)'),
+    (N'FixedAssets.Reports.Statutory',       N'Situațiile statutare: situația activelor imobilizate, D406 active')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN
