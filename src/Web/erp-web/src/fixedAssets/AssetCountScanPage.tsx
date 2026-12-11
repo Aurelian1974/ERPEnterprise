@@ -81,7 +81,8 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const [finishedAt, setFinishedAt] = useState(place.finishedAt ?? null);
   const [finishing, setFinishing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const sending = useRef(false);
+  // Trimiterea în curs: „Încheie locația” o așteaptă, altfel ar găsi coada încă plină (scanarea tocmai trimisă) și ar refuza ca offline.
+  const sending = useRef<Promise<void> | null>(null);
 
   const keep = useCallback((next: ScanList) => { storeList(next); setList(next); }, []);
 
@@ -97,11 +98,9 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     }
   }, [countId, locationId, keep]);
 
-  const flush = useCallback(async () => {
-    if (sending.current || !navigator.onLine) return;
+  const send = useCallback(async () => {
     const batch = readQueue().filter((q) => q.countId === countId).slice(0, 500);
     if (batch.length === 0) return;
-    sending.current = true;
     try {
       const response = await scanApi.send(countId, batch);
       // Serverul indisponibil (5xx): coada rămâne; o problemă a cererii (4xx) nu se rezolvă la retrimitere și scoate lotul din coadă.
@@ -124,10 +123,16 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     } catch {
       // Fără rețea: coada rămâne și pleacă la reconectare.
     } finally {
-      sending.current = false;
       setPending(readQueue().filter((q) => q.countId === countId).length);
     }
   }, [countId, load, notify, queryClient]);
+
+  const flush = useCallback(async () => {
+    if (sending.current !== null) { await sending.current; return; }
+    if (!navigator.onLine) return;
+    sending.current = send();
+    try { await sending.current; } finally { sending.current = null; }
+  }, [send]);
 
   useEffect(() => {
     // Prima încărcare și trimiterea cozii pornesc din callback-uri (temporizator, reconectare), nu direct din efect.

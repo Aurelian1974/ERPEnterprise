@@ -10385,7 +10385,7 @@ export const ro = {
   'fa.dash.runDraft': 'AML în ciornă · estimare din plan',
   'fa.dash.runNone': 'AML negenerat · estimare din plan',
   'fa.dash.construction': 'Investiții în curs',
-  'fa.dash.constructionCount': '{count} în curs · 231',
+  'fa.dash.constructionCount': '{count} în curs (cont 231)',
   'fa.dash.inUse': 'Obiecte în folosință',
   'fa.dash.inUsePersons': 'la {count} persoane',
   'fa.dash.byGroup': 'Valoarea netă pe grupe',
