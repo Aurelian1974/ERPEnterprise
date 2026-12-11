@@ -153,7 +153,7 @@ internal sealed class GenerateInvoiceHandler(IInvoiceStore store, InvoiceBuilder
 
 internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder builder, IDeliveryNoteStore noteStore, DeliveryNoteBuilder noteBuilder,
     ICustomerTermsProvider terms, ITransactionTypeService transactions, IDocumentLinkService links, ICurrentContext context, IAuditScope audit, TimeProvider time,
-    Orders.DraftPriceCheck? priceCheck = null)
+    AssetSaleInvoicing assets, Orders.DraftPriceCheck? priceCheck = null)
     : ICommandHandler<SaveInvoice, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(SaveInvoice request, CancellationToken cancellationToken)
@@ -182,6 +182,11 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
         var transaction = existing is not null
             ? await transactions.GetAsync(existing.Header.TransactionTypeId, cancellationToken).ConfigureAwait(false)
             : await ChooseAsync(companyId, request, cancellationToken).ConfigureAwait(false);
+        if (!AssetSaleInvoicing.IsAssetSale(transaction.Behavior) && request.Lines?.Any(l => l.AssetId is not null) == true)
+        {
+            throw SalesErrors.InvalidReference("Mijloacele fixe se vând numai pe factura de vânzare a mijloacelor fixe (FV-MF).");
+        }
+
         var noteOfLine = existing?.Lines.Where(l => l.DeliveryNoteLineId is not null).ToDictionary(l => l.DeliveryNoteLineId!.Value, l => l.DeliveryNoteId!.Value)
             ?? [];
         var h = existing?.Header;
@@ -207,6 +212,14 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
                 lines = request.Lines is null && existing is not null
                     ? InvoiceBuilder.Existing(existing)
                     : [.. await ManualLinesAsync(request, transaction, currency, cancellationToken).ConfigureAwait(false), .. InvoiceSettlements.Kept(existing)];
+                warehouseId = null;
+                break;
+            case AssetSaleInvoicing.Behavior:
+                // FV-MF (02.15 M5 3.2): liniile cu fisa, rezervate dupa salvare.
+                lines = request.Lines is null && existing is not null
+                    ? InvoiceBuilder.Existing(existing)
+                    : await assets.BuildLinesAsync(request, (await store.GetContextAsync(companyId, request.PartnerId, request.DocDate, [], null,
+                        cancellationToken).ConfigureAwait(false)).VatRates, cancellationToken).ConfigureAwait(false);
                 warehouseId = null;
                 break;
             case InvoiceBuilder.WithDeliveryBehavior:
@@ -251,6 +264,11 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
         await InvoiceLinks.ReplaceAsync(links, companyId, written.Id, transaction.Id,
             InvoiceLinks.Build(save.Lines, written.LineIds, noteOfLine, kind == SalesInvoiceKind.WithDelivery), cancellationToken).ConfigureAwait(false);
         var rowVersion = written.RowVersion;
+        if (AssetSaleInvoicing.IsAssetSale(transaction.Behavior))
+        {
+            await assets.ReserveAsync(written.Id, save.Lines, cancellationToken).ConfigureAwait(false);
+        }
+
         if (priceCheck is not null && transaction.Behavior == InvoiceBuilder.ManualBehavior && request.Lines is not null)
         {
             // FV-MAN (V2 3.9): pretul scris si discountul manual al liniilor de articol, comparate cu lista, costul si plafoanele.
@@ -268,7 +286,7 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
     private async Task<TransactionTypeDto> ChooseAsync(int companyId, SaveInvoice request, CancellationToken ct)
     {
         var visible = (await transactions.ListForUserAsync(companyId, SalesDocumentTypes.Invoice, ct).ConfigureAwait(false))
-            .Where(t => t.Behavior is InvoiceBuilder.ManualBehavior or InvoiceBuilder.WithDeliveryBehavior).ToList();
+            .Where(t => t.Behavior is InvoiceBuilder.ManualBehavior or InvoiceBuilder.WithDeliveryBehavior or AssetSaleInvoicing.Behavior).ToList();
         return (request.TransactionTypeId is { } chosen
                 ? visible.FirstOrDefault(t => t.Id == chosen)
                 : visible.Where(t => t.Behavior == InvoiceBuilder.ManualBehavior).OrderByDescending(t => t.IsDefault).FirstOrDefault())
@@ -351,7 +369,7 @@ internal sealed class SaveInvoiceHandler(IInvoiceStore store, InvoiceBuilder bui
 }
 
 internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStore plans, IDocumentLinkService links, ICurrentContext context, IAuditScope audit,
-    TimeProvider time) : ICommandHandler<DeleteInvoice, bool>
+    TimeProvider time, AssetSaleInvoicing assets) : ICommandHandler<DeleteInvoice, bool>
 {
     public async Task<bool> Handle(DeleteInvoice request, CancellationToken cancellationToken)
     {
@@ -369,6 +387,11 @@ internal sealed class DeleteInvoiceHandler(IInvoiceStore store, IBillingPlanStor
         }
 
         await store.DeleteAsync(context.CompanyId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        if (AssetSaleInvoicing.IsAssetSale(invoice.Header.Behavior))
+        {
+            // Ciorna FV-MF stearsa elibereaza fisele (02.15 M5 3.2).
+            await assets.ReserveAsync(request.Id, [], cancellationToken).ConfigureAwait(false);
+        }
 
         // Ciorna ultimei perioade facturate a planului: planul revine la perioada ei, ca s-o refactureze rularea urmatoare.
         if (invoice.Header is { BillingPlanId: { } planId, BillingPeriodFrom: { } from, BillingPeriodTo: { } to }
@@ -391,7 +414,7 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
     IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
     InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties, EInvoices.EInvoiceSubmitter einvoice,
-    Orders.DraftPriceCheck? priceCheck = null)
+    AssetSaleInvoicing assets, Orders.DraftPriceCheck? priceCheck = null)
     : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
@@ -497,10 +520,18 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
             rowVersion = issued.Header.RowVersion;
         }
 
+        // FV-MF (02.15 M5 3.2 pasul 3): iesirea IMF-VZ in aceeasi tranzactie, dupa ce factura e validata (legatura DISPOSE cere linia validata); daca o
+        // fisa nu mai poate iesi, toata validarea se anuleaza, cu numarul fiscal.
+        IReadOnlyDictionary<long, int?>? assetCostCenters = null;
+        if (AssetSaleInvoicing.IsAssetSale(h.Behavior))
+        {
+            assetCostCenters = await assets.DisposeAsync(issued, number, cancellationToken).ConfigureAwait(false);
+        }
+
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
         // Factura de penalitati (F3 4.7 pasul 3): FacturaEmisa poarta calculul Finantelor, care trece in Facturat.
         var penalty = await penalties.CalculationOfAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
-        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId) with { PenaltyCalculationId = penalty },
+        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId, assetCostCenters) with { PenaltyCalculationId = penalty },
             cancellationToken).ConfigureAwait(false);
         // Emailul la validare (V5 3.2 pasul 6, V5.6): PDF-ul atasat facturii, mesajul in outbox-ul de email, trimis dupa commit.
         var emailed = await sender.SendOnValidationAsync(h.Id, cancellationToken).ConfigureAwait(false);

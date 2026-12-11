@@ -68,6 +68,8 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
+        // Vanzarea din factura FV-MF (M5 3.2, pasul M5.3): portul folosit de Vanzari in tranzactia facturii.
+        services.AddScoped<IAssetDisposalPort, Application.Disposals.AssetDisposalPort>();
         services.AddScoped<Application.Operations.IAssetRestructureStore, Operations.AssetRestructureStore>();
         services.AddScoped<Application.Reports.IOperationReportStore, Reports.OperationReportStore>();
         services.AddScoped<Application.Operations.IOperationFormStore, Operations.OperationFormStore>();

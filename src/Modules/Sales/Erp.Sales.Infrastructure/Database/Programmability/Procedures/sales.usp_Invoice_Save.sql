@@ -12,7 +12,7 @@ BEGIN
     -- mai modifica (52504). Avizul intern al facturii cu livrare se leaga de factura (InvoiceId). V5.2: perioada planului (o factura pe perioada, 52540),
     -- raportul de consum validat al clientului (o factura pe raport, 52502), avansurile regularizate (facturi de avans validate ale clientului, 52520).
     -- Lipsa (52020); versiune diferita (52017). V6: nota de credit (IsReversal) isi salveaza felul, motivul, factura stornata, returul si perioada, iar
-    -- liniile ei, linia de factura sau de retur creditata; verificarile notei (52720, 52721, 52722, 52725) le face sales.usp_Credit_Check.
+    -- liniile ei, linia de factura sau de retur creditata; linia FV-MF, fisa vanduta (AssetId, numarul de inventar; 02.15 M5.3); verificarile notei (52720, 52721, 52722, 52725) le face sales.usp_Credit_Check.
     -- Intoarce antetul (Id, RowVersion) si liniile (LineNo, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -108,17 +108,18 @@ BEGIN
     INSERT INTO sales.SalesInvoiceLine (InvoiceId, [LineNo], SourceKind, DeliveryNoteLineId, SalesOrderLineId, ItemVariantId, ServiceText, UomId, Qty, QtyBase,
         ListPrice, UnitPrice, DiscountPct, VatRateId, VatPercent, VatCategoryCode, VatExemptionReasonId, NetAmount, VatAmount, NetAmountRon, VatAmountRon,
         CustomerItemCode, CnCode, DeliveryPointId, DeliveryDate, UnitCostRon, CostAmountRon, BillingPlanLineId, ConsignmentReportLineId, AdvanceInvoiceId,
-        OriginalInvoiceLineId, OriginalInvoiceId, ReturnLineId)
+        OriginalInvoiceLineId, OriginalInvoiceId, ReturnLineId, AssetId, AssetInventoryNumber)
     SELECT @Id, j.[LineNo], j.SourceKind, j.DeliveryNoteLineId, j.SalesOrderLineId, j.ItemVariantId, j.ServiceText, j.UomId, j.Qty, j.QtyBase, j.ListPrice,
         j.UnitPrice, ISNULL(j.DiscountPct, 0), j.VatRateId, j.VatPercent, j.VatCategoryCode, j.VatExemptionReasonId, j.NetAmount, j.VatAmount, j.NetAmountRon,
         j.VatAmountRon, j.CustomerItemCode, j.CnCode, j.DeliveryPointId, j.DeliveryDate, j.UnitCostRon, j.CostAmountRon, j.BillingPlanLineId,
-        j.ConsignmentReportLineId, j.AdvanceInvoiceId, j.OriginalInvoiceLineId, j.OriginalInvoiceId, j.ReturnLineId
+        j.ConsignmentReportLineId, j.AdvanceInvoiceId, j.OriginalInvoiceLineId, j.OriginalInvoiceId, j.ReturnLineId, j.AssetId, j.AssetInventoryNumber
     FROM OPENJSON(@Lines) WITH ([LineNo] smallint, SourceKind tinyint, DeliveryNoteLineId bigint, SalesOrderLineId bigint, ItemVariantId int,
         ServiceText nvarchar(300), UomId int, Qty decimal(19,6), QtyBase decimal(19,6), ListPrice decimal(19,6), UnitPrice decimal(19,6),
         DiscountPct decimal(9,4), VatRateId int, VatPercent decimal(9,4), VatCategoryCode varchar(2), VatExemptionReasonId int, NetAmount decimal(19,4),
         VatAmount decimal(19,4), NetAmountRon decimal(19,4), VatAmountRon decimal(19,4), CustomerItemCode nvarchar(50), CnCode nvarchar(10),
         DeliveryPointId int, DeliveryDate date, UnitCostRon decimal(19,6), CostAmountRon decimal(19,4), BillingPlanLineId bigint,
-        ConsignmentReportLineId bigint, AdvanceInvoiceId bigint, OriginalInvoiceLineId bigint, OriginalInvoiceId bigint, ReturnLineId bigint) AS j;
+        ConsignmentReportLineId bigint, AdvanceInvoiceId bigint, OriginalInvoiceLineId bigint, OriginalInvoiceId bigint, ReturnLineId bigint, AssetId bigint,
+        AssetInventoryNumber nvarchar(30)) AS j;
 
     INSERT INTO sales.SalesInvoiceVatSummary (InvoiceId, VatCategoryCode, VatRate, TaxableAmount, VatAmount, TaxableAmountRon, VatAmountRon, ExemptionReasonCode,
         ExemptionReasonText)

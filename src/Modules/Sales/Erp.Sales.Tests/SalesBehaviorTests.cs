@@ -11,12 +11,12 @@ public sealed class SalesBehaviorTests
 
     [Fact]
     [Trait("Criteriu", "02.03-V1-A1")]
-    public void The_catalog_declares_the_26_shipped_transactions_each_on_its_own_behavior()
+    public void The_catalog_declares_the_27_shipped_transactions_each_on_its_own_behavior()
     {
-        Assert.Equal(26, SalesBehaviors.All.Count);
-        Assert.Equal(26, SalesBehaviors.Shipped.Count);
-        Assert.Equal(26, SalesBehaviors.Shipped.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(26, SalesBehaviors.All.Select(b => b.Behavior).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(27, SalesBehaviors.All.Count);
+        Assert.Equal(27, SalesBehaviors.Shipped.Count);
+        Assert.Equal(27, SalesBehaviors.Shipped.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(27, SalesBehaviors.All.Select(b => b.Behavior).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(SalesBehaviors.All.Select(b => b.Behavior).Order(StringComparer.Ordinal),
             SalesBehaviors.Shipped.Select(t => t.Behavior).Order(StringComparer.Ordinal));
     }

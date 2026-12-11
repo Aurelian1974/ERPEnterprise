@@ -1,4 +1,4 @@
--- Tranzactiile livrate ale vanzarilor (02.03, V1 3.2): cele 26, ca tranzactii de sistem pentru toate firmele (CompanyId NULL, IsSystem = 1), cu sursele lor.
+-- Tranzactiile livrate ale vanzarilor (02.03, V1 3.2): cele 27 (FV-MF din 02.15 M5), ca tranzactii de sistem pentru toate firmele (CompanyId NULL, IsSystem = 1), cu sursele lor.
 -- Comportamentul (Behavior) e definit in cod (Erp.Sales.Application.Behaviors.SalesBehaviors); un test verifica ca seed-ul si codul coincid.
 -- MERGE (MIG-06): la rulari repetate se reiau doar campurile fixate de comportament; denumirea, descrierea, ordinea si activitatea raman ale clientului.
 -- Drepturile pe roluri raman goale: o tranzactie fara drepturi e a tuturor (Nucleu 3.6.1); clientul le restrange din ecranul Tranzactii.
@@ -31,6 +31,7 @@ INSERT INTO @Types (Code, Name, DocumentType, Behavior, Mode, ConsumptionGroup, 
     (N'FV-AVS', N'Factură de avans',                                         'Sales.Invoice',        'Invoice.Advance',                  2, 'ADVANCE',  1, 1, 1, 40),
     (N'FV-REC', N'Factură din planul de facturare recurentă',                'Sales.Invoice',        'Invoice.FromBillingPlan',          2, 'BILLING',  1, 0, 1, 60),
     (N'FV-CSG', N'Factură din consumul raportat în consignație',             'Sales.Invoice',        'Invoice.FromConsignment',          2, 'INVOICE',  1, 0, 1, 70),
+    (N'FV-MF',  N'Factură de vânzare a mijloacelor fixe',                    'Sales.Invoice',        'Invoice.AssetSale',                1, NULL,       1, 1, 1, 80),
     (N'RC-AV',  N'Retur de la client din aviz',                              'Sales.CustomerReturn', 'Return.FromDeliveryNote',          2, 'RETURN',   1, 0, 0, 10),
     (N'RC-MAN', N'Retur de la client fără document sursă',                   'Sales.CustomerReturn', 'Return.Manual',                    1, NULL,       1, 1, 0, 20),
     (N'RC-SGR', N'Retur de ambalaje SGR goale',                              'Sales.CustomerReturn', 'Return.Deposit',                   1, NULL,       1, 1, 0, 30),

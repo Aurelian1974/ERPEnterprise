@@ -177,6 +177,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'OPERATOR_FACTURARE', N'Sales.Invoice.Mass'),
         (N'OPERATOR_FACTURARE', N'Sales.Invoice.Advance'),
         (N'OPERATOR_FACTURARE', N'Sales.Invoice.WithDelivery'),
+        (N'OPERATOR_FACTURARE', N'Sales.Invoice.AssetLine'),
         (N'OPERATOR_FACTURARE', N'Sales.BillingPlan.Manage'),
         (N'OPERATOR_FACTURARE', N'Sales.EInvoice.View'),
         (N'OPERATOR_FACTURARE', N'Sales.EInvoice.Resubmit'),

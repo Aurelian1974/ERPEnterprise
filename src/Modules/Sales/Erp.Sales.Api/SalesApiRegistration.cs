@@ -557,6 +557,16 @@ public static class SalesApiRegistration
                 bool? credit, SalesCreditApprovalStatus? approval, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetInvoices(status, partnerId, search, from, to, kind) { Credit = credit, Approval = approval }, ct))
             .WithName("GetInvoices").Produces<IReadOnlyList<SalesInvoiceRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        // Factura FV-MF (02.15 M5 3.2, pasul M5.3): fisele de vandut, panoul fisei si concordanta ASSET_SALES.
+        sales.MapGet("/invoices/assets", (string? search, long? invoiceId, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInvoiceAssets(search, invoiceId), ct))
+            .WithName("GetInvoiceAssets").Produces<IReadOnlyList<InvoiceAssetDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/invoices/assets/{assetId:long}/preview", (long assetId, DateOnly docDate, decimal netPrice, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetInvoiceAssetPreview(assetId, docDate, netPrice), ct))
+            .WithName("GetInvoiceAssetPreview").Produces<InvoiceAssetPreviewDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/invoices/asset-sales-check", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) =>
+                sender.Send(new GetAssetSalesCheck(from, to), ct))
+            .WithName("GetAssetSalesCheck").Produces<IReadOnlyList<AssetSaleGapDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/invoices/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInvoice(id), ct))
             .WithName("GetInvoice").Produces<SalesInvoiceDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/invoices/generate", (GenerateInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

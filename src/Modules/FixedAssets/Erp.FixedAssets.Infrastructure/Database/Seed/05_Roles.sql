@@ -58,7 +58,9 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         -- M5 (M5 8): ciorna ieșirii, aprobarea, stornarea.
         (N'ADMIN_PATRIMONIU',  N'FixedAssets.Disposal.Create'),
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Disposal.Approve'),
-        (N'CONTABIL_SEF',      N'FixedAssets.Disposal.Reverse')
+        (N'CONTABIL_SEF',      N'FixedAssets.Disposal.Reverse'),
+        -- Linia FV-MF a facturii de vanzare (M5 8, pasul M5.3); dreptul e al Vanzarilor, legat doar daca exista.
+        (N'CONTABIL_MF',       N'Sales.Invoice.AssetLine')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

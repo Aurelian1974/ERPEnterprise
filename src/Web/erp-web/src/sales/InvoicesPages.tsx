@@ -16,8 +16,8 @@ import { CreditCard } from './CreditNotesPages';
 import { SendForm, TotalsRow, useRunner } from './DocumentParts';
 import { DraftPriceApproval } from './OrderPricingPanel';
 import {
-  EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, InvoiceStatus, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
-  invoiceStatusKey, invoicesApi, useInvoice, useInvoices, useOpenAdvances, useSubmissions, vatSummary, type InvoiceDetail, type SaveInvoice,
+  ASSET_SALE, EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, InvoiceStatus, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
+  invoiceStatusKey, invoicesApi, useInvoice, useInvoiceAssetPreview, useInvoiceAssets, useInvoices, useOpenAdvances, useSubmissions, vatSummary, type InvoiceDetail, type SaveInvoice,
 } from './invoicesApi';
 import { dateText, errorText, moneyText, numberText, optionalNumber, parseNumber } from './salesApi';
 
@@ -71,7 +71,7 @@ export function InvoicesPage() {
               if (tx.behavior === 'Invoice.Advance') void navigate('/vanzari/facturi-avans');
               else if (tx.behavior === 'Invoice.FromBillingPlan') void navigate('/vanzari/facturare-recurenta');
               else if (tx.behavior === 'Invoice.FromConsignment') void navigate('/vanzari/consignatie');
-              else void navigate(`/vanzari/facturi/nou?tx=${tx.id}${tx.behavior === WITH_DELIVERY ? '&livrare=1' : ''}`);
+              else void navigate(`/vanzari/facturi/nou?tx=${tx.id}${tx.behavior === WITH_DELIVERY ? '&livrare=1' : ''}${tx.behavior === ASSET_SALE ? '&mf=1' : ''}`);
             }}
             onGenerate={async (tx, picks) => { const saved = await invoicesApi.generate(tx.id, picks); void navigate(`/vanzari/facturi/${saved.id}`); }}
             onClose={() => setWizard(false)} />
@@ -121,7 +121,10 @@ export function InvoicesPage() {
   );
 }
 
-interface LineDraft { readonly key: number; readonly variant: { id: number; label: string } | undefined; readonly qty: string; readonly price: string; readonly discount: string }
+interface LineDraft {
+  readonly key: number; readonly variant: { id: number; label: string } | undefined; readonly asset?: { id: number; label: string } | undefined;
+  readonly qty: string; readonly price: string; readonly discount: string;
+}
 interface InvoiceDraft {
   readonly partner: { id: number; name: string } | undefined; readonly warehouseId: number | undefined; readonly docDate: string;
   readonly customerOrderRef: string; readonly buyerReference: string; readonly notes: string; readonly lines: readonly LineDraft[];
@@ -132,25 +135,29 @@ const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, qty: '
 const badQty = (text: string) => { const v = parseNumber(text); return Number.isNaN(v) || v <= 0; };
 const badOptional = (text: string, max?: number) => { if (text.trim() === '') return false; const v = parseNumber(text); return Number.isNaN(v) || v < 0 || (max !== undefined && v > max); };
 const badLine = (l: LineDraft) => l.variant === undefined || badQty(l.qty) || badOptional(l.price) || badOptional(l.discount, 100);
+/** Linia FV-MF: fisa aleasa, pretul fara TVA obligatoriu (cantitatea e 1), discountul optional sub 100%. */
+const badAssetLine = (l: LineDraft) => l.asset === undefined || l.price.trim() === '' || badOptional(l.price) || badOptional(l.discount, 99.99);
 
-/** Erorile facturii manuale: clientul, gestiunea (doar la factura cu livrare) si liniile (cantitate pozitiva, pret si discount optionale). */
-export function manualInvoiceErrors(d: InvoiceDraft, withDelivery: boolean) {
+/** Erorile facturii manuale: clientul, gestiunea (doar la factura cu livrare) si liniile (cantitate pozitiva, pret si discount optionale; la FV-MF fisa si pretul, fara fise repetate). */
+export function manualInvoiceErrors(d: InvoiceDraft, withDelivery: boolean, assetSale = false) {
+  const assets = d.lines.map((l) => l.asset?.id).filter((id) => id !== undefined);
   return {
     partner: d.partner === undefined,
     warehouse: withDelivery && d.warehouseId === undefined,
-    lines: d.lines.length === 0 || d.lines.some(badLine),
+    lines: d.lines.length === 0 || d.lines.some(assetSale ? badAssetLine : badLine) || new Set(assets).size !== assets.length,
   };
 }
 
-function toSave(d: InvoiceDraft, transactionTypeId: number, withDelivery: boolean): SaveInvoice {
+function toSave(d: InvoiceDraft, transactionTypeId: number, withDelivery: boolean, assetSale = false): SaveInvoice {
   const text = (v: string) => (v.trim() === '' ? null : v.trim());
   return {
     id: null, transactionTypeId, docDate: d.docDate, partnerId: d.partner?.id ?? 0, currencyCode: null, paymentTermDays: null, paymentMethodId: null,
     paymentScheduleTemplateId: null, customerOrderRef: text(d.customerOrderRef), contractRef: null, buyerReference: text(d.buyerReference), notes: text(d.notes),
     warehouseId: withDelivery ? d.warehouseId ?? null : null, deliveryPointId: null, removeLineIds: null, rowVersion: null,
     lines: d.lines.map((l) => ({
-      salesOrderLineId: null, itemVariantId: l.variant?.id ?? 0, serviceText: null, uomId: null, qty: parseNumber(l.qty), unitPrice: optionalNumber(l.price),
-      discountPct: optionalNumber(l.discount), vatRateId: null, customerItemCode: null, lots: null,
+      salesOrderLineId: null, itemVariantId: assetSale ? null : l.variant?.id ?? 0, serviceText: null, uomId: null, qty: assetSale ? 1 : parseNumber(l.qty),
+      unitPrice: optionalNumber(l.price), discountPct: optionalNumber(l.discount), vatRateId: null, customerItemCode: null, lots: null,
+      assetId: assetSale ? l.asset?.id ?? null : null,
     })),
   };
 }
@@ -160,6 +167,7 @@ export function NewInvoicePage() {
   const [params] = useSearchParams();
   const tx = Number(params.get('tx')) || undefined;
   const withDelivery = params.get('livrare') === '1';
+  const assetSale = params.get('mf') === '1';
   const navigate = useNavigate();
   const initial: InvoiceDraft = { partner: undefined, warehouseId: undefined, docDate: todayIso(), customerOrderRef: '', buyerReference: '', notes: '', lines: [emptyLine()] };
   const [d, setD] = useState(initial);
@@ -169,18 +177,18 @@ export function NewInvoicePage() {
   const { markClean } = useUnsavedChanges(dirty);
   const warehouses = useWarehouses('');
   const own = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && !w.isBlocked && w.kind !== AT_THIRD_PARTY);
-  const errors = manualInvoiceErrors(d, withDelivery);
+  const errors = manualInvoiceErrors(d, withDelivery, assetSale);
   const set = (patch: Partial<InvoiceDraft>) => setD({ ...d, ...patch });
   const setLine = (key: number, patch: Partial<LineDraft>) => set({ lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
-  const title = t(withDelivery ? 'sales.inv.newWithDelivery' : 'sales.inv.newManual');
+  const title = t(assetSale ? 'sales.inv.newAssetSale' : withDelivery ? 'sales.inv.newWithDelivery' : 'sales.inv.newManual');
   if (tx === undefined) return <Shell title={title}><p className="banner warn">{t('sales.dn.noTransaction')}</p></Shell>;
   const save = () => {
     setShow(true);
     if (errors.partner || errors.warehouse || errors.lines) return;
-    void run(() => invoicesApi.save(toSave(d, tx, withDelivery)), t('common.saved'), (r) => { markClean(); void navigate(`/vanzari/facturi/${r.id}`); });
+    void run(() => invoicesApi.save(toSave(d, tx, withDelivery, assetSale)), t('common.saved'), (r) => { markClean(); void navigate(`/vanzari/facturi/${r.id}`); });
   };
   return (
-    <Shell title={title} crumb={title} sub={t(withDelivery ? 'sales.inv.withDeliveryHelp' : 'sales.inv.manualHelp')}>
+    <Shell title={title} crumb={title} sub={t(assetSale ? 'sales.inv.assetSaleHelp' : withDelivery ? 'sales.inv.withDeliveryHelp' : 'sales.inv.manualHelp')}>
       <section className="card">
         <div className="form-grid">
           <label>{t('sales.doc.customer')} *
@@ -202,6 +210,7 @@ export function NewInvoicePage() {
         </div>
         <label className="stacked">{t('field.notes')}<textarea className="cell-input" rows={2} maxLength={1000} value={d.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
         <h2>{t('sales.doc.lines')}</h2>
+        {assetSale ? <AssetLines lines={d.lines} docDate={d.docDate} show={show} onChange={setLine} onRemove={(key) => set({ lines: d.lines.filter((x) => x.key !== key) })} /> : (
         <table className="simple">
           <thead><tr><th scope="col">{t('sales.doc.col.item')}</th><th scope="col" className="num">{t('sales.doc.col.qty')}</th>
             <th scope="col" className="num">{t('sales.doc.col.price')}</th><th scope="col" className="num">{t('sales.dn.discount')}</th><th scope="col" /></tr></thead>
@@ -216,7 +225,7 @@ export function NewInvoicePage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>)}
         <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>{t('sales.doc.addLine')}</button>
         {show && errors.lines && <p className="field-error" role="alert">{t('sales.dn.err.lines')}</p>}
         <ErrorBanner message={error} />
@@ -226,6 +235,64 @@ export function NewInvoicePage() {
         </div>
       </section>
     </Shell>
+  );
+}
+
+/** Liniile facturii FV-MF (m5-01): fisa cautata dupa numarul de inventar, pretul fara TVA si previzualizarea iesirii (valoarea ramasa, rezultatul estimat). */
+function AssetLines({ lines, docDate, show, onChange, onRemove }: {
+  readonly lines: readonly LineDraft[]; readonly docDate: string; readonly show: boolean;
+  readonly onChange: (key: number, patch: Partial<LineDraft>) => void; readonly onRemove: (key: number) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const assets = useInvoiceAssets(search.trim());
+  const taken = new Set(lines.map((l) => l.asset?.id));
+  const options = (assets.data ?? []).filter((a) => !taken.has(a.assetId));
+  return (
+    <>
+      <input className="cell-input search" type="search" value={search} placeholder={t('sales.inv.asset.search')} aria-label={t('sales.inv.asset.search')}
+        onChange={(e) => setSearch(e.target.value)} />
+      <table className="simple">
+        <thead><tr><th scope="col">{t('sales.inv.asset.col')}</th><th scope="col" className="num">{t('sales.inv.asset.netPrice')}</th>
+          <th scope="col" className="num">{t('sales.dn.discount')}</th><th scope="col" className="num">{t('sales.inv.asset.netBook')}</th>
+          <th scope="col" className="num">{t('sales.inv.asset.gainLoss')}</th><th scope="col" /></tr></thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.key} className={show && badAssetLine(l) ? 'invalid' : ''}>
+              <td>
+                <select className="cell-input" value={l.asset?.id ?? ''} aria-label={t('sales.inv.asset.col')}
+                  onChange={(e) => {
+                    const chosen = options.find((a) => a.assetId === Number(e.target.value));
+                    onChange(l.key, { asset: chosen === undefined ? undefined : { id: chosen.assetId, label: `${chosen.inventoryNumber} · ${chosen.name}` } });
+                  }}>
+                  <option value="">{t('sales.inv.asset.choose')}</option>
+                  {l.asset !== undefined && <option value={l.asset.id}>{l.asset.label}</option>}
+                  {options.map((a) => <option key={a.assetId} value={a.assetId}>{`${a.inventoryNumber} · ${a.name}`}</option>)}
+                </select>
+              </td>
+              <td><input className="cell-input num" inputMode="decimal" value={l.price} onChange={(e) => onChange(l.key, { price: e.target.value })} aria-label={t('sales.inv.asset.netPrice')} /></td>
+              <td><input className="cell-input num" inputMode="decimal" value={l.discount} onChange={(e) => onChange(l.key, { discount: e.target.value })} aria-label={t('sales.dn.discount')} /></td>
+              <AssetPreviewCells assetId={l.asset?.id} docDate={docDate} price={l.price} discount={l.discount} />
+              <td><button type="button" className="btn ghost small" onClick={() => onRemove(l.key)}>{t('sales.doc.removeLine')}</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** Valoarea ramasa si rezultatul estimat ale iesirii; pretul net (dupa discount) il calculeaza serverul, aici se trimite pretul si se afiseaza raspunsul. */
+function AssetPreviewCells({ assetId, docDate, price, discount }: { readonly assetId: number | undefined; readonly docDate: string; readonly price: string; readonly discount: string }) {
+  const value = optionalNumber(price);
+  const off = optionalNumber(discount);
+  const preview = useInvoiceAssetPreview(assetId, docDate, value === null || Number.isNaN(value) || (off !== null && off > 0) ? undefined : value);
+  if (assetId === undefined) return <><td className="num">—</td><td className="num">—</td></>;
+  if (off !== null && off > 0) return <><td className="num">{preview.data === undefined ? '—' : moneyText(preview.data.netBook)}</td><td className="num muted small">{t('sales.inv.asset.afterSave')}</td></>;
+  return (
+    <>
+      <td className="num">{preview.data === undefined ? '—' : moneyText(preview.data.netBook)}</td>
+      <td className={preview.data !== undefined && preview.data.estimatedGainLoss < 0 ? 'num negative' : 'num'}>{preview.data === undefined ? '—' : moneyText(preview.data.estimatedGainLoss)}</td>
+    </>
   );
 }
 
@@ -333,7 +400,8 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
               <td>{l.lineNo}</td>
               <td>{l.variantCode != null ? `${l.variantCode} · ${l.description ?? ''}` : l.description ?? l.serviceText ?? '—'}
                 {l.serviceText != null && l.variantCode != null && <div className="muted small">{l.serviceText}</div>}
-                {l.customerItemCode != null && <div className="muted small">{t('sales.dn.customerCode')}: {l.customerItemCode}</div>}</td>
+                {l.customerItemCode != null && <div className="muted small">{t('sales.dn.customerCode')}: {l.customerItemCode}</div>}
+                {l.assetInventoryNumber != null && <div className="muted small">{t('sales.inv.asset.col')}: {l.assetInventoryNumber}</div>}</td>
               <td>
                 {l.deliveryNoteId != null && <Link to={`/vanzari/avize/${l.deliveryNoteId}`}>{l.deliveryNoteNumber ?? `#${l.deliveryNoteId}`}</Link>}
                 {l.deliveryNoteId == null && l.salesOrderId != null && <Link to={`/vanzari/comenzi/${l.salesOrderId}`}>{l.salesOrderNumber ?? `#${l.salesOrderId}`}</Link>}

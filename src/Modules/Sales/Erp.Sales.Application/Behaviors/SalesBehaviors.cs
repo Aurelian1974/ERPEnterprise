@@ -18,7 +18,7 @@ public sealed record SalesBehavior(string Behavior, string DocumentType, Transac
 public sealed record ShippedTransaction(string Code, string Name, string Behavior);
 
 /// <summary>
-/// Cele 26 de comportamente si tranzactii livrate ale vanzarilor (V1 3.2, cu RC-SGR din V6). Starile surselor: oferta 6 Trimisa, 7 Acceptata (V3 3.2);
+/// Cele 27 de comportamente si tranzactii livrate ale vanzarilor (V1 3.2, cu RC-SGR din V6 si FV-MF din 02.15 M5). Starile surselor: oferta 6 Trimisa, 7 Acceptata (V3 3.2);
 /// comanda 3 Confirmata, 4 Inchisa (facturarea continua, V3 3.5); dispozitia 6 Pregatita (V4 3.1); avizul 3 Validat, 6 Plecat, 7 Livrat, 4 Inchis (V4 3.2);
 /// factura, returul si planul de facturare 3 Validat / Activ.
 /// </summary>
@@ -90,6 +90,8 @@ public static class SalesBehaviors
         From("Invoice.Advance", D.Invoice, G.Advance, [Header(D.Order, false, OrderConfirmed, "SAME_CUSTOMER")], Invoicing, true),
         From("Invoice.FromBillingPlan", D.Invoice, G.Billing, [Line(D.BillingPlan, true, Validated, "SAME_CUSTOMER")], Invoicing, true),
         From("Invoice.FromConsignment", D.Invoice, G.Invoice, [Line(D.DeliveryNote, true, DeliveryValidated, "SAME_CUSTOMER", "CONSIGNMENT")], Invoicing, true),
+        // Vanzarea mijloacelor fixe (02.15 M5 3.2, pasul M5.3): fara sursa, doar linii MF-VANZARE legate de o fisa; validarea genereaza iesirea IMF-VZ.
+        Manual("Invoice.AssetSale", D.Invoice, Invoicing),
         From("Return.FromDeliveryNote", D.CustomerReturn, G.Return, [Line(D.DeliveryNote, true, DeliveryAny, "SAME_CUSTOMER")], Logistic, true),
         Manual("Return.Manual", D.CustomerReturn, Logistic),
         Manual("Return.Deposit", D.CustomerReturn, Logistic),
@@ -121,6 +123,7 @@ public static class SalesBehaviors
         new("FV-AVS", "Factură de avans", "Invoice.Advance"),
         new("FV-REC", "Factură din planul de facturare recurentă", "Invoice.FromBillingPlan"),
         new("FV-CSG", "Factură din consumul raportat în consignație", "Invoice.FromConsignment"),
+        new("FV-MF", "Factură de vânzare a mijloacelor fixe", "Invoice.AssetSale"),
         new("RC-AV", "Retur de la client din aviz", "Return.FromDeliveryNote"),
         new("RC-MAN", "Retur de la client fără document sursă", "Return.Manual"),
         new("RC-SGR", "Retur de ambalaje SGR goale", "Return.Deposit"),

@@ -2,6 +2,7 @@ using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Disposals;
+using Erp.FixedAssets.Contracts;
 
 namespace Erp.FixedAssets.Infrastructure.Disposals;
 
@@ -80,6 +81,45 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     public async Task<IReadOnlyList<RecoveryVariantDto>> SearchRecoveryVariantsAsync(string? search, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<RecoveryVariantDto>(Command("fa.usp_RecoveryVariant_Search", new { Search = search }, ct)).ConfigureAwait(false)];
+
+    public async Task<IReadOnlyList<SaleableAssetDto>> SearchSaleableAsync(int companyId, string? search, long? salesInvoiceId, DateOnly date,
+        CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<SaleableAssetDto>(Command("fa.usp_AssetSale_Search",
+            new { CompanyId = companyId, Search = search, SalesInvoiceId = salesInvoiceId, Date = Date(date) }, ct)).ConfigureAwait(false)];
+
+    public async Task<IReadOnlyList<SaleableAssetDto>> GetSaleableAsync(int companyId, IReadOnlyList<long> assetIds, DateOnly date, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<SaleableAssetDto>(Command("fa.usp_AssetSale_Get",
+            new { CompanyId = companyId, Date = Date(date), Assets = AssetIds(assetIds) }, ct)).ConfigureAwait(false)];
+
+    public async Task<IReadOnlyList<SaleableAssetDto>> ReserveForSaleAsync(int companyId, int userId, long salesInvoiceId, DateOnly date,
+        IReadOnlyList<long> assetIds, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<SaleableAssetDto>(Command("fa.usp_AssetSale_Reserve", new
+        {
+            CompanyId = companyId, UserId = userId, SalesInvoiceId = salesInvoiceId, Date = Date(date), Assets = AssetIds(assetIds),
+        }, ct)).ConfigureAwait(false)];
+
+    private static SqlMapper.ICustomQueryParameter AssetIds(IEnumerable<long> assetIds)
+    {
+        var table = new DataTable();
+        table.Columns.Add("Id", typeof(long));
+        foreach (var id in assetIds.Distinct())
+        {
+            table.Rows.Add(id);
+        }
+
+        return table.AsTableValuedParameter("fa.AssetIdList");
+    }
+
+    public async Task<IReadOnlyList<AssetSalePreviewBook>> PreviewSaleAsync(int companyId, long assetId, DateOnly date, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<AssetSalePreviewBook>(Command("fa.usp_AssetSale_Preview",
+            new { CompanyId = companyId, AssetId = assetId, Date = Date(date) }, ct)).ConfigureAwait(false)];
+
+    public Task<int?> SaleTransactionAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<int?>(Command("fa.usp_AssetSale_Transaction", new { CompanyId = companyId }, ct));
+
+    public Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<long?>(Command("fa.usp_AssetDisposal_FindBySource",
+            new { CompanyId = companyId, SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId }, ct));
 
     private static SqlMapper.ICustomQueryParameter RecoveryTable(IEnumerable<AssetDisposalRecoveryRecord> recoveries)
     {

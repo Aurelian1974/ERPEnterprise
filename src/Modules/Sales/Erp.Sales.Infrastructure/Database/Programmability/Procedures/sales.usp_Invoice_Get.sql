@@ -42,7 +42,7 @@ BEGIN
            l.VatRateId, l.VatPercent, l.VatCategoryCode, l.VatExemptionReasonId, er.Code AS VatExemptionReasonCode, l.NetAmount, l.VatAmount, l.NetAmountRon,
            l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryDate, l.UnitCostRon, l.CostAmountRon, l.ServiceText, l.DeliveryPointId,
            l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, adv.Number AS AdvanceInvoiceNumber, l.OriginalInvoiceLineId,
-           l.OriginalInvoiceId, oi.Number AS OriginalInvoiceNumber, l.ReturnLineId
+           l.OriginalInvoiceId, oi.Number AS OriginalInvoiceNumber, l.ReturnLineId, l.AssetId, l.AssetInventoryNumber
     FROM sales.SalesInvoiceLine AS l
     JOIN core.UnitOfMeasure AS uom ON uom.Id = l.UomId
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId

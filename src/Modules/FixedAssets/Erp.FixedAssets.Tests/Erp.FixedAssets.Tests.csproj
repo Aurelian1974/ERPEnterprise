@@ -24,6 +24,8 @@
     <!-- Factura de furnizor ca sursa a intrarii (M2.4), ca in Erp.Host. -->
     <ProjectReference Include="..\..\Purchasing\Erp.Purchasing.Infrastructure\Erp.Purchasing.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Inventory\Erp.Inventory.Infrastructure\Erp.Inventory.Infrastructure.csproj" />
+    <!-- Factura FV-MF de vanzare a mijloacelor fixe (M5.3), ca in Erp.Host. -->
+    <ProjectReference Include="..\..\Sales\Erp.Sales.Infrastructure\Erp.Sales.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
   </ItemGroup>
 

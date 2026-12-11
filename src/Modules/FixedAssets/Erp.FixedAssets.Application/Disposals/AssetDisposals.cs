@@ -101,7 +101,30 @@ public interface IAssetDisposalStore
     Task<byte[]> SetRecoveryAsync(int companyId, long id, int? stockDocumentId, string? stockNumber, CancellationToken ct);
 
     Task<IReadOnlyList<RecoveryVariantDto>> SearchRecoveryVariantsAsync(string? search, CancellationToken ct);
+
+    /// <summary>Fisele vandabile pe factura FV-MF (fa.usp_AssetSale_Search, pasul M5.3).</summary>
+    Task<IReadOnlyList<SaleableAssetDto>> SearchSaleableAsync(int companyId, string? search, long? salesInvoiceId, DateOnly date, CancellationToken ct);
+
+    /// <summary>Fisele firmei dupa Id (fa.usp_AssetSale_Get).</summary>
+    Task<IReadOnlyList<SaleableAssetDto>> GetSaleableAsync(int companyId, IReadOnlyList<long> assetIds, DateOnly date, CancellationToken ct);
+
+    /// <summary>Rezervarile facturii (fa.usp_AssetSale_Reserve): 65015, 65601, 65603, 65604.</summary>
+    Task<IReadOnlyList<SaleableAssetDto>> ReserveForSaleAsync(int companyId, int userId, long salesInvoiceId, DateOnly date, IReadOnlyList<long> assetIds,
+        CancellationToken ct);
+
+    /// <summary>Valorile estimate ale fisei (cu componentele) pe regim la data facturii (fa.usp_AssetSale_Preview); 65015.</summary>
+    Task<IReadOnlyList<AssetSalePreviewBook>> PreviewSaleAsync(int companyId, long assetId, DateOnly date, CancellationToken ct);
+
+    /// <summary>Tranzactia IMF-VZ (Disposal.Sale) activa a firmei; null daca lipseste.</summary>
+    Task<int?> SaleTransactionAsync(int companyId, CancellationToken ct);
+
+    /// <summary>Iesirea validata a unui document sursa (factura); null daca nu exista.</summary>
+    Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
 }
+
+/// <summary>Valorile estimate ale unei fise vandute, pe un regim.</summary>
+public sealed record AssetSalePreviewBook(long AssetId, string InventoryNumber, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation,
+    decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue);
 
 /// <summary>Felurile iesirii (M5 3.1) dupa comportamentul tranzactiei.</summary>
 public static class DisposalKinds
@@ -197,6 +220,19 @@ public static class DisposalAccounting
             {
                 SourceModule = FixedAssetsModule.Code, DocumentId = id, PartnerId = partnerId, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
             };
+    }
+
+    /// <summary>MijlocFixIesit cu nota: la validare pe data documentului, la stornare pe data stornarii.</summary>
+    public static MijlocFixIesit Event(AssetDisposalDto document, PostedAssetDisposal posted, DateOnly date, bool reversal, int companyId, Guid correlationId)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(posted);
+        return new MijlocFixIesit(document.Id, document.Number ?? string.Empty, document.TransactionCode, document.DisposalKind, document.DocumentDate,
+            document.PartnerId, reversal, Values(posted.Effects, reversal))
+        {
+            CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = Build(document.Id, document.Number, document.PartnerId, reversal ? date : document.DocumentDate, posted.Effects, reversal),
+        };
     }
 
     public static IReadOnlyList<DisposedAssetValue> Values(IEnumerable<DisposalEffect> effects, bool reversal)
@@ -494,10 +530,5 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             "Materialele recuperate intră în stoc prin modulul Stocuri, care nu este disponibil; scoateți-le din casare sau activați Stocurile.");
 
     private Task EnqueueAsync(AssetDisposalDto document, PostedAssetDisposal posted, DateOnly date, bool reversal, CancellationToken ct) =>
-        outbox.EnqueueAsync(new MijlocFixIesit(document.Id, document.Number ?? string.Empty, document.TransactionCode, document.DisposalKind,
-            document.DocumentDate, document.PartnerId, reversal, DisposalAccounting.Values(posted.Effects, reversal))
-        {
-            CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
-            Accounting = DisposalAccounting.Build(document.Id, document.Number, document.PartnerId, reversal ? date : document.DocumentDate, posted.Effects, reversal),
-        }, ct);
+        outbox.EnqueueAsync(DisposalAccounting.Event(document, posted, date, reversal, context.CompanyId, context.CorrelationId), ct);
 }

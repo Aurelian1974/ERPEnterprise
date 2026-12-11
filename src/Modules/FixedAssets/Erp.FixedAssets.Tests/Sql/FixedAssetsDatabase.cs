@@ -138,7 +138,7 @@ public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddErpMediator(FixedAssetsApplication.Assembly);
+        services.AddErpMediator([FixedAssetsApplication.Assembly, .. ModuleAssemblies]);
         services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
         services.AddFixedAssetsInfrastructure();
         Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
@@ -151,6 +151,15 @@ public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };
         context.Permissions.UnionWith(Permissions);
         services.AddSingleton<ICurrentContext>(context);
+        Configure(services);
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>Assembly-urile de aplicatie ale altor module ale unui test (de exemplu Vanzarile pentru factura FV-MF).</summary>
+    protected virtual System.Reflection.Assembly[] ModuleAssemblies => [];
+
+    /// <summary>Inregistrarile proprii ale unui test, dupa cele comune.</summary>
+    protected virtual void Configure(IServiceCollection services)
+    {
     }
 }

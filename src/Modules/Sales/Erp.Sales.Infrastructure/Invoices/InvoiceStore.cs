@@ -62,6 +62,14 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         session.Connection.QuerySingleAsync<decimal>(Command("sales.usp_Invoice_CashTotal",
             new { CompanyId = companyId, PartnerId = partnerId, DocDate = Day(docDate), ExcludeInvoiceId = excludeInvoiceId }, ct));
 
+    public Task<AssetSaleItem?> GetAssetSaleItemAsync(CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<AssetSaleItem?>(Command("sales.usp_Invoice_AssetSaleItem", new { }, ct));
+
+    public async Task<IReadOnlyList<AssetSaleLineRow>> GetAssetSaleLinesAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<AssetSaleLineDbRow>(Command("sales.usp_Invoice_AssetSaleLines",
+            new { CompanyId = companyId, From = Day(from), To = Day(to) }, ct)).ConfigureAwait(false))
+            .Select(r => new AssetSaleLineRow(r.InvoiceId, r.Number, Of(r.DocDate), r.LineId, r.AssetId, r.InventoryNumber, r.NetAmountRon))];
+
     public async Task<InvoiceWritten> SaveAsync(int companyId, InvoiceSave save, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(save);
@@ -103,7 +111,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
             l.DiscountPct, l.VatRateId, l.VatPercent, l.VatCategoryCode.Trim(), l.VatExemptionReasonId, l.VatExemptionReasonCode, l.NetAmount, l.VatAmount,
             l.NetAmountRon, l.VatAmountRon, l.CustomerItemCode, l.CnCode, l.DeliveryDate is { } dd ? Of(dd) : null, l.UnitCostRon, l.CostAmountRon,
             l.ServiceText, l.DeliveryPointId, l.BillingPlanLineId, l.ConsignmentReportLineId, l.AdvanceInvoiceId, l.AdvanceInvoiceNumber,
-            l.OriginalInvoiceLineId, l.OriginalInvoiceId, l.OriginalInvoiceNumber, l.ReturnLineId)).ToList();
+            l.OriginalInvoiceLineId, l.OriginalInvoiceId, l.OriginalInvoiceNumber, l.ReturnLineId, l.AssetId, l.AssetInventoryNumber)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new SalesInvoiceVatDto(v.VatCategoryCode.Trim(), v.VatRate,
             v.TaxableAmount, v.VatAmount, v.TaxableAmountRon, v.VatAmountRon, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
         var dues = (await grid.ReadAsync<DueRow>().ConfigureAwait(false)).Select(d => new SalesInvoiceDueDto(d.Seq, Of(d.DueDate), d.Amount)).ToList();
@@ -241,13 +249,16 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         DateTime? CreditPeriodFrom, DateTime? CreditPeriodTo, long? ReplacesInvoiceId, string? ReplacesInvoiceNumber, byte? ApprovalStatus,
         byte? RequiredApprovalLevel, decimal CreditedAmount);
 
+    private sealed record AssetSaleLineDbRow(long InvoiceId, string Number, DateTime DocDate, long LineId, long AssetId, string InventoryNumber,
+        decimal NetAmountRon);
+
     private sealed record LineRow(long Id, short LineNo, byte SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId, string? DeliveryNoteNumber,
         long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, int? ItemVariantId, string? VariantCode, string? Description, bool IsStockable,
         int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
         string VatCategoryCode, int? VatExemptionReasonId, string? VatExemptionReasonCode, decimal NetAmount, decimal VatAmount, decimal NetAmountRon,
         decimal VatAmountRon, string? CustomerItemCode, string? CnCode, DateTime? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
         string? ServiceText, int? DeliveryPointId, long? BillingPlanLineId, long? ConsignmentReportLineId, long? AdvanceInvoiceId, string? AdvanceInvoiceNumber,
-        long? OriginalInvoiceLineId, long? OriginalInvoiceId, string? OriginalInvoiceNumber, long? ReturnLineId);
+        long? OriginalInvoiceLineId, long? OriginalInvoiceId, string? OriginalInvoiceNumber, long? ReturnLineId, long? AssetId, string? AssetInventoryNumber);
 
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, decimal TaxableAmountRon,
         decimal VatAmountRon, string? ExemptionReasonCode, string? ExemptionReasonText);

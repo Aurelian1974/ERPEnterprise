@@ -52,11 +52,11 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
 
     [Fact]
     [Trait("Criteriu", "02.03-V1-A1")]
-    public async Task The_core_catalog_sees_the_26_behaviors_and_lists_the_delivery_note_transactions()
+    public async Task The_core_catalog_sees_the_27_behaviors_and_lists_the_delivery_note_transactions()
     {
         await InTransaction(async services =>
         {
-            Assert.Equal(26, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "sales"));
+            Assert.Equal(27, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "sales"));
             var notes = await services.GetRequiredService<ITransactionTypeService>().ListForUserAsync(Database.CompanyId, SalesDocumentTypes.DeliveryNote, Ct);
             Assert.Equal(["AV-CV", "AV-DL", "AV-CSG", "AV-MAN", "AV-STO"], notes.Select(t => t.Code));
         });
@@ -102,7 +102,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         Assert.Equal(["Sales.BillingPlan.Manage", "Sales.Credit.Edit", "Sales.Credit.Validate", "Sales.CustomerItem.Manage", "Sales.CustomerTerms.View",
             "Sales.DeliveryNote.Confirm",
             "Sales.DeliveryNote.View", "Sales.EInvoice.Correct", "Sales.EInvoice.Resubmit", "Sales.EInvoice.View", "Sales.Invoice.Advance",
-            "Sales.Invoice.Edit", "Sales.Invoice.Mass", "Sales.Invoice.Validate", "Sales.Invoice.View", "Sales.Invoice.WithDelivery",
+            "Sales.Invoice.AssetLine", "Sales.Invoice.Edit", "Sales.Invoice.Mass", "Sales.Invoice.Validate", "Sales.Invoice.View", "Sales.Invoice.WithDelivery",
             "Sales.Order.View", "Sales.Price.Override", "Sales.PriceList.View", "Sales.Proforma.Cancel", "Sales.Proforma.Edit",
             "Sales.Proforma.Issue", "Sales.Proforma.LinkPayment", "Sales.Proforma.View", "Sales.Quote.View", "Sales.Return.View"], await Of("OPERATOR_FACTURARE"));
         Assert.Equal(["Sales.Commission.View", "Sales.Credit.ViewExposure", "Sales.CustomerTerms.View", "Sales.Discount.View", "Sales.EInvoice.Correct",

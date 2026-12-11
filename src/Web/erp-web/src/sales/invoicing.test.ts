@@ -87,6 +87,16 @@ describe('factura manuala si planul recurent (v5-07, v5-08)', () => {
     expect(manualInvoiceErrors({ ...d, lines: [line({ discount: '120' })] }, false).lines).toBe(true);
   });
 
+  it('factura FV-MF (M5.3): fisa si pretul fara TVA obligatorii, fara fise repetate', () => {
+    const asset = (id: number, patch: object = {}) => line({ key: id, variant: undefined, asset: { id, label: `MF-${id}` }, qty: '', price: '1000', ...patch });
+    const d = { partner: { id: 1, name: 'C' }, warehouseId: undefined, docDate: '2026-12-05', customerOrderRef: '', buyerReference: '', notes: '', lines: [asset(1), asset(2)] };
+    expect(manualInvoiceErrors(d, false, true).lines).toBe(false);
+    expect(manualInvoiceErrors({ ...d, lines: [asset(1, { price: '' })] }, false, true).lines).toBe(true);
+    expect(manualInvoiceErrors({ ...d, lines: [asset(1, { asset: undefined })] }, false, true).lines).toBe(true);
+    expect(manualInvoiceErrors({ ...d, lines: [asset(1), asset(1, { key: 9 })] }, false, true).lines).toBe(true);
+    expect(manualInvoiceErrors({ ...d, lines: [asset(1, { discount: '100' })] }, false, true).lines).toBe(true);
+  });
+
   it('planul: ziua 0–28, intervalul la N luni, linia cu text cere UM, perioada in ordine', () => {
     const planLine = (patch: object = {}) => ({ key: 1, id: null, variant: undefined, text: 'Mentenanță {perioada}', qty: '1', price: '1000', vatRateId: 1, uomId: 3,
       validFrom: '', validTo: '', ...patch });

@@ -334,3 +334,15 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'7588'
 WHERE pm.EventType = 'MiscareStocValidata' AND pm.IsSystem = 1
   AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'CounterIn' AND l.FilterOperationTypeCode = N'RECOVERY_IN');
+
+-- Vanzarea mijloacelor fixe din factura FV-MF (02.15 M5 3.2 pasul 4, pasul M5.3): linia cu fisa are componenta „AssetSale” in locul venitului 707,
+-- contata pe cheia AssetSaleIncome („4111 = 7583”, cu centrul de cost al fisei). Se adauga ambelor variante standard ale modelului FacturaEmisa, doar
+-- daca lipseste, dupa ultima linie.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + 1, 'AssetSale', NULL, 2,
+       'AssetSaleIncome', a.Id, 60, N'{DocumentNumber}'
+FROM fin.PostingModel AS pm
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority IN (10, 90)
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'7583'
+WHERE pm.EventType = 'FacturaEmisa'
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'AssetSale');

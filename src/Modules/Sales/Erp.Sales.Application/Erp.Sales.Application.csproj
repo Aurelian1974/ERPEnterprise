@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\Inventory\Erp.Inventory.Contracts\Erp.Inventory.Contracts.csproj" />
     <!-- Validarea ANAF a XML-ului e-Factura (FACT1, FCN), implementata de Integrari (02.14, I4). -->
     <ProjectReference Include="..\..\Integrations\Erp.Integrations.Contracts\Erp.Integrations.Contracts.csproj" />
+    <ProjectReference Include="..\..\FixedAssets\Erp.FixedAssets.Contracts\Erp.FixedAssets.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

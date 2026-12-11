@@ -35,7 +35,7 @@ public sealed record SalesInvoiceLineDto(long Id, short LineNo, SalesInvoiceLine
     decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, string? CnCode, DateOnly? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
     string? ServiceText, int? DeliveryPointId, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null,
     string? AdvanceInvoiceNumber = null, long? OriginalInvoiceLineId = null, long? OriginalInvoiceId = null, string? OriginalInvoiceNumber = null,
-    long? ReturnLineId = null);
+    long? ReturnLineId = null, long? AssetId = null, string? AssetInventoryNumber = null);
 
 public sealed record SalesInvoiceVatDto(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, decimal TaxableAmountRon,
     decimal VatAmountRon, string? ExemptionReasonCode, string? ExemptionReasonText);
@@ -113,7 +113,10 @@ public sealed record InvoiceLineSave(short LineNo, SalesInvoiceLineSource Source
     string VatCategoryCode, int? VatExemptionReasonId, decimal NetAmount, decimal VatAmount, decimal NetAmountRon, decimal VatAmountRon,
     string? CustomerItemCode, string? CnCode, int? DeliveryPointId, DateOnly? DeliveryDate, decimal? UnitCostRon, decimal? CostAmountRon,
     long? SalesOrderId = null, long? BillingPlanLineId = null, long? ConsignmentReportLineId = null, long? AdvanceInvoiceId = null,
-    long? OriginalInvoiceLineId = null, long? OriginalInvoiceId = null, long? ReturnLineId = null);
+    long? OriginalInvoiceLineId = null, long? OriginalInvoiceId = null, long? ReturnLineId = null, long? AssetId = null, string? AssetInventoryNumber = null);
+
+/// <summary>Varianta MF-VANZARE, UM ei de baza si cota implicita (pasul M5.3).</summary>
+public sealed record AssetSaleItem(int VariantId, int UomId, int VatRateId);
 
 public sealed record InvoiceSave(long? Id, int TransactionTypeId, SalesInvoiceKind InvoiceKind, DateOnly DocDate, DateOnly? TaxPointDate, int PartnerId,
     int? PayerPartnerId, int? DeliveryPointId, int? WarehouseId, long? InternalDeliveryNoteId, string CurrencyCode, decimal ExchangeRate,
@@ -148,6 +151,12 @@ public interface IInvoiceStore
 
     /// <summary>Totalul in lei al facturilor validate cu plata numerar ale clientului in ziua data, fara factura data (Legea 70/2015).</summary>
     Task<decimal> GetCashTotalAsync(int companyId, int partnerId, DateOnly docDate, long excludeInvoiceId, CancellationToken ct);
+
+    /// <summary>Articolul tehnic MF-VANZARE al liniei FV-MF (sales.usp_Invoice_AssetSaleItem); null daca lipseste.</summary>
+    Task<AssetSaleItem?> GetAssetSaleItemAsync(CancellationToken ct);
+
+    /// <summary>Liniile FV-MF validate in interval (sales.usp_Invoice_AssetSaleLines, concordanta ASSET_SALES).</summary>
+    Task<IReadOnlyList<AssetSaleLineRow>> GetAssetSaleLinesAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 
     Task<InvoiceWritten> SaveAsync(int companyId, InvoiceSave save, int userId, CancellationToken ct);
 
@@ -202,7 +211,7 @@ public sealed record GenerateInvoice(int TransactionTypeId, IReadOnlyList<Genera
 /// sau articol, ca pe aviz, cu loturile alese optional).
 /// </summary>
 public sealed record SalesInvoiceLineInput(long? SalesOrderLineId, int? ItemVariantId, string? ServiceText, int? UomId, decimal Qty, decimal? UnitPrice,
-    decimal? DiscountPct, int? VatRateId, string? CustomerItemCode, IReadOnlyList<SalesDeliveryNoteLotInput>? Lots);
+    decimal? DiscountPct, int? VatRateId, string? CustomerItemCode, IReadOnlyList<SalesDeliveryNoteLotInput>? Lots, long? AssetId = null);
 
 /// <summary>
 /// Salveaza ciorna facturii (V5 3.1). Antetul (data, termenul, modalitatea, sablonul de scadente, referintele, textele) se schimba pe orice ciorna; liniile
@@ -257,11 +266,12 @@ public sealed class SaveInvoiceValidator : AbstractValidator<SaveInvoice>
             l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m).When(x => x.UnitPrice is not null);
             l.RuleFor(x => x.DiscountPct).InclusiveBetween(0m, 100m).When(x => x.DiscountPct is not null);
             l.RuleFor(x => x.ServiceText).MaximumLength(300);
-            l.RuleFor(x => x).Must(x => x.SalesOrderLineId is not null || x.ItemVariantId is not null || !string.IsNullOrWhiteSpace(x.ServiceText))
-                .WithMessage("Linia are un articol, o linie de comandă sau textul serviciului.");
-            l.RuleFor(x => x).Must(x => x.ItemVariantId is not null || x.SalesOrderLineId is not null || (x.UomId is not null && x.UnitPrice is not null
-                    && x.VatRateId is not null))
+            l.RuleFor(x => x).Must(x => x.AssetId is not null || x.SalesOrderLineId is not null || x.ItemVariantId is not null || !string.IsNullOrWhiteSpace(x.ServiceText))
+                .WithMessage("Linia are un articol, o linie de comandă, o fișă de mijloc fix sau textul serviciului.");
+            l.RuleFor(x => x).Must(x => x.AssetId is not null || x.ItemVariantId is not null || x.SalesOrderLineId is not null || (x.UomId is not null
+                    && x.UnitPrice is not null && x.VatRateId is not null))
                 .WithMessage("Linia de serviciu are unitatea de măsură, prețul și cota de TVA.");
+            l.RuleFor(x => x.UnitPrice).NotNull().When(x => x.AssetId is not null).WithMessage("Linia cu fișă are prețul fără TVA.");
             l.RuleFor(x => x.CustomerItemCode).MaximumLength(50);
         });
         RuleFor(x => x.PaymentTermDays).InclusiveBetween((short)0, (short)365).When(x => x.PaymentTermDays is not null);

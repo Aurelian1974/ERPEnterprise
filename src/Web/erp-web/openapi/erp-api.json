@@ -71857,6 +71857,168 @@
         }
       }
     },
+    "/api/sales/invoices/assets": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetInvoiceAssets",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceAssetDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/invoices/assets/{assetId}/preview": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetInvoiceAssetPreview",
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "docDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "netPrice",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceAssetPreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/invoices/asset-sales-check": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetAssetSalesCheck",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetSaleGapDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/invoices/{id}": {
       "get": {
         "tags": [
@@ -96404,6 +96566,46 @@
               "integer"
             ],
             "format": "int16"
+          }
+        }
+      },
+      "AssetSaleGapDto": {
+        "required": [
+          "invoiceId",
+          "number",
+          "docDate",
+          "lineId",
+          "assetId",
+          "inventoryNumber",
+          "netAmountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "docDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "netAmountRon": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -126217,6 +126419,77 @@
           }
         }
       },
+      "InvoiceAssetDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "InvoiceAssetPreviewDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "grossBook",
+          "accumulatedBook",
+          "exitMonthDepreciation",
+          "netBook",
+          "netTax",
+          "revaluationReserve",
+          "estimatedGainLoss"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "grossBook": {
+            "type": "number",
+            "format": "double"
+          },
+          "accumulatedBook": {
+            "type": "number",
+            "format": "double"
+          },
+          "exitMonthDepreciation": {
+            "type": "number",
+            "format": "double"
+          },
+          "netBook": {
+            "type": "number",
+            "format": "double"
+          },
+          "netTax": {
+            "type": "number",
+            "format": "double"
+          },
+          "revaluationReserve": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimatedGainLoss": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "InvoiceGrouping": {
         "type": "integer"
       },
@@ -155738,6 +156011,19 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "assetInventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -155822,6 +156108,13 @@
             "items": {
               "$ref": "#/components/schemas/SalesDeliveryNoteLotInput"
             }
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },

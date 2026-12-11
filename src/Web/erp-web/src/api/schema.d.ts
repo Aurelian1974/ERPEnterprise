@@ -14165,6 +14165,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInvoiceAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/assets/{assetId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInvoiceAssetPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/asset-sales-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetSalesCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices/{id}": {
         parameters: {
             query?: never;
@@ -19800,6 +19848,20 @@ export interface components {
             costCenterId: null | number;
             /** Format: int16 */
             remainingLifeMonths: null | number;
+        };
+        AssetSaleGapDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            number: string;
+            /** Format: date */
+            docDate: string;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            /** Format: double */
+            netAmountRon: number;
         };
         AssetSourceDto: {
             /** Format: int64 */
@@ -27958,6 +28020,31 @@ export interface components {
             partnerId: number;
             contactEmail: null | string;
             language: null | string;
+        };
+        InvoiceAssetDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            name: string;
+        };
+        InvoiceAssetPreviewDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: string;
+            /** Format: double */
+            grossBook: number;
+            /** Format: double */
+            accumulatedBook: number;
+            /** Format: double */
+            exitMonthDepreciation: number;
+            /** Format: double */
+            netBook: number;
+            /** Format: double */
+            netTax: number;
+            /** Format: double */
+            revaluationReserve: number;
+            /** Format: double */
+            estimatedGainLoss: number;
         };
         InvoiceGrouping: number;
         InvoiceHeaderInput: {
@@ -36209,6 +36296,9 @@ export interface components {
             originalInvoiceNumber?: null | string;
             /** Format: int64 */
             returnLineId?: null | number;
+            /** Format: int64 */
+            assetId?: null | number;
+            assetInventoryNumber?: null | string;
         };
         SalesInvoiceLineInput: {
             /** Format: int64 */
@@ -36228,6 +36318,8 @@ export interface components {
             vatRateId: null | number;
             customerItemCode: null | string;
             lots: null | components["schemas"]["SalesDeliveryNoteLotInput"][];
+            /** Format: int64 */
+            assetId?: null | number;
         };
         SalesInvoiceLineSource: number;
         SalesInvoiceRow: {
@@ -98804,6 +98896,104 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInvoiceAssets: {
+        parameters: {
+            query?: {
+                search?: string;
+                invoiceId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceAssetDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInvoiceAssetPreview: {
+        parameters: {
+            query: {
+                docDate: string;
+                netPrice: number;
+            };
+            header?: never;
+            path: {
+                assetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceAssetPreviewDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetSalesCheck: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSaleGapDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

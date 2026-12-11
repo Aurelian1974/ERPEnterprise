@@ -96,15 +96,20 @@ BEGIN
     IF @DocumentType = 5
     BEGIN
         -- Factura (V5): sursa pe antet a regularizarii avansului (FV-AV, FV-LIV, grupul SETTLE); lista si liniile vin cu avansul (V5.2).
+        -- Liniile cu mijloc fix ale facturii FV-MF sunt sursa iesirii IMF-VZ (grupul DISPOSE, Mijloace fixe M5.3); lista ramane goala:
+        -- iesirea se creeaza la validarea facturii, nu se preia manual.
         IF @Mode = 1
             SELECT i.Id AS DocumentId, i.Number, i.DocDate, i.[Status], i.PartnerId, p.Name AS PartnerName, i.CurrencyCode
             FROM sales.SalesInvoice AS i JOIN core.Partner AS p ON p.Id = i.PartnerId
             WHERE 1 = 0;
         ELSE IF @Mode = 2
-            SELECT i.Id AS DocumentId, i.Id AS LineId, i.[Status] AS DocumentStatus, CAST(0 AS decimal(19,6)) AS Qty, i.Number AS Label,
-                   i.CurrencyCode AS Unit
+            SELECT i.Id AS DocumentId, l.Id AS LineId, i.[Status] AS DocumentStatus, l.QtyBase AS Qty,
+                   l.AssetInventoryNumber + N' · ' + ISNULL(l.ServiceText, N'') AS Label, u.Code AS Unit
             FROM sales.SalesInvoice AS i
-            WHERE 1 = 0;
+            JOIN sales.SalesInvoiceLine AS l ON l.InvoiceId = i.Id AND l.AssetId IS NOT NULL
+            JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
+            WHERE i.CompanyId = @CompanyId AND i.IsReversal = 0 AND i.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))
+            ORDER BY i.Id, l.[LineNo];
         ELSE
             SELECT COUNT(*) AS Total FROM sales.SalesInvoice WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
         RETURN;

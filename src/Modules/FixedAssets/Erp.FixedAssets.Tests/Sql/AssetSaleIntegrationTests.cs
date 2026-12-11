@@ -1,0 +1,217 @@
+using System.Text.Json;
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Settlement;
+using Erp.Finance.Infrastructure.Events;
+using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Application.Commissioning;
+using Erp.FixedAssets.Application.Disposals;
+using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Domain;
+using Erp.Sales.Application;
+using Erp.Sales.Application.Credits;
+using Erp.Sales.Application.Invoices;
+using Erp.Sales.Application.Settings;
+using Erp.Sales.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.FixedAssets.Tests.Sql;
+
+/// <summary>
+/// Vanzarea mijloacelor fixe din factura FV-MF (02.15 M5 3.2; pasul M5.3): ciorna facturii rezerva fisa (a doua factura si casarea sunt refuzate, 65603),
+/// panoul fisei estimeaza valoarea neta si rezultatul; validarea facturii creeaza in aceeasi tranzactie iesirea IMF-VZ (venitul liniei, legatura DISPOSE,
+/// fisa in starea 8) si nota „4111 = 7583 + 4427” cu centrul de cost al fisei; daca fisa nu mai poate iesi, factura ramane ciorna si numarul fiscal nu
+/// se consuma; nota de credit integrala storneaza iesirea; concordanta ASSET_SALES ramane goala.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static DateOnly Today => BusinessDay.Today(TimeProvider.System);
+
+    protected override System.Reflection.Assembly[] ModuleAssemblies => [SalesApplication.Assembly];
+
+    protected override void Configure(IServiceCollection services)
+    {
+        Erp.Sales.Infrastructure.SalesInfrastructureRegistration.AddSalesInfrastructure(services);
+        services.AddSingleton<IViesClient, ValidVies>();
+    }
+
+    private async Task Allow()
+    {
+        License.Modules.Add("Sales");
+        Permissions.UnionWith([FixedAssetsPermissions.IntakeCreate, FixedAssetsPermissions.IntakeValidate, FixedAssetsPermissions.AssetView,
+            FixedAssetsPermissions.AssetViewValues, FixedAssetsPermissions.CommissioningManage, FixedAssetsPermissions.DisposalCreate,
+            FixedAssetsPermissions.DisposalApprove, FixedAssetsPermissions.DisposalValidate, FixedAssetsPermissions.DisposalReverse,
+            SalesPermissions.InvoiceView, SalesPermissions.InvoiceEdit, SalesPermissions.InvoiceValidate, SalesPermissions.InvoiceAssetLine,
+            SalesPermissions.CreditNoteEdit, SalesPermissions.CreditNoteValidate, SalesPermissions.CreditNoteApprove]);
+        await InTransaction(services => services.GetRequiredService<ISalesSettingsStore>().EnsureAsync(Database.CompanyId, 1, Ct));
+    }
+
+    private Task<int> Transaction(string code) => Query<int>("SELECT Id FROM core.TransactionType WHERE Code = @Code AND CompanyId IS NULL", new { Code = code });
+
+    private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
+
+    private Task<int> Customer() => Query<int>("""
+        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+        VALUES (@Code, N'Auto Second SRL', 1, @Fiscal, 1, 0, 1, N'Str. Exemplu 3', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+        SELECT CAST(SCOPE_IDENTITY() AS int);
+        """, new { Code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = Random.Shared.Next(1000000, 9999999).ToString() });
+
+    /// <summary>Un bun din grupa AUTO, cu centrul de cost CC-VZ, intrat si pus in functiune cu doua luni inainte de azi.</summary>
+    private async Task<(long Asset, int CostCenter)> Asset(string name, decimal value)
+    {
+        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'AUTO'", new { Database.CompanyId });
+        var start = Today.AddMonths(-2);
+        var location = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-VZ')
+                INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'CJ-VZ', N'Parcare Cluj', 1, 1);
+            SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-VZ';
+            """, new { Database.CompanyId });
+        var costCenter = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-VZ')
+                INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', N'CC-VZ', N'Parc auto', 1);
+            SELECT Id FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-VZ';
+            """, new { Database.CompanyId });
+        var line = new AssetIntakeLineInput(name, group, null, value, 1, LocationId: location, ResponsibleEmployeeId: await Admin(), CostCenterId: costCenter);
+        var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), start, null, null, "Aport", null, null, false, null, [line], null));
+        var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
+        var draft = await Send(new GenerateAssetCommissioning(await Transaction("PIF-MFI"),
+            [.. intake.Lines.Select(l => new GenerationPick(FixedAssetDocumentTypes.AssetIntake, intake.Id, l.Id, 1m, null, null))],
+            start, "Recepție", [new CommissioningMemberInput(await Admin(), true, "Președinte")], null));
+        await Send(new ValidateAssetCommissioning(draft.Id, draft.RowVersion));
+        return (intake.Lines.Single().AssetId, costCenter);
+    }
+
+    private async Task<SalesDocumentSaved> AssetDraft(int partner, long asset, decimal price) =>
+        await Send(new SaveInvoice(null, await Query<int>("SELECT Id FROM core.TransactionType WHERE Code = N'FV-MF' AND CompanyId IS NULL"), Today, partner,
+            "RON", null, null, null, null, null, null, null, null, null,
+            [new SalesInvoiceLineInput(null, null, null, null, 1m, price, null, null, null, null, asset)], null, null));
+
+    private static async Task<string> Code(Func<Task> action) => (await Assert.ThrowsAnyAsync<ErpException>(action)).Code;
+
+    private Task<byte> AssetStatus(long asset) => Query<byte>("SELECT Status FROM fa.Asset WHERE Id = @Id", new { Id = asset });
+
+    private Task<long?> SaleOf(long invoiceId) => Query<long?>(
+        "SELECT MAX(Id) FROM fa.AssetDisposal WHERE SourceDocumentType = 'Sales.Invoice' AND SourceDocumentId = @Id", new { Id = invoiceId });
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A1")]
+    [Trait("Criteriu", "02.15-M5-A3")]
+    [Trait("Criteriu", "02.15-M5-A8")]
+    public async Task The_asset_invoice_reserves_the_asset_disposes_it_on_validation_and_its_credit_note_brings_it_back()
+    {
+        await Allow();
+        var (car, costCenter) = await Asset("Autoturism Dacia Logan (vânzare)", 52_000m);
+        var buyer = await Customer();
+        var number = await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = car });
+
+        // Ciorna FV-MF: linia MF-VANZARE cu denumirea fisei, cantitatea 1, 18.000 + TVA 21%.
+        var saved = await AssetDraft(buyer, car, 18_000m);
+        var invoice = await Send(new GetInvoice(saved.Id));
+        var line = Assert.Single(invoice.Lines);
+        Assert.Equal(("FV-MF", car, number, "MF-VANZARE", 1m, 18_000m, 3_780m), (invoice.Header.TransactionCode, line.AssetId!.Value, line.AssetInventoryNumber,
+            line.VariantCode, line.Qty, line.NetAmount, line.VatAmount));
+        Assert.Equal("Autoturism Dacia Logan (vânzare)", line.Description);
+
+        // Fisa rezervata: a doua factura si casarea o refuza (65603); cautarea o arata doar ciornei ei.
+        Assert.Equal("FA_ASSET_RESERVED_BY_INVOICE", await Code(() => AssetDraft(buyer, car, 17_000m)));
+        Assert.Equal("FA_ASSET_RESERVED_BY_INVOICE", await Code(async () => await Send(new CreateAssetDisposal(await Transaction("IMF-CAS"), Today, null, null,
+            null, [new AssetDisposalLineInput(car)], [new DisposalMemberInput(await Admin(), true, "Președinte")]))));
+        Assert.DoesNotContain(await Send(new GetInvoiceAssets(number)), a => a.AssetId == car);
+        Assert.Contains(await Send(new GetInvoiceAssets(number, saved.Id)), a => a.AssetId == car);
+        // Vanzarea nu se creeaza din Mijloace fixe.
+        Assert.Equal("FA_SALE_ONLY_FROM_SALES", await Code(async () => await Send(new CreateAssetDisposal(await Transaction("IMF-VZ"), Today, null, null, null,
+            [new AssetDisposalLineInput(car)], null))));
+
+        // Panoul fisei: valoarea neta la data facturii (cu cota lunii iesirii) si rezultatul fata de pret.
+        var preview = await Send(new GetInvoiceAssetPreview(car, Today, 18_000m));
+        Assert.Equal((52_000m, number), (preview.GrossBook, preview.InventoryNumber));
+        Assert.True(preview.ExitMonthDepreciation > 0m);
+        Assert.Equal(preview.GrossBook - preview.AccumulatedBook, preview.NetBook);
+        Assert.Equal(18_000m - preview.NetBook, preview.EstimatedGainLoss);
+
+        // Validarea: iesirea IMF-VZ in aceeasi tranzactie, venitul liniei, fisa iesita, linia facturii consumata pe DISPOSE.
+        var issued = await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
+        var disposalId = await SaleOf(saved.Id) ?? throw new InvalidOperationException("Factura validata nu are iesire.");
+        var disposal = await Send(new GetAssetDisposal(disposalId));
+        Assert.Equal(("IMF-VZ", DisposalKinds.Sale, (byte)3, (int?)buyer), (disposal.TransactionCode, disposal.DisposalKind, disposal.Status, disposal.PartnerId));
+        var sold = Assert.Single(disposal.Lines);
+        Assert.Equal((car, 18_000m, line.Id), (sold.AssetId, sold.IncomeAmount!.Value, sold.SourceLineId!.Value));
+        Assert.Equal((byte)8, await AssetStatus(car));
+        Assert.Equal(preview.NetBook, disposal.Books.Single(b => b.BookCode == AssetBooks.Book).NetValue);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetSaleReservation WHERE SalesInvoiceId = @Id", new { Id = saved.Id }));
+        Assert.Empty(await Send(new GetAssetSalesCheck(Today.AddDays(-1), Today)));
+
+        // Nota facturii: „4111 = 7583 + 4427”, venitul cu centrul de cost al fisei.
+        var payload = await Query<string>("""
+            SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.FacturaEmisa' AND Payload LIKE @Id ORDER BY Id DESC
+            """, new { Id = $"%\"invoiceId\":{saved.Id},%" });
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<PostEvents>(sp).HandleAsync(JsonSerializer.Deserialize<FacturaEmisa>(payload, Json)!, Ct));
+        var entries = await QueryList<(string Account, decimal Debit, decimal Credit, int? CostCenter)>("""
+            SELECT g.Code, l.DebitRon, l.CreditRon, l.CostCenterId
+            FROM fin.JournalLine AS l
+            JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            WHERE e.SourceDocumentType = 'Sales.Invoice' AND e.SourceDocumentId = @Id
+            """, new { Id = saved.Id });
+        Assert.Contains(entries, e => e.Account == "7583" && e.Credit == 18_000m && e.CostCenter == costCenter);
+        Assert.Contains(entries, e => e.Account.StartsWith("4427", StringComparison.Ordinal) && e.Credit == 3_780m);
+        Assert.DoesNotContain(entries, e => e.Account.StartsWith("707", StringComparison.Ordinal));
+
+        // Nota de credit integrala, in aceeasi luna: iesirea se storneaza, fisa revine in functiune, linia facturii nu mai e consumata.
+        var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = N'EROARE'");
+        var credit = await Send(new CreateInvoiceReversal(saved.Id, reason, "Vânzare anulată"));
+        await Send(new ValidateInvoice(credit.Id, (await Send(new GetInvoice(credit.Id))).Header.RowVersion));
+        Assert.Equal((byte)8, (await Send(new GetAssetDisposal(disposalId))).Status);
+        Assert.Equal((byte)2, await AssetStatus(car));
+        Assert.Equal(SalesInvoiceStatus.Reversed, (await Send(new GetInvoice(saved.Id))).Header.Status);
+        Assert.Empty(await Send(new GetAssetSalesCheck(Today.AddDays(-1), Today)));
+        Assert.NotNull(issued.Number);
+
+        // Fisa se poate vinde din nou.
+        var again = await AssetDraft(buyer, car, 17_500m);
+        await Send(new DeleteInvoice(again.Id, again.RowVersion));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetSaleReservation WHERE AssetId = @Id", new { Id = car }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A1")]
+    public async Task When_the_asset_can_no_longer_leave_the_invoice_stays_a_draft_and_no_fiscal_number_is_used()
+    {
+        await Allow();
+        var (truck, _) = await Asset("Autoutilitară (vânzare eșuată)", 30_000m);
+        var buyer = await Customer();
+        var saved = await AssetDraft(buyer, truck, 9_000m);
+
+        // Fisa e casata intre timp (rezervarea scoasa direct, ca dupa o eroare): validarea facturii esueaza cu eroarea M5.
+        await Execute("DELETE FROM fa.AssetSaleReservation WHERE SalesInvoiceId = @Id", new { Id = saved.Id });
+        var scrap = await Send(new CreateAssetDisposal(await Transaction("IMF-CAS"), Today, null, null, null, [new AssetDisposalLineInput(truck)],
+            [new DisposalMemberInput(await Admin(), true, "Președinte")]));
+        var draft = await Send(new GetAssetDisposal(scrap.Id));
+        await Send(new ApproveAssetDisposal(draft.Id, true, draft.RowVersion));
+        await Send(new ValidateAssetDisposal(draft.Id, (await Send(new GetAssetDisposal(draft.Id))).RowVersion));
+
+        var counter = await Query<long>("SELECT ISNULL(SUM(s.NextNumber), 0) FROM core.NumberSeries s JOIN core.DocumentType d ON d.Id = s.DocumentTypeId WHERE s.CompanyId = @C AND d.Code = 'Sales.Invoice'",
+            new { C = Database.CompanyId });
+        Assert.Equal("FA_ASSET_CANNOT_EXIT", await Code(async () =>
+            await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion))));
+        var invoice = await Send(new GetInvoice(saved.Id));
+        Assert.Equal((SalesInvoiceStatus.Draft, (string?)null), (invoice.Header.Status, invoice.Header.Number));
+        Assert.Equal(counter, await Query<long>("SELECT ISNULL(SUM(s.NextNumber), 0) FROM core.NumberSeries s JOIN core.DocumentType d ON d.Id = s.DocumentTypeId WHERE s.CompanyId = @C AND d.Code = 'Sales.Invoice'",
+            new { C = Database.CompanyId }));
+        Assert.Null(await SaleOf(saved.Id));
+
+        // Fisa pe alta factura decat FV-MF e refuzata.
+        Assert.Equal("SALES_INVALID_REFERENCE", await Code(() => Send(new SaveInvoice(null, null, Today, buyer, "RON", null, null, null, null, null, null, null,
+            null, null, [new SalesInvoiceLineInput(null, null, "Serviciu", null, 1m, 10m, null, null, null, null, truck)], null, null))));
+    }
+
+    private sealed class ValidVies : IViesClient
+    {
+        public Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct) =>
+            Task.FromResult(new ViesResult(true, DateOnly.FromDateTime(DateTime.Today), null, null, null, null));
+    }
+}

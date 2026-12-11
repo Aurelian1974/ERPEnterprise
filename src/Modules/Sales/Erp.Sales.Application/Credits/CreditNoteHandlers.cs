@@ -13,7 +13,7 @@ namespace Erp.Sales.Application.Credits;
 public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStore store, ICustomerReturnStore returns, IPeriodLock periods,
     INumberSeriesService numbers, IDocumentLinkService links, IOutbox outbox, IWorkingCalendar calendar, InvoiceSender sender, ICurrentContext context,
     EInvoices.EInvoiceSubmitter einvoice,
-    IAuditScope audit, TimeProvider time)
+    IAuditScope audit, TimeProvider time, Invoices.AssetSaleInvoicing assets)
 {
     public async Task<InvoiceState> ValidateAsync(SalesInvoiceDetail note, byte[] rowVersion, CancellationToken ct)
     {
@@ -54,6 +54,8 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
         {
             // Legaturile facturii stornate se elibereaza: avizele si liniile de comanda redevin de facturat (V6 3.4).
             await links.DeactivateAsync(InvoiceErrors.Ref(reversedId), ct).ConfigureAwait(false);
+            // Factura FV-MF stornata integral: iesirea IMF-VZ se storneaza in aceeasi tranzactie (V6, 02.15 M5 3.2; luna iesirii deschisa).
+            await assets.ReverseAsync(reversedId, h.DocDate, ct).ConfigureAwait(false);
         }
 
         // Cu portul Integrarilor pornit, nota de credit intra in coada e-Factura (UBL 381 → standard CN) in tranzactia validarii (02.14 4.3).

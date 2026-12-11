@@ -16,8 +16,9 @@ public static class InvoiceEvents
 {
     /// <param name="notes">Liniile de aviz facturate, dupa Id-ul liniei (valorile si cantitatea avizului).</param>
     /// <param name="rateCodes">Codurile cotelor de TVA, dupa Id (registrul de TVA grupeaza pe cod).</param>
+    /// <param name="assetCostCenters">Centrul de cost al fiecarei fise vandute (FV-MF), pentru venitul 7583.</param>
     public static AccountingPayload Accounting(SalesInvoiceDetail invoice, IReadOnlyDictionary<long, InvoiceDeliverySource> notes,
-        IReadOnlyDictionary<int, string> rateCodes)
+        IReadOnlyDictionary<int, string> rateCodes, IReadOnlyDictionary<long, int?>? assetCostCenters = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(notes);
@@ -37,6 +38,18 @@ public static class InvoiceEvents
                 {
                     PartnerId = h.PartnerId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference, VatRateCode = code,
                     VatCategory = line.VatCategoryCode,
+                });
+                continue;
+            }
+
+            if (line.AssetId is { } asset && !h.IsReversal)
+            {
+                // Vanzarea mijlocului fix (02.15 M5 3.2 pasul 4): venitul pe 7583 (cheia AssetSaleIncome), cu centrul de cost al fisei; intra in baza
+                // registrului de TVA ca Net.
+                components.Add(new AccountingComponent("AssetSale", net, netRon)
+                {
+                    CostCenterId = assetCostCenters?.GetValueOrDefault(asset) ?? h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference,
+                    VatRateCode = code, VatCategory = line.VatCategoryCode,
                 });
                 continue;
             }
@@ -111,7 +124,7 @@ public static class InvoiceEvents
     }
 
     public static FacturaEmisa Issued(SalesInvoiceDetail invoice, IReadOnlyDictionary<long, InvoiceDeliverySource> notes,
-        IReadOnlyDictionary<int, string> rateCodes, int companyId, Guid correlationId)
+        IReadOnlyDictionary<int, string> rateCodes, int companyId, Guid correlationId, IReadOnlyDictionary<long, int?>? assetCostCenters = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var h = invoice.Header;
@@ -122,7 +135,7 @@ public static class InvoiceEvents
             h.VatAmount, h.VatAmountRon, h.VatOnCollection, h.IsReversal, h.IsReversal ? reversed : null, h.InvoiceKind == SalesInvoiceKind.Advance,
             [.. invoice.DueDates.Select(d => new InvoiceDueDate(d.DueDate, d.Amount))], h.CostCenterId, h.ProjectId, EInvoiceStatus.NotApplicable, null)
         {
-            Accounting = Accounting(invoice, notes, rateCodes), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = Accounting(invoice, notes, rateCodes, assetCostCenters), CompanyId = companyId, CorrelationId = correlationId,
         };
     }
 }

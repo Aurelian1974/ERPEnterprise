@@ -102,6 +102,7 @@ public static class SalesPermissions
     public const string InvoiceAdvance = "Sales.Invoice.Advance";
     public const string InvoiceWithDelivery = "Sales.Invoice.WithDelivery";
     public const string InvoiceViewCost = "Sales.Invoice.ViewCost";
+    public const string InvoiceAssetLine = "Sales.Invoice.AssetLine";
     public const string BillingPlanManage = "Sales.BillingPlan.Manage";
     public const string EInvoiceView = "Sales.EInvoice.View";
     public const string EInvoiceResubmit = "Sales.EInvoice.Resubmit";

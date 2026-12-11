@@ -20,6 +20,7 @@ BEGIN
     -- Ciorna iesirii (02.15 M5 3.1), in tranzactia aplicatiei (SP-03): antetul, fisele si comisia, inlocuite la fiecare salvare; aprobarea data se
     -- anuleaza (documentul s-a schimbat dupa ea). Fisele firmei in starile 1-4 (65601), neincluse in alta iesire in ciorna (65604); componentele
     -- active ale parintilor se adauga automat, cu linia parintelui (M5 2 regula 2). Motivul: de casare (4) la SCRAP, de iesire (3) in rest.
+    -- Fisa rezervata de alta factura FV-MF (pasul M5.3) e refuzata (65603).
     -- Materialele recuperate (M5 3.3, pasul M5.2) numai la casare, cu gestiunea lor, pe variante stocabile active; gestiunea o verifica Stocurile la validare.
     -- 65015 inexistenta, 65016 versiunea, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
     SET NOCOUNT ON;
@@ -117,6 +118,20 @@ BEGIN
     BEGIN
         DECLARE @BusyMessage nvarchar(300) = CONCAT(N'Fișa ', @Busy, N' este deja pe altă ieșire în ciornă.');
         THROW 65604, @BusyMessage, 1;
+    END;
+
+    -- Fisa rezervata de o factura FV-MF in ciorna (pasul M5.3) iese numai prin iesirea acelei facturi (65603).
+    DECLARE @Reserved nvarchar(30) = (
+        SELECT TOP (1) a.InventoryNumber
+        FROM @All AS s
+        JOIN fa.Asset AS a ON a.Id = s.AssetId
+        JOIN fa.AssetSaleReservation AS r ON r.AssetId = s.AssetId
+        WHERE NOT (@DisposalKind IN ('SALE', 'GROUP') AND @SourceDocumentType = 'Sales.Invoice' AND r.SalesInvoiceId = @SourceDocumentId)
+        ORDER BY a.InventoryNumber);
+    IF @Reserved IS NOT NULL
+    BEGIN
+        DECLARE @ReservedMessage nvarchar(300) = CONCAT(N'Fișa ', @Reserved, N' este pe o factură de vânzare în ciornă.');
+        THROW 65603, @ReservedMessage, 1;
     END;
 
     INSERT INTO fa.AssetDisposalLine (AssetDisposalId, LineNumber, AssetId, SourceLineId, IncomeAmount)

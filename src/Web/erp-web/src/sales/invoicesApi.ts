@@ -31,6 +31,12 @@ export type EInvoiceXml = S['EInvoiceXml'];
 export type InvoicingSettings = S['SalesInvoicingSettingsDto'];
 export type SaveInvoicingSettings = S['SaveSalesInvoicingSettings'];
 export type EInvoiceRule = S['EInvoiceScopeRuleDto'];
+export type InvoiceAsset = S['InvoiceAssetDto'];
+export type InvoiceAssetPreview = S['InvoiceAssetPreviewDto'];
+export type AssetSaleGap = S['AssetSaleGapDto'];
+
+/** Comportamentul facturii de vanzare a mijloacelor fixe (FV-MF, Mijloace fixe M5.3): liniile sunt fise, nu articole. */
+export const ASSET_SALE = 'Invoice.AssetSale';
 export type SaveEInvoiceRule = S['SaveEInvoiceScopeRule'];
 export type ScheduleTemplate = S['PaymentScheduleTemplateDto'];
 export type SaveScheduleTemplate = S['SavePaymentScheduleTemplate'];
@@ -90,6 +96,9 @@ export const invoiceKeys = {
   submissions: (id: number) => ['sales', 'docs', 'invoice', id, 'e-invoice'] as const,
   sends: (id: number) => ['sales', 'docs', 'invoice', id, 'sends'] as const,
   advances: (partnerId: number) => ['sales', 'docs', 'open-advances', partnerId] as const,
+  assets: (search: string) => ['sales', 'docs', 'invoice-assets', search] as const,
+  assetPreview: (assetId: number, docDate: string, netPrice: number) => ['sales', 'docs', 'invoice-asset-preview', assetId, docDate, netPrice] as const,
+  assetSalesCheck: (from: string, to: string) => ['sales', 'docs', 'asset-sales-check', from, to] as const,
   runs: ['sales', 'docs', 'mass-runs'] as const,
   run: (id: number) => ['sales', 'docs', 'mass-run', id] as const,
   plans: (filter: PlanFilter) => ['sales', 'docs', 'billing-plans', filter] as const,
@@ -145,6 +154,27 @@ export function useOpenAdvances(partnerId: number | undefined) {
     queryKey: invoiceKeys.advances(partnerId ?? 0),
     enabled: partnerId !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/partners/{partnerId}/open-advances', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
+  });
+}
+
+/** Fisele care se pot vinde pe factura FV-MF (cautare dupa numarul de inventar sau denumire). */
+export function useInvoiceAssets(search: string) {
+  return useQuery({
+    queryKey: invoiceKeys.assets(search),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoices/assets', { params: { query: search === '' ? {} : { search } }, signal })),
+  });
+}
+
+/** Previzualizarea iesirii fisei la pretul fara TVA scris: valorile pe regim si rezultatul estimat; serverul calculeaza, clientul doar afiseaza. */
+export function useInvoiceAssetPreview(assetId: number | undefined, docDate: string, netPrice: number | undefined) {
+  return useQuery({
+    queryKey: invoiceKeys.assetPreview(assetId ?? 0, docDate, netPrice ?? 0),
+    enabled: assetId !== undefined && netPrice !== undefined,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoices/assets/{assetId}/preview', {
+      params: { path: { assetId: assetId ?? 0 }, query: { docDate, netPrice: netPrice ?? 0 } }, signal,
+    })),
   });
 }
 

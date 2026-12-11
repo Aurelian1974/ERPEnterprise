@@ -146,6 +146,7 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<Application.Invoices.IInvoiceStore>(sp => sp.GetRequiredService<Invoices.InvoiceStore>());
         services.AddScoped<ISalesInvoiceQueries>(sp => sp.GetRequiredService<Invoices.InvoiceStore>());
         services.AddScoped<Application.Invoices.InvoiceBuilder>();
+        services.AddScoped<Application.Invoices.AssetSaleInvoicing>();
         services.AddScoped<ILinkableDocumentSource, Invoices.InvoiceLinkSource>();
         services.AddScoped<ITransactionUsageProbe, Invoices.InvoiceLinkSource>();
         // V5.2: avansul si regularizarea, facturarea in masa, planurile recurente, factura de consignatie.

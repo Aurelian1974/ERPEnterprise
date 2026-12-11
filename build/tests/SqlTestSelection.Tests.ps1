@@ -14,12 +14,12 @@ Describe 'Select-ErpSqlTestProjects' {
         $result.Projects | Should -BeNullOrEmpty
     }
 
-    It 'alege numai Sales pentru cod C# din Vanzari' {
-        (Select-For @('src/Modules/Sales/Erp.Sales.Application/X.cs')).Projects | Should -Be @('Sales')
+    It 'alege Sales si Mijloacele fixe (care folosesc factura FV-MF) pentru cod C# din Vanzari' {
+        (Select-For @('src/Modules/Sales/Erp.Sales.Application/X.cs')).Projects | Should -Be @('Sales', 'FixedAssets')
     }
 
     It 'adauga Setup la un script SQL, pe langa proiectele care depind de modul' {
-        (Select-For @('src/Modules/Sales/Erp.Sales.Infrastructure/Database/Programmability/Procedures/sal.usp_X.sql')).Projects | Should -Be @('Setup', 'Sales')
+        (Select-For @('src/Modules/Sales/Erp.Sales.Infrastructure/Database/Programmability/Procedures/sal.usp_X.sql')).Projects | Should -Be @('Setup', 'Sales', 'FixedAssets')
     }
 
     It 'alege si modulele care depind de modulul schimbat' {

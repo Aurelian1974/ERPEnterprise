@@ -132,6 +132,9 @@ function DisposalPanel({ id, options, permissions }: {
           <div className="muted">
             {t(kindKey(data.disposalKind))} · {dateText(data.documentDate)}{data.reasonName == null ? '' : ` · ${data.reasonName}`}
             {data.partnerName == null ? '' : ` · ${data.partnerName}`}
+            {data.sourceDocumentType === 'Sales.Invoice' && data.sourceDocumentId != null && (
+              <> · <Link to={`/vanzari/facturi/${data.sourceDocumentId}`}>{data.notes ?? t('fa.imf.fromInvoice')}</Link></>
+            )}
           </div>
           {needsApproval(data.disposalKind) && (
             <div className="muted small">
