@@ -60,6 +60,9 @@ public sealed record AssetDisposalDto(long Id, int TransactionTypeId, string Tra
 
     /// <summary>Tratamentul fiselor lipsa (M5.6): imputata, neimputabila sau acoperita de asigurare.</summary>
     public IReadOnlyList<AssetDisposalChargeDto> Charges { get; init; } = [];
+
+    /// <summary>Valoarea neta BOOK a documentului (fisele si componentele), adunata pe server pentru nota ecranului (M5.7).</summary>
+    public decimal BookNetValue => Books.Where(b => b.BookCode == AssetBooks.Book).Sum(b => b.NetValue);
 }
 
 /// <summary>Tratamentul lipsei unei fise (M5 3.4, pasul M5.6).</summary>

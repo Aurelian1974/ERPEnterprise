@@ -94798,6 +94798,10 @@
             "items": {
               "$ref": "#/components/schemas/AssetDisposalChargeDto"
             }
+          },
+          "bookNetValue": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

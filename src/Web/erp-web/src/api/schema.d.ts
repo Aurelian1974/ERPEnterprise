@@ -19343,6 +19343,8 @@ export interface components {
             isSponsorship?: boolean;
             investmentAccountCode?: null | string;
             charges?: components["schemas"]["AssetDisposalChargeDto"][];
+            /** Format: double */
+            bookNetValue?: number;
         };
         AssetDisposalLineDto: {
             /** Format: int64 */

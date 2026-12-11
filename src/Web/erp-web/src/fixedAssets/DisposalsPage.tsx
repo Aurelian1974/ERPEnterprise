@@ -212,7 +212,6 @@ function DisposalValues({ document }: { readonly document: Disposal }) {
   if (document.books.length === 0) {
     return null;
   }
-  const net = document.books.filter((b) => b.bookCode === 'BOOK').reduce((sum, b) => sum + b.netValue, 0);
   return (
     <>
       <table className="simple">
@@ -248,7 +247,7 @@ function DisposalValues({ document }: { readonly document: Disposal }) {
           })}
         </tbody>
       </table>
-      <p className="muted small">{t(document.status === 1 ? 'fa.imf.estimateHint' : 'fa.imf.postedHint', { net: money(net) })}</p>
+      <p className="muted small">{t(document.status === 1 ? 'fa.imf.estimateHint' : 'fa.imf.postedHint', { net: money(document.bookNetValue) })}</p>
     </>
   );
 }

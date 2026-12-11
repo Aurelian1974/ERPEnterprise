@@ -280,6 +280,7 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         draft = await Send(new GetAssetDisposal(saved.Id));
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
         Assert.Equal((byte)8, await Status(projector));
+        Assert.Equal(net + 900m - 300m - screenRate, (await Send(new GetAssetDisposal(draft.Id))).BookNetValue);
 
         var charge = JsonSerializer.Deserialize<Erp.FixedAssets.Contracts.ImputareInregistrata>(await Query<string>(
             "SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.ImputareInregistrata' AND Payload LIKE @Id ORDER BY Id",
