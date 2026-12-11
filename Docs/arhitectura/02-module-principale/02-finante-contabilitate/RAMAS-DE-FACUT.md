@@ -67,7 +67,7 @@ Inventar consemnat la cererea lui Aurelian (24.11.2026), după F1–F5.2b, ca s�
 | 2.13 | D406 active (anual) și D406 stocuri (la cerere), prin `ISaftAssetsSource` și `ISaftStockSource` | Mijloace fixe, Stocuri | C4 nota C4.5 |
 | 2.14 | Registrul inventar: valorile de inventar din listele de inventariere (Stocuri, Mijloace fixe) și din confirmările de sold (F3), elementele pe gestiune și pe mijloc fix, arhivarea PDF-ului în atașamentele Nucleului | Stocuri, Mijloace fixe, Nucleu (atașamente) | C5 nota C5.3 |
 | 2.15 | Situațiile financiare prin Integrări: antetul complet al XML-ului S1002 / S1003 / S1005 (CAEN, județul, forma de proprietate, administratorul, întocmitorul, auditul, bifa aprobării; acum se completează în PDF-ul ANAF), validarea cu validatorul ANAF, criteriul C5-A6 | Modulul Integrări (02.14) | C5 nota C5.2b |
-| 2.16 | Situațiile financiare: casările din F40 (acum zero) din Mijloace fixe; numărul mediu de salariați din F30 (acum manual cu motiv) și criteriul categoriei pe salariați din HR | Mijloace fixe, HR | C5 nota C5.2b |
+| 2.16 | Situațiile financiare: ~~casările din F40 din Mijloace fixe~~ (făcut în 02.15 M7.5, funcția `DC`); numărul mediu de salariați din F30 (acum manual cu motiv) și criteriul categoriei pe salariați din HR | Mijloace fixe, HR | C5 nota C5.2b |
 
 ## 3. Criterii de acceptare fără test
 

@@ -11,6 +11,9 @@ public enum AccountMeasure : byte
     ClosingNet = 3,
     TurnoverDebit = 4,
     TurnoverCredit = 5,
+
+    /// <summary>„Din care dezmembrari si casari” (F40, coloana 4): reducerea valorii brute prin casarile validate din Mijloace fixe, pe contul grupei.</summary>
+    FixedAssetScrap = 6,
 }
 
 /// <summary>Un interval de conturi (cu analiticele): „5121” sau „701..708”.</summary>
@@ -60,6 +63,7 @@ public static class ReportFormula
     {
         ["SD"] = AccountMeasure.ClosingDebit, ["SC"] = AccountMeasure.ClosingCredit, ["SN"] = AccountMeasure.ClosingNet,
         ["RD"] = AccountMeasure.TurnoverDebit, ["RC"] = AccountMeasure.TurnoverCredit,
+        ["DC"] = AccountMeasure.FixedAssetScrap,
     };
 
     private static readonly string[] MathFunctions = ["MAX", "MIN", "ABS"];
@@ -191,6 +195,7 @@ public static class ReportFormula
         AccountMeasure.ClosingCredit => "SC",
         AccountMeasure.ClosingNet => "SN",
         AccountMeasure.TurnoverDebit => "RD",
+        AccountMeasure.FixedAssetScrap => "DC",
         _ => "RC",
     };
 

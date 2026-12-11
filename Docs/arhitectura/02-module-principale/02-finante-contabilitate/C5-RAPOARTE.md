@@ -110,6 +110,7 @@ Gramatica formulei (interpretată în .NET, nu SQL dinamic din text liber, ca s�
 | `SD(cont)`, `SC(cont)` | `SD(5121)` | Sold final debitor, creditor (cu analiticele) |
 | `SN(cont)` | `SN(4423)` | Sold net (debit − credit) |
 | `RD(cont)`, `RC(cont)` | `RC(707)` | Rulaj debitor, creditor în perioadă, fără notele de închidere |
+| `DC(cont)` | `DC(213)` | Din care dezmembrări și casări (F40, coloana 4): reducerea valorii brute prin casările validate din Mijloace fixe, pe contul grupei (02.15 M7.5); 0 fără modulul Mijloace fixe sau cu filtru de dimensiune |
 | Interval și listă | `RC(701..708)`, `SD(201,203,205)` | Mai multe conturi |
 | Filtru de dimensiune | `RD(628 | CC=LOG)` | Doar centrul de cost `LOG` |
 | Rânduri | `[F20.05] - [F20.12]` | Alte rânduri ale aceluiași raport |

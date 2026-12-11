@@ -53,4 +53,17 @@ public sealed class ReportFormulaTests
         Assert.False(new AccountRange("701", "708").Matches("709"));
         Assert.True(new AccountRange("5121", "5121").Matches("5121.01"));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A6")]
+    public void Scrap_function_reads_the_fixed_asset_measure()
+    {
+        var node = Assert.IsType<AccountNode>(ReportFormula.Parse("DC(213, 223)"));
+        Assert.Equal(AccountMeasure.FixedAssetScrap, node.Measure);
+        Assert.Equal("DC", ReportFormula.MeasureCode(node.Measure));
+
+        var rows = ReportFormula.Validate(new Dictionary<string, string> { ["F40.09.4"] = "DC(701) + DC(704)" }, Chart);
+        var values = ReportFormula.Evaluate(rows, a => a.Measure == AccountMeasure.FixedAssetScrap ? 40m : 0m);
+        Assert.Equal(80m, values["F40.09.4"]);
+    }
 }

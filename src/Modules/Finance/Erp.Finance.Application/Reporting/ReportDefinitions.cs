@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Reporting;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Reporting;
+using Erp.FixedAssets.Contracts;
 using FluentValidation;
 
 namespace Erp.Finance.Application.Reporting;
@@ -66,8 +67,10 @@ public sealed record ReportColumnFilter(string Kind, string Code);
 /// <summary>
 /// Motorul rapoartelor definite (C5 3.5, decizia 4): formulele se parseaza si se valideaza (51974), apoi se calculeaza peste balanta perioadei
 /// (o citire cu notele de inchidere pentru solduri, una fara pentru rulaje; cu dimensiuni doar daca o formula are filtru), prin IBalanceQuery.
+/// Functia DC (casarile, F40 coloana 4; 02.15 M7.5) citeste situatia activelor imobilizate din Mijloace fixe (IFixedAssetStatementQuery), numai daca
+/// o formula o foloseste; fara modulul Mijloace fixe (sau cu filtru de dimensiune, pe care registrul nu il are) valoarea ei este 0.
 /// </summary>
-public sealed class ReportEngine(IBalanceQuery balances)
+public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAssetStatementQuery> fixedAssets)
 {
     public static IReadOnlyDictionary<string, FormulaNode> Validate(IReadOnlyList<ReportRowDto> rows, IReadOnlyCollection<string> accountCodes,
         bool requireAccounts = true)
@@ -131,6 +134,10 @@ public sealed class ReportEngine(IBalanceQuery balances)
         var closingDims = withDims ? await Read(true, true).ConfigureAwait(false) : [];
         var turnoverDims = withDims ? await Read(false, true).ConfigureAwait(false) : [];
         var dimensions = data.Dimensions.ToDictionary(d => (d.DimensionType, d.Code.ToUpperInvariant()), d => d.Id);
+        var statementQuery = fixedAssets.FirstOrDefault();
+        var scrap = statementQuery is not null && formulas.Any(f => UsesScrap(f))
+            ? await statementQuery.GetAsync(companyId, from, to, ct).ConfigureAwait(false)
+            : [];
 
         IEnumerable<BalanceRow> Filter(IEnumerable<BalanceRow> rows, string kind, string code)
         {
@@ -141,6 +148,12 @@ public sealed class ReportEngine(IBalanceQuery balances)
 
         IReadOnlyList<(string AccountCode, string AccountName, decimal Amount)> Measure(AccountNode a)
         {
+            if (a.Measure == AccountMeasure.FixedAssetScrap)
+            {
+                return a.DimensionKind is not null || filter is not null ? [] : [.. scrap.Where(s => s.GrossScrapped != 0 && a.Accounts.Any(x => x.Matches(s.AccountCode)))
+                    .Select(s => (s.AccountCode, closingRows.FirstOrDefault(r => r.AccountCode == s.AccountCode)?.AccountName ?? s.AccountCode, s.GrossScrapped))];
+            }
+
             var turnover = a.Measure is AccountMeasure.TurnoverDebit or AccountMeasure.TurnoverCredit;
             IEnumerable<BalanceRow> rows = a.DimensionKind is null && filter is null ? (turnover ? turnoverRows : closingRows) : (turnover ? turnoverDims : closingDims);
             if (a.DimensionKind is { } kind)
@@ -166,6 +179,15 @@ public sealed class ReportEngine(IBalanceQuery balances)
 
         return Measure;
     }
+
+    private static bool UsesScrap(FormulaNode node) => node switch
+    {
+        AccountNode a => a.Measure == AccountMeasure.FixedAssetScrap,
+        FunctionNode f => f.Arguments.Any(UsesScrap),
+        BinaryNode b => UsesScrap(b.Left) || UsesScrap(b.Right),
+        NegateNode n => UsesScrap(n.Operand),
+        _ => false,
+    };
 
     private static bool HasFilter(FormulaNode node) => node switch
     {
