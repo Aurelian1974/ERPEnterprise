@@ -168,6 +168,16 @@ public static class AssetAccountKeys
     /// <summary>Venitul din materialele recuperate la casare (7588), contrapartida intrarii NIR-REC (M5.2).</summary>
     public const string RecoveredMaterialIncome = "RecoveredMaterialIncome";
 
+    /// <summary>Donatia unui mijloc fix (6582), valoarea neta (M5.5).</summary>
+    public const string DonationExpense = "DonationExpense";
+
+    /// <summary>Titlurile primite pentru aport (265 implicit; contul ales pe document ca override, 261-265), M5.5.</summary>
+    public const string ContributedInvestment = "ContributedInvestment";
+
+    /// <summary>Diferenta favorabila la aport (768) si cea nefavorabila (668), M5.5.</summary>
+    public const string AssetContributionGain = "AssetContributionGain";
+    public const string AssetContributionLoss = "AssetContributionLoss";
+
     /// <summary>Cheile care primesc analiticul de loc si gestiune al fisei (21x, 28xx, 29x; M4.1b).</summary>
     public static IReadOnlyList<string> PlacementAnalytic { get; } = [FixedAsset, AccumulatedDepreciation, ImpairmentAllowance];
 
@@ -196,5 +206,9 @@ public static class AssetAccountKeys
         [ContributionInKind] = "ContributionInKind",
         [DonationReceived] = "DonationReceived",
         [RecoveredMaterialIncome] = "RecoveredMaterialIncome",
+        [DonationExpense] = "DonationExpense",
+        [ContributedInvestment] = "ContributedInvestment",
+        [AssetContributionGain] = "AssetContributionGain",
+        [AssetContributionLoss] = "AssetContributionLoss",
     };
 }

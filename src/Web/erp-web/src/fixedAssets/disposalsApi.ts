@@ -18,6 +18,14 @@ export const DISPOSAL_DOCUMENT_TYPE = 'FixedAssets.AssetDisposal';
 export const SCRAP_BEHAVIOR = 'Disposal.Scrap';
 export const DISPOSAL_KINDS = ['SALE', 'SCRAP', 'SHORTAGE', 'DONATION', 'CONTRIBUTION', 'GROUP', 'TO_OB'] as const;
 
+/** Ieșirile create din acest ecran, cu comportamentul tranzacției lor: casarea (M5.1), donația și aportul (M5.5). */
+export const MANUAL_KINDS = { SCRAP: 'Disposal.Scrap', DONATION: 'Disposal.Donation', CONTRIBUTION: 'Disposal.Contribution' } as const;
+export type ManualKind = keyof typeof MANUAL_KINDS;
+export const isManualKind = (kind: string): kind is ManualKind => Object.hasOwn(MANUAL_KINDS, kind);
+
+/** Contul titlurilor primite la aport: 261, 262, 263, 265 sau un analitic al lor (ca regula serverului). */
+export const investmentAccountValid = (code: string) => /^26[1235](\.[0-9A-Za-z.]+)?$/.test(code.trim());
+
 export interface DisposalMemberDraft {
   readonly employeeId: number | null;
   readonly isChairman: boolean;
@@ -33,21 +41,38 @@ export interface RecoveryDraft {
   readonly unitPrice: string;
 }
 
+/** O fișă din ciornă; valoarea de aport (numai la aport) ca text românesc. */
+export interface DisposalAssetDraft {
+  readonly id: number;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly incomeAmount: string;
+}
+
 export interface DisposalDraft {
+  readonly kind: ManualKind;
   readonly transactionTypeId: number | null;
   readonly date: string;
   readonly reasonId: number | null;
   readonly notes: string;
-  readonly assets: readonly { readonly id: number; readonly inventoryNumber: string; readonly name: string }[];
+  readonly partner: { readonly id: number; readonly name: string } | null;
+  readonly contractRef: string;
+  readonly isSponsorship: boolean;
+  readonly investmentAccountCode: string;
+  readonly assets: readonly DisposalAssetDraft[];
   readonly members: readonly DisposalMemberDraft[];
   readonly warehouseId: number | null;
   readonly recoveries: readonly RecoveryDraft[];
 }
 
 export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.pif.memberRequired' | 'fa.pif.oneChairman' | 'fa.pif.duplicateMember'
-  | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid';
+  | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid' | 'fa.imf.partnerRequired'
+  | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid';
 
-/** Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări). Președintele și aprobarea se cer la validare. */
+/**
+ * Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări); la donație și aport partenerul și contractul,
+ * la aport contul titlurilor și valoarea de aport a fiecărei fișe. Președintele și aprobarea casării se cer la validare.
+ */
 export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
   const errors: DisposalErrorKey[] = [];
   if (draft.date === '') errors.push('fa.mvm.dateRequired');
@@ -59,6 +84,14 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
   if (draft.recoveries.length > 0 && draft.warehouseId === null) errors.push('fa.imf.recoveryWarehouseRequired');
   if (draft.recoveries.some((r) => !((parseAmount(r.qty) ?? 0) > 0))) errors.push('fa.imf.recoveryQtyInvalid');
   if (draft.recoveries.some((r) => !((parseAmount(r.unitPrice) ?? -1) >= 0))) errors.push('fa.imf.recoveryPriceInvalid');
+  if (draft.kind !== 'SCRAP') {
+    if (draft.partner === null) errors.push('fa.imf.partnerRequired');
+    if (draft.contractRef.trim() === '') errors.push('fa.imf.contractRequired');
+  }
+  if (draft.kind === 'CONTRIBUTION') {
+    if (!investmentAccountValid(draft.investmentAccountCode)) errors.push('fa.imf.investmentAccountInvalid');
+    if (draft.assets.some((a) => !((parseAmount(a.incomeAmount) ?? -1) >= 0))) errors.push('fa.imf.contributionValueInvalid');
+  }
   return errors;
 }
 
@@ -96,8 +129,10 @@ export function useDisposal(id: number | undefined) {
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
 
 const body = (d: DisposalDraft) => ({
-  documentDate: d.date, reasonId: d.reasonId, partnerId: null, notes: text(d.notes),
-  lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: null, sourceLineId: null })),
+  documentDate: d.date, reasonId: d.reasonId, partnerId: d.kind === 'SCRAP' ? null : d.partner?.id ?? null, notes: text(d.notes),
+  contractRef: text(d.contractRef), isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
+  investmentAccountCode: d.kind === 'CONTRIBUTION' ? text(d.investmentAccountCode) : null,
+  lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   recoveryWarehouseId: d.recoveries.length === 0 ? null : d.warehouseId,
   recoveries: d.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),

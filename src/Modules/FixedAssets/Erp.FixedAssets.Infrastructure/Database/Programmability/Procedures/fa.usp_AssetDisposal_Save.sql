@@ -14,7 +14,10 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetDisposal_Save
     @Lines               fa.AssetDisposalLineList READONLY,
     @Members             fa.AssetDisposalMemberList READONLY,
     @RecoveryWarehouseId int = NULL,
-    @Recoveries          fa.AssetDisposalRecoveryList READONLY
+    @Recoveries          fa.AssetDisposalRecoveryList READONLY,
+    @ContractRef         nvarchar(100) = NULL,
+    @IsSponsorship       bit = 0,
+    @InvestmentAccountCode varchar(20) = NULL
 AS
 BEGIN
     -- Ciorna iesirii (02.15 M5 3.1), in tranzactia aplicatiei (SP-03): antetul, fisele si comisia, inlocuite la fiecare salvare; aprobarea data se
@@ -22,6 +25,7 @@ BEGIN
     -- active ale parintilor se adauga automat, cu linia parintelui (M5 2 regula 2). Motivul: de casare (4) la SCRAP, de iesire (3) in rest.
     -- Fisa rezervata de alta factura FV-MF (pasul M5.3) e refuzata (65603).
     -- Materialele recuperate (M5 3.3, pasul M5.2) numai la casare, cu gestiunea lor, pe variante stocabile active; gestiunea o verifica Stocurile la validare.
+    -- Donatia si aportul (pasul M5.5): contractul, marcajul de sponsorizare (numai la donatie) si contul titlurilor (numai la aport, 26x).
     -- 65015 inexistenta, 65016 versiunea, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -67,9 +71,9 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO fa.AssetDisposal (CompanyId, TransactionTypeId, DisposalKind, DocumentDate, ReasonId, PartnerId, SourceDocumentType, SourceDocumentId,
-            Status, Notes, RecoveryWarehouseId, CreatedBy)
+            Status, Notes, RecoveryWarehouseId, ContractRef, IsSponsorship, InvestmentAccountCode, CreatedBy)
         VALUES (@CompanyId, @TransactionTypeId, @DisposalKind, @DocumentDate, @ReasonId, @PartnerId, @SourceDocumentType, @SourceDocumentId, 1, @Notes,
-            @RecoveryWarehouseId, @UserId);
+            @RecoveryWarehouseId, @ContractRef, ISNULL(@IsSponsorship, 0), @InvestmentAccountCode, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -89,7 +93,8 @@ BEGIN
 
         UPDATE fa.AssetDisposal
         SET DocumentDate = @DocumentDate, ReasonId = @ReasonId, PartnerId = @PartnerId, SourceDocumentType = @SourceDocumentType,
-            SourceDocumentId = @SourceDocumentId, Notes = @Notes, RecoveryWarehouseId = @RecoveryWarehouseId, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            SourceDocumentId = @SourceDocumentId, Notes = @Notes, RecoveryWarehouseId = @RecoveryWarehouseId, ContractRef = @ContractRef,
+            IsSponsorship = ISNULL(@IsSponsorship, 0), InvestmentAccountCode = @InvestmentAccountCode, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
 
         DELETE FROM fa.AssetDisposalLine WHERE AssetDisposalId = @Id AND ParentLineId IS NOT NULL;

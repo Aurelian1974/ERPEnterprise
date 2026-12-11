@@ -15,7 +15,7 @@ BEGIN
     SELECT d.Id, d.TransactionTypeId, tt.Code AS TransactionCode, tt.Name AS TransactionName, d.DisposalKind, d.Number, d.DocumentDate, d.ReasonId,
            r.Name AS ReasonName, d.PartnerId, p.Name AS PartnerName, d.SourceDocumentType, d.SourceDocumentId, d.ApprovedAt, u.DisplayName AS ApprovedByName,
            d.Status, d.Notes, d.ValidatedAt, d.ReversalDate, d.ReversalReason, d.CreatedAt, d.CreatedBy, d.RecoveryWarehouseId, d.RecoveryStockDocumentId,
-           d.RecoveryStockNumber, d.RowVersion
+           d.RecoveryStockNumber, d.RowVersion, d.ContractRef, d.IsSponsorship, d.InvestmentAccountCode
     FROM fa.AssetDisposal AS d
     JOIN core.TransactionType AS tt ON tt.Id = d.TransactionTypeId
     LEFT JOIN fa.AssetReason AS r ON r.Id = d.ReasonId

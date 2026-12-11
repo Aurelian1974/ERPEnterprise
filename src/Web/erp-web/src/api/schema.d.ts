@@ -19243,6 +19243,9 @@ export interface components {
             recoveries: components["schemas"]["AssetDisposalRecoveryDto"][];
             /** Format: byte */
             rowVersion: string;
+            contractRef?: null | string;
+            isSponsorship?: boolean;
+            investmentAccountCode?: null | string;
         };
         AssetDisposalLineDto: {
             /** Format: int64 */
@@ -23033,6 +23036,10 @@ export interface components {
             /** Format: int32 */
             recoveryWarehouseId?: null | number;
             recoveries?: null | components["schemas"]["AssetDisposalRecoveryInput"][];
+            contractRef?: null | string;
+            /** @default false */
+            isSponsorship: boolean;
+            investmentAccountCode?: null | string;
         };
         CreateAssetRestructure: {
             /** Format: int32 */
@@ -37142,6 +37149,10 @@ export interface components {
             /** Format: int32 */
             recoveryWarehouseId?: null | number;
             recoveries?: null | components["schemas"]["AssetDisposalRecoveryInput"][];
+            contractRef?: null | string;
+            /** @default false */
+            isSponsorship: boolean;
+            investmentAccountCode?: null | string;
         };
         SaveAssetIntake: {
             /** Format: int64 */

@@ -180,6 +180,71 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         Assert.All(await Entries(done.Id), e => Assert.Equal((0m, 0m), (e.Debit, e.Credit)));
     }
 
+    private Task<int> Beneficiary(string name) => Query<int>("""
+        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+        VALUES (@Code, @Name, 1, @Fiscal, 1, 0, 1, N'Str. Exemplu 5', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+        SELECT CAST(SCOPE_IDENTITY() AS int);
+        """, new { Code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Name = name, Fiscal = Random.Shared.Next(1000000, 9999999).ToString(CultureInfo.InvariantCulture) });
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-3.5")]
+    public async Task The_donation_books_the_net_value_on_6582_and_marks_the_sponsorship_and_the_free_supply_for_taxes()
+    {
+        Allow();
+        var laptop = await Asset("Laptop donat (donație)", 10_000m, 3_000m);
+        var rate = await DecemberRate(laptop);
+        var partner = await Beneficiary("Asociația Exemplu");
+        var donation = await Transaction("IMF-DON");
+
+        // Fara contract, donatia e refuzata; cu contract si marcata sponsorizare se valideaza fara comisie.
+        Assert.Equal(DisposalErrorCodes.DetailsRequired, await Error(() => Send(new CreateAssetDisposal(donation, ExitDay, null, partner,
+            null, [new AssetDisposalLineInput(laptop)], null))));
+        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-DON"), ExitDay, null, partner, null, [new AssetDisposalLineInput(laptop)], null,
+            ContractRef: "Contract sponsorizare 14/2026", IsSponsorship: true));
+        var draft = await Send(new GetAssetDisposal(saved.Id));
+        Assert.Equal(("Contract sponsorizare 14/2026", true, (string?)null), (draft.ContractRef, draft.IsSponsorship, draft.InvestmentAccountCode));
+        await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+
+        var payload = await Query<string>("SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.MijlocFixIesit' AND Payload LIKE @Id ORDER BY Id",
+            new { Id = $"%\"assetDisposalId\":{draft.Id},%" });
+        var exited = JsonSerializer.Deserialize<MijlocFixIesit>(payload, Json)!;
+        Assert.True(exited.IsSponsorship);
+        Assert.True(exited.IsFreeSupply);
+
+        await Post(draft.Id);
+        var entries = await Entries(draft.Id);
+        Assert.Contains(entries, e => e.Account == "6582" && e.Debit == 10_000m - 3_000m - rate);
+        Assert.DoesNotContain(entries, e => e.Account == "6583");
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-3.5")]
+    public async Task The_contribution_books_the_titles_at_the_contribution_value_and_the_gain_on_768()
+    {
+        Allow();
+        var press = await Asset("Presă hidraulică (aport)", 20_000m, 5_000m);
+        var rate = await DecemberRate(press);
+        var company = await Beneficiary("Exemplu Asociat SRL");
+        var net = 20_000m - 5_000m - rate;
+        var contribution = await Transaction("IMF-APT");
+
+        // Aportul cere contul titlurilor primite (261-265) si valoarea de aport pe fisa.
+        Assert.Equal(DisposalErrorCodes.DetailsRequired, await Error(() => Send(new CreateAssetDisposal(contribution, ExitDay, null, company,
+            null, [new AssetDisposalLineInput(press, 16_000m)], null, ContractRef: "Hotărârea AGA 3/2026", InvestmentAccountCode: "267"))));
+        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-APT"), ExitDay, null, company, null, [new AssetDisposalLineInput(press, 16_000m)],
+            null, ContractRef: "Hotărârea AGA 3/2026", InvestmentAccountCode: "261"));
+        var draft = await Send(new GetAssetDisposal(saved.Id));
+        await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+        Assert.Equal((byte)8, await Status(press));
+
+        await Post(draft.Id);
+        var entries = await Entries(draft.Id);
+        Assert.Contains(entries, e => e.Account == "261" && e.Debit == 16_000m && e.Credit == 0m);
+        Assert.Contains(entries, e => e.Account == "768" && e.Credit == 16_000m - net);
+        Assert.Contains(entries, e => e.Account.StartsWith("2133", StringComparison.Ordinal) && e.Credit == 20_000m);
+        Assert.DoesNotContain(entries, e => e.Account is "6583" or "668" or "265");
+    }
+
     [Fact]
     [Trait("Criteriu", "02.15-M5-A6")]
     public async Task The_parent_leaves_with_its_active_components_and_a_scrap_needs_them_on_the_document()

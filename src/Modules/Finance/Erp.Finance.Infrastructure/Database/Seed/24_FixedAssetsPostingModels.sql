@@ -346,3 +346,24 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority IN (10,
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'7583'
 WHERE pm.EventType = 'FacturaEmisa'
   AND NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.Component = 'AssetSale');
+
+-- Donatia si aportul mijloacelor fixe (02.15 M5 3.5, pasul M5.5; OMFP 1802 pct. 264 si 438, functiunea conturilor 261-265, 658 si 768): donatia
+-- „6582 = 21x” (DONATION_NET, cu centrul de cost); aportul „26x = 21x” (CONTRIBUTION_NET), diferenta favorabila „26x = 768” si cea nefavorabila
+-- „668 = 26x” (cu centrul de cost). Partea 26x e componenta AssetContribution, cu contul titlurilor ales pe document ca override (265 implicit).
+-- Se adauga variantei standard a modelului MijlocFixIesit, doar daca lipsesc.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (20, 'AssetDisposal',     N'DONATION_NET',      1, 'DonationExpense',       N'6582', 4),
+        (21, 'AssetDisposal',     N'DONATION_NET',      2, 'FixedAsset',            NULL,    0),
+        (22, 'AssetContribution', N'CONTRIBUTION_NET',  1, 'ContributedInvestment', N'265',  0),
+        (23, 'AssetDisposal',     N'CONTRIBUTION_NET',  2, 'FixedAsset',            NULL,    0),
+        (24, 'AssetContribution', N'CONTRIBUTION_GAIN', 1, 'ContributedInvestment', N'265',  0),
+        (25, 'AssetDisposal',     N'CONTRIBUTION_GAIN', 2, 'AssetContributionGain', N'768',  4),
+        (26, 'AssetDisposal',     N'CONTRIBUTION_LOSS', 1, 'AssetContributionLoss', N'668',  4),
+        (27, 'AssetContribution', N'CONTRIBUTION_LOSS', 2, 'ContributedInvestment', N'265',  0))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

@@ -91,10 +91,17 @@ public sealed record DisposedAssetValue(long AssetId, string InventoryNumber, st
 /// <summary>
 /// Validarea (sau stornarea, IsReversal) unei iesiri (02.15 M5 5): tranzactia (IMF-CAS, IMF-VZ...), felul (SALE, SCRAP, SHORTAGE, DONATION,
 /// CONTRIBUTION, GROUP, TO_OB), data, partenerul si valorile pe fisa si regim. Accounting (numai BOOK): componenta AssetDisposal cu operatia
-/// EXIT_DEPRECIATION, DISPOSAL_DEPRECIATION, DISPOSAL_IMPAIRMENT, DISPOSAL_NET, DISPOSAL_RESERVE. Consumatori: C2 (nota), C4, M3, M7, 02.13.
+/// EXIT_DEPRECIATION, DISPOSAL_DEPRECIATION, DISPOSAL_IMPAIRMENT, DISPOSAL_NET (DONATION_NET la donatie, CONTRIBUTION_NET la aport, cu
+/// CONTRIBUTION_GAIN/CONTRIBUTION_LOSS si componenta AssetContribution pentru titluri), DISPOSAL_RESERVE. Consumatori: C2 (nota), C4, M3, M7, 02.13.
 /// </summary>
 public sealed record MijlocFixIesit(long AssetDisposalId, string Number, string TransactionCode, string DisposalKind, DateOnly DocumentDate, int? PartnerId,
     bool IsReversal, IReadOnlyList<DisposedAssetValue> Assets) : IntegrationEvent, IAccountable
 {
     public AccountingPayload? Accounting { get; init; }
+
+    /// <summary>Donatia marcata ca sponsorizare (M5.5): C4 o citeste pentru plafonul sponsorizarii si exceptia de la livrarea fara plata.</summary>
+    public bool IsSponsorship { get; init; }
+
+    /// <summary>Transferul fara plata (donatia, M5.5): C4 decide TVA-ul livrarii asimilate (Codul fiscal art. 270 alin. 4 lit. b, alin. 8).</summary>
+    public bool IsFreeSupply { get; init; }
 }

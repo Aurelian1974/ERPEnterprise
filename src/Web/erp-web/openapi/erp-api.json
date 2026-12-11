@@ -94394,6 +94394,21 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "contractRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSponsorship": {
+            "type": "boolean"
+          },
+          "investmentAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -108155,6 +108170,22 @@
             "items": {
               "$ref": "#/components/schemas/AssetDisposalRecoveryInput"
             }
+          },
+          "contractRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSponsorship": {
+            "type": "boolean",
+            "default": false
+          },
+          "investmentAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -159091,6 +159122,22 @@
             "items": {
               "$ref": "#/components/schemas/AssetDisposalRecoveryInput"
             }
+          },
+          "contractRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSponsorship": {
+            "type": "boolean",
+            "default": false
+          },
+          "investmentAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

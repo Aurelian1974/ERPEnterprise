@@ -26,7 +26,11 @@ USING (VALUES
     ('InventoryObjectInUse',       N'Obiecte de inventar în folosință (8039)',          N'Override → rolul InventoryObjectInUse → implicit'),
     ('ContributionInKind',         N'Aport în natură (456)',                            N'Override → rolul ContributionInKind → implicit'),
     ('DonationReceived',           N'Donații primite (4753)',                           N'Override → rolul DonationReceived → implicit'),
-    ('RecoveredMaterialIncome',    N'Venituri din materialele recuperate la casare (7588)', N'Override → rolul RecoveredMaterialIncome → implicit')
+    ('RecoveredMaterialIncome',    N'Venituri din materialele recuperate la casare (7588)', N'Override → rolul RecoveredMaterialIncome → implicit'),
+    ('DonationExpense',            N'Donații acordate (6582)',                          N'Override → rolul DonationExpense → implicit'),
+    ('ContributedInvestment',      N'Titlurile primite pentru aport (261-265)',         N'Override (contul ales pe document) → rolul ContributedInvestment → implicit'),
+    ('AssetContributionGain',      N'Diferența favorabilă la aport (768)',              N'Override → rolul AssetContributionGain → implicit'),
+    ('AssetContributionLoss',      N'Diferența nefavorabilă la aport (668)',            N'Override → rolul AssetContributionLoss → implicit')
 ) AS source (Code, Name, Chain)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
@@ -64,7 +68,8 @@ FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), (
              ('RealizedRevaluationSurplus', N'1175'), ('RevaluationLoss', N'6813'), ('RevaluationGain', N'7813'), ('AssetDisposalExpense', N'6583'),
              ('AssetSaleIncome', N'7583'), ('ConstructionInProgress', N'231.INV'), ('OwnProductionAssetIncome', N'722'), ('AssetSupplierPayable', N'404'),
              ('AssetPendingIntake', N'231.PRL'), ('LeaseLiability', N'167'), ('InventoryObjectInUse', N'8039'), ('ContributionInKind', N'456'),
-             ('DonationReceived', N'4753'), ('RecoveredMaterialIncome', N'7588')) AS v (Role, Code)
+             ('DonationReceived', N'4753'), ('RecoveredMaterialIncome', N'7588'), ('DonationExpense', N'6582'), ('ContributedInvestment', N'265'),
+             ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code
 WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = v.Role AND r.PartnerKind IS NULL
                   AND r.CurrencyCode IS NULL);

@@ -34,7 +34,10 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         return new AssetDisposalDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
             h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
-            [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion);
+            [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion)
+        {
+            ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode,
+        };
     }
 
     public async Task<SavedAssetDisposal> SaveAsync(AssetDisposalRecord record, int userId, CancellationToken ct)
@@ -45,7 +48,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.DisposalKind, DocumentDate = Date(record.DocumentDate),
             record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
             Lines = LineTable(record.Lines), Members = MemberTable(record.Members), record.RecoveryWarehouseId,
-            Recoveries = RecoveryTable(record.Recoveries),
+            Recoveries = RecoveryTable(record.Recoveries), record.ContractRef, record.IsSponsorship, record.InvestmentAccountCode,
         }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
     }
@@ -207,7 +210,8 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
         DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
         DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason,
-        DateTime CreatedAt, int CreatedBy, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber, byte[] RowVersion);
+        DateTime CreatedAt, int CreatedBy, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber, byte[] RowVersion,
+        string? ContractRef, bool IsSponsorship, string? InvestmentAccountCode);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 }

@@ -10,13 +10,14 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate, todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
+import { PartnerPicker } from '../inventory/LotPickers';
 import { dateText } from '../sales/salesApi';
 import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import { PdfButton } from './PdfButton';
 import {
-  bookOf, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, needsApproval, SCRAP_BEHAVIOR, searchRecoveryVariants, useDisposal, useDisposals,
-  useRecoveryWarehouses, type Disposal, type DisposalDraft, type DisposalMemberDraft, type RecoveryDraft,
+  bookOf, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants, useDisposal,
+  useDisposals, useRecoveryWarehouses, type Disposal, type DisposalDraft, type DisposalMemberDraft, type ManualKind, type RecoveryDraft,
 } from './disposalsApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -25,16 +26,19 @@ const CREATE = 'FixedAssets.Disposal.Create';
 const APPROVE = 'FixedAssets.Disposal.Approve';
 const VALIDATE = 'FixedAssets.Disposal.Validate';
 const REVERSE = 'FixedAssets.Disposal.Reverse';
+const TRANSACTION_CODES: Record<ManualKind, string> = { SCRAP: 'IMF-CAS', DONATION: 'IMF-DON', CONTRIBUTION: 'IMF-APT' };
 
 /**
  * Mijloace fixe › Ieșiri (m5-03, pașii M5.1, M5.2): casarea cu comisia și aprobarea șefului administrativ; la validare ieșirea scrie cota lunii, scoate fișele
  * din evidență (starea „Ieșită”) și dă nota „6811 = 28xx”, „28xx = 21x”, „6583 = 21x”, „105 = 1175”; materialele recuperate intră în stoc (NIR-REC, „3xx = 7588”).
- * Procesul-verbal de scoatere din funcțiune (14-2-3/aA) se tipărește din document. Vânzarea pornește din factură (M5.3).
+ * Procesul-verbal de scoatere din funcțiune (14-2-3/aA) se tipărește din document. Vânzarea pornește din factură (M5.3). Donația („6582 = 21x”, marcată
+ * eventual sponsorizare) și aportul (titlurile 26x la valoarea de aport, diferența pe 768 sau 668) au beneficiarul și contractul, fără comisie (M5.5).
  */
 export function DisposalsPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
-  const creating = params.get('nou') === '1';
+  const newKind = params.get('nou');
+  const creating: ManualKind | undefined = newKind === '1' ? 'SCRAP' : newKind !== null && isManualKind(newKind) ? newKind : undefined;
   const [status, setStatus] = useState<number | undefined>(undefined);
   const list = useDisposals(status);
   const options = useDocumentOptions();
@@ -50,7 +54,13 @@ export function DisposalsPage() {
           <h1>{t('menu.faDisposals')}</h1>
           <div className="sub2">{t('fa.imf.subtitle')}</div>
         </div>
-        {canCreate && <div className="actions"><button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>{t('fa.imf.newScrap')}</button></div>}
+        {canCreate && (
+          <div className="actions">
+            <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'DONATION' })}>{t('fa.imf.newDonation')}</button>
+            <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'CONTRIBUTION' })}>{t('fa.imf.newContribution')}</button>
+            <button type="button" className="btn primary" onClick={() => setParams({ nou: 'SCRAP' })}>{t('fa.imf.newScrap')}</button>
+          </div>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.faDisposals')}>
@@ -102,8 +112,8 @@ export function DisposalsPage() {
         <section className="card detail-card">
           {options.data === undefined
             ? (options.isError ? <LoadError message={t('app.loadError')} onRetry={options.refetch} /> : <p className="muted" role="status">{t('app.loading')}</p>)
-            : creating && canCreate
-              ? <DisposalForm key="new" options={options.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
+            : creating !== undefined && canCreate
+              ? <DisposalForm key={`new-${creating}`} kind={creating} options={options.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
               : selected === undefined
                 ? <p className="muted empty-detail">{t('fa.mvm.select')}</p>
                 : <DisposalPanel key={selected} id={selected} options={options.data} permissions={permissions} />}
@@ -123,7 +133,8 @@ function DisposalPanel({ id, options, permissions }: {
     return doc.isError ? <LoadError message={doc.error.message} onRetry={() => void doc.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
   }
   const data = doc.data;
-  const canSave = permissions.includes(CREATE) && data.disposalKind === 'SCRAP';
+  const kind = isManualKind(data.disposalKind) ? data.disposalKind : undefined;
+  const canSave = permissions.includes(CREATE) && kind !== undefined;
   return (
     <div className="company-panel">
       <div className="panel-head">
@@ -132,6 +143,9 @@ function DisposalPanel({ id, options, permissions }: {
           <div className="muted">
             {t(kindKey(data.disposalKind))} · {dateText(data.documentDate)}{data.reasonName == null ? '' : ` · ${data.reasonName}`}
             {data.partnerName == null ? '' : ` · ${data.partnerName}`}
+            {data.contractRef == null ? '' : ` · ${data.contractRef}`}
+            {data.isSponsorship ? ` · ${t('fa.imf.sponsorship')}` : ''}
+            {data.investmentAccountCode == null ? '' : ` · ${t('fa.imf.investmentAccount')} ${data.investmentAccountCode}`}
             {data.sourceDocumentType === 'Sales.Invoice' && data.sourceDocumentId != null && (
               <> · <Link to={`/vanzari/facturi/${data.sourceDocumentId}`}>{data.notes ?? t('fa.imf.fromInvoice')}</Link></>
             )}
@@ -147,8 +161,8 @@ function DisposalPanel({ id, options, permissions }: {
         </div>
       </div>
       <DisposalValues document={data} />
-      {data.status === 1
-        ? <DisposalForm key={data.rowVersion} document={data} options={options} canSave={canSave} onSaved={() => undefined} />
+      {data.status === 1 && kind !== undefined
+        ? <DisposalForm key={data.rowVersion} kind={kind} document={data} options={options} canSave={canSave} onSaved={() => undefined} />
         : <><Committee document={data} /><Recoveries document={data} /></>}
       <DisposalActions document={data} permissions={permissions} />
     </div>
@@ -248,11 +262,13 @@ function Recoveries({ document }: { readonly document: Disposal }) {
   );
 }
 
-const draftOf = (document: Disposal | undefined): DisposalDraft => ({
-  transactionTypeId: document?.transactionTypeId ?? null, date: document?.documentDate ?? todayIso(), reasonId: document?.reasonId ?? null,
+const draftOf = (kind: ManualKind, document: Disposal | undefined): DisposalDraft => ({
+  kind, transactionTypeId: document?.transactionTypeId ?? null, date: document?.documentDate ?? todayIso(), reasonId: document?.reasonId ?? null,
   notes: document?.notes ?? '',
+  partner: document?.partnerId == null ? null : { id: document.partnerId, name: document.partnerName ?? '' },
+  contractRef: document?.contractRef ?? '', isSponsorship: document?.isSponsorship ?? false, investmentAccountCode: document?.investmentAccountCode ?? '',
   assets: (document?.lines ?? []).filter((l) => l.parentLineId == null)
-    .map((l) => ({ id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName })),
+    .map((l) => ({ id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, incomeAmount: l.incomeAmount == null ? '' : plain.format(l.incomeAmount) })),
   members: (document?.members ?? []).map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: m.role ?? '' })),
   warehouseId: document?.recoveryWarehouseId ?? null,
   recoveries: (document?.recoveries ?? []).map((r) => ({
@@ -260,8 +276,12 @@ const draftOf = (document: Disposal | undefined): DisposalDraft => ({
   })),
 });
 
-/** Ciorna casării: data, motivul, fișele (componentele active se adaugă la salvare) și comisia. */
-function DisposalForm({ document, options, canSave, onSaved }: {
+/**
+ * Ciorna ieșirii manuale: data, motivul, fișele (componentele active se adaugă la salvare); la casare comisia și materialele recuperate, la donație și
+ * aport beneficiarul și contractul, la aport contul titlurilor și valoarea de aport a fiecărei fișe.
+ */
+function DisposalForm({ kind, document, options, canSave, onSaved }: {
+  readonly kind: ManualKind;
   readonly document?: Disposal;
   readonly options: DocumentOptions;
   readonly canSave: boolean;
@@ -269,15 +289,16 @@ function DisposalForm({ document, options, canSave, onSaved }: {
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const transaction = useMemo(() => options.lookups.transactions.find((x) => x.documentType === DISPOSAL_DOCUMENT_TYPE && x.behavior === SCRAP_BEHAVIOR),
-    [options]);
-  const reasons = useMemo(() => options.reasons.filter((r) => r.kind === 'REASON' && r.reasonKind === 4 && (r.isActive || r.id === document?.reasonId)),
-    [options, document]);
-  const baseline = useMemo(() => draftOf(document), [document]);
+  const scrap = kind === 'SCRAP';
+  const transaction = useMemo(() => options.lookups.transactions.find((x) => x.documentType === DISPOSAL_DOCUMENT_TYPE && x.behavior === MANUAL_KINDS[kind]),
+    [options, kind]);
+  const reasons = useMemo(() => options.reasons.filter((r) => r.kind === 'REASON' && r.reasonKind === (scrap ? 4 : 3) && (r.isActive || r.id === document?.reasonId)),
+    [options, document, scrap]);
+  const baseline = useMemo(() => draftOf(kind, document), [kind, document]);
   const [draft, setDraft] = useState(baseline);
   const [search, setSearch] = useState('');
   const [material, setMaterial] = useState('');
-  const warehouses = useRecoveryWarehouses(canSave || draft.recoveries.length > 0);
+  const warehouses = useRecoveryWarehouses(scrap && (canSave || draft.recoveries.length > 0));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const errors = disposalErrors(draft);
@@ -304,7 +325,7 @@ function DisposalForm({ document, options, canSave, onSaved }: {
       return;
     }
     if (!draft.assets.some((a) => a.id === exact.id)) {
-      setDraft({ ...draft, assets: [...draft.assets, { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name }] });
+      setDraft({ ...draft, assets: [...draft.assets, { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, incomeAmount: '' }] });
     }
     setSearch('');
   });
@@ -353,6 +374,31 @@ function DisposalForm({ document, options, canSave, onSaved }: {
             </select>
           </label>
         </div>
+        {!scrap && (
+          <div className="cols3">
+            <div className="stacked">{t(kind === 'DONATION' ? 'fa.imf.beneficiary' : 'fa.imf.investee')}
+              <PartnerPicker value={draft.partner ?? undefined} placeholder={t('fa.imf.partnerSearch')}
+                onChange={(p) => setDraft({ ...draft, partner: p ?? null })} />
+            </div>
+            <label className="stacked">{t(kind === 'DONATION' ? 'fa.imf.contract' : 'fa.imf.contributionAct')}
+              <input className="cell-input" value={draft.contractRef} maxLength={100} onChange={(e) => setDraft({ ...draft, contractRef: e.target.value })} />
+            </label>
+            {kind === 'DONATION'
+              ? (
+                <label className="check inline">
+                  <input type="checkbox" checked={draft.isSponsorship} onChange={(e) => setDraft({ ...draft, isSponsorship: e.target.checked })} />
+                  {t('fa.imf.sponsorship')}
+                </label>
+              )
+              : (
+                <label className="stacked">{t('fa.imf.investmentAccount')}
+                  <input className="cell-input mono" value={draft.investmentAccountCode} maxLength={20} placeholder="265"
+                    onChange={(e) => setDraft({ ...draft, investmentAccountCode: e.target.value })} />
+                </label>
+              )}
+          </div>
+        )}
+        {!scrap && <p className="muted small">{t(kind === 'DONATION' ? 'fa.imf.donationHint' : 'fa.imf.contributionHint')}</p>}
         <label className="stacked">{t('fa.pif.notes')}
           <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
@@ -377,6 +423,13 @@ function DisposalForm({ document, options, canSave, onSaved }: {
               {draft.assets.map((a) => (
                 <tr key={a.id}>
                   <td><span className="mono">{a.inventoryNumber}</span> {a.name}</td>
+                  {kind === 'CONTRIBUTION' && (
+                    <td>
+                      <input className="cell-input num" inputMode="decimal" value={a.incomeAmount} aria-label={`${t('fa.imf.contributionValue')} ${a.inventoryNumber}`}
+                        placeholder={t('fa.imf.contributionValue')}
+                        onChange={(e) => setDraft({ ...draft, assets: draft.assets.map((x) => (x.id === a.id ? { ...x, incomeAmount: e.target.value } : x)) })} />
+                    </td>
+                  )}
                   <td>
                     <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, assets: draft.assets.filter((x) => x.id !== a.id) })}>
                       {t('fa.bmf.remove')}
@@ -389,6 +442,8 @@ function DisposalForm({ document, options, canSave, onSaved }: {
         )}
         <p className="muted small">{t('fa.imf.linesHint')}</p>
       </fieldset>
+      {scrap && (
+      <>
       <fieldset disabled={!canSave}>
         <legend>{t('fa.pif.committee')}</legend>
         {draft.members.length === 0 && <p className="muted small">{t('fa.pif.noMembers')}</p>}
@@ -475,9 +530,11 @@ function DisposalForm({ document, options, canSave, onSaved }: {
         )}
         <p className="muted small">{t('fa.imf.recoveriesHint')}</p>
       </fieldset>
+      </>
+      )}
       {canSave && (
         <>
-          {transaction === undefined && document === undefined && <p className="field-error" role="alert">{t('fa.imf.noTransaction')}</p>}
+          {transaction === undefined && document === undefined && <p className="field-error" role="alert">{t('fa.imf.noTransaction', { code: TRANSACTION_CODES[kind] })}</p>}
           {errors.map((key) => <p key={key} className="field-error" role="alert">{t(key)}</p>)}
           {document?.approvedAt != null && dirty && <p className="muted small">{t('fa.imf.saveResetsApproval')}</p>}
           <ErrorBanner message={error} />
@@ -510,13 +567,13 @@ function DisposalActions({ document, permissions }: { readonly document: Disposa
     }
   };
   const draft = document.status === 1;
-  const manual = document.disposalKind === 'SCRAP';
+  const manual = isManualKind(document.disposalKind);
   return (
     <>
       <ErrorBanner message={error} />
       {document.status === 3 && <p className="muted small">{t('fa.imf.done')}</p>}
       <div className="actions">
-        {manual && (
+        {document.disposalKind === 'SCRAP' && (
           <PdfButton path={`/api/fixed-assets/disposals/${String(document.id)}/pdf`} fileName='pv-scoatere-din-functiune.pdf' label={t('fa.imf.record')} />
         )}
         {draft && manual && permissions.includes(CREATE) && (
