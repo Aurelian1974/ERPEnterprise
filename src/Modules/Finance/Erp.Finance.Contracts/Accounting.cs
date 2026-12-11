@@ -162,6 +162,8 @@ public static class AssetAccountKeys
     public const string AssetPendingIntake = "AssetPendingIntake";
     public const string LeaseLiability = "LeaseLiability";
     public const string InventoryObjectInUse = "InventoryObjectInUse";
+    public const string ThirdPartyAssetsRented = "ThirdPartyAssetsRented";
+    public const string ThirdPartyAssetsCustody = "ThirdPartyAssetsCustody";
     public const string ContributionInKind = "ContributionInKind";
     public const string DonationReceived = "DonationReceived";
 
@@ -208,6 +210,8 @@ public static class AssetAccountKeys
         [AssetPendingIntake] = "AssetPendingIntake",
         [LeaseLiability] = "LeaseLiability",
         [InventoryObjectInUse] = "InventoryObjectInUse",
+        [ThirdPartyAssetsRented] = "ThirdPartyAssetsRented",
+        [ThirdPartyAssetsCustody] = "ThirdPartyAssetsCustody",
         [ContributionInKind] = "ContributionInKind",
         [DonationReceived] = "DonationReceived",
         [RecoveredMaterialIncome] = "RecoveredMaterialIncome",

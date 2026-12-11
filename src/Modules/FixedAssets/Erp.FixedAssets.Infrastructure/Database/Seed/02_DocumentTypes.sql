@@ -24,7 +24,9 @@ USING (VALUES
     (N'FixedAssets.InUseWriteOff',          N'Casare de obiecte de inventar în folosință'),
     (N'FixedAssets.AssetCount',             N'Inventariere a mijloacelor fixe și a obiectelor în folosință'),
     -- Predarea la plecarea angajatului (M6 3.5, pasul M6.6), seria PLP.
-    (N'FixedAssets.EmployeeHandover',       N'Predare a bunurilor la plecarea angajatului')
+    (N'FixedAssets.EmployeeHandover',       N'Predare a bunurilor la plecarea angajatului'),
+    -- Bunurile tertilor (M6 3.6, pasul M6.7), fara serie: referinta notei e numarul de inventar sau BT-<Id>.
+    (N'FixedAssets.ThirdPartyAsset',        N'Bun al terților în evidență')
 ) AS source (Code, Name)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Name <> source.Name THEN

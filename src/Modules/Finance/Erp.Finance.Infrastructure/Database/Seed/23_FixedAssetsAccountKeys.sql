@@ -33,7 +33,10 @@ USING (VALUES
     ('AssetContributionLoss',      N'Diferența nefavorabilă la aport (668)',            N'Override → rolul AssetContributionLoss → implicit'),
     ('ChargeReceivableEmployee',   N'Creanța din imputarea către angajat (4282)',        N'Override → rolul ChargeReceivableEmployee → implicit'),
     ('ChargeReceivableThirdParty', N'Creanța din imputarea către terț (461)',            N'Override → rolul ChargeReceivableThirdParty → implicit'),
-    ('ChargeIncome',               N'Venitul din imputarea lipsurilor (7581)',          N'Override → rolul ChargeIncome → implicit')
+    ('ChargeIncome',               N'Venitul din imputarea lipsurilor (7581)',          N'Override → rolul ChargeIncome → implicit'),
+    -- Bunurile tertilor (02.15 M6 3.6, pasul M6.7), in afara bilantului.
+    ('ThirdPartyAssetsRented',     N'Imobilizări corporale luate cu chirie (8031)',     N'Override → rolul ThirdPartyAssetsRented → implicit'),
+    ('ThirdPartyAssetsCustody',    N'Valori materiale primite în păstrare sau custodie (8033)', N'Override → rolul ThirdPartyAssetsCustody → implicit')
 ) AS source (Code, Name, Chain)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
@@ -73,7 +76,8 @@ FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), (
              ('AssetPendingIntake', N'231.PRL'), ('LeaseLiability', N'167'), ('InventoryObjectInUse', N'8039'), ('ContributionInKind', N'456'),
              ('DonationReceived', N'4753'), ('RecoveredMaterialIncome', N'7588'), ('DonationExpense', N'6582'), ('ContributedInvestment', N'265'),
              ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668'), ('ChargeReceivableEmployee', N'4282'),
-             ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581')) AS v (Role, Code)
+             ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581'), ('ThirdPartyAssetsRented', N'8031'),
+             ('ThirdPartyAssetsCustody', N'8033')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code
 WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = v.Role AND r.PartnerKind IS NULL
                   AND r.CurrencyCode IS NULL);

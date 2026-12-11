@@ -219,6 +219,14 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintEmployeeHandover").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        // Bunurile tertilor (M6 3.6, pasul M6.7; m6-05): lista si raportul expirarilor, inregistrarea, restituirea sau anularea.
+        fa.MapGet("/third-party-assets", (byte? status, int? ownerPartnerId, int? employeeId, int? expiringDays, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetThirdPartyAssets(status, ownerPartnerId, employeeId, expiringDays), ct))
+            .WithName("GetThirdPartyAssets").Produces<IReadOnlyList<ThirdPartyAssetDto>>();
+        fa.MapPost("/third-party-assets", (SaveThirdPartyAsset body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveThirdPartyAsset").Saves<SavedThirdPartyAsset>();
+        fa.MapPost("/third-party-assets/{id:long}/close", (long id, CloseThirdPartyAsset body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CloseThirdPartyAsset").Saves<SavedThirdPartyAsset>();
         fa.MapGet("/in-use/opening-check", (DateOnly date, long? issueId, ISender sender, CancellationToken ct) =>
             sender.Send(new GetInUseOpeningCheck(date, issueId), ct)).WithName("GetInUseOpeningCheck").Produces<InUseOpeningCheckDto>();
         // Miscarile si iesirile din folosinta (M6.3): transferul, restituirea, casarea si lipsa, cu procesul-verbal de scoatere din folosinta.

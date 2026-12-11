@@ -84,3 +84,14 @@ public sealed record PredareLaPlecarePozitie(string Kind, long? AssetId, long? I
 /// </summary>
 public sealed record PredareLaPlecareInchisa(long EmployeeHandoverId, string Number, int EmployeeId, DateOnly LeaveDate, decimal ChargeTotal,
     IReadOnlyList<PredareLaPlecarePozitie> Positions) : IntegrationEvent;
+
+/// <summary>
+/// Un bun al tertilor intrat in evidenta, restituit sau anulat (02.15 M6 3.6; pasul M6.7). Kind: 1 chirie sau leasing operational (8031), 2 pastrare,
+/// custodie sau comodat (8033); Movement: IN, OUT (restituirea) sau CANCEL (anularea intrarii, suma cu semn opus). Accounting: componenta
+/// ThirdPartyRentedIn/Out sau ThirdPartyCustodyIn/Out, in partida simpla. Consumatori: C2 (nota), M7 (inventarierea separata).
+/// </summary>
+public sealed record BunTertMiscat(long ThirdPartyAssetId, string Reference, string Name, int OwnerPartnerId, byte Kind, string Movement, DateOnly Date,
+    decimal Value, int LocationId, int? EmployeeId) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}

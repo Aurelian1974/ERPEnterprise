@@ -223,6 +223,6 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             """));
         // Cele 14 din M1 3.1, costul investitiei (precizare M2.5) si repartizarea pe analitice (M4.1c), ultimele doua fara serie, si predarea la
         // plecare (M6.6).
-        Assert.Equal(17, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
+        Assert.Equal(18, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
     }
 }

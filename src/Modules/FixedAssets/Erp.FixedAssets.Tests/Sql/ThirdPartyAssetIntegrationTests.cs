@@ -1,0 +1,106 @@
+using System.Text.Json;
+using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Application.InUse;
+using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Infrastructure.Events;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Erp.FixedAssets.Tests.Sql;
+
+/// <summary>
+/// Bunurile tertilor (02.15 M6 3.6, 10; pasul M6.7): inregistrarea da nota „8031” (chirie) sau „8033” (custodie) debit in partida simpla, restituirea
+/// credit, anularea suma cu semn opus; o inregistrare inchisa nu se mai modifica (65764); raportul expirarilor are numai contractele active care expira.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly DateOnly Received = new(2026, 12, 1);
+
+    private Task<int> Owner() => Query<int>("""
+        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+        VALUES (@Code, N'Leasing Utilaje SRL', 1, @Fiscal, 0, 1, 1, N'Str. Exemplu 7', N'Brașov', N'BV', 'RO', 1, 1);
+        SELECT CAST(SCOPE_IDENTITY() AS int);
+        """, new { Code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = Random.Shared.Next(1000000, 9999999).ToString() });
+
+    private Task<int> Location() => Query<int>("""
+        IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'BT-HALA')
+            INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'BT-HALA', N'Hala producție', 1, 1);
+        SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'BT-HALA';
+        """, new { Database.CompanyId });
+
+    private async Task<IReadOnlyList<(string Account, decimal Debit, decimal Credit)>> Posted(long id)
+    {
+        var payloads = await QueryList<string>("""
+            SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.BunTertMiscat' AND Payload LIKE @Id ORDER BY Id
+            """, new { Id = $"%\"thirdPartyAssetId\":{id},%" });
+        Assert.NotEmpty(payloads);
+        foreach (var payload in payloads)
+        {
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostFixedAssetEvents>(sp)
+                .HandleAsync(JsonSerializer.Deserialize<BunTertMiscat>(payload, Json)!, Ct));
+        }
+
+        Assert.Empty(await QueryList<string>("""
+            SELECT CONCAT(Reason, N': ', Details) FROM fin.PostingQueue WHERE SourceDocumentType = N'FixedAssets.ThirdPartyAsset' AND SourceDocumentId = @Id
+            """, new { Id = id }));
+        return await QueryList<(string, decimal, decimal)>("""
+            SELECT g.Code, SUM(l.DebitRon), SUM(l.CreditRon)
+            FROM fin.JournalLine AS l
+            JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            WHERE e.SourceDocumentType = N'FixedAssets.ThirdPartyAsset' AND e.SourceDocumentId = @Id
+            GROUP BY g.Code ORDER BY g.Code
+            """, new { Id = id });
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-3.6")]
+    public async Task Rented_and_custody_assets_post_8031_and_8033_and_closed_records_are_read_only()
+    {
+        Permissions.UnionWith([FixedAssetsPermissions.InUseView, FixedAssetsPermissions.ThirdPartyManage]);
+        var owner = await Owner();
+        var hall = await Location();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // Chirie: nota „8031” debit 48.000; restituirea credit 48.000.
+        var press = await Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Rented, "BT-001", "Presă hidraulică", owner, "CT-12/2026", Received,
+            today.AddDays(20), 48_000m, hall, null, Received, null, null));
+        Assert.Equal([("8031", 48_000m, 0m)], await Posted(press.Id));
+
+        // Custodie: „8033” debit 3.500; anularea inregistrarii gresite o readuce la zero.
+        var pallets = await Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Custody, null, "Paleți client", owner, null, null, today.AddDays(400),
+            3_500m, hall, null, Received, null, null));
+        Assert.Equal([("8033", 3_500m, 0m)], await Posted(pallets.Id));
+
+        // Raportul expirarilor: in 30 de zile numai presa; filtrul pe proprietar le are pe amandoua.
+        var expiring = await Send(new GetThirdPartyAssets(ExpiringDays: 30));
+        Assert.Contains(expiring, a => a.Id == press.Id && a.OffBalanceAccountCode == "8031");
+        Assert.DoesNotContain(expiring, a => a.Id == pallets.Id);
+        Assert.Equal(new[] { press.Id, pallets.Id }.Order(), (await Send(new GetThirdPartyAssets(OwnerPartnerId: owner))).Select(a => a.Id).Order());
+
+        // Modificarea fara miscare nu da nota noua; apoi restituirea presei.
+        var edited = await Send(new SaveThirdPartyAsset(press.Id, ThirdPartyKinds.Rented, "BT-001", "Presă hidraulică 200 t", owner, "CT-12/2026", Received,
+            today.AddDays(20), 48_000m, hall, null, Received, "Contract prelungit", press.RowVersion));
+        var returned = await Send(new CloseThirdPartyAsset(press.Id, false, new DateOnly(2026, 12, 10), edited.RowVersion));
+        Assert.Equal([("8031", 48_000m, 48_000m)], await Posted(press.Id));
+        var cancelled = await Send(new CloseThirdPartyAsset(pallets.Id, true, null, pallets.RowVersion));
+        var net = await Posted(pallets.Id);
+        Assert.Equal("8033", Assert.Single(net).Account);
+        Assert.Equal(0m, net.Sum(r => r.Debit - r.Credit));
+
+        // Inregistrarile inchise nu se mai modifica (65764) si ies din raportul expirarilor.
+        Assert.Equal("FA_THIRD_PARTY_STATUS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new CloseThirdPartyAsset(press.Id, true, null, returned.RowVersion)))).Code);
+        Assert.Equal("FA_THIRD_PARTY_STATUS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SaveThirdPartyAsset(pallets.Id, ThirdPartyKinds.Custody, null, "Paleți", owner, null, null, null, 3_500m, hall, null, Received, null,
+                cancelled.RowVersion)))).Code);
+        Assert.DoesNotContain(await Send(new GetThirdPartyAssets(ExpiringDays: 30)), a => a.Id == press.Id);
+        var closed = await Send(new GetThirdPartyAssets(OwnerPartnerId: owner));
+        Assert.Equal((byte)2, closed.Single(a => a.Id == press.Id).Status);
+        Assert.Equal(new DateOnly(2026, 12, 10), closed.Single(a => a.Id == press.Id).ReturnedOn);
+        Assert.Equal((byte)9, closed.Single(a => a.Id == pallets.Id).Status);
+    }
+}

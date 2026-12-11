@@ -434,3 +434,30 @@ JOIN fin.PostingModel AS pm ON pm.EventType = 'ObiectInventarScosDinFolosinta' A
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Bunurile tertilor (02.15 M6 3.6, pasul M6.7; BunTertMiscat): intrarea in evidenta pe „8031” (luate cu chirie sau leasing operational) ori „8033”
+-- (primite in pastrare, custodie sau comodat) debit, iesirea (restituirea) credit, in partida simpla (in afara bilantului, OMFP 1802). Anularea unei
+-- intrari vine cu suma de semn opus pe componenta intrarii.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'BunTertMiscat', N'Bunurile terților în evidență', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'BunTertMiscat');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'BunTertMiscat' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, a.Id, 2, N'{DocumentNumber}'
+FROM (VALUES
+        (1, 'ThirdPartyRentedIn',   1, 'ThirdPartyAssetsRented',  N'8031'),
+        (2, 'ThirdPartyRentedOut',  2, 'ThirdPartyAssetsRented',  N'8031'),
+        (3, 'ThirdPartyCustodyIn',  1, 'ThirdPartyAssetsCustody', N'8033'),
+        (4, 'ThirdPartyCustodyOut', 2, 'ThirdPartyAssetsCustody', N'8033'))
+    AS x (LineNumber, Component, Side, AccountKey, DefaultCode)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'BunTertMiscat' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);

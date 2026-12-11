@@ -17893,6 +17893,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/third-party-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetThirdPartyAssets"];
+        put?: never;
+        post: operations["SaveThirdPartyAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/third-party-assets/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseThirdPartyAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/in-use/opening-check": {
         parameters: {
             query?: never;
@@ -22366,6 +22398,15 @@ export interface components {
             overriddenByName: null | string;
             /** Format: date-time */
             overriddenAt: null | string;
+        };
+        CloseThirdPartyAsset: {
+            /** Format: int64 */
+            id: number;
+            cancel: boolean;
+            /** Format: date */
+            returnedOn: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         ClosingLineDto: {
             accountCode: string;
@@ -39278,6 +39319,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SavedThirdPartyAsset: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveEInvoiceScopeRule: {
             /** Format: int32 */
             id: null | number;
@@ -41610,6 +41657,32 @@ export interface components {
             confirmationRequired?: null | boolean;
             /** @default true */
             autoEmailSupplier: boolean;
+        };
+        SaveThirdPartyAsset: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: uint8 */
+            kind: number;
+            inventoryNumber: null | string;
+            name: string;
+            /** Format: int32 */
+            ownerPartnerId: number;
+            contractNumber: null | string;
+            /** Format: date */
+            contractStart: null | string;
+            /** Format: date */
+            contractEnd: null | string;
+            /** Format: double */
+            declaredValue: number;
+            /** Format: int32 */
+            locationId: number;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: date */
+            receivedOn: string;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: null | string;
         };
         SaveTransactionType: {
             /** Format: int32 */
@@ -44081,6 +44154,40 @@ export interface components {
             /** Format: int32 */
             partnerId: null | number;
             noteTemplate: null | string;
+        };
+        ThirdPartyAssetDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uint8 */
+            kind: number;
+            offBalanceAccountCode: string;
+            inventoryNumber: null | string;
+            name: string;
+            /** Format: int32 */
+            ownerPartnerId: number;
+            ownerName: string;
+            contractNumber: null | string;
+            /** Format: date */
+            contractStart: null | string;
+            /** Format: date */
+            contractEnd: null | string;
+            /** Format: double */
+            declaredValue: number;
+            /** Format: int32 */
+            locationId: number;
+            locationName: string;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            /** Format: date */
+            receivedOn: string;
+            /** Format: date */
+            returnedOn: null | string;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: byte */
+            rowVersion: string;
         };
         TraceLinkDto: {
             consumptionGroup: string;
@@ -113407,6 +113514,153 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetThirdPartyAssets: {
+        parameters: {
+            query?: {
+                status?: number;
+                ownerPartnerId?: number;
+                employeeId?: number;
+                expiringDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThirdPartyAssetDto"][];
+                };
+            };
+        };
+    };
+    SaveThirdPartyAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveThirdPartyAsset"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedThirdPartyAsset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseThirdPartyAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseThirdPartyAsset"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedThirdPartyAsset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

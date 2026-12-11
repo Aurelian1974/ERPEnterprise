@@ -79,6 +79,8 @@ public static class FixedAssetsInfrastructureRegistration
         // Predarea la plecare (M6 3.5, pasul M6.6).
         services.AddScoped<Application.InUse.IEmployeeHandoverStore, InUse.EmployeeHandoverStore>();
         services.AddSingleton<Application.InUse.IEmployeeHandoverPrinter, InUse.EmployeeHandoverPrinter>();
+        // Bunurile tertilor (M6 3.6, pasul M6.7).
+        services.AddScoped<Application.InUse.IThirdPartyAssetStore, InUse.ThirdPartyAssetStore>();
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider, InUse.InUseSubledgerBalanceProvider>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
         // Vanzarea din factura FV-MF (M5 3.2, pasul M5.3): portul folosit de Vanzari in tranzactia facturii.
@@ -218,6 +220,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65761] = (ErpErrorKind.Conflict, "FA_HANDOVER_EXISTS"),
         [65762] = (ErpErrorKind.Validation, "FA_HANDOVER_DOCUMENT_MISMATCH"),
         [65763] = (ErpErrorKind.Conflict, "FA_HANDOVER_STATUS"),
+        [65764] = (ErpErrorKind.Conflict, "FA_THIRD_PARTY_STATUS"),
         [65770] = (ErpErrorKind.Validation, "FA_INUSE_COMMITTEE_REQUIRED"),
         [65780] = (ErpErrorKind.Conflict, "FA_INUSE_REVERSE_BLOCKED"),
     };
