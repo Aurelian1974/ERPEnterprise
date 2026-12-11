@@ -66,7 +66,7 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
     {
         var saved = await Send(new CreateInUseIssue(await Transaction("OBF-INI"), Date, null,
             [new InUseIssueLineInput(1, null, item, null, quantity, unit, employee, null, costCenter, null)]));
-        await Send(new ValidateInUseIssue(saved.Id, saved.RowVersion));
+        await Send(new ValidateInUseIssue(saved.Id, saved.RowVersion, "Fără balanță de deschidere în test"));
         return (saved.Id, (await Send(new GetInUseIssue(saved.Id))).Records.Single().Id);
     }
 

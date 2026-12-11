@@ -6,7 +6,7 @@ import { bookOf, disposalErrors, emptyCharge, investmentAccountValid, isManualKi
 
 const draft = (patch: Partial<DisposalDraft> = {}): DisposalDraft => ({
   kind: 'SCRAP', transactionTypeId: 1, date: '2026-12-15', reasonId: null, notes: '', partner: null, contractRef: '', isSponsorship: false,
-  investmentAccountCode: '', assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Stivuitor Balkancar', incomeAmount: '', charge: emptyCharge }],
+  investmentAccountCode: '', assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Stivuitor Balkancar', incomeAmount: '', charge: emptyCharge, inUseItem: null }],
   members: [{ employeeId: 7, isChairman: true, role: 'Președinte' }], warehouseId: null, recoveries: [], ...patch,
 });
 
@@ -35,7 +35,7 @@ describe('ciorna ieșirii', () => {
     expect(disposalErrors(draft({ kind: 'CONTRIBUTION', members: [], partner, contractRef: 'AGA 3', investmentAccountCode: '267' })))
       .toEqual(['fa.imf.investmentAccountInvalid', 'fa.imf.contributionValueInvalid']);
     const contribution = draft({ kind: 'CONTRIBUTION', members: [], partner, contractRef: 'AGA 3', investmentAccountCode: '263.1',
-      assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Presă', incomeAmount: '16.000,00', charge: emptyCharge }] });
+      assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Presă', incomeAmount: '16.000,00', charge: emptyCharge, inUseItem: null }] });
     expect(disposalErrors(contribution)).toEqual([]);
     expect([investmentAccountValid('265'), investmentAccountValid('261.01'), investmentAccountValid('2651'), investmentAccountValid('264')])
       .toEqual([true, true, false, false]);
@@ -43,7 +43,7 @@ describe('ciorna ieșirii', () => {
   });
 
   it('cere tratamentul fiecărei fișe lipsă și, la imputare, o singură persoană și suma pozitivă', () => {
-    const asset = { id: 402, inventoryNumber: 'MF 000402', name: 'Videoproiector', incomeAmount: '' };
+    const asset = { id: 402, inventoryNumber: 'MF 000402', name: 'Videoproiector', incomeAmount: '', inUseItem: null };
     const shortage = (charge: Partial<typeof emptyCharge>) => draft({ kind: 'SHORTAGE', members: [], assets: [{ ...asset, charge: { ...emptyCharge, ...charge } }] });
     expect(disposalErrors(shortage({}))).toEqual(['fa.imf.treatmentRequired']);
     expect(disposalErrors(shortage({ treatment: 2 }))).toEqual([]);
@@ -51,6 +51,17 @@ describe('ciorna ieșirii', () => {
     expect(disposalErrors(shortage({ treatment: 1, employeeId: 7, partner: { id: 9, name: 'Terț' }, amount: '2.100,00' }))).toEqual(['fa.imf.chargePersonRequired']);
     expect(disposalErrors(shortage({ treatment: 1, employeeId: 7, amount: '2.100,00' }))).toEqual([]);
     expect(isManualKind('SHORTAGE')).toBe(true);
+  });
+
+  it('trecerea în OB cere articolul obiect de inventar pe fiecare fișă (M6.4)', () => {
+    const toOb = (item: { id: number; label: string } | null): DisposalDraft => ({
+      kind: 'TO_OB', transactionTypeId: 1, date: '2026-12-15', reasonId: null, notes: '', partner: null, contractRef: '', isSponsorship: false,
+      investmentAccountCode: '', members: [], warehouseId: null, recoveries: [],
+      assets: [{ id: 5, inventoryNumber: 'MF 000005', name: 'Imprimantă', incomeAmount: '', charge: emptyCharge, inUseItem: item }],
+    });
+    expect(disposalErrors(toOb(null))).toEqual(['fa.imf.inUseItemRequired']);
+    expect(disposalErrors(toOb({ id: 9, label: 'OB-IMP · Imprimantă' }))).toEqual([]);
+    expect(isManualKind('TO_OB')).toBe(true);
   });
 
   it('găsește valorile liniei pe regim și cere aprobarea numai la casare și trecerea în OB', () => {

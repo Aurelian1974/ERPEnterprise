@@ -47,6 +47,7 @@ INSERT INTO @Types (Code, Name, DocumentType, Behavior, Mode, ConsumptionGroup, 
     (N'IMF-OB', N'Trecere în obiecte de inventar', 'FixedAssets.AssetDisposal', 'Disposal.ToInventoryObject', 1, NULL, 1, 0, 70),
     (N'OBF-BC', N'Dare în folosință din bonul de consum', 'FixedAssets.InUseIssue', 'InUse.FromStockIssue', 2, 'IN_USE', 0, 0, 10),
     (N'OBF-INI', N'Preluare inițială în folosință', 'FixedAssets.InUseIssue', 'InUse.OpeningBalance', 1, NULL, 1, 0, 20),
+    (N'OBF-MF', N'Dare în folosință din mijloc fix', 'FixedAssets.InUseIssue', 'InUse.FromAsset', 2, 'IN_USE', 0, 0, 30),
     (N'OBT-MAN', N'Transfer între persoane sau locații', 'FixedAssets.InUseTransfer', 'InUse.Transfer', 1, NULL, 1, 0, 10),
     (N'OBR-MAN', N'Restituire în magazie', 'FixedAssets.InUseReturn', 'InUse.Return', 1, NULL, 1, 0, 10),
     (N'OBC-MAN', N'Casare de obiecte de inventar', 'FixedAssets.InUseWriteOff', 'InUse.WriteOff', 1, NULL, 1, 0, 10),
@@ -90,6 +91,7 @@ INSERT INTO @Sources (TypeCode, SourceDocumentType, IsPrimary, [Level], Measure,
     (N'IMF-GRP', 'Sales.Invoice', 1, 1, 1, N'[3,4]'),
     (N'IMF-LIP', 'FixedAssets.AssetCount', 1, 1, 1, N'[3]'),
     (N'OBF-BC', 'Inventory.Consumption', 1, 1, 1, N'[2]'),
+    (N'OBF-MF', 'FixedAssets.AssetDisposal', 1, 1, 1, N'[3]'),
     (N'OBC-LIP', 'FixedAssets.AssetCount', 1, 1, 1, N'[3]');
 
 MERGE core.TransactionTypeSource AS target

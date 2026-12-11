@@ -19,9 +19,10 @@ export const DISPOSAL_DOCUMENT_TYPE = 'FixedAssets.AssetDisposal';
 export const SCRAP_BEHAVIOR = 'Disposal.Scrap';
 export const DISPOSAL_KINDS = ['SALE', 'SCRAP', 'SHORTAGE', 'DONATION', 'CONTRIBUTION', 'GROUP', 'TO_OB'] as const;
 
-/** Ieșirile create din acest ecran, cu comportamentul tranzacției lor: casarea (M5.1), donația și aportul (M5.5), lipsa (M5.6). */
+/** Ieșirile create din acest ecran, cu comportamentul tranzacției lor: casarea (M5.1), donația și aportul (M5.5), lipsa (M5.6), trecerea în OB (M6.4). */
 export const MANUAL_KINDS = {
   SCRAP: 'Disposal.Scrap', DONATION: 'Disposal.Donation', CONTRIBUTION: 'Disposal.Contribution', SHORTAGE: 'Disposal.CountShortage',
+  TO_OB: 'Disposal.ToInventoryObject',
 } as const;
 export type ManualKind = keyof typeof MANUAL_KINDS;
 export const isManualKind = (kind: string): kind is ManualKind => Object.hasOwn(MANUAL_KINDS, kind);
@@ -66,6 +67,8 @@ export interface DisposalAssetDraft {
   readonly name: string;
   readonly incomeAmount: string;
   readonly charge: ChargeDraft;
+  /** Articolul obiect de inventar în care trece fișa (numai la trecerea în OB). */
+  readonly inUseItem: { readonly id: number; readonly label: string } | null;
 }
 
 export interface DisposalDraft {
@@ -87,7 +90,7 @@ export interface DisposalDraft {
 export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.pif.memberRequired' | 'fa.pif.oneChairman' | 'fa.pif.duplicateMember'
   | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid' | 'fa.imf.partnerRequired'
   | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid' | 'fa.imf.treatmentRequired'
-  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid';
+  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid' | 'fa.imf.inUseItemRequired';
 
 /**
  * Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări); la donație și aport partenerul și contractul,
@@ -110,6 +113,7 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
     if (imputed.some((c) => (c.employeeId === null) === (c.partner === null))) errors.push('fa.imf.chargePersonRequired');
     if (imputed.some((c) => !((parseAmount(c.amount) ?? 0) > 0))) errors.push('fa.imf.chargeAmountInvalid');
   }
+  if (draft.kind === 'TO_OB' && draft.assets.some((a) => a.inUseItem === null)) errors.push('fa.imf.inUseItemRequired');
   if (draft.kind === 'DONATION' || draft.kind === 'CONTRIBUTION') {
     if (draft.partner === null) errors.push('fa.imf.partnerRequired');
     if (draft.contractRef.trim() === '') errors.push('fa.imf.contractRequired');
@@ -162,6 +166,7 @@ const body = (d: DisposalDraft) => ({
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   recoveryWarehouseId: d.recoveries.length === 0 ? null : d.warehouseId,
   recoveries: d.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),
+  inUseItems: d.kind !== 'TO_OB' ? [] : d.assets.filter((a) => a.inUseItem !== null).map((a) => ({ assetId: a.id, itemId: a.inUseItem?.id ?? 0 })),
   charges: d.kind !== 'SHORTAGE' ? [] : d.assets.filter((a) => a.charge.treatment > 0).map((a) => {
     const imputed = a.charge.treatment === 1;
     return {

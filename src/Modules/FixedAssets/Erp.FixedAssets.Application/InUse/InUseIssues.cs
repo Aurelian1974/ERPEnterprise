@@ -90,6 +90,12 @@ public interface IInUseIssueStore
         CancellationToken ct);
 
     Task<IReadOnlyList<InUseItemOption>> SearchItemsAsync(string? search, int take, CancellationToken ct);
+
+    /// <summary>Valoarea tuturor pozitiilor la sfarsitul datei (fa.usp_InUseSubledger_Balance).</summary>
+    Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct);
+
+    /// <summary>Motivul diferentei preluarii initiale fata de 8039, pe darea validata (fa.usp_InUseIssue_SetOpeningReason); intoarce RowVersion.</summary>
+    Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct);
 }
 
 public static class InUseBehaviors
@@ -107,6 +113,7 @@ public static class InUseErrorCodes
     public const string Status = "FA_INUSE_STATUS";
     public const string ReceiverRequired = "FA_INUSE_RECEIVER_REQUIRED";
     public const string Invalid = "FA_INUSE_INVALID";
+    public const string OpeningMismatch = "FA_INUSE_OPENING_MISMATCH";
 }
 
 [Module(FixedAssetsModule.Code)]
@@ -147,7 +154,8 @@ public sealed record SaveInUseIssue(long Id, DateOnly DocumentDate, string? Note
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.InUseIssue)]
 [Audited("FixedAssets.InUseIssue.Validate")]
-public sealed record ValidateInUseIssue(long Id, byte[] RowVersion) : ICommand<SavedInUseIssue>;
+/// <summary>OpeningMismatchReason: motivul confirmat cand preluarea initiala nu se potriveste cu soldul 8039 (65790, pasul M6.4).</summary>
+public sealed record ValidateInUseIssue(long Id, byte[] RowVersion, string? OpeningMismatchReason = null) : ICommand<SavedInUseIssue>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.InUseIssue)]
@@ -292,7 +300,7 @@ internal sealed class InUseIssueQueryHandlers(IInUseIssueStore store, ICurrentCo
 }
 
 internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIssueService service, ITransactionTypeService transactions,
-    IPrecisionService precision, ICurrentContext context, IAuditScope audit)
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit, InUseOpeningCheck opening)
     : ICommandHandler<CreateInUseIssue, SavedInUseIssue>, ICommandHandler<SaveInUseIssue, SavedInUseIssue>,
     ICommandHandler<ValidateInUseIssue, SavedInUseIssue>, ICommandHandler<CancelInUseIssue, SavedInUseIssue>
 {
@@ -342,6 +350,24 @@ internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIss
         }
 
         var rowVersion = await service.ValidateAsync(document, request.RowVersion, cancellationToken).ConfigureAwait(false);
+
+        // Preluarea initiala (pasul M6.4, 65790), dupa celelalte verificari: evidenta cu pozitiile noi trebuie sa fie egala cu soldul 8039, altfel
+        // diferenta se confirma cu motivul; fara motiv eroarea anuleaza tranzactia validarii.
+        var reason = string.IsNullOrWhiteSpace(request.OpeningMismatchReason) ? null : request.OpeningMismatchReason.Trim();
+        var check = document.Behavior == InUseBehaviors.OpeningBalance
+            ? await opening.CheckAsync(document.DocumentDate, 0m, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (check is { Balanced: false } && reason is null)
+        {
+            throw InUseOpeningCheck.Mismatch(check);
+        }
+
+        if (check is { Balanced: false })
+        {
+            rowVersion = await store.SetOpeningReasonAsync(context.CompanyId, document.Id, reason!, cancellationToken).ConfigureAwait(false);
+            audit.Describe("FixedAssets.InUseIssue", document.Id, new { OpeningMismatch = check.Difference, Reason = reason });
+        }
+
         return new SavedInUseIssue(document.Id, rowVersion);
     }
 

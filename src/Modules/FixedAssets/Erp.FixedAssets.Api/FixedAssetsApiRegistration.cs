@@ -183,6 +183,11 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ValidateInUseIssue").Saves<SavedInUseIssue>();
         fa.MapPost("/in-use/issues/{id:long}/cancel", (long id, CancelInUseIssue body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelInUseIssue").Saves<SavedInUseIssue>();
+        // Preluarea initiala (M6.4): importul CSV in ciorna OBF-INI si comparatia cu soldul 8039 (65790).
+        fa.MapPost("/in-use/opening-import", (ImportInUseOpening body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("ImportInUseOpening").Saves<InUseOpeningImportDto>();
+        fa.MapGet("/in-use/opening-check", (DateOnly date, long? issueId, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetInUseOpeningCheck(date, issueId), ct)).WithName("GetInUseOpeningCheck").Produces<InUseOpeningCheckDto>();
         // Miscarile si iesirile din folosinta (M6.3): transferul, restituirea, casarea si lipsa, cu procesul-verbal de scoatere din folosinta.
         fa.MapGet("/in-use/operations", (byte? kind, byte? status, ISender sender, CancellationToken ct) =>
             sender.Send(new GetInUseOperations(kind, status), ct)).WithName("GetInUseOperations")

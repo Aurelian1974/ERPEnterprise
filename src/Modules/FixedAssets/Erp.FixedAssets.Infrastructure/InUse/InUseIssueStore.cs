@@ -90,6 +90,13 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         return await PostedAsync(grid).ConfigureAwait(false);
     }
 
+    public async Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(int KeyId, string? KeyName, decimal Amount)>(Command("fa.usp_InUseSubledger_Balance",
+            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).Sum(r => r.Amount);
+
+    public Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_InUseIssue_SetOpeningReason", new { CompanyId = companyId, Id = id, Reason = reason }, ct));
+
     public async Task<SavedInUseIssue> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct, bool fromSource = false)
     {
         var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseIssue_Cancel",

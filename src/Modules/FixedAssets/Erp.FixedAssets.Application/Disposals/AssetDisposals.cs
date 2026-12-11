@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
@@ -61,6 +62,14 @@ public sealed record AssetDisposalDto(long Id, int TransactionTypeId, string Tra
     /// <summary>Tratamentul fiselor lipsa (M5.6): imputata, neimputabila sau acoperita de asigurare.</summary>
     public IReadOnlyList<AssetDisposalChargeDto> Charges { get; init; } = [];
 
+    /// <summary>Articolul obiect de inventar ales pentru fiecare fisa principala a trecerii in OB (M5 3.7; pasul M6.4).</summary>
+    public IReadOnlyList<AssetDisposalInUseItemDto> InUseItems { get; init; } = [];
+
+    /// <summary>Darea OBF-MF creata la validarea trecerii in OB (pasul M6.4).</summary>
+    public long? InUseIssueId { get; init; }
+
+    public string? InUseIssueNumber { get; init; }
+
     /// <summary>Valoarea neta BOOK a documentului (fisele si componentele), adunata pe server pentru nota ecranului (M5.7).</summary>
     public decimal BookNetValue => Books.Where(b => b.BookCode == AssetBooks.Book).Sum(b => b.NetValue);
 }
@@ -88,6 +97,18 @@ public sealed record SavedAssetDisposal(long Id, byte[] RowVersion);
 public sealed record AssetDisposalLineInput(long AssetId, decimal? IncomeAmount = null, long? SourceLineId = null);
 
 public sealed record DisposalMemberInput(int EmployeeId, bool IsChairman, string? Role);
+
+/// <summary>Articolul obiect de inventar (ItemType 9) in care trece fisa la IMF-OB (M5 3.7; pasul M6.4).</summary>
+public sealed record DisposalInUseItemInput(long AssetId, int ItemId);
+
+public sealed record AssetDisposalInUseItemDto(long AssetId, int ItemId, string ItemCode, string ItemName);
+
+/// <summary>O fisa principala a trecerii in OB cu articolul ales si amplasarea ei la data iesirii (fa.usp_AssetDisposal_InUseSources).</summary>
+public sealed record DisposalInUseSource(long LineId, short LineNumber, long AssetId, string InventoryNumber, string AssetName, int? ItemId,
+    int? EmployeeId, int? LocationId, int? CostCenterId);
+
+/// <summary>Fisele trecerii in OB, tranzactia OBF-MF activa si darea deja legata.</summary>
+public sealed record DisposalInUseContext(IReadOnlyList<DisposalInUseSource> Lines, int? TransactionTypeId, long? InUseIssueId);
 
 public sealed record AssetDisposalRecord(long? Id, int CompanyId, int TransactionTypeId, string DisposalKind, DateOnly DocumentDate, int? ReasonId,
     int? PartnerId, string? SourceDocumentType, long? SourceDocumentId, string? Notes, IReadOnlyList<AssetDisposalLineInput> Lines,
@@ -139,6 +160,14 @@ public interface IAssetDisposalStore
     Task<byte[]> SetRecoveryAsync(int companyId, long id, int? stockDocumentId, string? stockNumber, CancellationToken ct);
 
     Task<IReadOnlyList<RecoveryVariantDto>> SearchRecoveryVariantsAsync(string? search, CancellationToken ct);
+
+    /// <summary>Articolele obiectelor de inventar ale ciornei IMF-OB (fa.usp_AssetDisposal_SetInUseItems, pasul M6.4).</summary>
+    Task SetInUseItemsAsync(int companyId, long id, IReadOnlyList<DisposalInUseItemInput> items, CancellationToken ct);
+
+    Task<DisposalInUseContext> InUseContextAsync(int companyId, long id, CancellationToken ct);
+
+    /// <summary>Legatura spre darea OBF-MF (fa.usp_AssetDisposal_SetInUseIssue); intoarce RowVersion.</summary>
+    Task<byte[]> SetInUseIssueAsync(int companyId, long id, long inUseIssueId, CancellationToken ct);
 
     /// <summary>Fisele vandabile pe factura FV-MF (fa.usp_AssetSale_Search, pasul M5.3).</summary>
     Task<IReadOnlyList<SaleableAssetDto>> SearchSaleableAsync(int companyId, string? search, long? salesInvoiceId, DateOnly date, CancellationToken ct);
@@ -206,8 +235,8 @@ public static class DisposalKinds
         _ => null,
     };
 
-    /// <summary>Felurile create manual: casarea (M5.1), donatia si aportul (M5.5), lipsa (M5.6); trecerea in OB vine cu M6.</summary>
-    public static bool IsManual(string kind) => kind is Scrap or Donation or Contribution or Shortage;
+    /// <summary>Felurile create manual: casarea (M5.1), donatia si aportul (M5.5), lipsa (M5.6), trecerea in OB (M6.4).</summary>
+    public static bool IsManual(string kind) => kind is Scrap or Donation or Contribution or Shortage or ToInventoryObject;
 
     /// <summary>Vanzarea si transferul in grup pornesc numai din factura FV-MF (65610).</summary>
     public static bool FromInvoiceOnly(string kind) => kind is Sale or Group;
@@ -223,6 +252,7 @@ public static class DisposalErrorCodes
     public const string ReverseBlocked = "FA_EXIT_REVERSE_BLOCKED";
     public const string RecoveryNeedsStock = "FA_RECOVERY_NEEDS_STOCK";
     public const string DetailsRequired = "FA_DISPOSAL_DETAILS_REQUIRED";
+    public const string ToInventoryObjectNotAllowed = "FA_TO_OB_NOT_ALLOWED";
 }
 
 /// <summary>
@@ -417,7 +447,8 @@ public sealed record GetAssetDisposal(long Id) : IQuery<AssetDisposalDto>;
 public sealed record CreateAssetDisposal(int TransactionTypeId, DateOnly DocumentDate, int? ReasonId, int? PartnerId, string? Notes,
     IReadOnlyList<AssetDisposalLineInput> Lines, IReadOnlyList<DisposalMemberInput>? Members, int? RecoveryWarehouseId = null,
     IReadOnlyList<AssetDisposalRecoveryInput>? Recoveries = null, string? ContractRef = null, bool IsSponsorship = false,
-    string? InvestmentAccountCode = null, IReadOnlyList<AssetDisposalChargeInput>? Charges = null) : ICommand<SavedAssetDisposal>;
+    string? InvestmentAccountCode = null, IReadOnlyList<AssetDisposalChargeInput>? Charges = null,
+    IReadOnlyList<DisposalInUseItemInput>? InUseItems = null) : ICommand<SavedAssetDisposal>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.DisposalCreate)]
@@ -425,7 +456,8 @@ public sealed record CreateAssetDisposal(int TransactionTypeId, DateOnly Documen
 public sealed record SaveAssetDisposal(long Id, DateOnly DocumentDate, int? ReasonId, int? PartnerId, string? Notes, IReadOnlyList<AssetDisposalLineInput> Lines,
     IReadOnlyList<DisposalMemberInput>? Members, byte[] RowVersion, int? RecoveryWarehouseId = null,
     IReadOnlyList<AssetDisposalRecoveryInput>? Recoveries = null, string? ContractRef = null, bool IsSponsorship = false,
-    string? InvestmentAccountCode = null, IReadOnlyList<AssetDisposalChargeInput>? Charges = null) : ICommand<SavedAssetDisposal>;
+    string? InvestmentAccountCode = null, IReadOnlyList<AssetDisposalChargeInput>? Charges = null,
+    IReadOnlyList<DisposalInUseItemInput>? InUseItems = null) : ICommand<SavedAssetDisposal>;
 
 /// <summary>Aprobarea ciornei (Seful administrativ) sau retragerea ei (Approve = false).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -628,7 +660,8 @@ internal sealed class AssetDisposalQueryHandlers(IAssetDisposalStore store, IEnu
 
 internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
     OperationPeriodGuard periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit, IPrecisionService precision,
-    IEnumerable<IRecoveredMaterialIntakePort> intakes)
+    IEnumerable<IRecoveredMaterialIntakePort> intakes, IInUseIssueStore inUseIssues, InUseIssueService inUseService,
+    IFixedAssetConfigurationStore configuration)
     : ICommandHandler<CreateAssetDisposal, SavedAssetDisposal>, ICommandHandler<SaveAssetDisposal, SavedAssetDisposal>,
     ICommandHandler<ApproveAssetDisposal, SavedAssetDisposal>, ICommandHandler<ValidateAssetDisposal, SavedAssetDisposal>,
     ICommandHandler<ReverseAssetDisposal, SavedAssetDisposal>, ICommandHandler<CancelAssetDisposal, SavedAssetDisposal>
@@ -663,6 +696,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             RecoveryWarehouseId = request.RecoveryWarehouseId,
             Recoveries = await RecoveriesAsync(request.Recoveries, cancellationToken).ConfigureAwait(false),
         }, context.UserId, cancellationToken).ConfigureAwait(false);
+        if (kind == DisposalKinds.ToInventoryObject)
+        {
+            await store.SetInUseItemsAsync(context.CompanyId, saved.Id, request.InUseItems ?? [], cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("FixedAssets.AssetDisposal", saved.Id, new { tx.Code, request.DocumentDate, Assets = request.Lines.Count });
         return saved;
     }
@@ -686,6 +724,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             RecoveryWarehouseId = request.RecoveryWarehouseId,
             Recoveries = await RecoveriesAsync(request.Recoveries, cancellationToken).ConfigureAwait(false),
         }, context.UserId, cancellationToken).ConfigureAwait(false);
+        if (document.DisposalKind == DisposalKinds.ToInventoryObject)
+        {
+            await store.SetInUseItemsAsync(context.CompanyId, saved.Id, request.InUseItems ?? [], cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("FixedAssets.AssetDisposal", saved.Id, new { request.DocumentDate, Assets = request.Lines.Count, Recoveries = request.Recoveries?.Count ?? 0 });
         return saved;
     }
@@ -723,6 +766,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             rowVersion = await store.SetRecoveryAsync(context.CompanyId, document.Id, intake.StockDocumentId, intake.Number, cancellationToken).ConfigureAwait(false);
         }
 
+        if (document.DisposalKind == DisposalKinds.ToInventoryObject)
+        {
+            rowVersion = await InUseFromAssetsAsync(document, number.Formatted, posted, cancellationToken).ConfigureAwait(false) ?? rowVersion;
+        }
+
         await EnqueueAsync(document with { Number = number.Formatted }, posted, document.DocumentDate, reversal: false, cancellationToken).ConfigureAwait(false);
         foreach (var charge in DisposalAccounting.Charges(document, number.Formatted, reversal: false, context.CompanyId, context.CorrelationId))
         {
@@ -744,6 +792,12 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         {
             // Intrarea NIR-REC se storneaza intai: daca materialele au iesit din gestiune, stornarea casarii e refuzata (INV_RECOVERY_ALREADY_ISSUED).
             await Intake().ReverseAsync(context.CompanyId, intake, date, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (document.InUseIssueId is { } inUseId && await inUseIssues.GetAsync(context.CompanyId, inUseId, cancellationToken).ConfigureAwait(false) is { Status: 3 } issue)
+        {
+            // Darea OBF-MF se storneaza intai: daca obiectele s-au mutat sau au iesit din folosinta, stornarea trecerii in OB e refuzata (65780).
+            await inUseService.ReverseAsync(issue, date, reason, cancellationToken).ConfigureAwait(false);
         }
 
         var posted = await store.ReverseAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, date, reason, fromInvoice: false,
@@ -775,6 +829,56 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
 
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         return [.. recoveries.Select(r => new AssetDisposalRecoveryRecord(r.ItemVariantId, r.Qty, r.UnitPrice, precision.RoundAmount(r.Qty * r.UnitPrice, info)))];
+    }
+
+    /// <summary>
+    /// Trecerea in OB (M5 3.7; pasul M6.4): fisele neamortizate complet pe ambele regimuri cer decizia motivata (65640); cu evidenta de folosinta
+    /// pornita, fiecare fisa principala devine o pozitie OBF-MF (articolul ales, cantitatea 1, valoarea de intrare BOOK a fisei cu componentele ei,
+    /// persoana, locul si centrul de cost de pe fisa), validata imediat cu nota 8039. Intoarce noua versiune a iesirii sau null fara evidenta.
+    /// </summary>
+    private async Task<byte[]?> InUseFromAssetsAsync(AssetDisposalDto document, string number, PostedAssetDisposal posted, CancellationToken ct)
+    {
+        if (posted.Effects.Any(e => e.NetValue != 0m) && string.IsNullOrWhiteSpace(document.ContractRef))
+        {
+            throw new ErpException(ErpErrorKind.Conflict, DisposalErrorCodes.ToInventoryObjectNotAllowed,
+                "Fișele care nu sunt amortizate complet pe ambele regimuri trec în obiecte de inventar numai cu decizia motivată: completați decizia.");
+        }
+
+        var settings = await configuration.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false);
+        if (settings is not { InUseTracking: 1 })
+        {
+            return null;
+        }
+
+        var source = await store.InUseContextAsync(context.CompanyId, document.Id, ct).ConfigureAwait(false);
+        if (source.TransactionTypeId is not { } transaction)
+        {
+            throw new ErpException(ErpErrorKind.Validation, InUseErrorCodes.Invalid,
+                "Tranzacția de dare în folosință din mijloc fix (OBF-MF) nu este activă; fișele nu se pot trece în obiecte de inventar.");
+        }
+
+        if (source.Lines.FirstOrDefault(l => l.ItemId is null) is { } missing)
+        {
+            throw new ErpException(ErpErrorKind.Validation, InUseErrorCodes.Invalid,
+                $"Alegeți articolul obiect de inventar pentru fișa {missing.InventoryNumber} ({missing.AssetName}).");
+        }
+
+        var book = posted.Effects.Where(e => e.BookCode == AssetBooks.Book).ToList();
+        var lines = new List<InUseIssueLineRecord>(source.Lines.Count);
+        short lineNumber = 0;
+        foreach (var l in source.Lines)
+        {
+            var value = book.Where(e => e.LineId == l.LineId || e.ParentLineId == l.LineId).Sum(e => e.GrossValue);
+            lines.Add(new InUseIssueLineRecord(++lineNumber, null, l.ItemId!.Value, null, 1m, value, value, l.EmployeeId, l.LocationId, l.CostCenterId,
+                l.InventoryNumber));
+        }
+
+        var saved = await inUseIssues.SaveAsync(new InUseIssueRecord(null, context.CompanyId, transaction, document.DocumentDate, null, number,
+            PostsOffBalance: true, null, lines, null), context.UserId, ct).ConfigureAwait(false);
+        var issue = await inUseIssues.GetAsync(context.CompanyId, saved.Id, ct).ConfigureAwait(false)
+            ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Darea în folosință nu există în firma curentă.");
+        await inUseService.ValidateAsync(issue, saved.RowVersion, ct).ConfigureAwait(false);
+        return await store.SetInUseIssueAsync(context.CompanyId, document.Id, saved.Id, ct).ConfigureAwait(false);
     }
 
     private IRecoveredMaterialIntakePort Intake() => intakes.FirstOrDefault()

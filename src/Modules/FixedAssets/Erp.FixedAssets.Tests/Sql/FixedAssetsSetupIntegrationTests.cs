@@ -57,11 +57,11 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
 
     [Fact]
     [Trait("Criteriu", "02.15-M1-A1")]
-    public async Task The_core_catalog_sees_the_43_behaviors_and_lists_the_shipped_intakes()
+    public async Task The_core_catalog_sees_the_45_behaviors_and_lists_the_shipped_intakes()
     {
         await InTransaction(async services =>
         {
-            Assert.Equal(44, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "fa"));
+            Assert.Equal(45, services.GetRequiredService<ITransactionBehaviorCatalog>().All.Count(b => b.Module == "fa"));
             var intakes = await services.GetRequiredService<ITransactionTypeService>().ListForUserAsync(Database.CompanyId,
                 FixedAssetDocumentTypes.AssetIntake, Ct);
             Assert.Equal(["MFI-FF", "MFI-NIR", "MFI-INC", "MFI-PRD", "MFI-APT", "MFI-DON", "MFI-LSG", "MFI-PLS", "MFI-GRP", "MFI-INI", "MFI-ADJ"],

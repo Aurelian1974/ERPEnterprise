@@ -14,12 +14,12 @@ public sealed class FixedAssetBehaviorTests
 
     [Fact]
     [Trait("Criteriu", "02.15-M1-A1")]
-    public void The_catalog_declares_the_44_shipped_transactions_on_43_behaviors()
+    public void The_catalog_declares_the_46_shipped_transactions_on_45_behaviors()
     {
-        Assert.Equal(44, FixedAssetBehaviors.All.Count);
-        Assert.Equal(44, FixedAssetBehaviors.All.Select(b => b.Behavior).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(45, FixedAssetBehaviors.Shipped.Count);
-        Assert.Equal(45, FixedAssetBehaviors.Shipped.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(45, FixedAssetBehaviors.All.Count);
+        Assert.Equal(45, FixedAssetBehaviors.All.Select(b => b.Behavior).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(46, FixedAssetBehaviors.Shipped.Count);
+        Assert.Equal(46, FixedAssetBehaviors.Shipped.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(FixedAssetBehaviors.All.Select(b => b.Behavior).Order(StringComparer.Ordinal),
             FixedAssetBehaviors.Shipped.Select(t => t.Behavior).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         // Doua inventarieri livrate pe acelasi comportament (anuala si partiala).
@@ -67,6 +67,7 @@ public sealed class FixedAssetBehaviorTests
     [InlineData("Disposal.Sale", "DISPOSE", "Sales.Invoice")]
     [InlineData("Intake.IntraGroup", "GROUP_TRANSFER", "FixedAssets.AssetDisposal")]
     [InlineData("InUse.FromStockIssue", "IN_USE", "Inventory.Consumption")]
+    [InlineData("InUse.FromAsset", "IN_USE", "FixedAssets.AssetDisposal")]
     [InlineData("InUse.Shortage", "COUNT_DIFF", "FixedAssets.AssetCount")]
     public void Each_generated_behavior_has_the_source_and_group_of_the_specification(string behavior, string group, string primary)
     {

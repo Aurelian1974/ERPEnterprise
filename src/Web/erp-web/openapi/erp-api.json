@@ -88602,6 +88602,115 @@
         }
       }
     },
+    "/api/fixed-assets/in-use/opening-import": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "ImportInUseOpening",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInUseOpening"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InUseOpeningImportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/in-use/opening-check": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetInUseOpeningCheck",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "issueId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InUseOpeningCheckDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/in-use/operations": {
       "get": {
         "tags": [
@@ -95844,9 +95953,53 @@
               "$ref": "#/components/schemas/AssetDisposalChargeDto"
             }
           },
+          "inUseItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetDisposalInUseItemDto"
+            }
+          },
+          "inUseIssueId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "inUseIssueNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "bookNetValue": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "AssetDisposalInUseItemDto": {
+        "required": [
+          "assetId",
+          "itemId",
+          "itemCode",
+          "itemName"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
           }
         }
       },
@@ -109667,6 +109820,15 @@
             "items": {
               "$ref": "#/components/schemas/AssetDisposalChargeInput"
             }
+          },
+          "inUseItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisposalInUseItemInput"
+            }
           }
         }
       },
@@ -118080,6 +118242,23 @@
           }
         }
       },
+      "DisposalInUseItemInput": {
+        "required": [
+          "assetId",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DisposalMemberInput": {
         "required": [
           "employeeId",
@@ -126010,6 +126189,32 @@
           }
         }
       },
+      "ImportInUseOpening": {
+        "required": [
+          "transactionTypeId",
+          "openingDate",
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ImportIssueDto": {
         "required": [
           "row",
@@ -127665,6 +127870,77 @@
           },
           "uomCode": {
             "type": "string"
+          }
+        }
+      },
+      "InUseOpeningCheckDto": {
+        "required": [
+          "date",
+          "register",
+          "ledger",
+          "difference",
+          "balanced"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "register": {
+            "type": "number",
+            "format": "double"
+          },
+          "ledger": {
+            "type": "number",
+            "format": "double"
+          },
+          "difference": {
+            "type": "number",
+            "format": "double"
+          },
+          "balanced": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InUseOpeningImportDto": {
+        "required": [
+          "id",
+          "rowVersion",
+          "rows",
+          "total",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -162308,6 +162584,15 @@
             "items": {
               "$ref": "#/components/schemas/AssetDisposalChargeInput"
             }
+          },
+          "inUseItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisposalInUseItemInput"
+            }
           }
         }
       },
@@ -187451,6 +187736,12 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "openingMismatchReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

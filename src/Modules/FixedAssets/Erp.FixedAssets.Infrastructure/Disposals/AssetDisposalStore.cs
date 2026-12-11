@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Disposals;
@@ -33,14 +34,45 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var recoveries = await grid.ReadAsync<AssetDisposalRecoveryDto>().ConfigureAwait(false);
         var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeDto(c.AssetId, c.Treatment, c.EmployeeId,
             c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, Date(c.DueDate), c.DecisionRef)).ToList();
+        IReadOnlyList<AssetDisposalInUseItemDto> items = [];
+        InUseLinkRow? link = null;
+        if (h.DisposalKind == DisposalKinds.ToInventoryObject)
+        {
+            using var extra = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_InUseItems", new { CompanyId = companyId, Id = id }, ct))
+                .ConfigureAwait(false);
+            items = [.. await extra.ReadAsync<AssetDisposalInUseItemDto>().ConfigureAwait(false)];
+            link = await extra.ReadSingleOrDefaultAsync<InUseLinkRow>().ConfigureAwait(false);
+        }
+
         return new AssetDisposalDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
             h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion)
         {
             ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode, Charges = charges,
+            InUseItems = items, InUseIssueId = link?.InUseIssueId, InUseIssueNumber = link?.InUseIssueNumber,
         };
     }
+
+    public Task SetInUseItemsAsync(int companyId, long id, IReadOnlyList<DisposalInUseItemInput> items, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fa.usp_AssetDisposal_SetInUseItems", new
+        {
+            CompanyId = companyId, Id = id, Items = JsonSerializer.Serialize(items.Select(i => new { a = i.AssetId, i = i.ItemId })),
+        }, ct));
+
+    public async Task<DisposalInUseContext> InUseContextAsync(int companyId, long id, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_InUseSources", new { CompanyId = companyId, Id = id }, ct))
+            .ConfigureAwait(false);
+        var lines = (await grid.ReadAsync<DisposalInUseSource>().ConfigureAwait(false)).ToList();
+        var transaction = await grid.ReadSingleOrDefaultAsync<int?>().ConfigureAwait(false);
+        var issue = await grid.ReadSingleOrDefaultAsync<long?>().ConfigureAwait(false);
+        return new DisposalInUseContext(lines, transaction, issue);
+    }
+
+    public Task<byte[]> SetInUseIssueAsync(int companyId, long id, long inUseIssueId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetDisposal_SetInUseIssue",
+            new { CompanyId = companyId, Id = id, InUseIssueId = inUseIssueId }, ct));
 
     public async Task<SavedAssetDisposal> SaveAsync(AssetDisposalRecord record, int userId, CancellationToken ct)
     {
@@ -239,4 +271,6 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         string? ContractRef, bool IsSponsorship, string? InvestmentAccountCode);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
+
+    private sealed record InUseLinkRow(long? InUseIssueId, string? InUseIssueNumber);
 }

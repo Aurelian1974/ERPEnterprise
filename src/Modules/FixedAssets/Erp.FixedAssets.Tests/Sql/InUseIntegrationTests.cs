@@ -173,7 +173,8 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
             var draft = await Send(new GetInUseIssue(saved.Id));
             Assert.False(draft.PostsOffBalance);
             Assert.Equal(1_000m, draft.Amount);
-            await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion));
+            // Fara balanta de deschidere in baza de test: preluarea se confirma cu motivul diferentei fata de 8039 (65790, M6.4).
+            await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion, "Balanța de deschidere vine ulterior"));
             var issued = await Send(new GetInUseIssue(draft.Id));
             Assert.Equal([333.33m, 333.33m, 333.34m], issued.Records.Select(r => r.Value));
             Assert.All(issued.Records, r => Assert.Matches("^OB [0-9]{6}$", r.IndividualNumber!));

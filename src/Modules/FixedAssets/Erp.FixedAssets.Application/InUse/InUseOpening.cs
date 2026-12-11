@@ -1,0 +1,239 @@
+using System.Globalization;
+using System.Text;
+using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Periods;
+using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Operations;
+using Erp.FixedAssets.Contracts;
+using FluentValidation;
+
+namespace Erp.FixedAssets.Application.InUse;
+
+// Preluarea initiala a obiectelor de inventar in folosinta (02.15 M6 3.1; pasul M6.4): importul CSV intr-o ciorna OBF-INI si comparatia evidentei cu
+// soldul 8039 din balanta (65790, confirmabila cu motivul la validare).
+
+/// <summary>Evidenta in folosinta (cu ciorna, daca e data) fata de soldul contului 8039 la data.</summary>
+public sealed record InUseOpeningCheckDto(DateOnly Date, decimal Register, decimal Ledger, decimal Difference, bool Balanced);
+
+/// <summary>Rezultatul importului: ciorna creata (numai fara erori), randurile, valoarea si erorile pe rand.</summary>
+public sealed record InUseOpeningImportDto(long? Id, byte[]? RowVersion, int Rows, decimal Total, IReadOnlyList<string> Errors);
+
+public sealed record InUseOpeningRow(int RowNumber, string ItemCode, string? EmployeeNo, string? LocationCode, string? CostCenterCode, decimal Quantity,
+    decimal UnitValue, string? Notes);
+
+public sealed record InUseOpeningParse(IReadOnlyList<InUseOpeningRow> Rows, IReadOnlyList<string> Errors);
+
+/// <summary>Fisierul preluarii initiale (pur): CSV UTF-8 cu separatorul „;” (sau „,” / tab), un rand pe pozitie, sumele romanesti sau cu punct.</summary>
+public static class InUseOpeningImport
+{
+    public const int MaxBytes = 2 * 1024 * 1024;
+
+    public const int MaxRows = 1000;
+
+    public const string Header = "CodArticol;Marca;Locatie;CentruCost;Cantitate;ValoareUnitara;Nota";
+
+    /// <summary>Rolul contabil al obiectelor in folosinta (contul 8039, modelul ObiectInventarDatInFolosinta).</summary>
+    public const string LedgerRole = "InventoryObjectInUse";
+
+    public static InUseOpeningParse Parse(byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var text = new UTF8Encoding(false).GetString(content).TrimStart('﻿');
+        var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        var separator = lines.FirstOrDefault(l => l.Trim().Length > 0) is { } first
+            ? (first.Contains(';', StringComparison.Ordinal) ? ';' : first.Contains('\t', StringComparison.Ordinal) ? '\t' : ',')
+            : ';';
+        var rows = new List<InUseOpeningRow>();
+        var errors = new List<string>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Trim().Length == 0)
+            {
+                continue;
+            }
+
+            var cells = RevaluationImport.Split(lines[i], separator);
+            var item = Cell(cells, 0);
+            var row = i + 1;
+            if (rows.Count == 0 && errors.Count == 0 && item.Equals("CodArticol", StringComparison.OrdinalIgnoreCase))
+            {
+                continue; // antetul
+            }
+
+            if (item.Length == 0)
+            {
+                errors.Add($"Rândul {row}: lipsește codul articolului.");
+                continue;
+            }
+
+            var (employee, location, costCenter) = (Optional(cells, 1), Optional(cells, 2), Optional(cells, 3));
+            if (employee is null && location is null)
+            {
+                errors.Add($"Rândul {row} ({item}): lipsesc marca persoanei și locația; completați cel puțin una.");
+                continue;
+            }
+
+            if (!RevaluationImport.Amount(Cell(cells, 4), out var quantity) || quantity <= 0m)
+            {
+                errors.Add($"Rândul {row} ({item}): cantitatea lipsește sau nu este un număr pozitiv.");
+                continue;
+            }
+
+            if (!RevaluationImport.Amount(Cell(cells, 5), out var unit) || unit < 0m || decimal.Round(unit, 6) != unit)
+            {
+                errors.Add($"Rândul {row} ({item}): valoarea unitară lipsește sau nu este o sumă pozitivă cu cel mult 6 zecimale.");
+                continue;
+            }
+
+            var notes = Optional(cells, 6);
+            if (notes is { Length: > 500 })
+            {
+                errors.Add($"Rândul {row} ({item}): nota are cel mult 500 de caractere.");
+                continue;
+            }
+
+            rows.Add(new InUseOpeningRow(row, item, employee, location, costCenter, quantity, unit, notes));
+        }
+
+        if (rows.Count + errors.Count > MaxRows)
+        {
+            errors.Add($"Fișierul are cel mult {MaxRows} de rânduri; împărțiți preluarea în mai multe fișiere.");
+        }
+
+        return new InUseOpeningParse(rows, errors);
+    }
+
+    private static string Cell(IReadOnlyList<string> cells, int index) => index < cells.Count ? cells[index].Trim() : string.Empty;
+
+    private static string? Optional(IReadOnlyList<string> cells, int index) => Cell(cells, index) is { Length: > 0 } value ? value : null;
+}
+
+/// <summary>
+/// Comparatia preluarii initiale cu balanta (65790): evidenta (toate pozitiile la sfarsitul datei, plus ciorna data) fata de soldul debitor al
+/// rolului InventoryObjectInUse (8039), citit prin Finante (ISubledgerLedgerQuery).
+/// </summary>
+public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQuery ledger, ICurrentContext context)
+{
+    public async Task<InUseOpeningCheckDto> CheckAsync(DateOnly date, decimal pending, CancellationToken ct)
+    {
+        var register = await store.SubledgerTotalAsync(context.CompanyId, date, ct).ConfigureAwait(false) + pending;
+        var balance = (await ledger.GetBalancesAsync(context.CompanyId, date, [InUseOpeningImport.LedgerRole], ct).ConfigureAwait(false)).Sum(b => b.Amount);
+        return new InUseOpeningCheckDto(date, register, balance, register - balance, register == balance);
+    }
+
+    public static ErpException Mismatch(InUseOpeningCheckDto check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        var ro = CultureInfo.GetCultureInfo("ro-RO");
+        return new ErpException(ErpErrorKind.Validation, InUseErrorCodes.OpeningMismatch,
+            $"Obiectele în folosință ({check.Register.ToString("N2", ro)} lei) nu se potrivesc cu soldul 8039 din balanță "
+            + $"({check.Ledger.ToString("N2", ro)} lei); diferența {check.Difference.ToString("N2", ro)} lei. Confirmați preluarea cu motivul diferenței.");
+    }
+}
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.InUseIssue)]
+[Audited("FixedAssets.InUseIssue.Import")]
+public sealed record ImportInUseOpening(int TransactionTypeId, DateOnly OpeningDate, string FileName, byte[] Content) : ICommand<InUseOpeningImportDto>;
+
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.InUseView)]
+public sealed record GetInUseOpeningCheck(DateOnly Date, long? IssueId = null) : IQuery<InUseOpeningCheckDto>;
+
+internal sealed class ImportInUseOpeningValidator : AbstractValidator<ImportInUseOpening>
+{
+    public ImportInUseOpeningValidator()
+    {
+        RuleFor(x => x.TransactionTypeId).GreaterThan(0).WithName("transactionTypeId").WithMessage("Alegeți tranzacția de preluare inițială.");
+        RuleFor(x => x.FileName).NotEmpty().MaximumLength(255).WithName("file").WithMessage("Alegeți fișierul.");
+        RuleFor(x => x.Content).Must(c => c is { Length: > 0 and <= InUseOpeningImport.MaxBytes }).WithName("file")
+            .WithMessage("Fișierul este gol sau mai mare de 2 MB.");
+    }
+}
+
+internal sealed class InUseOpeningHandlers(IInUseIssueStore store, IAssetOpeningStore keys, ITransactionTypeService transactions, InUseOpeningCheck check,
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<ImportInUseOpening, InUseOpeningImportDto>, IQueryHandler<GetInUseOpeningCheck, InUseOpeningCheckDto>
+{
+    public async Task<InUseOpeningImportDto> Handle(ImportInUseOpening request, CancellationToken cancellationToken)
+    {
+        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        if (tx.DocumentType != FixedAssetDocumentTypes.InUseIssue || tx.Behavior != InUseBehaviors.OpeningBalance)
+        {
+            throw InUseRules.Invalid($"Tranzacția {tx.Code} nu este o preluare inițială în folosință.");
+        }
+
+        var parsed = InUseOpeningImport.Parse(request.Content);
+        var errors = parsed.Errors.ToList();
+        var wanted = parsed.Rows.SelectMany(r => new (string Kind, string? Key)[] { ("OBI", r.ItemCode), ("EMP", r.EmployeeNo), ("LOC", r.LocationCode), ("CC", r.CostCenterCode) })
+            .Where(k => k.Key is not null).Select(k => (k.Kind, k.Key!)).Distinct().ToList();
+        var found = (await keys.ResolveAsync(context.CompanyId, wanted, cancellationToken).ConfigureAwait(false))
+            .GroupBy(k => (k.Kind, k.Key.ToUpperInvariant())).ToDictionary(g => g.Key, g => g.First());
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var lines = new List<InUseIssueLineRecord>(parsed.Rows.Count);
+        foreach (var r in parsed.Rows)
+        {
+            int? Find(string kind, string? key, string label)
+            {
+                if (key is null)
+                {
+                    return null;
+                }
+
+                if (!found.TryGetValue((kind, key.ToUpperInvariant()), out var k) || k.Ambiguous)
+                {
+                    errors.Add($"Rândul {r.RowNumber} ({r.ItemCode}): {label} „{key}” nu există sau nu este activ{(k?.Ambiguous == true ? " (ambiguu)" : string.Empty)}.");
+                    return -1;
+                }
+
+                return (int)k.Id;
+            }
+
+            var count = errors.Count;
+            var item = Find("OBI", r.ItemCode, "articolul obiect de inventar");
+            var employee = Find("EMP", r.EmployeeNo, "marca");
+            var location = Find("LOC", r.LocationCode, "locația");
+            var costCenter = Find("CC", r.CostCenterCode, "centrul de cost");
+            if (errors.Count > count)
+            {
+                continue;
+            }
+
+            lines.Add(new InUseIssueLineRecord((short)(lines.Count + 1), null, item!.Value, null, r.Quantity, r.UnitValue,
+                precision.RoundAmount(r.Quantity * r.UnitValue, info), employee, location, costCenter, r.Notes));
+        }
+
+        var total = lines.Sum(l => l.Amount);
+        if (errors.Count > 0 || lines.Count == 0)
+        {
+            if (lines.Count == 0 && errors.Count == 0)
+            {
+                errors.Add("Fișierul nu are nicio poziție.");
+            }
+
+            return new InUseOpeningImportDto(null, null, parsed.Rows.Count, total, errors);
+        }
+
+        var saved = await store.SaveAsync(new InUseIssueRecord(null, context.CompanyId, tx.Id, request.OpeningDate, null, null, PostsOffBalance: false,
+            $"Import {request.FileName}", lines, null), context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.InUseIssue", saved.Id, new { Imported = request.FileName, request.OpeningDate, Lines = lines.Count, Value = total });
+        return new InUseOpeningImportDto(saved.Id, saved.RowVersion, parsed.Rows.Count, total, []);
+    }
+
+    public async Task<InUseOpeningCheckDto> Handle(GetInUseOpeningCheck request, CancellationToken cancellationToken)
+    {
+        var pending = 0m;
+        if (request.IssueId is { } id && await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) is { Status: 1 } draft)
+        {
+            pending = draft.Lines.Sum(l => l.Amount);
+        }
+
+        return await check.CheckAsync(request.Date, pending, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+internal sealed class ValidateInUseIssueValidator : AbstractValidator<ValidateInUseIssue>
+{
+    public ValidateInUseIssueValidator() =>
+        RuleFor(x => x.OpeningMismatchReason).MaximumLength(500).WithName("openingMismatchReason").WithMessage("Motivul are cel mult 500 de caractere.");
+}

@@ -150,7 +150,7 @@ public static class RevaluationImport
     private static string Cell(IReadOnlyList<string> cells, int index) => index < cells.Count ? cells[index].Trim() : string.Empty;
 
     /// <summary>„1.080.000,00” sau „1080000,00” (romanesc), „1080000.00” (punct zecimal, fara separator de mii).</summary>
-    private static bool Amount(string text, out decimal value)
+    internal static bool Amount(string text, out decimal value)
     {
         value = 0m;
         if (text.Length == 0)
@@ -164,7 +164,7 @@ public static class RevaluationImport
             : normalized.Count(c => c == '.') <= 1 && decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value);
     }
 
-    private static List<string> Split(string line, char separator)
+    internal static List<string> Split(string line, char separator)
     {
         var cells = new List<string>();
         var current = new StringBuilder();

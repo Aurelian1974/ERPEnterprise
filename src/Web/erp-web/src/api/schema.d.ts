@@ -17717,6 +17717,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/opening-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportInUseOpening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/opening-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInUseOpeningCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/in-use/operations": {
         parameters: {
             query?: never;
@@ -19535,8 +19567,20 @@ export interface components {
             isSponsorship?: boolean;
             investmentAccountCode?: null | string;
             charges?: components["schemas"]["AssetDisposalChargeDto"][];
+            inUseItems?: components["schemas"]["AssetDisposalInUseItemDto"][];
+            /** Format: int64 */
+            inUseIssueId?: null | number;
+            inUseIssueNumber?: null | string;
             /** Format: double */
             bookNetValue?: number;
+        };
+        AssetDisposalInUseItemDto: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: int32 */
+            itemId: number;
+            itemCode: string;
+            itemName: string;
         };
         AssetDisposalLineDto: {
             /** Format: int64 */
@@ -23344,6 +23388,7 @@ export interface components {
             isSponsorship: boolean;
             investmentAccountCode?: null | string;
             charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
+            inUseItems?: null | components["schemas"]["DisposalInUseItemInput"][];
         };
         CreateAssetRestructure: {
             /** Format: int32 */
@@ -25656,6 +25701,12 @@ export interface components {
             dueDate: null | string;
             decisionRef: null | string;
         };
+        DisposalInUseItemInput: {
+            /** Format: int64 */
+            assetId: number;
+            /** Format: int32 */
+            itemId: number;
+        };
         DisposalMemberInput: {
             /** Format: int32 */
             employeeId: number;
@@ -27830,6 +27881,15 @@ export interface components {
             fileBase64: string;
             confirm: boolean;
         };
+        ImportInUseOpening: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            openingDate: string;
+            fileName: string;
+            /** Format: byte */
+            content: string;
+        };
         ImportIssueDto: {
             /** Format: int32 */
             row: number;
@@ -28275,6 +28335,28 @@ export interface components {
             code: string;
             name: string;
             uomCode: string;
+        };
+        InUseOpeningCheckDto: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            register: number;
+            /** Format: double */
+            ledger: number;
+            /** Format: double */
+            difference: number;
+            balanced: boolean;
+        };
+        InUseOpeningImportDto: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: byte */
+            rowVersion: null | string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: double */
+            total: number;
+            errors: string[];
         };
         InUseOperationDto: {
             /** Format: int64 */
@@ -37910,6 +37992,7 @@ export interface components {
             isSponsorship: boolean;
             investmentAccountCode?: null | string;
             charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
+            inUseItems?: null | components["schemas"]["DisposalInUseItemInput"][];
         };
         SaveAssetIntake: {
             /** Format: int64 */
@@ -44535,6 +44618,7 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+            openingMismatchReason?: null | string;
         };
         ValidateInUseOperation: {
             /** Format: int64 */
@@ -112428,6 +112512,89 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportInUseOpening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInUseOpening"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseOpeningImportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInUseOpeningCheck: {
+        parameters: {
+            query: {
+                date: string;
+                issueId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseOpeningCheckDto"];
                 };
             };
         };

@@ -15,6 +15,7 @@ import { dateText } from '../sales/salesApi';
 import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import { PdfButton } from './PdfButton';
+import { useInUseItems } from './inUseApi';
 import {
   bookOf, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, emptyCharge, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
   SHORTAGE_TREATMENTS, useDisposal, useDisposals, useRecoveryWarehouses, type ChargeDraft, type Disposal, type DisposalCharge, type DisposalDraft, type DisposalMemberDraft,
@@ -27,7 +28,7 @@ const CREATE = 'FixedAssets.Disposal.Create';
 const APPROVE = 'FixedAssets.Disposal.Approve';
 const VALIDATE = 'FixedAssets.Disposal.Validate';
 const REVERSE = 'FixedAssets.Disposal.Reverse';
-const TRANSACTION_CODES: Record<ManualKind, string> = { SCRAP: 'IMF-CAS', DONATION: 'IMF-DON', CONTRIBUTION: 'IMF-APT', SHORTAGE: 'IMF-LIP' };
+const TRANSACTION_CODES: Record<ManualKind, string> = { SCRAP: 'IMF-CAS', DONATION: 'IMF-DON', CONTRIBUTION: 'IMF-APT', SHORTAGE: 'IMF-LIP', TO_OB: 'IMF-OB' };
 const treatmentKey = (treatment: number) => `fa.imf.treatment.${String(treatment)}` as TextKey;
 
 /**
@@ -63,6 +64,7 @@ export function DisposalsPage() {
             <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'SHORTAGE' })}>{t('fa.imf.newShortage')}</button>
             <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'DONATION' })}>{t('fa.imf.newDonation')}</button>
             <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'CONTRIBUTION' })}>{t('fa.imf.newContribution')}</button>
+            <button type="button" className="btn ghost" onClick={() => setParams({ nou: 'TO_OB' })}>{t('fa.imf.newToInventoryObject')}</button>
             <button type="button" className="btn primary" onClick={() => setParams({ nou: 'SCRAP' })}>{t('fa.imf.newScrap')}</button>
           </div>
         )}
@@ -149,6 +151,8 @@ function DisposalPanel({ id, options, permissions }: {
             {t(kindKey(data.disposalKind))} · {dateText(data.documentDate)}{data.reasonName == null ? '' : ` · ${data.reasonName}`}
             {data.partnerName == null ? '' : ` · ${data.partnerName}`}
             {data.contractRef == null ? '' : ` · ${data.contractRef}`}
+            {data.inUseIssueId == null ? '' : ` · `}
+            {data.inUseIssueId != null && <Link to={`/mijloace-fixe/dare-folosinta?id=${data.inUseIssueId}`}>{data.inUseIssueNumber ?? t('fa.imf.inUseIssue')}</Link>}
             {data.isSponsorship ? ` · ${t('fa.imf.sponsorship')}` : ''}
             {data.investmentAccountCode == null ? '' : ` · ${t('fa.imf.investmentAccount')} ${data.investmentAccountCode}`}
             {data.sourceDocumentType === 'Sales.Invoice' && data.sourceDocumentId != null && (
@@ -313,6 +317,7 @@ const draftOf = (kind: ManualKind, document: Disposal | undefined): DisposalDraf
     .map((l) => ({
       id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, incomeAmount: l.incomeAmount == null ? '' : plain.format(l.incomeAmount),
       charge: chargeOf(document?.charges?.find((c) => c.assetId === l.assetId)),
+      inUseItem: ((x) => (x === undefined ? null : { id: x.itemId, label: `${x.itemCode} · ${x.itemName}` }))(document?.inUseItems?.find((i) => i.assetId === l.assetId)),
     })),
   members: (document?.members ?? []).map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: m.role ?? '' })),
   warehouseId: document?.recoveryWarehouseId ?? null,
@@ -371,7 +376,7 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
       return;
     }
     if (!draft.assets.some((a) => a.id === exact.id)) {
-      setDraft({ ...draft, assets: [...draft.assets, { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, incomeAmount: '', charge: emptyCharge }] });
+      setDraft({ ...draft, assets: [...draft.assets, { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, incomeAmount: '', charge: emptyCharge, inUseItem: null }] });
     }
     setSearch('');
   });
@@ -448,6 +453,14 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
           </div>
         )}
         {withPartner && <p className="muted small">{t(kind === 'DONATION' ? 'fa.imf.donationHint' : 'fa.imf.contributionHint')}</p>}
+        {kind === 'TO_OB' && (
+          <div className="cols3">
+            <label className="stacked">{t('fa.imf.decision')}
+              <input className="cell-input" value={draft.contractRef} maxLength={100} onChange={(e) => setDraft({ ...draft, contractRef: e.target.value })} />
+            </label>
+          </div>
+        )}
+        {kind === 'TO_OB' && <p className="muted small">{t('fa.imf.toInventoryObjectHint')}</p>}
         <label className="stacked">{t('fa.pif.notes')}
           <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
@@ -472,6 +485,12 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
               {draft.assets.map((a) => (
                 <tr key={a.id}>
                   <td><span className="mono">{a.inventoryNumber}</span> {a.name}</td>
+                  {kind === 'TO_OB' && (
+                    <td>
+                      <InUseItemSelect value={a.inUseItem} label={`${t('fa.imf.inUseItem')} ${a.inventoryNumber}`}
+                        onChange={(item) => setDraft({ ...draft, assets: draft.assets.map((x) => (x.id === a.id ? { ...x, inUseItem: item } : x)) })} />
+                    </td>
+                  )}
                   {kind === 'CONTRIBUTION' && (
                     <td>
                       <input className="cell-input num" inputMode="decimal" value={a.incomeAmount} aria-label={`${t('fa.imf.contributionValue')} ${a.inventoryNumber}`}
@@ -529,7 +548,7 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
         {kind === 'SHORTAGE' && <p className="muted small">{t('fa.imf.shortageHint')}</p>}
         <p className="muted small">{t('fa.imf.linesHint')}</p>
       </fieldset>
-      {scrap && (
+      {(scrap || kind === 'TO_OB') && (
       <>
       <fieldset disabled={!canSave}>
         <legend>{t('fa.pif.committee')}</legend>
@@ -561,6 +580,7 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
           </button>
         )}
       </fieldset>
+      {scrap && (
       <fieldset disabled={!canSave}>
         <legend>{t('fa.imf.recoveries')}</legend>
         <div className="cols3">
@@ -617,6 +637,7 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
         )}
         <p className="muted small">{t('fa.imf.recoveriesHint')}</p>
       </fieldset>
+      )}
       </>
       )}
       {canSave && (
@@ -687,5 +708,30 @@ function DisposalActions({ document, permissions }: { readonly document: Disposa
         )}
       </div>
     </>
+  );
+}
+
+/** Articolul obiect de inventar al fișei trecute în OB (pasul M6.4): căutare după cod sau denumire, apoi alegerea din listă. */
+function InUseItemSelect({ value, label, onChange }: {
+  readonly value: { readonly id: number; readonly label: string } | null;
+  readonly label: string;
+  readonly onChange: (item: { readonly id: number; readonly label: string } | null) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const items = useInUseItems(search);
+  const options = useMemo(() => {
+    const found = (items.data ?? []).map((i) => ({ id: i.id, label: `${i.code} · ${i.name}` }));
+    return value === null || found.some((i) => i.id === value.id) ? found : [value, ...found];
+  }, [items.data, value]);
+  return (
+    <div className="stacked">
+      <input className="cell-input" value={search} maxLength={100} placeholder={t('fa.inuse.findItem')} aria-label={`${label} — ${t('fa.inuse.findItem')}`}
+        onChange={(e) => setSearch(e.target.value)} />
+      <select className="cell-input" value={value?.id ?? ''} aria-label={label}
+        onChange={(e) => onChange(options.find((o) => o.id === Number(e.target.value)) ?? null)}>
+        <option value="">{t('fa.inuse.addItem')}</option>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+      </select>
+    </div>
   );
 }

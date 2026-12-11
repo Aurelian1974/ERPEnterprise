@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { ApiError, problemMessage } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -14,8 +14,8 @@ import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
-  IN_USE_DOCUMENT_TYPE, IN_USE_OPENING_BEHAVIOR, inUseApi, inUseErrors, inUseKeys, pendingLines, splitLine, useInUseIssue, useInUseIssues, useInUseItems,
-  type InUseDraft, type InUseIssue, type InUseLineDraft,
+  IN_USE_DOCUMENT_TYPE, IN_USE_OPENING_BEHAVIOR, inUseApi, inUseErrors, inUseKeys, OPENING_CSV_HEADER, OPENING_MISMATCH, pendingLines, splitLine,
+  useInUseIssue, useInUseIssues, useInUseItems, useInUseOpeningCheck, type InUseDraft, type InUseIssue, type InUseLineDraft,
 } from './inUseApi';
 import { operationPill, operationStatusKey } from './transfersApi';
 
@@ -37,6 +37,7 @@ export function InUseIssuesPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
   const creating = params.get('nou') === '1';
+  const importing = params.get('import') === '1';
   const [filter, setFilter] = useState('all');
   const current = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];
   const list = useInUseIssues(current?.status, current?.pending ?? false);
@@ -52,7 +53,12 @@ export function InUseIssuesPage() {
           <h1>{t('menu.faInUseIssues')}</h1>
           <div className="sub2">{t('fa.inuse.issueSubtitle')}</div>
         </div>
-        {canIssue && <div className="actions"><button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>{t('fa.inuse.newOpening')}</button></div>}
+        {canIssue && (
+          <div className="actions">
+            <button type="button" className="btn ghost" onClick={() => setParams({ import: '1' })}>{t('fa.inuse.importOpening')}</button>
+            <button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>{t('fa.inuse.newOpening')}</button>
+          </div>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.faInUseIssues')}>
@@ -102,7 +108,9 @@ export function InUseIssuesPage() {
         <section className="card detail-card">
           {lookups.data === undefined
             ? (lookups.isError ? <LoadError message={t('app.loadError')} onRetry={() => void lookups.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)
-            : creating && canIssue
+            : importing && canIssue
+              ? <OpeningImport lookups={lookups.data} onImported={(id) => setParams({ id: String(id) })} />
+              : creating && canIssue
               ? <InUseForm key="new" lookups={lookups.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
               : selected === undefined
                 ? <p className="muted empty-detail">{t('fa.mvm.select')}</p>
@@ -361,11 +369,39 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
       setBusy(false);
     }
   };
+  const opening = document.behavior === IN_USE_OPENING_BEHAVIOR && document.status === 1;
+  const check = useInUseOpeningCheck(document.documentDate, document.id, opening && canIssue);
+  // Preluarea nepotrivită cu soldul 8039 (65790) se validează numai cu motivul diferenței, cerut la confirmare.
+  const validate = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      try {
+        await inUseApi.validate(document.id, document.rowVersion);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== OPENING_MISMATCH) throw e;
+        const reason = window.prompt(`${e.message}\n\n${t('fa.inuse.openingReason')}`);
+        if (reason == null || reason.trim() === '') return;
+        await inUseApi.validate(document.id, document.rowVersion, reason.trim());
+      }
+      await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
+      notify(t('fa.doc.validated'));
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   if (document.status !== 1 || !canIssue) {
     return null;
   }
   return (
     <>
+      {opening && check.data !== undefined && (
+        <p className={check.data.balanced ? 'muted small' : 'field-error'} role="status">
+          {t('fa.inuse.openingCheck', { register: money(check.data.register), ledger: money(check.data.ledger), difference: money(check.data.difference) })}
+        </p>
+      )}
       <ErrorBanner message={error} />
       <div className="actions">
         {document.sourceStockIssueId == null && (
@@ -376,10 +412,67 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
           }}>{t('fa.doc.cancelDraft')}</button>
         )}
         <button type="button" className="btn primary" disabled={busy || pendingLines(document.lines) > 0}
-          onClick={() => void run(() => inUseApi.validate(document.id, document.rowVersion), 'fa.doc.validated')}>
+          onClick={() => void validate()}>
           {t('fa.doc.validate')}
         </button>
       </div>
     </>
+  );
+}
+
+/** Importul CSV al preluării inițiale (pasul M6.4): un rând pe poziție; cu erori nu se creează ciorna, se arată rândurile greșite. */
+function OpeningImport({ lookups, onImported }: { readonly lookups: Lookups; readonly onImported: (id: number) => void }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const transaction = useMemo(() => lookups.transactions.find((x) => x.documentType === IN_USE_DOCUMENT_TYPE && x.behavior === IN_USE_OPENING_BEHAVIOR),
+    [lookups]);
+  const [date, setDate] = useState(todayIso());
+  const [file, setFile] = useState<File | undefined>();
+  const [errors, setErrors] = useState<readonly string[]>([]);
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (transaction === undefined || file === undefined) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const result = await inUseApi.importOpening(transaction.id, date, file);
+      setErrors(result.errors);
+      if (result.id != null) {
+        await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
+        notify(t('fa.inuse.imported', { rows: result.rows, value: money(result.total) }));
+        onImported(result.id);
+      }
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="company-panel">
+      <h2>{t('fa.inuse.importOpening')}</h2>
+      <p className="muted small">{t('fa.inuse.importHint')}</p>
+      <p className="mono small">{OPENING_CSV_HEADER}</p>
+      {transaction === undefined && <p className="field-error" role="alert">{t('fa.inuse.noTransaction')}</p>}
+      <div className="cols3">
+        <label className="stacked">{t('fa.mvm.date')}
+          <DateInput value={date} required onChange={setDate} aria-label={t('fa.mvm.date')} />
+        </label>
+        <label className="stacked">{t('fa.inuse.importFile')}
+          <input type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0])} />
+        </label>
+      </div>
+      {errors.length > 0 && (
+        <ul className="field-error" role="alert">
+          {errors.map((x) => <li key={x}>{x}</li>)}
+        </ul>
+      )}
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={busy || transaction === undefined || file === undefined || date === ''}
+          onClick={() => void submit()}>{t('fa.inuse.importRun')}</button>
+      </div>
+    </div>
   );
 }

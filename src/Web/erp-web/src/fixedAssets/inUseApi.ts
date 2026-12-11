@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { fileToBase64 } from '../api/download';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
@@ -148,13 +149,38 @@ export const inUseApi = {
   save: async (id: number, d: InUseDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/in-use/issues/{id}', {
     params: { path: { id } }, body: { id, documentDate: d.date, notes: text(d.notes), lines: lines(d), rowVersion },
   })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/issues/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
+  /** openingMismatchReason: motivul confirmat cand preluarea inițială nu se potrivește cu soldul 8039 (65790, pasul M6.4). */
+  validate: async (id: number, rowVersion: string, openingMismatchReason?: string) => unwrap(await api.POST('/api/fixed-assets/in-use/issues/{id}/validate', {
+    params: { path: { id } }, body: { id, rowVersion, openingMismatchReason: openingMismatchReason ?? null },
   })),
   cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/issues/{id}/cancel', {
     params: { path: { id } }, body: { id, rowVersion },
   })),
+  /** Importul CSV al preluării inițiale într-o ciornă OBF-INI (pasul M6.4); cu erori nu se creează nimic. */
+  importOpening: async (transactionTypeId: number, date: string, file: File) => unwrap(await api.POST('/api/fixed-assets/in-use/opening-import', {
+    body: { transactionTypeId, openingDate: date, fileName: file.name, content: await fileToBase64(file) },
+  })),
 };
+
+/** Codul erorii de nepotrivire a preluării inițiale cu soldul 8039 (65790). */
+export const OPENING_MISMATCH = 'FA_INUSE_OPENING_MISMATCH';
+
+/** Antetul fișierului de preluare inițială (exemplul din ecran). */
+export const OPENING_CSV_HEADER = 'CodArticol;Marca;Locatie;CentruCost;Cantitate;ValoareUnitara;Nota';
+
+export type InUseOpeningCheck = S['InUseOpeningCheckDto'];
+
+/** Evidența în folosință (cu ciorna dată) față de soldul 8039 la data documentului. */
+export function useInUseOpeningCheck(date: string, issueId: number | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...inUseKeys.all, 'opening-check', date, issueId ?? 0] as const,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/opening-check', {
+      params: { query: issueId === undefined ? { date } : { date, issueId } }, signal,
+    })),
+  });
+}
 
 // Mișcările și ieșirile din folosință (02.15 M6 3.2, 3.3; pasul M6.3): transferul, restituirea, casarea și lipsa.
 export type InUseOperation = S['InUseOperationDto'];

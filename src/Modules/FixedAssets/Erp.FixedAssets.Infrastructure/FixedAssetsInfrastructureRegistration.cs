@@ -69,6 +69,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
         services.AddScoped<Application.InUse.IInUseIssueStore, InUse.InUseIssueStore>();
         services.AddScoped<Application.InUse.InUseIssueService>();
+        services.AddScoped<Application.InUse.InUseOpeningCheck>();
         services.AddScoped<Erp.Inventory.Contracts.IInUseIssuePort, Application.InUse.InUseStockIssuePort>();
         services.AddScoped<Application.InUse.IInUseOperationStore, InUse.InUseOperationStore>();
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider, InUse.InUseSubledgerBalanceProvider>();

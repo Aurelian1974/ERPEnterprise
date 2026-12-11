@@ -106,6 +106,7 @@ public static class FixedAssetBehaviors
         // Obiecte de inventar in folosinta (M6).
         From("InUse.FromStockIssue", D.InUseIssue, G.InUse, Line(StockIssue, [2], filters: "INVENTORY_OBJECT_LINES_ONLY"), Placement),
         Manual("InUse.OpeningBalance", D.InUseIssue, Placement),
+        From("InUse.FromAsset", D.InUseIssue, G.InUse, Line(D.AssetDisposal, [3]), Placement),
         Manual("InUse.Transfer", D.InUseTransfer, Placement),
         Manual("InUse.Return", D.InUseReturn, None),
         Manual("InUse.WriteOff", D.InUseWriteOff, Reason),
@@ -156,6 +157,7 @@ public static class FixedAssetBehaviors
         new("IMF-OB", "Trecere în obiecte de inventar", "Disposal.ToInventoryObject", AllowManualLines: true),
         new("OBF-BC", "Dare în folosință din bonul de consum", "InUse.FromStockIssue"),
         new("OBF-INI", "Preluare inițială în folosință", "InUse.OpeningBalance", AllowManualLines: true),
+        new("OBF-MF", "Dare în folosință din mijloc fix", "InUse.FromAsset"),
         new("OBT-MAN", "Transfer între persoane sau locații", "InUse.Transfer", AllowManualLines: true),
         new("OBR-MAN", "Restituire în magazie", "InUse.Return", AllowManualLines: true),
         new("OBC-MAN", "Casare de obiecte de inventar", "InUse.WriteOff", AllowManualLines: true),
