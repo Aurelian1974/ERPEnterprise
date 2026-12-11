@@ -189,7 +189,7 @@ describe('regulile adresei', () => {
   });
 
   it('la locație adresa e opțională, dar dacă s-a ales România se cere județul', () => {
-    const location = { code: 'DEP-1', name: 'Depozit', branchId: null, locationType: 2, address: null,     city: null, postalCode: null, phone: null, email: null, isActive: true };
+    const location = { code: 'DEP-1', name: 'Depozit', branchId: null, locationType: 2, address: null,     city: null, postalCode: null, phone: null, email: null, isActive: true, isInUseStorage: false };
     expect(locationSchema.safeParse({ ...location, countryCode: null, countyCode: null }).success).toBe(true);
     expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: null }).success).toBe(false);
     expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: 'CJ' }).success).toBe(true);

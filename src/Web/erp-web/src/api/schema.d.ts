@@ -17621,6 +17621,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInUseRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchInUseItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInUseIssues"];
+        put?: never;
+        post: operations["CreateInUseIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/issues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInUseIssue"];
+        put: operations["SaveInUseIssue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/issues/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateInUseIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/issues/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelInUseIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/disposals": {
         parameters: {
             query?: never;
@@ -21194,6 +21290,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        CancelInUseIssue: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         CancelInventoryCount: {
             /** Format: int64 */
             id: number;
@@ -23237,6 +23339,14 @@ export interface components {
              * @default 1
              */
             vatPeriodicity: number;
+        };
+        CreateInUseIssue: {
+            /** Format: int32 */
+            transactionTypeId: number;
+            /** Format: date */
+            documentDate: string;
+            notes: null | string;
+            lines: components["schemas"]["InUseIssueLineInput"][];
         };
         CreateInvoiceReversal: {
             /** Format: int64 */
@@ -26613,6 +26723,8 @@ export interface components {
             placementAccountAnalytics: number;
             /** @default false */
             custodyAccountAnalytics: boolean;
+            /** @default false */
+            inUsePersonAnalytics: boolean;
         };
         ForecastConstructionDto: {
             /** Format: int64 */
@@ -27928,6 +28040,166 @@ export interface components {
             description: null | string;
             amount: string;
             matched: boolean;
+        };
+        InUseIssueDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            transactionTypeId: number;
+            transactionCode: string;
+            behavior: string;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: int64 */
+            sourceStockIssueId: null | number;
+            sourceNumber: null | string;
+            postsOffBalance: boolean;
+            /** Format: uint8 */
+            status: number;
+            notes: null | string;
+            /** Format: date-time */
+            validatedAt: null | string;
+            /** Format: date */
+            reversalDate: null | string;
+            reversalReason: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdBy: number;
+            lines: components["schemas"]["InUseIssueLineDto"][];
+            records: components["schemas"]["InUseIssueRecordDto"][];
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: double */
+            amount?: number;
+        };
+        InUseIssueLineDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            /** Format: int32 */
+            itemId: number;
+            itemCode: string;
+            itemName: string;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            uomCode: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitValue: number;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterName: null | string;
+            notes: null | string;
+        };
+        InUseIssueLineInput: {
+            /** Format: int16 */
+            lineNumber: number;
+            /** Format: int64 */
+            sourceLineId: null | number;
+            /** Format: int32 */
+            itemId: number;
+            /** Format: int32 */
+            itemVariantId: null | number;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitValue: number;
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: int32 */
+            locationId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            notes: null | string;
+        };
+        InUseIssueListItemDto: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            /** Format: date */
+            documentDate: string;
+            transactionCode: string;
+            /** Format: uint8 */
+            status: number;
+            sourceNumber: null | string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: double */
+            amount: number;
+        };
+        InUseIssueRecordDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            issueLineId: number;
+            individualNumber: null | string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            value: number;
+        };
+        InUseItemOption: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            uomCode: string;
+        };
+        InUseRecordPage: {
+            rows: components["schemas"]["InUseRecordRow"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: double */
+            value: number;
+        };
+        InUseRecordRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemId: number;
+            itemCode: string;
+            itemName: string;
+            uomCode: string;
+            individualNumber: null | string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitValue: number;
+            /** Format: double */
+            value: number;
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            placedOn: string;
+            /** Format: int32 */
+            employeeId: null | number;
+            employeeName: null | string;
+            /** Format: int32 */
+            locationId: null | number;
+            locationName: null | string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterName: null | string;
+            /** Format: int64 */
+            issueId: number;
+            issueNumber: null | string;
+            transactionCode: string;
         };
         InventoryCountDto: {
             /** Format: int64 */
@@ -29383,6 +29655,7 @@ export interface components {
             rowVersion: string;
             phone: null | string;
             email: null | string;
+            isInUseStorage: boolean;
         };
         LocationOptionDto: {
             /** Format: int32 */
@@ -38216,6 +38489,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SavedInUseIssue: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveDiscountRule: {
             /** Format: int32 */
             id: null | number;
@@ -38516,6 +38795,16 @@ export interface components {
             firstAccountId: number;
             /** Format: int32 */
             secondAccountId: number;
+        };
+        SaveInUseIssue: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            documentDate: string;
+            notes: null | string;
+            lines: components["schemas"]["InUseIssueLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
         };
         SaveInventoryCommission: {
             /** Format: int64 */
@@ -38834,6 +39123,8 @@ export interface components {
             email?: null | string;
             /** Format: int32 */
             citySirutaCode?: null | number;
+            /** @default false */
+            isInUseStorage: boolean;
         };
         SaveLotChange: {
             /** Format: int32 */
@@ -43917,6 +44208,12 @@ export interface components {
         };
         ValidateFxRevaluation: {
             /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        ValidateInUseIssue: {
+            /** Format: int64 */
             id: number;
             /** Format: byte */
             rowVersion: string;
@@ -111394,6 +111691,383 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedAssetConservation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInUseRecords: {
+        parameters: {
+            query?: {
+                atDate?: string;
+                employeeId?: number;
+                locationId?: number;
+                itemId?: number;
+                search?: string;
+                skip?: number;
+                take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseRecordPage"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchInUseItems: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseItemOption"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInUseIssues: {
+        parameters: {
+            query?: {
+                status?: number;
+                pending?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseIssueListItemDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateInUseIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInUseIssue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInUseIssue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetInUseIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUseIssueDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveInUseIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInUseIssue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInUseIssue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateInUseIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateInUseIssue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInUseIssue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelInUseIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInUseIssue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInUseIssue"];
                 };
             };
             /** @description Bad Request */

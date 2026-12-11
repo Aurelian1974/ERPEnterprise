@@ -72,7 +72,9 @@ BEGIN
     VALUES (@CompanyId, @JournalId, @DocumentDate, @AccountingDate, YEAR(@AccountingDate), MONTH(@AccountingDate),
         CASE WHEN @IsReclassification = 1 THEN 3 ELSE 1 END, @SourceModule, @SourceDocumentType,
         @SourceDocumentId, @SourceDocumentNumber, @SourceEventId, @VariantId, 1, @Description,
-        (SELECT ISNULL(SUM(AmountRon), 0) FROM @New WHERE Side = 1), (SELECT ISNULL(SUM(AmountRon), 0) FROM @New WHERE Side = 2), @UserId);
+        -- Totalurile conturilor de bilant: clasa 8 (IsOffBalance) e in partida simpla (OMFP 1802; 02.15 M6.1).
+        (SELECT ISNULL(SUM(n.AmountRon), 0) FROM @New AS n JOIN fin.GlAccount AS a ON a.Id = n.AccountId WHERE n.Side = 1 AND a.IsOffBalance = 0),
+        (SELECT ISNULL(SUM(n.AmountRon), 0) FROM @New AS n JOIN fin.GlAccount AS a ON a.Id = n.AccountId WHERE n.Side = 2 AND a.IsOffBalance = 0), @UserId);
     DECLARE @Id bigint = SCOPE_IDENTITY();
 
     INSERT INTO fin.JournalLine (EntryId, CompanyId, PeriodYear, PeriodMonth, LineNumber, AccountId, Side, AmountRon, CurrencyCode, AmountCurrency, PartnerId,

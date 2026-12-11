@@ -56,9 +56,12 @@ BEGIN
         CostCenterId int '$.costCenterId', ProjectId int '$.projectId', WarehouseId int '$.warehouseId', SiteId int '$.siteId',
         Description nvarchar(400) '$.description') AS j;
 
+    -- Totalurile sunt ale conturilor de bilant: conturile in afara bilantului (clasa 8, IsOffBalance) sunt in partida simpla (OMFP 1802; 02.15 M6.1).
     UPDATE e SET TotalDebit = t.Debit, TotalCredit = t.Credit
     FROM fin.JournalEntry AS e
-    CROSS APPLY (SELECT ISNULL(SUM(DebitRon), 0) AS Debit, ISNULL(SUM(CreditRon), 0) AS Credit FROM fin.JournalLine WHERE EntryId = e.Id) AS t
+    CROSS APPLY (SELECT ISNULL(SUM(l.DebitRon), 0) AS Debit, ISNULL(SUM(l.CreditRon), 0) AS Credit
+                 FROM fin.JournalLine AS l JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+                 WHERE l.EntryId = e.Id AND a.IsOffBalance = 0) AS t
     WHERE e.Id = @Id;
     COMMIT TRANSACTION;
 

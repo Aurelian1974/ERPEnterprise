@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { useCurrentUser } from '../api/session';
+import { DateInput } from '../components/DateInput';
+import { LoadError } from '../components/LoadError';
+import { todayIso } from '../format/date';
+import { t } from '../i18n';
+import { dateText } from '../sales/salesApi';
+import { money } from './DocumentParts';
+import { useDocumentLookups } from './documentsApi';
+import { IN_USE_PAGE_SIZE, useInUseRecords, type InUseFilters } from './inUseApi';
+
+const idOf = (value: string) => (value === '' ? null : Number(value));
+
+/**
+ * Mijloace fixe › Obiecte în folosință (m6-01, pasul M6.1): pozițiile la data aleasă, pe persoană și locație, cu valoarea în afara bilanțului (8039).
+ * Cantitatea și valoarea vin din jurnalul mișcărilor; lista e paginată pe server.
+ */
+export function InUsePage() {
+  const user = useCurrentUser();
+  const canIssue = (user.data?.permissions ?? []).includes('FixedAssets.InUse.Issue');
+  const lookups = useDocumentLookups();
+  const [filters, setFilters] = useState<InUseFilters>({ atDate: todayIso(), employeeId: null, locationId: null, search: '', skip: 0 });
+  const records = useInUseRecords(filters);
+  const update = (patch: Partial<InUseFilters>) => setFilters({ ...filters, ...patch, skip: patch.skip ?? 0 });
+  const data = records.data;
+
+  return (
+    <div className="page wide">
+      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faInUse')}</div>
+      <div className="head">
+        <div>
+          <h1>{t('menu.faInUse')}</h1>
+          <div className="sub2">{t('fa.inuse.subtitle')}</div>
+        </div>
+        {canIssue && <div className="actions"><Link className="btn primary" to="/mijloace-fixe/dare-folosinta?nou=1">{t('fa.inuse.new')}</Link></div>}
+      </div>
+      {data !== undefined && (
+        <div className="kpi-row">
+          <div className="kpi"><div className="kpi-label">{t('fa.inuse.kpi.positions')}</div><div className="kpi-value">{data.total}</div></div>
+          <div className="kpi"><div className="kpi-label">{t('fa.inuse.kpi.value')}</div><div className="kpi-value">{money(data.value)}</div></div>
+        </div>
+      )}
+      <section className="card">
+        <div className="cols3">
+          <label className="stacked">{t('fa.inuse.search')}
+            <input className="cell-input" value={filters.search} maxLength={100} onChange={(e) => update({ search: e.target.value })} />
+          </label>
+          <label className="stacked">{t('fa.inuse.atDate')}
+            <DateInput value={filters.atDate} onChange={(value) => update({ atDate: value })} aria-label={t('fa.inuse.atDate')} />
+          </label>
+          <label className="stacked">{t('fa.inuse.person')}
+            <select className="cell-input" value={filters.employeeId ?? ''} onChange={(e) => update({ employeeId: idOf(e.target.value) })}>
+              <option value="">{t('fa.asset.scope.all')}</option>
+              {(lookups.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+            </select>
+          </label>
+          <label className="stacked">{t('fa.inuse.location')}
+            <select className="cell-input" value={filters.locationId ?? ''} onChange={(e) => update({ locationId: idOf(e.target.value) })}>
+              <option value="">{t('fa.asset.scope.all')}</option>
+              {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+            </select>
+          </label>
+        </div>
+        {records.isError && data === undefined && <LoadError message={records.error.message} onRetry={() => void records.refetch()} />}
+        {data !== undefined && data.rows.length === 0 && <p className="muted">{t('fa.inuse.empty')}</p>}
+        {data !== undefined && data.rows.length > 0 && (
+          <table className="simple" aria-busy={records.isFetching}>
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.inuse.col.number')}</th>
+                <th scope="col">{t('fa.inuse.col.item')}</th>
+                <th scope="col">{t('fa.inuse.person')}</th>
+                <th scope="col">{t('fa.inuse.location')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.unitValue')}</th>
+                <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                <th scope="col">{t('fa.inuse.col.issuedOn')}</th>
+                <th scope="col">{t('fa.asset.document')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr key={r.id}>
+                  <td className="mono">{r.individualNumber ?? '—'}</td>
+                  <td><span className="mono">{r.itemCode}</span> {r.itemName}</td>
+                  <td>{r.employeeName ?? '—'}</td>
+                  <td>{r.locationName ?? '—'}{r.costCenterName == null ? '' : ` · ${r.costCenterName}`}</td>
+                  <td className="num">{r.quantity} {r.uomCode}</td>
+                  <td className="num">{money(r.unitValue)}</td>
+                  <td className="num">{money(r.value)}</td>
+                  <td>{dateText(r.issuedOn)}</td>
+                  <td><Link to={`/mijloace-fixe/dare-folosinta?id=${String(r.issueId)}`}>{r.transactionCode} {r.issueNumber ?? ''}</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {data !== undefined && data.total > IN_USE_PAGE_SIZE && (
+          <div className="actions">
+            <button type="button" className="btn ghost" disabled={filters.skip === 0}
+              onClick={() => update({ skip: Math.max(0, filters.skip - IN_USE_PAGE_SIZE) })}>{t('fa.inuse.prev')}</button>
+            <span className="muted small">
+              {t('fa.inuse.range', { from: filters.skip + 1, to: Math.min(filters.skip + IN_USE_PAGE_SIZE, data.total), total: data.total })}
+            </span>
+            <button type="button" className="btn ghost" disabled={filters.skip + IN_USE_PAGE_SIZE >= data.total}
+              onClick={() => update({ skip: filters.skip + IN_USE_PAGE_SIZE })}>{t('fa.inuse.next')}</button>
+          </div>
+        )}
+        <p className="muted small">{t('fa.inuse.offBalanceNote')}</p>
+      </section>
+    </div>
+  );
+}

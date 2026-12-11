@@ -94,6 +94,22 @@ public sealed class PostingEngineTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M6-A1")]
+    public void An_off_balance_account_is_posted_single_entry_outside_the_balance_of_the_entry()
+    {
+        var inUse = new PostingModelDef("ObiectInventarDatInFolosinta", 4,
+        [
+            new(1, 90, "Standard", [], [], [new(1, "InUseValue", 1, "InventoryObjectInUse", "8039")], Day.AddYears(-5)),
+        ]);
+        var payload = new AccountingPayload("FixedAssets.InUseIssue", "OBF 1", Day, Day, "RON", 1m, [], [new("InUseValue", 3_720m, 3_720m)]);
+
+        var single = PostingEngine.Build(inUse, payload, Context() with { IsOffBalance = code => code.StartsWith('8') });
+        Assert.True(single.Succeeded, single.Details);
+        Assert.Equal([("8039", (byte)1, 3_720m)], single.Lines.Select(l => (l.AccountCode, l.Side, l.AmountRon)));
+        Assert.Equal(PostingFailureReason.Unbalanced, PostingEngine.Build(inUse, payload, Context()).Failure);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-C2-A3")]
     public void The_partner_kind_picks_the_analytic_of_the_role_without_an_account_on_the_partner()
     {

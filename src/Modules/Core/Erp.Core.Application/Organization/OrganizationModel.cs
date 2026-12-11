@@ -44,7 +44,8 @@ public sealed record BranchFiscalStatusDto(int BranchId, byte Status, int? CifBr
 
 /// <summary>LocationType: 1 birou, 2 depozit, 3 magazin, 4 fabrica, 5 santier, 6 punct de livrare.</summary>
 public sealed record LocationNode(int Id, int CompanyId, int? BranchId, string Code, string Name, byte LocationType, string? Address,
-    string? City, int? CitySirutaCode, string? CountyCode, string? CountryCode, string? PostalCode, bool IsActive, byte[] RowVersion, string? Phone, string? Email);
+    string? City, int? CitySirutaCode, string? CountyCode, string? CountryCode, string? PostalCode, bool IsActive, byte[] RowVersion, string? Phone, string? Email,
+    bool IsInUseStorage);
 
 /// <summary>Arborele structurii organizatorice (macheta 03), filtrat dupa drepturi.</summary>
 public sealed record OrgTreeDto(IReadOnlyList<CompanyGroupNode> Groups, IReadOnlyList<CompanyNode> Companies,

@@ -16,8 +16,8 @@ const tree: OrgTree = {
       branchKind: 2, parentBranchId: null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 0, isDesignatedSeat: false },
   ],
   locations: [
-    { id: 30, companyId: 10, branchId: 20, code: 'DEP-CJ', name: 'Depozit Brașov', locationType: 2, address: null, city: null, citySirutaCode: null, countyCode: null, countryCode: null, postalCode: null, phone: null, email: null, isActive: true, rowVersion: rv },
-    { id: 31, companyId: 11, branchId: null, code: 'SH', name: 'Șantier Hala Bacău', locationType: 5, address: null, city: null, citySirutaCode: null, countyCode: null, countryCode: null, postalCode: null, phone: null, email: null, isActive: false, rowVersion: rv },
+    { id: 30, companyId: 10, branchId: 20, code: 'DEP-CJ', name: 'Depozit Brașov', locationType: 2, address: null, city: null, citySirutaCode: null, countyCode: null, countryCode: null, postalCode: null, phone: null, email: null, isActive: true, rowVersion: rv, isInUseStorage: false },
+    { id: 31, companyId: 11, branchId: null, code: 'SH', name: 'Șantier Hala Bacău', locationType: 5, address: null, city: null, citySirutaCode: null, countyCode: null, countryCode: null, postalCode: null, phone: null, email: null, isActive: false, rowVersion: rv, isInUseStorage: false },
   ],
   contacts: [],
   shareholdings: [],

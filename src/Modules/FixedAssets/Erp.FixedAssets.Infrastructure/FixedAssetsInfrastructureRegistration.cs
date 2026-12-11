@@ -67,6 +67,7 @@ public static class FixedAssetsInfrastructureRegistration
         // Operatiile M4 (pasul M4.1): bonul de miscare, locul la o data (IAssetPlacementQuery), perioada documentelor M4.
         services.AddScoped<Application.Operations.IAssetTransferStore, Operations.AssetTransferStore>();
         services.AddScoped<Application.Operations.IAssetConservationStore, Operations.AssetConservationStore>();
+        services.AddScoped<Application.InUse.IInUseIssueStore, InUse.InUseIssueStore>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
         // Vanzarea din factura FV-MF (M5 3.2, pasul M5.3): portul folosit de Vanzari in tranzactia facturii.
         services.AddScoped<Application.Disposals.GroupTransferIntakes>();
@@ -191,5 +192,13 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65650] = (ErpErrorKind.Validation, "FA_GROUP_PARTNER_NOT_COMPANY"),
         [65651] = (ErpErrorKind.Conflict, "FA_GROUP_TARGET_NOT_READY"),
         [65690] = (ErpErrorKind.Conflict, "FA_EXIT_REVERSE_BLOCKED"),
+
+        // M6 Obiectele de inventar in folosinta (65750–65849, M6 7; pasul M6.1).
+        [65750] = (ErpErrorKind.Conflict, "FA_INUSE_STATUS"),
+        [65751] = (ErpErrorKind.Validation, "FA_INUSE_RECEIVER_REQUIRED"),
+        [65752] = (ErpErrorKind.Conflict, "FA_INUSE_PERSON_INACTIVE"),
+        [65753] = (ErpErrorKind.Validation, "FA_INUSE_ITEM_NOT_OB"),
+        [65755] = (ErpErrorKind.Validation, "FA_INUSE_INDIVIDUAL_QTY"),
+        [65756] = (ErpErrorKind.Validation, "FA_INUSE_INVALID"),
     };
 }

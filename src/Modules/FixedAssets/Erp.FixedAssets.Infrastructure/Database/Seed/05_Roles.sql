@@ -60,7 +60,21 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Disposal.Approve'),
         (N'CONTABIL_SEF',      N'FixedAssets.Disposal.Reverse'),
         -- Linia FV-MF a facturii de vanzare (M5 8, pasul M5.3); dreptul e al Vanzarilor, legat doar daca exista.
-        (N'CONTABIL_MF',       N'Sales.Invoice.AssetLine')
+        (N'CONTABIL_MF',       N'Sales.Invoice.AssetLine'),
+        -- M6 (M6 8): administratorul de patrimoniu tine evidenta de folosinta (casarea doar ciorna, prin dreptul ei); responsabilul de loc vede,
+        -- transfera in locatiile lui si confirma primirea. Contabilul de mijloace fixe le are pe toate prin regula modulului.
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.InUse.View'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.InUse.Issue'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.InUse.Transfer'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.InUse.Return'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.InUse.WriteOff'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.Handover.Manage'),
+        (N'ADMIN_PATRIMONIU',  N'FixedAssets.ThirdParty.Manage'),
+        (N'RESP_LOC',          N'FixedAssets.InUse.View'),
+        (N'RESP_LOC',          N'FixedAssets.InUse.Issue'),
+        (N'RESP_LOC',          N'FixedAssets.InUse.Transfer'),
+        (N'RESP_LOC',          N'FixedAssets.InUse.Return'),
+        (N'RESP_LOC',          N'FixedAssets.InUse.ConfirmReceipt')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

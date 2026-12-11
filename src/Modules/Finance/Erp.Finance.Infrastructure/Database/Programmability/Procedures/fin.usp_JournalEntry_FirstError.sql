@@ -17,8 +17,11 @@ BEGIN
     SELECT @Company = CompanyId, @Date = AccountingDate, @IsReclass = CASE WHEN SourceKind = 3 THEN 1 ELSE 0 END FROM fin.JournalEntry WHERE Id = @EntryId;
     DECLARE @Statutory int = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1);
 
+    -- Conturile in afara bilantului (clasa 8, IsOffBalance) se inregistreaza in partida simpla (OMFP 1802): nu intra in echilibru (02.15 M6, 8039).
     IF NOT EXISTS (SELECT 1 FROM fin.JournalLine WHERE EntryId = @EntryId)
-        OR (SELECT SUM(DebitRon) FROM fin.JournalLine WHERE EntryId = @EntryId) <> (SELECT SUM(CreditRon) FROM fin.JournalLine WHERE EntryId = @EntryId)
+        OR (SELECT ISNULL(SUM(l.DebitRon), 0) - ISNULL(SUM(l.CreditRon), 0)
+            FROM fin.JournalLine AS l JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+            WHERE l.EntryId = @EntryId AND a.IsOffBalance = 0) <> 0
         BEGIN SELECT @ErrorCode = 51843, @ErrorMessage = N'Nota nu e echilibrată: totalul debit diferă de totalul credit.'; RETURN; END;
 
     SELECT TOP (1) @Code = a.Code

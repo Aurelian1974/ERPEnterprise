@@ -56,11 +56,12 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             .ToDictionary(x => (x.ItemGroupId, x.AccountKey), x => x.Code);
         var warehouses = (await grid.ReadAsync<(int WarehouseId, string Code, bool IsOverride)>().ConfigureAwait(false))
             .ToDictionary(x => x.WarehouseId, x => new Domain.Accounting.WarehouseAccountDef(x.Code, x.IsOverride));
+        var offBalance = (await grid.ReadAsync<string>().ConfigureAwait(false)).Select(c => c.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
         return new ResolutionData(roles, treasury, operations, expenses, partners, currency)
         {
             VatRates = rates, ItemGroups = itemGroups.Where(x => x.Kind == 1).ToDictionary(x => x.Id, x => x.ItemGroupId),
             VariantGroups = itemGroups.Where(x => x.Kind == 2).ToDictionary(x => x.Id, x => x.ItemGroupId), GroupParents = parents, GroupAccounts = groupAccounts,
-            WarehouseAccounts = warehouses,
+            WarehouseAccounts = warehouses, OffBalanceAccounts = offBalance,
         };
     }
 

@@ -18,7 +18,8 @@ import { AnalyticAllocationSection } from './AnalyticAllocationSection';
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
 
 type ToggleKey = 'ifrsBookEnabled' | 'autoCommissionOnIntake' | 'depreciationByCostCenter' | 'conservationSuspendsBook' | 'conservationSuspendsTax'
-  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook' | 'custodyAccountAnalytics';
+  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook' | 'custodyAccountAnalytics'
+  | 'inUsePersonAnalytics';
 type ChoiceKey = 'intakeFromInvoiceMode' | 'depreciationPostingDetail' | 'revaluationMethod' | 'revaluationSurplusTransfer' | 'belowThresholdPolicy'
   | 'inUseTracking' | 'componentDefault' | 'placementAccountAnalytics';
 
@@ -142,6 +143,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           {choice('fa.cfg.inUseTracking', 'fa.cfg.inUseTrackingHelp', 'inUseTracking', [[1, 'fa.cfg.inUseTracking.1'], [0, 'fa.cfg.inUseTracking.0']])}
           {toggle('fa.cfg.autoInUse', 'fa.cfg.autoInUseHelp', 'autoInUseFromStockIssue')}
           {toggle('fa.cfg.individualNumbers', 'fa.cfg.individualNumbersHelp', 'inUseIndividualNumbers')}
+          {toggle('fa.cfg.inUsePersonAnalytics', 'fa.cfg.inUsePersonAnalyticsHelp', 'inUsePersonAnalytics')}
           {toggle('fa.cfg.countScan', 'fa.cfg.countScanHelp', 'countRequiresScan')}
         </fieldset>
       </div>

@@ -4,6 +4,7 @@ using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Disposals;
+using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Application.Register;
@@ -163,6 +164,25 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ReverseAssetConservation").Saves<SavedAssetConservation>();
         fa.MapPost("/conservations/{id:long}/cancel", (long id, CancelAssetConservation body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetConservation").Saves<SavedAssetConservation>();
+        // Obiectele de inventar in folosinta (M6.1, m6-01 si m6-02): pozitiile la data, darile in folosinta, articolele de tip obiect de inventar.
+        fa.MapGet("/in-use/records", (DateOnly? atDate, int? employeeId, int? locationId, int? itemId, string? search, int? skip, int? take, ISender sender,
+            CancellationToken ct) => sender.Send(new GetInUseRecords(atDate, employeeId, locationId, itemId, search, skip ?? 0, take ?? 100), ct))
+            .WithName("GetInUseRecords").Produces<InUseRecordPage>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/in-use/items", (string? search, ISender sender, CancellationToken ct) => sender.Send(new SearchInUseItems(search), ct))
+            .WithName("SearchInUseItems").Produces<IReadOnlyList<InUseItemOption>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/in-use/issues", (byte? status, bool? pending, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetInUseIssues(status, pending ?? false), ct)).WithName("GetInUseIssues")
+            .Produces<IReadOnlyList<InUseIssueListItemDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/in-use/issues/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetInUseIssue(id), ct))
+            .WithName("GetInUseIssue").Produces<InUseIssueDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/in-use/issues", (CreateInUseIssue body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("CreateInUseIssue").Saves<SavedInUseIssue>();
+        fa.MapPut("/in-use/issues/{id:long}", (long id, SaveInUseIssue body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveInUseIssue").Saves<SavedInUseIssue>();
+        fa.MapPost("/in-use/issues/{id:long}/validate", (long id, ValidateInUseIssue body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateInUseIssue").Saves<SavedInUseIssue>();
+        fa.MapPost("/in-use/issues/{id:long}/cancel", (long id, CancelInUseIssue body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CancelInUseIssue").Saves<SavedInUseIssue>();
         // Iesirile (M5.1): lista, fisa, ciorna, aprobarea, validarea, stornarea, anularea.
         fa.MapGet("/disposals", (byte? status, string? kind, ISender sender, CancellationToken ct) =>
             sender.Send(new GetAssetDisposals(status, kind), ct)).WithName("GetAssetDisposals")

@@ -37,7 +37,7 @@ public sealed record SaveBranch(int? Id, int CompanyId, string Code, string Name
 [Audited("Core.Location.Save")]
 public sealed record SaveLocation(int? Id, int CompanyId, int? BranchId, string Code, string Name, byte LocationType, string? Address,
     string? City, string? CountyCode, string? CountryCode, string? PostalCode, bool IsActive, byte[]? RowVersion,
-    string? Phone = null, string? Email = null, int? CitySirutaCode = null) : ICommand<SavedEntity>;
+    string? Phone = null, string? Email = null, int? CitySirutaCode = null, bool IsInUseStorage = false) : ICommand<SavedEntity>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.CompanyManage)]

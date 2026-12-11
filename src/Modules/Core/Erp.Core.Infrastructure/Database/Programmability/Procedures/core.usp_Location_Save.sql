@@ -13,13 +13,15 @@ CREATE OR ALTER PROCEDURE core.usp_Location_Save
     @Phone        nvarchar(30) = NULL,
     @Email        nvarchar(254) = NULL,
     @CitySirutaCode int = NULL,
+    @IsInUseStorage bit = 0,
     @IsActive     bit,
     @RowVersion   binary(8) = NULL,
     @UserId       int
 AS
 BEGIN
     -- Locatie (02.01, 3.1): sub un punct de lucru al aceleiasi firme sau direct sub firma; codul unic in firma;
-    -- adresa optionala (implicit cea a parintelui), dar completa daca se da tara. Nu are sub-locatii.
+    -- adresa optionala (implicit cea a parintelui), dar completa daca se da tara. Nu are sub-locatii. IsInUseStorage: depozitarea obiectelor de
+    -- inventar folosite (02.15 M6 3.2), unde ajung cele restituite.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -47,15 +49,15 @@ BEGIN
 
     IF @Id IS NULL
     BEGIN
-        INSERT INTO core.Location (CompanyId, BranchId, Code, Name, LocationType, Address, City, CitySirutaCode, CountyCode, CountryCode,         PostalCode, Phone, Email, IsActive, CreatedBy)
-                VALUES (@CompanyId, @BranchId, @Code, @Name, @LocationType, @Address, @City, @CitySirutaCode, @CountyCode, @CountryCode, @PostalCode, @Phone, @Email, @IsActive, @UserId);
+        INSERT INTO core.Location (CompanyId, BranchId, Code, Name, LocationType, Address, City, CitySirutaCode, CountyCode, CountryCode,         PostalCode, Phone, Email, IsInUseStorage, IsActive, CreatedBy)
+                VALUES (@CompanyId, @BranchId, @Code, @Name, @LocationType, @Address, @City, @CitySirutaCode, @CountyCode, @CountryCode, @PostalCode, @Phone, @Email, @IsInUseStorage, @IsActive, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
     BEGIN
         UPDATE core.Location
         SET BranchId = @BranchId, Code = @Code, Name = @Name, LocationType = @LocationType, Address = @Address, City = @City, CitySirutaCode = @CitySirutaCode,
-            CountyCode = @CountyCode, CountryCode = @CountryCode, PostalCode = @PostalCode, Phone = @Phone, Email = @Email, IsActive = @IsActive,
+            CountyCode = @CountyCode, CountryCode = @CountryCode, PostalCode = @PostalCode, Phone = @Phone, Email = @Email, IsInUseStorage = @IsInUseStorage, IsActive = @IsActive,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id AND CompanyId = @CompanyId AND RowVersion = @RowVersion;
 

@@ -30,6 +30,9 @@ public sealed record ResolutionData(IReadOnlyList<RoleRow> Roles, IReadOnlyDicti
     /// <summary>Conturile de stoc ale firmei pe gestiuni.</summary>
     public IReadOnlyDictionary<int, WarehouseAccountDef> WarehouseAccounts { get; init; } = new Dictionary<int, WarehouseAccountDef>();
 
+    /// <summary>Conturile in afara bilantului ale planului romanesc (cod cu majuscule), inregistrate in partida simpla.</summary>
+    public IReadOnlySet<string> OffBalanceAccounts { get; init; } = new HashSet<string>();
+
     /// <summary>Conturile grupelor de mijloace fixe ale notei, dupa (grupa, cheie) (02.15 M1 3.9), de la modulul Mijloace fixe.</summary>
     public IReadOnlyDictionary<(int AssetGroupId, string Key), string> AssetGroupAccounts { get; init; } = new Dictionary<(int, string), string>();
 
@@ -69,6 +72,7 @@ public sealed record ResolutionData(IReadOnlyList<RoleRow> Roles, IReadOnlyDicti
         ItemGroupAccount = GroupAccount,
         WarehouseAccount = id => WarehouseAccounts.TryGetValue(id, out var w) ? w : null,
         AssetGroupAccount = (component, key) => component.AssetGroupId is { } g && AssetGroupAccounts.TryGetValue((g, key), out var a) ? a : null,
+        IsOffBalance = code => OffBalanceAccounts.Contains(code.ToUpperInvariant()),
     };
 }
 

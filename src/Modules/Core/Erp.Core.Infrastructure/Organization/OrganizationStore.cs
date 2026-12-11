@@ -105,7 +105,8 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
     public Task<SavedEntity> SaveLocationAsync(SaveLocation command, int userId, CancellationToken ct) => SaveAsync("core.usp_Location_Save", new
     {
         command.Id, command.CompanyId, command.BranchId, command.Code, command.Name, command.LocationType, command.Address, command.City, command.CitySirutaCode,
-        command.CountyCode, command.CountryCode, command.PostalCode, command.Phone, command.Email, command.IsActive, command.RowVersion, UserId = userId,
+        command.CountyCode, command.CountryCode, command.PostalCode, command.Phone, command.Email, command.IsInUseStorage, command.IsActive, command.RowVersion,
+        UserId = userId,
     }, ct);
 
     public Task<SavedEntity> SaveBankAccountAsync(SaveCompanyBankAccount command, int userId, CancellationToken ct) => SaveAsync("core.usp_CompanyBankAccount_Save", new

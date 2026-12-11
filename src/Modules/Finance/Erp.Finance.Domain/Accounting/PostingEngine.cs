@@ -70,6 +70,12 @@ public sealed record ResolutionContext(Func<string, byte?, string?, string?> Rol
 
     /// <summary>Contul unei chei de imobilizare pe grupa de mijloace fixe a componentei (02.15 M1 3.9).</summary>
     public Func<AccountingComponent, string, string?> AssetGroupAccount { get; init; } = (_, _) => null;
+
+    /// <summary>
+    /// Contul e in afara bilantului (clasa 8, C1 IsOffBalance): se inregistreaza in partida simpla (OMFP 1802), deci nu intra in echilibrul notei
+    /// (de exemplu 8039 la darea in folosinta a obiectelor de inventar, 02.15 M6).
+    /// </summary>
+    public Func<string, bool> IsOffBalance { get; init; } = _ => false;
 }
 
 /// <summary>Contul de stoc al unei gestiuni (C2 3.3): IsOverride = castiga inaintea grupei articolului, altfel vine dupa ea.</summary>
@@ -155,7 +161,8 @@ public static class PostingEngine
         }
 
         var lines = Group(raw, variant.Lines).ToList();
-        var difference = lines.Where(l => l.Side == 1).Sum(l => l.AmountRon) - lines.Where(l => l.Side == 2).Sum(l => l.AmountRon);
+        var balanced = lines.Where(l => !ctx.IsOffBalance(l.AccountCode)).ToList();
+        var difference = balanced.Where(l => l.Side == 1).Sum(l => l.AmountRon) - balanced.Where(l => l.Side == 2).Sum(l => l.AmountRon);
         if (difference != 0)
         {
             if (Math.Abs(difference) > ctx.MaxRoundingDiff)

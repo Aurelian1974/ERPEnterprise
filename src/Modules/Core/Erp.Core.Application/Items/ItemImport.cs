@@ -37,13 +37,13 @@ public static class ItemSheet
     ];
 
     public static readonly IReadOnlyList<string> TypeNames =
-        ["Marfă", "Materie primă", "Material", "Produs finit", "Semifabricat", "Serviciu", "Ambalaj", "Mijloc fix"];
+        ["Marfă", "Materie primă", "Material", "Produs finit", "Semifabricat", "Serviciu", "Ambalaj", "Mijloc fix", "Obiect de inventar"];
 
     public static readonly SheetDefinition Definition = new(SheetName, Columns);
 
     public static string Header(string key) => Definition.Header(key);
 
-    public static string TypeName(byte type) => type is >= 1 and <= 8 ? TypeNames[type - 1] : type.ToString(CultureInfo.InvariantCulture);
+    public static string TypeName(byte type) => type is >= 1 and <= 9 ? TypeNames[type - 1] : type.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Tipul dupa nume (fara diacritice) sau cifra 1–8.</summary>
     public static byte? Type(string? value)

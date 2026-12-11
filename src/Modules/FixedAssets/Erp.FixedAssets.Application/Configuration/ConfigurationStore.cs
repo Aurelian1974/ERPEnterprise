@@ -11,7 +11,8 @@ public sealed record FixedAssetSettingsDto(bool IfrsBookEnabled, byte IntakeFrom
     bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
     byte RevaluationSurplusTransfer, byte BelowThresholdPolicy, byte InUseTracking, bool AutoInUseFromStockIssue, bool InUseIndividualNumbers,
     string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateOnly? IfrsEnabledAt, byte[] RowVersion,
-    bool CapitalizeBorrowingCostsInBook = false, byte PlacementAccountAnalytics = 0, bool CustodyAccountAnalytics = false);
+    bool CapitalizeBorrowingCostsInBook = false, byte PlacementAccountAnalytics = 0, bool CustodyAccountAnalytics = false,
+    bool InUsePersonAnalytics = false);
 
 /// <summary>Un rand al istoricului pragului (3.7).</summary>
 public sealed record AssetThresholdDto(int Id, DateOnly ValidFrom, decimal Amount, string LegalReference);

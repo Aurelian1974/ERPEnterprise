@@ -68,7 +68,9 @@ BEGIN
     EXEC fin.usp_JournalEntry_Check @EntryId = @Id;
 
     UPDATE fin.JournalEntry
-    SET TotalDebit = (SELECT ISNULL(SUM(AmountRon), 0) FROM @New WHERE Side = 1), TotalCredit = (SELECT ISNULL(SUM(AmountRon), 0) FROM @New WHERE Side = 2),
+    -- Totalurile conturilor de bilant; clasa 8 (IsOffBalance) e in partida simpla (02.15 M6.1).
+    SET TotalDebit = (SELECT ISNULL(SUM(n.AmountRon), 0) FROM @New AS n JOIN fin.GlAccount AS a ON a.Id = n.AccountId WHERE n.Side = 1 AND a.IsOffBalance = 0),
+        TotalCredit = (SELECT ISNULL(SUM(n.AmountRon), 0) FROM @New AS n JOIN fin.GlAccount AS a ON a.Id = n.AccountId WHERE n.Side = 2 AND a.IsOffBalance = 0),
         PostingModelVariantId = @VariantId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;
     EXEC fin.usp_AltMapping_Apply @EntryId = @Id;

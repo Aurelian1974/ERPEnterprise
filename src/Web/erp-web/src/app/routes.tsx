@@ -16,6 +16,8 @@ import { ValueChangesPage } from '../fixedAssets/ValueChangesPage';
 import { ConservationsPage } from '../fixedAssets/ConservationsPage';
 import { RestructuresPage } from '../fixedAssets/RestructuresPage';
 import { DisposalsPage } from '../fixedAssets/DisposalsPage';
+import { InUseIssuesPage } from '../fixedAssets/InUseIssuesPage';
+import { InUsePage } from '../fixedAssets/InUsePage';
 import { EstimatesPage } from '../fixedAssets/EstimatesPage';
 import { ImpairmentsPage } from '../fixedAssets/ImpairmentsPage';
 import { RevaluationsPage } from '../fixedAssets/RevaluationsPage';
@@ -193,6 +195,8 @@ export const routes = [
       { path: 'mijloace-fixe/conservare', element: <ConservationsPage /> },
       { path: 'mijloace-fixe/restructurari', element: <RestructuresPage /> },
       { path: 'mijloace-fixe/iesiri', element: <DisposalsPage /> },
+      { path: 'mijloace-fixe/obiecte-folosinta', element: <InUsePage /> },
+      { path: 'mijloace-fixe/dare-folosinta', element: <InUseIssuesPage /> },
       { path: 'mijloace-fixe/reevaluari', element: <RevaluationsPage /> },
       { path: 'mijloace-fixe/rapoarte', element: <FixedAssetReportsPage /> },
       { path: 'mijloace-fixe/amortizare', element: <DepreciationRunsPage /> },

@@ -42,7 +42,16 @@ USING (VALUES
     (N'FixedAssets.Disposal.Create',         N'Ieșirile de mijloace fixe (casare, donație, aport, trecere în obiecte de inventar): ciorna'),
     (N'FixedAssets.Disposal.Approve',        N'Aprobarea ieșirilor de mijloace fixe (casarea, trecerea în obiecte de inventar)'),
     (N'FixedAssets.Disposal.Validate',       N'Validarea ieșirilor de mijloace fixe'),
-    (N'FixedAssets.Disposal.Reverse',        N'Stornarea ieșirilor de mijloace fixe')
+    (N'FixedAssets.Disposal.Reverse',        N'Stornarea ieșirilor de mijloace fixe'),
+    -- M6 Obiectele de inventar în folosință (M6 8; pasul M6.1).
+    (N'FixedAssets.InUse.View',              N'Vederea obiectelor de inventar în folosință'),
+    (N'FixedAssets.InUse.Issue',             N'Darea în folosință a obiectelor de inventar'),
+    (N'FixedAssets.InUse.Transfer',          N'Transferul obiectelor de inventar între persoane și locații'),
+    (N'FixedAssets.InUse.Return',            N'Restituirea obiectelor de inventar în depozitarea obiectelor folosite'),
+    (N'FixedAssets.InUse.WriteOff',          N'Casarea și lipsa obiectelor de inventar'),
+    (N'FixedAssets.InUse.ConfirmReceipt',    N'Confirmarea primirii obiectelor de inventar („Bunurile mele”)'),
+    (N'FixedAssets.Handover.Manage',         N'Predarea la plecarea angajatului'),
+    (N'FixedAssets.ThirdParty.Manage',       N'Bunurile terților în folosința firmei')
 ) AS source (Code, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.Description <> source.Description THEN

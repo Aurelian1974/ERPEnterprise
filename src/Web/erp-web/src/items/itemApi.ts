@@ -22,7 +22,7 @@ export type Saved = Schemas['SavedEntity'];
 
 /** Tipul articolului (02.01, 3.3). */
 export const ItemType = { Merchandise: 1, Service: 6, Packaging: 7 } as const;
-export const ITEM_TYPES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const ITEM_TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export interface ItemCriteria {
   readonly search: string;

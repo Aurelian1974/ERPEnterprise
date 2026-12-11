@@ -460,6 +460,7 @@ export const locationSchema = z
     phone: optionalPhone,
     email: optionalEmail,
     isActive: z.boolean(),
+    isInUseStorage: z.boolean(),
   })
   // Adresa locatiei e optionala; daca s-a ales Romania, judetul se cere ca la firma si la punctul de lucru.
   .superRefine(requireCountyForRomania);
@@ -480,10 +481,10 @@ export function LocationForm({ tree, lookups, companyId, locationId, branchId, o
 }) {
   const location = tree.locations.find((l) => l.id === locationId);
   const defaults: LocationInput = location === undefined
-    ? { code: '', name: '', branchId: branchId ?? null, locationType: 2, address: null, countryCode: null, countyCode: null, city: null, citySirutaCode: null, postalCode: null, phone: null, email: null, isActive: true }
+    ? { code: '', name: '', branchId: branchId ?? null, locationType: 2, address: null, countryCode: null, countyCode: null, city: null, citySirutaCode: null, postalCode: null, phone: null, email: null, isActive: true, isInUseStorage: false }
     : { code: location.code, name: location.name, branchId: location.branchId, locationType: location.locationType, address: location.address,
             countryCode: location.countryCode, countyCode: location.countyCode, city: location.city, citySirutaCode: location.citySirutaCode, postalCode: location.postalCode,
-            phone: location.phone, email: location.email, isActive: location.isActive };
+            phone: location.phone, email: location.email, isActive: location.isActive, isInUseStorage: location.isInUseStorage };
   const form = useForm<LocationInput, unknown, LocationValues>({
     resolver: zodResolver(locationSchema) as Resolver<LocationInput, unknown, LocationValues>,
     defaultValues: defaults as DefaultValues<LocationInput>,
@@ -513,6 +514,7 @@ export function LocationForm({ tree, lookups, companyId, locationId, branchId, o
         <SelectField control={form.control} name="locationType" label={t('field.locationType')} numeric
           options={locationTypes.map((type) => ({ value: String(type), text: t(`locationType.${type}`) }))} />
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} onText={t('common.activeF')} />
+        <SwitchField control={form.control} name="isInUseStorage" label={t('field.isInUseStorage')} />
       </div>
       <h3 className="section">{t('section.address')}</h3>
       <div className="grid g3">

@@ -180,7 +180,7 @@ internal sealed class SaveItemValidator : AbstractValidator<SaveItem>
         RuleFor(x => x.Code).Matches("^[A-Za-z0-9][A-Za-z0-9._/-]{0,49}$").When(x => !string.IsNullOrWhiteSpace(x.Code))
             .WithMessage("Codul are 1–50 caractere: litere, cifre, „.”, „_”, „/” sau „-”.");
         RuleFor(x => x.Code).NotEmpty().When(x => x.Id is not null).WithMessage("Codul este obligatoriu.");
-        RuleFor(x => x.ItemType).InclusiveBetween((byte)1, (byte)8).WithMessage("Alegeți tipul articolului.");
+        RuleFor(x => x.ItemType).InclusiveBetween((byte)1, (byte)9).WithMessage("Alegeți tipul articolului.");
         RuleFor(x => x.UomSetId).GreaterThan(0).WithMessage("Alegeți setul de UM.");
         RuleFor(x => x.DefaultVatRateId).GreaterThan(0).WithMessage("Alegeți cota TVA.");
         RuleFor(x => x.IsStockable).Equal(false).When(x => x.ItemType == (byte)ItemType.Service).WithMessage("Un serviciu nu ține stoc.");

@@ -51,7 +51,7 @@ BEGIN
     ORDER BY b.Name, b.Id;
 
     SELECT l.Id, l.CompanyId, l.BranchId, l.Code, l.Name, l.LocationType, l.Address, l.City, l.CitySirutaCode, l.CountyCode, l.CountryCode,
-           l.PostalCode, l.IsActive, l.RowVersion, l.Phone, l.Email
+           l.PostalCode, l.IsActive, l.RowVersion, l.Phone, l.Email, l.IsInUseStorage
     FROM core.Location AS l
     JOIN #Companies AS v ON v.Id = l.CompanyId
     ORDER BY l.Name, l.Id;

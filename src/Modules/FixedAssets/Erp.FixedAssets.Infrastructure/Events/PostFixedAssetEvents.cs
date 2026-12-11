@@ -12,7 +12,8 @@ namespace Erp.FixedAssets.Infrastructure.Events;
 public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetAccountAnalytics analytics) : IIntegrationEventHandler<MijlocFixIntrat>,
     IIntegrationEventHandler<MijlocFixAnulat>, IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>,
     IIntegrationEventHandler<AmortizareCalculata>, IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>,
-    IIntegrationEventHandler<MijlocFixMutat>, IIntegrationEventHandler<MijloaceFixeRepartizate>, IIntegrationEventHandler<MijlocFixIesit>
+    IIntegrationEventHandler<MijlocFixMutat>, IIntegrationEventHandler<MijloaceFixeRepartizate>, IIntegrationEventHandler<MijlocFixIesit>,
+    IIntegrationEventHandler<ObiectInventarDatInFolosinta>
 {
     public Task HandleAsync(MijlocFixIntrat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIntrat), evt.Accounting, ct);
 
@@ -39,6 +40,9 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetA
 
     /// <summary>Iesirea (M5.1): amortizarea lunii, scoaterea din evidenta si rezerva transferata; stornarea cu sumele de semn opus.</summary>
     public Task HandleAsync(MijlocFixIesit evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIesit), evt.Accounting, ct);
+
+    /// <summary>Darea in folosinta din bonul de consum (M6.1): 8039 debit in afara bilantului, partida simpla; OBF-INI vine fara nota.</summary>
+    public Task HandleAsync(ObiectInventarDatInFolosinta evt, CancellationToken ct) => Post(evt, nameof(ObiectInventarDatInFolosinta), evt.Accounting, ct);
 
     private async Task Post(IntegrationEvent evt, string type, AccountingPayload? payload, CancellationToken ct)
     {

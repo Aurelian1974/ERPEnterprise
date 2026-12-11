@@ -53,6 +53,16 @@ public static class FixedAssetsPermissions
     public const string DisposalApprove = "FixedAssets.Disposal.Approve";
     public const string DisposalValidate = "FixedAssets.Disposal.Validate";
     public const string DisposalReverse = "FixedAssets.Disposal.Reverse";
+
+    // M6 Obiectele de inventar in folosinta (M6 8).
+    public const string InUseView = "FixedAssets.InUse.View";
+    public const string InUseIssue = "FixedAssets.InUse.Issue";
+    public const string InUseTransfer = "FixedAssets.InUse.Transfer";
+    public const string InUseReturn = "FixedAssets.InUse.Return";
+    public const string InUseWriteOff = "FixedAssets.InUse.WriteOff";
+    public const string InUseConfirmReceipt = "FixedAssets.InUse.ConfirmReceipt";
+    public const string HandoverManage = "FixedAssets.Handover.Manage";
+    public const string ThirdPartyManage = "FixedAssets.ThirdParty.Manage";
 }
 
 public static class FixedAssetsApplication
