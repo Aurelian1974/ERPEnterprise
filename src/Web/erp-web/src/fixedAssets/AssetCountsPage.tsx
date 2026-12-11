@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
+import { CountDifferences } from './CountDifferences';
 import { problemMessage } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -344,6 +345,7 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
           </tbody>
         </table>
       )}
+      {c.status >= 2 && c.status <= 4 && <CountDifferences count={c} />}
     </section>
   );
 }

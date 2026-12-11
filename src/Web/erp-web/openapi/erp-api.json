@@ -89863,6 +89863,371 @@
         }
       }
     },
+    "/api/fixed-assets/asset-counts/{id}/differences": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetCountDifferences",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetCountDifferenceDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/resolutions": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "SaveAssetCountResolutions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAssetCountResolutions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedAssetCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/validate": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "ValidateAssetCount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateAssetCount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidatedAssetCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/close": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "CloseAssetCount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseAssetCount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedAssetCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/result": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetCountResult",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetCountAccountRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/report": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintAssetCountReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/asset-counts/scan-scope": {
       "get": {
         "tags": [
@@ -96903,6 +97268,27 @@
           }
         }
       },
+      "AssetCountAccountRowDto": {
+        "required": [
+          "accountCode",
+          "bookValue",
+          "inventoryValue"
+        ],
+        "type": "object",
+        "properties": {
+          "accountCode": {
+            "type": "string"
+          },
+          "bookValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "inventoryValue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "AssetCountCommitteeDto": {
         "required": [
           "committeeNo",
@@ -96969,6 +97355,253 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "AssetCountDifferenceDto": {
+        "required": [
+          "assetCountLineId",
+          "assetCountScanId",
+          "differenceKind",
+          "lineKind",
+          "assetId",
+          "inUseRecordId",
+          "thirdPartyAssetId",
+          "labelCode",
+          "name",
+          "expectedLocationId",
+          "expectedLocationName",
+          "foundLocationId",
+          "foundLocationName",
+          "expectedEmployeeId",
+          "expectedEmployeeName",
+          "expectedQuantity",
+          "foundQuantity",
+          "quantity",
+          "bookValue",
+          "condition",
+          "resolutionId",
+          "resolutionKind",
+          "chargeEmployeeId",
+          "chargeEmployeeName",
+          "chargeAmount",
+          "fairValue",
+          "assetGroupId",
+          "reason",
+          "documentType",
+          "documentId",
+          "documentNumber",
+          "documentValidated"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCountLineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "assetCountScanId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "differenceKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "lineKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "inUseRecordId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "thirdPartyAssetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "labelCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedLocationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "expectedLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foundLocationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "foundLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedEmployeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "expectedEmployeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foundQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "resolutionId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "resolutionKind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "chargeEmployeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "chargeEmployeeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "chargeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fairValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "assetGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentValidated": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -97159,6 +97792,22 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "AssetCountGeneratedDocument": {
+        "required": [
+          "documentType",
+          "documentId"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -97487,6 +98136,73 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "AssetCountResolutionInput": {
+        "required": [
+          "assetCountLineId",
+          "assetCountScanId",
+          "differenceKind",
+          "resolutionKind"
+        ],
+        "type": "object",
+        "properties": {
+          "assetCountLineId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "assetCountScanId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "differenceKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "resolutionKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "chargeEmployeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "chargeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fairValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "assetGroupId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -107855,6 +108571,23 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "CloseAssetCount": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -157818,6 +158551,18 @@
           }
         }
       },
+      "ResolvedAssetCount": {
+        "required": [
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ResolvedFrom": {
         "type": "integer"
       },
@@ -166019,6 +166764,25 @@
               "string"
             ],
             "format": "byte"
+          }
+        }
+      },
+      "SaveAssetCountResolutions": {
+        "required": [
+          "id",
+          "resolutions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetCountResolutionInput"
+            }
           }
         }
       },
@@ -191396,6 +192160,23 @@
           }
         }
       },
+      "ValidateAssetCount": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "ValidateAssetDisposal": {
         "required": [
           "id",
@@ -191542,6 +192323,25 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "ValidatedAssetCount": {
+        "required": [
+          "rowVersion",
+          "documents"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetCountGeneratedDocument"
+            }
           }
         }
       },

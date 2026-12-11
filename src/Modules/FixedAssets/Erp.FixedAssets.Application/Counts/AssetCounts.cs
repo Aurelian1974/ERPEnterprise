@@ -162,6 +162,9 @@ public sealed class SaveAssetCountValidator : AbstractValidator<SaveAssetCount>
 public interface IAssetCountPrinter
 {
     byte[] PrintLists(AssetCountDto count, IReadOnlyList<AssetCountLineDto> lines, CompanySnapshotDto company);
+
+    /// <summary>Procesul-verbal de inventariere (M7 3.4, pasul M7.3): perimetrul, comisiile, rezultatele pe locatii, diferentele cu rezolvarea si documentul.</summary>
+    byte[] PrintReport(AssetCountDto count, IReadOnlyList<AssetCountDifferenceDto> differences, CompanySnapshotDto company);
 }
 
 internal sealed class AssetCountHandlers(IAssetCountStore store, INumberSeriesService numbers, IOutbox outbox, IAssetCountPrinter printer,

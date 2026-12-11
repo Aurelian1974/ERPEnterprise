@@ -245,6 +245,25 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintAssetCountLists").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        // Diferentele, validarea si inchiderea inventarului (M7 3.3, 3.4, pasul M7.3; m7-03): rezolvarile, ciornele generate, procesul-verbal, rezultatul.
+        fa.MapGet("/asset-counts/{id:long}/differences", (long id, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetCountDifferences(id), ct)).WithName("GetAssetCountDifferences").Produces<IReadOnlyList<AssetCountDifferenceDto>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/asset-counts/{id:long}/resolutions", (long id, SaveAssetCountResolutions body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetCountResolutions").Saves<ResolvedAssetCount>();
+        fa.MapPost("/asset-counts/{id:long}/validate", (long id, ValidateAssetCount body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetCount").Saves<ValidatedAssetCount>();
+        fa.MapPost("/asset-counts/{id:long}/close", (long id, CloseAssetCount body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("CloseAssetCount").Saves<ResolvedAssetCount>();
+        fa.MapGet("/asset-counts/{id:long}/result", (long id, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetAssetCountResult(id), ct)).WithName("GetAssetCountResult").Produces<IReadOnlyList<Erp.FixedAssets.Contracts.AssetCountAccountRowDto>>()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        fa.MapGet("/asset-counts/{id:long}/report", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetCountReport(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            }).WithName("PrintAssetCountReport").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound);
         // Scanarea inventarului (M7 3.2, pasul M7.2; m7-02): locatiile comisiei, lista locatiei, loturile de scanari (deduplicate pe ScanId) si poza.
         fa.MapGet("/asset-counts/scan-scope", (ISender sender, CancellationToken ct) => sender.Send(new GetAssetCountScanScope(), ct))
             .WithName("GetAssetCountScanScope").Produces<IReadOnlyList<AssetCountScopeDto>>();

@@ -60,6 +60,9 @@ public static class IntakeOperations
     /// <summary>Intrarea prin transfer in grup (MFI-GRP, M5 3.6): ciorna creata de iesirea IMF-GRP a firmei vanzatoare; contrapartida 231.PRL, ca la factura de furnizor.</summary>
     public const string IntraGroupBehavior = "Intake.IntraGroup";
 
+    /// <summary>Plusul la inventar (MFI-PLS, M7.3): ciorna generata la validarea inventarului.</summary>
+    public const string CountSurplusBehavior = "Intake.CountSurplus";
+
     /// <summary>Preluarea initiala (MFI-INI, M2.6): din import, fara nota.</summary>
     public const string OpeningBehavior = "Intake.OpeningBalance";
 }
@@ -301,6 +304,14 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         if (intake.Status != 1)
         {
             throw ErpException.Conflict("FA_INTAKE_STATUS", "Intrarea nu mai este ciornă.");
+        }
+
+        // Plusul la inventar (MFI-PLS, M7.3): ciorna generata de inventar se valideaza numai dupa stabilirea contarii plusului (contul de contrapartida),
+        // inca nedecisa; pana atunci validarea e refuzata, nu facuta fara nota.
+        if (intake.Behavior == IntakeOperations.CountSurplusBehavior)
+        {
+            throw IntakeRules.Invalid(IntakeErrorCodes.TransactionNotSupported,
+                "Contarea plusului la inventar (MFI-PLS) nu este încă stabilită: intrarea nu poate fi validată deocamdată.");
         }
 
         // Preluarea initiala (MFI-INI, M2.6) nu face nota si e datata in ziua dinaintea primei luni din ERP, luna inchisa ca „importata” de balanta de

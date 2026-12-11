@@ -142,6 +142,128 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
         page.Footer().AlignRight().Text(t => { t.Span("Pagina "); t.CurrentPageNumber(); t.Span(" din "); t.TotalPages(); });
     }
 
+    private static readonly string[] DifferenceNames = ["", "Lipsă", "Plus de cantitate", "Găsit în alt loc", "Stare", "Extra", "Verificare documentară"];
+
+    private static readonly string[] ResolutionNames = ["", "Lipsă imputată", "Lipsă neimputabilă", "Plus", "Mutare", "Depreciere", "Casare",
+        "Conservare", "Fără acțiune", "Eroare de scanare", "Ieșit ulterior", "Confirmat documentar"];
+
+    /// <summary>
+    /// Procesul-verbal de inventariere (02.15 M7 3.4; pasul M7.3): antetul cu decizia si perimetrul, comisiile cu membrii, rezultatele pe locatii
+    /// (linii, constatate, valoarea contabila), diferentele cu rezolvarea si documentul generat (numarul sau „ciornă”), totalurile si semnaturile
+    /// comisiei centrale.
+    /// </summary>
+    public byte[] PrintReport(AssetCountDto count, IReadOnlyList<AssetCountDifferenceDto> differences, CompanySnapshotDto company)
+    {
+        ArgumentNullException.ThrowIfNull(count);
+        ArgumentNullException.ThrowIfNull(differences);
+        ArgumentNullException.ThrowIfNull(company);
+
+        return Document.Create(document => document.Page(page =>
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(30);
+            page.DefaultTextStyle(t => t.FontSize(8));
+            page.Header().Column(c =>
+            {
+                c.Item().Text($"Entitatea: {company.Name} · CUI {company.FiscalCode}").Bold();
+                c.Item().PaddingTop(8).AlignCenter().Text("PROCES-VERBAL DE INVENTARIERE").Bold().FontSize(12);
+                c.Item().AlignCenter().Text($"Inventarul {count.Number} ({count.TransactionCode}) · data inventarului {Day(count.CountDate)}");
+            });
+            page.Content().PaddingTop(8).Column(c =>
+            {
+                c.Spacing(6);
+                var scope = string.Join(", ", new[] { count.IncludeAssets ? "mijloace fixe" : null, count.IncludeInUse ? "obiecte de inventar în folosință" : null,
+                    count.IncludeThirdParty ? "bunuri ale terților" : null }.Where(x => x is not null));
+                c.Item().Text($"Decizia: {count.DecisionReference ?? "—"} · perimetrul: {(count.Locations.Count == 0 ? "toate locațiile" : string.Join(", ", count.Locations.Select(l => l.Name)))} · {scope}.");
+                foreach (var committee in count.Committees)
+                {
+                    c.Item().Text($"{committee.Name}{(committee.IsCentral ? " (centrală)" : string.Empty)}: "
+                        + string.Join(", ", committee.Members.Select(m => m.EmployeeName + (m.IsChair ? " (președinte)" : string.Empty)))
+                        + (committee.Locations.Count == 0 ? string.Empty : $" · locații: {string.Join(", ", committee.Locations.Select(l => l.Name))}"));
+                }
+
+                c.Item().PaddingTop(4).Text("Rezultatele pe locații").Bold();
+                c.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.RelativeColumn(4);
+                        cols.RelativeColumn(1);
+                        cols.RelativeColumn(1);
+                        cols.RelativeColumn(2);
+                    });
+                    foreach (var head in new[] { "Locația", "Linii", "Constatate", "Valoarea contabilă" })
+                    {
+                        table.Cell().Border(0.5f).Background(Colors.Grey.Lighten3).Padding(2).Text(head).Bold().FontSize(7);
+                    }
+
+                    foreach (var p in count.Progress)
+                    {
+                        Cell(table, p.LocationName ?? "fără locație");
+                        Cell(table, p.Lines.ToString(CultureInfo.InvariantCulture), right: true);
+                        Cell(table, p.Checked.ToString(CultureInfo.InvariantCulture), right: true);
+                        Cell(table, p.BookValue.ToString("N2", Romanian), right: true);
+                    }
+                });
+
+                c.Item().PaddingTop(4).Text($"Diferențele constatate ({differences.Count})").Bold();
+                c.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.RelativeColumn(1.4f);
+                        cols.RelativeColumn(4);
+                        cols.RelativeColumn(1);
+                        cols.RelativeColumn(1.6f);
+                        cols.RelativeColumn(3);
+                        cols.RelativeColumn(1.6f);
+                    });
+                    foreach (var head in new[] { "Diferența", "Bunul · unde", "Cantitate", "Valoarea contabilă", "Rezolvarea", "Documentul" })
+                    {
+                        table.Cell().Border(0.5f).Background(Colors.Grey.Lighten3).Padding(2).Text(head).Bold().FontSize(7);
+                    }
+
+                    foreach (var d in differences)
+                    {
+                        var where = d.DifferenceKind == 3
+                            ? $"era {d.ExpectedLocationName ?? "—"} → {d.FoundLocationName ?? "—"}"
+                            : d.ExpectedLocationName ?? d.FoundLocationName ?? "—";
+                        var resolution = d.ResolutionKind is { } k ? ResolutionNames[k] : "fără rezolvare";
+                        if (d.ChargeEmployeeName is not null)
+                        {
+                            resolution += $" · {d.ChargeEmployeeName} {d.ChargeAmount?.ToString("N2", Romanian)}";
+                        }
+
+                        if (d.FairValue is { } fair)
+                        {
+                            resolution += $" · valoare justă {fair.ToString("N2", Romanian)}";
+                        }
+
+                        if (d.Reason is not null)
+                        {
+                            resolution += $" · {d.Reason}";
+                        }
+
+                        Cell(table, DifferenceNames[d.DifferenceKind]);
+                        Cell(table, $"{d.LabelCode} {d.Name} · {where}");
+                        Cell(table, d.Quantity.ToString("0.######", Romanian), right: true);
+                        Cell(table, d.BookValue?.ToString("N2", Romanian) ?? "—", right: true);
+                        Cell(table, resolution);
+                        Cell(table, d.DocumentId is null ? "—" : d.DocumentNumber ?? "ciornă");
+                    }
+                });
+
+                var central = count.Committees.FirstOrDefault(m => m.IsCentral) ?? count.Committees.FirstOrDefault();
+                c.Item().PaddingTop(12).Text("Comisia de inventariere").Bold();
+                foreach (var member in central?.Members ?? [])
+                {
+                    c.Item().Text($"{(member.IsChair ? "Președinte" : "Membru")}: {member.EmployeeName} ............................................");
+                }
+            });
+            page.Footer().AlignRight().Text(t => { t.Span("Pagina "); t.CurrentPageNumber(); t.Span(" din "); t.TotalPages(); });
+        })).GeneratePdf();
+    }
+
     private static void Cell(TableDescriptor table, string text, bool right = false)
     {
         var cell = table.Cell().Border(0.5f).Padding(2);

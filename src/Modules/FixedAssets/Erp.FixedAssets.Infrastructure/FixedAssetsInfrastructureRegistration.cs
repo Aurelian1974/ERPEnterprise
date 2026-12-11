@@ -55,6 +55,7 @@ public static class FixedAssetsInfrastructureRegistration
         // C3 (02.02 C3 3.3; M3 6): starea amortizarii lunii si pasul DEPRECIATION al listei de inchidere; jobul lunar al ciornei (M3.6).
         services.AddScoped<Contracts.IDepreciationStatusQuery, Depreciation.DepreciationStatusQuery>();
         services.AddScoped<Finance.Contracts.Periods.IPeriodCloseCheck, Depreciation.DepreciationCloseCheck>();
+        services.AddScoped<Finance.Contracts.Periods.IPeriodCloseCheck, Counts.AssetCountCloseCheck>();
         services.AddTransient<Depreciation.DepreciationRunJob>();
         // Contabil vs fiscal (M3 3.6; pasul M3.7): ecranul m3-03 si IFiscalDepreciationQuery pentru D100/D101 (Finante).
         services.AddScoped<Application.Depreciation.ITaxDepreciationStore, Depreciation.TaxDepreciationStore>();
@@ -84,6 +85,8 @@ public static class FixedAssetsInfrastructureRegistration
         // Inventarierea (M7 3.1, pasul M7.1).
         services.AddScoped<Application.Counts.IAssetCountStore, Counts.AssetCountStore>();
         services.AddScoped<Application.Counts.IAssetCountScanStore, Counts.AssetCountScanStore>();
+        services.AddScoped<Application.Counts.IAssetCountResolutionStore, Counts.AssetCountResolutionStore>();
+        services.AddScoped<Contracts.IAssetCountResultQuery, Counts.AssetCountResultQuery>();
         services.AddSingleton<Application.Counts.IAssetCountPrinter, Counts.AssetCountPrinter>();
         services.AddScoped<Erp.Finance.Contracts.Periods.ISubledgerBalanceProvider, InUse.InUseSubledgerBalanceProvider>();
         services.AddScoped<Application.Disposals.IAssetDisposalStore, Disposals.AssetDisposalStore>();
@@ -231,6 +234,8 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65852] = (ErpErrorKind.Conflict, "FA_COUNT_NOT_RUNNING"),
         [65853] = (ErpErrorKind.Forbidden, "FA_COUNT_LOCATION_NOT_ASSIGNED"),
         [65854] = (ErpErrorKind.Validation, "FA_COUNT_INVALID"),
+        [65860] = (ErpErrorKind.Conflict, "FA_COUNT_UNRESOLVED_DIFFERENCES"),
+        [65861] = (ErpErrorKind.Conflict, "FA_COUNT_DOCUMENTS_PENDING"),
         [65770] = (ErpErrorKind.Validation, "FA_INUSE_COMMITTEE_REQUIRED"),
         [65780] = (ErpErrorKind.Conflict, "FA_INUSE_REVERSE_BLOCKED"),
     };
