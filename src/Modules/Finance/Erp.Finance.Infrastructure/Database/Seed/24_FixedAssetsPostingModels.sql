@@ -455,6 +455,27 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
 
+-- Mutarea obiectelor de inventar cu analiticul pe persoana (02.15 M6 3.2, plan 5.1; ObiectInventarMutat): componenta InUseValue TRANSFER_OUT pe „8035”
+-- credit cu vechiul detinator si TRANSFER_IN pe „8035” debit cu noul detinator (partida simpla). Fara analitic, evenimentul vine fara nota.
+INSERT INTO fin.PostingModel (EventType, Name, JournalId, IsSystem, CreatedBy)
+SELECT 'ObiectInventarMutat', N'Mutarea obiectelor de inventar între persoane', j.Id, 1, 1
+FROM fin.Journal AS j
+WHERE j.CompanyId IS NULL AND j.CodeKey = N'MF' AND NOT EXISTS (SELECT 1 FROM fin.PostingModel AS x WHERE x.EventType = 'ObiectInventarMutat');
+
+INSERT INTO fin.PostingModelVariant (ModelId, Priority, Name, RequiredFlags, ForbiddenFlags, ValidFrom, CreatedBy)
+SELECT pm.Id, 90, N'Standard', NULL, NULL, '20000101', 1
+FROM fin.PostingModel AS pm
+WHERE pm.EventType = 'ObiectInventarMutat' AND pm.IsSystem = 1
+  AND NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
+
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, 'InUseValue', x.FilterType, x.Side, 'InventoryObjectInUse', a.Id, 2, N'{DocumentNumber}'
+FROM (VALUES (1, N'TRANSFER_OUT', 2), (2, N'TRANSFER_IN', 1)) AS x (LineNumber, FilterType, Side)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'ObiectInventarMutat' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = N'8035'
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
 -- Contul implicit al liniilor livrate pe InventoryObjectInUse trece de pe 8039 pe 8035 (decizia din 12.12.2026).
 UPDATE l SET DefaultAccountId = inv.Id
 FROM fin.PostingModelLine AS l

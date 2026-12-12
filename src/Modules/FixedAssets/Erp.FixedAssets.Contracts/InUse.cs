@@ -28,10 +28,15 @@ public sealed record InUseMovedPosition(long InUseRecordId, long? NewRecordId, i
 
 /// <summary>
 /// Transferul (OBT) sau restituirea (OBR) obiectelor de inventar in folosinta (02.15 M6 3.2, 5; pasul M6.3), la validare sau la stornare (IsReversal).
-/// Kind: TRANSFER sau RETURN. Soldul 8035 nu se schimba (decizia 5), deci fara nota. Consumatori: M7 (inventarierea pe locuri), 02.11.
+/// Kind: TRANSFER sau RETURN. Soldul 8035 nu se schimba (decizia 5); cu analiticul pe persoana (InUsePersonAnalytics), Accounting muta valoarea pozitiilor
+/// care schimba detinatorul de pe analiticul vechi pe cel nou (componenta InUseValue: TRANSFER_OUT „8035” credit, TRANSFER_IN debit, partida simpla;
+/// plan 5.1), altfel e null. Consumatori: C2 (nota), M7 (inventarierea pe locuri), 02.11.
 /// </summary>
 public sealed record ObiectInventarMutat(long InUseOperationId, string Number, string TransactionCode, string Kind, DateOnly DocumentDate, bool IsReversal,
-    IReadOnlyList<InUseMovedPosition> Positions) : IntegrationEvent;
+    IReadOnlyList<InUseMovedPosition> Positions) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
 
 /// <summary>
 /// Tratamentul unei pozitii lipsa: 1 imputata (angajatul sau tertul, suma fara TVA), 2 neimputabila, 3 acoperita de asigurare. RequiresVatAdjustment:

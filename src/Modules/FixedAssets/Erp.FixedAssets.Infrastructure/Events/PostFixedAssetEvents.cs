@@ -13,7 +13,8 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetA
     IIntegrationEventHandler<MijlocFixAnulat>, IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>,
     IIntegrationEventHandler<AmortizareCalculata>, IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>,
     IIntegrationEventHandler<MijlocFixMutat>, IIntegrationEventHandler<MijloaceFixeRepartizate>, IIntegrationEventHandler<MijlocFixIesit>,
-    IIntegrationEventHandler<ObiectInventarDatInFolosinta>, IIntegrationEventHandler<ObiectInventarScosDinFolosinta>, IIntegrationEventHandler<BunTertMiscat>
+    IIntegrationEventHandler<ObiectInventarDatInFolosinta>, IIntegrationEventHandler<ObiectInventarScosDinFolosinta>, IIntegrationEventHandler<BunTertMiscat>,
+    IIntegrationEventHandler<ObiectInventarMutat>
 {
     public Task HandleAsync(MijlocFixIntrat evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIntrat), evt.Accounting, ct);
 
@@ -45,6 +46,9 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetA
     public Task HandleAsync(ObiectInventarDatInFolosinta evt, CancellationToken ct) => Post(evt, nameof(ObiectInventarDatInFolosinta), evt.Accounting, ct);
 
     public Task HandleAsync(BunTertMiscat evt, CancellationToken ct) => Post(evt, nameof(BunTertMiscat), evt.Accounting, ct);
+
+    /// <summary>Mutarea cu analiticul 8035 pe persoana (plan 5.1): valoarea trece de pe vechiul detinator pe cel nou; fara analitic, fara nota.</summary>
+    public Task HandleAsync(ObiectInventarMutat evt, CancellationToken ct) => Post(evt, nameof(ObiectInventarMutat), evt.Accounting, ct);
 
     public Task HandleAsync(ObiectInventarScosDinFolosinta evt, CancellationToken ct) =>
         Post(evt, nameof(ObiectInventarScosDinFolosinta), evt.Accounting, ct);

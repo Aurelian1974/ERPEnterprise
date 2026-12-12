@@ -76,6 +76,29 @@ public sealed class InUseRulesTests
         new(line, 100 + line, null, 5, "Monitor", null, holder, null, 12, null, null, null, 1m, value, null, treatment, chargeEmployee, chargePartner, amount,
             null, null);
 
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-A3")]
+    public void The_transfer_moves_8035_between_the_holders_only_with_the_person_analytic()
+    {
+        InUseOperationPosition Moved(long line, int? from, int? to, decimal value) =>
+            new(line, 100 + line, 200 + line, 5, "Monitor", null, from, 3, 12, to, 4, 13, 1m, value, null, null, null, null, null, null, null);
+        IReadOnlyList<InUseOperationPosition> positions = [Moved(1, 7, 8, 1_240m), Moved(2, 7, 7, 300m), Moved(3, 7, null, 50m)];
+
+        var note = InUseOperationCalculations.TransferAccounting(6, "OBT 000006", new DateOnly(2026, 12, 12), FixedAssetDocumentTypes.InUseTransfer, positions,
+            reversal: false, personAnalytics: true)!;
+        // Pozitia care ramane la acelasi angajat (doar alt loc) nu are nota; restituirea la depozit trece valoarea pe 8035 fara persoana.
+        Assert.Equal([("TRANSFER_OUT", 7, 1_240m), ("TRANSFER_IN", 8, 1_240m), ("TRANSFER_OUT", 7, 50m), ("TRANSFER_IN", (int?)null, 50m)],
+            note.Components.Select(c => (c.OperationTypeCode!, c.EmployeeId, c.AmountRon)));
+        Assert.Equal(FixedAssetDocumentTypes.InUseTransfer, note.DocumentType);
+
+        var reversal = InUseOperationCalculations.TransferAccounting(6, "OBT 000006", new DateOnly(2026, 12, 13), FixedAssetDocumentTypes.InUseTransfer,
+            positions, reversal: true, personAnalytics: true)!;
+        Assert.All(reversal.Components, c => Assert.True(c.AmountRon < 0m));
+        Assert.True(reversal.IsReversal);
+        Assert.Null(InUseOperationCalculations.TransferAccounting(6, "OBT 000006", new DateOnly(2026, 12, 12), FixedAssetDocumentTypes.InUseTransfer,
+            positions, reversal: false, personAnalytics: false));
+    }
+
     [Theory]
     [Trait("Criteriu", "02.15-M6-A3")]
     [InlineData(3, 3_720, 3, 3_720)]

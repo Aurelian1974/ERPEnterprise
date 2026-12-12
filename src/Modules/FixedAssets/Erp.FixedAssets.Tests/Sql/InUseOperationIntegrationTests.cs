@@ -110,6 +110,44 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A3")]
+    public async Task With_the_person_analytic_the_transfer_moves_8035_from_the_old_holder_to_the_new_one()
+    {
+        Allow();
+        var admin = await Admin();
+        var ioana = await Employee("ob.ioana", "Ioana", "Rus");
+        var monitor = await Item("Monitor Dell P2725");
+        var (_, record) = await Issued(monitor, 1m, 500m, admin);
+        await Execute("UPDATE fa.FixedAssetSettings SET InUsePersonAnalytics = 1 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        try
+        {
+            var transfer = await Validated(await Operation("OBT-MAN", new InUseOperationLineInput(1, record, 1m, ToEmployeeId: ioana)));
+            var payload = Assert.Single(await QueryList<string>("""
+                SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.ObiectInventarMutat' AND Payload LIKE @Id
+                """, new { Id = $"%\"inUseOperationId\":{transfer.Id},%" }));
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostFixedAssetEvents>(sp)
+                .HandleAsync(JsonSerializer.Deserialize<ObiectInventarMutat>(payload, Json)!, Ct));
+
+            Assert.Empty(await QueryList<string>("""
+                SELECT CONCAT(Reason, N': ', Details) FROM fin.PostingQueue WHERE SourceDocumentType = N'FixedAssets.InUseTransfer' AND SourceDocumentId = @Id
+                """, new { Id = transfer.Id }));
+            var lines = await QueryList<(string Account, int? Employee, decimal Debit, decimal Credit)>("""
+                SELECT g.Code, l.EmployeeId, l.DebitRon, l.CreditRon
+                FROM fin.JournalLine AS l
+                JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+                JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+                WHERE e.SourceDocumentType = N'FixedAssets.InUseTransfer' AND e.SourceDocumentId = @Id
+                ORDER BY l.DebitRon
+                """, new { Id = transfer.Id });
+            Assert.Equal([("8035", (int?)admin, 0m, 500m), ("8035", (int?)ioana, 500m, 0m)], lines);
+        }
+        finally
+        {
+            await Execute("UPDATE fa.FixedAssetSettings SET InUsePersonAnalytics = 0 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-A3")]
     public async Task A_partial_transfer_splits_the_position_and_the_return_goes_to_the_used_objects_storage_without_changing_the_total()
     {
         Allow();

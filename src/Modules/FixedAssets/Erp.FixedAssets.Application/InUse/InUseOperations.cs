@@ -233,6 +233,44 @@ public static class InUseOperationCalculations
 {
     public const string ValueComponent = "InUseValue";
     public const string ChargeComponent = "InUseCharge";
+    public const string TransferOut = "TRANSFER_OUT";
+    public const string TransferIn = "TRANSFER_IN";
+
+    /// <summary>
+    /// Nota mutarii (modelul ObiectInventarMutat), numai cu analiticul pe persoana: pentru fiecare pozitie care schimba detinatorul, InUseValue TRANSFER_OUT
+    /// pe vechiul detinator („8035” credit) si TRANSFER_IN pe cel nou (debit; restituirea la depozit ramane fara persoana). Soldul total nu se schimba.
+    /// </summary>
+    public static AccountingPayload? TransferAccounting(long id, string number, DateOnly date, string documentType, IReadOnlyList<InUseOperationPosition> positions,
+        bool reversal, bool personAnalytics)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        if (!personAnalytics)
+        {
+            return null;
+        }
+
+        var sign = reversal ? -1m : 1m;
+        var components = new List<AccountingComponent>();
+        foreach (var p in positions.Where(p => p.Value != 0m && p.FromEmployeeId != p.ToEmployeeId))
+        {
+            var line = p.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            components.Add(new AccountingComponent(ValueComponent, sign * p.Value, sign * p.Value)
+            {
+                ItemId = p.ItemId, CostCenterId = p.FromCostCenterId, SourceLineRef = line, EmployeeId = p.FromEmployeeId, OperationTypeCode = TransferOut,
+            });
+            components.Add(new AccountingComponent(ValueComponent, sign * p.Value, sign * p.Value)
+            {
+                ItemId = p.ItemId, CostCenterId = p.ToCostCenterId, SourceLineRef = line, EmployeeId = p.ToEmployeeId, OperationTypeCode = TransferIn,
+            });
+        }
+
+        return components.Count == 0
+            ? null
+            : new AccountingPayload(documentType, number, date, date, "RON", 1m, [], components)
+            {
+                SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
+            };
+    }
 
     /// <summary>
     /// Valoarea partii mutate sau scoase dintr-o pozitie: toata valoarea pozitiei cand pleaca toata cantitatea, altfel valoarea proportionala, rotunjita
@@ -437,6 +475,7 @@ internal sealed class InUseOperationCommandHandlers(IInUseOperationStore store, 
         bool reversal, CancellationToken ct)
     {
         var kind = InUseOperationKinds.Code(document.Kind);
+        var settings = await configuration.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false);
         if (document.Kind is InUseOperationKinds.Transfer or InUseOperationKinds.Return)
         {
             await outbox.EnqueueAsync(new ObiectInventarMutat(document.Id, number, document.TransactionCode, kind, date, reversal,
@@ -444,11 +483,12 @@ internal sealed class InUseOperationCommandHandlers(IInUseOperationStore store, 
                     p.FromLocationId, p.FromCostCenterId, p.ToEmployeeId, p.ToLocationId, p.ToCostCenterId, p.Quantity, p.Value, p.Condition))])
             {
                 CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
+                Accounting = InUseOperationCalculations.TransferAccounting(document.Id, number, date, InUseOperationKinds.DocumentType(document.Kind), positions,
+                    reversal, settings?.InUsePersonAnalytics ?? false),
             }, ct).ConfigureAwait(false);
             return;
         }
 
-        var settings = await configuration.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(new ObiectInventarScosDinFolosinta(document.Id, number, document.TransactionCode, kind, date, reversal,
             [.. positions.Select(p => new InUseRemovedPosition(p.InUseRecordId, p.ItemId, p.ItemName, p.IndividualNumber, p.FromEmployeeId, p.FromLocationId,
                 p.FromCostCenterId, p.Quantity, p.Value, p.Treatment, p.ChargeEmployeeId, p.ChargePartnerId, p.ChargeAmount,
