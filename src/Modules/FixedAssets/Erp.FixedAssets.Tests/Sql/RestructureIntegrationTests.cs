@@ -52,6 +52,23 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
         return [.. intake.Lines.OrderBy(l => l.LineNumber).Select(l => l.AssetId)];
     }
 
+    /// <summary>Bunuri din grupa ECHIP intrate pe 10.11.2026 si nepuse in functiune (starea 1); intoarce intrarea si fisele.</summary>
+    private async Task<(long IntakeId, IReadOnlyList<(long LineId, long AssetId)> Lines)> PendingAssets(params (string Name, decimal Value)[] items)
+    {
+        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'ECHIP'", new { Database.CompanyId });
+        var location = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-DEP')
+                INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'CJ-DEP', N'Depozit Cluj', 1, 1);
+            SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-DEP';
+            """, new { Database.CompanyId });
+        var admin = await Admin();
+        var lines = items.Select(i => new AssetIntakeLineInput(i.Name, group, null, i.Value, 1, LocationId: location, ResponsibleEmployeeId: admin)).ToList();
+        var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), new DateOnly(2026, 11, 10), null, null, "Facturi diferite", null, null,
+            false, null, lines, null));
+        var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
+        return (intake.Id, [.. intake.Lines.OrderBy(l => l.LineNumber).Select(l => (l.Id, l.AssetId))]);
+    }
+
     /// <summary>Soldurile pe regim (brut, amortizare) ale fiselor, insumate.</summary>
     private async Task<Dictionary<string, (decimal Gross, decimal Depreciation)>> Totals(IEnumerable<long> assets)
     {
@@ -109,6 +126,68 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
         }
 
         Assert.Equal(before, await Totals(sources));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A7")]
+    public async Task Assets_not_yet_commissioned_merge_into_a_pending_asset_commissioned_from_the_merge()
+    {
+        Allow();
+        var (intakeId, lines) = await PendingAssets(("Unitate centrală", 6_200m), ("Monitor 27\"", 1_450m), ("Licență sistem de operare", 900m));
+        var sources = lines.Select(l => l.AssetId).ToList();
+        var before = await Totals(sources);
+        var active = await Assets(("Imprimantă laser (PIF)", 2_300m));
+        var merge = await Transaction("CDM-CMP");
+        var date = new DateOnly(2026, 11, 25);
+        RestructureTargetInput Target() => new(false, "Stație de lucru", null, null, null, null, null, null);
+
+        // Sursele in curs se compun numai intre ele (65472), nu cu o fisa in functiune.
+        Assert.Equal("FA_MERGE_SOURCE_BLOCKED", await Error(() => Send(new CreateAssetRestructure(merge, date, null, null, [sources[0], active[0]],
+            [Target()]))));
+
+        // Prima compunere: tinta ramane in curs, fara data PIF si fara plan; stornarea (inainte de PIF) readuce sursele in starea 1.
+        var first = await Send(new CreateAssetRestructure(merge, date, null, null, sources, [Target()]));
+        await Send(new ValidateAssetRestructure(first.Id, (await Send(new GetAssetRestructure(first.Id))).RowVersion));
+        var reversed = await Send(new GetAssetRestructure(first.Id));
+        var dropped = reversed.Targets.Single().AssetId!.Value;
+        Assert.Equal((byte)1, await Status(dropped));
+        await Send(new ReverseAssetRestructure(first.Id, date, "Altă componență", reversed.RowVersion));
+        Assert.Equal((byte)9, await Status(dropped));
+        foreach (var source in sources)
+        {
+            Assert.Equal((byte)1, await Status(source));
+        }
+
+        var saved = await Send(new CreateAssetRestructure(merge, date, null, "Componente pe facturi diferite", sources, [Target()]));
+        await Send(new ValidateAssetRestructure(saved.Id, (await Send(new GetAssetRestructure(saved.Id))).RowVersion));
+        var posted = await Send(new GetAssetRestructure(saved.Id));
+        var targetLine = posted.Targets.Single();
+        var target = targetLine.AssetId!.Value;
+        Assert.Equal((byte)1, await Status(target));
+        Assert.Null(await Query<DateTime?>("SELECT CommissioningDate FROM fa.Asset WHERE Id = @Id", new { Id = target }));
+        Assert.Equal(before, await Totals([target]));
+        foreach (var source in sources)
+        {
+            Assert.Equal((byte)7, await Status(source));
+        }
+        Assert.Empty((await Send(new GetAssetDepreciationPlan(target))).Rows);
+
+        // Liniile intrarii nu se mai pun in functiune (fisele sunt compuse); PIF-ul se face pe tinta compunerii.
+        var admin = await Admin();
+        var pifTx = await Transaction("PIF-MFI");
+        await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GenerateAssetCommissioning(pifTx,
+            [new GenerationPick(FixedAssetDocumentTypes.AssetIntake, intakeId, lines[0].LineId, 1m, null, null)], new DateOnly(2026, 12, 3), null,
+            [new CommissioningMemberInput(admin, true, "Președinte")], null)));
+        var pif = await Send(new GenerateAssetCommissioning(pifTx,
+            [new GenerationPick(FixedAssetDocumentTypes.AssetRestructure, posted.Id, targetLine.Id, 1m, null, null)], new DateOnly(2026, 12, 3), "Recepție",
+            [new CommissioningMemberInput(admin, true, "Președinte")], null));
+        await Send(new ValidateAssetCommissioning(pif.Id, pif.RowVersion));
+        Assert.Equal((byte)2, await Status(target));
+        Assert.Contains((await Send(new GetAssetDepreciationPlan(target))).Rows, r => r.BookCode == "BOOK" && r.PeriodMonth == new DateOnly(2027, 1, 1));
+
+        // Dupa PIF compunerea nu se mai storneaza.
+        Assert.Equal("FA_ASSET_STATE_INVALID", await Error(async () => await Send(new ReverseAssetRestructure(posted.Id, new DateOnly(2026, 12, 4), "Târziu",
+            (await Send(new GetAssetRestructure(posted.Id))).RowVersion))));
     }
 
     [Fact]

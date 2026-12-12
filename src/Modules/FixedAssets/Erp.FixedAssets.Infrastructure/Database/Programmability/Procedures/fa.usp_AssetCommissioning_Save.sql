@@ -28,7 +28,15 @@ BEGIN
     JOIN fa.AssetIntakeLine AS il ON il.Id = l.SourceLineId AND il.AssetIntakeId = l.SourceDocumentId
     JOIN fa.AssetIntake AS i ON i.Id = il.AssetIntakeId AND i.CompanyId = @CompanyId AND i.Status = 2
     JOIN fa.Asset AS a ON a.Id = il.AssetId AND a.Status = 1
-    WHERE l.SourceDocumentType = 'FixedAssets.AssetIntake';
+    WHERE l.SourceDocumentType = 'FixedAssets.AssetIntake'
+    UNION ALL
+    -- Fisa compusa din fise nepuse in functiune (raspunsul 10, plan 5.1): linia sursei e tinta compunerii validate.
+    SELECT l.LineNumber, t.AssetId
+    FROM @Lines AS l
+    JOIN fa.AssetRestructureTarget AS t ON t.Id = l.SourceLineId AND t.AssetRestructureId = l.SourceDocumentId
+    JOIN fa.AssetRestructure AS r ON r.Id = t.AssetRestructureId AND r.CompanyId = @CompanyId AND r.Status = 3
+    JOIN fa.Asset AS a ON a.Id = t.AssetId AND a.Status = 1
+    WHERE l.SourceDocumentType = 'FixedAssets.AssetRestructure';
 
     IF (SELECT COUNT(*) FROM @Map) <> (SELECT COUNT(*) FROM @Lines)
         THROW 65117, N'O fișă aleasă nu vine dintr-o intrare validată a firmei sau este deja pusă în funcțiune, stornată ori ieșită.', 1;

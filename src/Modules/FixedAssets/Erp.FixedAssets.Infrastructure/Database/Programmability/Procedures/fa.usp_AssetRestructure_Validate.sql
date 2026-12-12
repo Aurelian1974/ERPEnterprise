@@ -30,9 +30,15 @@ BEGIN
     DECLARE @Assets fa.AssetIdList;
     INSERT INTO @Assets (Id) SELECT AssetId FROM fa.AssetRestructureSource WHERE AssetRestructureId = @Id;
 
-    IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.Id = a.Id WHERE a.Status NOT IN (2, 4))
+    IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.Id = a.Id WHERE a.Status NOT IN (1, 2, 4))
+        OR (EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 1)
+            AND (@Kind <> 'MERGE' OR EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status IN (2, 4))))
         OR EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS c ON c.ParentAssetId = s.Id WHERE c.Status IN (1, 2, 3, 4))
-        THROW 65472, N'Sursele sunt fișe în funcțiune sau amortizate complet, fără componente active (nu în conservare, ieșite sau compuse).', 1;
+        THROW 65472, N'Sursele sunt fișe în funcțiune sau amortizate complet sau, numai la compunere, toate în curs de punere în funcțiune; fără componente active (nu în conservare, ieșite sau compuse).', 1;
+
+    -- Compunerea fiselor nepuse in functiune (raspunsul 10): tinta ramane in starea 1, fara data PIF si fara inceputul amortizarii; PIF-ul se face pe
+    -- ea (sursa PIF-ului „FixedAssets.AssetRestructure”, linia = tinta).
+    DECLARE @Pending bit = CASE WHEN EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 1) THEN 1 ELSE 0 END;
 
     EXEC fa.usp_AssetOperation_Check @Assets = @Assets, @EffectiveDate = @Month;
 
@@ -80,7 +86,7 @@ BEGIN
     MERGE INTO fa.Asset AS target
     USING (
         SELECT t.Id AS TargetId, t.LineNumber, f.CompanyId, COALESCE(t.Name, f.Name) AS Name, f.AssetGroupId, f.ClassificationId, f.AcquisitionModeId,
-               f.IsLeased, CASE WHEN @Kind = 'MERGE' AND NOT EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 2)
+               f.IsLeased, CASE WHEN @Pending = 1 THEN 1 WHEN @Kind = 'MERGE' AND NOT EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 2)
                                 THEN 4 ELSE CASE WHEN @Kind = 'MERGE' THEN 2 ELSE f.Status END END AS NewStatus
         FROM fa.AssetRestructureTarget AS t
         CROSS APPLY (SELECT TOP (1) a.CompanyId, a.Name, a.AssetGroupId, a.ClassificationId, a.AcquisitionModeId, a.IsLeased, a.Status
@@ -90,7 +96,8 @@ BEGIN
     ) AS s ON 1 = 0
     WHEN NOT MATCHED THEN
         INSERT (CompanyId, Name, AssetGroupId, ClassificationId, AcquisitionModeId, Status, IntakeDate, CommissioningDate, IsLeased, CreatedBy)
-        VALUES (s.CompanyId, s.Name, s.AssetGroupId, s.ClassificationId, s.AcquisitionModeId, 0, @Date, @Date, s.IsLeased, @UserId)
+        VALUES (s.CompanyId, s.Name, s.AssetGroupId, s.ClassificationId, s.AcquisitionModeId, 0, @Date, CASE WHEN @Pending = 1 THEN NULL ELSE @Date END,
+                s.IsLeased, @UserId)
     OUTPUT s.TargetId, s.LineNumber, inserted.Id, s.NewStatus INTO @Created (TargetId, LineNumber, AssetId, NewStatus);
 
     UPDATE t SET AssetId = c.AssetId
@@ -128,7 +135,7 @@ BEGIN
                                                        ORDER BY x.AssetId), gb.DepreciationProfileId, k.ProfileId)
                 ELSE COALESCE(gb.DepreciationProfileId, k.ProfileId) END,
            CASE WHEN k.BookCode <> 'TAX' AND t.RemainingLifeMonths IS NOT NULL THEN t.RemainingLifeMonths ELSE k.Remaining END,
-           @Month, 0, CASE WHEN @Kind = 'SPLIT' THEN k.UnitsTotal END, @UserId
+           CASE WHEN @Pending = 1 THEN NULL ELSE @Month END, 0, CASE WHEN @Kind = 'SPLIT' THEN k.UnitsTotal END, @UserId
     FROM @Created AS c
     JOIN fa.AssetRestructureTarget AS t ON t.Id = c.TargetId
     JOIN fa.Asset AS a ON a.Id = c.AssetId

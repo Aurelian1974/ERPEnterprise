@@ -175,6 +175,43 @@ public sealed class AssetIntakeLinkSource(IDbSession session) : ILinkableDocumen
     private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
 }
 
+/// <summary>
+/// Compunerea fiselor nepuse in functiune ca document sursa al PIF-ului (02.15 M4 3.4, raspunsul 10, plan 5.1): PIF-ul consuma tinta compunerii,
+/// o bucata (grupul COMMISSION).
+/// </summary>
+public sealed class AssetRestructureLinkSource(IDbSession session) : ILinkableDocumentSource
+{
+    public string Module => FixedAssetDocumentTypes.Module;
+
+    public string DocumentType => FixedAssetDocumentTypes.AssetRestructure;
+
+    public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        {
+            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses),
+        }, ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number ?? string.Empty, DateOnly.FromDateTime(r.DocDate), r.Status, null, null,
+            null))];
+    }
+
+    public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(documentIds);
+        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+            .ConfigureAwait(false);
+        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
+    }
+
+    private CommandDefinition Command(object parameters, CancellationToken ct) =>
+        new("fa.usp_AssetRestructure_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+
+    private sealed record FindRow(long DocumentId, string? Number, DateTime DocDate, byte Status);
+
+    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
+}
+
 /// <summary>Cate intrari, PIF-uri, investitii si costuri de investitie folosesc o tranzactie: o tranzactie folosita nu-si schimba comportamentul (Nucleu 3.6.1, 50047).</summary>
 public sealed class FixedAssetUsageProbe(IDbSession session) : ITransactionUsageProbe
 {

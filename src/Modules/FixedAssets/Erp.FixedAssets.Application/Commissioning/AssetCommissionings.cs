@@ -151,7 +151,9 @@ internal sealed class GenerateAssetCommissioningValidator : AbstractValidator<Ge
         RuleFor(x => x.Picks).Must(p => p is null || p.Count <= 500).WithName("picks").WithMessage("Un PIF are cel mult 500 de fișe.");
         RuleForEach(x => x.Picks).ChildRules(p =>
         {
-            p.RuleFor(x => x.SourceDocumentType).Equal(FixedAssetDocumentTypes.AssetIntake).WithMessage("PIF-ul preia numai fișe din intrări.");
+            p.RuleFor(x => x.SourceDocumentType)
+                .Must(t => t is FixedAssetDocumentTypes.AssetIntake or FixedAssetDocumentTypes.AssetRestructure)
+                .WithMessage("PIF-ul preia numai fișe din intrări sau fișe compuse înainte de punerea în funcțiune.");
             p.RuleFor(x => x.SourceLineId).NotNull().WithMessage("Alegeți linia (fișa) intrării.");
             p.RuleFor(x => x.Qty).Equal(1m).WithMessage("Fiecare fișă se pune în funcțiune o singură dată (cantitatea 1).");
         }).OverridePropertyName("picks");

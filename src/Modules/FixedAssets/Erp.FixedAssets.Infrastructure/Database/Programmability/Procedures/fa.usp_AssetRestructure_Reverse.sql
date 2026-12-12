@@ -38,8 +38,13 @@ BEGIN
 
     IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK)
                JOIN fa.AssetRestructureTarget AS t ON t.AssetId = a.Id AND t.AssetRestructureId = @Id AND t.KeepsSource = 0
-               WHERE a.Status NOT IN (2, 4))
-        THROW 65401, N'O fișă rezultată nu mai este în funcțiune; documentul nu se mai stornează.', 1;
+               WHERE a.Status NOT IN (2, 4) AND NOT (a.Status = 1 AND a.CommissioningDate IS NULL))
+        -- Compunerea fiselor nepuse in functiune (raspunsul 10): dupa PIF-ul tintei nu se mai storneaza.
+        OR EXISTS (SELECT 1 FROM fa.AssetRestructureSource AS s
+                   JOIN fa.AssetRestructureTarget AS t ON t.AssetRestructureId = s.AssetRestructureId AND t.KeepsSource = 0
+                   JOIN fa.Asset AS a ON a.Id = t.AssetId
+                   WHERE s.AssetRestructureId = @Id AND s.PriorAssetStatus = 1 AND a.Status <> 1)
+        THROW 65401, N'O fișă rezultată nu mai este în funcțiune (sau a fost pusă în funcțiune după compunere); documentul nu se mai stornează.', 1;
 
     EXEC fa.usp_AssetRestructure_Effects @CompanyId = @CompanyId, @Id = @Id;
 

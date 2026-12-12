@@ -46,8 +46,12 @@ public sealed class FixedAssetBehaviorTests
             }
 
             Assert.Contains(b.ConsumptionGroup!, groups);
-            var source = Assert.Single(b.Sources);
-            Assert.True(types.Contains(source.SourceDocumentType) || OtherModuleSources.Contains(source.SourceDocumentType), b.Behavior);
+            // O singura sursa sau exact una principala; PIF-ul are si sursa secundara a compunerii fiselor nepuse in functiune (raspunsul 10).
+            Assert.True(b.Sources.Count == 1 || b.Sources.Count(s => s.IsPrimary) == 1, b.Behavior);
+            foreach (var source in b.Sources)
+            {
+                Assert.True(types.Contains(source.SourceDocumentType) || OtherModuleSources.Contains(source.SourceDocumentType), b.Behavior);
+            }
         }
 
         // Fiecare grup de consum din 3.3 e folosit de cel putin un comportament.

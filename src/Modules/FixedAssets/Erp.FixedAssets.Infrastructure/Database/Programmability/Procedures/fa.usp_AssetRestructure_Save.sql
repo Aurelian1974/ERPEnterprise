@@ -55,9 +55,12 @@ BEGIN
             THROW 65480, N'Repartizarea folosește pe toate fișele rezultate fie procente pozitive care fac 100 %, fie valori brute pozitive.', 1;
     END;
 
-    IF EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status NOT IN (2, 4))
+    -- Compunerea fiselor nepuse in functiune (raspunsul 10, plan 5.1): toate sursele in starea 1; tinta ramane in curs, iar PIF-ul se face pe ea.
+    IF EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status NOT IN (1, 2, 4))
+        OR (EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 1)
+            AND (@RestructureKind <> 'MERGE' OR EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status IN (2, 4))))
         OR EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS c ON c.ParentAssetId = s.Id WHERE c.Status IN (1, 2, 3, 4))
-        THROW 65472, N'Sursele sunt fișe în funcțiune sau amortizate complet, fără componente active (nu în conservare, ieșite sau compuse).', 1;
+        THROW 65472, N'Sursele sunt fișe în funcțiune sau amortizate complet sau, numai la compunere, toate în curs de punere în funcțiune; fără componente active (nu în conservare, ieșite sau compuse).', 1;
     IF EXISTS (SELECT 1 FROM @Targets AS t
                WHERE (t.LocationId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Location AS x WHERE x.Id = t.LocationId AND x.CompanyId = @CompanyId))
                   OR (t.ResponsibleEmployeeId IS NOT NULL

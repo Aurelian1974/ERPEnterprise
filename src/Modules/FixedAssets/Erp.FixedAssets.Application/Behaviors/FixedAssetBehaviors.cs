@@ -76,7 +76,9 @@ public static class FixedAssetBehaviors
         From("Construction.AddStockIssue", D.ConstructionCost, G.CipIn, Line(StockIssue, [2]), None),
         // PIF (M2) si amortizarea (M3).
         // Intrarea validata are starea 2 (M2.3).
-        From("Commissioning.FromIntake", D.AssetCommissioning, G.Commission, Line(D.AssetIntake, [2]), None),
+        // PIF-ul ia si tinta compunerii fiselor nepuse in functiune (raspunsul 10, plan 5.1), sursa secundara.
+        new("Commissioning.FromIntake", D.AssetCommissioning, TransactionMode.FromSource, G.Commission,
+            [Line(D.AssetIntake, [2]), Line(D.AssetRestructure, [3], primary: false)], None),
         Manual("Depreciation.Monthly", D.DepreciationRun, None),
         // Operatii (M4).
         Manual("Transfer.Manual", D.AssetTransfer, TransferDefaults),

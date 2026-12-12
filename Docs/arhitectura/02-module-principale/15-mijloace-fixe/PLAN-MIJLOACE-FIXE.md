@@ -468,7 +468,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 
-- Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
+- Adăugarea la o fișă existentă la compunere, cu opțiunea duratei (rămasă sau prelungită) (M4.8; răspunsul 10; compunerea fișelor nepuse în funcțiune e făcută din 12.12.2026).
 
 **Ecrane**
 
@@ -514,7 +514,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 7 | Rezerva la ieșire | după deductibilitatea ieșirii | lipsurile: făcut (12.12.2026), cu indicatorul de calamitate; 5.4 (aportul simplu) |
 | 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | făcut cu plafonul separat la reluare (`65422`, 12.12.2026) |
 | 9 | Reclasificarea | durata rămâne; la corectarea încadrării se recalculează | făcut (cauza pe linie, 12.12.2026) |
-| 10 | Compunerea | fișe nepuse în funcțiune, adăugarea la fișă existentă | 5.1 |
+| 10 | Compunerea | fișe nepuse în funcțiune, adăugarea la fișă existentă | fișele nepuse în funcțiune: făcut (12.12.2026, M4); adăugarea la fișă existentă: 5.1 |
 | 11 | `7584` | impozabil, amortizarea deductibilă | 5.5 (C4); micro: 5.4 |
 | 12 | Valoarea din listele de inventar | luna inventarului numai la ultima zi a lunii | făcut (12.12.2026) |
 | 13 | Taxarea inversă la `FV-MF` | necesară | 5.5 (Vânzări); imobilele: făcut (12.12.2026), clasificarea pe fișă și regimul propus în panoul `FV-MF` (M5, Precizare 5.1) |
