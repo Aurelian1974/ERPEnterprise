@@ -123,12 +123,13 @@ public sealed class DisposalRecoveryIntegrationTests(FixedAssetsDatabase databas
         var (warehouse, variant) = await Stock();
 
         var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-CAS"), Today, null, null, "Uzură fizică avansată",
-            [new AssetDisposalLineInput(forklift)], [new DisposalMemberInput(await Admin(), true, "Președinte")], warehouse,
+            [new AssetDisposalLineInput(forklift, ConditionNote: "  Motor fisurat, șasiu corodat  ")], [new DisposalMemberInput(await Admin(), true, "Președinte")], warehouse,
             [new AssetDisposalRecoveryInput(variant, 1_700m, 0.5m)]));
         var draft = await Send(new GetAssetDisposal(saved.Id));
         var recovery = Assert.Single(draft.Recoveries);
         Assert.Equal((1_700m, 0.5m, 850m), (recovery.Qty, recovery.UnitPrice, recovery.Amount));
         Assert.Equal(warehouse, draft.RecoveryWarehouseId);
+        Assert.Equal("Motor fisurat, șasiu corodat", Assert.Single(draft.Lines).ConditionNote); // starea bunului pe fișă (plan 5.1, M5.1)
 
         // Intrarea din recuperari se creeaza numai din casare: Stocurile nu o salveaza si nu o storneaza direct.
         Assert.Equal("FA_COMMITTEE_REQUIRED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion)))).Code);

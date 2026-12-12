@@ -10539,6 +10539,7 @@ export const ro = {
   'fa.imf.sponsorship': 'Sponsorizare',
   'fa.imf.investmentAccount': 'Contul titlurilor primite',
   'fa.imf.contributionValue': 'Valoarea de aport',
+  'fa.imf.condition': 'Starea bunului',
   'fa.imf.donationHint': 'La validare, valoarea netă trece pe cheltuieli cu donațiile (6582). Sponsorizarea și livrarea fără plată sunt semnalate pentru impozitul pe profit și TVA.',
   'fa.imf.contributionHint': 'La validare, titlurile (261, 262, 263, 265) primesc valoarea de aport; diferența față de valoarea netă trece pe 768 sau 668.',
   'fa.imf.partnerRequired': 'Alegeți partenerul.',

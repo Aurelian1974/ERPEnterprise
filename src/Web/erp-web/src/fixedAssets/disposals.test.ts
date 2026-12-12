@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookOf, disposalErrors, emptyCharge, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
+import { bookOf, disposalErrors, emptyCharge, hasCondition, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
 
 // Ieșirile (02.15 M5.1, M5.2, M5.5): erorile de formă ale ciornei casării (cu materialele recuperate), ale donației și aportului, valorile pe regim
 // și aprobarea cerută.
@@ -62,6 +62,7 @@ describe('ciorna ieșirii', () => {
     expect(disposalErrors(toOb(null))).toEqual(['fa.imf.inUseItemRequired']);
     expect(disposalErrors(toOb({ id: 9, label: 'OB-IMP · Imprimantă' }))).toEqual([]);
     expect(isManualKind('TO_OB')).toBe(true);
+    expect([hasCondition('SCRAP'), hasCondition('TO_OB'), hasCondition('DONATION')]).toEqual([true, true, false]);
   });
 
   it('găsește valorile liniei pe regim și cere aprobarea numai la casare și trecerea în OB', () => {

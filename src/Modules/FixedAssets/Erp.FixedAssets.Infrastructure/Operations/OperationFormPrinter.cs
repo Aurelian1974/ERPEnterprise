@@ -201,6 +201,12 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
                 c.Item().Text($"Propunerea a fost aprobată de {Or(disposal.ApprovedByName)} la {Day(DateOnly.FromDateTime(approved))}.");
             }
 
+            // Starea fiecarui bun constatata de comisie (plan 5.1, M5.1).
+            foreach (var l in disposal.Lines.Where(l => !string.IsNullOrWhiteSpace(l.ConditionNote)))
+            {
+                c.Item().Text($"{l.InventoryNumber} {l.AssetName}: {l.ConditionNote}");
+            }
+
             c.Item().Text("II. MIJLOACELE FIXE SCOASE DIN FUNCȚIUNE").Bold();
             c.Item().Table(table =>
             {

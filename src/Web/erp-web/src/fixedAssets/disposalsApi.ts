@@ -25,6 +25,8 @@ export const MANUAL_KINDS = {
   TO_OB: 'Disposal.ToInventoryObject',
 } as const;
 export type ManualKind = keyof typeof MANUAL_KINDS;
+/** Ieșirile cu comisie care constată starea fiecărui bun (procesul-verbal 14-2-3/aA, M5.1). */
+export const hasCondition = (kind: ManualKind): boolean => kind === 'SCRAP' || kind === 'TO_OB';
 export const isManualKind = (kind: string): kind is ManualKind => Object.hasOwn(MANUAL_KINDS, kind);
 
 /** Contul titlurilor primite la aport: 261, 262, 263, 265 sau un analitic al lor (ca regula serverului). */
@@ -67,6 +69,8 @@ export interface DisposalAssetDraft {
   readonly name: string;
   readonly incomeAmount: string;
   readonly charge: ChargeDraft;
+  /** Starea bunului constatată de comisie (casarea și trecerea în OB; tipărită în procesul-verbal). */
+  readonly conditionNote?: string;
   /** Articolul obiect de inventar în care trece fișa (numai la trecerea în OB). */
   readonly inUseItem: { readonly id: number; readonly label: string } | null;
 }
@@ -162,7 +166,8 @@ const body = (d: DisposalDraft) => ({
   documentDate: d.date, reasonId: d.reasonId, partnerId: d.kind === 'DONATION' || d.kind === 'CONTRIBUTION' ? d.partner?.id ?? null : null, notes: text(d.notes),
   contractRef: text(d.contractRef), isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
   investmentAccountCode: d.kind === 'CONTRIBUTION' ? text(d.investmentAccountCode) : null,
-  lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null })),
+  lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null,
+    conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   recoveryWarehouseId: d.recoveries.length === 0 ? null : d.warehouseId,
   recoveries: d.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),

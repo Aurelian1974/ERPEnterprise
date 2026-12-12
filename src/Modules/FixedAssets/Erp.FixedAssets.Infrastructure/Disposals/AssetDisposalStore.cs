@@ -229,9 +229,11 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         table.Columns.Add("AssetId", typeof(long));
         table.Columns.Add("SourceLineId", typeof(long));
         table.Columns.Add("IncomeAmount", typeof(decimal));
+        table.Columns.Add("ConditionNote", typeof(string));
         foreach (var line in lines)
         {
-            table.Rows.Add(line.AssetId, (object?)line.SourceLineId ?? DBNull.Value, (object?)line.IncomeAmount ?? DBNull.Value);
+            table.Rows.Add(line.AssetId, (object?)line.SourceLineId ?? DBNull.Value, (object?)line.IncomeAmount ?? DBNull.Value,
+                (object?)line.ConditionNote ?? DBNull.Value);
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalLineList");

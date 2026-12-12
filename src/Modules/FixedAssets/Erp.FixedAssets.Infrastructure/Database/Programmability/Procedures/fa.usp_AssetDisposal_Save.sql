@@ -123,8 +123,9 @@ BEGIN
     END;
 
     -- Fisele alese si componentele active ale lor (un singur nivel: componenta nu are componente, M2 3.5).
-    DECLARE @All TABLE (AssetId bigint NOT NULL PRIMARY KEY, ParentAssetId bigint NULL, SourceLineId bigint NULL, IncomeAmount decimal(19,2) NULL);
-    INSERT INTO @All (AssetId, SourceLineId, IncomeAmount) SELECT AssetId, SourceLineId, IncomeAmount FROM @Lines;
+    DECLARE @All TABLE (AssetId bigint NOT NULL PRIMARY KEY, ParentAssetId bigint NULL, SourceLineId bigint NULL, IncomeAmount decimal(19,2) NULL,
+                       ConditionNote nvarchar(500) NULL);
+    INSERT INTO @All (AssetId, SourceLineId, IncomeAmount, ConditionNote) SELECT AssetId, SourceLineId, IncomeAmount, NULLIF(LTRIM(RTRIM(ConditionNote)), N'') FROM @Lines;
     INSERT INTO @All (AssetId, ParentAssetId)
     SELECT c.Id, c.ParentAssetId
     FROM fa.Asset AS c
@@ -158,10 +159,10 @@ BEGIN
         THROW 65603, @ReservedMessage, 1;
     END;
 
-    INSERT INTO fa.AssetDisposalLine (AssetDisposalId, LineNumber, AssetId, SourceLineId, IncomeAmount)
+    INSERT INTO fa.AssetDisposalLine (AssetDisposalId, LineNumber, AssetId, SourceLineId, IncomeAmount, ConditionNote)
     SELECT @Id, CAST(ROW_NUMBER() OVER (ORDER BY ISNULL(p.InventoryNumber, a.InventoryNumber), CASE WHEN s.ParentAssetId IS NULL THEN 0 ELSE 1 END,
                                         a.InventoryNumber, a.Id) AS smallint),
-           s.AssetId, s.SourceLineId, s.IncomeAmount
+           s.AssetId, s.SourceLineId, s.IncomeAmount, s.ConditionNote
     FROM @All AS s
     JOIN fa.Asset AS a ON a.Id = s.AssetId
     LEFT JOIN fa.Asset AS p ON p.Id = s.ParentAssetId;

@@ -25,7 +25,7 @@ BEGIN
 
     SELECT l.Id, l.LineNumber, l.AssetId, a.InventoryNumber, a.Name AS AssetName, a.Status AS AssetStatus, ISNULL(l.AssetGroupId, a.AssetGroupId) AS AssetGroupId,
            g.Code AS AssetGroupCode, l.ParentLineId, pa.InventoryNumber AS ParentInventoryNumber, l.SourceLineId, l.IncomeAmount, l.PriorAssetStatus,
-           l.IsPosted
+           l.IsPosted, l.ConditionNote
     FROM fa.AssetDisposalLine AS l
     JOIN fa.AssetDisposal AS d ON d.Id = l.AssetDisposalId AND d.CompanyId = @CompanyId
     JOIN fa.Asset AS a ON a.Id = l.AssetId
