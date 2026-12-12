@@ -36,6 +36,8 @@ export interface InUseLineDraft {
   readonly employeeId: number | null;
   readonly locationId: number | null;
   readonly costCenterId: number | null;
+  /** Data darii de pe rand (preluarea initiala, coloana DataDarii); pastrata la salvare, fara camp in ecran. */
+  readonly placedOn?: string | null;
 }
 
 export interface InUseDraft {
@@ -140,6 +142,7 @@ const text = (value: string) => (value.trim() === '' ? null : value.trim());
 const lines = (d: InUseDraft) => d.lines.map((l) => ({
   lineNumber: l.lineNumber, sourceLineId: l.sourceLineId, itemId: l.itemId ?? 0, itemVariantId: null, quantity: decimal(l.quantity),
   unitValue: decimal(l.unitValue), employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId, notes: null,
+  placedOn: l.placedOn ?? null,
 }));
 
 export const inUseApi = {

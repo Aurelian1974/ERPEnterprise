@@ -20,6 +20,9 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM @Lines)
         THROW 65756, N'Darea în folosință are cel puțin o linie.', 1;
+    -- Data darii pe rand (preluarea initiala, plan 5.1): cel mult data documentului.
+    IF EXISTS (SELECT 1 FROM @Lines WHERE PlacedOn > @DocumentDate)
+        THROW 65756, N'Data dării de pe un rând este după data documentului.', 1;
     IF NOT EXISTS (SELECT 1 FROM core.TransactionType WHERE Id = @TransactionTypeId AND DocumentType = 'FixedAssets.InUseIssue'
                    AND (CompanyId IS NULL OR CompanyId = @CompanyId))
         THROW 65756, N'Tranzacția aleasă nu este o dare în folosință.', 1;
@@ -71,9 +74,9 @@ BEGIN
     END;
 
     INSERT INTO fa.InUseIssueLine (InUseIssueId, LineNumber, SourceLineId, ItemId, ItemVariantId, Quantity, UnitValue, Amount, EmployeeId, LocationId,
-        CostCenterId, Notes)
+        CostCenterId, Notes, PlacedOn)
     SELECT @Id, l.LineNumber, l.SourceLineId, l.ItemId, l.ItemVariantId, l.Quantity, l.UnitValue, l.Amount, l.EmployeeId, l.LocationId, l.CostCenterId,
-        l.Notes
+        l.Notes, l.PlacedOn
     FROM @Lines AS l;
 
     SELECT Id, RowVersion FROM fa.InUseIssue WHERE Id = @Id;

@@ -33,7 +33,8 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
             h.SourceStockIssueId, h.SourceNumber, h.PostsOffBalance, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt,
             h.CreatedBy,
             [.. lines.Select(l => new InUseIssueLineDto(l.Id, l.LineNumber, l.SourceLineId, l.ItemId, l.ItemCode, l.ItemName, l.ItemVariantId, l.UomCode,
-                l.Quantity, l.UnitValue, l.Amount, l.EmployeeId, l.EmployeeName, l.LocationId, l.LocationName, l.CostCenterId, l.CostCenterName, l.Notes))],
+                l.Quantity, l.UnitValue, l.Amount, l.EmployeeId, l.EmployeeName, l.LocationId, l.LocationName, l.CostCenterId, l.CostCenterName, l.Notes,
+                Date(l.PlacedOn)))],
             [.. records.Select(r => new InUseIssueRecordDto(r.Id, r.IssueLineId, r.IndividualNumber, r.Quantity, r.Value))],
             h.RowVersion);
     }
@@ -53,11 +54,12 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         table.Columns.Add("LocationId", typeof(int));
         table.Columns.Add("CostCenterId", typeof(int));
         table.Columns.Add("Notes", typeof(string));
+        table.Columns.Add("PlacedOn", typeof(DateTime));
         foreach (var l in record.Lines)
         {
             table.Rows.Add(l.LineNumber, (object?)l.SourceLineId ?? DBNull.Value, l.ItemId, (object?)l.ItemVariantId ?? DBNull.Value, l.Quantity, l.UnitValue,
                 l.Amount, (object?)l.EmployeeId ?? DBNull.Value, (object?)l.LocationId ?? DBNull.Value, (object?)l.CostCenterId ?? DBNull.Value,
-                (object?)l.Notes ?? DBNull.Value);
+                (object?)l.Notes ?? DBNull.Value, l.PlacedOn is { } placed ? placed.ToDateTime(TimeOnly.MinValue) : DBNull.Value);
         }
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseIssue_Save", new
@@ -175,7 +177,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
     private sealed record LineRow(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
         string UomCode, decimal Quantity, decimal UnitValue, decimal Amount, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-        int? CostCenterId, string? CostCenterName, string? Notes);
+        int? CostCenterId, string? CostCenterName, string? Notes, DateTime? PlacedOn);
 
     private sealed record RecordRow(long Id, long IssueLineId, string? IndividualNumber, decimal Quantity, decimal Value);
 

@@ -14,7 +14,7 @@ BEGIN
 
     SELECT l.Id, l.LineNumber, l.SourceLineId, l.ItemId, i.Code AS ItemCode, i.Name AS ItemName, l.ItemVariantId, u.Code AS UomCode, l.Quantity, l.UnitValue,
            l.Amount, l.EmployeeId, CASE WHEN e.Id IS NULL THEN NULL ELSE CONCAT(e.LastName, N' ', e.FirstName) END AS EmployeeName, l.LocationId,
-           x.Name AS LocationName, l.CostCenterId, c.Name AS CostCenterName, l.Notes
+           x.Name AS LocationName, l.CostCenterId, c.Name AS CostCenterName, l.Notes, l.PlacedOn
     FROM fa.InUseIssueLine AS l
     JOIN fa.InUseIssue AS d ON d.Id = l.InUseIssueId AND d.CompanyId = @CompanyId
     JOIN core.Item AS i ON i.Id = l.ItemId

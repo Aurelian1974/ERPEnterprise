@@ -27,4 +27,13 @@ public sealed class InUseOpeningImportTests
         Assert.Equal(["Rândul 2", "Rândul 3", "Rândul 4", "Rândul 5", "Rândul 6"], parsed.Errors.Select(e => e[..8]));
         Assert.Equal("E", Assert.Single(parsed.Rows).ItemCode);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-3.1")]
+    public void The_optional_issue_date_column_is_read_on_each_row_and_a_wrong_date_is_refused()
+    {
+        var parsed = Parse(InUseOpeningImport.Header + "\nMON-24;M012;;;1;100;;15.03.2021\nSC-ERG;M012;;;1;50;;2022-07-01\nLAMPA;M012;;;1;20\nBIROU;M012;;;1;10;;31.02.2021\n");
+        Assert.Equal([new DateOnly(2021, 3, 15), new DateOnly(2022, 7, 1), (DateOnly?)null], parsed.Rows.Select(r => r.PlacedOn));
+        Assert.StartsWith("Rândul 5 (BIROU): data dării", Assert.Single(parsed.Errors), StringComparison.Ordinal);
+    }
 }

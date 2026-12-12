@@ -15,7 +15,7 @@ namespace Erp.FixedAssets.Application.InUse;
 
 public sealed record InUseIssueLineDto(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
     string UomCode, decimal Quantity, decimal UnitValue, decimal Amount, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-    int? CostCenterId, string? CostCenterName, string? Notes);
+    int? CostCenterId, string? CostCenterName, string? Notes, DateOnly? PlacedOn = null);
 
 /// <summary>O pozitie creata la validare: numarul individual (cand exista), cantitatea si valoarea curenta din jurnal.</summary>
 public sealed record InUseIssueRecordDto(long Id, long IssueLineId, string? IndividualNumber, decimal Quantity, decimal Value);
@@ -47,10 +47,10 @@ public sealed record SavedInUseIssue(long Id, byte[] RowVersion);
 
 /// <summary>O linie trimisa de ecran. Valoarea liniei se calculeaza pe server (cantitate × valoare unitara, rotunjita prin IPrecisionService).</summary>
 public sealed record InUseIssueLineInput(short LineNumber, long? SourceLineId, int ItemId, int? ItemVariantId, decimal Quantity, decimal UnitValue,
-    int? EmployeeId, int? LocationId, int? CostCenterId, string? Notes);
+    int? EmployeeId, int? LocationId, int? CostCenterId, string? Notes, DateOnly? PlacedOn = null);
 
 public sealed record InUseIssueLineRecord(short LineNumber, long? SourceLineId, int ItemId, int? ItemVariantId, decimal Quantity, decimal UnitValue,
-    decimal Amount, int? EmployeeId, int? LocationId, int? CostCenterId, string? Notes);
+    decimal Amount, int? EmployeeId, int? LocationId, int? CostCenterId, string? Notes, DateOnly? PlacedOn = null);
 
 public sealed record InUseIssueRecord(long? Id, int CompanyId, int TransactionTypeId, DateOnly DocumentDate, long? SourceStockIssueId, string? SourceNumber,
     bool PostsOffBalance, string? Notes, IReadOnlyList<InUseIssueLineRecord> Lines, byte[]? RowVersion);
@@ -390,7 +390,7 @@ internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIss
             var quantity = precision.RoundQuantity(l.Quantity, info);
             var unit = precision.RoundPrice(l.UnitValue, info);
             lines.Add(new InUseIssueLineRecord(l.LineNumber, null, l.ItemId, l.ItemVariantId, quantity, unit, precision.RoundAmount(quantity * unit, info),
-                l.EmployeeId, l.LocationId, l.CostCenterId, TransferErrors.Text(l.Notes)));
+                l.EmployeeId, l.LocationId, l.CostCenterId, TransferErrors.Text(l.Notes), l.PlacedOn));
         }
 
         return lines;

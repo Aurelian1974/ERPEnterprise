@@ -29632,6 +29632,8 @@ export interface components {
             costCenterId: null | number;
             costCenterName: null | string;
             notes: null | string;
+            /** Format: date */
+            placedOn?: null | string;
         };
         InUseIssueLineInput: {
             /** Format: int16 */
@@ -29653,6 +29655,8 @@ export interface components {
             /** Format: int32 */
             costCenterId: null | number;
             notes: null | string;
+            /** Format: date */
+            placedOn?: null | string;
         };
         InUseIssueListItemDto: {
             /** Format: int64 */

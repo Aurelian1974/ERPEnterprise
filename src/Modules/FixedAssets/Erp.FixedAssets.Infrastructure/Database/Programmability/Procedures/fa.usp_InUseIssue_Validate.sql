@@ -94,14 +94,15 @@ BEGIN
 
     DECLARE @Map TABLE (RecordId bigint NOT NULL, IssueLineId bigint NOT NULL, Seq smallint NOT NULL);
     MERGE fa.InUseRecord AS target
-    USING (SELECT n.IssueLineId, n.Seq, n.Number, l.ItemId, l.ItemVariantId, l.EmployeeId, l.LocationId, l.CostCenterId, l.UnitValue
+    USING (SELECT n.IssueLineId, n.Seq, n.Number, l.ItemId, l.ItemVariantId, l.EmployeeId, l.LocationId, l.CostCenterId, l.UnitValue,
+                  ISNULL(l.PlacedOn, @Date) AS PlacedOn
            FROM @New AS n JOIN fa.InUseIssueLine AS l ON l.Id = n.IssueLineId) AS s
     ON 1 = 0
     WHEN NOT MATCHED THEN
         INSERT (CompanyId, ItemId, ItemVariantId, EmployeeId, LocationId, CostCenterId, IssueId, IssueLineId, IndividualNumber, UnitValue, IssuedOn,
             PlacedOn, CreatedBy)
-        VALUES (@CompanyId, s.ItemId, s.ItemVariantId, s.EmployeeId, s.LocationId, s.CostCenterId, @Id, s.IssueLineId, s.Number, s.UnitValue, @Date, @Date,
-            @UserId)
+        VALUES (@CompanyId, s.ItemId, s.ItemVariantId, s.EmployeeId, s.LocationId, s.CostCenterId, @Id, s.IssueLineId, s.Number, s.UnitValue, @Date,
+            s.PlacedOn, @UserId)
     OUTPUT inserted.Id, s.IssueLineId, s.Seq INTO @Map (RecordId, IssueLineId, Seq);
 
     UPDATE n SET RecordId = m.RecordId FROM @New AS n JOIN @Map AS m ON m.IssueLineId = n.IssueLineId AND m.Seq = n.Seq;

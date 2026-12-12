@@ -26,8 +26,9 @@ public sealed record InUseOpeningEmployeeDto(int? EmployeeId, decimal Register, 
 /// <summary>Rezultatul importului: ciorna creata (numai fara erori), randurile, valoarea si erorile pe rand.</summary>
 public sealed record InUseOpeningImportDto(long? Id, byte[]? RowVersion, int Rows, decimal Total, IReadOnlyList<string> Errors);
 
+/// <summary>Un rand al preluarii; PlacedOn = data darii (coloana optionala DataDarii, ceruta de un client; plan 5.1), null = data documentului.</summary>
 public sealed record InUseOpeningRow(int RowNumber, string ItemCode, string? EmployeeNo, string? LocationCode, string? CostCenterCode, decimal Quantity,
-    decimal UnitValue, string? Notes);
+    decimal UnitValue, string? Notes, DateOnly? PlacedOn = null);
 
 public sealed record InUseOpeningParse(IReadOnlyList<InUseOpeningRow> Rows, IReadOnlyList<string> Errors);
 
@@ -38,7 +39,7 @@ public static class InUseOpeningImport
 
     public const int MaxRows = 1000;
 
-    public const string Header = "CodArticol;Marca;Locatie;CentruCost;Cantitate;ValoareUnitara;Nota";
+    public const string Header = "CodArticol;Marca;Locatie;CentruCost;Cantitate;ValoareUnitara;Nota;DataDarii";
 
     /// <summary>Rolul contabil al obiectelor in folosinta (contul 8035, modelul ObiectInventarDatInFolosinta).</summary>
     public const string LedgerRole = "InventoryObjectInUse";
@@ -100,7 +101,19 @@ public static class InUseOpeningImport
                 continue;
             }
 
-            rows.Add(new InUseOpeningRow(row, item, employee, location, costCenter, quantity, unit, notes));
+            DateOnly? placed = null;
+            if (Optional(cells, 7) is { } day)
+            {
+                if (!DateOnly.TryParseExact(day, ["dd.MM.yyyy", "yyyy-MM-dd", "d.M.yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDay))
+                {
+                    errors.Add($"Rândul {row} ({item}): data dării „{day}” nu este o dată (zz.ll.aaaa).");
+                    continue;
+                }
+
+                placed = parsedDay;
+            }
+
+            rows.Add(new InUseOpeningRow(row, item, employee, location, costCenter, quantity, unit, notes, placed));
         }
 
         if (rows.Count + errors.Count > MaxRows)
@@ -234,8 +247,14 @@ internal sealed class InUseOpeningHandlers(IInUseIssueStore store, IAssetOpening
                 continue;
             }
 
+            if (r.PlacedOn > request.OpeningDate)
+            {
+                errors.Add($"Rândul {r.RowNumber} ({r.ItemCode}): data dării {r.PlacedOn:dd.MM.yyyy} este după data preluării.");
+                continue;
+            }
+
             lines.Add(new InUseIssueLineRecord((short)(lines.Count + 1), null, item!.Value, null, r.Quantity, r.UnitValue,
-                precision.RoundAmount(r.Quantity * r.UnitValue, info), employee, location, costCenter, r.Notes));
+                precision.RoundAmount(r.Quantity * r.UnitValue, info), employee, location, costCenter, r.Notes, r.PlacedOn));
         }
 
         var total = lines.Sum(l => l.Amount);

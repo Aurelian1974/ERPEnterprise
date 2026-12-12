@@ -110,7 +110,7 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal(2, rejected.Errors.Count);
         Assert.Contains(rejected.Errors, e => e.Contains("NU-EXISTA", StringComparison.Ordinal));
 
-        var good = Encoding.UTF8.GetBytes($"{InUseOpeningImport.Header}\n{monitor};{no};OB-INI;;3;\"1.240,00\";Birou 12\n{chair};;OB-INI;;2;450.5\n");
+        var good = Encoding.UTF8.GetBytes($"{InUseOpeningImport.Header}\n{monitor};{no};OB-INI;;3;\"1.240,00\";Birou 12;10.06.2025\n{chair};;OB-INI;;2;450.5\n");
         var imported = await Send(new ImportInUseOpening(transaction, Day, "preluare.csv", good));
         Assert.Empty(imported.Errors);
         Assert.Equal(4_621m, imported.Total);
@@ -125,6 +125,11 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal("FA_INUSE_OPENING_MISMATCH", await Error(() => Send(new ValidateInUseIssue(draft.Id, draft.RowVersion))));
         await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion, "Balanța de deschidere se încarcă ulterior"));
         Assert.Equal((byte)3, (await Send(new GetInUseIssue(draft.Id))).Status);
+        // Data dării de pe rând (DataDarii, plan 5.1) trece pe pozițiile monitorului; scaunul, fără dată, are data documentului.
+        Assert.Equal([(monitor, new DateTime(2025, 6, 10)), (chair, Day.ToDateTime(TimeOnly.MinValue))], await QueryList<(string, DateTime)>("""
+            SELECT DISTINCT i.Code, r.PlacedOn FROM fa.InUseRecord AS r JOIN core.Item AS i ON i.Id = r.ItemId WHERE r.IssueId = @Id
+            ORDER BY r.PlacedOn
+            """, new { draft.Id }));
         Assert.Equal("Balanța de deschidere se încarcă ulterior",
             await Query<string>("SELECT OpeningMismatchReason FROM fa.InUseIssue WHERE Id = @Id", new { draft.Id }));
         Assert.Equal(check.Register, (await Send(new GetInUseOpeningCheck(Day))).Register);

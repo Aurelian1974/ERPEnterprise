@@ -184,7 +184,7 @@ const draftOf = (document: InUseIssue | undefined): InUseDraft => ({
   date: document?.documentDate ?? todayIso(), notes: document?.notes ?? '',
   lines: (document?.lines ?? []).map((l) => ({
     lineNumber: l.lineNumber, sourceLineId: l.sourceLineId, itemId: l.itemId, itemLabel: `${l.itemCode} · ${l.itemName}`, quantity: String(l.quantity),
-    unitValue: String(l.unitValue), employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId,
+    unitValue: String(l.unitValue), employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId, placedOn: l.placedOn ?? null,
   })),
 });
 
