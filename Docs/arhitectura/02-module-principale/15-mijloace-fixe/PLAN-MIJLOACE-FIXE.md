@@ -466,6 +466,21 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Durata rămasă la transferul în grup ca opțiune pe document (M5.4).
 - Amortizarea accelerată fiscală pentru brevete și programe pe grupele necorporale: marcajul pe grupă, după regula verificată pe textul oficial al Codului fiscal (M1).
 
+**Din răspunsurile contabilului (5.2, 12.12.2026)**
+
+- `IMF-OB`: nota `303` = `21x` și `603` = `303` în locul `6583`, câmpul „motiv” (eroare curentă, eroare din exerciții anterioare pe `1174`, alt motiv), valoarea fiscală rămasă dedusă și rezerva trecută pe `1175` (M6.4; răspunsul 2).
+- Contul implicit al materialelor recuperate la casare: `3028` deșeuri, `3024` piese, înaintea contului gestiunii, fără `371` (M5.2, Stocuri; răspunsul 3).
+- Donația: valoarea din contract și avertismentul când diferă de valoarea netă (M5.5; răspunsul 4).
+- Transferul `105` = `1175` din planul-umbră la cost istoric, plafonat la rezerva fișei, cu politica „lunar” sau „numai la ieșire” (M4.4; răspunsul 5).
+- Reevaluarea fișei cu valoarea netă zero: costul de înlocuire brut din raport, durata rămasă obligatorie, textul de politică în raport (M4.4; răspunsul 6).
+- Rezerva la ieșire după deductibilitate: lipsa imputată și cea din calamitate, forță majoră sau asigurată devin impozabile; indicatorul „calamitate sau forță majoră” pe lipsă (M4.4, M5.6; răspunsul 7).
+- Planul de amortizare recalculat pe brut − amortizare, fără deprecierea `29xx`, și reluarea automată a excedentului de ajustare (M4.3, M3; răspunsul 8).
+- Reclasificarea: câmpul „cauza”; la corectarea încadrării, durata nouă din intervalul clasei și diferența fiscală a anilor anteriori (M4.6; răspunsul 9).
+- Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
+- Valoarea din listele de inventariere: cu amortizarea lunii numai când data e ultima zi a lunii, cu data valorii pe listă (M7.1; răspunsul 12).
+- D406 active, `InvestmentSupport` = soldul `475x` pe fișă la sfârșitul perioadei; subvențiile `4751`/`4752`/`4758` urmărite pe fișă (M7.6, M7.8; răspunsul 14).
+- Clasificarea imobilelor pe fișă (construcție nouă, teren construibil, veche, teren neconstruibil) și opțiunea de taxare, pentru regimul TVA din `FV-MF` (M5.3; răspunsul 13).
+
 **Ecrane**
 
 - m3-01: reluarea `475x` (indicatorul și tab-ul); fișa bunului: restul de reluat (M7.8).
@@ -496,22 +511,24 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 ### 5.2 Întrebări pentru contabil
 
-Fiecare întrebare spune ce face acum programul. Răspunsul se trece în specificație și, dacă schimbă ceva, devine punct în 5.1.
+Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspunsuri expert contabil - intrebari specificatie.md”, al expertului contabil al proiectului). Răspunsurile sunt în specificații, în secțiunea „Răspunsurile expertului contabil la întrebările 5.2” a părții: M4 (5–10), M5 (1, 3, 4, 7, 13), M6 (2), M7 (11, 12, 14). Ce schimbă programul a intrat în 5.1 („Din răspunsurile contabilului”), punctele marcate „confirmare fiscală” în 5.4, iar ce ține de alt modul în 5.5.
 
-1. **Aport în natură, diferența nefavorabilă.** Când valoarea de aport stabilită prin actul constitutiv e mai mică decât valoarea netă contabilă a bunului, programul înregistrează diferența pe `668` „Alte cheltuieli financiare”. Reglementările nu numesc contul. Este corect `668` sau preferați alt cont (de exemplu `6583`)? (M5.5)
-2. **Trecerea unui mijloc fix în obiecte de inventar (`IMF-OB`).** Valoarea netă rămasă se trece pe cheltuieli, pe `6583`. Alternativa ar fi `303` = `21x` și apoi `603` = `303` la darea în folosință. Care variantă o folosiți? (M6.4)
-3. **Deșeurile din casare.** Materialele recuperate intră pe contul articolului sau al gestiunii, altfel pe `371`; `3028` se folosește numai dacă e contul articolului. Vreți un cont implicit pentru deșeuri pe tranzacția de casare (de exemplu `3028`)? (M5.2)
-4. **Sponsorizarea cu un mijloc fix.** Pentru limita creditului fiscal, programul ia valoarea netă contabilă a bunului donat. Baza corectă este valoarea netă contabilă, valoarea fiscală rămasă sau valoarea de piață din contract? (M5.7a)
-5. **Transferul rezervei din reevaluare pe măsura amortizării (`105` = `1175`).** Partea „pe costul istoric” se ia din cota lunară a planului din luna primei reevaluări. Diferența dintre cota nouă și această cotă se transferă lunar. Sunteți de acord cu această bază? (M4.4)
-6. **Reevaluarea unui bun amortizat complet.** La metoda „reevaluarea valorii brute”, un bun cu valoarea netă zero nu are un indice de aplicat. Programul aplică atunci metoda netă (elimină amortizarea și trece valoarea justă ca valoare brută). Este acceptabil? (M4.4)
-7. **Rezerva din reevaluare rămasă la ieșire, pe evidența fiscală.** La vânzare, transfer în grup și casare, rezerva rămasă devine impozabilă (art. 26 alin. (6), rândul 8 din D101). La donație, aport în natură și lipsă (imputată sau nu), programul nu o trece la impozabil. Ce tratament aplicați la aceste trei ieșiri? (M4.4)
-8. **Reluarea deprecierii.** O reluare a ajustării (`29xx` = `7813`) nu poate duce valoarea netă peste cea pe care bunul ar fi avut-o fără depreciere. Programul refuză numai reluarea peste deprecierea înregistrată (`65421`), ceea ce e echivalent cât timp planul de amortizare nu s-a schimbat după depreciere. E nevoie de verificarea separată și pentru cazul cu plan schimbat? (M4.3)
-9. **Reclasificarea într-o altă clasă din catalog.** Durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi. O recalculați în intervalul clasei noi sau o păstrați? (M4.6)
-10. **Compunerea mai multor fișe într-una.** Programul compune numai fișe din aceeași grupă, puse în funcțiune, într-o fișă nouă. Aveți nevoie și de: fișe încă nepuse în funcțiune, adăugarea la o fișă existentă, împărțirea componentelor pe mai multe fișe, fișe din grupe diferite (acum cer întâi reclasificarea)? (M4.8)
-11. **Reluarea donației și a plusului la inventar pe `7584`.** Lunar se trece `4753` / `4754` = `7584`, în proporția amortizării, iar restul la ieșire. Venitul din `7584` e impozabil? Amortizarea fiscală a bunurilor primite prin donație sau găsite plus la inventar e deductibilă? (M7.8)
-12. **Valoarea contabilă din listele de inventariere.** La data inventarului, valoarea include amortizarea lunii respective (luna ca întreagă). O vreți la sfârșitul lunii anterioare sau așa cum e? (M7.1)
-13. **Vânzarea de mijloace fixe cu taxare inversă (art. 331 Cod fiscal).** Factura `FV-MF` aplică TVA-ul normal. Aveți vânzări de mijloace fixe la care se aplică taxarea inversă (de exemplu clădiri și terenuri vândute cu opțiune de taxare către o persoană înregistrată)? (M5.3)
-14. **D406 active, câmpul `InvestmentSupport` (subvenții pentru investiții).** Programul trimite 0. Se raportează aici și donațiile (`4753`) și plusurile la inventar (`4754`), pe care programul le urmărește acum pe fiecare bun? (M7.6, M7.8)
+| # | Întrebarea | Răspunsul, pe scurt | Unde |
+| --- | --- | --- | --- |
+| 1 | Aportul, diferența nefavorabilă | `668` corect | rămâne; regimul fiscal al aportului: 5.4 |
+| 2 | `IMF-OB` | `303` = `21x`, `603` = `303`, motivul, `1174` | 5.1 |
+| 3 | Deșeurile din casare | `3028` / `3024` implicit, fără `371` | 5.1 |
+| 4 | Sponsorizarea | valoarea netă (+ TVA autofactură) | rămâne; avertismentul: 5.1; TVA și plafonul: 5.5 |
+| 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | 5.1 |
+| 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | 5.1 |
+| 7 | Rezerva la ieșire | după deductibilitatea ieșirii | 5.1 (lipsurile); 5.4 (aportul simplu) |
+| 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | 5.1 |
+| 9 | Reclasificarea | durata rămâne; la corectarea încadrării se recalculează | 5.1 |
+| 10 | Compunerea | fișe nepuse în funcțiune, adăugarea la fișă existentă | 5.1 |
+| 11 | `7584` | impozabil, amortizarea deductibilă | 5.5 (C4); micro: 5.4 |
+| 12 | Valoarea din listele de inventar | luna inventarului numai la ultima zi a lunii | 5.1 |
+| 13 | Taxarea inversă la `FV-MF` | necesară | 5.5 (Vânzări); imobilele: 5.1 |
+| 14 | `InvestmentSupport` | soldul `475x` pe fișă | 5.1 |
 
 ### 5.3 Decizii pentru responsabilul proiectului
 
@@ -534,11 +551,14 @@ Cer un instrument sau un consultant din afara proiectului.
 - Codurile de tranzacție D406 10 (modernizare) și 130 (predarea în OB, gruparea), cu un consultant fiscal (M7.6).
 - Clasa 8 în SAF-T: o tranzacție cu `8035` are debit ≠ credit în fișier; de stabilit dacă se raportează în D406 (M6.1).
 - Formulele F40 la fiecare versiune a formularului (M7.5).
+- Cu un consultant fiscal, punctele marcate „confirmare fiscală” de expertul contabil (12.12.2026): regimul fiscal al aportului (transfer de active, art. 32–33, sau aport simplu), valoarea fiscală a titlurilor și impozitarea rezervei la aportul simplu (răspunsurile 1 și 7); recuperarea fiscală a surplusului la reevaluarea fișei cu valoarea netă zero (6); `7584` în baza microîntreprinderii în 2027 (11).
 
 ### 5.5 Dependențe de alte module
 
 Nu se închid în Mijloace fixe.
 
+- **Finanțe (C4), din răspunsurile contabilului (12.12.2026):** `7584` impozabil la profit și scos din baza micro, amortizarea fiscală a bunurilor donate sau găsite plus deductibilă (11); TVA-ul autofacturii în baza creditului de sponsorizare și plafonul de 3‰ cumulat pe an (4); rândul 8 din D101 după deductibilitatea ieșirii (7).
+- **Vânzări:** regimul TVA pe `FV-MF` (normal, scutit art. 292, taxare inversă art. 331, scutit cu opțiune), mențiunea pe factură, verificarea codului de TVA al clientului la data livrării, literele i)–l) cu dată de valabilitate (răspunsul 13).
 - **Finanțe (C4):** valorile fiscale `DisposedTaxNetValue`, `ShortageNonDeductible`, `SponsorshipValue` în D101; TVA-ul donației (autofactura pe valoarea netă) și plafonul de 3‰ al sponsorizării; ajustarea TVA dedus la lipsuri, nedeductibilitatea și dovezile „acoperită de asigurare” (M5.5, M5.6, M5.7).
 - **Finanțe:** `IAssetCountResultQuery` în registrul-inventar 14-1-2 (M7.3); șabloanele de note recurente cer echilibrul pe toate liniile, deci nu acceptă clasa 8 (M6.1); încasarea imputărilor (M5.7).
 - **02.11 Personal și Salarizare:** predarea automată la încetare (`AngajatIncetare`), alerta din tabloul de bord, reținerea imputărilor pe stat (M6.6, M5.7).

@@ -255,6 +255,9 @@ Machetele sunt în [ecrane/m6-obiecte-folosinta/](ecrane/m6-obiecte-folosinta/).
 | M6-A6 | Stornarea bonului de consum după un transfer al poziției e refuzată (`65780`) | Test de integrare |
 | M6-A7 | Fișa pe persoană tipărită la o dată arată exact pozițiile de la acea dată (inclusiv cele restituite ulterior) | Test de integrare |
 
+**Răspunsul expertului contabil la întrebarea 5.2 nr. 2 (12.12.2026).** Răspunsurile vin din fișierul „Raspunsuri expert contabil - intrebari specificatie.md” (expertul contabil al proiectului, 12.12.2026; OMFP 1802/2014, Codul fiscal, HG 2139/2004, Ghidul D406). Sunt opinia profesională a expertului, nu decizii ale responsabilului proiectului; punctele marcate de el „confirmare fiscală” așteaptă avizul unui consultant fiscal (planul, 5.4). Ce schimbă programul a intrat în lista planului (5.1).
+- **2 Trecerea în obiecte de inventar `IMF-OB` (M6.4).** Nu `6583`: bunul nu iese din entitate. Nota devine `28xx` = `21x` (amortizarea), `303` = `21x` (valoarea netă), apoi `603` = `303` la darea în folosință (aceeași dată dacă bunul e deja folosit). Operația e legitimă numai la corectarea unei încadrări greșite sau când bunul nu mai îndeplinește condițiile de mijloc fix; câmpul „motiv” (corecție de eroare curentă, de eroare din exerciții anterioare, alt motiv) trimite eroarea din exerciții anterioare pe `1174`. Pe evidența fiscală se deduce valoarea fiscală rămasă (ajustare D101), iar rezerva rămasă trece pe `1175` și devine impozabilă. Punct nou în 5.1; propunerea `6583` din precizarea M6.4 se înlocuiește la implementarea lui.
+
 ## Decizii
 
 | # | Întrebare | Decizia | Stare |

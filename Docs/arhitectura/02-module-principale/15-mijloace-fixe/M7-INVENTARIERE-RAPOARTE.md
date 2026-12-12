@@ -250,6 +250,11 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 
 - **Vederea publicată** `fa.vw_AssetLedgerFact` (v1): mișcarea de valoare pe bun, regimul (contabil, fiscal), tipul de operație, documentul. Sursa setului de date „Mijloace fixe” din 02.13 și a secțiunii „mijloace fixe intrate” din raportul lunar al conducerii. [BI2 §9](../13-raportare-bi/BI2-DEPOZIT-DATE.md)
 
+**Răspunsurile expertului contabil la întrebările 5.2 (12.12.2026).** Răspunsurile vin din fișierul „Raspunsuri expert contabil - intrebari specificatie.md” (expertul contabil al proiectului, 12.12.2026; OMFP 1802/2014, Codul fiscal, HG 2139/2004, Ghidul D406). Sunt opinia profesională a expertului, nu decizii ale responsabilului proiectului; punctele marcate de el „confirmare fiscală” așteaptă avizul unui consultant fiscal (planul, 5.4). Ce schimbă programul a intrat în lista planului (5.1).
+- **11 Reluarea pe `7584` (M7.8).** Venitul din `4753`/`4754` = `7584` e impozabil la impozitul pe profit, iar amortizarea fiscală a bunurilor primite prin donație sau găsite plus e deductibilă (valoarea fiscală = valoarea justă). La microîntreprinderi venitul se scade din bază (confirmare fiscală pe regimul în vigoare în 2027, 5.4). Marcajul e al C4 (planul, 5.5).
+- **12 Valoarea contabilă din listele de inventariere (M7.1).** Valoarea trebuie să se regăsească în balanță la data inventarului: cu amortizarea lunii inventarului numai dacă data e ultima zi a lunii, altfel valoarea de la sfârșitul lunii anterioare; lista arată data la care e calculată valoarea. Punct nou în 5.1.
+- **14 D406 active, `InvestmentSupport` (M7.6, M7.8).** Se raportează: soldul rămas pe fișă, la sfârșitul perioadei, al tuturor conturilor `475x` (`4751`, `4752`, `4753`, `4754`, `4758`) = valoarea inițială − reluările pe `7584`. Registrul ține acum pe fișă numai donațiile și plusurile (`4753`, `4754`); subvențiile `4751`/`4752`/`4758` pe fișă sunt punct nou în 5.1.
+
 ## Decizii
 
 | # | Întrebare | Decizia | Stare |
