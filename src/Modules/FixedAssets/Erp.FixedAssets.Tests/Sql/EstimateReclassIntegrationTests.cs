@@ -172,5 +172,11 @@ public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database
         await Send(new ReverseAssetValueChange(estimate.Id, new DateOnly(2026, 11, 30), "Greșeală", estimate.RowVersion));
         await Send(new ReverseAssetValueChange(reclass.Id, new DateOnly(2026, 11, 30), "Greșeală", reclass.RowVersion));
         Assert.Equal(auto, await Query<int>("SELECT AssetGroupId FROM fa.Asset WHERE Id = @Id", new { Id = van }));
+
+        // Registrele pe grupe (fa.tvf_AssetLedgerGroup, M7.4) urmaresc stornarea: tot soldul ramane in AUTO, ECHIP nu are nimic.
+        Assert.Equal([(auto, 60_000m, 5_000m)], await QueryList<(int, decimal, decimal)>("""
+            SELECT AssetGroupId, SUM(GrossDelta), SUM(DepreciationDelta) FROM fa.tvf_AssetLedgerGroup(@CompanyId, 'BOOK', '20261201')
+            WHERE AssetId = @Id GROUP BY AssetGroupId HAVING SUM(GrossDelta) <> 0 OR SUM(DepreciationDelta) <> 0
+            """, new { Database.CompanyId, Id = van }));
     }
 }

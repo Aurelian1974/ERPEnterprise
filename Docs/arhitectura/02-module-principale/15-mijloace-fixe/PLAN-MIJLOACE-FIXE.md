@@ -456,7 +456,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Funcționalitate (server)**
 
-- Stornarea unei reclasificări, urmărită de `fa.tvf_AssetLedgerGroup` (registrele pe grupe) (M7.4).
 - Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
 - Furnizorul activului în D406 active (câmp opțional în schemă) (M7.6).
 - Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) (M2).
