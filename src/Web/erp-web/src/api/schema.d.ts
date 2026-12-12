@@ -20611,6 +20611,8 @@ export interface components {
             contractRef?: null | string;
             isSponsorship?: boolean;
             investmentAccountCode?: null | string;
+            /** Format: int32 */
+            toInUseCause?: null | number;
             charges?: components["schemas"]["AssetDisposalChargeDto"][];
             inUseItems?: components["schemas"]["AssetDisposalInUseItemDto"][];
             /** Format: int64 */
@@ -24555,6 +24557,8 @@ export interface components {
             investmentAccountCode?: null | string;
             charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
             inUseItems?: null | components["schemas"]["DisposalInUseItemInput"][];
+            /** Format: int32 */
+            toInUseCause?: null | number;
         };
         CreateAssetRestructure: {
             /** Format: int32 */
@@ -39578,6 +39582,8 @@ export interface components {
             investmentAccountCode?: null | string;
             charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
             inUseItems?: null | components["schemas"]["DisposalInUseItemInput"][];
+            /** Format: int32 */
+            toInUseCause?: null | number;
         };
         SaveAssetIntake: {
             /** Format: int64 */

@@ -39,7 +39,11 @@ USING (VALUES
     ('ChargeIncome',               N'Venitul din imputarea lipsurilor (7581)',          N'Override → rolul ChargeIncome → implicit'),
     -- Bunurile tertilor (02.15 M6 3.6, pasul M6.7), in afara bilantului.
     ('ThirdPartyAssetsRented',     N'Imobilizări corporale luate cu chirie (8031)',     N'Override → rolul ThirdPartyAssetsRented → implicit'),
-    ('ThirdPartyAssetsCustody',    N'Valori materiale primite în păstrare sau custodie (8033)', N'Override → rolul ThirdPartyAssetsCustody → implicit')
+    ('ThirdPartyAssetsCustody',    N'Valori materiale primite în păstrare sau custodie (8033)', N'Override → rolul ThirdPartyAssetsCustody → implicit'),
+    -- Trecerea în obiecte de inventar (02.15 M5 3.7, răspunsul 2 al expertului contabil).
+    ('InventoryObjectStock',       N'Materiale de natura obiectelor de inventar (303)', N'Override → rolul InventoryObjectStock → implicit'),
+    ('InventoryObjectExpense',     N'Cheltuieli cu obiectele de inventar (603)',        N'Override → rolul InventoryObjectExpense → implicit'),
+    ('PriorYearsErrorCorrection',  N'Rezultatul reportat din corectarea erorilor contabile (1174)', N'Override → rolul PriorYearsErrorCorrection → implicit')
 ) AS source (Code, Name, Chain)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
@@ -89,7 +93,8 @@ FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), (
              ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668'), ('ChargeReceivableEmployee', N'4282'),
              ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581'), ('ThirdPartyAssetsRented', N'8031'),
              ('ThirdPartyAssetsCustody', N'8033'), ('InventorySurplusReceived', N'4754'), ('InvestmentSubsidyIncome', N'7584'),
-             ('RecoveredMaterialStock', N'3028')) AS v (Role, Code)
+             ('RecoveredMaterialStock', N'3028'), ('InventoryObjectStock', N'303'), ('InventoryObjectExpense', N'603'),
+             ('PriorYearsErrorCorrection', N'1174')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code
 WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = v.Role AND r.PartnerKind IS NULL
                   AND r.CurrencyCode IS NULL);

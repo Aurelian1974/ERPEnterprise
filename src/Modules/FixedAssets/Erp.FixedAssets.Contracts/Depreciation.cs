@@ -62,7 +62,7 @@ public interface IFiscalDepreciationQuery
 public sealed record FiscalDepreciationSummaryDto(int Year, int ThroughMonth, decimal BookDepreciation, decimal TaxDepreciation, decimal TaxNonDeductible,
     decimal TaxDeductible, decimal RevaluationReserveTaxable)
 {
-    /// <summary>Valoarea fiscala ramasa a fiselor vandute, transferate in grup sau casate in perioada (deductibila; M5.7).</summary>
+    /// <summary>Valoarea fiscala ramasa a fiselor vandute, transferate in grup, casate sau trecute in OB in perioada (deductibila; M5.7, raspunsul 2).</summary>
     public decimal DisposedTaxNetValue { get; init; }
 
     /// <summary>Valoarea fiscala ramasa a lipsurilor neimputabile (nedeductibila, cu exceptiile legii decise de C4; M5.7).</summary>

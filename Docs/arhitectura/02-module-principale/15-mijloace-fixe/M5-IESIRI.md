@@ -83,6 +83,8 @@ Firmele din aceeași bază sunt entități juridice diferite, deci transferul e 
 
 Pentru bunurile care nu mai îndeplinesc condițiile de mijloc fix (de exemplu fișe vechi cu valoare de intrare sub pragul curent, amortizate complet, pe care firma decide să le țină ca obiecte de inventar). Doar fișele amortizate complet pe ambele regimuri sau cu decizie motivată (`65640`). Ieșirea din mijloace fixe (`28xx` = `21x`) și deschiderea evidenței în folosință în M6 (`ObiectInventarDatInFolosinta`, extrabilanțier `8035`, cu persoana și locul de pe fișă).
 
+*Precizare 5.1 (12.12.2026):* valoarea netă nu trece pe `6583` (bunul nu iese din entitate): `303` = `21x`, apoi `603` = `303` sau, când motivul ales pe document e corecția unei erori din exercițiile anterioare, `1174` = `303` (răspunsul 2 al expertului contabil, detaliat în [M6](M6-OBIECTE-FOLOSINTA.md), secțiunea răspunsurilor).
+
 ## 4. Fluxuri principale
 
 ### 4.1 Vânzarea autoturismului Dacia Logan

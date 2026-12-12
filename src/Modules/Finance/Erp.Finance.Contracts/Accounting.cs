@@ -195,6 +195,11 @@ public static class AssetAccountKeys
     public const string ChargeReceivableThirdParty = "ChargeReceivableThirdParty";
     public const string ChargeIncome = "ChargeIncome";
 
+    /// <summary>Trecerea in obiecte de inventar (M5 3.7, raspunsul 2): „303 = 21x”, apoi „603 = 303” sau, la eroarea din exercitii anterioare, „1174 = 303”.</summary>
+    public const string InventoryObjectStock = "InventoryObjectStock";
+    public const string InventoryObjectExpense = "InventoryObjectExpense";
+    public const string PriorYearsErrorCorrection = "PriorYearsErrorCorrection";
+
     /// <summary>Cheile care primesc analiticul de loc si gestiune al fisei (21x, 28xx, 29x; M4.1b).</summary>
     public static IReadOnlyList<string> PlacementAnalytic { get; } = [FixedAsset, AccumulatedDepreciation, ImpairmentAllowance];
 
@@ -234,5 +239,8 @@ public static class AssetAccountKeys
         [ChargeReceivableEmployee] = "ChargeReceivableEmployee",
         [ChargeReceivableThirdParty] = "ChargeReceivableThirdParty",
         [ChargeIncome] = "ChargeIncome",
+        [InventoryObjectStock] = "InventoryObjectStock",
+        [InventoryObjectExpense] = "InventoryObjectExpense",
+        [PriorYearsErrorCorrection] = "PriorYearsErrorCorrection",
     };
 }

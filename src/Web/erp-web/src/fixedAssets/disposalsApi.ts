@@ -87,6 +87,8 @@ export interface DisposalDraft {
   readonly contractRef: string;
   readonly isSponsorship: boolean;
   readonly investmentAccountCode: string;
+  /** Motivul trecerii în OB (răspunsul 2 al expertului contabil): 1 eroare curentă, 2 eroare din exerciții anterioare (1174), 3 nu mai e mijloc fix. */
+  readonly toInUseCause: number | null;
   readonly assets: readonly DisposalAssetDraft[];
   readonly members: readonly DisposalMemberDraft[];
   readonly warehouseId: number | null;
@@ -96,7 +98,8 @@ export interface DisposalDraft {
 export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.pif.memberRequired' | 'fa.pif.oneChairman' | 'fa.pif.duplicateMember'
   | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid' | 'fa.imf.partnerRequired'
   | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid' | 'fa.imf.treatmentRequired'
-  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid' | 'fa.imf.inUseItemRequired' | 'fa.imf.contractValueInvalid';
+  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid' | 'fa.imf.inUseItemRequired' | 'fa.imf.contractValueInvalid'
+  | 'fa.imf.toInUseCauseRequired';
 
 /**
  * Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări); la donație și aport partenerul și contractul,
@@ -120,6 +123,7 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
     if (imputed.some((c) => !((parseAmount(c.amount) ?? 0) > 0))) errors.push('fa.imf.chargeAmountInvalid');
   }
   if (draft.kind === 'TO_OB' && draft.assets.some((a) => a.inUseItem === null)) errors.push('fa.imf.inUseItemRequired');
+  if (draft.kind === 'TO_OB' && !TO_IN_USE_CAUSES.some((c) => c === draft.toInUseCause)) errors.push('fa.imf.toInUseCauseRequired');
   if (draft.kind === 'DONATION' || draft.kind === 'CONTRIBUTION') {
     if (draft.partner === null) errors.push('fa.imf.partnerRequired');
     if (draft.contractRef.trim() === '') errors.push('fa.imf.contractRequired');
@@ -150,6 +154,9 @@ export function contractMismatches(lines: readonly { readonly id: number; readon
 export const bookOf = (books: readonly DisposalBook[], lineId: number, book: string) => books.find((b) => b.lineId === lineId && b.bookCode === book);
 
 /** Casarea și trecerea în OB se validează cu comisia (președinte) și aprobarea șefului administrativ (65620). */
+/** Motivele trecerii în OB, în ordinea din ecran: nota merge pe 603, iar la eroarea din exercițiile anterioare pe 1174. */
+export const TO_IN_USE_CAUSES = [1, 2, 3] as const;
+
 export const needsApproval = (kind: string) => kind === 'SCRAP' || kind === 'TO_OB';
 
 export const disposalKeys = {
@@ -183,6 +190,7 @@ const body = (d: DisposalDraft) => ({
   documentDate: d.date, reasonId: d.reasonId, partnerId: d.kind === 'DONATION' || d.kind === 'CONTRIBUTION' ? d.partner?.id ?? null : null, notes: text(d.notes),
   contractRef: text(d.contractRef), isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
   investmentAccountCode: d.kind === 'CONTRIBUTION' ? text(d.investmentAccountCode) : null,
+  toInUseCause: d.kind === 'TO_OB' ? d.toInUseCause : null,
   lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null,
     conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null,
     contractValue: d.kind === 'DONATION' ? parseAmount(a.contractValue ?? '') ?? null : null })),

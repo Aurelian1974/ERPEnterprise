@@ -5,14 +5,15 @@ CREATE OR ALTER PROCEDURE fa.usp_TaxDepreciation_Disposals
 AS
 BEGIN
     -- Valorile fiscale la iesire (02.15 M5 9, pasul M5.7; IFiscalDepreciationQuery) din iesirile validate (nestornate) de la inceputul anului pana la
-    -- sfarsitul lunii date: valoarea fiscala ramasa (TAX) a fiselor vandute, transferate in grup sau casate (deductibila, Codul fiscal art. 28);
+    -- sfarsitul lunii date: valoarea fiscala ramasa (TAX) a fiselor vandute, transferate in grup, casate sau trecute in obiecte de inventar (deductibila,
+    -- Codul fiscal art. 28; trecerea in OB dupa raspunsul 2 al expertului contabil, 12.12.2026);
     -- valoarea fiscala ramasa a lipsurilor neimputabile (nedeductibila, art. 25 alin. 4 lit. c, cu exceptiile pe care le decide C4); valoarea neta
     -- BOOK a donatiilor marcate sponsorizare (baza creditului fiscal, art. 25 alin. 4 lit. i). Componentele urmeaza tratamentul fisei parinte.
     SET NOCOUNT ON;
 
     DECLARE @From date = DATEFROMPARTS(@Year, 1, 1), @To date = EOMONTH(DATEFROMPARTS(@Year, @ThroughMonth, 1));
 
-    SELECT ISNULL(SUM(CASE WHEN d.DisposalKind IN ('SALE', 'GROUP', 'SCRAP') THEN x.NetValue END), 0) AS DisposedTaxNetValue,
+    SELECT ISNULL(SUM(CASE WHEN d.DisposalKind IN ('SALE', 'GROUP', 'SCRAP', 'TO_OB') THEN x.NetValue END), 0) AS DisposedTaxNetValue,
            ISNULL(SUM(CASE WHEN d.DisposalKind = 'SHORTAGE' AND c.Treatment = 2 THEN x.NetValue END), 0) AS ShortageNonDeductible,
            ISNULL(SUM(CASE WHEN d.DisposalKind = 'DONATION' AND d.IsSponsorship = 1 THEN b.NetValue END), 0) AS SponsorshipValue
     FROM fa.AssetDisposal AS d

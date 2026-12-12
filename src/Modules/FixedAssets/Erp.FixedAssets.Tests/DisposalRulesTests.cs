@@ -9,6 +9,27 @@ public sealed class DisposalRulesTests
         new(7, 118, "MF 000118", 3, 12, null, null, book, gross, accumulated, exit, 1, impairment, reserve, gross - accumulated - impairment);
 
     [Fact]
+    [Trait("Criteriu", "02.15-M5-3.7")]
+    public void The_asset_turned_into_an_inventory_object_goes_through_303_to_603_or_to_1174_for_a_prior_years_error_never_6583()
+    {
+        // Raspunsul 2 al expertului contabil: bunul nu iese din entitate; „303 = 21x”, apoi „603 = 303” (cu centrul de cost) sau „1174 = 303”.
+        var effects = new[] { Effect("BOOK", 2_400m, 2_000m, 0m, reserve: 150m), Effect("TAX", 2_400m, 2_400m, 0m) };
+        var current = DisposalAccounting.Build(40, "IMF 000040", null, new DateOnly(2026, 12, 15), effects, reversal: false, DisposalKinds.ToInventoryObject,
+            toInUseCause: ToInUseCauses.NoLongerFixedAsset)!;
+        Assert.Equal([DisposalAccounting.Depreciation, DisposalAccounting.ToInUseNet, DisposalAccounting.Reserve, DisposalAccounting.ToInUseExpense],
+            current.Components.Select(c => c.OperationTypeCode));
+        Assert.Equal((400m, (int?)12), current.Components.Where(c => c.OperationTypeCode == DisposalAccounting.ToInUseExpense)
+            .Select(c => (c.AmountRon, c.CostCenterId)).Single());
+        Assert.DoesNotContain(current.Components, c => c.OperationTypeCode == DisposalAccounting.Net);
+
+        var prior = DisposalAccounting.Build(40, "IMF 000040", null, new DateOnly(2026, 12, 15), effects, reversal: true, DisposalKinds.ToInventoryObject,
+            toInUseCause: ToInUseCauses.PriorYearsError)!;
+        Assert.Equal((-400m, (int?)null), prior.Components.Where(c => c.OperationTypeCode == DisposalAccounting.ToInUsePriorYears)
+            .Select(c => (c.AmountRon, c.CostCenterId)).Single());
+        Assert.DoesNotContain(prior.Components, c => c.OperationTypeCode == DisposalAccounting.ToInUseExpense);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M5-A2")]
     public void The_disposal_note_books_the_exit_rate_the_depreciation_the_net_value_and_the_reserve_only_on_book()
     {

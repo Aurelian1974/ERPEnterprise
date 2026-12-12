@@ -49,7 +49,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion)
         {
-            ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode, Charges = charges,
+            ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode, ToInUseCause = h.ToInUseCause, Charges = charges,
             InUseItems = items, InUseIssueId = link?.InUseIssueId, InUseIssueNumber = link?.InUseIssueNumber,
         };
     }
@@ -83,7 +83,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
             Lines = LineTable(record.Lines), Members = MemberTable(record.Members), record.RecoveryWarehouseId,
             Recoveries = RecoveryTable(record.Recoveries), record.ContractRef, record.IsSponsorship, record.InvestmentAccountCode,
-            Charges = ChargeTable(record.Charges),
+            Charges = ChargeTable(record.Charges), record.ToInUseCause,
         }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
     }
@@ -271,7 +271,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
         DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason,
         DateTime CreatedAt, int CreatedBy, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber, byte[] RowVersion,
-        string? ContractRef, bool IsSponsorship, string? InvestmentAccountCode);
+        string? ContractRef, bool IsSponsorship, string? InvestmentAccountCode, byte? ToInUseCause);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

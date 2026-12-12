@@ -139,7 +139,14 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
     private async Task<long> Asset(string name, decimal value, decimal depreciated)
     {
         var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'AUTO'", new { Database.CompanyId });
-        var line = new AssetIntakeLineInput(name, group, null, value, 1, LocationId: await Location(), ResponsibleEmployeeId: await Admin());
+        // Centrul de cost al fisei: nota iesirii il cere pe 6811 (cota lunii) si pe 603 (trecerea in OB).
+        var costCenter = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-OB')
+                INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', N'CC-OB', N'Obiecte de inventar', 1);
+            SELECT Id FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-OB';
+            """, new { Database.CompanyId });
+        var line = new AssetIntakeLineInput(name, group, null, value, 1, LocationId: await Location(), ResponsibleEmployeeId: await Admin(),
+            CostCenterId: costCenter);
         var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), Day, null, null, "Aport", null, null, false, null, [line], null));
         var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
         var draft = await Send(new GenerateAssetCommissioning(await Transaction("PIF-MFI"),
@@ -178,15 +185,20 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         var line = new[] { new AssetDisposalLineInput(asset) };
 
         // Fisa neamortizata fara decizie (65640); cu decizia, dar fara articol, e refuzata; cu articolul trece.
-        var draft = await Approved(await Send(new CreateAssetDisposal(await Transaction("IMF-OB"), ExitDay, null, null, "Sub prag", line, committee)));
+        // Fara motivul trecerii (raspunsul 2) ciorna e refuzata.
+        var toOb = await Transaction("IMF-OB");
+        Assert.Equal(DisposalErrorCodes.DetailsRequired, await Error(() => Send(new CreateAssetDisposal(toOb, ExitDay, null, null, "Sub prag", line,
+            committee))));
+        var draft = await Approved(await Send(new CreateAssetDisposal(toOb, ExitDay, null, null, "Sub prag", line, committee,
+            ToInUseCause: ToInUseCauses.NoLongerFixedAsset)));
         Assert.Equal("FA_TO_OB_NOT_ALLOWED", await Error(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion))));
         draft = await Approved(await Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, "Sub prag", line, committee, draft.RowVersion,
-            ContractRef: "Decizia 7/2026")));
+            ContractRef: "Decizia 7/2026", ToInUseCause: ToInUseCauses.NoLongerFixedAsset)));
         Assert.Equal(InUseErrorCodes.Invalid, await Error(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion))));
         Assert.Equal("FA_INUSE_ITEM_NOT_OB", await Error(() => Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, "Sub prag", line, committee,
-            draft.RowVersion, ContractRef: "Decizia 7/2026", InUseItems: [new DisposalInUseItemInput(asset, 1)]))));
+            draft.RowVersion, ContractRef: "Decizia 7/2026", InUseItems: [new DisposalInUseItemInput(asset, 1)], ToInUseCause: ToInUseCauses.NoLongerFixedAsset))));
         draft = await Approved(await Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, "Sub prag", line, committee, draft.RowVersion,
-            ContractRef: "Decizia 7/2026", InUseItems: [new DisposalInUseItemInput(asset, item)])));
+            ContractRef: "Decizia 7/2026", InUseItems: [new DisposalInUseItemInput(asset, item)], ToInUseCause: ToInUseCauses.NoLongerFixedAsset)));
         Assert.Equal([item], draft.InUseItems.Select(i => i.ItemId));
 
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
@@ -199,6 +211,14 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal((1m, 2_400m), (position.Quantity, position.Value));
         Assert.Contains((await Send(new GetInUseRecords(ExitDay, EmployeeId: admin))).Rows, r => r.Id == position.Id && r.ItemId == item);
         Assert.Equal([("8035", 2_400m, 0m)], await Posted(nameof(ObiectInventarDatInFolosinta), "inUseIssueId", issue.Id, FixedAssetDocumentTypes.InUseIssue));
+
+        // Nota iesirii: valoarea neta „303 = 21x”, apoi „603 = 303”; fara 6583 (bunul nu iese din entitate).
+        Assert.Equal(ToInUseCauses.NoLongerFixedAsset, exited.ToInUseCause);
+        var note = await Posted(nameof(MijlocFixIesit), "assetDisposalId", exited.Id, FixedAssetDocumentTypes.AssetDisposal);
+        var stock = Assert.Single(note, n => n.Account == "303");
+        Assert.True(stock.Debit > 0m && stock.Debit == stock.Credit);
+        Assert.Contains(("603", stock.Debit, 0m), note);
+        Assert.DoesNotContain(note, n => n.Account == "6583");
 
         // Stornarea iesirii storneaza si darea: pozitia ramane fara cantitate.
         await Send(new ReverseAssetDisposal(exited.Id, ExitDay, "Greșit", exited.RowVersion));

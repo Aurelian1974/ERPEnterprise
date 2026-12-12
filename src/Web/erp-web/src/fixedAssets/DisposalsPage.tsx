@@ -17,7 +17,7 @@ import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } fr
 import { PdfButton } from './PdfButton';
 import { useInUseItems } from './inUseApi';
 import {
-  bookOf, contractMismatches, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
+  bookOf, contractMismatches, DISPOSAL_DOCUMENT_TYPE, TO_IN_USE_CAUSES, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
   SHORTAGE_TREATMENTS, useDisposal, useDisposals, useRecoveryWarehouses, type ChargeDraft, type Disposal, type DisposalCharge, type DisposalDraft, type DisposalMemberDraft,
   type ManualKind, type RecoveryDraft,
 } from './disposalsApi';
@@ -151,6 +151,7 @@ function DisposalPanel({ id, options, permissions }: {
             {t(kindKey(data.disposalKind))} · {dateText(data.documentDate)}{data.reasonName == null ? '' : ` · ${data.reasonName}`}
             {data.partnerName == null ? '' : ` · ${data.partnerName}`}
             {data.contractRef == null ? '' : ` · ${data.contractRef}`}
+            {data.toInUseCause == null ? '' : ` · ${t(`fa.imf.toInUseCause.${String(data.toInUseCause)}` as TextKey)}`}
             {data.inUseIssueId == null ? '' : ` · `}
             {data.inUseIssueId != null && <Link to={`/mijloace-fixe/dare-folosinta?id=${data.inUseIssueId}`}>{data.inUseIssueNumber ?? t('fa.imf.inUseIssue')}</Link>}
             {data.isSponsorship ? ` · ${t('fa.imf.sponsorship')}` : ''}
@@ -316,6 +317,7 @@ const draftOf = (kind: ManualKind, document: Disposal | undefined): DisposalDraf
   notes: document?.notes ?? '',
   partner: document?.partnerId == null ? null : { id: document.partnerId, name: document.partnerName ?? '' },
   contractRef: document?.contractRef ?? '', isSponsorship: document?.isSponsorship ?? false, investmentAccountCode: document?.investmentAccountCode ?? '',
+  toInUseCause: document?.toInUseCause ?? null,
   assets: (document?.lines ?? []).filter((l) => l.parentLineId == null)
     .map((l) => ({
       id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, incomeAmount: l.incomeAmount == null ? '' : plain.format(l.incomeAmount),
@@ -460,6 +462,13 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
         {withPartner && <p className="muted small">{t(kind === 'DONATION' ? 'fa.imf.donationHint' : 'fa.imf.contributionHint')}</p>}
         {kind === 'TO_OB' && (
           <div className="cols3">
+            <label className="stacked">{t('fa.imf.toInUseCause')}
+              <select className="cell-input" value={draft.toInUseCause ?? ''}
+                onChange={(e) => setDraft({ ...draft, toInUseCause: e.target.value === '' ? null : Number(e.target.value) })}>
+                <option value="">{t('fa.imf.toInUseCause.choose')}</option>
+                {TO_IN_USE_CAUSES.map((c) => <option key={c} value={c}>{t(`fa.imf.toInUseCause.${String(c)}` as TextKey)}</option>)}
+              </select>
+            </label>
             <label className="stacked">{t('fa.imf.decision')}
               <input className="cell-input" value={draft.contractRef} maxLength={100} onChange={(e) => setDraft({ ...draft, contractRef: e.target.value })} />
             </label>

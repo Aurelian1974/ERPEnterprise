@@ -405,6 +405,25 @@ JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
 
+-- Trecerea mijlocului fix in obiecte de inventar (02.15 M5 3.7, raspunsul 2 al expertului contabil; OMFP 1802, functiunea conturilor 303, 603 si
+-- 1174): bunul nu iese din entitate, deci fara 6583. Valoarea neta „303 = 21x” (TO_OB_NET), apoi darea in folosinta in aceeasi zi „603 = 303”
+-- (TO_OB_EXPENSE, cu centrul de cost) sau, la corectia unei erori din exercitiile anterioare, „1174 = 303” (TO_OB_PRIOR_YEARS). Se adauga variantei
+-- standard a modelului MijlocFixIesit, doar daca lipsesc.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (50, 'AssetDisposal', N'TO_OB_NET',         1, 'InventoryObjectStock',      N'303',  0),
+        (51, 'AssetDisposal', N'TO_OB_NET',         2, 'FixedAsset',                NULL,    0),
+        (52, 'AssetDisposal', N'TO_OB_EXPENSE',     1, 'InventoryObjectExpense',    N'603',  4),
+        (53, 'AssetDisposal', N'TO_OB_EXPENSE',     2, 'InventoryObjectStock',      N'303',  0),
+        (54, 'AssetDisposal', N'TO_OB_PRIOR_YEARS', 1, 'PriorYearsErrorCorrection', N'1174', 0),
+        (55, 'AssetDisposal', N'TO_OB_PRIOR_YEARS', 2, 'InventoryObjectStock',      N'303',  0))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
 -- Darea in folosinta a obiectelor de inventar (02.15 M6 3.1, pasul M6.1; ObiectInventarDatInFolosinta): componenta InUseValue pe linia „8035” debit, in
 -- partida simpla (cont in afara bilantului, OMFP 1802: nu intra in echilibrul notei); cheltuiala „603 = 303” o face bonul de consum. Cu analiticul pe
 -- persoana (InUsePersonAnalytics) nota poarta angajatul. Stornarea vine cu suma de semn opus.

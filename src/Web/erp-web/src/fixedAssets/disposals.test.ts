@@ -6,7 +6,7 @@ import { bookOf, contractMismatches, disposalErrors, emptyCharge, hasCondition, 
 
 const draft = (patch: Partial<DisposalDraft> = {}): DisposalDraft => ({
   kind: 'SCRAP', transactionTypeId: 1, date: '2026-12-15', reasonId: null, notes: '', partner: null, contractRef: '', isSponsorship: false,
-  investmentAccountCode: '', assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Stivuitor Balkancar', incomeAmount: '', charge: emptyCharge, inUseItem: null }],
+  investmentAccountCode: '', toInUseCause: null, assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Stivuitor Balkancar', incomeAmount: '', charge: emptyCharge, inUseItem: null }],
   members: [{ employeeId: 7, isChairman: true, role: 'Președinte' }], warehouseId: null, recoveries: [], ...patch,
 });
 
@@ -53,14 +53,15 @@ describe('ciorna ieșirii', () => {
     expect(isManualKind('SHORTAGE')).toBe(true);
   });
 
-  it('trecerea în OB cere articolul obiect de inventar pe fiecare fișă (M6.4)', () => {
-    const toOb = (item: { id: number; label: string } | null): DisposalDraft => ({
+  it('trecerea în OB cere articolul obiect de inventar pe fiecare fișă (M6.4) și motivul (răspunsul 2)', () => {
+    const toOb = (item: { id: number; label: string } | null, cause: number | null = 3): DisposalDraft => ({
       kind: 'TO_OB', transactionTypeId: 1, date: '2026-12-15', reasonId: null, notes: '', partner: null, contractRef: '', isSponsorship: false,
-      investmentAccountCode: '', members: [], warehouseId: null, recoveries: [],
+      investmentAccountCode: '', toInUseCause: cause, members: [], warehouseId: null, recoveries: [],
       assets: [{ id: 5, inventoryNumber: 'MF 000005', name: 'Imprimantă', incomeAmount: '', charge: emptyCharge, inUseItem: item }],
     });
     expect(disposalErrors(toOb(null))).toEqual(['fa.imf.inUseItemRequired']);
     expect(disposalErrors(toOb({ id: 9, label: 'OB-IMP · Imprimantă' }))).toEqual([]);
+    expect(disposalErrors(toOb({ id: 9, label: 'OB-IMP · Imprimantă' }, null))).toEqual(['fa.imf.toInUseCauseRequired']);
     expect(isManualKind('TO_OB')).toBe(true);
     expect([hasCondition('SCRAP'), hasCondition('TO_OB'), hasCondition('DONATION')]).toEqual([true, true, false]);
   });

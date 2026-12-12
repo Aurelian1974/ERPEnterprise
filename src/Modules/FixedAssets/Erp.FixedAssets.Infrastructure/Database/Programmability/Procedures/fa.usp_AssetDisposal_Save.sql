@@ -18,7 +18,8 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetDisposal_Save
     @ContractRef         nvarchar(100) = NULL,
     @IsSponsorship       bit = 0,
     @InvestmentAccountCode varchar(20) = NULL,
-    @Charges             fa.AssetDisposalChargeList READONLY
+    @Charges             fa.AssetDisposalChargeList READONLY,
+    @ToInUseCause        tinyint = NULL
 AS
 BEGIN
     -- Ciorna iesirii (02.15 M5 3.1), in tranzactia aplicatiei (SP-03): antetul, fisele si comisia, inlocuite la fiecare salvare; aprobarea data se
@@ -54,6 +55,8 @@ BEGIN
         THROW 65406, N'Materialele recuperate se trec numai la casare.', 1;
     IF @DisposalKind <> 'DONATION' AND EXISTS (SELECT 1 FROM @Lines WHERE ContractValue IS NOT NULL)
         THROW 65406, N'Valoarea din contract se trece numai la donație.', 1;
+    IF (@DisposalKind = 'TO_OB' AND ISNULL(@ToInUseCause, 0) NOT IN (1, 2, 3)) OR (@DisposalKind <> 'TO_OB' AND @ToInUseCause IS NOT NULL)
+        THROW 65406, N'Motivul trecerii în obiecte de inventar se alege numai la trecerea în OB și este obligatoriu acolo.', 1;
     IF EXISTS (SELECT 1 FROM @Recoveries) AND @RecoveryWarehouseId IS NULL
         THROW 65406, N'Alegeți gestiunea în care intră materialele recuperate.', 1;
     IF EXISTS (SELECT 1 FROM @Recoveries WHERE Qty <= 0 OR UnitPrice < 0 OR Amount < 0)
@@ -91,9 +94,9 @@ BEGIN
     IF @Id IS NULL
     BEGIN
         INSERT INTO fa.AssetDisposal (CompanyId, TransactionTypeId, DisposalKind, DocumentDate, ReasonId, PartnerId, SourceDocumentType, SourceDocumentId,
-            Status, Notes, RecoveryWarehouseId, ContractRef, IsSponsorship, InvestmentAccountCode, CreatedBy)
+            Status, Notes, RecoveryWarehouseId, ContractRef, IsSponsorship, InvestmentAccountCode, ToInUseCause, CreatedBy)
         VALUES (@CompanyId, @TransactionTypeId, @DisposalKind, @DocumentDate, @ReasonId, @PartnerId, @SourceDocumentType, @SourceDocumentId, 1, @Notes,
-            @RecoveryWarehouseId, @ContractRef, ISNULL(@IsSponsorship, 0), @InvestmentAccountCode, @UserId);
+            @RecoveryWarehouseId, @ContractRef, ISNULL(@IsSponsorship, 0), @InvestmentAccountCode, @ToInUseCause, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -114,7 +117,7 @@ BEGIN
         UPDATE fa.AssetDisposal
         SET DocumentDate = @DocumentDate, ReasonId = @ReasonId, PartnerId = @PartnerId, SourceDocumentType = @SourceDocumentType,
             SourceDocumentId = @SourceDocumentId, Notes = @Notes, RecoveryWarehouseId = @RecoveryWarehouseId, ContractRef = @ContractRef,
-            IsSponsorship = ISNULL(@IsSponsorship, 0), InvestmentAccountCode = @InvestmentAccountCode, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            IsSponsorship = ISNULL(@IsSponsorship, 0), InvestmentAccountCode = @InvestmentAccountCode, ToInUseCause = @ToInUseCause, ApprovedAt = NULL, ApprovedBy = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
 
         DELETE FROM fa.AssetDisposalLine WHERE AssetDisposalId = @Id AND ParentLineId IS NOT NULL;
