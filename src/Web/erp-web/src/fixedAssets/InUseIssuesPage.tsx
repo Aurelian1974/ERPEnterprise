@@ -30,7 +30,7 @@ const FILTERS: readonly { readonly key: string; readonly status?: number; readon
 ];
 
 /**
- * Mijloace fixe › Dare în folosință (m6-02, pasul M6.1): darea din bonul de consum (OBF-BC, cu nota 8039) se completează cu primitorii, preluarea
+ * Mijloace fixe › Dare în folosință (m6-02, pasul M6.1): darea din bonul de consum (OBF-BC, cu nota 8035) se completează cu primitorii, preluarea
  * inițială (OBF-INI, fără notă) se introduce manual. „De dat în folosință” = ciornele cu linii fără persoană și fără locație.
  */
 export function InUseIssuesPage() {
@@ -371,7 +371,7 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
   };
   const opening = document.behavior === IN_USE_OPENING_BEHAVIOR && document.status === 1;
   const check = useInUseOpeningCheck(document.documentDate, document.id, opening && canIssue);
-  // Preluarea nepotrivită cu soldul 8039 (65790) se validează numai cu motivul diferenței, cerut la confirmare.
+  // Preluarea nepotrivită cu soldul 8035 (65790) se validează numai cu motivul diferenței, cerut la confirmare.
   const validate = async () => {
     setBusy(true);
     setError(undefined);

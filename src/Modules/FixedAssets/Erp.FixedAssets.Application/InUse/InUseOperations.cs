@@ -13,7 +13,7 @@ namespace Erp.FixedAssets.Application.InUse;
 // Miscarile si iesirile din folosinta (02.15 M6 3.2, 3.3, 4.4; pasul M6.3): un singur document fa.InUseOperation pe patru feluri - transferul OBT-MAN
 // (pozitia, si partial, la alta persoana sau locatie), restituirea OBR-MAN (la o locatie de depozitare a obiectelor folosite, cu starea), casarea OBC-MAN
 // (comisia, materialele recuperate prin portul Stocurilor, procesul-verbal) si lipsa OBC-LIP (imputata, neimputabila, asigurata). Transferul si
-// restituirea nu schimba soldul 8039 (ObiectInventarMutat, fara nota); casarea si lipsa il scad (ObiectInventarScosDinFolosinta, „8039” credit), iar
+// restituirea nu schimba soldul 8035 (ObiectInventarMutat, fara nota); casarea si lipsa il scad (ObiectInventarScosDinFolosinta, „8035” credit), iar
 // lipsa imputata are „4282/461 = 7581” fara TVA, ca la mijloacele fixe (M5.6). Stornarea anuleaza miscarile (65780 dupa o miscare ulterioara).
 
 public static class InUseOperationKinds
@@ -253,7 +253,7 @@ public static class InUseOperationCalculations
     public static bool RequiresVatAdjustment(byte? treatment) => treatment is ShortageTreatments.Imputed or ShortageTreatments.NonImputable;
 
     /// <summary>
-    /// Nota iesirii (modelul ObiectInventarScosDinFolosinta): InUseValue pe pozitie („8039” credit, partida simpla, cu centrul de cost si articolul) si, la
+    /// Nota iesirii (modelul ObiectInventarScosDinFolosinta): InUseValue pe pozitie („8035” credit, partida simpla, cu centrul de cost si articolul) si, la
     /// lipsa imputata, InUseCharge (CHARGE_EMPLOYEE „4282 = 7581”, CHARGE_THIRD_PARTY „461 = 7581” cu partenerul), fara TVA. Angajatul notei: cel imputat,
     /// cand e unul singur; altfel, cu analiticul pe persoana, detinatorul unic al pozitiilor.
     /// </summary>

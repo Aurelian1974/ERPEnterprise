@@ -9,7 +9,7 @@ Modulul 02.15 are schema SQL `fa`, prefixul de cod `Erp.FixedAssets` și plaja d
 - Produs ERP licențiat, instalat on-premise, o bază SQL Server per grup de firme, collation `Latin1_General_100_CS_AS_SC_UTF8` (case sensitive, `SQL-21`); căutările fără diacritice folosesc coloane calculate cu `Latin1_General_100_CI_AI_SC_UTF8` (`SQL-25`). Monolit modular .NET 10 + MediatR; Dapper și proceduri stocate, **fără EF Core sau alt ORM**. Fără componente plătite.
 - **Un mijloc fix e o fișă, nu stoc.** Fiecare bun are fișa lui (`fa.Asset`), cu număr de inventar unic în firmă, cantitate 1 și valori proprii. Articolul din Nucleu (`core.Item` cu `ItemType` = mijloc fix) descrie doar ce s-a cumpărat; fișa descrie bunul concret. O linie de factură cu 5 laptopuri dă 5 fișe (M2).
 - **Valorile se țin pe regimuri** (`AssetBook`): **contabil** (`BOOK`, singurul contat), **fiscal** (`TAX`, necontat, folosit pentru amortizarea fiscală și diferențele din D101) și, opțional pe firmă, **IFRS** (`IFRS`, necontat, raportat prin planurile alternative C1). Fiecare regim are metoda, durata, valoarea de intrare, amortizarea și deprecierea lui.
-- **Obiectele de inventar** (bunuri sub prag sau cu durată sub un an) sunt stoc cât stau în magazie (Stocuri, conturile `303` / `3xx`). La darea în folosință, bonul de consum din Stocuri S2 le trece pe cheltuială (`603` = `303`), iar acest modul deschide **evidența de folosință** pe persoană și locație, ținută extrabilanțier (`8039`). Obiectele în folosință nu mai sunt stoc (decizia aprobată pe 27.11.2026, detaliată în M6).
+- **Obiectele de inventar** (bunuri sub prag sau cu durată sub un an) sunt stoc cât stau în magazie (Stocuri, conturile `303` / `3xx`). La darea în folosință, bonul de consum din Stocuri S2 le trece pe cheltuială (`603` = `303`), iar acest modul deschide **evidența de folosință** pe persoană și locație, ținută extrabilanțier (`8035`). Obiectele în folosință nu mai sunt stoc (decizia aprobată pe 27.11.2026, detaliată în M6).
 - **Tipul de tranzacție** (`core.TransactionType`) și **legăturile între documente** (`core.DocumentLink`, cu grupul de consum și cantitatea pe linie) sunt definite în Nucleu §3.6 și sunt deja folosite de Achiziții și Vânzări. Comportamentul fiecărei tranzacții e scris în cod (`ITransactionBehavior`). Clientul poate crea tranzacții proprii doar pe comportamentele livrate (altă denumire, alte drepturi, alte valori implicite, alte semnale pentru contare). Nu poate scrie SQL.
 - **Contarea nu se face în modul.** Documentele publică evenimente cu blocul `Accounting` (C2 §3.1), cu componente noi (`AssetCost`, `Depreciation`, `Impairment`, `RevaluationSurplus`...) și cu `AssetGroupId` pe componentă; conturile se rezolvă în C2 prin cheile de cont noi din 3.9. Regimul fiscal și cel IFRS nu produc note.
 - Rotunjirea se face doar prin `IPrecisionService` (P7, `NET-14`). Valorile pe `decimal(19,4)`, rotunjite la 2 zecimale pe linie și pe document (`SQL-07`); cotele lunare de amortizare se rotunjesc la 2 zecimale, iar diferența de rotunjire se închide în ultima lună de amortizare (3.6).
@@ -89,7 +89,7 @@ Codul tipului de document e același în `core.NumberSeries`, în `core.Transact
 | `AssetConservation` | Punere în conservare și repunere în funcțiune | `CNS` | Nu (suspendă sau reia amortizarea pe regimurile din setare, 3.11) | M4 |
 | `AssetRestructure` | Compunere (mai multe fișe → una) și descompunere (o fișă → mai multe), cu PV | `CDM` | Da, doar reclasificare între `21x` / `28xx` dacă grupele diferă; fără efect în rezultat | M4 |
 | `AssetDisposal` | Ieșire: vânzare (legată de factura din Vânzări), casare, lipsă la inventar, donație, aport, transfer în grup, trecere în obiecte de inventar | `IMF` | Da: `28xx` = `21x`, `6583` = `21x`, `105` = `1175` | M5 |
-| `InUseIssue` | Dare în folosință a obiectelor de inventar (generată din bonul de consum S2, sau preluare inițială) | `OBF` | Doar extrabilanțier (`8039`, evidența de folosință) | M6 |
+| `InUseIssue` | Dare în folosință a obiectelor de inventar (generată din bonul de consum S2, sau preluare inițială) | `OBF` | Doar extrabilanțier (`8035`, evidența de folosință) | M6 |
 | `InUseTransfer` | Transfer de obiecte de inventar între persoane sau locații | `OBT` | Nu | M6 |
 | `InUseReturn` | Restituire în magazie (la plecarea angajatului sau la schimbarea locului) | `OBR` | Extrabilanțier | M6 |
 | `InUseWriteOff` | Scoatere din folosință și casare a obiectelor de inventar | `OBC` | Extrabilanțier; materialele recuperate intră în stoc (Stocuri) | M6 |
@@ -215,7 +215,7 @@ Grupa e unitatea de configurare contabilă a firmei: spune pe ce conturi stă un
 | --- | --- | --- |
 | `CompanyId` | `int` | Firma |
 | `Code`, `Name` | `varchar(20)`, `nvarchar(100)` | Unic în firmă |
-| `Nature` | `tinyint` | 1 Corporală · 2 Necorporală · 3 Teren (neamortizabil) · 4 Investiție în curs · 5 Obiect de inventar (pentru evidența de folosință și conturile `303` / `603` / `8039`) |
+| `Nature` | `tinyint` | 1 Corporală · 2 Necorporală · 3 Teren (neamortizabil) · 4 Investiție în curs · 5 Obiect de inventar (pentru evidența de folosință și conturile `303` / `603` / `8035`) |
 | `DefaultClassificationId` | `int NULL` | Clasa propusă din catalog (frunză); obligatorie pentru `Nature = 1` cu amortizare |
 | `AssetAccountCode` | `varchar(20)` | Contul de imobilizare (`212`, `2131`, `2133`, `214`, `205`, `208`, `2111`...) — frunză în planul firmei (C1) |
 | `DepreciationAccountCode` | `varchar(20) NULL` | Contul de amortizare (`2812`, `2813`, `2814`, `2805`, `2808`); `NULL` doar pentru terenuri |
@@ -247,7 +247,7 @@ Grupele livrate pentru fiecare firmă la activarea modulului (`MIG-06`), cu cont
 | `SOFT` | Programe informatice și licențe | Necorporală | `208` | `2808` | Liniar, 36 luni | Liniar, 36 luni |
 | `CONC` | Concesiuni, brevete, mărci | Necorporală | `205` | `2805` | Liniar | Liniar |
 | `INC` | Investiții în curs | Investiție | `231` | — | — | — |
-| `OB` | Obiecte de inventar în folosință | Obiect de inventar | `303` (în magazie) / `8039` (în folosință) | — | — | — |
+| `OB` | Obiecte de inventar în folosință | Obiect de inventar | `303` (în magazie) / `8035` (în folosință) | — | — | — |
 
 ### 3.6 Regimurile și profilurile de amortizare
 
@@ -359,7 +359,7 @@ Modulele nu știu conturi (C2 §3.1). Mijloacele fixe trimit în `AccountingPayl
 | `AssetSupplierPayable` | — | `AssetSupplierPayable` (`404`); folosit de A5 pe liniile de imobilizare (precizare la A5) |
 | `AssetPendingIntake` | — | `AssetPendingIntake` (`231.PRL`, analitic „Imobilizări de preluat”); debitat de A5, creditat de intrarea M2 |
 | `LeaseLiability` | — | `LeaseLiability` (`167`, datoria de leasing financiar) |
-| `InventoryObjectInUse` | — | `InventoryObjectInUse` (`8039`, extrabilanțier) |
+| `InventoryObjectInUse` | — | `InventoryObjectInUse` (`8035`, extrabilanțier) |
 | `ContributionInKind` / `DonationReceived` | — | `ContributionInKind` (`1012` sau `456`) / `DonationReceived` (`4753`) |
 | `InventorySurplusReceived` / `InvestmentSubsidyIncome` | — | `InventorySurplusReceived` (`4754`, plusurile de inventar de natura imobilizărilor) / `InvestmentSubsidyIncome` (`7584`, venitul din reluarea `475x`; M7.8) |
 
@@ -378,7 +378,7 @@ Modulele nu știu conturi (C2 §3.1). Mijloacele fixe trimit în `AccountingPayl
 | `MijlocFixModificat` · reevaluare | Creștere: `21x` = `105` (sau `7813` până la deprecierea anterioară); descreștere: `105` = `21x`, apoi `6813` = `21x`; eliminarea amortizării (metoda netă): `28xx` = `21x` | M4 |
 | `MijlocFixModificat` · transfer surplus | `105` = `1175` (lunar, pe măsura amortizării, sau la ieșire, setare 3.11) | M3, M5 |
 | `MijlocFixIesit` | `28xx` = `21x` (amortizarea), `6583` = `21x` (valoarea rămasă), `105` = `1175` (rezerva rămasă), `4753` / `4754` = `7584` (restul nereluat al donației sau plusului, M7.8) | M5, M7 |
-| `ObiectInventarDatInFolosinta` | Extrabilanțier: debit `8039` (cheltuiala `603` = `303` o face bonul de consum S2) | M6 |
+| `ObiectInventarDatInFolosinta` | Extrabilanțier: debit `8035` (cheltuiala `603` = `303` o face bonul de consum S2) | M6 |
 
 ### 3.10 Nomenclatoarele modulului
 
@@ -615,7 +615,7 @@ Roluri livrate (noi, în Nucleu, pentru modulul Mijloace fixe): **Contabil mijlo
 | HG 2139/2004 (catalogul de clasificare și duratele normale de funcționare) | Nomenclatorul `AssetClassification` cu seed și istoric (3.4); durata fiscală în interval (2 regula 4) |
 | Codul fiscal art. 28 (amortizarea fiscală) | Regimul `TAX` separat; metodele permise pe categorie (3.6): clădirile doar liniar, degresivul cu coeficienții 1,5 / 2,0 / 2,5 și trecerea pe liniar, acceleratul cu cel mult 50 % în primul an; amortizarea din luna următoare punerii în funcțiune; plafonul și cota nedeductibilă pe autoturisme (3.5) |
 | Valoarea limită a mijloacelor fixe (acum 5.000 lei) | Pragul pe firmă cu istoric (3.7); rândul livrat are data activării modulului (decizia 6) |
-| OMFP 1802/2014 (reglementările contabile) | Recunoașterea, componentele, amortizarea pe durata de utilizare economică, deprecierea (`29xx`), reevaluarea cu rezerva `105` și transferul în `1175`, obiectele de inventar pe `303` / `603` / `8039`; conturile din grupele livrate (3.5) |
+| OMFP 1802/2014 (reglementările contabile) | Recunoașterea, componentele, amortizarea pe durata de utilizare economică, deprecierea (`29xx`), reevaluarea cu rezerva `105` și transferul în `1175`, obiectele de inventar pe `303` / `603` / `8035`; conturile din grupele livrate (3.5) |
 | OMFP 2634/2015 (documente financiar-contabile) | Registrul numerelor de inventar și fișa mijlocului fix ca formulare tipizate (M7); numerele de inventar unice și nerefolosite (3.8) |
 | Legea contabilității 82/1991 și OMFP 2861/2009 (inventarierea) | Inventarierea anuală a mijloacelor fixe și a obiectelor în folosință, pe locuri de folosință și responsabili (M7); etichetele (3.10) |
 | SAF-T D406 (secțiunea active, `MasterFiles/Assets` și `AssetTransactions`) | Codurile de tranzacție SAF-T pe fiecare document (intrare, amortizare, reevaluare, ieșire), mapate la tipurile din 3.1; precizare la C4, aplicată pe 27.11.2026 |
@@ -627,10 +627,10 @@ Integrări externe: niciuna în M1. Interne: Nucleu (firme, locații, angajați,
 
 - **Nucleu**: tipurile de serie `AssetInventoryNumber` și `InUseRecordNumber`; `EntityType = Asset` pentru proprietăți, cu `AppliesToAssetGroupIds`; rolurile noi din 8; pasul „Mijloace fixe” în asistentul de configurare.
 - **Finanțe C2**: cheile de cont și modelele de contare din 3.9; componentele noi în `AccountingPayload` (`AssetCost`, `Depreciation`, `Impairment`, `RevaluationSurplus`, `DisposalNetValue`) și câmpurile `AssetGroupId`, `AssetId`, `InventoryNumber` pe componentă; jurnalul `MF` deja existent.
-- **Finanțe C3**: verificarea `DEPRECIATION` citește `IDepreciationStatusQuery` (M3); concordanțe noi: `21x` / `28xx` / `29xx` față de registrul mijloacelor fixe și `8039` față de evidența de folosință.
+- **Finanțe C3**: verificarea `DEPRECIATION` citește `IDepreciationStatusQuery` (M3); concordanțe noi: `21x` / `28xx` / `29xx` față de registrul mijloacelor fixe și `8035` față de evidența de folosință.
 - **Finanțe C4**: D101 primește diferențele contabil–fiscal din regimul `TAX`; D406 active citește fișele și documentele modulului.
 - **Achiziții A5**: `NonStockAssetKind` primește valoarea 2 (investiție în curs, merge la `INC-FF`); propunerea pe linie folosește `IAssetThresholdPolicy`; liniile de imobilizare se contează `231.PRL` = `404` (cheile `AssetPendingIntake` și `AssetSupplierPayable`), iar intrarea M2 mută valoarea pe `21x`.
-- **Stocuri S2**: bonul de consum cu obiecte de inventar publică liniile cu `PersonId` / `LocationId` primitor, consumate de `OBF-BC`; contul `8039` nu mai e trecut de varianta de model a grupei din S2, ci de evenimentul `ObiectInventarDatInFolosinta` (M6).
+- **Stocuri S2**: bonul de consum cu obiecte de inventar publică liniile cu `PersonId` / `LocationId` primitor, consumate de `OBF-BC`; contul `8035` nu mai e trecut de varianta de model a grupei din S2, ci de evenimentul `ObiectInventarDatInFolosinta` (M6).
 - **Vânzări V1, V5**: tranzacția nouă `FV-MF` „Factură de vânzare a mijloacelor fixe”, cu linia legată de fișă (`AssetId` obligatoriu), venitul pe cheia `AssetSaleIncome` și ieșirea generată în aceeași tranzacție SQL prin `IAssetDisposalPort` (M5).
 
 ## 10. Rapoarte

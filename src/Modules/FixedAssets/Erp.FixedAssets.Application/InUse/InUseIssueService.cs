@@ -7,7 +7,7 @@ namespace Erp.FixedAssets.Application.InUse;
 
 /// <summary>
 /// Validarea si stornarea darii in folosinta (02.15 M6 3.1, 4.4), comune comenzilor din ecran si portului din Stocuri: perioada, numarul, pozitiile
-/// calculate in C#, evenimentul ObiectInventarDatInFolosinta cu nota 8039 (numai la OBF-BC) si auditul.
+/// calculate in C#, evenimentul ObiectInventarDatInFolosinta cu nota 8035 (numai la OBF-BC) si auditul.
 /// </summary>
 public sealed class InUseIssueService(IInUseIssueStore store, IFixedAssetConfigurationStore configuration, INumberSeriesService numbers,
     OperationPeriodGuard periods, IPrecisionService precision, IOutbox outbox, ICurrentContext context, IAuditScope audit)

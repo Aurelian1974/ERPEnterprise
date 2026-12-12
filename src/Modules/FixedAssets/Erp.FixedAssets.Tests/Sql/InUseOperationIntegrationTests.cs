@@ -12,7 +12,7 @@ namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>
 /// Miscarile si iesirile din folosinta (02.15 M6 3.2, 3.3, 4.4; pasul M6.3, M6-A3): transferul partial imparte pozitia (65751, 65754), restituirea
-/// cere locatia de depozitare a obiectelor folosite, casarea cere comisia (65770) si da nota „8039” credit, lipsa imputata „4282 = 7581” fara TVA cu
+/// cere locatia de depozitare a obiectelor folosite, casarea cere comisia (65770) si da nota „8035” credit, lipsa imputata „4282 = 7581” fara TVA cu
 /// imputarea; transferul nu schimba evidenta totala; stornarea e refuzata dupa o miscare ulterioara (65780), iar darea nu se mai storneaza dupa transfer.
 /// Evidenta pentru concordanta IN_USE urmeaza pozitiile.
 /// </summary>
@@ -175,33 +175,33 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A3")]
-    public async Task The_write_off_needs_the_committee_and_credits_8039_and_the_charged_shortage_posts_4282_7581_without_vat()
+    public async Task The_write_off_needs_the_committee_and_credits_8035_and_the_charged_shortage_posts_4282_7581_without_vat()
     {
         Allow();
         var admin = await Admin();
         var chair = await Item("Scaun ergonomic");
         var (_, record) = await Issued(chair, 2m, 900m, admin, await CostCenter());
 
-        // Casarea fara comisie (65770); cu comisie: o bucata scoasa din folosinta, nota „8039” credit 900.
+        // Casarea fara comisie (65770); cu comisie: o bucata scoasa din folosinta, nota „8035” credit 900.
         var draft = await Operation("OBC-MAN", new InUseOperationLineInput(1, record, 1m));
         Assert.Equal("FA_INUSE_COMMITTEE_REQUIRED", await Error(() => Send(new ValidateInUseOperation(draft.Id, draft.RowVersion))));
         var withCommittee = await Send(new SaveInUseOperation(draft.Id, Date, "Uzură", null, [new InUseOperationLineInput(1, record, 1m)],
             [new DisposalMemberInput(admin, true, "Președinte")], draft.RowVersion));
         var writeOff = await Validated(withCommittee);
         Assert.Equal((1m, 900m), await Balance(record));
-        Assert.Equal([("8039", 0m, 900m)], await Posted(writeOff.Id));
+        Assert.Equal([("8035", 0m, 900m)], await Posted(writeOff.Id));
         Erp.Pdf.PdfSetup.Configure(null);
         var pdf = await Send(new PrintInUseOperation(writeOff.Id));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.True(pdf.Content.Length > 1000);
 
-        // Lipsa imputata angajatului: „8039” credit 900 si „4282 = 7581” 1.100 fara TVA; evenimentul imputarii.
+        // Lipsa imputata angajatului: „8035” credit 900 si „4282 = 7581” 1.100 fara TVA; evenimentul imputarii.
         Assert.Equal(InUseErrorCodes.Invalid, await Error(async () => await Validated(await Operation("OBC-LIP",
             new InUseOperationLineInput(1, record, 1m, Treatment: 1)))));
         var shortage = await Validated(await Operation("OBC-LIP", new InUseOperationLineInput(1, record, 1m, Treatment: 1, ChargeEmployeeId: admin,
             ChargeAmount: 1_100m, DecisionRef: "Decizia 12/2026")));
         Assert.Equal((0m, 0m), await Balance(record));
-        Assert.Equal([("4282", 1_100m, 0m), ("7581", 0m, 1_100m), ("8039", 0m, 900m)], await Posted(shortage.Id));
+        Assert.Equal([("4282", 1_100m, 0m), ("7581", 0m, 1_100m), ("8035", 0m, 900m)], await Posted(shortage.Id));
         Assert.Equal(1, await Query<int>("""
             SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%.ImputareObiectInventarInregistrata' AND Payload LIKE @Id
             """, new { Id = $"%\"inUseOperationId\":{shortage.Id},%" }));

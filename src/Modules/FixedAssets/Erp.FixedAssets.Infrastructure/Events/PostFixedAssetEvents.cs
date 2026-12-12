@@ -41,7 +41,7 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetA
     /// <summary>Iesirea (M5.1): amortizarea lunii, scoaterea din evidenta si rezerva transferata; stornarea cu sumele de semn opus.</summary>
     public Task HandleAsync(MijlocFixIesit evt, CancellationToken ct) => Post(evt, nameof(MijlocFixIesit), evt.Accounting, ct);
 
-    /// <summary>Darea in folosinta din bonul de consum (M6.1): 8039 debit in afara bilantului, partida simpla; OBF-INI vine fara nota.</summary>
+    /// <summary>Darea in folosinta din bonul de consum (M6.1): 8035 debit in afara bilantului, partida simpla; OBF-INI vine fara nota.</summary>
     public Task HandleAsync(ObiectInventarDatInFolosinta evt, CancellationToken ct) => Post(evt, nameof(ObiectInventarDatInFolosinta), evt.Accounting, ct);
 
     public Task HandleAsync(BunTertMiscat evt, CancellationToken ct) => Post(evt, nameof(BunTertMiscat), evt.Accounting, ct);

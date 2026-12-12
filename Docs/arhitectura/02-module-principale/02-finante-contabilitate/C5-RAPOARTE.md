@@ -363,7 +363,7 @@ Criteriile C5-A1, C5-A2 și C5-A5 sunt critice: balanța e baza tuturor celorlal
 Modulul 02.15 ([README](../15-mijloace-fixe/README.md), părțile M1–M7) a fost adăugat pe 27.11.2026. Precizările de mai jos completează acest document; unde textul de mai sus spune altceva, precizarea are prioritate.
 
 - **Situația activelor imobilizate (F40)** se completează din `IFixedAssetStatementQuery` ([M7 §6](../15-mijloace-fixe/M7-INVENTARIERE-RAPOARTE.md)), pe categoriile formularului.
-- **Registrul-inventar** primește elementele conturilor de imobilizări și ale `8039` din `IAssetCountResultQuery` (inventarierea M7), cu valoarea contabilă și de inventar.
+- **Registrul-inventar** primește elementele conturilor de imobilizări și ale `8035` din `IAssetCountResultQuery` (inventarierea M7), cu valoarea contabilă și de inventar.
 
 ## Precizări din 02.13 Raportare și BI (aplicate pe 27.11.2026)
 

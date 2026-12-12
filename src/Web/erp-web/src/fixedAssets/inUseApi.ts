@@ -149,7 +149,7 @@ export const inUseApi = {
   save: async (id: number, d: InUseDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/in-use/issues/{id}', {
     params: { path: { id } }, body: { id, documentDate: d.date, notes: text(d.notes), lines: lines(d), rowVersion },
   })),
-  /** openingMismatchReason: motivul confirmat cand preluarea inițială nu se potrivește cu soldul 8039 (65790, pasul M6.4). */
+  /** openingMismatchReason: motivul confirmat cand preluarea inițială nu se potrivește cu soldul 8035 (65790, pasul M6.4). */
   validate: async (id: number, rowVersion: string, openingMismatchReason?: string) => unwrap(await api.POST('/api/fixed-assets/in-use/issues/{id}/validate', {
     params: { path: { id } }, body: { id, rowVersion, openingMismatchReason: openingMismatchReason ?? null },
   })),
@@ -162,7 +162,7 @@ export const inUseApi = {
   })),
 };
 
-/** Codul erorii de nepotrivire a preluării inițiale cu soldul 8039 (65790). */
+/** Codul erorii de nepotrivire a preluării inițiale cu soldul 8035 (65790). */
 export const OPENING_MISMATCH = 'FA_INUSE_OPENING_MISMATCH';
 
 /** Antetul fișierului de preluare inițială (exemplul din ecran). */
@@ -170,7 +170,7 @@ export const OPENING_CSV_HEADER = 'CodArticol;Marca;Locatie;CentruCost;Cantitate
 
 export type InUseOpeningCheck = S['InUseOpeningCheckDto'];
 
-/** Evidența în folosință (cu ciorna dată) față de soldul 8039 la data documentului. */
+/** Evidența în folosință (cu ciorna dată) față de soldul 8035 la data documentului. */
 export function useInUseOpeningCheck(date: string, issueId: number | undefined, enabled: boolean) {
   return useQuery({
     queryKey: [...inUseKeys.all, 'opening-check', date, issueId ?? 0] as const,

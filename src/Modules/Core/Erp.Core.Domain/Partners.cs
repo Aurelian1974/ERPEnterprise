@@ -71,7 +71,7 @@ public enum ItemType : byte
     Packaging = 7,
     FixedAsset = 8,
 
-    /// <summary>Obiect de inventar (02.15 M6): stoc in magazie, evidenta de folosinta 8039 dupa bonul de consum.</summary>
+    /// <summary>Obiect de inventar (02.15 M6): stoc in magazie, evidenta de folosinta 8035 dupa bonul de consum.</summary>
     InventoryObject = 9,
 }
 

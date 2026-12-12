@@ -4,7 +4,7 @@ CREATE OR ALTER PROCEDURE fa.usp_InUseIssue_SetOpeningReason
     @Reason     nvarchar(500)
 AS
 BEGIN
-    -- Motivul confirmat al diferentei dintre preluarea initiala si soldul 8039 (02.15 M6 7, 65790; pasul M6.4), pe darea OBF-INI tocmai validata, in
+    -- Motivul confirmat al diferentei dintre preluarea initiala si soldul 8035 (02.15 M6 7, 65790; pasul M6.4), pe darea OBF-INI tocmai validata, in
     -- aceeasi tranzactie. Intoarce RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

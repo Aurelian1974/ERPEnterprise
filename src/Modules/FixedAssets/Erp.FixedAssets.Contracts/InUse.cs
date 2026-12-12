@@ -9,8 +9,8 @@ public sealed record InUsePositionValue(long InUseRecordId, int ItemId, string I
 
 /// <summary>
 /// Darea in folosinta a obiectelor de inventar (02.15 M6 5, pasul M6.1), la validarea OBF sau la stornarea ei (IsReversal, sumele cu semn opus).
-/// Accounting: nota extrabilantiera „8039” debit (componenta InUseValue, partida simpla), numai la darea din bonul de consum; preluarea initiala
-/// (OBF-INI) nu are nota, soldul 8039 vine din balanta de deschidere. Consumatori: C2 (nota), C3 (concordanta IN_USE).
+/// Accounting: nota extrabilantiera „8035” debit (componenta InUseValue, partida simpla), numai la darea din bonul de consum; preluarea initiala
+/// (OBF-INI) nu are nota, soldul 8035 vine din balanta de deschidere. Consumatori: C2 (nota), C3 (concordanta IN_USE).
 /// </summary>
 public sealed record ObiectInventarDatInFolosinta(long InUseIssueId, string Number, string TransactionCode, DateOnly DocumentDate, long? SourceStockIssueId,
     bool IsReversal, IReadOnlyList<InUsePositionValue> Positions) : IntegrationEvent, IAccountable
@@ -28,7 +28,7 @@ public sealed record InUseMovedPosition(long InUseRecordId, long? NewRecordId, i
 
 /// <summary>
 /// Transferul (OBT) sau restituirea (OBR) obiectelor de inventar in folosinta (02.15 M6 3.2, 5; pasul M6.3), la validare sau la stornare (IsReversal).
-/// Kind: TRANSFER sau RETURN. Soldul 8039 nu se schimba (decizia 5), deci fara nota. Consumatori: M7 (inventarierea pe locuri), 02.11.
+/// Kind: TRANSFER sau RETURN. Soldul 8035 nu se schimba (decizia 5), deci fara nota. Consumatori: M7 (inventarierea pe locuri), 02.11.
 /// </summary>
 public sealed record ObiectInventarMutat(long InUseOperationId, string Number, string TransactionCode, string Kind, DateOnly DocumentDate, bool IsReversal,
     IReadOnlyList<InUseMovedPosition> Positions) : IntegrationEvent;
@@ -43,7 +43,7 @@ public sealed record InUseRemovedPosition(long InUseRecordId, int ItemId, string
 
 /// <summary>
 /// Casarea (OBC-MAN) sau lipsa (OBC-LIP) obiectelor de inventar in folosinta (02.15 M6 3.3, 5; pasul M6.3), la validare sau la stornare (IsReversal,
-/// sumele cu semn opus). Kind: WRITE_OFF sau SHORTAGE. Accounting: componenta InUseValue pe „8039” credit (partida simpla) si, la lipsa imputata,
+/// sumele cu semn opus). Kind: WRITE_OFF sau SHORTAGE. Accounting: componenta InUseValue pe „8035” credit (partida simpla) si, la lipsa imputata,
 /// componenta InUseCharge („4282 = 7581” catre angajat, „461 = 7581” catre tert), fara TVA si fara cheltuiala noua. Consumatori: C2 (nota), C3, C4.
 /// </summary>
 public sealed record ObiectInventarScosDinFolosinta(long InUseOperationId, string Number, string TransactionCode, string Kind, DateOnly DocumentDate,

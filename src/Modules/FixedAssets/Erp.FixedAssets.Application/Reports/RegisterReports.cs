@@ -411,7 +411,7 @@ internal static class RegisterReportTables
                                 : r.KeyName is null ? "—" : $"{r.KeyCode} {r.KeyName}".Trim(),
                             r.Positions.ToString(CultureInfo.InvariantCulture), r.Quantity.Replace('.', ','), ReportText.Money(r.Value),
                             r.AverageAgeDays.ToString(CultureInfo.InvariantCulture)])],
-                        [$"Pozițiile în folosință la {ReportText.Day(asOf)}: {report.Positions}; valoarea (8039) {ReportText.Money(report.Value)}"]),
+                        [$"Pozițiile în folosință la {ReportText.Day(asOf)}: {report.Positions}; valoarea (8035) {ReportText.Money(report.Value)}"]),
                         $"obiecte-folosinta-{asOf:yyyyMMdd}");
                 }
         }

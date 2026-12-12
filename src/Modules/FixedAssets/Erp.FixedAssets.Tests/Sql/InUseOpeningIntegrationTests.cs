@@ -14,8 +14,8 @@ namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>
 /// Preluarea initiala si trecerea mijlocului fix in obiecte de inventar (02.15 M6 3.1, M5 3.7; pasul M6.4): importul CSV in ciorna OBF-INI (randurile
-/// gresite resping fisierul), validarea nepotrivita cu soldul 8039 cere motivul (65790), iar IMF-OB cere decizia pentru fisele neamortizate complet
-/// (65640) si articolul obiect de inventar, apoi deschide darea OBF-MF validata cu nota 8039, stornata odata cu iesirea.
+/// gresite resping fisierul), validarea nepotrivita cu soldul 8035 cere motivul (65790), iar IMF-OB cere decizia pentru fisele neamortizate complet
+/// (65640) si articolul obiect de inventar, apoi deschide darea OBF-MF validata cu nota 8035, stornata odata cu iesirea.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
@@ -94,7 +94,7 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-3.1")]
-    public async Task The_csv_import_creates_the_opening_draft_and_a_validation_off_the_8039_balance_needs_the_reason()
+    public async Task The_csv_import_creates_the_opening_draft_and_a_validation_off_the_8035_balance_needs_the_reason()
     {
         Allow();
         var (_, monitor) = await Item("Monitor 24\"");
@@ -118,7 +118,7 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal((byte)1, draft.Status);
         Assert.Equal([3_720m, 901m], draft.Lines.Select(l => l.Amount));
 
-        // Fara nota 8039 in balanta: evidenta nu se potriveste; validarea cere motivul (65790), cu motivul trece si il pastreaza.
+        // Fara nota 8035 in balanta: evidenta nu se potriveste; validarea cere motivul (65790), cu motivul trece si il pastreaza.
         var check = await Send(new GetInUseOpeningCheck(Day, draft.Id));
         Assert.False(check.Balanced);
         Assert.Equal(check.Register - check.Ledger, check.Difference);
@@ -162,7 +162,7 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
 
     [Fact]
     [Trait("Criteriu", "02.15-M5-3.7")]
-    public async Task The_asset_turned_into_an_inventory_object_needs_the_decision_and_the_item_then_opens_the_in_use_position_with_8039()
+    public async Task The_asset_turned_into_an_inventory_object_needs_the_decision_and_the_item_then_opens_the_in_use_position_with_8035()
     {
         Allow();
         await Execute("UPDATE fa.FixedAssetSettings SET InUseTracking = 1 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
@@ -193,7 +193,7 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         var position = Assert.Single(issue.Records);
         Assert.Equal((1m, 2_400m), (position.Quantity, position.Value));
         Assert.Contains((await Send(new GetInUseRecords(ExitDay, EmployeeId: admin))).Rows, r => r.Id == position.Id && r.ItemId == item);
-        Assert.Equal([("8039", 2_400m, 0m)], await Posted(nameof(ObiectInventarDatInFolosinta), "inUseIssueId", issue.Id, FixedAssetDocumentTypes.InUseIssue));
+        Assert.Equal([("8035", 2_400m, 0m)], await Posted(nameof(ObiectInventarDatInFolosinta), "inUseIssueId", issue.Id, FixedAssetDocumentTypes.InUseIssue));
 
         // Stornarea iesirii storneaza si darea: pozitia ramane fara cantitate.
         await Send(new ReverseAssetDisposal(exited.Id, ExitDay, "Greșit", exited.RowVersion));

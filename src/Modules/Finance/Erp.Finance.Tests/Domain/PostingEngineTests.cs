@@ -99,13 +99,13 @@ public sealed class PostingEngineTests
     {
         var inUse = new PostingModelDef("ObiectInventarDatInFolosinta", 4,
         [
-            new(1, 90, "Standard", [], [], [new(1, "InUseValue", 1, "InventoryObjectInUse", "8039")], Day.AddYears(-5)),
+            new(1, 90, "Standard", [], [], [new(1, "InUseValue", 1, "InventoryObjectInUse", "8035")], Day.AddYears(-5)),
         ]);
         var payload = new AccountingPayload("FixedAssets.InUseIssue", "OBF 1", Day, Day, "RON", 1m, [], [new("InUseValue", 3_720m, 3_720m)]);
 
         var single = PostingEngine.Build(inUse, payload, Context() with { IsOffBalance = code => code.StartsWith('8') });
         Assert.True(single.Succeeded, single.Details);
-        Assert.Equal([("8039", (byte)1, 3_720m)], single.Lines.Select(l => (l.AccountCode, l.Side, l.AmountRon)));
+        Assert.Equal([("8035", (byte)1, 3_720m)], single.Lines.Select(l => (l.AccountCode, l.Side, l.AmountRon)));
         Assert.Equal(PostingFailureReason.Unbalanced, PostingEngine.Build(inUse, payload, Context()).Failure);
     }
 

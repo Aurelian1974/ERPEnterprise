@@ -73,7 +73,7 @@ public sealed record ResolutionContext(Func<string, byte?, string?, string?> Rol
 
     /// <summary>
     /// Contul e in afara bilantului (clasa 8, C1 IsOffBalance): se inregistreaza in partida simpla (OMFP 1802), deci nu intra in echilibrul notei
-    /// (de exemplu 8039 la darea in folosinta a obiectelor de inventar, 02.15 M6).
+    /// (de exemplu 8035 la darea in folosinta a obiectelor de inventar, 02.15 M6).
     /// </summary>
     public Func<string, bool> IsOffBalance { get; init; } = _ => false;
 }

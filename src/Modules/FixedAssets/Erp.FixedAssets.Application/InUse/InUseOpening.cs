@@ -10,9 +10,9 @@ using FluentValidation;
 namespace Erp.FixedAssets.Application.InUse;
 
 // Preluarea initiala a obiectelor de inventar in folosinta (02.15 M6 3.1; pasul M6.4): importul CSV intr-o ciorna OBF-INI si comparatia evidentei cu
-// soldul 8039 din balanta (65790, confirmabila cu motivul la validare).
+// soldul 8035 din balanta (65790, confirmabila cu motivul la validare).
 
-/// <summary>Evidenta in folosinta (cu ciorna, daca e data) fata de soldul contului 8039 la data.</summary>
+/// <summary>Evidenta in folosinta (cu ciorna, daca e data) fata de soldul contului 8035 la data.</summary>
 public sealed record InUseOpeningCheckDto(DateOnly Date, decimal Register, decimal Ledger, decimal Difference, bool Balanced);
 
 /// <summary>Rezultatul importului: ciorna creata (numai fara erori), randurile, valoarea si erorile pe rand.</summary>
@@ -32,7 +32,7 @@ public static class InUseOpeningImport
 
     public const string Header = "CodArticol;Marca;Locatie;CentruCost;Cantitate;ValoareUnitara;Nota";
 
-    /// <summary>Rolul contabil al obiectelor in folosinta (contul 8039, modelul ObiectInventarDatInFolosinta).</summary>
+    /// <summary>Rolul contabil al obiectelor in folosinta (contul 8035, modelul ObiectInventarDatInFolosinta).</summary>
     public const string LedgerRole = "InventoryObjectInUse";
 
     public static InUseOpeningParse Parse(byte[] content)
@@ -110,7 +110,7 @@ public static class InUseOpeningImport
 
 /// <summary>
 /// Comparatia preluarii initiale cu balanta (65790): evidenta (toate pozitiile la sfarsitul datei, plus ciorna data) fata de soldul debitor al
-/// rolului InventoryObjectInUse (8039), citit prin Finante (ISubledgerLedgerQuery).
+/// rolului InventoryObjectInUse (8035), citit prin Finante (ISubledgerLedgerQuery).
 /// </summary>
 public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQuery ledger, ICurrentContext context)
 {
@@ -126,7 +126,7 @@ public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQu
         ArgumentNullException.ThrowIfNull(check);
         var ro = CultureInfo.GetCultureInfo("ro-RO");
         return new ErpException(ErpErrorKind.Validation, InUseErrorCodes.OpeningMismatch,
-            $"Obiectele în folosință ({check.Register.ToString("N2", ro)} lei) nu se potrivesc cu soldul 8039 din balanță "
+            $"Obiectele în folosință ({check.Register.ToString("N2", ro)} lei) nu se potrivesc cu soldul 8035 din balanță "
             + $"({check.Ledger.ToString("N2", ro)} lei); diferența {check.Difference.ToString("N2", ro)} lei. Confirmați preluarea cu motivul diferenței.");
     }
 }

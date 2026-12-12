@@ -194,7 +194,7 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ValidateInUseIssue").Saves<SavedInUseIssue>();
         fa.MapPost("/in-use/issues/{id:long}/cancel", (long id, CancelInUseIssue body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelInUseIssue").Saves<SavedInUseIssue>();
-        // Preluarea initiala (M6.4): importul CSV in ciorna OBF-INI si comparatia cu soldul 8039 (65790).
+        // Preluarea initiala (M6.4): importul CSV in ciorna OBF-INI si comparatia cu soldul 8035 (65790).
         fa.MapPost("/in-use/opening-import", (ImportInUseOpening body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ImportInUseOpening").Saves<InUseOpeningImportDto>();
         // Fisa pe persoana sau locatie la data, tiparita, si „Bunurile mele” cu confirmarea primirii (M6 3.4, pasul M6.5; m6-03).

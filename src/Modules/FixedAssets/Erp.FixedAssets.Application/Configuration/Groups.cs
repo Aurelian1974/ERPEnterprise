@@ -160,7 +160,7 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
             ("revaluationReserveAccountCode", g.RevaluationReserveAccountCode),
         })
         {
-            // Obiectele de inventar: 303 in magazie, 8039 in afara bilantului; ambele trebuie sa fie conturi frunza ale firmei.
+            // Obiectele de inventar: 303 in magazie, 8035 in afara bilantului; ambele trebuie sa fie conturi frunza ale firmei.
             if (code is null)
             {
                 continue;

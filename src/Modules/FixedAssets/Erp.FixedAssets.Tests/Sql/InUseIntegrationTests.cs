@@ -10,7 +10,7 @@ namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>
 /// Darea in folosinta (02.15 M6 3.1; pasul M6.1): OBF-BC din bonul de consum asteapta primitorii (lista „De dat in folosinta”, 65751), o linie se
-/// imparte intre primitori, validarea creeaza pozitiile si miscarile, iar nota 8039 e in partida simpla (in afara bilantului); OBF-INI nu are nota,
+/// imparte intre primitori, validarea creeaza pozitiile si miscarile, iar nota 8035 e in partida simpla (in afara bilantului); OBF-INI nu are nota,
 /// cu numere individuale OB pe bucata; articolul ne-obiect de inventar (65753) si angajatul plecat (65752) sunt refuzate.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
@@ -86,7 +86,7 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A1")]
-    public async Task The_issue_from_the_stock_issue_waits_for_receivers_and_posts_8039_single_entry_outside_the_balance()
+    public async Task The_issue_from_the_stock_issue_waits_for_receivers_and_posts_8035_single_entry_outside_the_balance()
     {
         Allow();
         var monitor = await Item("MON-P2425", "Monitor Dell P2425", 9);
@@ -123,9 +123,9 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
         Assert.Equal(1, (await Send(new GetInUseRecords(Date, EmployeeId: admin))).Rows.Count(r => r.IssueId == issued.Id));
         Assert.DoesNotContain((await Send(new GetInUseRecords(Date.AddDays(-1), LocationId: location))).Rows, r => r.IssueId == issued.Id);
 
-        // Nota 8039 numai pe debit (partida simpla); Finantele o accepta desi nu e echilibrata.
+        // Nota 8035 numai pe debit (partida simpla); Finantele o accepta desi nu e echilibrata.
         await Post(issued.Id);
-        Assert.Equal([("8039", 3_720m, 0m)], await Entries(issued.Id));
+        Assert.Equal([("8035", 3_720m, 0m)], await Entries(issued.Id));
 
         // Darea validata nu se mai anuleaza (65750).
         Assert.Equal("FA_INUSE_STATUS", await Error(() => Send(new CancelInUseIssue(issued.Id, issued.RowVersion))));
@@ -173,7 +173,7 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
             var draft = await Send(new GetInUseIssue(saved.Id));
             Assert.False(draft.PostsOffBalance);
             Assert.Equal(1_000m, draft.Amount);
-            // Fara balanta de deschidere in baza de test: preluarea se confirma cu motivul diferentei fata de 8039 (65790, M6.4).
+            // Fara balanta de deschidere in baza de test: preluarea se confirma cu motivul diferentei fata de 8035 (65790, M6.4).
             await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion, "Balanța de deschidere vine ulterior"));
             var issued = await Send(new GetInUseIssue(draft.Id));
             Assert.Equal([333.33m, 333.33m, 333.34m], issued.Records.Select(r => r.Value));

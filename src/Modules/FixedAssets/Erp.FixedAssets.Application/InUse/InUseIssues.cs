@@ -10,8 +10,8 @@ namespace Erp.FixedAssets.Application.InUse;
 
 // Darea in folosinta a obiectelor de inventar (02.15 M6 3.1; ecranele m6-01, m6-02; pasul M6.1). Documentul OBF: ciorna cu liniile (articolul,
 // cantitatea, valoarea, primitorul), validarea creeaza pozitiile de evidenta (fa.InUseRecord, cu numar individual OB cand setarea e activa) si
-// miscarile ISSUE, apoi evenimentul ObiectInventarDatInFolosinta. OBF-BC (din bonul de consum, M6.2) poarta nota extrabilantiera 8039 in partida
-// simpla; OBF-INI (preluarea initiala) nu are nota: soldul 8039 vine din balanta de deschidere.
+// miscarile ISSUE, apoi evenimentul ObiectInventarDatInFolosinta. OBF-BC (din bonul de consum, M6.2) poarta nota extrabilantiera 8035 in partida
+// simpla; OBF-INI (preluarea initiala) nu are nota: soldul 8035 vine din balanta de deschidere.
 
 public sealed record InUseIssueLineDto(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
     string UomCode, decimal Quantity, decimal UnitValue, decimal Amount, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
@@ -38,7 +38,7 @@ public sealed record InUseRecordRow(long Id, int ItemId, string ItemCode, string
     decimal UnitValue, decimal Value, DateOnly IssuedOn, DateOnly PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
     int? CostCenterId, string? CostCenterName, long IssueId, string? IssueNumber, string TransactionCode);
 
-/// <summary>Pagina obiectelor in folosinta; Value = valoarea tuturor pozitiilor filtrate (soldul 8039 al evidentei la data).</summary>
+/// <summary>Pagina obiectelor in folosinta; Value = valoarea tuturor pozitiilor filtrate (soldul 8035 al evidentei la data).</summary>
 public sealed record InUseRecordPage(IReadOnlyList<InUseRecordRow> Rows, int Total, decimal Value);
 
 public sealed record InUseItemOption(int Id, string Code, string Name, string UomCode);
@@ -94,7 +94,7 @@ public interface IInUseIssueStore
     /// <summary>Valoarea tuturor pozitiilor la sfarsitul datei (fa.usp_InUseSubledger_Balance).</summary>
     Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct);
 
-    /// <summary>Motivul diferentei preluarii initiale fata de 8039, pe darea validata (fa.usp_InUseIssue_SetOpeningReason); intoarce RowVersion.</summary>
+    /// <summary>Motivul diferentei preluarii initiale fata de 8035, pe darea validata (fa.usp_InUseIssue_SetOpeningReason); intoarce RowVersion.</summary>
     Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct);
 }
 
@@ -154,7 +154,7 @@ public sealed record SaveInUseIssue(long Id, DateOnly DocumentDate, string? Note
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.InUseIssue)]
 [Audited("FixedAssets.InUseIssue.Validate")]
-/// <summary>OpeningMismatchReason: motivul confirmat cand preluarea initiala nu se potriveste cu soldul 8039 (65790, pasul M6.4).</summary>
+/// <summary>OpeningMismatchReason: motivul confirmat cand preluarea initiala nu se potriveste cu soldul 8035 (65790, pasul M6.4).</summary>
 public sealed record ValidateInUseIssue(long Id, byte[] RowVersion, string? OpeningMismatchReason = null) : ICommand<SavedInUseIssue>;
 
 [Module(FixedAssetsModule.Code)]
@@ -351,7 +351,7 @@ internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIss
 
         var rowVersion = await service.ValidateAsync(document, request.RowVersion, cancellationToken).ConfigureAwait(false);
 
-        // Preluarea initiala (pasul M6.4, 65790), dupa celelalte verificari: evidenta cu pozitiile noi trebuie sa fie egala cu soldul 8039, altfel
+        // Preluarea initiala (pasul M6.4, 65790), dupa celelalte verificari: evidenta cu pozitiile noi trebuie sa fie egala cu soldul 8035, altfel
         // diferenta se confirma cu motivul; fara motiv eroarea anuleaza tranzactia validarii.
         var reason = string.IsNullOrWhiteSpace(request.OpeningMismatchReason) ? null : request.OpeningMismatchReason.Trim();
         var check = document.Behavior == InUseBehaviors.OpeningBalance

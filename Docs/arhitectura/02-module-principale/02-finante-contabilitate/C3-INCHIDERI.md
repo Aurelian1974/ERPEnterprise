@@ -458,7 +458,7 @@ Criteriile C3-A2, C3-A3 și C3-A5 sunt critice: o lună închisă cu documente n
 Modulul 02.15 ([README](../15-mijloace-fixe/README.md), părțile M1–M7) a fost adăugat pe 27.11.2026. Precizările de mai jos completează acest document; unde textul de mai sus spune altceva, precizarea are prioritate.
 
 - **Verificarea `DEPRECIATION`** citește `IDepreciationStatusQuery.GetMonthStatusAsync` ([M3 §6](../15-mijloace-fixe/M3-AMORTIZARE.md)): îndeplinită când documentul `AML` al lunii e validat și nu există fișe eligibile neincluse.
-- **Concordanțe noi**, pe firmă și lună: `FIXED_ASSETS` (soldurile `21x`, `20x`, `28xx`, `29xx` din balanță = registrul mijloacelor fixe pe grupe, M7), `ASSET_PENDING` (soldul `231.PRL` = valoarea cozii „Imobilizări de preluat”, M2), `OPENING_ASSETS` (preluarea inițială = soldurile de deschidere, M2 §3.8), `ASSET_SALES` (linii `FV-MF` validate fără ieșire = 0, M5), `IN_USE` (soldul `8039` = evidența obiectelor în folosință, M6).
+- **Concordanțe noi**, pe firmă și lună: `FIXED_ASSETS` (soldurile `21x`, `20x`, `28xx`, `29xx` din balanță = registrul mijloacelor fixe pe grupe, M7), `ASSET_PENDING` (soldul `231.PRL` = valoarea cozii „Imobilizări de preluat”, M2), `OPENING_ASSETS` (preluarea inițială = soldurile de deschidere, M2 §3.8), `ASSET_SALES` (linii `FV-MF` validate fără ieșire = 0, M5), `IN_USE` (soldul `8035` = evidența obiectelor în folosință, M6).
 - **Închiderea anului**: verificarea „inventarierea mijloacelor fixe închisă” (evenimentul `InventariereMfInchisa`, M7), avertisment blocant confirmabil cu motiv.
 
 ## Decizii de validare

@@ -179,7 +179,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 
 /// <summary>
 /// Evidenta obiectelor de inventar in folosinta pentru concordanta C3 IN_USE (02.15 M6 9; pasul M6.3; zona 9, fara cheie): valoarea pozitiilor la data
-/// fata de soldul contului rolului InventoryObjectInUse („8039”). Fara licenta Mijloacelor fixe nu raporteaza nimic.
+/// fata de soldul contului rolului InventoryObjectInUse („8035”). Fara licenta Mijloacelor fixe nu raporteaza nimic.
 /// </summary>
 public sealed class InUseSubledgerBalanceProvider(IDbSession session, ILicenseInfo license) : ISubledgerBalanceProvider
 {

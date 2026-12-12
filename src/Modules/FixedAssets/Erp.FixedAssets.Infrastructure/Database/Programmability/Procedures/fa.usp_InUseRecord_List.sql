@@ -11,7 +11,7 @@ AS
 BEGIN
     -- Obiectele in folosinta la o data (m6-01; 02.15 M6 2 regula 2): cantitatea si valoarea din jurnal pana la data, numai pozitiile cu cantitate,
     -- filtrate pe persoana, locatie, articol sau cautare (codul ori denumirea articolului, numarul individual, prefix). Primul set: pagina; al doilea:
-    -- numarul pozitiilor si valoarea totala (soldul 8039 al evidentei la data).
+    -- numarul pozitiilor si valoarea totala (soldul 8035 al evidentei la data).
     SET NOCOUNT ON;
 
     DECLARE @Prefix nvarchar(101) = CASE WHEN NULLIF(LTRIM(RTRIM(@Search)), N'') IS NULL THEN NULL ELSE LTRIM(RTRIM(@Search)) + N'%' END;

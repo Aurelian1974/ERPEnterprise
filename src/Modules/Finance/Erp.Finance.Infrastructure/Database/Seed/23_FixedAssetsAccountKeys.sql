@@ -23,7 +23,7 @@ USING (VALUES
     ('AssetSupplierPayable',       N'Furnizori de imobilizări (404)',                   N'Override → rolul AssetSupplierPayable → implicit'),
     ('AssetPendingIntake',         N'Imobilizări de preluat (231.PRL)',                 N'Override → rolul AssetPendingIntake → implicit'),
     ('LeaseLiability',             N'Datoria de leasing financiar (167)',               N'Override → rolul LeaseLiability → implicit'),
-    ('InventoryObjectInUse',       N'Obiecte de inventar în folosință (8039)',          N'Override → rolul InventoryObjectInUse → implicit'),
+    ('InventoryObjectInUse',       N'Obiecte de inventar în folosință (8035)',          N'Override → rolul InventoryObjectInUse → implicit'),
     ('ContributionInKind',         N'Aport în natură (456)',                            N'Override → rolul ContributionInKind → implicit'),
     ('DonationReceived',           N'Donații primite (4753)',                           N'Override → rolul DonationReceived → implicit'),
     -- Plusul la inventar si reluarea la venituri a donatiilor si plusurilor (02.15 M7.8; OMFP 1802 pct. 394 alin. (3), functiunea contului 475).
@@ -64,6 +64,14 @@ FROM fin.GlAccount AS a
 WHERE a.ChartId = @Chart AND a.Code = N'231.PRL'
   AND NOT EXISTS (SELECT 1 FROM fin.GlAccountDimensionRule AS r WHERE r.AccountId = a.Id AND r.DimensionType = 'PROJECT');
 
+-- Rolul livrat InventoryObjectInUse trece de pe 8039 (alte valori) pe 8035 (stocuri de natura obiectelor de inventar date în folosință, OMFP 1802;
+-- decizia din 12.12.2026); atribuirile proprii ale firmelor rămân neschimbate.
+UPDATE r SET AccountId = inv.Id, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = 1
+FROM fin.GlAccountRoleAssignment AS r
+JOIN fin.GlAccount AS old ON old.Id = r.AccountId AND old.ChartId = @Chart AND old.Code = N'8039'
+JOIN fin.GlAccount AS inv ON inv.ChartId = @Chart AND inv.Code = N'8035'
+WHERE r.CompanyId IS NULL AND r.Role = 'InventoryObjectInUse';
+
 -- Rolul livrat ConstructionInProgress pus pe 231 înainte de analitice trece pe 231.INV.
 UPDATE r SET AccountId = inv.Id, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = 1
 FROM fin.GlAccountRoleAssignment AS r
@@ -76,7 +84,7 @@ SELECT NULL, v.Role, a.Id, '20000101', 1
 FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), ('ImpairmentReversal', N'7813'), ('RevaluationReserve', N'105'),
              ('RealizedRevaluationSurplus', N'1175'), ('RevaluationLoss', N'6813'), ('RevaluationGain', N'7813'), ('AssetDisposalExpense', N'6583'),
              ('AssetSaleIncome', N'7583'), ('ConstructionInProgress', N'231.INV'), ('OwnProductionAssetIncome', N'722'), ('AssetSupplierPayable', N'404'),
-             ('AssetPendingIntake', N'231.PRL'), ('LeaseLiability', N'167'), ('InventoryObjectInUse', N'8039'), ('ContributionInKind', N'456'),
+             ('AssetPendingIntake', N'231.PRL'), ('LeaseLiability', N'167'), ('InventoryObjectInUse', N'8035'), ('ContributionInKind', N'456'),
              ('DonationReceived', N'4753'), ('RecoveredMaterialIncome', N'7588'), ('DonationExpense', N'6582'), ('ContributedInvestment', N'265'),
              ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668'), ('ChargeReceivableEmployee', N'4282'),
              ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581'), ('ThirdPartyAssetsRented', N'8031'),

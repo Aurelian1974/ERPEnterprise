@@ -63,7 +63,7 @@ BEGIN
         -- Analiticele pe loc si gestiune (M4.1b); NULL = neschimbate.
         PlacementAccountAnalytics = ISNULL(@PlacementAccountAnalytics, PlacementAccountAnalytics),
         CustodyAccountAnalytics = ISNULL(@CustodyAccountAnalytics, CustodyAccountAnalytics),
-        -- Analiticul pe persoana al lui 8039 (M6.1); NULL = neschimbat.
+        -- Analiticul pe persoana al lui 8035 (M6.1); NULL = neschimbat.
         InUsePersonAnalytics = ISNULL(@InUsePersonAnalytics, InUsePersonAnalytics),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId;

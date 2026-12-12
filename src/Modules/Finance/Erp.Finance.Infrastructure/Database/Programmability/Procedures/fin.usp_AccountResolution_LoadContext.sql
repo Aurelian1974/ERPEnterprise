@@ -46,7 +46,7 @@ BEGIN
 
     SELECT x.WarehouseId, a.Code, x.IsOverride FROM fin.WarehouseAccount AS x JOIN fin.GlAccount AS a ON a.Id = x.AccountId WHERE x.CompanyId = @CompanyId;
 
-    -- Conturile in afara bilantului (clasa 8): partida simpla, in afara echilibrului notei (02.15 M6, 8039).
+    -- Conturile in afara bilantului (clasa 8): partida simpla, in afara echilibrului notei (02.15 M6, 8035).
     SELECT a.Code
     FROM fin.GlAccount AS a JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId AND c.Kind = 1
     WHERE a.IsOffBalance = 1;

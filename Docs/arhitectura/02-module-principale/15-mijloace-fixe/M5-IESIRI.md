@@ -81,7 +81,7 @@ Firmele din aceeași bază sunt entități juridice diferite, deci transferul e 
 
 ### 3.7 Trecerea în obiecte de inventar (`IMF-OB`)
 
-Pentru bunurile care nu mai îndeplinesc condițiile de mijloc fix (de exemplu fișe vechi cu valoare de intrare sub pragul curent, amortizate complet, pe care firma decide să le țină ca obiecte de inventar). Doar fișele amortizate complet pe ambele regimuri sau cu decizie motivată (`65640`). Ieșirea din mijloace fixe (`28xx` = `21x`) și deschiderea evidenței în folosință în M6 (`ObiectInventarDatInFolosinta`, extrabilanțier `8039`, cu persoana și locul de pe fișă).
+Pentru bunurile care nu mai îndeplinesc condițiile de mijloc fix (de exemplu fișe vechi cu valoare de intrare sub pragul curent, amortizate complet, pe care firma decide să le țină ca obiecte de inventar). Doar fișele amortizate complet pe ambele regimuri sau cu decizie motivată (`65640`). Ieșirea din mijloace fixe (`28xx` = `21x`) și deschiderea evidenței în folosință în M6 (`ObiectInventarDatInFolosinta`, extrabilanțier `8035`, cu persoana și locul de pe fișă).
 
 ## 4. Fluxuri principale
 

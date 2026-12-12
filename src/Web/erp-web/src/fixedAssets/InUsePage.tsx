@@ -13,7 +13,7 @@ import { IN_USE_PAGE_SIZE, useInUseRecords, type InUseFilters } from './inUseApi
 const idOf = (value: string) => (value === '' ? null : Number(value));
 
 /**
- * Mijloace fixe › Obiecte în folosință (m6-01, pasul M6.1): pozițiile la data aleasă, pe persoană și locație, cu valoarea în afara bilanțului (8039).
+ * Mijloace fixe › Obiecte în folosință (m6-01, pasul M6.1): pozițiile la data aleasă, pe persoană și locație, cu valoarea în afara bilanțului (8035).
  * Cantitatea și valoarea vin din jurnalul mișcărilor; lista e paginată pe server.
  */
 export function InUsePage() {

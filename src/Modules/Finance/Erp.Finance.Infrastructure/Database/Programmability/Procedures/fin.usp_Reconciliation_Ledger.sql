@@ -21,7 +21,7 @@ BEGIN
       AND r.ValidFrom <= @AsOf AND (r.ValidTo IS NULL OR r.ValidTo >= @AsOf);
 
     -- Concordanta contului 408 (Achizitii, A4 4.7; rolul SupplierInvoicesToReceive) si a obiectelor de inventar in folosinta (02.15 M6, rolul
-    -- InventoryObjectInUse, contul 8039 in afara bilantului) nu au gestiune: toate liniile contului intra, sub cheia 0.
+    -- InventoryObjectInUse, contul 8035 in afara bilantului) nu au gestiune: toate liniile contului intra, sub cheia 0.
     DECLARE @NoKey bit = CASE WHEN EXISTS (SELECT 1 FROM STRING_SPLIT(@Roles, ',')
                                           WHERE LTRIM(RTRIM(value)) IN ('SupplierInvoicesToReceive', 'InventoryObjectInUse')) THEN 1 ELSE 0 END;
 

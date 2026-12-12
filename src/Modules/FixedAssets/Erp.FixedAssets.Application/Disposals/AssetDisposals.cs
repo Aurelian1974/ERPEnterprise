@@ -845,7 +845,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
     /// <summary>
     /// Trecerea in OB (M5 3.7; pasul M6.4): fisele neamortizate complet pe ambele regimuri cer decizia motivata (65640); cu evidenta de folosinta
     /// pornita, fiecare fisa principala devine o pozitie OBF-MF (articolul ales, cantitatea 1, valoarea de intrare BOOK a fisei cu componentele ei,
-    /// persoana, locul si centrul de cost de pe fisa), validata imediat cu nota 8039. Intoarce noua versiune a iesirii sau null fara evidenta.
+    /// persoana, locul si centrul de cost de pe fisa), validata imediat cu nota 8035. Intoarce noua versiune a iesirii sau null fara evidenta.
     /// </summary>
     private async Task<byte[]?> InUseFromAssetsAsync(AssetDisposalDto document, string number, PostedAssetDisposal posted, CancellationToken ct)
     {

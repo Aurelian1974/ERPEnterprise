@@ -6,7 +6,7 @@ AS
 BEGIN
     -- Raportul grupat „Obiecte in folosinta” (02.15 M6 10; pasul M7.4): pozitiile cu cantitate la sfarsitul datei, din jurnalul fa.InUseMovement,
     -- grupate dupa @GroupBy: 1 grupa articolului, 2 locatia, 3 centrul de cost, 4 vechimea darii (sub 1 an, 1-3 ani, peste 3 ani, din IssuedOn),
-    -- 5 articolul. Locul si centrul de cost sunt cele curente ale pozitiei. Valoarea e soldul lui 8039 al pozitiilor.
+    -- 5 articolul. Locul si centrul de cost sunt cele curente ale pozitiei. Valoarea e soldul lui 8035 al pozitiilor.
     SET NOCOUNT ON;
 
     WITH Positions AS (

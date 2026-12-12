@@ -4,7 +4,7 @@ using Erp.FixedAssets.Contracts;
 
 namespace Erp.FixedAssets.Tests;
 
-/// <summary>Regulile pure ale darii in folosinta (02.15 M6 3.1; pasul M6.1): bucatile liniilor si nota extrabilantiera 8039.</summary>
+/// <summary>Regulile pure ale darii in folosinta (02.15 M6 3.1; pasul M6.1): bucatile liniilor si nota extrabilantiera 8035.</summary>
 public sealed class InUseRulesTests
 {
     private static InUseIssueLineDto Line(long id, decimal quantity, decimal unit, decimal amount) =>
@@ -85,7 +85,7 @@ public sealed class InUseRulesTests
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A3")]
-    public void The_write_off_credits_8039_and_the_charged_shortage_adds_4282_or_461_without_vat()
+    public void The_write_off_credits_8035_and_the_charged_shortage_adds_4282_or_461_without_vat()
     {
         var note = InUseOperationCalculations.Accounting(4, "OBC 000004", new DateOnly(2026, 12, 11),
             [Removed(1, 7, 1_240m, 1, chargeEmployee: 7, amount: 1_500m), Removed(2, 7, 300m, 1, chargePartner: 44, amount: 200m), Removed(3, 7, 50m, 2)],
@@ -110,7 +110,7 @@ public sealed class InUseRulesTests
     [Trait("Criteriu", "02.15-M6-A5")]
     public void Ten_thousand_random_moves_keep_the_total_value_and_leave_no_value_without_quantity()
     {
-        // Concordanta IN_USE: transferurile si restituirile (fara nota) muta valoarea intre pozitii; casarile scad soldul cu valoarea notei (8039 credit).
+        // Concordanta IN_USE: transferurile si restituirile (fara nota) muta valoarea intre pozitii; casarile scad soldul cu valoarea notei (8035 credit).
         var random = new Random(20261211);
         var positions = new List<(decimal Qty, decimal Value)> { (37m, 12_345.67m), (5m, 1_000m), (3m, 999.99m) };
         var ledger = positions.Sum(p => p.Value);
