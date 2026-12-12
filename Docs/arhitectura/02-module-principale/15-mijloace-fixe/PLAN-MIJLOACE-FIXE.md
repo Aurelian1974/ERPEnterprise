@@ -434,7 +434,7 @@ Riscuri: nota extrabilanțieră `8035` cu o singură parte poate să nu fie acce
 
 **M7.5 (11.12.2026).** Situația activelor imobilizate: `fa.usp_Report_FixedAssetStatement` și `IFixedAssetStatementQuery` pe conturile grupelor (sold inițial, creșteri, reduceri, din care casări, sold final pentru brut, amortizare și ajustări), funcția `DC(cont)` în formulele Finanțelor (`AccountMeasure.FixedAssetScrap`, citită de `ReportEngine` numai când o formulă o folosește) și rândurile „.4” din F40 trecute de la 0 la `DC`; vederea publicată `fa.vw_AssetLedgerFact` v1; testele `StatementIntegrationTests` (M7-A6) și `ReportFormulaTests` (funcția `DC`).
 
-**M7.6 (11.12.2026).** D406 active: `fa.usp_Saft_Assets` și `ISaftAssetsQuery` (fișele cu valorile exercițiului și tranzacțiile cu codurile nomenclatorului ANAF), formularul `D406A` în Finanțe (calendarul la 150 de zile, calculul, generatorul `SaftAssetsFileGenerator`, antetul cu persoana de contact din Setări TVA, telefonul și conturile IBAN ale firmei, `TransactionID` = nota documentului); validat cu schema ANAF v2.4.9 (`SaftAssetsFileGeneratorTests`, `SaftAssetsIntegrationTests`, M7-A7).
+**M7.6 (11.12.2026).** D406 active: `fa.usp_Saft_Assets` și `ISaftAssetsQuery` (fișele cu valorile exercițiului și tranzacțiile cu codurile nomenclatorului ANAF), formularul `D406A` în Finanțe (calendarul la 150 de zile, calculul, generatorul `SaftAssetsFileGenerator`, antetul cu persoana de contact din Setări TVA, telefonul și conturile IBAN ale firmei, `TransactionID` = nota documentului); validat cu schema ANAF v2.4.9 (`SaftAssetsFileGeneratorTests`, `SaftAssetsIntegrationTests`, M7-A7). Furnizorul fișei (`fa.Asset.SupplierPartnerId`) intră în elementul opțional `AssetSupplier` (nume, cod fiscal sau, în lipsa lui, codul partenerului, adresă) (5.1, 12.12.2026).
 
 **M7.7 împărțit (11.12.2026).** Pasul adună lucrări independente, așa că s-a împărțit, ca M2.7: M7.7a (tabloul de bord, „Încheie locația”, eticheta deteriorată), M7.7b (bunurile terților în fișa pe persoană și în predare, formatele și seriile etichetelor, DataMatrix), M7.7c (E2E-ul inventarierii și verificarea vizuală m7-01…m7-07).
 
@@ -457,7 +457,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Funcționalitate (server)**
 
 - Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
-- Furnizorul activului în D406 active (câmp opțional în schemă) (M7.6).
 - Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) (M2).
 - Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
 - Ciornele generate din inventar verifică permisiunile pe felul documentului (acum numai la operațiile OB) (M7.3).

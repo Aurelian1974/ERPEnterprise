@@ -16,7 +16,7 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
         var assets = (await grid.ReadAsync<AssetRow>()).Select(r => new SaftAssetDto(r.AssetId, r.InventoryNumber ?? r.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             r.AccountCode, r.Name, DateOnly.FromDateTime(r.IntakeDate), DateOnly.FromDateTime(r.CommissioningDate ?? r.IntakeDate), r.ValuationClass,
             r.UsefulLifeMonths ?? 0, MethodName(r.DepreciationMethod), r.GrossBegin, r.GrossEnd, r.Additions, r.Transfers, r.Disposals, r.BookValueBegin,
-            r.DepreciationForPeriod, r.Appreciation, r.Impairment, r.AccumulatedDepreciation, r.BookValueEnd)).ToList();
+            r.DepreciationForPeriod, r.Appreciation, r.Impairment, r.AccumulatedDepreciation, r.BookValueEnd, Supplier(r))).ToList();
         var transactions = (await grid.ReadAsync<TransactionRow>()).Select(r => new SaftAssetTransactionDto(r.Id,
             r.InventoryNumber ?? r.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.TypeCode, TypeName(r.TypeCode),
             DateOnly.FromDateTime(r.TransactionDate), r.DocumentType, r.DocumentId, r.DocumentNumber, r.AcquisitionCost, r.BookValue, r.Amount)).ToList();
@@ -50,12 +50,17 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
         _ => "liniara",
     };
 
+    private static SaftAssetSupplierDto? Supplier(AssetRow r) => r.SupplierName is null ? null
+        : new SaftAssetSupplierDto(r.SupplierName, string.IsNullOrWhiteSpace(r.SupplierFiscalCode) ? r.SupplierCode! : r.SupplierFiscalCode.Trim(),
+            r.SupplierAddress, r.SupplierCity, r.SupplierCountryCode ?? "RO");
+
     private static DateTime Month(DateOnly day) => new(day.Year, day.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     private sealed record AssetRow(long AssetId, string? InventoryNumber, string AccountCode, string Name, DateTime IntakeDate, DateTime? CommissioningDate,
         string ValuationClass, short? UsefulLifeMonths, byte? DepreciationMethod, decimal GrossBegin, decimal GrossEnd, decimal Additions, decimal Transfers,
         decimal Disposals, decimal BookValueBegin, decimal DepreciationForPeriod, decimal Appreciation, decimal Impairment, decimal AccumulatedDepreciation,
-        decimal BookValueEnd);
+        decimal BookValueEnd, string? SupplierName, string? SupplierCode, string? SupplierFiscalCode, string? SupplierAddress, string? SupplierCity,
+        string? SupplierCountryCode);
 
     private sealed record TransactionRow(long Id, long AssetId, string? InventoryNumber, string MovementType, string TypeCode, string DocumentType,
         long DocumentId, string? DocumentNumber, DateTime TransactionDate, decimal AcquisitionCost, decimal BookValue, decimal Amount);

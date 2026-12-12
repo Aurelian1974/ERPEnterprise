@@ -73,6 +73,12 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
         var van = await Asset("Autoutilitară (D406 active)", 60_000m);
         await Scrap(van);
         var number = await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = van });
+        var fiscal = Random.Shared.Next(1000000, 9999999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await Execute("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Auto Distribuție SRL', 1, @Fiscal, 0, 1, 1, N'Str. Fabricii 3', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+            UPDATE fa.Asset SET SupplierPartnerId = CAST(SCOPE_IDENTITY() AS int) WHERE Id = @Id;
+            """, new { Code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = fiscal, Id = van });
 
         await using var provider = Services(null, null);
         await using var scope = provider.CreateAsyncScope();
@@ -82,6 +88,7 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Equal((0m, 60_000m, 60_000m, 0m), (asset.GrossBegin, asset.Additions, asset.Disposals, asset.GrossEnd));
         Assert.Equal(0m, asset.BookValueEnd);
         Assert.Equal("liniara", asset.DepreciationMethod);
+        Assert.Equal(new SaftAssetSupplierDto("Auto Distribuție SRL", fiscal, "Str. Fabricii 3", "Cluj-Napoca", "RO"), asset.Supplier);
         var types = data.Transactions.Where(t => t.InventoryNumber == number).Select(t => t.TypeCode).ToHashSet();
         Assert.Superset(new HashSet<string> { "10", "30", "50" }, types);
         var scrap = data.Transactions.Single(t => t.InventoryNumber == number && t.TypeCode == "50");
@@ -106,7 +113,8 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
         var document = Validated(output.ToArray());
         XNamespace ns = SaftFileGenerator.Namespace;
         Assert.Equal("A", document.Descendants(ns + "HeaderComment").Single().Value);
-        Assert.Contains(document.Descendants(ns + "Asset"), a => a.Element(ns + "AssetID")!.Value == number);
+        Assert.Contains(document.Descendants(ns + "Asset"), a => a.Element(ns + "AssetID")!.Value == number
+            && a.Element(ns + "AssetSupplier")?.Element(ns + "SupplierID")?.Value == fiscal);
         Assert.Equal(data.Transactions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
             document.Descendants(ns + "NumberOfAssetTransactions").Single().Value);
     }

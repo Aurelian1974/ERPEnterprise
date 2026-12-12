@@ -10,6 +10,7 @@ BEGIN
     -- valorile nete (bruta - amortizare - depreciere). Setul 2 (SourceDocuments/AssetTransactions): miscarile perioadei pe fisa si document, cu codul din
     -- nomenclatorul ANAF al miscarilor de active (10 achizitie ... 130 alte tranzactii), valoarea de achizitie (numai la intrari), variatia valorii
     -- contabile (scaderile negative) si suma tranzactiei (castigul sau pierderea la vanzare, variatia neta la reevaluare).
+    -- Furnizorul fisei (fa.Asset.SupplierPartnerId, din receptie) intra in setul 1 pentru elementul optional AssetSupplier (5.1, 12.12.2026).
     SET NOCOUNT ON;
 
     SELECT a.Id AS AssetId, a.InventoryNumber, g.AssetAccountCode AS AccountCode, a.Name, a.IntakeDate, a.CommissioningDate,
@@ -24,15 +25,19 @@ BEGIN
            SUM(CASE WHEN l.PeriodDate >= @FromMonth AND l.MovementType = 'REVALUATION' THEN l.GrossDelta - l.DepreciationDelta ELSE 0 END) AS Appreciation,
            SUM(CASE WHEN l.PeriodDate >= @FromMonth THEN l.ImpairmentDelta ELSE 0 END) AS Impairment,
            SUM(l.DepreciationDelta) AS AccumulatedDepreciation,
-           SUM(l.GrossDelta - l.DepreciationDelta - l.ImpairmentDelta) AS BookValueEnd
+           SUM(l.GrossDelta - l.DepreciationDelta - l.ImpairmentDelta) AS BookValueEnd,
+           sp.Name AS SupplierName, sp.Code AS SupplierCode, sp.FiscalCode AS SupplierFiscalCode, sp.Address AS SupplierAddress, sp.City AS SupplierCity,
+           sp.CountryCode AS SupplierCountryCode
     FROM fa.AssetLedger AS l
     JOIN fa.Asset AS a ON a.Id = l.AssetId
     JOIN fa.AssetGroup AS g ON g.Id = a.AssetGroupId
     LEFT JOIN fa.AssetClassification AS c ON c.Id = a.ClassificationId
     LEFT JOIN fa.AssetBook AS b ON b.AssetId = a.Id AND b.BookCode = 'BOOK'
     LEFT JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
+    LEFT JOIN core.Partner AS sp ON sp.Id = a.SupplierPartnerId
     WHERE a.CompanyId = @CompanyId AND l.BookCode = 'BOOK' AND l.PeriodDate <= @ToMonth AND g.Nature <> 5
-    GROUP BY a.Id, a.InventoryNumber, g.AssetAccountCode, a.Name, a.IntakeDate, a.CommissioningDate, c.Code, g.Code, b.UsefulLifeMonths, p.Method
+    GROUP BY a.Id, a.InventoryNumber, g.AssetAccountCode, a.Name, a.IntakeDate, a.CommissioningDate, c.Code, g.Code, b.UsefulLifeMonths, p.Method,
+             sp.Name, sp.Code, sp.FiscalCode, sp.Address, sp.City, sp.CountryCode
     HAVING SUM(CASE WHEN l.PeriodDate >= @FromMonth THEN 1 ELSE 0 END) > 0
         OR SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.GrossDelta ELSE 0 END) <> 0
         OR SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.DepreciationDelta ELSE 0 END) <> 0

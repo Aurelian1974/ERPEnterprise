@@ -24,7 +24,8 @@ public sealed class SaftAssetsFileGeneratorTests
     private static readonly SaftAssetsDto Data = new(
     [
         new SaftAssetDto(1, "MF 000101", "2133", "Autoutilitară Dacia Logan Van", new DateOnly(2025, 3, 10), new DateOnly(2025, 3, 15), "2.3.2.1.1.", 60,
-            "liniara", 72_000m, 72_000m, 0m, 0m, 0m, 61_200m, 14_400m, 0m, 0m, 25_200m, 46_800m),
+            "liniara", 72_000m, 72_000m, 0m, 0m, 0m, 61_200m, 14_400m, 0m, 0m, 25_200m, 46_800m,
+            new SaftAssetSupplierDto("Auto Distribuție SRL", "12345678", "Str. Fabricii 3", "Cluj-Napoca", "RO")),
         new SaftAssetDto(2, "MF 000102", "2131", "Linie de ambalare", new DateOnly(2026, 6, 2), new DateOnly(2026, 6, 20), "2.1.17.4.", 120, "liniara",
             0m, 150_000m, 150_000m, 0m, 0m, 0m, 7_500m, 0m, 12_000m, 7_500m, 130_500m),
     ],
@@ -50,6 +51,10 @@ public sealed class SaftAssetsFileGeneratorTests
         Assert.Equal("RO49AAAA1B31007593840000", document.Descendants(ns + "IBANNumber").Single().Value);
         Assert.Equal(["MF 000101", "MF 000102"], document.Descendants(ns + "Asset").Select(a => a.Element(ns + "AssetID")!.Value));
         Assert.Equal("46800.00", document.Descendants(ns + "Asset").First().Descendants(ns + "BookValueEnd").Single().Value);
+        // Furnizorul fisei (AssetSupplier, optional): numai la fisa care il are, cu codul fiscal si adresa.
+        var supplier = document.Descendants(ns + "AssetSupplier").Single();
+        Assert.Equal(("Auto Distribuție SRL", "12345678", "Cluj-Napoca"), (supplier.Element(ns + "SupplierName")!.Value, supplier.Element(ns + "SupplierID")!.Value,
+            supplier.Descendants(ns + "City").Single().Value));
         var transactions = document.Descendants(ns + "AssetTransaction").ToList();
         Assert.Equal("3", document.Descendants(ns + "NumberOfAssetTransactions").Single().Value);
         Assert.Equal(["10", "30", "100"], transactions.Select(t => t.Element(ns + "AssetTransactionType")!.Value));

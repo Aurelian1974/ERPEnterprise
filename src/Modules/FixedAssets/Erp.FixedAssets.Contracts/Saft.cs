@@ -5,11 +5,15 @@ namespace Erp.FixedAssets.Contracts;
 /// valoarea bruta la inceputul si la sfarsitul perioadei, intrarile (achizitii si modernizari), transferurile, iesirile (bruta scoasa), valoarea neta la
 /// inceput si la sfarsit (bruta - amortizare - depreciere), amortizarea perioadei, reevaluarea neta, deprecierea perioadei si amortizarea cumulata.
 /// ValuationClass = codul din catalogul de clasificare (grupa, in lipsa lui); DepreciationMethod = metoda in cuvinte („liniara”).
+/// Supplier = furnizorul fisei (din receptie), pentru elementul optional AssetSupplier; null cand fisa nu are furnizor.
 /// </summary>
 public sealed record SaftAssetDto(long AssetId, string InventoryNumber, string AccountCode, string Description, DateOnly AcquisitionDate, DateOnly StartUpDate,
     string ValuationClass, int LifeMonths, string DepreciationMethod, decimal GrossBegin, decimal GrossEnd, decimal Additions, decimal Transfers,
     decimal Disposals, decimal BookValueBegin, decimal DepreciationForPeriod, decimal Appreciation, decimal Impairment, decimal AccumulatedDepreciation,
-    decimal BookValueEnd);
+    decimal BookValueEnd, SaftAssetSupplierDto? Supplier = null);
+
+/// <summary>Furnizorul unei fise in D406 active: SupplierID = codul fiscal (codul partenerului, in lipsa lui), adresa partenerului.</summary>
+public sealed record SaftAssetSupplierDto(string Name, string Id, string? Address, string? City, string CountryCode);
 
 /// <summary>
 /// O tranzactie din SourceDocuments/AssetTransactions (pasul M7.6): miscarea unei fise pe un document, cu codul din nomenclatorul ANAF al miscarilor de

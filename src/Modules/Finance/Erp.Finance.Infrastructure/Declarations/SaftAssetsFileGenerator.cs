@@ -146,6 +146,19 @@ public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftA
         Element(xml, "AssetID", a.InventoryNumber);
         Element(xml, "AccountID", a.AccountCode);
         Element(xml, "Description", a.Description);
+        if (a.Supplier is { } supplier)
+        {
+            xml.WriteStartElement("AssetSupplier", Namespace);
+            Element(xml, "SupplierName", supplier.Name);
+            Element(xml, "SupplierID", supplier.Id);
+            xml.WriteStartElement("PostalAddress", Namespace);
+            Element(xml, "StreetName", string.IsNullOrWhiteSpace(supplier.Address) ? "-" : supplier.Address);
+            Element(xml, "City", string.IsNullOrWhiteSpace(supplier.City) ? "-" : supplier.City);
+            Element(xml, "Country", supplier.CountryCode);
+            xml.WriteEndElement();
+            xml.WriteEndElement();
+        }
+
         Element(xml, "DateOfAcquisition", Day(a.AcquisitionDate));
         Element(xml, "StartUpDate", Day(a.StartUpDate));
         xml.WriteStartElement("Valuations", Namespace);
