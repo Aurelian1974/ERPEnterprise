@@ -170,6 +170,11 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
             AssetCountResolutionKinds.Move)]));
 
         rowVersion = (await Send(new GetAssetCount(draft.Id))).RowVersion;
+        // Fara dreptul unui fel de document generat (aici deprecierea), validarea e refuzata inainte de orice ciorna (M7.3, plan 5.1).
+        Permissions.Remove(FixedAssetsPermissions.ValueChangeCreate);
+        var forbidden = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetCount(draft.Id, rowVersion)));
+        Assert.Equal((ErpErrorKind.Forbidden, true), (forbidden.Kind, forbidden.Message.Contains(FixedAssetsPermissions.ValueChangeCreate, StringComparison.Ordinal)));
+        Permissions.Add(FixedAssetsPermissions.ValueChangeCreate);
         var validated = await Send(new ValidateAssetCount(draft.Id, rowVersion));
         Assert.Equal(8, validated.Documents.Count);
         Assert.Equal(

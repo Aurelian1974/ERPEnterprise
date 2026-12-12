@@ -263,6 +263,14 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
         var conserved = rows.Where(r => r.ResolutionKind == AssetCountResolutionKinds.Conservation).ToList();
         var surpluses = rows.Where(r => r.ResolutionKind == AssetCountResolutionKinds.Surplus).ToList();
 
+        // Handler-ele documentelor sunt apelate direct, fara pipeline: dreptul de creare al fiecarui fel de document se verifica aici, inainte de orice ciorna
+        // (operatiile OB isi verifica singure dreptul pe fel, InUseOperationKinds.Permission) (M7.3, plan 5.1).
+        Require(assetShortages.Count + assetScraps.Count > 0, FixedAssetsPermissions.DisposalCreate);
+        Require(assetMoves.Count > 0, FixedAssetsPermissions.TransferCreate);
+        Require(impairments.Count > 0, FixedAssetsPermissions.ValueChangeCreate);
+        Require(conserved.Count > 0, FixedAssetsPermissions.ConservationManage);
+        Require(surpluses.Count > 0, FixedAssetsPermissions.IntakeCreate);
+
         await Link(assetShortages, FixedAssetDocumentTypes.AssetDisposal, async () => (await disposals.Handle(new CreateAssetDisposal(
             await TransactionAsync(FixedAssetDocumentTypes.AssetDisposal, "IMF-LIP", ct).ConfigureAwait(false), today, null, null, notes,
             [.. assetShortages.Select(r => new AssetDisposalLineInput(r.AssetId!.Value))], null,
@@ -321,6 +329,15 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
         }).ConfigureAwait(false);
 
         return links;
+    }
+
+    private void Require(bool needed, string permission)
+    {
+        if (needed && !context.HasPermission(permission))
+        {
+            throw new ErpException(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden,
+                $"Lipsește dreptul {permission}: documentul generat din inventar nu poate fi creat.");
+        }
     }
 
     private async Task<int> TransactionAsync(string documentType, string code, CancellationToken ct) =>

@@ -458,7 +458,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
 - Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
-- Ciornele generate din inventar verifică permisiunile pe felul documentului (acum numai la operațiile OB) (M7.3).
 - Imputări: analiticul de angajat al `4282` și când imputările documentului sunt către mai mulți angajați; valoarea de înlocuire propusă din lista de inventar (M5.6).
 - Imputarea pe `7581` fără centru de cost lasă nota în coada de postare; de propus centrul de cost al poziției (M6.3).
 - Analiticul `8035` pe persoană: pe documentele cu mai mulți angajați și reclasificat la transfer (M6.1, M6.3).
