@@ -16,7 +16,7 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
         var assets = (await grid.ReadAsync<AssetRow>()).Select(r => new SaftAssetDto(r.AssetId, r.InventoryNumber ?? r.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             r.AccountCode, r.Name, DateOnly.FromDateTime(r.IntakeDate), DateOnly.FromDateTime(r.CommissioningDate ?? r.IntakeDate), r.ValuationClass,
             r.UsefulLifeMonths ?? 0, MethodName(r.DepreciationMethod), r.GrossBegin, r.GrossEnd, r.Additions, r.Transfers, r.Disposals, r.BookValueBegin,
-            r.DepreciationForPeriod, r.Appreciation, r.Impairment, r.AccumulatedDepreciation, r.BookValueEnd, Supplier(r))).ToList();
+            r.DepreciationForPeriod, r.Appreciation, r.Impairment, r.AccumulatedDepreciation, r.BookValueEnd, Supplier(r), r.InvestmentSupport)).ToList();
         var transactions = (await grid.ReadAsync<TransactionRow>()).Select(r => new SaftAssetTransactionDto(r.Id,
             r.InventoryNumber ?? r.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.TypeCode, TypeName(r.TypeCode),
             DateOnly.FromDateTime(r.TransactionDate), r.DocumentType, r.DocumentId, r.DocumentNumber, r.AcquisitionCost, r.BookValue, r.Amount)).ToList();
@@ -60,7 +60,7 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
         string ValuationClass, short? UsefulLifeMonths, byte? DepreciationMethod, decimal GrossBegin, decimal GrossEnd, decimal Additions, decimal Transfers,
         decimal Disposals, decimal BookValueBegin, decimal DepreciationForPeriod, decimal Appreciation, decimal Impairment, decimal AccumulatedDepreciation,
         decimal BookValueEnd, string? SupplierName, string? SupplierCode, string? SupplierFiscalCode, string? SupplierAddress, string? SupplierCity,
-        string? SupplierCountryCode);
+        string? SupplierCountryCode, decimal InvestmentSupport);
 
     private sealed record TransactionRow(long Id, long AssetId, string? InventoryNumber, string MovementType, string TypeCode, string DocumentType,
         long DocumentId, string? DocumentNumber, DateTime TransactionDate, decimal AcquisitionCost, decimal BookValue, decimal Amount);

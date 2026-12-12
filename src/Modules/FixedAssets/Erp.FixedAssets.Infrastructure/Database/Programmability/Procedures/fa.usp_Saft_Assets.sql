@@ -27,7 +27,9 @@ BEGIN
            SUM(l.DepreciationDelta) AS AccumulatedDepreciation,
            SUM(l.GrossDelta - l.DepreciationDelta - l.ImpairmentDelta) AS BookValueEnd,
            sp.Name AS SupplierName, sp.Code AS SupplierCode, sp.FiscalCode AS SupplierFiscalCode, sp.Address AS SupplierAddress, sp.City AS SupplierCity,
-           sp.CountryCode AS SupplierCountryCode
+           sp.CountryCode AS SupplierCountryCode,
+           -- InvestmentSupport: restul 475x de reluat la sfarsitul perioadei (raspunsul 14 al contabilului, plan 5.1).
+           ISNULL((SELECT gr.Remaining FROM fa.tvf_AssetGrantAt(@CompanyId, EOMONTH(@ToMonth)) AS gr WHERE gr.AssetId = a.Id), 0) AS InvestmentSupport
     FROM fa.AssetLedger AS l
     JOIN fa.Asset AS a ON a.Id = l.AssetId
     JOIN fa.AssetGroup AS g ON g.Id = a.AssetGroupId

@@ -477,7 +477,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Planul de amortizare recalculat pe brut − amortizare, fără deprecierea `29xx`, și reluarea automată a excedentului de ajustare (M4.3, M3; răspunsul 8).
 - Reclasificarea: câmpul „cauza”; la corectarea încadrării, durata nouă din intervalul clasei și diferența fiscală a anilor anteriori (M4.6; răspunsul 9).
 - Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
-- D406 active, `InvestmentSupport` = soldul `475x` pe fișă la sfârșitul perioadei; subvențiile `4751`/`4752`/`4758` urmărite pe fișă (M7.6, M7.8; răspunsul 14).
+- Subvențiile pentru investiții `4751`/`4752`/`4758` urmărite pe fișă, ca să intre în `InvestmentSupport` din D406 active (donațiile și plusurile intră din 12.12.2026) (M7.6, M7.8; răspunsul 14).
 - Clasificarea imobilelor pe fișă (construcție nouă, teren construibil, veche, teren neconstruibil) și opțiunea de taxare, pentru regimul TVA din `FV-MF` (M5.3; răspunsul 13).
 
 **Ecrane**
@@ -527,7 +527,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 11 | `7584` | impozabil, amortizarea deductibilă | 5.5 (C4); micro: 5.4 |
 | 12 | Valoarea din listele de inventar | luna inventarului numai la ultima zi a lunii | făcut (12.12.2026) |
 | 13 | Taxarea inversă la `FV-MF` | necesară | 5.5 (Vânzări); imobilele: 5.1 |
-| 14 | `InvestmentSupport` | soldul `475x` pe fișă | 5.1 |
+| 14 | `InvestmentSupport` | soldul `475x` pe fișă | făcut pentru `4753`/`4754` (12.12.2026); celelalte subvenții: 5.1 |
 
 ### 5.3 Decizii pentru responsabilul proiectului
 

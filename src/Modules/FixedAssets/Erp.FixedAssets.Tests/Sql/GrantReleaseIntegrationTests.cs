@@ -59,6 +59,10 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         return intake.Lines.Single().AssetId;
     }
 
+    private Task<decimal> GrantAt(long assetId, DateOnly at) => Query<decimal>(
+        "SELECT ISNULL((SELECT Remaining FROM fa.tvf_AssetGrantAt(@CompanyId, @At) WHERE AssetId = @Id), 0)",
+        new { Database.CompanyId, Id = assetId, At = at.ToDateTime(TimeOnly.MinValue) });
+
     private Task<(string Operation, decimal Amount, decimal Remaining)> Grant(long assetId) => Query<(string, decimal, decimal)>(
         "SELECT Operation, Amount, Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @Id", new { Database.CompanyId, Id = assetId });
 
@@ -114,6 +118,15 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
             """, new { Id = runId }), decimal.Parse(run.BookAmount, CultureInfo.InvariantCulture));
         await Send(new ValidateDepreciationRun(runId, run.RowVersion!));
         Assert.Equal(12_000m - rate, (await Grant(asset)).Remaining);
+        // D406 active: InvestmentSupport = restul 475x la sfarsitul perioadei (raspunsul 14 al contabilului, plan 5.1).
+        await using (var provider = Services(null, null))
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var saft = await scope.ServiceProvider.GetRequiredService<ISaftAssetsQuery>()
+                .GetAsync(Database.CompanyId, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), Ct);
+            Assert.Equal(12_000m - rate, saft.Assets.Single(a => a.AssetId == asset).InvestmentSupport);
+        }
+
 
         await Post<AmortizareCalculata>(nameof(AmortizareCalculata), "depreciationRunId", runId, "FixedAssets.DepreciationRun");
         var monthly = await Entries("FixedAssets.DepreciationRun", runId);
@@ -128,6 +141,7 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         draft = await Send(new GetAssetDisposal(draft.Id));
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
         Assert.Equal(0m, (await Grant(asset)).Remaining);
+        Assert.Equal((12_000m - rate, 0m), (await GrantAt(asset, new DateOnly(2026, 12, 27)), await GrantAt(asset, new DateOnly(2026, 12, 31))));
 
         await Post<MijlocFixIesit>(nameof(MijlocFixIesit), "assetDisposalId", draft.Id, FixedAssetDocumentTypes.AssetDisposal);
         var exit = await Entries(FixedAssetDocumentTypes.AssetDisposal, draft.Id);

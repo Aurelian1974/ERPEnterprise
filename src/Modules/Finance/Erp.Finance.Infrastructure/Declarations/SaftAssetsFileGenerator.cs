@@ -167,7 +167,7 @@ public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftA
         Element(xml, "ValuationClass", a.ValuationClass);
         Element(xml, "AcquisitionAndProductionCostsBegin", Amount(a.GrossBegin));
         Element(xml, "AcquisitionAndProductionCostsEnd", Amount(a.GrossEnd));
-        Element(xml, "InvestmentSupport", Amount(0));
+        Element(xml, "InvestmentSupport", Amount(a.InvestmentSupport));
         Element(xml, "AssetLifeMonth", a.LifeMonths.ToString(CultureInfo.InvariantCulture));
         Element(xml, "AssetAddition", Amount(a.Additions));
         Element(xml, "Transfers", Amount(a.Transfers));
