@@ -3,6 +3,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Infrastructure.Events;
 using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Application.Behaviors;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
@@ -276,7 +277,30 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         Assert.Equal((1, Database.OtherCompanyId), await Query<(int, int)>(
             "SELECT COUNT(*), MAX(CompanyId) FROM core.Attachment WHERE EntityType = 'FixedAssets.Asset' AND EntityId = @Id", new { Id = line.AssetId }));
 
-        // Stornarea facturii anuleaza ciorna primitorului si readuce fisa.
+        // Factura furnizorului din grup in firma primitoare (M5.8): numarul FV-MF scris altfel (minuscule, fara separatori) o leaga de MFI-GRP la validare,
+        // iar linia ei de imobilizare iese din coada „Imobilizari de preluat”; anularea ciornei MFI-GRP de catre primitor o readuce in coada.
+        var fvmf = (await Send(new GetInvoice(saved.Id))).Header.Number!;
+        Assert.Equal(fvmf, intake.SourceDocumentRef);
+        var (groupInvoice, groupLine) = await GroupSupplierInvoice(seller, new string([.. fvmf.Where(char.IsLetterOrDigit)]).ToLowerInvariant());
+        async Task<decimal?> Pending() => (await Send(new GetPendingAssetIntakes(), companyId: Database.OtherCompanyId))
+            .SingleOrDefault(q => q.LineId == groupLine)?.RemainingQty;
+        Assert.Equal(1m, await Pending());
+        await InTransaction(async sp =>
+        {
+            await sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(groupInvoice, Ct);
+            await sp.GetRequiredService<AutoIntakeGeneration>().RunAsync(FixedAssetBehaviors.SupplierInvoice, groupInvoice, Ct);
+        }, Database.OtherCompanyId);
+        Assert.Null(await Pending());
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetIntakeLine WHERE SourceDocumentType = 'Purchasing.SupplierInvoice' AND SourceLineId = @Id",
+            new { Id = groupLine }));
+        // A doua rulare (evenimentul retrimis) nu inchide din nou.
+        await InTransaction(sp => sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(groupInvoice, Ct), Database.OtherCompanyId);
+        Assert.Null(await Pending());
+        await Send(new CancelAssetIntake(intakeId, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).RowVersion),
+            companyId: Database.OtherCompanyId);
+        Assert.Equal(1m, await Pending());
+
+        // Stornarea facturii readuce fisa (ciorna primitorului e deja anulata).
         var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = N'EROARE'");
         var credit = await Send(new CreateInvoiceReversal(saved.Id, reason, "Transfer anulat"));
         await Send(new ValidateInvoice(credit.Id, (await Send(new GetInvoice(credit.Id))).Header.RowVersion));
@@ -291,6 +315,29 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         Assert.Equal("FA_GROUP_PARTNER_NOT_COMPANY", await Code(async () =>
             await Send(new ValidateInvoice(wrong.Id, (await Send(new GetInvoice(wrong.Id))).Header.RowVersion))));
     }
+
+    /// <summary>Factura de furnizor validata a firmei primitoare (OtherCompanyId), cu o linie de mijloc fix, ca dupa importul din SPV (M5.8).</summary>
+    private Task<(long InvoiceId, long LineId)> GroupSupplierInvoice(int partnerId, string docNo) => Query<(long, long)>("""
+        DECLARE @Code nvarchar(40) = N'GRP-' + LEFT(CONVERT(nvarchar(36), NEWID()), 8), @Set int, @Uom int,
+                @Vat int = (SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = 21 ORDER BY Id);
+        SELECT TOP (1) @Set = l.UomSetId, @Uom = l.UomId FROM core.UomSetLine AS l WHERE l.IsBase = 1 ORDER BY l.UomSetId;
+        INSERT INTO core.Item (Code, Name, ItemType, UomSetId, BaseUomId, DefaultVatRateId, IsStockable, CreatedBy)
+        VALUES (@Code, N'Laptop Dell Latitude (grup)', 2, @Set, @Uom, @Vat, 0, 1);
+        DECLARE @Item int = SCOPE_IDENTITY();
+        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Uom, 1);
+        INSERT INTO core.ItemVariant (ItemId, Code, Name, CreatedBy) VALUES (@Item, @Code, N'Laptop Dell Latitude (grup)', 1);
+        DECLARE @Variant int = SCOPE_IDENTITY();
+        INSERT INTO purch.SupplierInvoice (CompanyId, DocKind, Number, TransactionTypeId, PartnerId, SupplierDocNo, DocumentDate, AccountingDate, CurrencyCode,
+            ExchangeRate, [Status], NetAmount, VatAmount, TotalAmount, NetAmountRon, VatAmountRon, TotalAmountRon, ValidatedAt, ValidatedBy, CreatedBy)
+        SELECT @Company, 1, N'FF ' + @DocNo, t.Id, @Partner, @DocNo, CAST(SYSUTCDATETIME() AS date), CAST(SYSUTCDATETIME() AS date), 'RON', 1, 3, 5000, 1050, 6050,
+               5000, 1050, 6050, SYSUTCDATETIME(), 1, 1
+        FROM core.TransactionType AS t WHERE t.Id = (SELECT MIN(Id) FROM core.TransactionType WHERE DocumentType = 'Purchasing.SupplierInvoice' AND CompanyId IS NULL);
+        DECLARE @Invoice bigint = SCOPE_IDENTITY();
+        INSERT INTO purch.SupplierInvoiceLine (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount,
+            NetAmountRon, VatRateId, VatOperationType, DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, NonStockAssetKind)
+        VALUES (@Invoice, 1, 2, @Variant, @Uom, 1, 1, 1, 5000, 0, 5000, 5000, @Vat, 'A-S21', 100, 1050, 1050, 0, 1);
+        SELECT @Invoice, CAST(SCOPE_IDENTITY() AS bigint);
+        """, new { Company = Database.OtherCompanyId, Partner = partnerId, DocNo = docNo });
 
     private sealed class ValidVies : IViesClient
     {

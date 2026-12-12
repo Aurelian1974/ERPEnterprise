@@ -19,11 +19,12 @@ public sealed record DiferentaFacturaFurnizorAcceptata(long InvoiceId, long Matc
 /// O linie de imobilizare a unei facturi de furnizor validate (02.15 M2 3.3, pasul M2.4): NonStockAssetKind 1 mijloc fix (coada „Imobilizări de preluat”, grupul ASSET_IN),
 /// 2 investiție în curs (CIP_IN). ValueRon = netul plus TVA-ul nedeductibil (valoarea pusă pe 231.PRL / 231.INV), din care NetAmountRon e netul; cantitatea în UM de bază.
 /// Pe linia de NIR (M2.4b, DocumentType = Purchasing.GoodsReceipt): InvoiceId e NIR-ul, DocumentDate data recepției, ValueRon netul NIR-ului plus diferențele de preț ale
-/// facturilor luate din ea (soldul liniei pe 231.PRL).
+/// facturilor luate din ea (soldul liniei pe 231.PRL). SupplierDocNo = numărul documentului furnizorului (doar la factură), pentru legarea facturii de grup de MFI-GRP (M5.8).
 /// </summary>
 public sealed record AssetPurchaseLineDto(long InvoiceId, string Number, DateOnly DocumentDate, DateOnly AccountingDate, int PartnerId, string PartnerName, long LineId,
     short LineNumber, byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon,
-    decimal ValueRon, int? CostCenterId, int? ProjectId, byte InvoiceStatus, string DocumentType = PurchaseDocumentTypes.SupplierInvoice);
+    decimal ValueRon, int? CostCenterId, int? ProjectId, byte InvoiceStatus, string DocumentType = PurchaseDocumentTypes.SupplierInvoice,
+    string? SupplierDocNo = null);
 
 /// <summary>Liniile de imobilizare ale facturilor de furnizor, citite de Mijloace fixe (coada M2, generarea MFI-FF).</summary>
 public interface IAssetPurchaseLineReader

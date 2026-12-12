@@ -78,7 +78,13 @@ public interface IAssetIntakeStore
     Task<PostedIntake> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason, CancellationToken ct);
 
     Task<SavedIntake> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+
+    /// <summary>Intrările MFI-GRP ciornă sau validate de la partenerul dat, cu numărul FV-MF (M5.8, legarea facturii de grup).</summary>
+    Task<IReadOnlyList<GroupIntakeRef>> ListGroupIntakesAsync(int companyId, int partnerId, CancellationToken ct);
 }
+
+/// <summary>O intrare MFI-GRP: SourceDocumentRef = numărul facturii FV-MF a firmei vânzătoare.</summary>
+public sealed record GroupIntakeRef(long Id, string? Number, byte Status, string SourceDocumentRef);
 
 /// <summary>Codurile de eroare ale intrarilor ridicate din handler-e (M2 7).</summary>
 public static class IntakeErrorCodes

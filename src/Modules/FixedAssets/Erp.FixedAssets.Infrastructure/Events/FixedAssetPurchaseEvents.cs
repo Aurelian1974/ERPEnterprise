@@ -12,13 +12,17 @@ public sealed class AdjustAssetsOnPriceDifference(AssetPriceAdjustment adjustmen
     public Task HandleAsync(DiferentaPretFactura evt, CancellationToken ct) => adjustment.ApplyAsync(evt, ct);
 }
 
-/// <summary>Generarea automata a fiselor din factura validata (FacturaFurnizorValidata; IntakeFromInvoiceMode 2 si 3, M1 3.11).</summary>
-public sealed class GenerateIntakesOnInvoice(AutoIntakeGeneration generation) : IIntegrationEventHandler<FacturaFurnizorValidata>
+/// <summary>
+/// Factura validata (FacturaFurnizorValidata): intai legarea facturii de grup de MFI-GRP (M5.8), ca liniile ei sa nu mai fie generate, apoi generarea automata a
+/// fiselor (IntakeFromInvoiceMode 2 si 3, M1 3.11).
+/// </summary>
+public sealed class GenerateIntakesOnInvoice(GroupInvoiceMatching matching, AutoIntakeGeneration generation) : IIntegrationEventHandler<FacturaFurnizorValidata>
 {
-    public Task HandleAsync(FacturaFurnizorValidata evt, CancellationToken ct)
+    public async Task HandleAsync(FacturaFurnizorValidata evt, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(evt);
-        return generation.RunAsync(FixedAssetBehaviors.SupplierInvoice, evt.InvoiceId, ct);
+        await matching.OnInvoiceValidatedAsync(evt.InvoiceId, ct).ConfigureAwait(false);
+        await generation.RunAsync(FixedAssetBehaviors.SupplierInvoice, evt.InvoiceId, ct).ConfigureAwait(false);
     }
 }
 

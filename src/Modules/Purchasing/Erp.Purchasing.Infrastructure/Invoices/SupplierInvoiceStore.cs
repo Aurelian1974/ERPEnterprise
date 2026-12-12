@@ -280,7 +280,7 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
             commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPurchaseLineDto(r.InvoiceId, r.Number, DateOnly.FromDateTime(r.DocumentDate), DateOnly.FromDateTime(r.AccountingDate),
             r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
-            Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus))];
+            Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus, SupplierDocNo: r.SupplierDocNo))];
     }
 
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListReceiptLinesAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
@@ -300,7 +300,7 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
 
     private sealed record Row(long InvoiceId, string Number, DateTime DocumentDate, DateTime AccountingDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
         byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon, decimal VatAmountRon,
-        decimal DeductiblePct, string VatOperationType, int? CostCenterId, int? ProjectId, byte InvoiceStatus);
+        decimal DeductiblePct, string VatOperationType, int? CostCenterId, int? ProjectId, byte InvoiceStatus, string? SupplierDocNo);
 
     private sealed record ReceiptRow(long ReceiptId, string Number, DateTime ReceiptDate, DateTime AccountingDate, int PartnerId, string PartnerName, long LineId,
         short LineNumber, byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon,

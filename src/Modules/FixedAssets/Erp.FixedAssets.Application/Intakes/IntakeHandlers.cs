@@ -294,7 +294,7 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
 internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IntakeLineChecker checker,
     IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
     TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions,
-    IPrecisionService precision, Depreciation.DepreciationPlanService plans)
+    IPrecisionService precision, Depreciation.DepreciationPlanService plans, GroupInvoiceMatching groupInvoices)
     : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
 {
@@ -350,6 +350,9 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             await links.ActivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
         }
 
+        // MFI-GRP (M5.8): factura furnizorului din grup venita inaintea ei iese din coada „Imobilizari de preluat”.
+        await groupInvoices.OnGroupIntakeValidatedAsync(intake, number.Formatted, cancellationToken).ConfigureAwait(false);
+
         if (opening)
         {
             // Fisele preluate in functiune (MFI-INI) primesc planul de la luna urmatoare preluarii (M3.2).
@@ -399,6 +402,9 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             await links.DeactivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
         }
 
+        // MFI-GRP stornata (M5.8): factura furnizorului din grup redevine „de preluat”.
+        await groupInvoices.OnGroupIntakeRemovedAsync(intake, cancellationToken).ConfigureAwait(false);
+
         // Fisele stornate nu se mai amortizeaza: planul lor (preluarea initiala sau PIF-ul automat) se goleste.
         await plans.RebuildAsync([.. posted.Assets.Select(a => a.AssetId)], FixedAssetDocumentTypes.AssetIntake, intake.Id, cancellationToken)
             .ConfigureAwait(false);
@@ -422,6 +428,8 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
             // Ciorna anulata elibereaza rezervarea liniilor sursa.
             await links.DeactivateAsync(IntakeRules.Ref(intake.Id), cancellationToken).ConfigureAwait(false);
         }
+
+        await groupInvoices.OnGroupIntakeRemovedAsync(intake, cancellationToken).ConfigureAwait(false);
 
         audit.Describe("FixedAssets.AssetIntake", request.Id, new { Cancelled = true });
         return saved;

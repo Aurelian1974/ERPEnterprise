@@ -42,6 +42,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Intakes.IAssetPriceAdjustmentStore, Intakes.PriceAdjustmentStore>();
         services.AddScoped<Application.Intakes.AssetPriceAdjustment>();
         services.AddScoped<Application.Intakes.AutoIntakeGeneration>();
+        services.AddScoped<Application.Intakes.GroupInvoiceMatching>();
         services.AddScoped<Application.Configuration.IItemAssetProfileStore, ItemAssetProfileStore>();
         services.AddScoped<Erp.Purchasing.Contracts.IAssetLineKindProposer, AssetLineKindProposer>();
         // Bonul de consum pe investitia in curs (M2.5b): Stocurile conteaza pe 231.INV liniile de pe proiectul unei investitii deschise.

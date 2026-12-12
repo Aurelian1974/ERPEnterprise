@@ -138,6 +138,10 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct));
 
+    public async Task<IReadOnlyList<GroupIntakeRef>> ListGroupIntakesAsync(int companyId, int partnerId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<GroupIntakeRef>(Command("fa.usp_AssetIntake_GroupIntakes", new { CompanyId = companyId, PartnerId = partnerId }, ct))
+            .ConfigureAwait(false)];
+
     private async Task<PostedIntake> PostedAsync(string procedure, object parameters, CancellationToken ct, bool withCommissionings = false)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);

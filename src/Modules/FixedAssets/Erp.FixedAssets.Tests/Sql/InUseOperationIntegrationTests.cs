@@ -190,6 +190,7 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
         var writeOff = await Validated(withCommittee);
         Assert.Equal((1m, 900m), await Balance(record));
         Assert.Equal([("8039", 0m, 900m)], await Posted(writeOff.Id));
+        Erp.Pdf.PdfSetup.Configure(null);
         var pdf = await Send(new PrintInUseOperation(writeOff.Id));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.True(pdf.Content.Length > 1000);
