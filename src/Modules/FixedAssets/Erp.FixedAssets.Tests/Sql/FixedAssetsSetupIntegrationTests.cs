@@ -224,8 +224,21 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'ADMIN_PATRIMONIU' AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code
             """));
+        // Rolurile celorlalte module (plan 5.1, M1 8): contabilul sef si directorul economic vad tot si valideaza modificarile de valoare, directorul
+        // aproba si iesirile; membrul comisiei vede fisele si inventarele, pe langa scanare.
+        string[] chief = ["FixedAssets.Asset.View", "FixedAssets.Asset.ViewValues", "FixedAssets.Configuration.View", "FixedAssets.Count.View",
+            "FixedAssets.Depreciation.View", "FixedAssets.Forecast.View", "FixedAssets.InUse.View", "FixedAssets.Reports.Statutory", "FixedAssets.Reports.View",
+            "FixedAssets.ValueChange.Validate"];
+        Assert.Subset(new HashSet<string>(await Granted("CONTABIL_SEF")), new HashSet<string>(chief));
+        Assert.Subset(new HashSet<string>(await Granted("DIRECTOR_ECONOMIC")), new HashSet<string>([.. chief, "FixedAssets.Disposal.Approve"]));
+        Assert.Equal(["FixedAssets.Asset.View", "FixedAssets.Count.Scan", "FixedAssets.Count.View"], await Granted("MEMBRU_COMISIE"));
         // Cele 14 din M1 3.1, costul investitiei (precizare M2.5) si repartizarea pe analitice (M4.1c), ultimele doua fara serie, si predarea la
         // plecare (M6.6).
         Assert.Equal(18, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
     }
+
+    private Task<IReadOnlyList<string>> Granted(string role) => QueryList<string>("""
+        SELECT p.Code FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
+        WHERE r.Code = @Role AND r.IsSystem = 1 AND p.ModuleCode = N'FixedAssets' ORDER BY p.Code
+        """, new { Role = role });
 }

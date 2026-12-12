@@ -1,7 +1,7 @@
 -- Rolurile de sistem ale Mijloacelor fixe si permisiunile M1 (02.15 M1 8). Rolurile se creeaza daca lipsesc; legaturile se adauga doar daca lipsesc (MIG-06).
 -- Rolurile altor module (CONTABIL_SEF, DIRECTOR_ECONOMIC ale Finantelor si Vanzarilor; MEMBRU_COMISIE al Stocurilor) sunt definite de modulele lor, al
 -- caror seed ruleaza inaintea acestuia (ModuleOrder); aici primesc doar drepturile de vedere. ADMIN primeste toate permisiunile modulului, AUDITOR vederea.
--- Permisiunile documentelor (M2–M7) se leaga de roluri odata cu partea care le adauga.
+-- Permisiunile documentelor (M2–M7) se leaga de roluri odata cu partea care le adauga; rolurile celorlalte module le primesc din plan 5.1.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -89,7 +89,25 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Count.Validate'),
         (N'SEF_ADMINISTRATIV', N'FixedAssets.Reports.View'),
         (N'MEMBRU_COMISIE',    N'FixedAssets.Count.Scan'),
-        (N'RESP_LOC',          N'FixedAssets.Count.Scan')
+        (N'RESP_LOC',          N'FixedAssets.Count.Scan'),
+        -- Plan 5.1 (M1 8): contabilul sef si directorul economic vad tot si aproba reevaluarea si deprecierea (validarea modificarii de valoare);
+        -- directorul economic aproba si iesirile, ca seful administrativ (RequireApprovalKinds). Membrul comisiei vede fisele (casarea) si inventarele.
+        (N'CONTABIL_SEF',      N'FixedAssets.Forecast.View'),
+        (N'CONTABIL_SEF',      N'FixedAssets.InUse.View'),
+        (N'CONTABIL_SEF',      N'FixedAssets.Count.View'),
+        (N'CONTABIL_SEF',      N'FixedAssets.Reports.View'),
+        (N'CONTABIL_SEF',      N'FixedAssets.Reports.Statutory'),
+        (N'CONTABIL_SEF',      N'FixedAssets.ValueChange.Validate'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Depreciation.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Forecast.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.InUse.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Count.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Reports.View'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Reports.Statutory'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.ValueChange.Validate'),
+        (N'DIRECTOR_ECONOMIC', N'FixedAssets.Disposal.Approve'),
+        (N'MEMBRU_COMISIE',    N'FixedAssets.Asset.View'),
+        (N'MEMBRU_COMISIE',    N'FixedAssets.Count.View')
     ) AS v (RoleCode, PermissionCode)
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)

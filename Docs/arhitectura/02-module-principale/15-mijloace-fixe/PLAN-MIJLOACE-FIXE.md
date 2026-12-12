@@ -457,7 +457,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Funcționalitate (server)**
 
 - Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
-- Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
 - Imputări: valoarea de înlocuire propusă din lista de inventar (M5.6).
 - Predarea la plecare: o dare ulterioară către aceeași persoană se adaugă, fără anulare și redeschidere; locația de depozitare filtrată și la mijloacele fixe returnate (M6.6).
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
