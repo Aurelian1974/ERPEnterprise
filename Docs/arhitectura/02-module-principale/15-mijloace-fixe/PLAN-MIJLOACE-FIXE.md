@@ -244,7 +244,7 @@ Ecranul m4-02, „Modernizări” (`/mijloace-fixe/modernizari`, secțiunea „O
 - efectul pe regimuri;
 - validarea și stornarea.
 
-Precizările sunt în M4 §3.2. Ce a rămas deschis este în secțiunea 5 („M4.2, rămase”).
+Precizările sunt în M4 §3.2. Ce a rămas deschis este în secțiunea 5.
 
 **M4.1b (10.12.2026).** Migrarea `2026.12.206` adaugă:
 - gestiunile firmei (`fa.AssetCustody`), ca nomenclatorul `CUSTODY`;
@@ -446,255 +446,134 @@ Riscuri: nota extrabilanțieră `8035` cu o singură parte poate să nu fie acce
 
 **M7.8 (12.12.2026).** Decizia responsabilului proiectului (12.12.2026): plusul de mijloc fix la inventar se contează pe `4754` (OMFP 1802 pct. 394 alin. (3)), iar `4753` și `4754` se reiau pe `7584` pe măsura amortizării și, pentru rest, la ieșire. Migrarea `2026.12.233` adaugă felul `GRANT_RELEASE` în `CK_DepreciationRunLine_Kind` și `fa.AssetDisposalLineBook.GrantRelease`. `fa.tvf_AssetGrant` dă pe bun suma primită (intrările `Intake.Donation` și `Intake.CountSurplus` din jurnal, pe BOOK), operația (`DONATION`/`COUNT_SURPLUS`) și restul de reluat (fără liniile `GRANT_RELEASE` din `AML`-urile validate și fără reluarea ieșirilor validate). `fa.usp_DepreciationRun_Generate` adaugă linia `GRANT_RELEASE` = amortizarea contabilă a lunii × suma primită / valoarea brută, rotunjită la 2 zecimale, cu restul întreg în ultima lună sau când propunerea îl depășește; totalurile pe regim și nota de amortizare numără numai `REGULAR`/`CATCH_UP`, iar linia nu scrie în jurnal. Ieșirea validată reține restul pe `AssetDisposalLineBook`, iar `fa.usp_AssetDisposal_Effects` îl dă cu operația. Contarea: componenta `GrantRelease` în `AmortizareCalculata` și `MijlocFixIesit` (debit `4753` / `4754` după operație, credit `7584` cu centrul de cost), `AssetCost` pe `COUNT_SURPLUS` credit `4754` în `MijlocFixIntrat`/`MijlocFixAnulat`; cheile `InventorySurplusReceived` (`4754`) și `InvestmentSubsidyIncome` (`7584`) în seed-ul Finanțelor. Validarea `MFI-PLS` nu mai e refuzată, iar ciorna generată din inventar se completează pe loc (locul, responsabilul, centrul de cost), ca ciornele din factură, NIR și investiție. Teste: SQL `GrantReleaseIntegrationTests` (donația: cota lunii, nota `4753` = `7584`, restul la casare), `AssetCountResolutionIntegrationTests` (plusul completat, validat, contat `21x` = `4754`), unitar `DisposalRulesTests` (restul la ieșire și semnul opus la stornare).
 
-## 5. Rămase de făcut (verificat la 12.12.2026, după M7.8)
+## 5. Rămase de făcut (verificat la 12.12.2026)
 
-Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; punctele închise au fost scoase (rămân în notele pașilor). Fiecare punct are în paranteză cine îl închide sau unde intră; „fără pas” înseamnă că nu e încă planificat.
+Toți pașii M1–M7 sunt livrați. Lista strânge tot ce au lăsat deschis notele pașilor din secțiunea 4, împărțit după cine închide punctul. Fiecare punct arată în paranteză pasul din care vine. Punctele închise se scot (rămân în notele pașilor). Un punct trece din 5.2 sau 5.3 în 5.1 după răspuns.
 
-### 5.1 Sinteză
+### 5.1 Lucru care se poate face autonom
 
-**Decizii ale responsabilului proiectului**
+Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
-- Imputarea fără TVA, contrar deciziei 6 din M6 (M5.6, M6.3, M6.6).
-- Dreptul `Inv.Movement.Backdate` la casarea cu materiale recuperate (M5.2).
-- Cine emite factura `FV-MF` (M5.3).
-- Ecrane M4: tabul „Reluări”, butonul „Adaugă ca modernizare”, importul Excel, filtrul pe clasă, reclasificarea pe grupă (M4.2–M4.6).
+**Funcționalitate (server)**
 
-**De confirmat cu contabilul**
+- Plusul de mijloc fix sub pragul de valoare: rezolvarea „plus” îl acceptă, dar intrarea `MFI-PLS` nu se poate valida. De refuzat la rezolvare, cu trimiterea spre plusul de obiecte de inventar (M7.8).
+- Compunerea fișelor mută pe fișa rezultată restul de reluat al donației sau plusului (`475x`) (M7.8).
+- Durata fiscală a fișei noi la compunere, verificată față de intervalul clasei (`65440`) (M4.8).
+- Stornarea unei reclasificări, urmărită de `fa.tvf_AssetLedgerGroup` (registrele pe grupe) (M7.4).
+- Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
+- Furnizorul activului în D406 active (câmp opțional în schemă) (M7.6).
+- Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) (M2).
+- Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
+- Ciornele generate din inventar verifică permisiunile pe felul documentului (acum numai la operațiile OB) (M7.3).
+- Imputări: analiticul de angajat al `4282` și când imputările documentului sunt către mai mulți angajați; valoarea de înlocuire propusă din lista de inventar (M5.6).
+- Imputarea pe `7581` fără centru de cost lasă nota în coada de postare; de propus centrul de cost al poziției (M6.3).
+- Analiticul `8035` pe persoană: pe documentele cu mai mulți angajați și reclasificat la transfer (M6.1, M6.3).
+- `65790` compară toată evidența la dată cu soldul `8035`; de comparat și pe analitic, când analiticul pe persoană e activ (M6.4).
+- Data dării de pe fiecare rând al preluării inițiale (cerută de un client) (M6.4).
+- Predarea la plecare: o dare ulterioară către aceeași persoană se adaugă, fără anulare și redeschidere; locația de depozitare filtrată și la mijloacele fixe returnate (M6.6).
+- Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
+- Vederea responsabilului de loc restrânsă la locațiile lui; lista celor care nu au confirmat primirea (M6.5).
+- Inventarierea: componentele (fișe cu părinte) în listă; avertismentul de mișcare ține cont de sursa unei linii noi de transfer OB; atașamentul deciziei într-un câmp propriu; coloanele „Valoarea de inventar” și deprecierea completate în listele tipărite (M7.1).
+- Bunurile terților: legătura cu contractul de achiziții (A1), numărul de inventar ales, nu text liber (M6.7).
+- Contul titlurilor la aport verificat în planul de conturi, nu numai ca formă (261–265) (M5.5).
+- Durata rămasă la transferul în grup ca opțiune pe document (M5.4).
+- `DC` în F40 ține cont de filtrul de dimensiune al coloanei (M7.5).
+- Starea bunului pe fiecare fișă a procesului-verbal de casare, nu numai în motiv și observații (M5.1).
+- Amortizarea accelerată fiscală pentru brevete și programe pe grupele necorporale: marcajul pe grupă, după regula verificată pe textul oficial al Codului fiscal (M1).
 
-- `668` la aport (M5.5); `6583` la `IMF-OB` (M6.4); `3028`/`371` la deșeuri (M5.2).
-- Baza sponsorizării (M5.7a).
-- Cota istorică a transferului rezervei și metoda brută pe valoare netă zero (M4.4).
-- Rezerva din reevaluare rămasă pe regimul fiscal la donație, aport și lipsă: impozabilă sau nu (M4.4).
-- Limita IAS 36 a reluării (M4.3); durata fiscală la reclasificare (M4.6); compunerea fișelor (M4.8).
-- Tratamentul fiscal al venitului `7584` din reluarea donației și a plusului și amortizarea fiscală a acestor bunuri (M7.8).
+**Ecrane**
 
-**Verificări externe și fiscale**
+- m3-01: reluarea `475x` (indicatorul și tab-ul); fișa bunului: restul de reluat (M7.8).
+- Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; locațiile de restituire filtrate pe `IsInUseStorage`; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
+- Selectorul grupelor de perimetru la inventar și comparația de suprapunere pe grupe (M7.1).
+- Balanța pe grupe: comutatoarele „Pe conturi” și „Cu deprecieri”, concordanțele `231.PRL` și `8035`, „decembrie estimat din plan”, deprecierea finală în ecran (M7.4).
+- Situația amortizării în ecran și pe regimul fiscal (API-ul primește `TAX`); registrul numerelor cu data alocării și formularul tipizat (M7.4).
+- Tabloul de bord: liste proprii pentru rândurile „De făcut”; căutarea etichetei deteriorate și în afara locației deschise, cu seria și la obiectele de inventar; coada etichetelor de reînnoit și pentru obiectele de inventar (M7.7a).
+- Fișa pe persoană cu mișcările bunurilor terților; DataMatrix cu mai multe câmpuri; previzualizarea formatului de etichetă (M7.7b).
+- Ecranul „Estimări și reclasificări” cu câmpul unităților totale (fără machetă) (M4.6).
+- „Istoric”: etichete pentru felul mișcării în locul codurilor tehnice; lățimea listelor Locație și Centru de cost în m4-07/m4-08 (M4.9).
+- Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
+- Filtrul pe tranzacție al registrului ieșirilor în ecran (M5.7); filtrele de dată pe `DateInput` (`zz.ll.aaaa`); fișa mijlocului fix nu mai iese din pagină (M5.7).
+- Previzualizarea cu discount pe linie înainte de salvare (M5.3).
+- Decizia de imputare tipărită (macheta m5-04) (M5.6).
+- Exportul Excel din m6-05 (M6.7).
+- Banda filelor din Rapoarte așezată pe secțiuni, ca în m7-05 (M7.7c).
+- Grila formularelor `cols3` pentru tot modulul (M6.7).
+- Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a).
+- Scanarea offline cu service worker (lista și pentru alte locații), poza atașată și offline, tipărirea etichetelor locațiilor (M7.2).
 
-- D406 active cu DUKIntegrator, antetul și spațiul de nume (M7.6; Finanțe 4.3).
-- D101 cu DUKIntegrator: fișierul cu `P8` (rezerva din reevaluare devenită impozabilă) pe XSD-ul din depozit (M4.4; C4).
-- Codurile de tranzacție 10 și 130 cu un consultant fiscal (M7.6).
-- Clasa 8 în SAF-T (M6.1).
+**Teste și verificări vizuale**
+
+- E2E pentru fluxurile cu documente: casarea, vânzarea, transferul în grup cu factura primitorului, donația și aportul, lipsa imputată, darea din bon, transferul și predarea la plecare, diferențele inventarului cu documente generate (M5, M6, M7.3; cer în baza E2E stoc și mijloace fixe puse în funcțiune).
+- Verificarea vizuală: ecranele M1, capturile `test-results/fa-m4` rămase, formularele M4.10, procesul-verbal de casare (M5.1), PDF-ul fișei pe persoană (M6.5), m7-04 și m7-06, coloanele primitorilor și importul în capturi (M6.2, M6.4).
+- Teste de volum: A9 cu 1.000 de facturi `FV-MF` (M5.3); M6-A5 cu 10.000 de documente în SQL (M6.3); M3-A9 (20.000 de linii sub 10 s) a durat 11,8 s în paralel cu Finanțele, de urmărit după linia `GRANT_RELEASE` (M7.8).
+- Test de integrare pentru sursa „investiție în curs” a modernizării manuale (M4.2).
+
+### 5.2 Întrebări pentru contabil
+
+Fiecare întrebare spune ce face acum programul. Răspunsul se trece în specificație și, dacă schimbă ceva, devine punct în 5.1.
+
+1. **Aport în natură, diferența nefavorabilă.** Când valoarea de aport stabilită prin actul constitutiv e mai mică decât valoarea netă contabilă a bunului, programul înregistrează diferența pe `668` „Alte cheltuieli financiare”. Reglementările nu numesc contul. Este corect `668` sau preferați alt cont (de exemplu `6583`)? (M5.5)
+2. **Trecerea unui mijloc fix în obiecte de inventar (`IMF-OB`).** Valoarea netă rămasă se trece pe cheltuieli, pe `6583`. Alternativa ar fi `303` = `21x` și apoi `603` = `303` la darea în folosință. Care variantă o folosiți? (M6.4)
+3. **Deșeurile din casare.** Materialele recuperate intră pe contul articolului sau al gestiunii, altfel pe `371`; `3028` se folosește numai dacă e contul articolului. Vreți un cont implicit pentru deșeuri pe tranzacția de casare (de exemplu `3028`)? (M5.2)
+4. **Sponsorizarea cu un mijloc fix.** Pentru limita creditului fiscal, programul ia valoarea netă contabilă a bunului donat. Baza corectă este valoarea netă contabilă, valoarea fiscală rămasă sau valoarea de piață din contract? (M5.7a)
+5. **Transferul rezervei din reevaluare pe măsura amortizării (`105` = `1175`).** Partea „pe costul istoric” se ia din cota lunară a planului din luna primei reevaluări. Diferența dintre cota nouă și această cotă se transferă lunar. Sunteți de acord cu această bază? (M4.4)
+6. **Reevaluarea unui bun amortizat complet.** La metoda „reevaluarea valorii brute”, un bun cu valoarea netă zero nu are un indice de aplicat. Programul aplică atunci metoda netă (elimină amortizarea și trece valoarea justă ca valoare brută). Este acceptabil? (M4.4)
+7. **Rezerva din reevaluare rămasă la ieșire, pe evidența fiscală.** La vânzare, transfer în grup și casare, rezerva rămasă devine impozabilă (art. 26 alin. (6), rândul 8 din D101). La donație, aport în natură și lipsă (imputată sau nu), programul nu o trece la impozabil. Ce tratament aplicați la aceste trei ieșiri? (M4.4)
+8. **Reluarea deprecierii.** O reluare a ajustării (`29xx` = `7813`) nu poate duce valoarea netă peste cea pe care bunul ar fi avut-o fără depreciere. Programul refuză numai reluarea peste deprecierea înregistrată (`65421`), ceea ce e echivalent cât timp planul de amortizare nu s-a schimbat după depreciere. E nevoie de verificarea separată și pentru cazul cu plan schimbat? (M4.3)
+9. **Reclasificarea într-o altă clasă din catalog.** Durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi. O recalculați în intervalul clasei noi sau o păstrați? (M4.6)
+10. **Compunerea mai multor fișe într-una.** Programul compune numai fișe din aceeași grupă, puse în funcțiune, într-o fișă nouă. Aveți nevoie și de: fișe încă nepuse în funcțiune, adăugarea la o fișă existentă, împărțirea componentelor pe mai multe fișe, fișe din grupe diferite (acum cer întâi reclasificarea)? (M4.8)
+11. **Reluarea donației și a plusului la inventar pe `7584`.** Lunar se trece `4753` / `4754` = `7584`, în proporția amortizării, iar restul la ieșire. Venitul din `7584` e impozabil? Amortizarea fiscală a bunurilor primite prin donație sau găsite plus la inventar e deductibilă? (M7.8)
+12. **Valoarea contabilă din listele de inventariere.** La data inventarului, valoarea include amortizarea lunii respective (luna ca întreagă). O vreți la sfârșitul lunii anterioare sau așa cum e? (M7.1)
+13. **Vânzarea de mijloace fixe cu taxare inversă (art. 331 Cod fiscal).** Factura `FV-MF` aplică TVA-ul normal. Aveți vânzări de mijloace fixe la care se aplică taxarea inversă (de exemplu clădiri și terenuri vândute cu opțiune de taxare către o persoană înregistrată)? (M5.3)
+14. **D406 active, câmpul `InvestmentSupport` (subvenții pentru investiții).** Programul trimite 0. Se raportează aici și donațiile (`4753`) și plusurile la inventar (`4754`), pe care programul le urmărește acum pe fiecare bun? (M7.6, M7.8)
+
+### 5.3 Decizii pentru responsabilul proiectului
+
+1. **Imputarea fără TVA.** Lipsurile imputate se înregistrează fără TVA colectat (normele art. 270 pct. 7 alin. (5) și art. 305 pct. 79 alin. (10)), contrar deciziei 6 din M6. Rămâne așa? Suma de reținut în predarea la plecare urmează aceeași regulă (2.420,00, nu 2.928,20) (M5.6, M6.3, M6.6).
+2. **Casarea cu materiale recuperate la o dată mai veche.** Cere dreptul `Inv.Movement.Backdate`, pe care rolul Contabil MF nu îl are. Se adaugă dreptul la rol sau rămâne la gestionar? (M5.2)
+3. **Factura `FV-MF`.** Cine o emite: Contabil MF are numai `Sales.Invoice.AssetLine`, emiterea cere și drepturile Vânzărilor. Se dau drepturile la rol sau emite Vânzările? (M5.3)
+4. **Creditarea parțială a unei linii cu fișă din `FV-MF`.** Acum nu atinge ieșirea (fișa rămâne ieșită). Se refuză creditarea parțială sau se tratează ca reducere de preț? (M5.3)
+5. **Ecranele M4 față de machete.** Rămân sau se fac: tabul „Reluări” separat (M4.3); butonul „Adaugă ca modernizare” din coada „Imobilizări de preluat” (M4.2); importul direct din Excel, nu numai CSV (M4.5); filtrul pe clasă și păstrarea filtrului pe document (M4.5); reclasificarea unei grupe întregi (M4.6).
+6. **„Încheie locația” la inventar.** E acum informativ. Închiderea inventarului cere toate locațiile încheiate? (M7.7a)
+7. **Confirmarea primirii de către orice angajat.** Nu există un rol livrat „Angajat”; permisiunea `FixedAssets.InUse.ConfirmReceipt` se dă manual (responsabilul de loc o are). Se livrează un rol? (M6.5)
+8. **Planul alternativ IFRS (C1) la activarea regimului IFRS.** Se cere la activare sau rămâne opțional? (M4)
+9. **Linkul spre fișă în codul QR.** Cere adresa publică a instalării, care nu există în configurare. Se adaugă setarea? (M2)
+10. **Fără evidența de folosință (`InUseTracking` = 0).** `IMF-OB` scoate fișa fără să deschidă poziția de obiect în folosință. Confirmați comportamentul? (M6.4)
+
+### 5.4 Verificări externe
+
+Cer un instrument sau un consultant din afara proiectului.
+
+- D406 active și D101 validate cu DUKIntegrator (acum numai cu XSD; `d406t` față de `d406`, antetul și spațiul de nume; D101 cu `P8`) (M7.6, M4.4; Finanțe 4.3, C4).
+- Codurile de tranzacție D406 10 (modernizare) și 130 (predarea în OB, gruparea), cu un consultant fiscal (M7.6).
+- Clasa 8 în SAF-T: o tranzacție cu `8035` are debit ≠ credit în fișier; de stabilit dacă se raportează în D406 (M6.1).
 - Formulele F40 la fiecare versiune a formularului (M7.5).
 
-**Legături cu alte module**
+### 5.5 Dependențe de alte module
 
-- Finanțe: `IAssetCountResultQuery` (registrul-inventar 14-1-2) și valorile fiscale noi (D101, sponsorizarea, autofactura donației; C4).
-- 02.11 Personal: predarea automată la încetare și alerta din tabloul de bord.
-- 02.13: trimiterea lunară pe e-mail a rapoartelor.
-- 02.08: citirile utilajelor.
-- Stocuri: intrarea S2 a plusului de obiecte de inventar, `BarcodeCamera` în S6.
-- Nucleu: notificările pentru sarcini și pentru confirmarea anuală.
+Nu se închid în Mijloace fixe.
 
-**Lucru tehnic fără pas (se poate planifica)**
+- **Finanțe (C4):** valorile fiscale `DisposedTaxNetValue`, `ShortageNonDeductible`, `SponsorshipValue` în D101; TVA-ul donației (autofactura pe valoarea netă) și plafonul de 3‰ al sponsorizării; ajustarea TVA dedus la lipsuri, nedeductibilitatea și dovezile „acoperită de asigurare” (M5.5, M5.6, M5.7).
+- **Finanțe:** `IAssetCountResultQuery` în registrul-inventar 14-1-2 (M7.3); șabloanele de note recurente cer echilibrul pe toate liniile, deci nu acceptă clasa 8 (M6.1); încasarea imputărilor (M5.7).
+- **02.11 Personal și Salarizare:** predarea automată la încetare (`AngajatIncetare`), alerta din tabloul de bord, reținerea imputărilor pe stat (M6.6, M5.7).
+- **02.13:** trimiterea lunară pe e-mail a rapoartelor (M7.4).
+- **02.08:** citirile utilajelor (`CitireUtilajInregistrata`) (M3).
+- **Achiziții (A2):** marcajul de imobilizare pe linia necesarului, pentru achizițiile planificate în proiecție (M3).
+- **Stocuri:** intrarea S2 a plusului de obiecte de inventar și a bunului extra trecut la o grupă OB (M7.3); `BarcodeCamera` în inventarul stocurilor S6 (M7.2).
+- **Nucleu:** notificările pentru bunul terților negăsit și pentru confirmarea anuală (M7.3, M6.5).
+- **Consumatori pentru evenimente:** `InventariereMfPornita`, `InventariereMfValidata`, `InventariereMfInchisa` (M7.1, M7.3).
+- **F40 coloana 4:** dezmembrările fără casare și imobilizările financiare nu au sursă (M7.5); registrul investițiilor financiare pentru titlurile din aport (nu există modul) (M5.5).
 
-- Materialele recuperate în ecranul „Mișcări în folosință” (M6.3).
-- Lista celor care nu au confirmat primirea (M6.5).
-- Selectorul grupelor la inventar (M7.1).
-- Banda filelor din Rapoarte (M7.7c), filtrele de dată ale registrului ieșirilor și lățimea fișei mijlocului fix (M5.7).
-- Sumele FA în JSON ca text (M5.7a).
-- Grila formularelor `cols3` pentru tot modulul (M6.7).
-- Etichetele mișcărilor din Istoric și lățimea listelor din m4-07/m4-08 (M4.9).
-- Stornarea reclasificării în registre (M7.4).
-- `MFI-ADJ` la stornarea `FV-MF` cu luna închisă și testul de volum A9 (M5.3).
-- Service worker-ul pentru scanarea offline și tipărirea etichetelor locațiilor (M7.2).
-- E2E-ul fluxurilor cu documente (M5, M6, M7.3; cer date de stoc și mijloace fixe puse în funcțiune în baza E2E).
-- Verificarea vizuală a ecranelor M1, a formularelor M4.10 și a m7-04/m7-06.
-- Reluarea `475x` în ecranul m3-01 (indicatorul și tab-ul) și restul de reluat în fișa bunului (M7.8).
-- Compunerea fișelor nu mută restul de reluat al donației sau plusului pe fișa rezultată (M7.8).
-- `InvestmentSupport` din D406 active rămâne 0, deși `fa.tvf_AssetGrant` dă acum suma primită (M7.8).
-- Testul de volum M3-A9 (20.000 de linii sub 10 s) trece singur, dar a durat 11,8 s rulat în paralel cu Finanțele (12.12.2026); de urmărit după M7.8, care adaugă linia `GRANT_RELEASE` la generare.
-- Plusul de mijloc fix sub pragul de valoare: rezolvarea îl acceptă, dar intrarea `MFI-PLS` nu se poate valida; de rezolvat ca obiect de inventar (M7.8).
+### 5.6 Limitări acceptate
 
-### 5.2 Pe pași
+Comportament ales, fără acțiune până la o cerere.
 
-**M1 – Configurare**
-
-- Permisiunile documentelor și legarea lor de rolurile Contabil șef, Director economic, Membru comisie (la părțile care le folosesc).
-- Accelerat fiscal pentru brevete și programe pe grupele necorporale: lipsește un marcaj pe grupă.
-- Verificarea vizuală în browser și E2E pentru ecranele M1: nefăcute.
-
-**M2 – Registru, preluare, etichete**
-
-- Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) nu există.
-- Linkul spre fișă în QR (opțional în M2 3.10) cere adresa publică a instalării, care nu există în configurare (fără pas).
-
-**M3 – Amortizare (amânate)**
-
-- Achizițiile planificate din necesarul A2 în proiecție: cer marcajul de imobilizare pe linia necesarului.
-- Citirile prin evenimentul `CitireUtilajInregistrata` (vin cu 02.08).
-
-**M4 – Operații**
-
-- **M4 general.** Cererea planului alternativ IFRS (C1) la activare rămâne deschisă (65009 e făcut în M4.9).
-- **M4.2**
-  - Sursa „investiție în curs” a modernizării manuale nu are test de integrare și nici E2E (fără pas).
-  - Butonul „Adaugă ca modernizare” din coada „Imobilizări de preluat” nu există; linia se alege din ecranul Modernizări (decizie).
-- **M4.3**
-  - Tabul „Reluări” din macheta m4-03 nu există; reluările apar în aceeași listă (decizie).
-  - Limita IAS 36 a reluării nu e verificată separat; `65421` o acoperă cât timp amortizarea nu s-a schimbat (contabil).
-- **M4.4**
-  - Rezerva `TAX` rămasă la donație, aport și lipsă nu intră în rezerva impozabilă (rândul 8 al D101), până la confirmarea contabilului; vânzarea, transferul în grup și casarea intră (12.12.2026).
-  - Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero, aplicată ca metoda netă (contabil).
-- **M4.5**
-  - Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV (decizie).
-  - Filtrul nu are clasa de catalog și nu se păstrează pe document (decizie).
-- **M4.6**
-  - Ecranul „Estimări și reclasificări” nu are machetă și nici câmpul unităților totale (API-ul îl primește).
-  - Reclasificarea unei grupe întregi; acum se face fișă cu fișă (decizie).
-  - La reclasificare durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi (contabil).
-- **M4.8**
-  - Compunerea fișelor în curs de punere în funcțiune, ținta existentă, distribuirea componentelor pe ținte și compunerea din grupe diferite nu sunt implementate (`65472`; grupele diferite cer întâi reclasificarea; contabil).
-  - Durata fiscală a fișei noi nu e verificată față de intervalul clasei (`65440`).
-- **M4.9**
-  - Capturile `test-results/fa-m4` sunt făcute, dar au fost verificate vizual numai m4-06, m4-08, raportul de conservare și istoricul.
-  - În „Istoric” felul mișcării apare cu codul tehnic (`INTAKE`, `CONSERVATION_START`), nu cu o etichetă.
-  - În m4-07/m4-08 listele Locație și Centru de cost sunt prea înguste.
-- **M4.10**
-  - Formularele nu au fost verificate vizual; testele verifică numai generarea PDF-ului.
-  - Procesul-verbal nu se atașează automat documentului. Comisia și semnăturile se scriu pe hârtie (decis la 12.12.2026).
-
-**M5 – Ieșiri**
-
-- **M5.1, M5.2**
-  - Starea bunului apare pe procesul-verbal din motiv și observații, nu pe fiecare fișă.
-  - Contul `3028` vine din contul articolului sau al gestiunii (altfel `371`); nu există un cont implicit „deșeuri” pe tranzacție (contabil).
-  - Casarea cu materiale recuperate la o dată mai veche decât antedatarea permisă cere `Inv.Movement.Backdate`, pe care contabilul MF nu îl are (decizie).
-  - Procesul-verbal PDF nu e verificat vizual; E2E-ul casării prin ecran lipsește.
-- **M5.3**
-  - Stornarea `FV-MF` când luna ieșirii e închisă (ajustarea `MFI-ADJ`) nu e implementată; stornarea cere ambele perioade deschise.
-  - Creditarea parțială a unei linii cu fișă nu atinge ieșirea.
-  - Taxarea inversă (art. 331 Cod fiscal) pe `FV-MF` nu e tratată separat.
-  - Testul de concurență A9 (1.000 de facturi `FV-MF`) rămâne de scris ca test de volum.
-  - Emiterea facturii cere și drepturile Vânzărilor; `CONTABIL_MF` are numai `Sales.Invoice.AssetLine` (decizie).
-  - Previzualizarea cu discount pe linie se arată după salvare.
-  - E2E-ul vânzării lipsește.
-- **M5.4**
-  - Durata rămasă e propusă automat, nu printr-o opțiune pe document.
-  - Atașamentele se copiază cu conținut, nu prin referință.
-  - Ecranul intrării nu arată legătura spre fișa vânzătorului; E2E-ul transferului lipsește.
-- **M5.8**
-  - Partea unei linii deja luată într-o intrare înaintea legării (o `MFI-FF` din coadă) apare numai ca avertisment în jurnal, nu în ecran.
-  - Factura și coada nu arată legătura spre `MFI-GRP`; motivul închiderii se vede numai în `core.DocumentLineClosure`.
-  - Factura înregistrată înaintea validării `FV-MF` (fără ciornă `MFI-GRP`) stă în coadă până la validarea `MFI-GRP`.
-  - E2E-ul transferului în grup cu factura primitorului lipsește (cu cel din M5.4).
-- **M5.5**
-  - Contul `668` al diferenței nefavorabile la aport e ales, nu prescris (contabil).
-  - TVA-ul donației (autofactura pe valoarea netă) și plafonul de 3‰ al sponsorizării se calculează în C4; temeiul oficial e verificat (12.12.2026, precizările M5.5 din M5).
-  - Contul titlurilor e verificat numai ca formă (261–265); un cont inexistent duce nota în „De contat”.
-  - Aportul nu creează titlurile într-un registru de investiții financiare (nu există modul).
-  - E2E-ul donației și aportului lipsește.
-- **M5.6**
-  - Imputarea fără TVA (decizie).
-  - Ajustarea TVA dedus, nedeductibilitatea în D101 și dovezile „acoperită de asigurare” sunt în C4.
-  - Valoarea de înlocuire implicită nu se propune din lista de inventar.
-  - Analiticul de angajat al `4282` se pune numai când toate imputările sunt către același angajat.
-  - Decizia de imputare tipărită (macheta m5-04) nu există; actul se trece ca referință.
-  - Lipsa imputată prin ecran nu e în E2E.
-- **M5.7**
-  - Finanțele nu citesc încă `DisposedTaxNetValue`, `ShortageNonDeductible`, `SponsorshipValue` (C4).
-  - `SponsorshipValue` e valoarea netă contabilă a bunului donat (contabil).
-  - Încasarea sau reținerea pe stat a imputărilor nu se urmăresc (Finanțe, Salarizare).
-  - Filtrul pe tranzacție al registrului ieșirilor există în API și export, nu în ecran.
-  - E2E-ul `fixed-assets-m5.spec.ts` a rulat la 12.12.2026 (trecut). Capturile `test-results/fa-m5` arată două probleme:
-    - filtrele de dată ale registrului ieșirilor sunt câmpuri native cu formatul `12/01/2026`, nu `zz.ll.aaaa` (de trecut pe `DateInput`);
-    - fișa mijlocului fix iese din pagină în dreapta (ultimele file și butonul „Fișa mijlocului fix” sunt tăiate).
-  - DTO-urile documentelor FA trimit sumele ca `number`, nu ca text (de trecut pe text pentru tot modulul).
-
-**M6 – Obiecte de inventar și bunurile terților**
-
-- **M6.1**
-  - Analiticul `8035` pe persoană se pune numai când toate pozițiile documentului sunt ale aceluiași angajat.
-  - SAF-T citește toate liniile, deci o tranzacție cu `8035` are debit ≠ credit în fișier; de verificat dacă clasa 8 se raportează în D406.
-  - Șabloanele de note recurente cer echilibrul pe toate liniile.
-- **M6.2**
-  - Listele primitorilor din bonul de consum sunt goale pentru un gestionar fără drepturile Nucleului.
-  - La darea automată o linie a bonului are un singur primitor.
-  - Exemplul M6-A1 e acoperit cu alte valori; coloanele primitorilor nu sunt în capturile E2E.
-- **M6.3**
-  - Materialele recuperate la casarea obiectelor de inventar se trimit numai din API; ecranul „Mișcări în folosință” trimite lista goală (fără pas).
-  - Locațiile de restituire din ecran nu sunt filtrate pe `IsInUseStorage` (serverul refuză, `65756`).
-  - Lipsește căutarea pozițiilor după persoană sau locație în ciornă.
-  - Lipsa imputată se înregistrează fără TVA (decizie, împreună cu M5.6).
-  - Analiticul `8035` pe persoană nu se reclasifică la transfer.
-  - Imputarea pe `7581` fără centru de cost lasă nota în coada de postare.
-  - M6-A5 e verificat ca proprietate a calculului în C#, nu cu 10.000 de documente în SQL.
-  - Ecranul nu are machetă.
-- **M6.4**
-  - Data dării de pe fiecare rând al preluării inițiale nu se preia (la cererea unui client).
-  - Valoarea netă rămasă la `IMF-OB` merge pe `6583` (contabil; alternativa `303`/`603`).
-  - Cu `InUseTracking` = 0, `IMF-OB` scoate fișa fără să deschidă poziția.
-  - `65790` compară toată evidența la dată cu soldul `8035`.
-  - Importul și trecerea în OB din Ieșiri nu sunt în capturi.
-- **M6.5**
-  - „Angajat (oricine)” nu are rol livrat; trebuie dată permisiunea `FixedAssets.InUse.ConfirmReceipt` (`RESP_LOC` o are).
-  - Vederea responsabilului de loc nu e restrânsă la locațiile lui.
-  - Confirmarea anuală nu are notificare sau listă a celor neconfirmați (fără pas).
-  - PDF-ul fișei e verificat numai în testul SQL.
-- **M6.6**
-  - Suma de reținut e fără TVA (2.420,00, nu 2.928,20); urmează decizia M5.6.
-  - Deschiderea automată din `AngajatIncetare` și alerta din tabloul de bord așteaptă 02.11.
-  - Documentele generate sunt ciorne precompletate; comisia, suma și motivul se completează în ecranul lor.
-  - La mijloacele fixe returnate locația de depozitare nu e filtrată.
-  - O dare ulterioară către aceeași persoană nu se adaugă (se anulează și se redeschide predarea).
-- **M6.7**
-  - Legătura cu contractul de achiziții (A1) lipsește; numărul de inventar e text liber.
-  - Exportul Excel din m6-05 nu există.
-  - Formularele au câmpurile unul sub altul: `cols3` are grilă numai în panoul firmei (de aliniat pentru tot modulul).
-  - Darea din bon, transferul și predarea la plecare nu sunt în E2E (cer stoc în baza E2E; acoperite de SQL).
-
-**M7 – Inventariere și rapoarte**
-
-- **M7.1**
-  - Grupele de perimetru nu au selector în ecran și nu intră în comparația de suprapunere.
-  - Componentele (fișe cu părinte) nu apar în listă.
-  - Valoarea contabilă a liniei include amortizarea lunii datei inventarului.
-  - Avertismentul de mișcare nu ține cont de sursa unei linii noi de transfer OB.
-  - `InventariereMfPornita` nu are consumatori.
-  - Atașamentul deciziei nu are câmp propriu (referința e text).
-  - Coloanele „Valoarea de inventar” și deprecierea din listele tipărite se completează de mână.
-- **M7.2**
-  - Scanarea offline cere aplicația deja deschisă (fără service worker); lista se descarcă numai pentru locația deschisă.
-  - Poza se atașează numai cu legătură la server.
-  - Tipărirea etichetelor locațiilor nu există (fără pas).
-  - Inventarul stocurilor (S6) nu folosește `BarcodeCamera` (planul Stocurilor).
-- **M7.3**
-  - Finanțele nu consumă `IAssetCountResultQuery` (registrul-inventar 14-1-2).
-  - Plusul de obiecte de inventar și bunul extra trecut la o grupă OB nu generează document; intrarea S2 se face manual.
-  - Bunul terților negăsit nu creează sarcină pentru administrator (notificările Nucleului).
-  - Ciornele generate nu verifică permisiunile pe felul documentului (în afară de operațiile OB).
-  - Valoarea de înlocuire a imputării o scrie comisia.
-  - `InventariereMfValidata`/`InventariereMfInchisa` nu au consumatori.
-- **M7.4**
-  - Stornarea unei reclasificări nu e urmărită de `fa.tvf_AssetLedgerGroup`.
-  - Balanța pe grupe: comutatoarele „Pe conturi” și „Cu deprecieri”, concordanțele `231.PRL` și `8035` și „decembrie estimat din plan” lipsesc; deprecierea finală e numai în export.
-  - Situația amortizării din ecran e pe regimul contabil (API-ul primește și `TAX`).
-  - Registrul numerelor: data alocării e data intrării; formularul tipizat tipărit lipsește.
-  - Trimiterea lunară pe e-mail (02.13) nu e legată.
-  - m7-04 (PDF) și m7-06 nu au fost verificate vizual.
-- **M7.5**
-  - Coloana 4 a F40 cuprinde numai casările din FA; dezmembrările fără casare și imobilizările financiare nu au sursă.
-  - `DC` nu ține cont de filtrul de dimensiune al coloanei.
-  - Formulele F40 se confirmă la fiecare versiune a formularului.
-- **M7.6**
-  - `InvestmentSupport` = 0, iar furnizorul activului nu se trimite.
-  - Validarea cu DUKIntegrator nu s-a făcut, numai cu XSD (`d406t` față de `d406`; Finanțe 4.3).
-  - Codurile 10 (modernizare) și 130 (predarea în OB, gruparea) sunt de confirmat cu un consultant fiscal.
-- **M7.7a**
-  - Tabloul de bord: obiectele de inventar intră numai în „Obiecte în folosință”; rândurile „De făcut” duc la ecranele existente, fără liste proprii.
-  - Căutarea etichetei deteriorate e numai în lista locației deschise; seria vine numai de la mijloacele fixe.
-  - Coada etichetelor de reînnoit cuprinde numai mijloacele fixe.
-  - „Încheie locația” e informativ; închiderea inventarului nu cere locațiile încheiate.
-- **M7.7b**
-  - Fișa pe persoană nu are mișcările bunurilor terților, numai starea la data fișei.
-  - Bunul terților predat succesorului își schimbă numai persoana; restituirea se face din ecranul Bunurile terților.
-  - DataMatrix are în cod numai numărul de inventar.
-  - Editarea formatului nu are previzualizarea etichetei.
-- **M7.7c**
-  - Banda filelor din Rapoarte (peste 12 file) depășește lățimea paginii; de așezat pe secțiuni ca în m7-05 (fără pas).
-  - E2E-ul nu acoperă diferențele cu documente generate (lipsa imputată, plusul, mutarea); rămân în testele SQL (M7-A3).
-- **M7.8**
-  - Ecranul m3-01 nu arată reluarea `475x`; fișa nu arată restul de reluat (fără pas).
-  - Compunerea fișelor nu mută restul de reluat (fără pas).
-  - `InvestmentSupport` în D406 active rămâne 0 (fără pas).
-  - Plusul sub prag nu se poate valida ca mijloc fix (fără pas).
-  - Tratamentul fiscal al `7584` (contabilul).
+- Ciornele generate de predarea la plecare sunt precompletate; comisia, suma și motivul se completează în ecranul lor (M6.6).
+- Bunul terților predat succesorului își schimbă numai persoana; restituirea se face din ecranul Bunurile terților (M7.7b).
+- Factura de grup înregistrată înaintea validării `FV-MF` stă în coadă până la validarea `MFI-GRP` (M5.8).
+- Atașamentele transferului în grup se copiază cu conținut, nu prin referință (M5.4).
+- Valoarea de înlocuire a imputării la inventar o scrie comisia (M7.3).
+- Exemplul M6-A1 e acoperit cu alte valori (M6.2).
+- Ecranul „Mișcări în folosință” nu are machetă (M6.3).
+- Procesul-verbal cu comisia se semnează pe hârtie și nu se atașează automat (decis la 12.12.2026) (M4.10).
