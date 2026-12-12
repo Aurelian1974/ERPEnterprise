@@ -6,6 +6,7 @@ using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Infrastructure.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,7 +36,7 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
     private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
 
     /// <summary>Un utilaj primit prin donatie (MFI-DON, grupa AUTO), pus in functiune pe 20.11.2026: se amortizeaza din decembrie.</summary>
-    private async Task<long> Donated(string name, decimal value)
+    private async Task<long> Donated(string name, decimal value, string transaction = "MFI-DON")
     {
         var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'AUTO'", new { Database.CompanyId });
         var location = await Query<int>("""
@@ -49,7 +50,7 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
             SELECT Id FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-DON-CJ';
             """, new { Database.CompanyId });
         var line = new AssetIntakeLineInput(name, group, null, value, 1, LocationId: location, ResponsibleEmployeeId: await Admin(), CostCenterId: costCenter);
-        var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-DON"), new DateOnly(2026, 11, 10), null, null, "Contract donație 7/2026", null,
+        var saved = await Send(new SaveAssetIntake(null, await Transaction(transaction), new DateOnly(2026, 11, 10), null, null, "Contract donație 7/2026", null,
             null, false, null, [line], null));
         var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
         var draft = await Send(new GenerateAssetCommissioning(await Transaction("PIF-MFI"),
@@ -108,16 +109,32 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         var rate = plan.Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December).Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture));
         Assert.True(rate > 0m);
 
+        // Raspunsul 14: subventia 4751 pe un bun cumparat (aport, fara alta sursa de reluat): cel mult valoarea neta, stearsa cat AML nu e validata.
+        var funded = await Donated("Linie finanțată PNRR", 10_000m, "MFI-APT");
+        var fundedRate = (await Send(new GetAssetDepreciationPlan(funded))).Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December)
+            .Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture));
+        Assert.Equal("FA_SUBSIDY_INVALID", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AddAssetSubsidy(funded, "4751", 10_000.01m,
+            new DateOnly(2026, 11, 25), "Contract finanțare 12/2026")))).Code);
+        var wrong = await Send(new AddAssetSubsidy(funded, "4758", 1_000m, new DateOnly(2026, 11, 25), "Greșit"));
+        Assert.Equal(funded, await Send(new DeleteAssetSubsidy(wrong)));
+        var subsidy = await Send(new AddAssetSubsidy(funded, "4751", 6_000m, new DateOnly(2026, 11, 25), "Contract finanțare 12/2026"));
+        Assert.Equal(("SUBSIDY_4751", 6_000m, 6_000m), await Grant(funded));
+        var listed = await Send(new GetAssetSubsidies(funded));
+        Assert.Equal(("4751", "6000.00", "6000.00"), (listed.Items.Single().SubsidyAccount, listed.Items.Single().Amount, listed.Remaining));
+
         // AML: linia GRANT_RELEASE = cota lunii (soldul acopera tot brutul); totalul amortizarii BOOK nu o cuprinde.
         var runId = await Send(new GenerateDepreciationRun(December));
         var run = await Send(new GetDepreciationRun(runId));
-        Assert.Equal(rate, run.Aggregates.Where(a => a.LineKind == "GRANT_RELEASE")
+        var fundedRelease = Math.Round(fundedRate * 6_000m / 10_000m, 2, MidpointRounding.AwayFromZero);
+        Assert.Equal(rate + fundedRelease, run.Aggregates.Where(a => a.LineKind == "GRANT_RELEASE")
             .Sum(a => decimal.Parse(a.Amount, CultureInfo.InvariantCulture)));
         Assert.Equal(await Query<decimal>("""
             SELECT SUM(Amount) FROM fa.DepreciationRunLine WHERE DepreciationRunId = @Id AND BookCode = 'BOOK' AND LineKind IN ('REGULAR', 'CATCH_UP')
             """, new { Id = runId }), decimal.Parse(run.BookAmount, CultureInfo.InvariantCulture));
         await Send(new ValidateDepreciationRun(runId, run.RowVersion!));
         Assert.Equal(12_000m - rate, (await Grant(asset)).Remaining);
+        Assert.Equal(6_000m - fundedRelease, (await Grant(funded)).Remaining);
+        Assert.Equal("FA_SUBSIDY_PERIOD_DEPRECIATED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new DeleteAssetSubsidy(subsidy)))).Code);
         // D406 active: InvestmentSupport = restul 475x la sfarsitul perioadei (raspunsul 14 al contabilului, plan 5.1).
         await using (var provider = Services(null, null))
         {
@@ -125,13 +142,15 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
             var saft = await scope.ServiceProvider.GetRequiredService<ISaftAssetsQuery>()
                 .GetAsync(Database.CompanyId, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), Ct);
             Assert.Equal(12_000m - rate, saft.Assets.Single(a => a.AssetId == asset).InvestmentSupport);
+            Assert.Equal(6_000m - fundedRelease, saft.Assets.Single(a => a.AssetId == funded).InvestmentSupport);
         }
 
 
         await Post<AmortizareCalculata>(nameof(AmortizareCalculata), "depreciationRunId", runId, "FixedAssets.DepreciationRun");
         var monthly = await Entries("FixedAssets.DepreciationRun", runId);
         Assert.Contains(monthly, e => e.Account == "4753" && e.Debit == rate && e.Credit == 0m);
-        Assert.Contains(monthly, e => e.Account == "7584" && e.Credit == rate && e.Debit == 0m);
+        Assert.Contains(monthly, e => e.Account == "4751" && e.Debit == fundedRelease && e.Credit == 0m);
+        Assert.Contains(monthly, e => e.Account == "7584" && e.Credit == rate + fundedRelease && e.Debit == 0m);
 
         // Casarea dupa amortizarea lunii: restul soldului trece pe 7584 in nota iesirii.
         var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-CAS"), new DateOnly(2026, 12, 28), null, null, "Uzură",

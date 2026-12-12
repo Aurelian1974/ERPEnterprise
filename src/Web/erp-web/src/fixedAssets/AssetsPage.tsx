@@ -15,6 +15,7 @@ import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
 import { TechnicalDataTab } from './TechnicalDataTab';
 import { AssetLabelsTab } from './AssetLabelsTab';
+import { SubsidiesTab } from './SubsidiesTab';
 import { PdfButton } from './PdfButton';
 import { DepreciationPlanTab } from './DepreciationPlanTab';
 import { canLabel, printLabels } from './labelsApi';
@@ -220,10 +221,11 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   );
 }
 
-type AssetTab = 'general' | 'books' | 'plan' | 'components' | 'technical' | 'placement' | 'history' | 'labels';
+type AssetTab = 'general' | 'books' | 'plan' | 'components' | 'technical' | 'placement' | 'history' | 'labels' | 'subsidies';
 const ALL_TABS: readonly [AssetTab, TextKey][] = [
   ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['plan', 'fa.asset.tab.plan'], ['components', 'fa.asset.tab.components'],
   ['technical', 'fa.asset.tab.technical'], ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'], ['labels', 'fa.asset.tab.labels'],
+  ['subsidies', 'fa.asset.tab.subsidies'],
 ];
 /** Tab-ul planului de amortizare apare numai cu dreptul FixedAssets.Depreciation.View (M3 8). */
 const WITHOUT_PLAN = ALL_TABS.filter(([key]) => key !== 'plan');
@@ -233,7 +235,9 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
   const user = useCurrentUser();
   const canPrint = user.data?.permissions.includes('FixedAssets.Label.Print') ?? false;
   const canViewValues = user.data?.permissions.includes('FixedAssets.Asset.ViewValues') ?? false;
-  const TABS = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false ? ALL_TABS : WITHOUT_PLAN;
+  const byPlan = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false ? ALL_TABS : WITHOUT_PLAN;
+  // Subventiile au valori: tab-ul apare numai cu dreptul FixedAssets.Asset.ViewValues.
+  const TABS = canViewValues ? byPlan : byPlan.filter(([key]) => key !== 'subsidies');
   const [tab, setTab] = useState<AssetTab>('general');
   const buttons = useRef(new Map<AssetTab, HTMLButtonElement>());
   if (asset.data === undefined) {
@@ -297,6 +301,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
       {panel('placement', <PlacementTab asset={data} />)}
       {panel('history', <HistoryTab asset={data} />)}
       {panel('labels', <AssetLabelsTab asset={data} canPrint={canPrint} />)}
+      {canViewValues && panel('subsidies', <SubsidiesTab asset={data} />)}
     </div>
   );
 }

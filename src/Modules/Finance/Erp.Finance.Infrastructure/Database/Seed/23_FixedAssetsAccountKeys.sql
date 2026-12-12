@@ -43,7 +43,11 @@ USING (VALUES
     -- Trecerea în obiecte de inventar (02.15 M5 3.7, răspunsul 2 al expertului contabil).
     ('InventoryObjectStock',       N'Materiale de natura obiectelor de inventar (303)', N'Override → rolul InventoryObjectStock → implicit'),
     ('InventoryObjectExpense',     N'Cheltuieli cu obiectele de inventar (603)',        N'Override → rolul InventoryObjectExpense → implicit'),
-    ('PriorYearsErrorCorrection',  N'Rezultatul reportat din corectarea erorilor contabile (1174)', N'Override → rolul PriorYearsErrorCorrection → implicit')
+    ('PriorYearsErrorCorrection',  N'Rezultatul reportat din corectarea erorilor contabile (1174)', N'Override → rolul PriorYearsErrorCorrection → implicit'),
+    -- Subvențiile pentru investiții trecute pe fișă (02.15 M7.8, răspunsul 14 al expertului contabil).
+    ('GovernmentSubsidy',          N'Subvenții guvernamentale pentru investiții (4751)', N'Override → rolul GovernmentSubsidy → implicit'),
+    ('SubsidyLoan',                N'Împrumuturi nerambursabile cu caracter de subvenții (4752)', N'Override → rolul SubsidyLoan → implicit'),
+    ('OtherSubsidy',               N'Alte sume primite cu caracter de subvenții (4758)', N'Override → rolul OtherSubsidy → implicit')
 ) AS source (Code, Name, Chain)
 ON target.Code = source.Code
 WHEN MATCHED AND (target.Name <> source.Name OR target.Chain <> source.Chain) THEN UPDATE SET Name = source.Name, Chain = source.Chain
@@ -94,7 +98,7 @@ FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), (
              ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581'), ('ThirdPartyAssetsRented', N'8031'),
              ('ThirdPartyAssetsCustody', N'8033'), ('InventorySurplusReceived', N'4754'), ('InvestmentSubsidyIncome', N'7584'),
              ('RecoveredMaterialStock', N'3028'), ('InventoryObjectStock', N'303'), ('InventoryObjectExpense', N'603'),
-             ('PriorYearsErrorCorrection', N'1174')) AS v (Role, Code)
+             ('PriorYearsErrorCorrection', N'1174'), ('GovernmentSubsidy', N'4751'), ('SubsidyLoan', N'4752'), ('OtherSubsidy', N'4758')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code
 WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = v.Role AND r.PartnerKind IS NULL
                   AND r.CurrencyCode IS NULL);

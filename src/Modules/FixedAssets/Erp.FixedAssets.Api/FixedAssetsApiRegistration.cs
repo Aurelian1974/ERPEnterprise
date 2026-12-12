@@ -491,6 +491,12 @@ public static class FixedAssetsApiRegistration
             .WithName("GetAssets").Produces<AssetPageDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/assets/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAsset(id), ct))
             .WithName("GetAsset").Produces<AssetDetailDto>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/assets/{id:long}/subsidies", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetSubsidies(id), ct))
+            .WithName("GetAssetSubsidies").Produces<AssetSubsidiesDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/assets/{id:long}/subsidies", (long id, AddAssetSubsidy body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { AssetId = id }, ct)).WithName("AddAssetSubsidy").Saves<long>();
+        fa.MapDelete("/asset-subsidies/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new DeleteAssetSubsidy(id), ct))
+            .WithName("DeleteAssetSubsidy").Saves<long>();
         fa.MapGet("/document-lookups", (ISender sender, CancellationToken ct) => sender.Send(new GetFixedAssetDocumentLookups(), ct))
             .WithName("GetFixedAssetDocumentLookups").Produces<FixedAssetDocumentLookupsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/assets/{id:long}/descriptive", (long id, SaveAssetDescriptive body, ISender sender, CancellationToken ct) =>

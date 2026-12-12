@@ -1,7 +1,7 @@
 CREATE OR ALTER FUNCTION fa.tvf_AssetGrantAt (@CompanyId int, @AtDate date)
 RETURNS TABLE
 AS
--- Restul de reluat pe 7584 (4753, 4754) al fiecarei fise la o data, pentru InvestmentSupport din D406 active (raspunsul 14 al contabilului, plan 5.1):
+-- Restul de reluat pe 7584 (4751, 4752, 4753, 4754, 4758) al fiecarei fise la o data, pentru InvestmentSupport din D406 active (raspunsul 14 al contabilului, plan 5.1):
 -- aceleasi surse ca fa.tvf_AssetGrant, limitate la data: jurnalul intrarii pana la luna datei (stornarea scrie randuri cu semn opus), restructurarile
 -- si iesirile validate cu data documentului pana la ea, liniile GRANT_RELEASE ale AML validate pana la luna ei. Un document stornat dupa data nu mai
 -- intra (starea lui nu mai e 3), aproximare acceptata pentru declaratia anuala.
@@ -22,6 +22,11 @@ RETURN
         JOIN fa.AssetRestructure AS s ON s.Id = x.AssetRestructureId AND s.Status = 3 AND s.DocumentDate <= @AtDate
         WHERE s.CompanyId = @CompanyId
         GROUP BY x.ToAssetId
+        UNION ALL
+        SELECT sb.AssetId, SUM(sb.Amount)
+        FROM fa.AssetSubsidy AS sb
+        WHERE sb.CompanyId = @CompanyId AND sb.GrantDate <= @AtDate
+        GROUP BY sb.AssetId
     ) AS g
     OUTER APPLY (
         SELECT SUM(rl.Amount) AS Released

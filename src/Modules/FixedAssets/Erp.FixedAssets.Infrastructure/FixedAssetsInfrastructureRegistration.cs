@@ -30,6 +30,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Reports.IAssetReportStore, Reports.AssetReportStore>();
         services.AddScoped<Application.Reports.IDepreciationReportStore, Reports.DepreciationReportStore>();
         services.AddScoped<Application.Register.IAssetLabelStore, Register.AssetLabelStore>();
+        services.AddScoped<Application.Register.IAssetSubsidyStore, Register.AssetSubsidyStore>();
         services.AddSingleton<Application.Register.IAssetLabelPrinter, Register.AssetLabelPrinter>();
         services.AddScoped<Application.Register.IDocumentLookupsStore, Register.DocumentLookupsStore>();
         services.AddScoped<Application.Intakes.IAssetIntakeDetailsStore, Intakes.AssetIntakeStore>();
@@ -244,6 +245,9 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65853] = (ErpErrorKind.Forbidden, "FA_COUNT_LOCATION_NOT_ASSIGNED"),
         [65854] = (ErpErrorKind.Validation, "FA_COUNT_INVALID"),
         [65860] = (ErpErrorKind.Conflict, "FA_COUNT_UNRESOLVED_DIFFERENCES"),
+        // Subventiile pe fisa (M7.8, raspunsul 14).
+        [65870] = (ErpErrorKind.Validation, "FA_SUBSIDY_INVALID"),
+        [65871] = (ErpErrorKind.Conflict, "FA_SUBSIDY_PERIOD_DEPRECIATED"),
         [65861] = (ErpErrorKind.Conflict, "FA_COUNT_DOCUMENTS_PENDING"),
         [65770] = (ErpErrorKind.Validation, "FA_INUSE_COMMITTEE_REQUIRED"),
         [65780] = (ErpErrorKind.Conflict, "FA_INUSE_REVERSE_BLOCKED"),

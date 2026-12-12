@@ -200,6 +200,11 @@ public static class AssetAccountKeys
     public const string InventoryObjectExpense = "InventoryObjectExpense";
     public const string PriorYearsErrorCorrection = "PriorYearsErrorCorrection";
 
+    /// <summary>Subventiile pentru investitii trecute pe fisa (M7.8, raspunsul 14), reluate pe 7584: 4751, 4752, 4758.</summary>
+    public const string GovernmentSubsidy = "GovernmentSubsidy";
+    public const string SubsidyLoan = "SubsidyLoan";
+    public const string OtherSubsidy = "OtherSubsidy";
+
     /// <summary>Cheile care primesc analiticul de loc si gestiune al fisei (21x, 28xx, 29x; M4.1b).</summary>
     public static IReadOnlyList<string> PlacementAnalytic { get; } = [FixedAsset, AccumulatedDepreciation, ImpairmentAllowance];
 
@@ -242,5 +247,8 @@ public static class AssetAccountKeys
         [InventoryObjectStock] = "InventoryObjectStock",
         [InventoryObjectExpense] = "InventoryObjectExpense",
         [PriorYearsErrorCorrection] = "PriorYearsErrorCorrection",
+        [GovernmentSubsidy] = "GovernmentSubsidy",
+        [SubsidyLoan] = "SubsidyLoan",
+        [OtherSubsidy] = "OtherSubsidy",
     };
 }

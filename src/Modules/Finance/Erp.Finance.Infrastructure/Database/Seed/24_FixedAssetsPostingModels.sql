@@ -173,7 +173,11 @@ CROSS JOIN (VALUES (1, 'Depreciation', NULL, 1, 'DepreciationExpense', N'6811', 
                    (3, 'SurplusTransfer', NULL, 1, 'RevaluationReserve', N'105', 0), (4, 'SurplusTransfer', NULL, 2, 'RealizedRevaluationSurplus', N'1175', 0),
                    (5, 'GrantRelease', N'DONATION', 1, 'DonationReceived', N'4753', 0),
                    (6, 'GrantRelease', N'COUNT_SURPLUS', 1, 'InventorySurplusReceived', N'4754', 0),
-                   (7, 'GrantRelease', NULL, 2, 'InvestmentSubsidyIncome', N'7584', 4))
+                   (7, 'GrantRelease', NULL, 2, 'InvestmentSubsidyIncome', N'7584', 4),
+                   -- Subventiile trecute pe fisa (02.15 M7.8, raspunsul 14): „4751/4752/4758 = 7584”.
+                   (8, 'GrantRelease', N'SUBSIDY_4751', 1, 'GovernmentSubsidy', N'4751', 0),
+                   (9, 'GrantRelease', N'SUBSIDY_4752', 1, 'SubsidyLoan', N'4752', 0),
+                   (10, 'GrantRelease', N'SUBSIDY_4758', 1, 'OtherSubsidy', N'4758', 0))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
@@ -398,7 +402,11 @@ SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.I
 FROM (VALUES
         (40, 'GrantRelease', N'DONATION',      1, 'DonationReceived',         N'4753', 0),
         (41, 'GrantRelease', N'COUNT_SURPLUS', 1, 'InventorySurplusReceived', N'4754', 0),
-        (42, 'GrantRelease', NULL,             2, 'InvestmentSubsidyIncome',  N'7584', 4))
+        (42, 'GrantRelease', NULL,             2, 'InvestmentSubsidyIncome',  N'7584', 4),
+        -- Subventiile trecute pe fisa (raspunsul 14); numerele 60-62, pentru ca linia materialelor recuperate ia numarul urmator celui maxim.
+        (60, 'GrantRelease', N'SUBSIDY_4751',  1, 'GovernmentSubsidy',        N'4751', 0),
+        (61, 'GrantRelease', N'SUBSIDY_4752',  1, 'SubsidyLoan',              N'4752', 0),
+        (62, 'GrantRelease', N'SUBSIDY_4758',  1, 'OtherSubsidy',             N'4758', 0))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90

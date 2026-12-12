@@ -17029,6 +17029,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/assets/{id}/subsidies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetSubsidies"];
+        put?: never;
+        post: operations["AddAssetSubsidy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-subsidies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteAssetSubsidy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/assets/{id}/technical-data": {
         parameters: {
             query?: never;
@@ -19180,6 +19212,17 @@ export interface components {
             totalRon: string;
             documents: components["schemas"]["ActualDocumentDto"][];
         };
+        AddAssetSubsidy: {
+            /** Format: int64 */
+            assetId: number;
+            subsidyAccount: string;
+            /** Format: double */
+            amount: number;
+            /** Format: date */
+            grantDate: string;
+            documentRef: string;
+            notes?: null | string;
+        };
         AddAssetThreshold: {
             /** Format: date */
             validFrom: string;
@@ -20149,6 +20192,20 @@ export interface components {
             documentId: null | number;
             documentNumber: null | string;
             documentValidated: null | boolean;
+        };
+        AssetSubsidiesDto: {
+            items: components["schemas"]["AssetSubsidyDto"][];
+            remaining: string;
+        };
+        AssetSubsidyDto: {
+            /** Format: int64 */
+            id: number;
+            subsidyAccount: string;
+            amount: string;
+            /** Format: date */
+            grantDate: string;
+            documentRef: string;
+            notes: null | string;
         };
         AssetCountDto: {
             /** Format: int64 */
@@ -111814,6 +111871,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetLabelPrintDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetSubsidies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSubsidiesDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddAssetSubsidy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddAssetSubsidy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteAssetSubsidy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
             /** @description Forbidden */
