@@ -464,12 +464,14 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - `668` la aport (M5.5); `6583` la `IMF-OB` (M6.4); `3028`/`371` la deșeuri (M5.2).
 - Baza sponsorizării (M5.7a).
 - Cota istorică a transferului rezervei și metoda brută pe valoare netă zero (M4.4).
+- Rezerva din reevaluare rămasă pe regimul fiscal la donație, aport și lipsă: impozabilă sau nu (M4.4).
 - Limita IAS 36 a reluării (M4.3); durata fiscală la reclasificare (M4.6); compunerea fișelor (M4.8).
 - Tratamentul fiscal al venitului `7584` din reluarea donației și a plusului și amortizarea fiscală a acestor bunuri (M7.8).
 
 **Verificări externe și fiscale**
 
 - D406 active cu DUKIntegrator, antetul și spațiul de nume (M7.6; Finanțe 4.3).
+- D101 cu DUKIntegrator: fișierul cu `P8` (rezerva din reevaluare devenită impozabilă) pe XSD-ul din depozit (M4.4; C4).
 - Codurile de tranzacție 10 și 130 cu un consultant fiscal (M7.6).
 - Clasa 8 în SAF-T (M6.1).
 - Formulele F40 la fiecare versiune a formularului (M7.5).
@@ -531,7 +533,7 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
   - Tabul „Reluări” din macheta m4-03 nu există; reluările apar în aceeași listă (decizie).
   - Limita IAS 36 a reluării nu e verificată separat; `65421` o acoperă cât timp amortizarea nu s-a schimbat (contabil).
 - **M4.4**
-  - Rândul 8 al D101 legat la 12.12.2026 (fișa `REVALUATION_RESERVE_TAXABLE`, `P8` și `P10` = `P7` + `P8`), pe structura D101 din depozit (OPANAF 206/2025, corectată 26.01.2026, XSD `d101_20250214.xsd`); validarea fișierului cu DUKIntegrator rămâne cu verificarea D406/D101 din C4.
+  - Rezerva `TAX` rămasă la donație, aport și lipsă nu intră în rezerva impozabilă (rândul 8 al D101), până la confirmarea contabilului; vânzarea, transferul în grup și casarea intră (12.12.2026).
   - Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero, aplicată ca metoda netă (contabil).
 - **M4.5**
   - Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV (decizie).

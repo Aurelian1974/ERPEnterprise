@@ -3,6 +3,7 @@ using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Depreciation;
+using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
@@ -27,7 +28,8 @@ public sealed class RevaluationIntegrationTests(FixedAssetsDatabase database) : 
     private void Allow() => Permissions.UnionWith([FixedAssetsPermissions.IntakeCreate, FixedAssetsPermissions.IntakeValidate,
         FixedAssetsPermissions.AssetView, FixedAssetsPermissions.AssetViewValues, FixedAssetsPermissions.CommissioningManage,
         FixedAssetsPermissions.ValueChangeCreate, FixedAssetsPermissions.ValueChangeValidate, FixedAssetsPermissions.OperationReverse,
-        FixedAssetsPermissions.DepreciationView, FixedAssetsPermissions.DepreciationGenerate, FixedAssetsPermissions.DepreciationValidate]);
+        FixedAssetsPermissions.DepreciationView, FixedAssetsPermissions.DepreciationGenerate, FixedAssetsPermissions.DepreciationValidate,
+        FixedAssetsPermissions.DisposalCreate, FixedAssetsPermissions.DisposalValidate, FixedAssetsPermissions.DisposalApprove]);
 
     private static async Task<string> Error(Func<Task> action) => (await Assert.ThrowsAnyAsync<ErpException>(action)).Code;
 
@@ -194,5 +196,40 @@ public sealed class RevaluationIntegrationTests(FixedAssetsDatabase database) : 
         // Stornarea scaderii reface valoarea de 70.000 si rezerva de 10.000.
         await Send(new ReverseAssetValueChange(decrease.Id, new DateOnly(2026, 11, 30), "Raport înlocuit", decrease.RowVersion));
         Assert.Equal((70_000m, 0m, 0m, 10_000m), await Balance(building));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public async Task The_tax_reserve_left_at_a_scrapping_becomes_taxable_in_the_year_of_the_exit()
+    {
+        // Codul fiscal art. 26 alin. (6): rezerva dedusa prin cheltuiala cu activul scos din gestiune se impoziteaza la iesire (vanzare, transfer in
+        // grup, casare); suma intra in RevaluationReserveTaxable (D101 rd. 8). Vanzarea trece prin aceeasi regula, dar cere factura din Vanzari.
+        Allow();
+        var building = await Building("Depozit vechi Turda", 600_000m, 120_000m, 48);
+        await Revalue(building, 540_000m);
+        var reserve = (await Balance(building, "TAX")).Reserve;
+        Assert.Equal(60_000m, reserve);
+
+        async Task<decimal> Taxable()
+        {
+            FiscalDepreciationSummaryDto? summary = null;
+            await InTransaction(async sp => summary = await sp.GetRequiredService<IFiscalDepreciationQuery>().GetSummaryAsync(Database.CompanyId, 2026, 12, Ct));
+            return summary!.RevaluationReserveTaxable;
+        }
+
+        var before = await Taxable();
+        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-CAS"), new DateOnly(2026, 12, 28), null, null, "Degradat",
+            [new AssetDisposalLineInput(building)], [new DisposalMemberInput(await Admin(), true, "Președinte")]));
+        var draft = await Send(new GetAssetDisposal(saved.Id));
+        await Send(new ApproveAssetDisposal(draft.Id, true, draft.RowVersion));
+        draft = await Send(new GetAssetDisposal(draft.Id));
+        await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+
+        var left = await Query<decimal>("""
+            SELECT k.RevaluationReserve FROM fa.AssetDisposalLine AS l JOIN fa.AssetDisposalLineBook AS k ON k.AssetDisposalLineId = l.Id AND k.BookCode = 'TAX'
+            WHERE l.AssetDisposalId = @Id AND l.AssetId = @Asset
+            """, new { draft.Id, Asset = building });
+        Assert.True(left > 0m);
+        Assert.Equal(left, await Taxable() - before);
     }
 }
