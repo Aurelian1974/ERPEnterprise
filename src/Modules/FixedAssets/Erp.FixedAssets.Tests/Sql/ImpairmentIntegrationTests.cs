@@ -193,4 +193,29 @@ public sealed class ImpairmentIntegrationTests(FixedAssetsDatabase database) : F
         await Send(new ReverseAssetValueChange(reversal.Id, new DateOnly(2026, 11, 30), "Greșeală", validatedReversal.RowVersion));
         Assert.Equal(14_400m, await Impairment(van));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A3")]
+    public async Task The_reversal_is_capped_at_the_net_value_the_asset_would_have_had_without_the_impairment()
+    {
+        // Raspunsul 8 al expertului contabil: planul merge pe valoarea neta depreciata (48.000), deci dupa o amortizare de 12.000 valoarea neta fara
+        // depreciere ar fi fost 62.400 × 36.000 / 48.000 = 46.800; se pot relua cel mult 46.800 - 36.000 = 10.800 din cei 14.400 (65422).
+        Allow();
+        var van = await Asset("Autoutilitară Iveco Daily (plafon)", 96_000m, 33_600m);
+        var impairment = await Draft("MVM-DEP", [new AssetValueChangeLineInput(van, RecoverableValue: 48_000m)]);
+        await Send(new ValidateAssetValueChange(impairment.Id, impairment.RowVersion));
+        await Execute("""
+            INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DepreciationDelta, MonthsDelta, DocumentType, DocumentId, CreatedBy)
+            VALUES (@Id, 'BOOK', '20261101', 'DEPRECIATION', 12000, 0, 'FixedAssets.DepreciationRun', 2, 1)
+            """, new { Id = van });
+
+        var over = await Draft("MVM-DEPR", [new AssetValueChangeLineInput(van, 10_800.01m)], impairment.Id);
+        var error = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetValueChange(over.Id, over.RowVersion)));
+        Assert.Equal("FA_REVERSAL_EXCEEDS_UNIMPAIRED_NET", error.Code);
+        await Send(new CancelAssetValueChange(over.Id, over.RowVersion));
+
+        var reversal = await Draft("MVM-DEPR", [new AssetValueChangeLineInput(van, 10_800m)], impairment.Id);
+        await Send(new ValidateAssetValueChange(reversal.Id, reversal.RowVersion));
+        Assert.Equal(3_600m, await Impairment(van));
+    }
 }

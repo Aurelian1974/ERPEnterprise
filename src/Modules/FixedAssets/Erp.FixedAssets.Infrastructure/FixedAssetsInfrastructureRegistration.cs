@@ -195,6 +195,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65412] = (ErpErrorKind.Validation, "FA_NEW_LIFE_REQUIRED"),
         [65420] = (ErpErrorKind.Validation, "FA_IMPAIRMENT_EXCEEDS_NET"),
         [65421] = (ErpErrorKind.Validation, "FA_REVERSAL_EXCEEDS_IMPAIRMENT"),
+        [65422] = (ErpErrorKind.Validation, "FA_REVERSAL_EXCEEDS_UNIMPAIRED_NET"),
         [65430] = (ErpErrorKind.Validation, "FA_JUSTIFICATION_REQUIRED"),
         [65431] = (ErpErrorKind.Validation, "FA_REVALUATION_IMPORT_UNKNOWN_ASSET"),
         [65440] = (ErpErrorKind.Validation, "FA_TAX_LIFE_OUT_OF_RANGE"),

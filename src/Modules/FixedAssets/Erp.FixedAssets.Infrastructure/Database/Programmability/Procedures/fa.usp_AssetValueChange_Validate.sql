@@ -210,6 +210,66 @@ BEGIN
             THROW 65421, @OverImpairmentMessage, 1;
         END;
 
+        -- Plafonul reluarii (raspunsul 8 al expertului contabil, 12.12.2026): planul se recalculeaza pe valoarea neta dupa depreciere (exemplul M4 4.3),
+        -- deci valoarea neta dupa reluare nu poate depasi valoarea neta pe care fisa ar fi avut-o fara depreciere. Planul nou e proportional cu valoarea
+        -- ramasa (aceleasi luni), deci partea reluabila din deprecierea sursa scade cu amortizarea in aceeasi proportie: la fiecare amortizare BOOK,
+        -- plafon × (1 - amortizarea / valoarea neta dinainte); deprecierea sursa il creste, reluarile ei (si stornarile lor) il ajusteaza (65422).
+        IF @Kind = 'IMPAIRMENT_REVERSAL'
+        BEGIN
+            DECLARE @CapRows TABLE (Seq int IDENTITY(1, 1) PRIMARY KEY, LineId bigint NOT NULL, Depreciation decimal(19,4) NOT NULL,
+                NetDelta decimal(19,4) NOT NULL, ChainImpairment decimal(19,4) NOT NULL);
+            INSERT INTO @CapRows (LineId, Depreciation, NetDelta, ChainImpairment)
+            SELECT l.Id, CASE WHEN g.MovementType = 'DEPRECIATION' THEN g.DepreciationDelta ELSE 0 END,
+                   g.GrossDelta - g.DepreciationDelta - g.ImpairmentDelta,
+                   CASE WHEN g.DocumentType = 'FixedAssets.AssetValueChange'
+                             AND (g.DocumentLineId = l.SourceLineId
+                                  OR g.DocumentLineId IN (SELECT x.Id FROM fa.AssetValueChangeLine AS x
+                                                          WHERE x.SourceDocumentType = 'FixedAssets.AssetValueChange' AND x.SourceLineId = l.SourceLineId
+                                                            AND x.Id <> l.Id))
+                        THEN g.ImpairmentDelta ELSE 0 END
+            FROM fa.AssetValueChangeLine AS l
+            JOIN fa.AssetLedger AS g ON g.AssetId = l.AssetId AND g.BookCode = 'BOOK'
+            WHERE l.AssetValueChangeId = @Id
+            ORDER BY l.Id, g.Id;
+
+            DECLARE @Caps TABLE (LineId bigint NOT NULL PRIMARY KEY, Cap decimal(19,4) NOT NULL);
+            DECLARE @CapSeq int = 1, @CapLast int = (SELECT ISNULL(MAX(Seq), 0) FROM @CapRows), @CapLine bigint, @CapCurrent bigint = NULL,
+                @Cap decimal(19,4) = 0, @CapNet decimal(19,4) = 0, @CapDepreciation decimal(19,4), @CapNetDelta decimal(19,4), @CapChain decimal(19,4);
+            WHILE @CapSeq <= @CapLast
+            BEGIN
+                SELECT @CapLine = LineId, @CapDepreciation = Depreciation, @CapNetDelta = NetDelta, @CapChain = ChainImpairment
+                FROM @CapRows WHERE Seq = @CapSeq;
+                IF @CapCurrent IS NULL OR @CapLine <> @CapCurrent
+                BEGIN
+                    IF @CapCurrent IS NOT NULL INSERT INTO @Caps (LineId, Cap) VALUES (@CapCurrent, @Cap);
+                    SELECT @CapCurrent = @CapLine, @Cap = 0, @CapNet = 0;
+                END;
+
+                IF @CapDepreciation <> 0 AND @Cap > 0
+                    SET @Cap = CASE WHEN @CapNet <= 0 OR @CapDepreciation >= @CapNet THEN 0
+                                    ELSE @Cap * (@CapNet - @CapDepreciation) / @CapNet END;
+                SET @Cap = @Cap + @CapChain;
+                IF @Cap < 0 SET @Cap = 0;
+                SET @CapNet = @CapNet + @CapNetDelta;
+                SET @CapSeq += 1;
+            END;
+            IF @CapCurrent IS NOT NULL INSERT INTO @Caps (LineId, Cap) VALUES (@CapCurrent, @Cap);
+
+            DECLARE @OverCap nvarchar(30), @OverCapValue decimal(19,4);
+            SELECT TOP (1) @OverCap = v.InventoryNumber, @OverCapValue = ROUND(ISNULL(c.Cap, 0), 2)
+            FROM @Values AS v
+            LEFT JOIN @Caps AS c ON c.LineId = v.LineId
+            WHERE v.Amount > ROUND(ISNULL(c.Cap, 0), 2)
+            ORDER BY v.InventoryNumber;
+            IF @OverCap IS NOT NULL
+            BEGIN
+                DECLARE @OverCapMessage nvarchar(400) = CONCAT(N'Reluarea fișei ', @OverCap,
+                    N' ar duce valoarea netă peste valoarea pe care fișa ar fi avut-o fără depreciere; se poate relua cel mult ',
+                    FORMAT(@OverCapValue, 'N2', 'ro-RO'), N'.');
+                THROW 65422, @OverCapMessage, 1;
+            END;
+        END;
+
         UPDATE fa.AssetValueChange
         SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;

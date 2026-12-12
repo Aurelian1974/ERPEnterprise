@@ -474,7 +474,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Transferul `105` = `1175` din planul-umbră la cost istoric, plafonat la rezerva fișei, cu politica „lunar” sau „numai la ieșire” (M4.4; răspunsul 5).
 - Reevaluarea fișei cu valoarea netă zero: costul de înlocuire brut din raport, durata rămasă obligatorie, textul de politică în raport (M4.4; răspunsul 6).
 - Rezerva la ieșire după deductibilitate: lipsa imputată și cea din calamitate, forță majoră sau asigurată devin impozabile; indicatorul „calamitate sau forță majoră” pe lipsă (M4.4, M5.6; răspunsul 7).
-- Planul de amortizare recalculat pe brut − amortizare, fără deprecierea `29xx`, și reluarea automată a excedentului de ajustare (M4.3, M3; răspunsul 8).
 - Reclasificarea: câmpul „cauza”; la corectarea încadrării, durata nouă din intervalul clasei și diferența fiscală a anilor anteriori (M4.6; răspunsul 9).
 - Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
 - Subvențiile pentru investiții `4751`/`4752`/`4758` urmărite pe fișă, ca să intre în `InvestmentSupport` din D406 active (donațiile și plusurile intră din 12.12.2026) (M7.6, M7.8; răspunsul 14).
@@ -521,7 +520,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | 5.1 |
 | 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | 5.1 |
 | 7 | Rezerva la ieșire | după deductibilitatea ieșirii | 5.1 (lipsurile); 5.4 (aportul simplu) |
-| 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | 5.1 |
+| 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | făcut cu plafonul separat la reluare (`65422`, 12.12.2026) |
 | 9 | Reclasificarea | durata rămâne; la corectarea încadrării se recalculează | 5.1 |
 | 10 | Compunerea | fișe nepuse în funcțiune, adăugarea la fișă existentă | 5.1 |
 | 11 | `7584` | impozabil, amortizarea deductibilă | 5.5 (C4); micro: 5.4 |
