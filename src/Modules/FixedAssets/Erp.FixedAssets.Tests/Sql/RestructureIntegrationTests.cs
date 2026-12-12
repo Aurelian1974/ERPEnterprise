@@ -156,7 +156,7 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
     }
 
     private Task<decimal?> Remaining(long assetId) => Query<decimal?>(
-        "SELECT Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @Id", new { Database.CompanyId, Id = assetId });
+        "SELECT (SELECT Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @Id)", new { Database.CompanyId, Id = assetId });
 
     [Fact]
     [Trait("Criteriu", "02.15-M4-A7")]
