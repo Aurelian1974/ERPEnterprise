@@ -219,7 +219,7 @@ Exemplu Producție SRL (a doua firmă a grupului, care trece pe ERP mai târziu)
 | Linie de factură de 4.990 lei marcată imobilizare | Propusă obiect de inventar (`IAssetThresholdPolicy`); dacă contabilul insistă, intrarea e refuzată (`65007`) în afară de politica 2 sau 3 (M1 §3.7) |
 | Factura de montaj vine după PIF | Nu se mai adaugă la valoarea de intrare: devine modernizare (M4) sau cheltuială, după decizia contabilului din coadă |
 | Factura stornată de furnizor după generarea fișei | A5 refuză stornarea liniei consumate (`50046`) până la stornarea intrării (posibilă doar fără amortizare, `65010`); altfel stornarea facturii devine ieșire (M5, retur la furnizor `IMF-RET`, tranzacție sistem) |
-| Intrare în altă firmă a grupului | Ieșirea `IMF-GRP` creează ciorna `MFI-GRP` în firma primitoare, cu valorile brute și amortizarea preluată pe fiecare regim și cu numerele noi (M1 §3.8) |
+| Intrare în altă firmă a grupului | Ieșirea `IMF-GRP` (din factura `FV-MF`) creează ciorna `MFI-GRP` în firma primitoare, cu valoarea de intrare = prețul facturii, fără amortizare preluată, cu durata rămasă de la vânzător propusă pe regimurile cu același profil și cu numerele noi (M1 §3.8; M5 §3.6; decizia din 12.12.2026) |
 | Bun cu TVA nedeductibil 50 % (autoturism) | Valoarea de intrare include partea nedeductibilă; grupa `AUTOTUR` aplică plafonul fiscal și cota nedeductibilă pe `TAX` (M1 §3.5) |
 | Valoare de intrare în valută (import) | Lei la cursul DVI-ului; costurile vamale vin din A6 pe linie |
 | Intrare validată cu data într-o lună cu amortizarea deja contată | Permisă; PIF-ul din aceeași lună pornește amortizarea din luna următoare, deci nu reface luna contată |

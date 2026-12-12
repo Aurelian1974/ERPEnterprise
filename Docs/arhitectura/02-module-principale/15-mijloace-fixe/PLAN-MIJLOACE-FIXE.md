@@ -453,7 +453,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 
 - Contarea plusului de mijloc fix la inventar (`MFI-PLS`): blochează închiderea unui inventar cu plus (M7.3).
 - Imputarea fără TVA, contrar deciziei 6 din M6 (M5.6, M6.3, M6.6).
-- Contradicția M2/M5 la intrarea `MFI-GRP`: valorile și amortizarea vânzătorului față de prețul facturii (M5.4). Dubla preluare a facturii din SPV: rezolvată în M5.8.
 - Dreptul `Inv.Movement.Backdate` la casarea cu materiale recuperate (M5.2).
 - Cine emite factura `FV-MF` (M5.3).
 - Ecrane M4: tabul „Reluări”, butonul „Adaugă ca modernizare”, importul Excel, filtrul pe clasă, reclasificarea pe grupă (M4.2–M4.6).
@@ -486,6 +485,7 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 
 **Lucru tehnic fără pas (se poate planifica)**
 
+- Tabelul tranzacțiilor din M1 §3 rămas în urma M5.4: `IMF-GRP` apare „Manuală”, dar se creează din factura `FV-MF` (manual e refuzată, `65610`), iar sursa `MFI-GRP` e numită `IES-GRP`; de aliniat cu precizările M5.4.
 - Materialele recuperate în ecranul „Mișcări în folosință” (M6.3).
 - Lista celor care nu au confirmat primirea (M6.5).
 - Selectorul grupelor la inventar (M7.1).
@@ -563,7 +563,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
   - Previzualizarea cu discount pe linie se arată după salvare.
   - E2E-ul vânzării lipsește.
 - **M5.4**
-  - Contradicție M2/M5: M2 cere `MFI-GRP` cu valorile și amortizarea preluate, M5 3.6 (aplicat) cere prețul facturii cu durata rămasă (decizie).
   - Durata rămasă e propusă automat, nu printr-o opțiune pe document.
   - Atașamentele se copiază cu conținut, nu prin referință.
   - Ecranul intrării nu arată legătura spre fișa vânzătorului; E2E-ul transferului lipsește.
