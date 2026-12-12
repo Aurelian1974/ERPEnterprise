@@ -17,7 +17,7 @@ import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } fr
 import { PdfButton } from './PdfButton';
 import { useInUseItems } from './inUseApi';
 import {
-  bookOf, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
+  bookOf, contractMismatches, DISPOSAL_DOCUMENT_TYPE, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
   SHORTAGE_TREATMENTS, useDisposal, useDisposals, useRecoveryWarehouses, type ChargeDraft, type Disposal, type DisposalCharge, type DisposalDraft, type DisposalMemberDraft,
   type ManualKind, type RecoveryDraft,
 } from './disposalsApi';
@@ -252,6 +252,9 @@ function DisposalValues({ document }: { readonly document: Disposal }) {
         </tbody>
       </table>
       <p className="muted small">{t(document.status === 1 ? 'fa.imf.estimateHint' : 'fa.imf.postedHint', { net: money(document.bookNetValue) })}</p>
+      {document.disposalKind === 'DONATION' && ((numbers) => numbers.length > 0 && (
+        <p className="field-error" role="status">{t('fa.imf.contractValueDiffers', { numbers: numbers.join(', ') })}</p>
+      ))(contractMismatches(document.lines, document.books))}
     </>
   );
 }
@@ -317,6 +320,7 @@ const draftOf = (kind: ManualKind, document: Disposal | undefined): DisposalDraf
     .map((l) => ({
       id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, incomeAmount: l.incomeAmount == null ? '' : plain.format(l.incomeAmount),
       conditionNote: l.conditionNote ?? '',
+      contractValue: l.contractValue == null ? '' : plain.format(l.contractValue),
       charge: chargeOf(document?.charges?.find((c) => c.assetId === l.assetId)),
       inUseItem: ((x) => (x === undefined ? null : { id: x.itemId, label: `${x.itemCode} · ${x.itemName}` }))(document?.inUseItems?.find((i) => i.assetId === l.assetId)),
     })),
@@ -497,6 +501,13 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
                       <input className="cell-input" value={a.conditionNote ?? ''} maxLength={500} disabled={!canSave}
                         aria-label={`${t('fa.imf.condition')} ${a.inventoryNumber}`} placeholder={t('fa.imf.condition')}
                         onChange={(e) => setDraft({ ...draft, assets: draft.assets.map((x) => (x.id === a.id ? { ...x, conditionNote: e.target.value } : x)) })} />
+                    </td>
+                  )}
+                  {kind === 'DONATION' && (
+                    <td>
+                      <input className="cell-input num" inputMode="decimal" value={a.contractValue ?? ''} aria-label={`${t('fa.imf.contractValue')} ${a.inventoryNumber}`}
+                        placeholder={t('fa.imf.contractValue')}
+                        onChange={(e) => setDraft({ ...draft, assets: draft.assets.map((x) => (x.id === a.id ? { ...x, contractValue: e.target.value } : x)) })} />
                     </td>
                   )}
                   {kind === 'CONTRIBUTION' && (

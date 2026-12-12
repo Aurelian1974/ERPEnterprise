@@ -20,7 +20,7 @@ namespace Erp.FixedAssets.Application.Disposals;
 /// <summary>O fisa a iesirii: componenta are linia parintelui; venitul (pretul facturii, valoarea de aport) cand exista; starea bunului constatata de comisie.</summary>
 public sealed record AssetDisposalLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     int AssetGroupId, string AssetGroupCode, long? ParentLineId, string? ParentInventoryNumber, long? SourceLineId, decimal? IncomeAmount,
-    byte? PriorAssetStatus, bool IsPosted, string? ConditionNote = null);
+    byte? PriorAssetStatus, bool IsPosted, string? ConditionNote = null, decimal? ContractValue = null);
 
 /// <summary>Valorile la iesire ale unei linii pe un regim: la ciorna estimate la data documentului, dupa validare cele fixate.</summary>
 public sealed record AssetDisposalBookDto(long LineId, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation, decimal ExitDepreciation,
@@ -95,7 +95,8 @@ public sealed record AssetDisposalListItemDto(long Id, string? Number, DateOnly 
 
 public sealed record SavedAssetDisposal(long Id, byte[] RowVersion);
 
-public sealed record AssetDisposalLineInput(long AssetId, decimal? IncomeAmount = null, long? SourceLineId = null, string? ConditionNote = null);
+public sealed record AssetDisposalLineInput(long AssetId, decimal? IncomeAmount = null, long? SourceLineId = null, string? ConditionNote = null,
+    decimal? ContractValue = null);
 
 public sealed record DisposalMemberInput(int EmployeeId, bool IsChairman, string? Role);
 
@@ -523,6 +524,8 @@ internal static class DisposalRules
             .WithMessage("O fișă apare de două ori în document.");
         validator.RuleFor(lines).Must(l => l is null || l.All(x => x.IncomeAmount is null or >= 0m)).WithName("lines")
             .WithMessage("Venitul liniei nu poate fi negativ.");
+        validator.RuleFor(lines).Must(l => l is null || l.All(x => x.ContractValue is null or >= 0m)).WithName("lines")
+            .WithMessage("Valoarea din contract nu poate fi negativă.");
         validator.RuleFor(lines).Must(l => l is null || l.All(x => x.ConditionNote is null || x.ConditionNote.Length <= 500)).WithName("lines")
             .WithMessage("Starea bunului are cel mult 500 de caractere.");
         validator.RuleFor(members).Must(m => m is null || m.Count(x => x.IsChairman) <= 1).WithName("members")

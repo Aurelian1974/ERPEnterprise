@@ -71,6 +71,8 @@ export interface DisposalAssetDraft {
   readonly charge: ChargeDraft;
   /** Starea bunului constatată de comisie (casarea și trecerea în OB; tipărită în procesul-verbal). */
   readonly conditionNote?: string;
+  /** Valoarea bunului din contractul de donație (numai la donație; informativă, contarea rămâne pe valoarea netă). */
+  readonly contractValue?: string;
   /** Articolul obiect de inventar în care trece fișa (numai la trecerea în OB). */
   readonly inUseItem: { readonly id: number; readonly label: string } | null;
 }
@@ -94,7 +96,7 @@ export interface DisposalDraft {
 export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.pif.memberRequired' | 'fa.pif.oneChairman' | 'fa.pif.duplicateMember'
   | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid' | 'fa.imf.partnerRequired'
   | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid' | 'fa.imf.treatmentRequired'
-  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid' | 'fa.imf.inUseItemRequired';
+  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid' | 'fa.imf.inUseItemRequired' | 'fa.imf.contractValueInvalid';
 
 /**
  * Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări); la donație și aport partenerul și contractul,
@@ -122,11 +124,26 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
     if (draft.partner === null) errors.push('fa.imf.partnerRequired');
     if (draft.contractRef.trim() === '') errors.push('fa.imf.contractRequired');
   }
+  if (draft.kind === 'DONATION' && draft.assets.some((a) => (a.contractValue ?? '').trim() !== '' && !((parseAmount(a.contractValue ?? '') ?? -1) >= 0))) {
+    errors.push('fa.imf.contractValueInvalid');
+  }
   if (draft.kind === 'CONTRIBUTION') {
     if (!investmentAccountValid(draft.investmentAccountCode)) errors.push('fa.imf.investmentAccountInvalid');
     if (draft.assets.some((a) => !((parseAmount(a.incomeAmount) ?? -1) >= 0))) errors.push('fa.imf.contributionValueInvalid');
   }
   return errors;
+}
+
+/**
+ * Fișele donației cu valoarea din contract diferită de valoarea netă contabilă (răspunsul 4 al expertului contabil): cheltuiala și baza creditului fiscal
+ * rămân valoarea netă, deci diferența se semnalează. Numai comparație, fără calcule.
+ */
+export function contractMismatches(lines: readonly { readonly id: number; readonly inventoryNumber: string; readonly contractValue?: number | null }[],
+  books: readonly DisposalBook[]): string[] {
+  return lines.filter((l) => {
+    const net = bookOf(books, l.id, 'BOOK')?.netValue;
+    return l.contractValue != null && net != null && l.contractValue !== net;
+  }).map((l) => l.inventoryNumber);
 }
 
 /** Valoarea unui regim al liniei (null dacă linia nu are regimul sau valorile nu sunt vizibile). */
@@ -167,7 +184,8 @@ const body = (d: DisposalDraft) => ({
   contractRef: text(d.contractRef), isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
   investmentAccountCode: d.kind === 'CONTRIBUTION' ? text(d.investmentAccountCode) : null,
   lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null,
-    conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null })),
+    conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null,
+    contractValue: d.kind === 'DONATION' ? parseAmount(a.contractValue ?? '') ?? null : null })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   recoveryWarehouseId: d.recoveries.length === 0 ? null : d.warehouseId,
   recoveries: d.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),

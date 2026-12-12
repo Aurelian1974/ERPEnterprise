@@ -52,6 +52,8 @@ BEGIN
         THROW 65406, N'Comisia are un singur președinte.', 1;
     IF EXISTS (SELECT 1 FROM @Recoveries) AND @DisposalKind <> 'SCRAP'
         THROW 65406, N'Materialele recuperate se trec numai la casare.', 1;
+    IF @DisposalKind <> 'DONATION' AND EXISTS (SELECT 1 FROM @Lines WHERE ContractValue IS NOT NULL)
+        THROW 65406, N'Valoarea din contract se trece numai la donație.', 1;
     IF EXISTS (SELECT 1 FROM @Recoveries) AND @RecoveryWarehouseId IS NULL
         THROW 65406, N'Alegeți gestiunea în care intră materialele recuperate.', 1;
     IF EXISTS (SELECT 1 FROM @Recoveries WHERE Qty <= 0 OR UnitPrice < 0 OR Amount < 0)
@@ -124,8 +126,9 @@ BEGIN
 
     -- Fisele alese si componentele active ale lor (un singur nivel: componenta nu are componente, M2 3.5).
     DECLARE @All TABLE (AssetId bigint NOT NULL PRIMARY KEY, ParentAssetId bigint NULL, SourceLineId bigint NULL, IncomeAmount decimal(19,2) NULL,
-                       ConditionNote nvarchar(500) NULL);
-    INSERT INTO @All (AssetId, SourceLineId, IncomeAmount, ConditionNote) SELECT AssetId, SourceLineId, IncomeAmount, NULLIF(LTRIM(RTRIM(ConditionNote)), N'') FROM @Lines;
+                       ConditionNote nvarchar(500) NULL, ContractValue decimal(19,2) NULL);
+    INSERT INTO @All (AssetId, SourceLineId, IncomeAmount, ConditionNote, ContractValue)
+    SELECT AssetId, SourceLineId, IncomeAmount, NULLIF(LTRIM(RTRIM(ConditionNote)), N''), ContractValue FROM @Lines;
     INSERT INTO @All (AssetId, ParentAssetId)
     SELECT c.Id, c.ParentAssetId
     FROM fa.Asset AS c
@@ -159,10 +162,10 @@ BEGIN
         THROW 65603, @ReservedMessage, 1;
     END;
 
-    INSERT INTO fa.AssetDisposalLine (AssetDisposalId, LineNumber, AssetId, SourceLineId, IncomeAmount, ConditionNote)
+    INSERT INTO fa.AssetDisposalLine (AssetDisposalId, LineNumber, AssetId, SourceLineId, IncomeAmount, ConditionNote, ContractValue)
     SELECT @Id, CAST(ROW_NUMBER() OVER (ORDER BY ISNULL(p.InventoryNumber, a.InventoryNumber), CASE WHEN s.ParentAssetId IS NULL THEN 0 ELSE 1 END,
                                         a.InventoryNumber, a.Id) AS smallint),
-           s.AssetId, s.SourceLineId, s.IncomeAmount, s.ConditionNote
+           s.AssetId, s.SourceLineId, s.IncomeAmount, s.ConditionNote, s.ContractValue
     FROM @All AS s
     JOIN fa.Asset AS a ON a.Id = s.AssetId
     LEFT JOIN fa.Asset AS p ON p.Id = s.ParentAssetId;

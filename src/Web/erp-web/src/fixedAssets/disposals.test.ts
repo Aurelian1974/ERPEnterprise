@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookOf, disposalErrors, emptyCharge, hasCondition, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
+import { bookOf, contractMismatches, disposalErrors, emptyCharge, hasCondition, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
 
 // Ieșirile (02.15 M5.1, M5.2, M5.5): erorile de formă ale ciornei casării (cu materialele recuperate), ale donației și aportului, valorile pe regim
 // și aprobarea cerută.
@@ -71,5 +71,17 @@ describe('ciorna ieșirii', () => {
     expect(bookOf(books, 1, 'BOOK')?.grossValue).toBe(64300);
     expect(bookOf(books, 1, 'TAX')).toBeUndefined();
     expect([needsApproval('SCRAP'), needsApproval('TO_OB'), needsApproval('SALE')]).toEqual([true, true, false]);
+  });
+
+  it('la donație semnalează valoarea din contract diferită de valoarea netă și refuză o valoare negativă (răspunsul 4)', () => {
+    const books = [{ lineId: 1, bookCode: 'BOOK', grossValue: 30000, accumulatedDepreciation: 18000, exitDepreciation: 0, exitMonths: 0, impairment: 0,
+      revaluationReserve: 0, netValue: 12000 }, { lineId: 2, bookCode: 'BOOK', grossValue: 5000, accumulatedDepreciation: 1000, exitDepreciation: 0,
+      exitMonths: 0, impairment: 0, revaluationReserve: 0, netValue: 4000 }];
+    expect(contractMismatches([{ id: 1, inventoryNumber: 'MF 1', contractValue: 15000 }, { id: 2, inventoryNumber: 'MF 2', contractValue: 4000 },
+      { id: 3, inventoryNumber: 'MF 3', contractValue: null }], books)).toEqual(['MF 1']);
+    const donation = (contractValue: string) => draft({ kind: 'DONATION', members: [], partner: { id: 9, name: 'Asociația Exemplu' }, contractRef: 'C-14',
+      assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Presă', incomeAmount: '', charge: emptyCharge, inUseItem: null, contractValue }] });
+    expect(disposalErrors(donation('15.000,00'))).toEqual([]);
+    expect(disposalErrors(donation('-1'))).toEqual(['fa.imf.contractValueInvalid']);
   });
 });

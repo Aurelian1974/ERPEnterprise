@@ -20652,6 +20652,8 @@ export interface components {
             priorAssetStatus: null | number;
             isPosted: boolean;
             conditionNote?: null | string;
+            /** Format: double */
+            contractValue?: null | number;
         };
         AssetDisposalLineInput: {
             /** Format: int64 */
@@ -20661,6 +20663,8 @@ export interface components {
             /** Format: int64 */
             sourceLineId?: null | number;
             conditionNote?: null | string;
+            /** Format: double */
+            contractValue?: null | number;
         };
         AssetDisposalListItemDto: {
             /** Format: int64 */

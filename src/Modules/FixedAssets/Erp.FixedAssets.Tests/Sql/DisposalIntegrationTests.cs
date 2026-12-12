@@ -199,10 +199,12 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         // Fara contract, donatia e refuzata; cu contract si marcata sponsorizare se valideaza fara comisie.
         Assert.Equal(DisposalErrorCodes.DetailsRequired, await Error(() => Send(new CreateAssetDisposal(donation, ExitDay, null, partner,
             null, [new AssetDisposalLineInput(laptop)], null))));
-        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-DON"), ExitDay, null, partner, null, [new AssetDisposalLineInput(laptop)], null,
-            ContractRef: "Contract sponsorizare 14/2026", IsSponsorship: true));
+        // Valoarea din contract (raspunsul 4 al expertului contabil) ramane pe linie, informativa: nota ramane pe valoarea neta.
+        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-DON"), ExitDay, null, partner, null,
+            [new AssetDisposalLineInput(laptop, ContractValue: 9_000m)], null, ContractRef: "Contract sponsorizare 14/2026", IsSponsorship: true));
         var draft = await Send(new GetAssetDisposal(saved.Id));
         Assert.Equal(("Contract sponsorizare 14/2026", true, (string?)null), (draft.ContractRef, draft.IsSponsorship, draft.InvestmentAccountCode));
+        Assert.Equal(9_000m, Assert.Single(draft.Lines).ContractValue);
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
 
         var payload = await Query<string>("SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.MijlocFixIesit' AND Payload LIKE @Id ORDER BY Id",

@@ -470,7 +470,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - `IMF-OB`: nota `303` = `21x` și `603` = `303` în locul `6583`, câmpul „motiv” (eroare curentă, eroare din exerciții anterioare pe `1174`, alt motiv), valoarea fiscală rămasă dedusă și rezerva trecută pe `1175` (M6.4; răspunsul 2).
 - Contul implicit al materialelor recuperate la casare: `3028` deșeuri, `3024` piese, înaintea contului gestiunii, fără `371` (M5.2, Stocuri; răspunsul 3).
-- Donația: valoarea din contract și avertismentul când diferă de valoarea netă (M5.5; răspunsul 4).
 - Transferul `105` = `1175` din planul-umbră la cost istoric, plafonat la rezerva fișei, cu politica „lunar” sau „numai la ieșire” (M4.4; răspunsul 5).
 - Reevaluarea fișei cu valoarea netă zero: costul de înlocuire brut din raport, durata rămasă obligatorie, textul de politică în raport (M4.4; răspunsul 6).
 - Rezerva la ieșire după deductibilitate: lipsa imputată și cea din calamitate, forță majoră sau asigurată devin impozabile; indicatorul „calamitate sau forță majoră” pe lipsă (M4.4, M5.6; răspunsul 7).
@@ -515,7 +514,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 1 | Aportul, diferența nefavorabilă | `668` corect | rămâne; regimul fiscal al aportului: 5.4 |
 | 2 | `IMF-OB` | `303` = `21x`, `603` = `303`, motivul, `1174` | 5.1 |
 | 3 | Deșeurile din casare | `3028` / `3024` implicit, fără `371` | 5.1 |
-| 4 | Sponsorizarea | valoarea netă (+ TVA autofactură) | rămâne; avertismentul: 5.1; TVA și plafonul: 5.5 |
+| 4 | Sponsorizarea | valoarea netă (+ TVA autofactură) | rămâne; avertismentul: făcut (12.12.2026); TVA și plafonul: 5.5 |
 | 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | 5.1 |
 | 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | 5.1 |
 | 7 | Rezerva la ieșire | după deductibilitatea ieșirii | 5.1 (lipsurile); 5.4 (aportul simplu) |
