@@ -58,9 +58,11 @@ export interface ChargeDraft {
   readonly amount: string;
   readonly dueDate: string;
   readonly decisionRef: string;
+  /** Lipsa neimputabilă din calamitate sau forță majoră (răspunsul 7): valoarea fiscală rămasă e deductibilă. */
+  readonly isCalamity: boolean;
 }
 
-export const emptyCharge: ChargeDraft = { treatment: 0, employeeId: null, partner: null, amount: '', dueDate: '', decisionRef: '' };
+export const emptyCharge: ChargeDraft = { treatment: 0, employeeId: null, partner: null, amount: '', dueDate: '', decisionRef: '', isCalamity: false };
 
 /** O fișă din ciornă; valoarea de aport (numai la aport) ca text românesc; tratamentul lipsei (numai la lipsă). */
 export interface DisposalAssetDraft {
@@ -203,7 +205,7 @@ const body = (d: DisposalDraft) => ({
     return {
       assetId: a.id, treatment: a.charge.treatment, employeeId: imputed ? a.charge.employeeId : null, partnerId: imputed ? a.charge.partner?.id ?? null : null,
       amount: imputed ? parseAmount(a.charge.amount) ?? null : null, dueDate: imputed && a.charge.dueDate !== '' ? a.charge.dueDate : null,
-      decisionRef: imputed ? text(a.charge.decisionRef) : null,
+      decisionRef: imputed ? text(a.charge.decisionRef) : null, isCalamity: a.charge.treatment === 2 && a.charge.isCalamity,
     };
   }),
 });

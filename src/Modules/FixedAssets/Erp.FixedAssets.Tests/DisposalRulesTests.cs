@@ -183,6 +183,11 @@ public sealed class DisposalRulesTests
 
         Assert.Equal([(true, true), (true, true), (false, false)], values.Select(v => (v.IsNonDeductible, v.RequiresVatAdjustment)));
         Assert.All(DisposalAccounting.Values([parent], reversal: false), v => Assert.False(v.IsNonDeductible || v.RequiresVatAdjustment));
+
+        // Raspunsul 7: lipsa neimputabila din calamitate sau forta majora e deductibila (si componentele ei); ajustarea TVA ramane marcata.
+        var calamity = DisposalAccounting.Values([parent, child], reversal: false,
+            [new AssetDisposalChargeDto(402, ShortageTreatments.NonImputable, null, null, null, null, null, null, null, IsCalamity: true)]);
+        Assert.Equal([(false, true), (false, true)], calamity.Select(v => (v.IsNonDeductible, v.RequiresVatAdjustment)));
     }
 
     [Fact]

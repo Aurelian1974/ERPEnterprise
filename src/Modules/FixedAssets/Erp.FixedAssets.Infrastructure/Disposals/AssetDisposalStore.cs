@@ -33,7 +33,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
         var recoveries = await grid.ReadAsync<AssetDisposalRecoveryDto>().ConfigureAwait(false);
         var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeDto(c.AssetId, c.Treatment, c.EmployeeId,
-            c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, Date(c.DueDate), c.DecisionRef)).ToList();
+            c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, Date(c.DueDate), c.DecisionRef, c.IsCalamity)).ToList();
         IReadOnlyList<AssetDisposalInUseItemDto> items = [];
         InUseLinkRow? link = null;
         if (h.DisposalKind == DisposalKinds.ToInventoryObject)
@@ -206,10 +206,11 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         table.Columns.Add("Amount", typeof(decimal));
         table.Columns.Add("DueDate", typeof(DateTime));
         table.Columns.Add("DecisionRef", typeof(string));
+        table.Columns.Add("IsCalamity", typeof(bool));
         foreach (var c in charges)
         {
             table.Rows.Add(c.AssetId, c.Treatment, (object?)c.EmployeeId ?? DBNull.Value, (object?)c.PartnerId ?? DBNull.Value, (object?)c.Amount ?? DBNull.Value,
-                (object?)Date(c.DueDate) ?? DBNull.Value, (object?)c.DecisionRef ?? DBNull.Value);
+                (object?)Date(c.DueDate) ?? DBNull.Value, (object?)c.DecisionRef ?? DBNull.Value, c.IsCalamity);
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalChargeList");
@@ -265,7 +266,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
 
     private sealed record ChargeRow(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName, decimal? Amount,
-        DateTime? DueDate, string? DecisionRef);
+        DateTime? DueDate, string? DecisionRef, bool IsCalamity);
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
         DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,

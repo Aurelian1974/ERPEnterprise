@@ -200,7 +200,7 @@ function Charges({ document }: { readonly document: Disposal }) {
         {charges.map((c) => (
           <tr key={c.assetId}>
             <td className="mono">{document.lines.find((l) => l.assetId === c.assetId)?.inventoryNumber ?? ''}</td>
-            <td>{t(treatmentKey(c.treatment))}</td>
+            <td>{t(treatmentKey(c.treatment))}{c.isCalamity === true ? ` · ${t('fa.imf.calamity')}` : ''}</td>
             <td>{c.employeeName ?? c.partnerName ?? '—'}</td>
             <td className="num">{c.amount == null ? '—' : money(c.amount)}</td>
             <td>{c.dueDate == null ? '—' : dateText(c.dueDate)}</td>
@@ -310,6 +310,7 @@ function Recoveries({ document }: { readonly document: Disposal }) {
 const chargeOf = (c: DisposalCharge | undefined): ChargeDraft => (c === undefined ? emptyCharge : {
   treatment: c.treatment, employeeId: c.employeeId ?? null, partner: c.partnerId == null ? null : { id: c.partnerId, name: c.partnerName ?? '' },
   amount: c.amount == null ? '' : plain.format(c.amount), dueDate: c.dueDate ?? '', decisionRef: c.decisionRef ?? '',
+  isCalamity: c.isCalamity ?? false,
 });
 
 const draftOf = (kind: ManualKind, document: Disposal | undefined): DisposalDraft => ({
@@ -546,6 +547,12 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
                   {SHORTAGE_TREATMENTS.map((x) => <option key={x} value={x}>{t(treatmentKey(x))}</option>)}
                 </select>
               </label>
+              {a.charge.treatment === 2 && (
+                <label className="check inline">
+                  <input type="checkbox" checked={a.charge.isCalamity} onChange={(e) => setCharge(a.id, { isCalamity: e.target.checked })} />
+                  {t('fa.imf.calamity')}
+                </label>
+              )}
               {a.charge.treatment === 1 && (
                 <>
                   <label className="stacked">{t('fa.imf.chargeEmployee')}

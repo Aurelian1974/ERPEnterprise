@@ -78,7 +78,7 @@ BEGIN
     ORDER BY r.LineNumber;
 
     SELECT c.AssetId, c.Treatment, c.EmployeeId, CASE WHEN e.Id IS NULL THEN NULL ELSE CONCAT(e.LastName, N' ', e.FirstName) END AS EmployeeName,
-           c.PartnerId, p.Name AS PartnerName, c.Amount, c.DueDate, c.DecisionRef
+           c.PartnerId, p.Name AS PartnerName, c.Amount, c.DueDate, c.DecisionRef, c.IsCalamity
     FROM fa.AssetDisposalCharge AS c
     JOIN fa.AssetDisposal AS d ON d.Id = c.AssetDisposalId AND d.CompanyId = @CompanyId
     LEFT JOIN core.Employee AS e ON e.Id = c.EmployeeId

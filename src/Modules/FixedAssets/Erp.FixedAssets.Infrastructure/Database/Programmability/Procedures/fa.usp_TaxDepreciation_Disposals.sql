@@ -9,12 +9,16 @@ BEGIN
     -- Codul fiscal art. 28; trecerea in OB dupa raspunsul 2 al expertului contabil, 12.12.2026);
     -- valoarea fiscala ramasa a lipsurilor neimputabile (nedeductibila, art. 25 alin. 4 lit. c, cu exceptiile pe care le decide C4); valoarea neta
     -- BOOK a donatiilor marcate sponsorizare (baza creditului fiscal, art. 25 alin. 4 lit. i). Componentele urmeaza tratamentul fisei parinte.
+    -- Raspunsul 7 al expertului contabil (12.12.2026): lipsa imputata, cea acoperita de asigurare si cea neimputabila din calamitate sau forta majora
+    -- au valoarea fiscala ramasa deductibila (in DisposedTaxNetValue); numai lipsa neimputabila fara calamitate ramane nedeductibila.
     SET NOCOUNT ON;
 
     DECLARE @From date = DATEFROMPARTS(@Year, 1, 1), @To date = EOMONTH(DATEFROMPARTS(@Year, @ThroughMonth, 1));
 
-    SELECT ISNULL(SUM(CASE WHEN d.DisposalKind IN ('SALE', 'GROUP', 'SCRAP', 'TO_OB') THEN x.NetValue END), 0) AS DisposedTaxNetValue,
-           ISNULL(SUM(CASE WHEN d.DisposalKind = 'SHORTAGE' AND c.Treatment = 2 THEN x.NetValue END), 0) AS ShortageNonDeductible,
+    SELECT ISNULL(SUM(CASE WHEN d.DisposalKind IN ('SALE', 'GROUP', 'SCRAP', 'TO_OB')
+                             OR (d.DisposalKind = 'SHORTAGE' AND (c.Treatment IN (1, 3) OR (c.Treatment = 2 AND c.IsCalamity = 1))) THEN x.NetValue END), 0)
+               AS DisposedTaxNetValue,
+           ISNULL(SUM(CASE WHEN d.DisposalKind = 'SHORTAGE' AND c.Treatment = 2 AND c.IsCalamity = 0 THEN x.NetValue END), 0) AS ShortageNonDeductible,
            ISNULL(SUM(CASE WHEN d.DisposalKind = 'DONATION' AND d.IsSponsorship = 1 THEN b.NetValue END), 0) AS SponsorshipValue
     FROM fa.AssetDisposal AS d
     JOIN fa.AssetDisposalLine AS l ON l.AssetDisposalId = d.Id

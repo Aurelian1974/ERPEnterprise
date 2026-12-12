@@ -10514,6 +10514,7 @@ export const ro = {
   'fa.imf.decision': 'Decizia (obligatorie pentru fișele neamortizate complet)',
   'fa.imf.toInventoryObjectHint': 'Fișa iese din mijloace fixe (28xx = 21x, valoarea netă 303 = 21x, apoi 603 = 303 sau, la eroarea din exercițiile anterioare, 1174 = 303) și devine obiect de inventar în folosință cu valoarea de intrare, persoana și locul de pe fișă (8035). Fișele neamortizate complet pe ambele regimuri cer decizia motivată.',
   'fa.imf.toInUseCause': 'Motivul trecerii',
+  'fa.imf.calamity': 'Calamitate sau forță majoră (cheltuială deductibilă)',
   'fa.imf.toInUseCause.choose': '— alegeți motivul —',
   'fa.imf.toInUseCause.1': 'Corecția unei erori din exercițiul curent',
   'fa.imf.toInUseCause.2': 'Corecția unei erori din exercițiile anterioare (1174)',

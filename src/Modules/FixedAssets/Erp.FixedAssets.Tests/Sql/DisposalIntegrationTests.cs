@@ -271,6 +271,10 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         Assert.Equal("FA_CHARGE_PERSON_REQUIRED", await Error(() => Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null,
             draft.RowVersion, Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, Amount: 2_100m)]))));
 
+        // Calamitatea se marcheaza numai la lipsa neimputabila (raspunsul 7).
+        Assert.Equal(CoreErrorCodes.Validation, await Error(() => Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null,
+            draft.RowVersion, Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, employee, Amount: 2_100m, IsCalamity: true)]))));
+
         // Suma sub valoarea neta e refuzata la validare (65631).
         await Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null, draft.RowVersion,
             Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, employee, Amount: 100m, DueDate: ExitDay, DecisionRef: "Decizia 21/2026"),
@@ -316,6 +320,9 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         await InTransaction(async sp => summary = await sp.GetRequiredService<Erp.FixedAssets.Contracts.IFiscalDepreciationQuery>()
             .GetSummaryAsync(Database.CompanyId, 2026, 12, Ct));
         Assert.Equal(screenTax, summary!.ShortageNonDeductible);
+        // Lipsa imputata are valoarea fiscala ramasa deductibila (raspunsul 7): intra in DisposedTaxNetValue, ecranul neimputabil nu.
+        var projectorTax = decimal.Parse(projectorRow.TaxNetValue, CultureInfo.InvariantCulture);
+        Assert.True(projectorTax > 0m && summary.DisposedTaxNetValue >= projectorTax);
 
         // Stornarea publica imputarea cu semn opus.
         var done = await Send(new GetAssetDisposal(draft.Id));

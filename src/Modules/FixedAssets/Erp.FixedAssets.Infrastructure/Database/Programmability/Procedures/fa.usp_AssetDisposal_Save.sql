@@ -72,6 +72,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Charges WHERE Treatment NOT IN (1, 2, 3)
                    OR (Treatment <> 1 AND (EmployeeId IS NOT NULL OR PartnerId IS NOT NULL OR Amount IS NOT NULL)))
         THROW 65406, N'Persoana și suma se trec numai la lipsa imputată.', 1;
+    IF EXISTS (SELECT 1 FROM @Charges WHERE IsCalamity = 1 AND Treatment <> 2)
+        THROW 65406, N'Calamitatea sau forța majoră se marchează numai la lipsa neimputabilă.', 1;
     IF EXISTS (SELECT 1 FROM @Charges WHERE Treatment = 1
                    AND (Amount IS NULL OR Amount <= 0 OR (EmployeeId IS NULL AND PartnerId IS NULL) OR (EmployeeId IS NOT NULL AND PartnerId IS NOT NULL)))
         THROW 65630, N'Lipsa imputată cere o singură persoană (angajat sau terț) și suma imputată.', 1;
@@ -188,8 +190,8 @@ BEGIN
     FROM @Recoveries AS r
     JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId;
 
-    INSERT INTO fa.AssetDisposalCharge (AssetDisposalId, AssetId, Treatment, EmployeeId, PartnerId, Amount, DueDate, DecisionRef)
-    SELECT @Id, AssetId, Treatment, EmployeeId, PartnerId, Amount, DueDate, DecisionRef FROM @Charges;
+    INSERT INTO fa.AssetDisposalCharge (AssetDisposalId, AssetId, Treatment, EmployeeId, PartnerId, Amount, DueDate, DecisionRef, IsCalamity)
+    SELECT @Id, AssetId, Treatment, EmployeeId, PartnerId, Amount, DueDate, DecisionRef, IsCalamity FROM @Charges;
 
     SELECT Id, RowVersion FROM fa.AssetDisposal WHERE Id = @Id;
 END;

@@ -87,11 +87,12 @@ public static class ShortageTreatments
 }
 
 /// <summary>Tratamentul unei fise lipsa, cu persoana (angajatul sau tertul), suma fara TVA, scadenta si actul de imputare la lipsa imputata.</summary>
+/// <summary>IsCalamity: lipsa neimputabila din calamitate sau forta majora (raspunsul 7), cu valoarea fiscala ramasa deductibila.</summary>
 public sealed record AssetDisposalChargeInput(long AssetId, byte Treatment, int? EmployeeId = null, int? PartnerId = null, decimal? Amount = null,
-    DateOnly? DueDate = null, string? DecisionRef = null);
+    DateOnly? DueDate = null, string? DecisionRef = null, bool IsCalamity = false);
 
 public sealed record AssetDisposalChargeDto(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName,
-    decimal? Amount, DateOnly? DueDate, string? DecisionRef);
+    decimal? Amount, DateOnly? DueDate, string? DecisionRef, bool IsCalamity = false);
 
 public sealed record AssetDisposalListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string DisposalKind, byte Status,
     string? ReasonName, string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
@@ -459,6 +460,7 @@ public static class DisposalAccounting
         var list = effects.ToList();
         var assetOfLine = list.GroupBy(e => e.LineId).ToDictionary(g => g.Key, g => g.First().AssetId);
         var treatment = (charges ?? []).ToDictionary(c => c.AssetId, c => c.Treatment);
+        var calamity = (charges ?? []).Where(c => c.IsCalamity).Select(c => c.AssetId).ToHashSet();
         return [.. list.Select(e =>
         {
             var owner = e.ParentLineId is { } parent && assetOfLine.TryGetValue(parent, out var p) ? p : e.AssetId;
@@ -466,7 +468,8 @@ public static class DisposalAccounting
             return new DisposedAssetValue(e.AssetId, e.InventoryNumber, e.BookCode, sign * e.GrossValue, sign * e.AccumulatedDepreciation,
                 sign * e.ExitDepreciation, sign * e.Impairment, sign * e.RevaluationReserve, sign * e.NetValue, e.IncomeAmount)
             {
-                IsNonDeductible = t == ShortageTreatments.NonImputable,
+                // Lipsa din calamitate sau forta majora e deductibila (raspunsul 7); ajustarea TVA ramane marcata, C4 decide pe baza dovezilor.
+                IsNonDeductible = t == ShortageTreatments.NonImputable && !calamity.Contains(owner),
                 RequiresVatAdjustment = t is ShortageTreatments.Imputed or ShortageTreatments.NonImputable,
             };
         })];
@@ -641,6 +644,8 @@ internal static class DisposalRules
             .WithMessage("O fișă are un singur tratament al lipsei.");
         validator.RuleFor(charges).Must(c => c is null || c.All(x => x.Treatment is >= ShortageTreatments.Imputed and <= ShortageTreatments.Insured))
             .WithName("charges").WithMessage("Tratamentul lipsei este imputată, neimputabilă sau acoperită de asigurare.");
+        validator.RuleFor(charges).Must(c => c is null || c.All(x => !x.IsCalamity || x.Treatment == ShortageTreatments.NonImputable)).WithName("charges")
+            .WithMessage("Calamitatea sau forța majoră se marchează numai la lipsa neimputabilă.");
         validator.RuleFor(charges).Must(c => c is null || c.All(x => x.Amount is null || (x.Amount > 0m && decimal.Round(x.Amount.Value, 2) == x.Amount)))
             .WithName("charges").WithMessage("Suma imputată este pozitivă, cu cel mult două zecimale.");
         validator.RuleFor(charges).Must(c => c is null || c.All(x => x.DecisionRef is null || x.DecisionRef.Length <= 100)).WithName("charges")

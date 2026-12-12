@@ -20546,6 +20546,7 @@ export interface components {
             /** Format: date */
             dueDate: null | string;
             decisionRef: null | string;
+            isCalamity?: boolean;
         };
         AssetDisposalChargeInput: {
             /** Format: int64 */
@@ -20561,6 +20562,8 @@ export interface components {
             /** Format: date */
             dueDate?: null | string;
             decisionRef?: null | string;
+            /** @default false */
+            isCalamity?: boolean;
         };
         AssetDisposalDto: {
             /** Format: int64 */
