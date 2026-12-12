@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Periods;
+using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
@@ -12,8 +13,15 @@ namespace Erp.FixedAssets.Application.InUse;
 // Preluarea initiala a obiectelor de inventar in folosinta (02.15 M6 3.1; pasul M6.4): importul CSV intr-o ciorna OBF-INI si comparatia evidentei cu
 // soldul 8035 din balanta (65790, confirmabila cu motivul la validare).
 
-/// <summary>Evidenta in folosinta (cu ciorna, daca e data) fata de soldul contului 8035 la data.</summary>
-public sealed record InUseOpeningCheckDto(DateOnly Date, decimal Register, decimal Ledger, decimal Difference, bool Balanced);
+/// <summary>
+/// Evidenta in folosinta (cu ciorna, daca e data) fata de soldul contului 8035 la data. Employees: cu analiticul pe persoana, persoanele cu diferenta
+/// (EmployeeId null = fara persoana); fara analitic, null.
+/// </summary>
+public sealed record InUseOpeningCheckDto(DateOnly Date, decimal Register, decimal Ledger, decimal Difference, bool Balanced,
+    IReadOnlyList<InUseOpeningEmployeeDto>? Employees = null);
+
+/// <summary>Diferenta pe o persoana: evidenta, soldul analiticului 8035 al persoanei si diferenta.</summary>
+public sealed record InUseOpeningEmployeeDto(int? EmployeeId, decimal Register, decimal Ledger, decimal Difference);
 
 /// <summary>Rezultatul importului: ciorna creata (numai fara erori), randurile, valoarea si erorile pe rand.</summary>
 public sealed record InUseOpeningImportDto(long? Id, byte[]? RowVersion, int Rows, decimal Total, IReadOnlyList<string> Errors);
@@ -110,15 +118,40 @@ public static class InUseOpeningImport
 
 /// <summary>
 /// Comparatia preluarii initiale cu balanta (65790): evidenta (toate pozitiile la sfarsitul datei, plus ciorna data) fata de soldul debitor al
-/// rolului InventoryObjectInUse (8035), citit prin Finante (ISubledgerLedgerQuery).
+/// rolului InventoryObjectInUse (8035), citit prin Finante pe toate liniile contului (ISubledgerLedgerQuery.GetEmployeeBalancesAsync; 8035 nu are
+/// gestiune). Cu analiticul pe persoana (InUsePersonAnalytics), si pe fiecare persoana (plan 5.1).
 /// </summary>
-public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQuery ledger, ICurrentContext context)
+public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQuery ledger, IFixedAssetConfigurationStore configuration, ICurrentContext context)
 {
-    public async Task<InUseOpeningCheckDto> CheckAsync(DateOnly date, decimal pending, CancellationToken ct)
+    public async Task<InUseOpeningCheckDto> CheckAsync(DateOnly date, IReadOnlyList<(int? EmployeeId, decimal Amount)> pending, CancellationToken ct)
     {
-        var register = await store.SubledgerTotalAsync(context.CompanyId, date, ct).ConfigureAwait(false) + pending;
-        var balance = (await ledger.GetBalancesAsync(context.CompanyId, date, [InUseOpeningImport.LedgerRole], ct).ConfigureAwait(false)).Sum(b => b.Amount);
-        return new InUseOpeningCheckDto(date, register, balance, register - balance, register == balance);
+        var register = await store.SubledgerByEmployeeAsync(context.CompanyId, date, ct).ConfigureAwait(false);
+        var balances = await ledger.GetEmployeeBalancesAsync(context.CompanyId, date, [InUseOpeningImport.LedgerRole], ct).ConfigureAwait(false);
+        var byEmployee = (await configuration.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false))?.InUsePersonAnalytics ?? false;
+        return Compare(date, [.. register, .. pending], [.. balances.Select(b => (b.EmployeeId, b.Amount))], byEmployee);
+    }
+
+    /// <summary>Totalul si, cu analiticul pe persoana, diferentele pe persoana; echilibrat numai daca totalul si fiecare persoana sunt egale.</summary>
+    public static InUseOpeningCheckDto Compare(DateOnly date, IReadOnlyList<(int? EmployeeId, decimal Amount)> register,
+        IReadOnlyList<(int? EmployeeId, decimal Amount)> ledger, bool byEmployee)
+    {
+        ArgumentNullException.ThrowIfNull(register);
+        ArgumentNullException.ThrowIfNull(ledger);
+        var total = register.Sum(r => r.Amount);
+        var ledgerTotal = ledger.Sum(l => l.Amount);
+        List<InUseOpeningEmployeeDto>? employees = null;
+        if (byEmployee)
+        {
+            employees = [.. register.Select(r => r.EmployeeId).Concat(ledger.Select(l => l.EmployeeId)).Distinct()
+                .Select(e => (Employee: e, Register: register.Where(r => r.EmployeeId == e).Sum(r => r.Amount),
+                    Ledger: ledger.Where(l => l.EmployeeId == e).Sum(l => l.Amount)))
+                .Where(e => e.Register != e.Ledger)
+                .OrderBy(e => e.Employee ?? 0)
+                .Select(e => new InUseOpeningEmployeeDto(e.Employee, e.Register, e.Ledger, e.Register - e.Ledger))];
+        }
+
+        return new InUseOpeningCheckDto(date, total, ledgerTotal, total - ledgerTotal, total == ledgerTotal && (employees is null || employees.Count == 0),
+            employees);
     }
 
     public static ErpException Mismatch(InUseOpeningCheckDto check)
@@ -127,7 +160,9 @@ public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQu
         var ro = CultureInfo.GetCultureInfo("ro-RO");
         return new ErpException(ErpErrorKind.Validation, InUseErrorCodes.OpeningMismatch,
             $"Obiectele în folosință ({check.Register.ToString("N2", ro)} lei) nu se potrivesc cu soldul 8035 din balanță "
-            + $"({check.Ledger.ToString("N2", ro)} lei); diferența {check.Difference.ToString("N2", ro)} lei. Confirmați preluarea cu motivul diferenței.");
+            + $"({check.Ledger.ToString("N2", ro)} lei); diferența {check.Difference.ToString("N2", ro)} lei"
+            + (check.Employees is { Count: > 0 } persons ? $", cu diferențe pe analiticul a {persons.Count} persoane" : string.Empty)
+            + ". Confirmați preluarea cu motivul diferenței.");
     }
 }
 
@@ -222,10 +257,10 @@ internal sealed class InUseOpeningHandlers(IInUseIssueStore store, IAssetOpening
 
     public async Task<InUseOpeningCheckDto> Handle(GetInUseOpeningCheck request, CancellationToken cancellationToken)
     {
-        var pending = 0m;
+        IReadOnlyList<(int? EmployeeId, decimal Amount)> pending = [];
         if (request.IssueId is { } id && await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) is { Status: 1 } draft)
         {
-            pending = draft.Lines.Sum(l => l.Amount);
+            pending = [.. draft.Lines.Select(l => (l.EmployeeId, l.Amount))];
         }
 
         return await check.CheckAsync(request.Date, pending, cancellationToken).ConfigureAwait(false);

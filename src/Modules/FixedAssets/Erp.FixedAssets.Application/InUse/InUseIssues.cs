@@ -94,6 +94,9 @@ public interface IInUseIssueStore
     /// <summary>Valoarea tuturor pozitiilor la sfarsitul datei (fa.usp_InUseSubledger_Balance).</summary>
     Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct);
 
+    /// <summary>Evidenta pe persoana la sfarsitul datei (fa.usp_InUseSubledger_EmployeeBalance), pentru comparatia cu 8035 pe analitic.</summary>
+    Task<IReadOnlyList<(int? EmployeeId, decimal Amount)>> SubledgerByEmployeeAsync(int companyId, DateOnly asOf, CancellationToken ct);
+
     /// <summary>Motivul diferentei preluarii initiale fata de 8035, pe darea validata (fa.usp_InUseIssue_SetOpeningReason); intoarce RowVersion.</summary>
     Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct);
 }
@@ -354,7 +357,7 @@ internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIss
         // diferenta se confirma cu motivul; fara motiv eroarea anuleaza tranzactia validarii.
         var reason = string.IsNullOrWhiteSpace(request.OpeningMismatchReason) ? null : request.OpeningMismatchReason.Trim();
         var check = document.Behavior == InUseBehaviors.OpeningBalance
-            ? await opening.CheckAsync(document.DocumentDate, 0m, cancellationToken).ConfigureAwait(false)
+            ? await opening.CheckAsync(document.DocumentDate, [], cancellationToken).ConfigureAwait(false)
             : null;
         if (check is { Balanced: false } && reason is null)
         {

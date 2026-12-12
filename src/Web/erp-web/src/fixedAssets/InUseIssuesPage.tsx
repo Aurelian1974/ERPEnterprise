@@ -400,6 +400,8 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
       {opening && check.data !== undefined && (
         <p className={check.data.balanced ? 'muted small' : 'field-error'} role="status">
           {t('fa.inuse.openingCheck', { register: money(check.data.register), ledger: money(check.data.ledger), difference: money(check.data.difference) })}
+          {check.data.employees != null && check.data.employees.length > 0
+            && ` ${t('fa.inuse.openingCheckPersons', { count: String(check.data.employees.length) })}`}
         </p>
       )}
       <ErrorBanner message={error} />

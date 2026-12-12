@@ -460,7 +460,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
 - Imputări: valoarea de înlocuire propusă din lista de inventar (M5.6).
 - Imputarea pe `7581` fără centru de cost lasă nota în coada de postare; de propus centrul de cost al poziției (M6.3).
-- `65790` compară toată evidența la dată cu soldul `8035`; de comparat și pe analitic, când analiticul pe persoană e activ (M6.4).
 - Data dării de pe fiecare rând al preluării inițiale (cerută de un client) (M6.4).
 - Predarea la plecare: o dare ulterioară către aceeași persoană se adaugă, fără anulare și redeschidere; locația de depozitare filtrată și la mijloacele fixe returnate (M6.6).
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).

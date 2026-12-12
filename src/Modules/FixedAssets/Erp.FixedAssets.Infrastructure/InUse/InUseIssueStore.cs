@@ -90,6 +90,10 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         return await PostedAsync(grid).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<(int? EmployeeId, decimal Amount)>> SubledgerByEmployeeAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(int? EmployeeId, decimal Amount)>(Command("fa.usp_InUseSubledger_EmployeeBalance",
+            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).ToList();
+
     public async Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int KeyId, string? KeyName, decimal Amount)>(Command("fa.usp_InUseSubledger_Balance",
             new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).Sum(r => r.Amount);

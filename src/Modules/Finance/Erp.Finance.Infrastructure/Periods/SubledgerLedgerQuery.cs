@@ -20,6 +20,13 @@ public sealed class SubledgerLedgerQuery(IDbSession session) : ISubledgerLedgerQ
             CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue), Roles = string.Join(',', roles),
         }, ct)).ConfigureAwait(false)).ToList();
 
+    public async Task<IReadOnlyList<LedgerEmployeeBalance>> GetEmployeeBalancesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles,
+        CancellationToken ct) =>
+        (await session.Connection.QueryAsync<LedgerEmployeeBalance>(Command("fin.usp_SubledgerLedger_EmployeeBalances", new
+        {
+            CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue), Roles = string.Join(',', roles),
+        }, ct)).ConfigureAwait(false)).ToList();
+
     public async Task<IReadOnlyList<LedgerCause>> GetCausesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles, IReadOnlyList<string> eventTypes,
         CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int KeyId, byte Kind, string? AccountCode, string DocumentRef, DateTime AccountingDate, decimal Amount)>(Command(

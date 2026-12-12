@@ -77,6 +77,23 @@ public sealed class InUseRulesTests
             null, null);
 
     [Fact]
+    [Trait("Criteriu", "02.15-M6-A4")]
+    public void The_opening_check_compares_the_total_and_with_the_person_analytic_each_person()
+    {
+        var day = new DateOnly(2026, 11, 30);
+        IReadOnlyList<(int? EmployeeId, decimal Amount)> register = [(7, 1_000m), (8, 500m), (null, 200m)];
+        IReadOnlyList<(int? EmployeeId, decimal Amount)> ledger = [(7, 900m), (8, 600m), (null, 200m)];
+
+        // Totalul e egal (1.700): fara analitic, preluarea e echilibrata; cu analiticul pe persoana, persoanele 7 si 8 au diferente de ±100.
+        Assert.True(InUseOpeningCheck.Compare(day, register, ledger, byEmployee: false) is { Balanced: true, Difference: 0m, Employees: null });
+        var check = InUseOpeningCheck.Compare(day, register, ledger, byEmployee: true);
+        Assert.False(check.Balanced);
+        Assert.Equal([(7, 100m), (8, -100m)], check.Employees!.Select(e => (e.EmployeeId!.Value, e.Difference)));
+        Assert.Contains("2 persoane", InUseOpeningCheck.Mismatch(check).Message, StringComparison.Ordinal);
+        Assert.True(InUseOpeningCheck.Compare(day, register, register, byEmployee: true).Balanced);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M6-A3")]
     public void The_transfer_moves_8035_between_the_holders_only_with_the_person_analytic()
     {

@@ -104,6 +104,9 @@ public interface ISubledgerBalanceProvider
 /// <summary>Soldul contabil (D − C) al unei chei (gestiunea liniei) pe un cont, in anul financiar pana la data.</summary>
 public sealed record LedgerAccountBalance(int KeyId, string AccountCode, decimal Amount);
 
+/// <summary>Soldul D − C al conturilor rolurilor pe angajatul liniei (null = linii fara angajat), pentru evidentele pe persoana (8035, 02.15 M6.4).</summary>
+public sealed record LedgerEmployeeBalance(int? EmployeeId, decimal Amount);
+
 /// <summary>
 /// O cauza a unei diferente de concordanta vazuta din contabilitate: 1 nota care nu vine din evenimentele modulului (manuala, reclasificare,
 /// deschidere) pe un cont al rolurilor; 2 eveniment al modulului ramas in coada „De contat”. KeyId 0 = fara cheie.
@@ -117,6 +120,9 @@ public sealed record LedgerCause(int KeyId, byte Kind, string? AccountCode, stri
 public interface ISubledgerLedgerQuery
 {
     Task<IReadOnlyList<LedgerAccountBalance>> GetBalancesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles, CancellationToken ct);
+
+    /// <summary>Soldul conturilor rolurilor pe angajat, toate liniile (si cele fara gestiune), in anul financiar al datei.</summary>
+    Task<IReadOnlyList<LedgerEmployeeBalance>> GetEmployeeBalancesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles, CancellationToken ct);
 
     Task<IReadOnlyList<LedgerCause>> GetCausesAsync(int companyId, DateOnly asOf, IReadOnlyList<string> roles, IReadOnlyList<string> eventTypes,
         CancellationToken ct);

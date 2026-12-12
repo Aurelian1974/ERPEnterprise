@@ -10144,6 +10144,7 @@ export const ro = {
   'fa.inuse.importRun': 'Importă în ciornă',
   'fa.inuse.imported': 'Ciorna preluării a fost creată: {rows} rânduri, {value}.',
   'fa.inuse.openingCheck': 'Obiecte în folosință cu această ciornă: {register} · sold 8035: {ledger} · diferență: {difference}.',
+  'fa.inuse.openingCheckPersons': 'Analiticul pe persoană al lui 8035 diferă la {count} persoane.',
   'fa.inuse.openingReason': 'Motivul diferenței (se păstrează pe document):',
   'menu.faInUseOperations': 'Mișcări în folosință',
   'menu.faInUseSheet': 'Fișa pe persoană',

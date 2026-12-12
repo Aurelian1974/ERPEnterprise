@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.InUse;
@@ -139,6 +140,12 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
                 ORDER BY l.DebitRon
                 """, new { Id = transfer.Id });
             Assert.Equal([("8035", (int?)admin, 0m, 500m), ("8035", (int?)ioana, 500m, 0m)], lines);
+
+            // Soldul 8035 pe persoana, citit de comparatia preluarii initiale (65790), are si liniile fara gestiune.
+            IReadOnlyList<LedgerEmployeeBalance> balances = [];
+            await InTransaction(async sp => balances = await sp.GetRequiredService<ISubledgerLedgerQuery>()
+                .GetEmployeeBalancesAsync(Database.CompanyId, Date, ["InventoryObjectInUse"], Ct));
+            Assert.Equal(500m, balances.Single(b => b.EmployeeId == ioana).Amount);
         }
         finally
         {

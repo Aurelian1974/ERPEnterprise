@@ -29699,6 +29699,18 @@ export interface components {
             /** Format: double */
             difference: number;
             balanced: boolean;
+            /** @default null */
+            employees: null | components["schemas"]["InUseOpeningEmployeeDto"][];
+        };
+        InUseOpeningEmployeeDto: {
+            /** Format: int32 */
+            employeeId: null | number;
+            /** Format: double */
+            register: number;
+            /** Format: double */
+            ledger: number;
+            /** Format: double */
+            difference: number;
         };
         InUseOpeningImportDto: {
             /** Format: int64 */
