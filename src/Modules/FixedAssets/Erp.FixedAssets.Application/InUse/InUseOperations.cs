@@ -254,8 +254,8 @@ public static class InUseOperationCalculations
 
     /// <summary>
     /// Nota iesirii (modelul ObiectInventarScosDinFolosinta): InUseValue pe pozitie („8035” credit, partida simpla, cu centrul de cost si articolul) si, la
-    /// lipsa imputata, InUseCharge (CHARGE_EMPLOYEE „4282 = 7581”, CHARGE_THIRD_PARTY „461 = 7581” cu partenerul), fara TVA. Angajatul notei: cel imputat,
-    /// cand e unul singur; altfel, cu analiticul pe persoana, detinatorul unic al pozitiilor.
+    /// lipsa imputata, InUseCharge (CHARGE_EMPLOYEE „4282 = 7581”, CHARGE_THIRD_PARTY „461 = 7581” cu partenerul), fara TVA. Angajatul e pe fiecare
+    /// componenta: cel imputat pe InUseCharge, detinatorul pozitiei pe InUseValue (cu analiticul pe persoana), si cand documentul are mai multi angajati.
     /// </summary>
     public static AccountingPayload? Accounting(long id, string number, DateOnly date, IReadOnlyList<InUseOperationPosition> positions, bool reversal,
         bool personAnalytics)
@@ -270,7 +270,7 @@ public static class InUseOperationCalculations
             {
                 components.Add(new AccountingComponent(ValueComponent, sign * p.Value, sign * p.Value)
                 {
-                    ItemId = p.ItemId, CostCenterId = p.FromCostCenterId, SourceLineRef = line,
+                    ItemId = p.ItemId, CostCenterId = p.FromCostCenterId, SourceLineRef = line, EmployeeId = personAnalytics ? p.FromEmployeeId : null,
                 });
             }
 
@@ -278,7 +278,7 @@ public static class InUseOperationCalculations
             {
                 components.Add(new AccountingComponent(ChargeComponent, sign * amount, sign * amount)
                 {
-                    ItemId = p.ItemId, CostCenterId = p.FromCostCenterId, PartnerId = p.ChargePartnerId, SourceLineRef = line,
+                    ItemId = p.ItemId, CostCenterId = p.FromCostCenterId, PartnerId = p.ChargePartnerId, SourceLineRef = line, EmployeeId = p.ChargeEmployeeId,
                     OperationTypeCode = p.ChargeEmployeeId is null ? DisposalAccounting.ChargeThirdParty : DisposalAccounting.ChargeEmployee,
                 });
             }
@@ -289,13 +289,10 @@ public static class InUseOperationCalculations
             return null;
         }
 
-        var charged = positions.Where(p => p.Treatment == ShortageTreatments.Imputed && p.ChargeEmployeeId is not null).Select(p => p.ChargeEmployeeId)
-            .Distinct().ToList();
-        var holders = positions.Select(p => p.FromEmployeeId).Distinct().ToList();
-        int? employee = charged.Count == 1 ? charged[0] : charged.Count == 0 && personAnalytics && holders.Count == 1 ? holders[0] : null;
+        // Antetul nu mai poarta angajatul: componentele il au fiecare (fara analiticul pe persoana, 8035 ramane fara angajat).
         return new AccountingPayload(FixedAssetDocumentTypes.InUseWriteOff, number, date, date, "RON", 1m, [], components)
         {
-            SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null, EmployeeId = employee,
+            SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
         };
     }
 }

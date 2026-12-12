@@ -256,7 +256,7 @@ public static class InUseCalculations
 
     /// <summary>
     /// Nota extrabilantiera (C2, modelul ObiectInventarDatInFolosinta): o componenta InUseValue pe pozitie, cu centrul de cost si articolul. Analiticul
-    /// pe persoana (setarea InUsePersonAnalytics) se pune pe document numai cand toate pozitiile sunt ale aceluiasi angajat.
+    /// pe persoana (setarea InUsePersonAnalytics) se pune pe fiecare componenta (angajatul pozitiei), si cand documentul are mai multi primitori.
     /// </summary>
     public static AccountingPayload? Accounting(long id, string number, DateOnly date, IReadOnlyList<InUsePositionValue> positions, bool reversal,
         bool personAnalytics)
@@ -266,17 +266,16 @@ public static class InUseCalculations
         var components = positions.Where(p => p.Value != 0).Select(p => new AccountingComponent("InUseValue", sign * p.Value, sign * p.Value)
         {
             ItemId = p.ItemId, CostCenterId = p.CostCenterId, SourceLineRef = p.InUseRecordId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            EmployeeId = personAnalytics ? p.EmployeeId : null,
         }).ToList();
         if (components.Count == 0)
         {
             return null;
         }
 
-        var employees = positions.Select(p => p.EmployeeId).Distinct().ToList();
         return new AccountingPayload(FixedAssetDocumentTypes.InUseIssue, number, date, date, "RON", 1m, [], components)
         {
             SourceModule = FixedAssetsModule.Code, DocumentId = id, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
-            EmployeeId = personAnalytics && employees.Count == 1 ? employees[0] : null,
         };
     }
 }

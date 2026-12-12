@@ -153,7 +153,7 @@ public static class PostingEngine
                 var foreign = !string.Equals(payload.CurrencyCode, "RON", StringComparison.OrdinalIgnoreCase) && ctx.AccountCurrencyMode(code) != 0;
                 var d = line.CopyDimensions;
                 raw.Add(new PostingLine(code, line.Side, amount, foreign ? payload.CurrencyCode : null, foreign ? c.Amount * line.Sign : null,
-                    (d & Dimensions.Partner) != 0 ? partner : null, (d & Dimensions.Employee) != 0 ? payload.EmployeeId : null,
+                    (d & Dimensions.Partner) != 0 ? partner : null, (d & Dimensions.Employee) != 0 ? c.EmployeeId ?? payload.EmployeeId : null,
                     (d & Dimensions.CostCenter) != 0 ? c.CostCenterId : null, (d & Dimensions.Project) != 0 ? c.ProjectId : null,
                     (d & Dimensions.Warehouse) != 0 ? c.WarehouseId : null, (d & Dimensions.Site) != 0 ? c.SiteId : null, c.VatRateCode, c.VatCategory,
                     Describe(line.DescriptionTemplate, payload), from, line.GroupBy == 0 ? c.SourceLineRef : null));

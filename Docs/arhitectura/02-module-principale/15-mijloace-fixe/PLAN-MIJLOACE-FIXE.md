@@ -458,9 +458,9 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
 - Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
-- Imputări: analiticul de angajat al `4282` și când imputările documentului sunt către mai mulți angajați; valoarea de înlocuire propusă din lista de inventar (M5.6).
+- Imputări: valoarea de înlocuire propusă din lista de inventar (M5.6).
 - Imputarea pe `7581` fără centru de cost lasă nota în coada de postare; de propus centrul de cost al poziției (M6.3).
-- Analiticul `8035` pe persoană: pe documentele cu mai mulți angajați și reclasificat la transfer (M6.1, M6.3).
+- Analiticul `8035` pe persoană reclasificat la transfer (M6.1, M6.3).
 - `65790` compară toată evidența la dată cu soldul `8035`; de comparat și pe analitic, când analiticul pe persoană e activ (M6.4).
 - Data dării de pe fiecare rând al preluării inițiale (cerută de un client) (M6.4).
 - Predarea la plecare: o dare ulterioară către aceeași persoană se adaugă, fără anulare și redeschidere; locația de depozitare filtrată și la mijloacele fixe returnate (M6.6).

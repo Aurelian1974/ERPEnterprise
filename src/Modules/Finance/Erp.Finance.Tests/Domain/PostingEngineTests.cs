@@ -110,6 +110,25 @@ public sealed class PostingEngineTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M6-A1")]
+    public void The_employee_of_a_component_wins_over_the_document_employee()
+    {
+        var inUse = new PostingModelDef("ObiectInventarDatInFolosinta", 4,
+        [
+            new(1, 90, "Standard", [], [], [new(1, "InUseValue", 1, "InventoryObjectInUse", "8035", CopyDimensions: Dimensions.Employee)], Day.AddYears(-5)),
+        ]);
+        var payload = new AccountingPayload("FixedAssets.InUseIssue", "OBF 2", Day, Day, "RON", 1m, [],
+            [new("InUseValue", 1_000m, 1_000m) { EmployeeId = 7 }, new("InUseValue", 500m, 500m) { EmployeeId = 8 }, new("InUseValue", 200m, 200m)])
+        {
+            EmployeeId = 9,
+        };
+
+        var result = PostingEngine.Build(inUse, payload, Context() with { IsOffBalance = code => code.StartsWith('8') });
+        Assert.True(result.Succeeded, result.Details);
+        Assert.Equal([(7, 1_000m), (8, 500m), (9, 200m)], result.Lines.Select(l => (l.EmployeeId!.Value, l.AmountRon)).OrderBy(l => l.Item1));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-C2-A3")]
     public void The_partner_kind_picks_the_analytic_of_the_role_without_an_account_on_the_partner()
     {

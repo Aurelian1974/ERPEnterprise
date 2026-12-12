@@ -136,6 +136,13 @@ public sealed class DisposalRulesTests
             charged.Select(c => (c.OperationTypeCode, c.AmountRon, c.PartnerId)));
         Assert.All(charged, c => Assert.Equal(12, c.CostCenterId));
         Assert.Equal(17, payload.EmployeeId);
+        Assert.Equal([17, null], charged.Select(c => c.EmployeeId));
+
+        // Imputari catre doi angajati pe acelasi document: antetul nu are angajat, fiecare componenta il are pe al ei (analiticul 4282, plan 5.1).
+        var two = DisposalAccounting.Build(35, "IMF 000035", null, new DateOnly(2026, 12, 31), effects, reversal: false, DisposalKinds.Shortage, null,
+            [charges[0], charges[1] with { EmployeeId = 18, EmployeeName = "Ilie Sorin", PartnerId = null, PartnerName = null }])!;
+        Assert.Null(two.EmployeeId);
+        Assert.Equal([17, 18], two.Components.Where(c => c.Component == DisposalAccounting.ChargeComponent).Select(c => c.EmployeeId));
         Assert.Equal(1_800m, payload.Components.Single(c => c.OperationTypeCode == DisposalAccounting.Net).AmountRon);
     }
 

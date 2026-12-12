@@ -345,6 +345,7 @@ public static class DisposalAccounting
             {
                 AssetGroupId = e.AssetGroupId, AssetId = e.AssetId, InventoryNumber = e.InventoryNumber,
                 OperationTypeCode = c.EmployeeId is null ? ChargeThirdParty : ChargeEmployee, CostCenterId = e.CostCenterId, PartnerId = c.PartnerId,
+                EmployeeId = c.EmployeeId,
                 SourceLineRef = e.LineId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             });
         }
@@ -376,7 +377,7 @@ public static class DisposalAccounting
             : new AccountingPayload(FixedAssetDocumentTypes.AssetDisposal, number, date, date, "RON", 1m, [], components)
             {
                 SourceModule = FixedAssetsModule.Code, DocumentId = id, PartnerId = partnerId, IsReversal = reversal, ReversedDocumentId = reversal ? id : null,
-                // Analiticul de angajat al lui 4282 vine din document: numai cand toate imputarile sunt catre acelasi angajat.
+                // Analiticul de angajat al lui 4282 vine de pe componenta imputarii (fiecare angajat al lui); antetul il are numai cand e unul singur.
                 EmployeeId = ChargedEmployee(charges),
             };
     }

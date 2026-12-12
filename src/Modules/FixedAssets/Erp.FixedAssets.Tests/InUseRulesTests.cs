@@ -46,7 +46,7 @@ public sealed class InUseRulesTests
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A1")]
-    public void The_off_balance_note_has_one_in_use_value_component_per_position_and_the_person_analytic_only_for_a_single_employee()
+    public void The_off_balance_note_has_one_in_use_value_component_per_position_with_the_person_of_each_position()
     {
         var single = InUseCalculations.Accounting(9, "OBF 000009", new DateOnly(2026, 12, 11), [Position(1, 7, 1_240m), Position(2, 7, 1_240m)],
             reversal: false, personAnalytics: true)!;
@@ -54,14 +54,16 @@ public sealed class InUseRulesTests
         Assert.Equal(["InUseValue", "InUseValue"], single.Components.Select(c => c.Component));
         Assert.Equal([1_240m, 1_240m], single.Components.Select(c => c.AmountRon));
         Assert.Equal([12, 12], single.Components.Select(c => c.CostCenterId));
-        Assert.Equal(7, single.EmployeeId);
+        Assert.Equal([7, 7], single.Components.Select(c => c.EmployeeId));
         Assert.Equal(FixedAssetsModule.Code, single.SourceModule);
 
         var many = InUseCalculations.Accounting(9, "OBF 000009", new DateOnly(2026, 12, 11), [Position(1, 7, 1_240m), Position(2, 8, 1_240m)],
             reversal: false, personAnalytics: true)!;
+        // Mai multi primitori pe document: fiecare componenta are angajatul ei (plan 5.1, M6.1); fara analiticul pe persoana, niciunul.
+        Assert.Equal([7, 8], many.Components.Select(c => c.EmployeeId));
         Assert.Null(many.EmployeeId);
         Assert.Null(InUseCalculations.Accounting(9, "OBF 000009", new DateOnly(2026, 12, 11), [Position(1, 7, 1_240m)], false, personAnalytics: false)!
-            .EmployeeId);
+            .Components.Single().EmployeeId);
 
         var reversal = InUseCalculations.Accounting(9, "OBF 000009", new DateOnly(2026, 12, 11), [Position(1, 7, 1_240m)], reversal: true, false)!;
         Assert.Equal([-1_240m], reversal.Components.Select(c => c.AmountRon));
@@ -95,14 +97,16 @@ public sealed class InUseRulesTests
         Assert.Equal([1_240m, 1_500m, 300m, 200m, 50m], note.Components.Select(c => c.AmountRon));
         Assert.Equal([null, "CHARGE_EMPLOYEE", null, "CHARGE_THIRD_PARTY", null], note.Components.Select(c => c.OperationTypeCode));
         Assert.Equal(44, note.Components[3].PartnerId);
-        Assert.Equal(7, note.EmployeeId);
+        // Angajatul imputat e pe componenta imputarii; fara analiticul pe persoana, 8035 nu are angajat.
+        Assert.Equal([null, 7, null, null, null], note.Components.Select(c => c.EmployeeId));
+        Assert.Null(note.EmployeeId);
         Assert.True(InUseOperationCalculations.RequiresVatAdjustment(2));
         Assert.False(InUseOperationCalculations.RequiresVatAdjustment(3));
 
         var reversal = InUseOperationCalculations.Accounting(4, "OBC 000004", new DateOnly(2026, 12, 12), [Removed(1, 7, 1_240m)], reversal: true,
             personAnalytics: true)!;
         Assert.Equal([-1_240m], reversal.Components.Select(c => c.AmountRon));
-        Assert.Equal(7, reversal.EmployeeId);
+        Assert.Equal(7, reversal.Components.Single().EmployeeId);
         Assert.Null(InUseOperationCalculations.Accounting(4, "OBC 000004", new DateOnly(2026, 12, 11), [Removed(1, 7, 0m, 2)], false, false));
     }
 

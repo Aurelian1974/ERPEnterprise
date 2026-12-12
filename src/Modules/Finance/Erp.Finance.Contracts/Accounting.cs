@@ -25,6 +25,12 @@ public sealed record NotaContabilaValidata(long EntryId, string JournalCode, int
 public sealed record AccountingComponent(string Component, decimal Amount, decimal AmountRon)
 {
     public int? PartnerId { get; init; }
+
+    /// <summary>
+    /// Angajatul sumei (extensie a contractului v1, ca PartnerId): documentele cu mai multi angajati (imputarile, analiticul 8035 pe persoana, 02.15 M5.6,
+    /// M6.1) il dau pe fiecare suma; altfel se ia din antet (AccountingPayload.EmployeeId).
+    /// </summary>
+    public int? EmployeeId { get; init; }
     public int? ItemId { get; init; }
 
     /// <summary>Varianta articolului (documentele lucreaza pe variante); contarea afla din ea grupa articolului, pentru conturile pe grupe (C2 3.3).</summary>
