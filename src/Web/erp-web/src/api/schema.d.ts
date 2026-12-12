@@ -17061,6 +17061,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/assets/{id}/property-vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAssetPropertyVat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/assets/{id}/technical-data": {
         parameters: {
             query?: never;
@@ -20567,6 +20583,10 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             technicalData?: null | components["schemas"]["EntityPropertiesDto"];
+            /** Format: int32 */
+            propertyVatClass?: null | number;
+            propertyVatOption?: boolean;
+            isProperty?: boolean;
         };
         AssetDisposalBookDto: {
             /** Format: int64 */
@@ -30405,6 +30425,7 @@ export interface components {
             revaluationReserve: number;
             /** Format: double */
             estimatedGainLoss: number;
+            propertyVatRegime?: null | string;
         };
         InvoiceGrouping: number;
         InvoiceHeaderInput: {
@@ -39691,6 +39712,15 @@ export interface components {
             notes: null | string;
             sourceAssetIds: number[];
             targets: components["schemas"]["RestructureTargetInput"][];
+            /** Format: byte */
+            rowVersion: string;
+        };
+        SaveAssetPropertyVat: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            propertyVatClass: null | number;
+            propertyVatOption: boolean;
             /** Format: byte */
             rowVersion: string;
         };
@@ -111972,6 +112002,68 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveAssetPropertyVat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAssetPropertyVat"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

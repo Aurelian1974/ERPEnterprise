@@ -14,7 +14,7 @@ public sealed record InvoiceAssetDto(long AssetId, string InventoryNumber, strin
 
 /// <summary>Panoul fisei din factura (m5-01): valorile estimate la data facturii si rezultatul estimat fata de pretul fara TVA.</summary>
 public sealed record InvoiceAssetPreviewDto(long AssetId, string InventoryNumber, decimal GrossBook, decimal AccumulatedBook, decimal ExitMonthDepreciation,
-    decimal NetBook, decimal NetTax, decimal RevaluationReserve, decimal EstimatedGainLoss);
+    decimal NetBook, decimal NetTax, decimal RevaluationReserve, decimal EstimatedGainLoss, string? PropertyVatRegime = null);
 
 /// <summary>Linia FV-MF validata fara iesire (concordanta ASSET_SALES; trebuie sa nu existe niciuna).</summary>
 public sealed record AssetSaleGapDto(long InvoiceId, string Number, DateOnly DocDate, long LineId, long AssetId, string InventoryNumber, decimal NetAmountRon);
@@ -146,7 +146,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
     {
         var p = await Port().PreviewAsync(context.CompanyId, assetId, date, netPrice, ct).ConfigureAwait(false);
         return new InvoiceAssetPreviewDto(p.AssetId, p.InventoryNumber, p.GrossBook, p.AccumulatedBook, p.ExitMonthDepreciation, p.NetBook, p.NetTax,
-            p.RevaluationReserve, p.EstimatedGainLoss);
+            p.RevaluationReserve, p.EstimatedGainLoss, p.PropertyVatRegime);
     }
 
     private static string Name(SaleableAssetDto asset) => asset.Name.Length <= 300 ? asset.Name : asset.Name[..300];

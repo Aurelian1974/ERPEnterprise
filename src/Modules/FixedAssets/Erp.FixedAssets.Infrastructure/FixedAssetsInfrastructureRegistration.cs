@@ -169,6 +169,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65120] = (ErpErrorKind.Conflict, "FA_CONSTRUCTION_STATUS"),
         [65121] = (ErpErrorKind.Validation, "FA_CONSTRUCTION_INVALID"),
         [65122] = (ErpErrorKind.Conflict, "FA_ASSET_STATUS"),
+        [65123] = (ErpErrorKind.Validation, "FA_PROPERTY_VAT_INVALID"),
 
         // M3 Amortizarea (65250–65399, M3 7; 65257 adaugat la M3.2, 65258–65259 la M3.3, 65260 la M3.4, 65261 la M3.5).
         [65251] = (ErpErrorKind.Conflict, "FA_PREVIOUS_MONTH_OPEN"),

@@ -49,7 +49,8 @@ public sealed record AssetDetailDto(long Id, string? InventoryNumber, string? Pr
     string? SerialNumber, short? ManufactureYear, int? SupplierPartnerId, string? SupplierName, DateOnly? WarrantyUntil, bool BelowThreshold, bool IsLeased,
     string? Notes, AssetSourceDto? Source, AssetPlacementDto? Placement, IReadOnlyList<AssetPlacementDto> Placements, IReadOnlyList<AssetBookDetailDto> Books,
     IReadOnlyList<AssetComponentDto> Components, IReadOnlyList<AssetHistoryDto> History, IReadOnlyList<AssetCommissioningRefDto> Commissionings,
-    bool ValuesVisible, byte[] RowVersion, EntityPropertiesDto? TechnicalData = null);
+    bool ValuesVisible, byte[] RowVersion, EntityPropertiesDto? TechnicalData = null, byte? PropertyVatClass = null, bool PropertyVatOption = false,
+    bool IsProperty = false);
 
 /// <summary>Filtrul listei (fa.usp_Asset_List). Scope: 1 active, 2 inchise, 0 toate.</summary>
 public sealed record AssetListFilter(string? Search, byte Scope, int? AssetGroupId, int? LocationId, int? ResponsibleEmployeeId, bool WithoutCommissioning,
@@ -87,6 +88,9 @@ public interface IAssetRegisterStore
     Task<byte[]> SaveDescriptiveAsync(int companyId, int userId, long id, string name, string? serialNumber, short? manufactureYear, DateOnly? warrantyUntil,
         string? notes, byte[] rowVersion, CancellationToken ct);
 
+    /// <summary>Clasificarea imobilului pentru TVA (fa.usp_Asset_SavePropertyVat); 65123 pe alta grupa sau optiune nepermisa. Intoarce versiunea noua.</summary>
+    Task<byte[]> SavePropertyVatAsync(int companyId, int userId, long id, byte? propertyVatClass, bool propertyVatOption, byte[] rowVersion, CancellationToken ct);
+
     /// <summary>Blocheaza fisa si ii verifica starea si versiunea inaintea datelor tehnice (fa.usp_Asset_Touch); intoarce versiunea noua.</summary>
     Task<byte[]> TouchAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 }
@@ -107,6 +111,13 @@ public sealed record GetAsset(long Id) : IQuery<AssetDetailDto>;
 [Audited("FixedAssets.Asset.SaveDescriptive")]
 public sealed record SaveAssetDescriptive(long Id, string Name, string? SerialNumber, short? ManufactureYear, DateOnly? WarrantyUntil, string? Notes,
     byte[] RowVersion) : ICommand<byte[]>;
+
+/// <summary>Felul imobilului pentru TVA (1 constructie noua, 2 teren construibil, 3 constructie veche, 4 teren neconstruibil) si optiunea de taxare
+/// (numai 3 si 4), pe terenuri si cladiri; FV-MF deriva din ele regimul TVA propus (M5.3, raspunsul 13).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetEditDescriptive)]
+[Audited("FixedAssets.Asset.SavePropertyVat")]
+public sealed record SaveAssetPropertyVat(long Id, byte? PropertyVatClass, bool PropertyVatOption, byte[] RowVersion) : ICommand<byte[]>;
 
 internal sealed class GetAssetsValidator : AbstractValidator<GetAssets>
 {
@@ -137,6 +148,18 @@ internal sealed class SaveAssetTechnicalDataValidator : AbstractValidator<SaveAs
     }
 }
 
+internal sealed class SaveAssetPropertyVatValidator : AbstractValidator<SaveAssetPropertyVat>
+{
+    public SaveAssetPropertyVatValidator()
+    {
+        RuleFor(x => x.Id).GreaterThan(0);
+        RuleFor(x => x.PropertyVatClass).InclusiveBetween((byte)1, (byte)4).When(x => x.PropertyVatClass is not null);
+        RuleFor(x => x.PropertyVatOption).Equal(false).When(x => x.PropertyVatClass is not (3 or 4))
+            .WithMessage("Opțiunea de taxare se exercită numai pentru construcțiile vechi și terenurile neconstruibile.");
+        RuleFor(x => x.RowVersion).NotEmpty();
+    }
+}
+
 internal sealed class SaveAssetDescriptiveValidator : AbstractValidator<SaveAssetDescriptive>
 {
     public SaveAssetDescriptiveValidator()
@@ -158,7 +181,7 @@ internal static class RegisterMoney
 }
 
 internal sealed class AssetRegisterHandlers(IAssetRegisterStore store, IEntityPropertyService properties, ICurrentContext context, TimeProvider time,
-    IAuditScope audit) : IQueryHandler<GetAssets, AssetPageDto>, IQueryHandler<GetAsset, AssetDetailDto>, ICommandHandler<SaveAssetDescriptive, byte[]>,
+    IAuditScope audit) : IQueryHandler<GetAssets, AssetPageDto>, IQueryHandler<GetAsset, AssetDetailDto>, ICommandHandler<SaveAssetDescriptive, byte[]>, ICommandHandler<SaveAssetPropertyVat, byte[]>,
     ICommandHandler<SaveAssetTechnicalData, byte[]>
 {
     public async Task<AssetPageDto> Handle(GetAssets request, CancellationToken cancellationToken)
@@ -223,6 +246,20 @@ internal sealed class AssetRegisterHandlers(IAssetRegisterStore store, IEntityPr
         {
             Before = new { current.Header.Name, current.Header.SerialNumber, current.Header.ManufactureYear, current.Header.WarrantyUntil, current.Header.Notes },
             After = new { request.Name, request.SerialNumber, request.ManufactureYear, request.WarrantyUntil, request.Notes },
+        });
+        return rowVersion;
+    }
+
+    public async Task<byte[]> Handle(SaveAssetPropertyVat request, CancellationToken cancellationToken)
+    {
+        var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Fișa nu există în firma curentă.");
+        var rowVersion = await store.SavePropertyVatAsync(context.CompanyId, context.UserId, request.Id, request.PropertyVatClass, request.PropertyVatOption,
+            request.RowVersion, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.Asset", request.Id, new
+        {
+            Before = new { current.Header.PropertyVatClass, current.Header.PropertyVatOption },
+            After = new { request.PropertyVatClass, request.PropertyVatOption },
         });
         return rowVersion;
     }

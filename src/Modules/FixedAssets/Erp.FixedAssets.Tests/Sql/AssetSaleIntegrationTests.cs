@@ -7,6 +7,7 @@ using Erp.FixedAssets.Application.Behaviors;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 using Erp.Sales.Application;
@@ -62,9 +63,9 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         """, new { Code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = Random.Shared.Next(1000000, 9999999).ToString() });
 
     /// <summary>Un bun din grupa AUTO, cu centrul de cost CC-VZ, intrat si pus in functiune cu doua luni inainte de azi.</summary>
-    private async Task<(long Asset, int CostCenter)> Asset(string name, decimal value)
+    private async Task<(long Asset, int CostCenter)> Asset(string name, decimal value, string groupCode = "AUTO")
     {
-        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'AUTO'", new { Database.CompanyId });
+        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = @Code", new { Database.CompanyId, Code = groupCode });
         var start = Today.AddMonths(-2);
         var location = await Query<int>("""
             IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-VZ')
@@ -84,6 +85,35 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             start, "Recepție", [new CommissioningMemberInput(await Admin(), true, "Președinte")], null));
         await Send(new ValidateAssetCommissioning(draft.Id, draft.RowVersion));
         return (intake.Lines.Single().AssetId, costCenter);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A1")]
+    public async Task A_building_keeps_its_vat_class_and_the_invoice_panel_proposes_the_vat_regime()
+    {
+        await Allow();
+        Permissions.Add(FixedAssetsPermissions.AssetEditDescriptive);
+        var (car, _) = await Asset("Autoturism (clasificare TVA)", 30_000m);
+        var (hall, _) = await Asset("Hală depozit (clasificare TVA)", 400_000m, "CLAD");
+        Task<byte[]> Version(long id) => Query<byte[]>("SELECT RowVersion FROM fa.Asset WHERE Id = @Id", new { Id = id });
+
+        // Numai terenurile si cladirile (65123); optiunea numai pentru constructia veche si terenul neconstruibil (validarea formei).
+        Assert.Equal("FA_PROPERTY_VAT_INVALID", await Code(async () => await Send(new SaveAssetPropertyVat(car, 1, false, await Version(car)))));
+        Assert.Equal(CoreErrorCodes.Validation, await Code(async () => await Send(new SaveAssetPropertyVat(hall, 1, true, await Version(hall)))));
+
+        await Send(new SaveAssetPropertyVat(hall, 3, true, await Version(hall)));
+        var detail = await Send(new GetAsset(hall));
+        Assert.Equal(((byte?)3, true, true), (detail.PropertyVatClass, detail.PropertyVatOption, detail.IsProperty));
+        Assert.False((await Send(new GetAsset(car))).IsProperty);
+        Assert.Equal(PropertyVatRegimes.TaxableByOption, (await Send(new GetInvoiceAssetPreview(hall, Today, 350_000m))).PropertyVatRegime);
+
+        await Send(new SaveAssetPropertyVat(hall, 4, false, await Version(hall)));
+        Assert.Equal(PropertyVatRegimes.Exempt, (await Send(new GetInvoiceAssetPreview(hall, Today, 350_000m))).PropertyVatRegime);
+        await Send(new SaveAssetPropertyVat(hall, 1, false, await Version(hall)));
+        Assert.Equal(PropertyVatRegimes.TaxableByLaw, (await Send(new GetInvoiceAssetPreview(hall, Today, 350_000m))).PropertyVatRegime);
+        await Send(new SaveAssetPropertyVat(hall, null, false, await Version(hall)));
+        Assert.Null((await Send(new GetInvoiceAssetPreview(hall, Today, 350_000m))).PropertyVatRegime);
+        Assert.Null((await Send(new GetInvoiceAssetPreview(car, Today, 20_000m))).PropertyVatRegime);
     }
 
     private async Task<SalesDocumentSaved> AssetDraft(int partner, long asset, decimal price) =>

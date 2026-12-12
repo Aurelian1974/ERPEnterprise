@@ -314,6 +314,7 @@ Procedurile principale: `fa.usp_AssetIntake_Save`, `fa.usp_AssetIntake_Validate`
 | 65120 | `FA_CONSTRUCTION_STATUS` | 409 | Investiția nu permite operația (cost pe investiția decontată sau anulată, modificarea grupei sau a proiectului după primul cost, anularea cu costuri, cost deja stornat); precizare M2.5a |
 | 65121 | `FA_CONSTRUCTION_INVALID` | 422 | Investiție sau cost incoerent: grupa nu e de investiții, proiect lipsă sau inactiv, linia facturii pe alt proiect, manopera fără centru de cost; precizare M2.5a |
 | 65122 | `FA_ASSET_STATUS` | 409 | Fișa e ciornă sau anulată: câmpurile descriptive nu se mai modifică; precizare M2.7a |
+| 65123 | `FA_PROPERTY_VAT_INVALID` | 400 | Clasificarea pentru TVA pe o fișă care nu e teren sau clădire (grupa fără contul `211`/`212`), fel invalid sau opțiunea de taxare pe construcție nouă sau teren construibil (plan 5.1, răspunsul 13) |
 
 ## 8. Permisiuni și roluri
 

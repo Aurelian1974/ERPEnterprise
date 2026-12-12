@@ -7,7 +7,7 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
@@ -281,6 +281,16 @@ function AssetLines({ lines, docDate, show, onChange, onRemove }: {
   );
 }
 
+/** Regimul TVA propus pentru un imobil clasificat pe fisa (raspunsul 13 al contabilului); cota o alege utilizatorul pe linie. */
+export function propertyVatRegimeKey(regime: string): TextKey {
+  switch (regime) {
+    case 'TAXABLE_BY_LAW': return 'sales.inv.asset.vat.byLaw';
+    case 'TAXABLE_BY_OPTION': return 'sales.inv.asset.vat.byOption';
+    case 'EXEMPT_292': return 'sales.inv.asset.vat.exempt';
+    default: return 'sales.inv.asset.vat.unknown';
+  }
+}
+
 /** Valoarea ramasa si rezultatul estimat ale iesirii; pretul net (dupa discount) il calculeaza serverul, aici se trimite pretul si se afiseaza raspunsul. */
 function AssetPreviewCells({ assetId, docDate, price, discount }: { readonly assetId: number | undefined; readonly docDate: string; readonly price: string; readonly discount: string }) {
   const value = optionalNumber(price);
@@ -291,7 +301,10 @@ function AssetPreviewCells({ assetId, docDate, price, discount }: { readonly ass
   return (
     <>
       <td className="num">{preview.data === undefined ? '—' : moneyText(preview.data.netBook)}</td>
-      <td className={preview.data !== undefined && preview.data.estimatedGainLoss < 0 ? 'num negative' : 'num'}>{preview.data === undefined ? '—' : moneyText(preview.data.estimatedGainLoss)}</td>
+      <td className={preview.data !== undefined && preview.data.estimatedGainLoss < 0 ? 'num negative' : 'num'}>
+        {preview.data === undefined ? '—' : moneyText(preview.data.estimatedGainLoss)}
+        {preview.data?.propertyVatRegime != null && <div className="muted small">{t(propertyVatRegimeKey(preview.data.propertyVatRegime))}</div>}
+      </td>
     </>
   );
 }

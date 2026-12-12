@@ -501,6 +501,9 @@ public static class FixedAssetsApiRegistration
             .WithName("GetFixedAssetDocumentLookups").Produces<FixedAssetDocumentLookupsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/assets/{id:long}/descriptive", (long id, SaveAssetDescriptive body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("SaveAssetDescriptive").Saves<byte[]>();
+        // Clasificarea imobilului pentru regimul TVA la vanzare (M5.3, raspunsul 13).
+        fa.MapPut("/assets/{id:long}/property-vat", (long id, SaveAssetPropertyVat body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SaveAssetPropertyVat").Saves<byte[]>();
         // Datele tehnice ale fisei (M2.7e): proprietatile Nucleului cu EntityType = Asset, inlocuite toate, cu versiunea fisei.
         // Etichetele (M2 3.10, M2.7g): PDF sau ZPL in formatul grupei, cu jurnalul tiparirii pe fisa.
         fa.MapPost("/assets/labels", async (PrintAssetLabels body, ISender sender, CancellationToken ct) =>

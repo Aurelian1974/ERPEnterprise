@@ -48,7 +48,8 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
             ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Fișa nu are valori pe regimul contabil.");
         var tax = books.FirstOrDefault(b => b.BookCode == AssetBooks.Tax);
         return new AssetDisposalPreviewDto(assetId, book.InventoryNumber, book.GrossValue, book.AccumulatedDepreciation, book.ExitDepreciation, book.NetValue,
-            tax?.NetValue ?? book.NetValue, book.RevaluationReserve, salePrice - book.NetValue);
+            tax?.NetValue ?? book.NetValue, book.RevaluationReserve, salePrice - book.NetValue, book.PropertyVatClass, book.PropertyVatOption,
+            PropertyVatRegimes.Of(book.PropertyVatClass, book.PropertyVatOption));
     }
 
     public async Task<IReadOnlyList<SaleableAssetDto>> ReserveAsync(int companyId, long salesInvoiceId, IReadOnlyList<long> assetIds, CancellationToken ct)

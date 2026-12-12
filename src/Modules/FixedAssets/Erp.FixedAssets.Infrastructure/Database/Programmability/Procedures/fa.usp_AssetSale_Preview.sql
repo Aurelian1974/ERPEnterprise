@@ -17,7 +17,10 @@ BEGIN
     SELECT @AssetId AS AssetId, @Number AS InventoryNumber, v.BookCode, SUM(v.GrossValue) AS GrossValue,
            SUM(v.AccumulatedDepreciation + ISNULL(x.Amount, 0)) AS AccumulatedDepreciation, SUM(ISNULL(x.Amount, 0)) AS ExitDepreciation,
            SUM(v.Impairment) AS Impairment, SUM(v.RevaluationReserve) AS RevaluationReserve,
-           SUM(v.GrossValue - v.AccumulatedDepreciation - ISNULL(x.Amount, 0) - v.Impairment) AS NetValue
+           SUM(v.GrossValue - v.AccumulatedDepreciation - ISNULL(x.Amount, 0) - v.Impairment) AS NetValue,
+           -- Clasificarea imobilului pentru regimul TVA propus pe FV-MF (raspunsul 13, plan 5.1), a fisei vandute (nu a componentelor).
+           MAX(CASE WHEN a.Id = @AssetId THEN a.PropertyVatClass END) AS PropertyVatClass,
+           CAST(MAX(CASE WHEN a.Id = @AssetId THEN CAST(a.PropertyVatOption AS tinyint) ELSE 0 END) AS bit) AS PropertyVatOption
     FROM fa.Asset AS a
     JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = a.Id
     JOIN fa.AssetBook AS b ON b.AssetId = a.Id AND b.BookCode = v.BookCode

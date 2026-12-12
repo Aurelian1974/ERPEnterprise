@@ -1,4 +1,5 @@
 using Erp.FixedAssets.Application.Disposals;
+using Erp.FixedAssets.Contracts;
 
 namespace Erp.FixedAssets.Tests;
 
@@ -219,4 +220,14 @@ public sealed class DisposalRulesTests
         Assert.Equal(manual, DisposalKinds.IsManual(kind));
         Assert.Null(DisposalKinds.FromBehavior("Conservation.Start"));
     }
+
+    [Theory]
+    [Trait("Criteriu", "02.15-M5-A1")]
+    [InlineData((byte)1, false, PropertyVatRegimes.TaxableByLaw)]
+    [InlineData((byte)2, false, PropertyVatRegimes.TaxableByLaw)]
+    [InlineData((byte)3, false, PropertyVatRegimes.Exempt)]
+    [InlineData((byte)4, true, PropertyVatRegimes.TaxableByOption)]
+    [InlineData(null, false, null)]
+    public void The_property_class_and_the_option_give_the_proposed_vat_regime(byte? propertyClass, bool option, string? regime) =>
+        Assert.Equal(regime, PropertyVatRegimes.Of(propertyClass, option));
 }

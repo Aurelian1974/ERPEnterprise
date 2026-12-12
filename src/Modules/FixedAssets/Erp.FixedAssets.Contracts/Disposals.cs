@@ -30,9 +30,33 @@ public interface IAssetDisposalPort
 /// <summary>O fisa vandabila: numarul, denumirea, centrul de cost (pentru venitul 7583) si starea.</summary>
 public sealed record SaleableAssetDto(long AssetId, string InventoryNumber, string Name, int? CostCenterId, byte Status);
 
-/// <summary>Valorile estimate pe regimul contabil (BOOK) si valoarea fiscala ramasa (TAX) la data facturii; rezultatul = pretul − valoarea neta.</summary>
+/// <summary>Valorile estimate pe regimul contabil (BOOK) si valoarea fiscala ramasa (TAX) la data facturii; rezultatul = pretul − valoarea neta.
+/// PropertyVatRegime: regimul TVA propus pentru un imobil clasificat pe fisa (<see cref="PropertyVatRegimes"/>), null pentru celelalte bunuri.</summary>
 public sealed record AssetDisposalPreviewDto(long AssetId, string InventoryNumber, decimal GrossBook, decimal AccumulatedBook,
-    decimal ExitMonthDepreciation, decimal NetBook, decimal NetTax, decimal RevaluationReserve, decimal EstimatedGainLoss);
+    decimal ExitMonthDepreciation, decimal NetBook, decimal NetTax, decimal RevaluationReserve, decimal EstimatedGainLoss,
+    byte? PropertyVatClass = null, bool PropertyVatOption = false, string? PropertyVatRegime = null);
+
+/// <summary>Regimul TVA propus la vanzarea unui imobil (raspunsul 13 al expertului contabil; Codul fiscal art. 292 alin. (2) lit. f) si art. 331
+/// alin. (2) lit. g)). Factura FV-MF (Vanzarile) alege cota; intre persoane inregistrate in scopuri de TVA livrarea taxabila e cu taxare inversa.</summary>
+public static class PropertyVatRegimes
+{
+    /// <summary>Constructie noua sau teren construibil: taxabila prin efectul legii.</summary>
+    public const string TaxableByLaw = "TAXABLE_BY_LAW";
+
+    /// <summary>Constructie veche sau teren neconstruibil fara optiune: scutita (art. 292 alin. (2) lit. f)).</summary>
+    public const string Exempt = "EXEMPT_292";
+
+    /// <summary>Constructie veche sau teren neconstruibil cu optiunea de taxare exercitata.</summary>
+    public const string TaxableByOption = "TAXABLE_BY_OPTION";
+
+    /// <summary>Regimul din felul imobilului (1 constructie noua, 2 teren construibil, 3 constructie veche, 4 teren neconstruibil) si optiune.</summary>
+    public static string? Of(byte? propertyVatClass, bool option) => propertyVatClass switch
+    {
+        1 or 2 => TaxableByLaw,
+        3 or 4 => option ? TaxableByOption : Exempt,
+        _ => null,
+    };
+}
 
 public sealed record AssetSaleDisposalRequest(int CompanyId, long SalesInvoiceId, string InvoiceNumber, DateOnly InvoiceDate, int PartnerId,
     IReadOnlyList<AssetSaleLine> Lines);

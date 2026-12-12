@@ -14,7 +14,8 @@ BEGIN
            a.IntakeDate, a.CommissioningDate, a.DisposalDate, a.ParentAssetId, parent.InventoryNumber AS ParentInventoryNumber, a.ComponentNo,
            a.SerialNumber, a.ManufactureYear, a.SupplierPartnerId, sp.Name AS SupplierName, a.WarrantyUntil, a.BelowThreshold, a.IsLeased, a.Notes,
            src.IntakeId, src.IntakeNumber, src.IntakeTransactionCode, src.IntakeDocumentDate, src.IntakeLineNumber, src.SourceDocumentRef,
-           src.SourceDocumentType, a.RowVersion
+           src.SourceDocumentType, a.RowVersion, a.PropertyVatClass, a.PropertyVatOption,
+           CAST(CASE WHEN g.AssetAccountCode LIKE '211%' OR g.AssetAccountCode LIKE '212%' THEN 1 ELSE 0 END AS bit) AS IsProperty
     FROM fa.Asset AS a
     JOIN fa.AssetGroup AS g ON g.Id = a.AssetGroupId
     JOIN fa.AcquisitionMode AS m ON m.Id = a.AcquisitionModeId

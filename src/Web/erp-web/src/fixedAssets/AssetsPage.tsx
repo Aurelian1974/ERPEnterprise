@@ -16,6 +16,7 @@ import { useAssetGroups } from './fixedAssetsApi';
 import { TechnicalDataTab } from './TechnicalDataTab';
 import { AssetLabelsTab } from './AssetLabelsTab';
 import { SubsidiesTab } from './SubsidiesTab';
+import { PropertyVatSection } from './PropertyVatSection';
 import { PdfButton } from './PdfButton';
 import { DepreciationPlanTab } from './DepreciationPlanTab';
 import { canLabel, printLabels } from './labelsApi';
@@ -396,6 +397,7 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
           </button>
         </div>
       )}
+      {asset.isProperty === true && <PropertyVatSection key={asset.rowVersion} asset={asset} />}
     </>
   );
 }

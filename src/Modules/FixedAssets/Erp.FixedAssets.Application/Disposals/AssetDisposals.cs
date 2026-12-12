@@ -218,7 +218,7 @@ public sealed record GroupTransferBook(long DisposalLineId, string BookCode, int
 
 /// <summary>Valorile estimate ale unei fise vandute, pe un regim.</summary>
 public sealed record AssetSalePreviewBook(long AssetId, string InventoryNumber, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation,
-    decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue);
+    decimal ExitDepreciation, decimal Impairment, decimal RevaluationReserve, decimal NetValue, byte? PropertyVatClass = null, bool PropertyVatOption = false);
 
 /// <summary>Felurile iesirii (M5 3.1) dupa comportamentul tranzactiei.</summary>
 public static class DisposalKinds

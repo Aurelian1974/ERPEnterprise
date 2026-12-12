@@ -58,7 +58,7 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
             h.AcquisitionModeCode, h.AcquisitionModeName, h.Status, DateOnly.FromDateTime(h.IntakeDate), Day(h.CommissioningDate), Day(h.DisposalDate),
             h.ParentAssetId, h.ParentInventoryNumber, h.ComponentNo, h.SerialNumber, h.ManufactureYear, h.SupplierPartnerId, h.SupplierName, Day(h.WarrantyUntil),
             h.BelowThreshold, h.IsLeased, h.Notes, source, placements.FirstOrDefault(p => p.ValidTo is null), placements, [], [], [], commissionings, false,
-            h.RowVersion);
+            h.RowVersion, PropertyVatClass: h.PropertyVatClass, PropertyVatOption: h.PropertyVatOption, IsProperty: h.IsProperty);
         return new AssetRecord(header, books, components, history);
     }
 
@@ -72,6 +72,13 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
         {
             CompanyId = companyId, UserId = userId, Id = id, Name = name, SerialNumber = serialNumber, ManufactureYear = manufactureYear,
             WarrantyUntil = warrantyUntil?.ToDateTime(TimeOnly.MinValue), Notes = notes, RowVersion = rowVersion,
+        }, ct)).ConfigureAwait(false);
+
+    public async Task<byte[]> SavePropertyVatAsync(int companyId, int userId, long id, byte? propertyVatClass, bool propertyVatOption, byte[] rowVersion,
+        CancellationToken ct) =>
+        await session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_Asset_SavePropertyVat", new
+        {
+            CompanyId = companyId, UserId = userId, Id = id, PropertyVatClass = propertyVatClass, PropertyVatOption = propertyVatOption, RowVersion = rowVersion,
         }, ct)).ConfigureAwait(false);
 
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
@@ -93,7 +100,8 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
         DateTime IntakeDate, DateTime? CommissioningDate, DateTime? DisposalDate, long? ParentAssetId, string? ParentInventoryNumber, short? ComponentNo,
         string? SerialNumber, short? ManufactureYear, int? SupplierPartnerId, string? SupplierName, DateTime? WarrantyUntil, bool BelowThreshold, bool IsLeased,
         string? Notes, long? IntakeId, string? IntakeNumber, string? IntakeTransactionCode, DateTime? IntakeDocumentDate, short? IntakeLineNumber,
-        string? SourceDocumentRef, string? SourceDocumentType, byte[] RowVersion);
+        string? SourceDocumentRef, string? SourceDocumentType, byte[] RowVersion, byte? PropertyVatClass = null, bool PropertyVatOption = false,
+        bool IsProperty = false);
 
     private sealed record PlacementRow(DateTime ValidFrom, DateTime? ValidTo, int? LocationId, string? LocationCode, string? LocationName,
         int? ResponsibleEmployeeId, string? ResponsibleName, int? CostCenterId, string? CostCenterCode, string? CostCenterName, int? DepartmentId,

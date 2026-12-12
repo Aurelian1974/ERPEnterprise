@@ -469,7 +469,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 
 - Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
-- Clasificarea imobilelor pe fișă (construcție nouă, teren construibil, veche, teren neconstruibil) și opțiunea de taxare, pentru regimul TVA din `FV-MF` (M5.3; răspunsul 13).
 
 **Ecrane**
 
@@ -518,7 +517,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 10 | Compunerea | fișe nepuse în funcțiune, adăugarea la fișă existentă | 5.1 |
 | 11 | `7584` | impozabil, amortizarea deductibilă | 5.5 (C4); micro: 5.4 |
 | 12 | Valoarea din listele de inventar | luna inventarului numai la ultima zi a lunii | făcut (12.12.2026) |
-| 13 | Taxarea inversă la `FV-MF` | necesară | 5.5 (Vânzări); imobilele: 5.1 |
+| 13 | Taxarea inversă la `FV-MF` | necesară | 5.5 (Vânzări); imobilele: făcut (12.12.2026), clasificarea pe fișă și regimul propus în panoul `FV-MF` (M5, Precizare 5.1) |
 | 14 | `InvestmentSupport` | soldul `475x` pe fișă | făcut (12.12.2026): `4753`/`4754` și subvențiile `4751`/`4752`/`4758` pe fișă (M7, Precizare 5.1) |
 
 ### 5.3 Decizii pentru responsabilul proiectului
