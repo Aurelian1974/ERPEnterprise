@@ -136,6 +136,49 @@ BEGIN
                  FROM @SourceBooks AS x GROUP BY x.BookCode) AS k
     LEFT JOIN fa.AssetGroupBook AS gb ON gb.AssetGroupId = a.AssetGroupId AND gb.BookCode = k.BookCode;
 
+    -- Pe TAX durata ramasa a fisei noi e cel mult maximul clasei ei din catalog (65440, ca la estimari).
+    DECLARE @TaxLife nvarchar(30) = (
+        SELECT TOP (1) a.InventoryNumber
+        FROM @Created AS c
+        JOIN fa.Asset AS a ON a.Id = c.AssetId
+        JOIN fa.AssetBook AS b ON b.AssetId = a.Id AND b.BookCode = 'TAX'
+        JOIN fa.AssetClassification AS k ON k.Id = a.ClassificationId
+        WHERE k.MaxLifeYears IS NOT NULL AND b.UsefulLifeMonths > FLOOR(k.MaxLifeYears * 12)
+        ORDER BY a.InventoryNumber);
+    IF @TaxLife IS NOT NULL
+    BEGIN
+        DECLARE @TaxLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală rămasă a fișei noi ', @TaxLife,
+            N' depășește durata maximă a clasei din catalog (HG 2139/2004); alegeți altă clasă sau o durată mai scurtă.');
+        THROW 65440, @TaxLifeMessage, 1;
+    END;
+
+    -- Restul de reluat al donatiei sau plusului (4753/4754, M7.8) trece pe fisele noi proportional cu valoarea bruta BOOK mutata; ultima tinta ia
+    -- diferenta de rotunjire cand sursa nu pastreaza nimic. Se scrie inaintea jurnalului, cat soldurile surselor sunt cele dinainte.
+    WITH m AS (
+        SELECT x.SourceAssetId, c.AssetId, SUM(x.GrossDelta) AS Gross
+        FROM @Moves AS x
+        JOIN @Created AS c ON c.LineNumber = x.TargetLineNumber
+        WHERE x.BookCode = 'BOOK'
+        GROUP BY x.SourceAssetId, c.AssetId
+        HAVING SUM(x.GrossDelta) > 0
+    ), s AS (
+        SELECT m.SourceAssetId, m.AssetId, g.Operation, g.Remaining,
+               CAST(ROUND(g.Remaining * m.Gross / v.GrossValue, 2) AS decimal(19,2)) AS Share,
+               ROW_NUMBER() OVER (PARTITION BY m.SourceAssetId ORDER BY m.AssetId DESC) AS FromLast,
+               CASE WHEN SUM(m.Gross) OVER (PARTITION BY m.SourceAssetId) >= v.GrossValue THEN 1 ELSE 0 END AS MovesAll
+        FROM m
+        JOIN fa.tvf_AssetGrant(@CompanyId) AS g ON g.AssetId = m.SourceAssetId AND g.Remaining > 0
+        JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = m.SourceAssetId AND v.BookCode = 'BOOK' AND v.GrossValue > 0
+    ), t AS (
+        SELECT s.*, SUM(s.Share) OVER (PARTITION BY s.SourceAssetId) - s.Share AS Others
+        FROM s
+    )
+    INSERT INTO fa.AssetGrantTransfer (AssetRestructureId, FromAssetId, ToAssetId, Operation, Amount, CreatedBy)
+    SELECT @Id, t.SourceAssetId, t.AssetId, t.Operation, a.Amount, @UserId
+    FROM t
+    CROSS APPLY (SELECT CASE WHEN t.MovesAll = 1 AND t.FromLast = 1 THEN t.Remaining - t.Others ELSE t.Share END AS Amount) AS a
+    WHERE a.Amount > 0;
+
     -- Locul fiselor noi: cel ales pe tinta sau locul curent al (primei) surse.
     INSERT INTO fa.AssetPlacement (AssetId, ValidFrom, LocationId, ResponsibleEmployeeId, CostCenterId, DepartmentId, SourceDocumentType, SourceDocumentId,
         CreatedBy, CustodyId)

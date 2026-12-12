@@ -193,6 +193,8 @@ Precizări de implementare (M4.7, 10.12.2026; propuneri aprobate autonom):
 - Fiecare țintă primește grupa, clasa, locul și durata rămasă (implicit ale sursei); o țintă în alt loc evită un bon de mișcare separat.
 - Componentele sursei se distribuie explicit pe ținte.
 
+**Restul de reluat și durata fiscală (5.1, 12.12.2026).** Restul de reluat pe `7584` al unei donații sau al unui plus la inventar (`4753`/`4754`, M7.8) trece pe fișele noi proporțional cu valoarea brută contabilă mutată (`fa.AssetGrantTransfer`, migrarea `2026.12.234`); ultima fișă nouă ia diferența de rotunjire când sursa nu păstrează nimic, iar stornarea documentului îl readuce pe surse. Linia lunară `GRANT_RELEASE` se calculează din restul de reluat raportat la valoarea netă de la începutul lunii. Pe `TAX`, durata rămasă a fișei noi e cel mult durata maximă a clasei ei (`65440`).
+
 **Procesul-verbal** de compunere sau descompunere (șablon QuestPDF, semnat de comisie) se atașează documentului. Fiscal, compunerea și descompunerea nu sunt intrări sau ieșiri: valoarea fiscală totală și amortizarea fiscală cumulată se păstrează.
 
 Precizări de implementare (M4.8, 10.12.2026; propuneri aprobate autonom):

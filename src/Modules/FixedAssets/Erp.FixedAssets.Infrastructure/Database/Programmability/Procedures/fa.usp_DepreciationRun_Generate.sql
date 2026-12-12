@@ -16,7 +16,8 @@ BEGIN
     --    diferenta dintre amortizarea lunii (pe valoarea reevaluata) si cota de pe costul istoric (HistoricalDepreciation a primei reevaluari), cel mult
     --    rezerva ramasa; o linie pe regim, in luna documentului. Pe BOOK da nota 105 = 1175, pe TAX rezerva devenita impozabila.
     -- 5. Liniile GRANT_RELEASE (pasul M7.8): pe BOOK, la fisele intrate prin donatie sau plus la inventar cu sold de reluat (fa.tvf_AssetGrant),
-    --    cota din amortizarea lunii corespunzatoare partii din valoarea bruta acoperite de sold (soldul / brutul), cel mult soldul; in luna in care fisa
+    --    cota din amortizarea lunii corespunzatoare partii din valoarea neta acoperite de sold (soldul / valoarea neta de la inceputul lunii, ca si la
+--    fisele care au primit restul la compunere), cel mult soldul; in luna in care fisa
     --    se amortizeaza complet, tot soldul. Da nota 4753/4754 = 7584 (OMFP 1802 pct. 394 alin. (3), functiunea contului 475).
     -- Ciorna existenta a lunii se regenereaza; luna validata e refuzata (65255). Cu @Simulate = 1 nu scrie nimic si intoarce aceleasi agregate ca _Get.
     SET NOCOUNT ON;
@@ -171,7 +172,7 @@ BEGIN
     FROM (
         SELECT l.AssetId, l.AssetBookId, l.AssetGroupId, MAX(l.CostCenterId) AS CostCenterId, MAX(CAST(l.IsLastMonth AS tinyint)) AS IsLast,
                MAX(g.Remaining) AS Remaining,
-               CAST(ROUND(SUM(l.Amount) * MAX(g.Amount) / NULLIF(MAX(v.GrossValue), 0), 2) AS decimal(19,2)) AS Proposed
+               CAST(ROUND(SUM(l.Amount) * MAX(g.Remaining) / NULLIF(MAX(v.GrossValue - v.AccumulatedDepreciation - v.Impairment), 0), 2) AS decimal(19,2)) AS Proposed
         FROM #Lines AS l
         JOIN fa.tvf_AssetGrant(@CompanyId) AS g ON g.AssetId = l.AssetId
         JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = 'BOOK'

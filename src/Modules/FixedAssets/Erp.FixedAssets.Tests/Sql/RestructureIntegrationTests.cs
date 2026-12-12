@@ -29,7 +29,9 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
     private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
 
     /// <summary>Bunuri din grupa ECHIP puse in functiune pe 20.11.2026, cate o fisa pe valoare.</summary>
-    private async Task<IReadOnlyList<long>> Assets(params (string Name, decimal Value)[] items)
+    private Task<IReadOnlyList<long>> Assets(params (string Name, decimal Value)[] items) => Assets("MFI-APT", items);
+
+    private async Task<IReadOnlyList<long>> Assets(string transaction, params (string Name, decimal Value)[] items)
     {
         var location = await Query<int>("""
             IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-DEP')
@@ -40,7 +42,7 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
         var admin = await Admin();
         var lines = items.Select(i => new AssetIntakeLineInput(i.Name, group, null, i.Value, 1, LocationId: location, ResponsibleEmployeeId: admin))
             .ToList();
-        var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), new DateOnly(2026, 11, 10), null, null, "Aport", null, null, false, null,
+        var saved = await Send(new SaveAssetIntake(null, await Transaction(transaction), new DateOnly(2026, 11, 10), null, null, "Contract 12/2026", null, null, false, null,
             lines, null));
         var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
         var draft = await Send(new GenerateAssetCommissioning(await Transaction("PIF-MFI"),
@@ -151,5 +153,43 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
         Assert.Equal(50_400m, (await Totals([rack]))["BOOK"].Gross);
         Assert.Equal(33_600m, (await Totals([created]))["BOOK"].Gross);
         Assert.Equal(33_600m, (await Totals([created]))["TAX"].Gross);
+    }
+
+    private Task<decimal?> Remaining(long assetId) => Query<decimal?>(
+        "SELECT Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @Id", new { Database.CompanyId, Id = assetId });
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A7")]
+    public async Task The_rest_of_a_donation_moves_with_the_value_on_merge_and_split_and_comes_back_on_reversal()
+    {
+        // Restul de reluat pe 7584 (4753, pasul M7.8) urmeaza valoarea bruta mutata: la compunere trece tot pe fisa noua, la descompunerea 60/40
+        // 40 % pleaca pe fisa noua; stornarea compunerii il readuce pe surse.
+        Allow();
+        var sources = await Assets("MFI-DON", ("Compresor donat", 6_000m), ("Uscător donat", 4_000m));
+        var saved = await Send(new CreateAssetRestructure(await Transaction("CDM-CMP"), new DateOnly(2026, 11, 30), null, null, sources,
+            [new RestructureTargetInput(false, "Stație aer comprimat", null, null, null, null, null, null)]));
+        var draft = await Send(new GetAssetRestructure(saved.Id));
+        await Send(new ValidateAssetRestructure(draft.Id, draft.RowVersion));
+        var merged = await Send(new GetAssetRestructure(draft.Id));
+        var target = Assert.Single(merged.Targets).AssetId!.Value;
+        Assert.Equal(10_000m, await Remaining(target));
+        Assert.Equal(0m, await Remaining(sources[0]) ?? 0m);
+        Assert.Equal(0m, await Remaining(sources[1]) ?? 0m);
+
+        await Send(new ReverseAssetRestructure(merged.Id, new DateOnly(2026, 12, 2), "Compunere greșită", merged.RowVersion));
+        Assert.Null(await Remaining(target));
+        Assert.Equal(6_000m, await Remaining(sources[0]));
+        Assert.Equal(4_000m, await Remaining(sources[1]));
+
+        var split = await Send(new CreateAssetRestructure(await Transaction("CDM-DSC"), new DateOnly(2026, 11, 30), null, null, [sources[0]],
+        [
+            new RestructureTargetInput(true, null, 60m, null, null, null, null, null),
+            new RestructureTargetInput(false, "Compresor secundar", 40m, null, null, null, null, null),
+        ]));
+        var splitDraft = await Send(new GetAssetRestructure(split.Id));
+        await Send(new ValidateAssetRestructure(splitDraft.Id, splitDraft.RowVersion));
+        var created = (await Send(new GetAssetRestructure(split.Id))).Targets.Single(t => !t.KeepsSource).AssetId!.Value;
+        Assert.Equal(3_600m, await Remaining(sources[0]));
+        Assert.Equal(2_400m, await Remaining(created));
     }
 }

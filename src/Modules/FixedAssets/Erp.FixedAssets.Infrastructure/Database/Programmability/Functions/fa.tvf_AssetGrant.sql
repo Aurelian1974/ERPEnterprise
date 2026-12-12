@@ -2,11 +2,12 @@ CREATE OR ALTER FUNCTION fa.tvf_AssetGrant (@CompanyId int)
 RETURNS TABLE
 AS
 -- Soldul de reluat la venituri al fiselor intrate prin donatie (MFI-DON, 4753) sau plus la inventar (MFI-PLS, 4754), pasul M7.8: valoarea BOOK pusa
--- de intrarile validate (jurnalul intrarii; stornarea il anuleaza), minus liniile GRANT_RELEASE ale fiselor AML validate si reluarea la iesirile
--- validate. Operation = codul operatiei intrarii, folosit de contare pentru contul de debit (DONATION -> 4753, COUNT_SURPLUS -> 4754).
+-- de intrarile validate (jurnalul intrarii; stornarea il anuleaza) si restul primit la compunere sau descompunere (fa.AssetGrantTransfer, documente
+-- validate), minus liniile GRANT_RELEASE ale fiselor AML validate, reluarea la iesirile validate si restul dat mai departe la compunere. Operation =
+-- codul operatiei, folosit de contare pentru contul de debit (DONATION -> 4753, COUNT_SURPLUS -> 4754); la surse amestecate, cel mai mic cod.
 RETURN
-    SELECT g.AssetId, g.Operation, g.Amount,
-           g.Amount - ISNULL(r.Released, 0) - ISNULL(d.Released, 0) AS Remaining
+    SELECT g.AssetId, MIN(g.Operation) AS Operation, CAST(SUM(g.Amount) AS decimal(19,2)) AS Amount,
+           CAST(SUM(g.Amount) AS decimal(19,2)) - ISNULL(MAX(r.Released), 0) - ISNULL(MAX(d.Released), 0) - ISNULL(MAX(o.Released), 0) AS Remaining
     FROM (
         SELECT l.AssetId, MIN(CASE t.Behavior WHEN 'Intake.Donation' THEN 'DONATION' ELSE 'COUNT_SURPLUS' END) AS Operation,
                CAST(SUM(l.GrossDelta) AS decimal(19,2)) AS Amount
@@ -16,6 +17,12 @@ RETURN
         WHERE i.CompanyId = @CompanyId AND t.Behavior IN ('Intake.Donation', 'Intake.CountSurplus')
         GROUP BY l.AssetId
         HAVING SUM(l.GrossDelta) > 0
+        UNION ALL
+        SELECT x.ToAssetId, MIN(x.Operation), SUM(x.Amount)
+        FROM fa.AssetGrantTransfer AS x
+        JOIN fa.AssetRestructure AS s ON s.Id = x.AssetRestructureId AND s.Status = 3
+        WHERE s.CompanyId = @CompanyId
+        GROUP BY x.ToAssetId
     ) AS g
     OUTER APPLY (
         SELECT SUM(rl.Amount) AS Released
@@ -29,4 +36,11 @@ RETURN
         JOIN fa.AssetDisposal AS x ON x.Id = dl.AssetDisposalId
         JOIN fa.AssetDisposalLineBook AS k ON k.AssetDisposalLineId = dl.Id AND k.BookCode = 'BOOK'
         WHERE dl.AssetId = g.AssetId AND x.Status = 3
-    ) AS d;
+    ) AS d
+    OUTER APPLY (
+        SELECT SUM(x.Amount) AS Released
+        FROM fa.AssetGrantTransfer AS x
+        JOIN fa.AssetRestructure AS s ON s.Id = x.AssetRestructureId AND s.Status = 3
+        WHERE x.FromAssetId = g.AssetId
+    ) AS o
+    GROUP BY g.AssetId;
