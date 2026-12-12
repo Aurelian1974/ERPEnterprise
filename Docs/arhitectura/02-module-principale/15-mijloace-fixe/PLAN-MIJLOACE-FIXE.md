@@ -468,7 +468,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 
-- Transferul `105` = `1175` din planul-umbră la cost istoric, plafonat la rezerva fișei, cu politica „lunar” sau „numai la ieșire” (M4.4; răspunsul 5).
 - Reevaluarea fișei cu valoarea netă zero: costul de înlocuire brut din raport, durata rămasă obligatorie, textul de politică în raport (M4.4; răspunsul 6).
 - Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
 - Subvențiile pentru investiții `4751`/`4752`/`4758` urmărite pe fișă, ca să intre în `InvestmentSupport` din D406 active (donațiile și plusurile intră din 12.12.2026) (M7.6, M7.8; răspunsul 14).
@@ -512,7 +511,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 2 | `IMF-OB` | `303` = `21x`, `603` = `303`, motivul, `1174` | făcut (12.12.2026): motivul pe document, nota pe `303` / `603` sau `1174`, valorile fiscale ca la casare |
 | 3 | Deșeurile din casare | `3028` / `3024` implicit, fără `371` | făcut (12.12.2026): grupa articolului → rolul `RecoveredMaterialStock` → gestiunea |
 | 4 | Sponsorizarea | valoarea netă (+ TVA autofactură) | rămâne; avertismentul: făcut (12.12.2026); TVA și plafonul: 5.5 |
-| 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | 5.1 |
+| 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | făcut (12.12.2026): planul-umbră la metoda liniară; plafonul și politica existau |
 | 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | 5.1 |
 | 7 | Rezerva la ieșire | după deductibilitatea ieșirii | lipsurile: făcut (12.12.2026), cu indicatorul de calamitate; 5.4 (aportul simplu) |
 | 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | făcut cu plafonul separat la reluare (`65422`, 12.12.2026) |
@@ -575,3 +574,4 @@ Comportament ales, fără acțiune până la o cerere.
 - Exemplul M6-A1 e acoperit cu alte valori (M6.2).
 - Ecranul „Mișcări în folosință” nu are machetă (M6.3).
 - Procesul-verbal cu comisia se semnează pe hârtie și nu se atașează automat (decis la 12.12.2026) (M4.10).
+- Planul-umbră al transferului `105` = `1175` e refăcut lunar numai la metoda liniară; la degresiv și accelerat rămâne cota istorică a primei reevaluări (M4.4; răspunsul 5).

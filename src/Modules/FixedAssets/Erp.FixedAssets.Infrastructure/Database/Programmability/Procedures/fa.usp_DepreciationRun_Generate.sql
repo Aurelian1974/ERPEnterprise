@@ -13,7 +13,8 @@ BEGIN
     --    plan refacut retroactiv), cu motiv; nu pe unitati produse (unitatile se cumuleaza in citirile urmatoare, M3 4.1).
     -- 3. Centrul de cost de la sfarsitul lunii (decizia 4) si exceptiile (blocanta numai lipsa centrului de cost cu DepreciationByCostCenter = 1).
     -- 4. Liniile SURPLUS_TRANSFER (M4.4, RevaluationSurplusTransfer = 1): pe BOOK si pe TAX (grupele cu RevaluationAffectsTax) cu rezerva din reevaluare,
-    --    diferenta dintre amortizarea lunii (pe valoarea reevaluata) si cota de pe costul istoric (HistoricalDepreciation a primei reevaluari), cel mult
+    --    diferenta dintre amortizarea lunii (pe valoarea reevaluata) si cota planului-umbra la cost istoric (la metoda liniara refacuta lunar din
+    --    jurnal; la celelalte metode HistoricalDepreciation a primei reevaluari, raspunsul 5 al expertului contabil), cel mult
     --    rezerva ramasa; o linie pe regim, in luna documentului. Pe BOOK da nota 105 = 1175, pe TAX rezerva devenita impozabila.
     -- 5. Liniile GRANT_RELEASE (pasul M7.8): pe BOOK, la fisele intrate prin donatie sau plus la inventar cu sold de reluat (fa.tvf_AssetGrant),
     --    cota din amortizarea lunii corespunzatoare partii din valoarea neta acoperite de sold (soldul / valoarea neta de la inceputul lunii, ca si la
@@ -147,10 +148,12 @@ BEGIN
                CASE WHEN t.Difference < t.Reserve THEN t.Difference ELSE t.Reserve END, NULL, 0
         FROM (
             SELECT l.AssetId, l.AssetBookId, l.BookCode, l.AssetGroupId, MAX(l.CostCenterId) AS CostCenterId, MAX(v.RevaluationReserve) AS Reserve,
-                   CAST(SUM(CASE WHEN l.Amount > h.HistoricalDepreciation THEN l.Amount - h.HistoricalDepreciation ELSE 0 END) AS decimal(19,2)) AS Difference
+                   CAST(SUM(CASE WHEN l.Amount > r.HistoricalRate THEN l.Amount - r.HistoricalRate ELSE 0 END) AS decimal(19,2)) AS Difference
             FROM #Lines AS l
             JOIN fa.Asset AS a ON a.Id = l.AssetId
             JOIN fa.AssetGroup AS gr ON gr.Id = a.AssetGroupId
+            JOIN fa.AssetBook AS bk ON bk.Id = l.AssetBookId
+            JOIN fa.DepreciationProfile AS pr ON pr.Id = bk.DepreciationProfileId
             JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = l.BookCode
             CROSS APPLY (
                 SELECT TOP (1) x.HistoricalDepreciation
@@ -160,6 +163,27 @@ BEGIN
                 WHERE x.AssetBookId = l.AssetBookId AND xd.ChangeKind = 'REVALUATION' AND xd.Status = 3 AND x.HistoricalDepreciation IS NOT NULL
                 ORDER BY xd.ValidatedAt
             ) AS h
+            -- Planul-umbra la cost istoric (raspunsul 5 al expertului contabil): la metoda liniara, valoarea ramasa la cost istoric (brutul fara
+            -- reevaluari, cu investitiile; amortizarea fara reevaluari, minus transferurile deja facute, adica partea istorica a cotelor de dupa
+            -- reevaluare) impartita la lunile ramase din planul curent, deci refacuta la orice schimbare a duratei. La celelalte metode ramane cota
+            -- istorica fixata la prima reevaluare.
+            OUTER APPLY (
+                SELECT SUM(CASE WHEN g.MovementType = 'REVALUATION' THEN 0 ELSE g.GrossDelta END) AS Gross,
+                       SUM(CASE WHEN g.MovementType = 'REVALUATION' THEN 0 ELSE g.DepreciationDelta END)
+                       + SUM(CASE WHEN g.MovementType = 'REVALUATION_TRANSFER' THEN g.ReserveDelta ELSE 0 END) AS Depreciation
+                FROM fa.AssetLedger AS g
+                WHERE g.AssetId = l.AssetId AND g.BookCode = l.BookCode
+            ) AS hs
+            OUTER APPLY (
+                SELECT COUNT(*) AS Months
+                FROM fa.DepreciationSchedule AS s
+                WHERE s.AssetBookId = l.AssetBookId AND s.IsCurrent = 1 AND s.PeriodMonth >= @PeriodMonth AND s.IsSuspended = 0 AND s.Amount > 0
+            ) AS rm
+            CROSS APPLY (
+                SELECT CASE WHEN pr.Method = 1 AND rm.Months > 0
+                            THEN CASE WHEN hs.Gross - hs.Depreciation > 0 THEN ROUND((hs.Gross - hs.Depreciation) / rm.Months, 2) ELSE 0 END
+                            ELSE h.HistoricalDepreciation END AS HistoricalRate
+            ) AS r
             WHERE l.LineKind IN ('REGULAR', 'CATCH_UP') AND v.RevaluationReserve > 0
               AND (l.BookCode = 'BOOK' OR (l.BookCode = 'TAX' AND gr.RevaluationAffectsTax = 1))
             GROUP BY l.AssetId, l.AssetBookId, l.BookCode, l.AssetGroupId

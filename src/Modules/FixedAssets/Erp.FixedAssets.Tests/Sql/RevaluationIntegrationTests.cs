@@ -115,12 +115,17 @@ public sealed class RevaluationIntegrationTests(FixedAssetsDatabase database) : 
             FROM fa.AssetLedger WHERE AssetId = @Id AND BookCode = @Book
             """, new { Id = assetId, Book = book });
 
-    /// <summary>Transferul asteptat pe un regim: cota lunii din planul refacut minus cota istorica pastrata de reevaluare.</summary>
+    /// <summary>
+    /// Transferul asteptat pe un regim (metoda liniara, raspunsul 5): cota lunii din planul refacut minus cota planului-umbra la cost istoric, adica
+    /// valoarea ramasa la cost istoric (935.416,67 la cladirea din M4-A4) impartita la lunile ramase din planul curent.
+    /// </summary>
     private Task<decimal> ExpectedTransfer(long assetId, string book) => Query<decimal>("""
-        SELECT s.Amount - x.HistoricalDepreciation
+        SELECT s.Amount - ROUND((SELECT SUM(CASE WHEN g.MovementType = 'REVALUATION' THEN 0 ELSE g.GrossDelta - g.DepreciationDelta END)
+                                 FROM fa.AssetLedger AS g WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode)
+                                / (SELECT COUNT(*) FROM fa.DepreciationSchedule AS r
+                                   WHERE r.AssetBookId = b.Id AND r.IsCurrent = 1 AND r.PeriodMonth >= @Month AND r.IsSuspended = 0 AND r.Amount > 0), 2)
         FROM fa.AssetBook AS b
         JOIN fa.DepreciationSchedule AS s ON s.AssetBookId = b.Id AND s.IsCurrent = 1 AND s.PeriodMonth = @Month
-        JOIN fa.AssetValueChangeBook AS x ON x.AssetBookId = b.Id AND x.HistoricalDepreciation IS NOT NULL
         WHERE b.AssetId = @Id AND b.BookCode = @Book
         """, new { Id = assetId, Book = book, Month = December });
 
