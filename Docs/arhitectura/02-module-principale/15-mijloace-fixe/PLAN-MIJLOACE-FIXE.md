@@ -443,7 +443,7 @@ Riscuri: nota extrabilanțieră `8039` cu o singură parte poate să nu fie acce
 
 **M7.7c (11.12.2026).** E2E `e2e/fixed-assets-m7.spec.ts` (mediul Docker separat): datele prin API (o locație nouă, două bunuri ale terților, seria inventarierilor, un angajat cu utilizatorul lui, rolul `MEMBRU_COMISIE`, parola schimbată și 2FA-ul obligatoriu activat din test cu codul TOTP), apoi din ecran: pornirea inventarului (m7-01), scanarea pe telefon (412 px) a unui bun și „Încheie locația” cu celălalt lipsă (m7-02), rezolvarea lipsei „Fără acțiune” cu motivul, validarea și închiderea (m7-03); capturile m7-01…m7-03, rapoartele și tabloul de bord în `test-results/fa-m7`. Testul a găsit un defect: „Încheie locația” imediat după o scanare refuza ca offline, pentru că trimiterea scanării era încă în curs (coada plină); `flush` așteaptă acum trimiterea în curs. Capturile: textul investițiilor în curs a devenit „{count} în curs (cont 231)”. Administratorul E2E e cont de sistem și nu se poate lega de un angajat, de aceea scanarea folosește un utilizator nou.
 
-## 5. Rămase de făcut (verificat la 12.12.2026, după M5.8)
+## 5. Rămase de făcut (verificat la 12.12.2026, după M5.8 și citirea normelor la conservare)
 
 Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; punctele închise au fost scoase (rămân în notele pașilor). Fiecare punct are în paranteză cine îl închide sau unde intră; „fără pas” înseamnă că nu e încă planificat.
 
@@ -465,7 +465,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - Baza sponsorizării (M5.7a).
 - Cota istorică a transferului rezervei și metoda brută pe valoare netă zero (M4.4).
 - Limita IAS 36 a reluării (M4.3); durata fiscală la reclasificare (M4.6); compunerea fișelor (M4.8).
-- Normele HG 1/2016 la conservare (M4.7).
 
 **Verificări externe și fiscale**
 
@@ -537,8 +536,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
   - Ecranul „Estimări și reclasificări” nu are machetă și nici câmpul unităților totale (API-ul îl primește).
   - Reclasificarea unei grupe întregi; acum se face fișă cu fișă (decizie).
   - La reclasificare durata fiscală rămâne cea veche, chiar dacă iese din intervalul clasei noi (contabil).
-- **M4.7**
-  - Normele HG 1/2016, art. 28 alin. (12) lit. k), nu au fost citite (contabil).
 - **M4.8**
   - Compunerea fișelor în curs de punere în funcțiune, ținta existentă, distribuirea componentelor pe ținte și compunerea din grupe diferite nu sunt implementate (`65472`; grupele diferite cer întâi reclasificarea; contabil).
   - Durata fiscală a fișei noi nu e verificată față de intervalul clasei (`65440`).
