@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inUseOperationErrors, type InUseOperationDraft, type InUseOperationLineDraft } from './inUseApi';
+import { inUseOperationErrors, operationLines, type InUseOperationDraft, type InUseOperationLineDraft } from './inUseApi';
 
 // Mișcările în folosință (02.15 M6 3.2-3.4; pasul M6.3): regulile ciornei de transfer, restituire, casare și lipsă.
 
@@ -12,6 +12,14 @@ const draft = (kind: number, lines: InUseOperationLineDraft[], patch: Partial<In
 });
 
 describe('mișcările în folosință (M6.3)', () => {
+  it('centrul de cost al liniei pleacă la transfer și la lipsa imputată (venitul 7581), nu la celelalte tratamente', () => {
+    const cc = (kind: number, treatment: number | null) => operationLines(draft(kind, [line({ toCostCenterId: 12, treatment })]))[0]?.toCostCenterId;
+    expect(cc(1, null)).toBe(12);
+    expect(cc(4, 1)).toBe(12);
+    expect(cc(4, 2)).toBeNull();
+    expect(cc(3, null)).toBeNull();
+  });
+
   it('ciorna cere tranzacția, data, liniile și o cantitate pozitivă cel mult cât e în folosință', () => {
     expect(inUseOperationErrors(draft(1, [], { transactionTypeId: null, date: '' })))
       .toEqual(['fa.inuse.op.transactionRequired', 'fa.mvm.dateRequired', 'fa.mvm.linesRequired']);

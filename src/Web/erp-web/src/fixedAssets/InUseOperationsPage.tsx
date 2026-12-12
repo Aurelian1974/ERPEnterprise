@@ -225,7 +225,9 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
       ...draft,
       lines: [...draft.lines, {
         lineNumber: next, recordId: r.id, label: `${r.itemCode} · ${r.itemName}${r.individualNumber == null ? '' : ` (${r.individualNumber})`}`,
-        available: String(r.quantity), quantity: String(r.quantity), toEmployeeId: null, toLocationId: null, toCostCenterId: null, condition: null,
+        available: String(r.quantity), quantity: String(r.quantity), toEmployeeId: null, toLocationId: null,
+        // La lipsa, centrul de cost propus pentru venitul din imputare e al pozitiei.
+        toCostCenterId: draft.kind === 4 ? r.costCenterId : null, condition: null,
         treatment: null, chargeEmployeeId: null, chargePartner: null, chargeAmount: '', dueDate: '', decisionRef: '',
       }],
     });
@@ -354,6 +356,12 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
                 </div>
                 <label className="stacked">{t('fa.imf.chargeAmount')}
                   <input className="cell-input num" inputMode="decimal" value={l.chargeAmount} onChange={(e) => setLine(l.lineNumber, { chargeAmount: e.target.value })} />
+                </label>
+                <label className="stacked">{t('fa.inuse.op.chargeCostCenter')}
+                  <select className="cell-input" value={l.toCostCenterId ?? ''} onChange={(e) => setLine(l.lineNumber, { toCostCenterId: idOf(e.target.value) })}>
+                    <option value="">—</option>
+                    {costCenters.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
+                  </select>
                 </label>
                 <label className="stacked">{t('fa.imf.chargeDue')}
                   <DateInput value={l.dueDate} onChange={(value) => setLine(l.lineNumber, { dueDate: value })} aria-label={t('fa.imf.chargeDue')} />

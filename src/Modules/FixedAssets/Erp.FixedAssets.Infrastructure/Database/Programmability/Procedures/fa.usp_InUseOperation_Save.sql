@@ -50,8 +50,11 @@ BEGIN
         THROW 65756, N'Persoana, locația, centrul de cost sau partenerul nu sunt ale firmei.', 1;
     IF @Kind IN (1, 2) AND EXISTS (SELECT 1 FROM @Lines WHERE Treatment IS NOT NULL OR ChargeEmployeeId IS NOT NULL OR ChargePartnerId IS NOT NULL OR ChargeAmount IS NOT NULL)
         THROW 65756, N'Transferul și restituirea nu au tratament de lipsă.', 1;
-    IF @Kind IN (3, 4) AND EXISTS (SELECT 1 FROM @Lines WHERE ToEmployeeId IS NOT NULL OR ToLocationId IS NOT NULL OR ToCostCenterId IS NOT NULL)
+    IF @Kind IN (3, 4) AND EXISTS (SELECT 1 FROM @Lines WHERE ToEmployeeId IS NOT NULL OR ToLocationId IS NOT NULL)
         THROW 65756, N'Casarea și lipsa nu au primitor.', 1;
+    -- Centrul de cost pe linia casarii sau lipsei: numai al venitului din imputare (7581) la lipsa imputata (plan 5.1, M6.3).
+    IF @Kind IN (3, 4) AND EXISTS (SELECT 1 FROM @Lines WHERE ToCostCenterId IS NOT NULL AND (@Kind = 3 OR ISNULL(Treatment, 0) <> 1))
+        THROW 65756, N'Centrul de cost se alege pe linie numai pentru venitul lipsei imputate.', 1;
     IF @Kind <> 4 AND EXISTS (SELECT 1 FROM @Lines WHERE Treatment IS NOT NULL)
         THROW 65756, N'Tratamentul (imputată, neimputabilă, asigurată) este numai al lipsei.', 1;
     IF @Kind <> 2 AND EXISTS (SELECT 1 FROM @Lines WHERE Condition IS NOT NULL)

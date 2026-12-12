@@ -316,7 +316,9 @@ public static class InUseOperationCalculations
             {
                 components.Add(new AccountingComponent(ChargeComponent, sign * amount, sign * amount)
                 {
-                    ItemId = p.ItemId, CostCenterId = p.FromCostCenterId, PartnerId = p.ChargePartnerId, SourceLineRef = line, EmployeeId = p.ChargeEmployeeId,
+                    // 7581 cere de obicei centrul de cost: cel ales pe linie, altfel al pozitiei (plan 5.1).
+                    ItemId = p.ItemId, CostCenterId = p.ToCostCenterId ?? p.FromCostCenterId, PartnerId = p.ChargePartnerId, SourceLineRef = line,
+                    EmployeeId = p.ChargeEmployeeId,
                     OperationTypeCode = p.ChargeEmployeeId is null ? DisposalAccounting.ChargeThirdParty : DisposalAccounting.ChargeEmployee,
                 });
             }

@@ -257,5 +257,18 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
                 [new DisposalMemberInput(admin, true, null)])))));
         await Send(new ReverseInUseOperation(shortage.Id, Date, "Găsit", shortage.RowVersion));
         Assert.Equal((1m, 900m), await Balance(record));
+
+        // Pozitia fara centru de cost: venitul din imputare (7581) ia centrul de cost ales pe linie (plan 5.1); pe lipsa neimputabila e refuzat (65756).
+        var costCenter = await CostCenter();
+        var (_, bare) = await Issued(await Item("Lampă de birou"), 1m, 150m, admin);
+        Assert.Equal(InUseErrorCodes.Invalid, await Error(() => Operation("OBC-LIP", new InUseOperationLineInput(1, bare, 1m, ToCostCenterId: costCenter,
+            Treatment: 2))));
+        var charged = await Validated(await Operation("OBC-LIP", new InUseOperationLineInput(1, bare, 1m, ToCostCenterId: costCenter, Treatment: 1,
+            ChargeEmployeeId: admin, ChargeAmount: 200m)));
+        Assert.Equal([("4282", 200m, 0m), ("7581", 0m, 200m), ("8035", 0m, 150m)], await Posted(charged.Id));
+        Assert.Equal(costCenter, await Query<int?>("""
+            SELECT l.CostCenterId FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            WHERE e.SourceDocumentType = N'FixedAssets.InUseWriteOff' AND e.SourceDocumentId = @Id AND g.Code = N'7581'
+            """, new { Id = charged.Id }));
     }
 }

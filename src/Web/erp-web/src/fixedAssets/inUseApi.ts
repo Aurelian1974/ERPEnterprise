@@ -272,9 +272,11 @@ export function useInUseOperation(id: number | undefined) {
   });
 }
 
-const operationLines = (d: InUseOperationDraft) => d.lines.map((l) => ({
+/** Liniile trimise la server; centrul de cost: al primitorului la transfer, al venitului din imputare (7581) la lipsa imputata. */
+export const operationLines = (d: InUseOperationDraft) => d.lines.map((l) => ({
   lineNumber: l.lineNumber, inUseRecordId: l.recordId, quantity: decimal(l.quantity),
-  toEmployeeId: d.kind === 1 ? l.toEmployeeId : null, toLocationId: d.kind <= 2 ? l.toLocationId : null, toCostCenterId: d.kind === 1 ? l.toCostCenterId : null,
+  toEmployeeId: d.kind === 1 ? l.toEmployeeId : null, toLocationId: d.kind <= 2 ? l.toLocationId : null,
+  toCostCenterId: d.kind === 1 || (d.kind === 4 && l.treatment === 1) ? l.toCostCenterId : null,
   condition: d.kind === 2 ? l.condition : null, treatment: d.kind === 4 ? l.treatment : null,
   chargeEmployeeId: d.kind === 4 && l.treatment === 1 ? l.chargeEmployeeId : null,
   chargePartnerId: d.kind === 4 && l.treatment === 1 && l.chargeEmployeeId === null ? (l.chargePartner?.id ?? null) : null,
