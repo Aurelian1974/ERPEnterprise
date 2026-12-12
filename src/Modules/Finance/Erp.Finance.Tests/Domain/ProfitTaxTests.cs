@@ -113,4 +113,20 @@ public sealed class ProfitTaxTests
         Assert.DoesNotContain(without.Lines, l => l.RowCode.StartsWith("DEPRECIATION_", StringComparison.Ordinal));
         Assert.Equal(40_000m, without.Lines.Single(l => l.RowCode == "FISCAL_RESULT").Amount);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public void The_revaluation_reserve_that_became_taxable_is_added_to_the_fiscal_result()
+    {
+        // 02.15 M4.4: rezerva din reevaluare devenita impozabila 800 (art. 26 alin. (6), D101 rd. 8) creste rezultatul fiscal, alaturi de amortizare.
+        var turnover = new[] { new ProfitTaxTurnover('7', 1, -100_000m), new ProfitTaxTurnover('6', 1, 60_000m) };
+
+        var rows = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, 2_500m, 1_500m, 800m))
+            .Lines.ToDictionary(l => l.RowCode, l => l.Amount);
+        var onlyReserve = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, null, null, 800m))
+            .Lines.ToDictionary(l => l.RowCode, l => l.Amount);
+
+        Assert.Equal((800m, 41_800m), (rows["REVALUATION_RESERVE_TAXABLE"], rows["FISCAL_RESULT"]));
+        Assert.Equal((0m, 0m, 40_800m), (onlyReserve["DEPRECIATION_BOOK"], onlyReserve["DEPRECIATION_TAX"], onlyReserve["FISCAL_RESULT"]));
+    }
 }

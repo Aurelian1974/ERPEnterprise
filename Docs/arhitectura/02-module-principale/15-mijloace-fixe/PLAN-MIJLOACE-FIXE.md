@@ -472,7 +472,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - D406 active cu DUKIntegrator, antetul și spațiul de nume (M7.6; Finanțe 4.3).
 - Codurile de tranzacție 10 și 130 cu un consultant fiscal (M7.6).
 - Clasa 8 în SAF-T (M6.1).
-- D101 2026, rândul 8 (M4.4).
 - Formulele F40 la fiecare versiune a formularului (M7.5).
 
 **Legături cu alte module**
@@ -532,7 +531,7 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
   - Tabul „Reluări” din macheta m4-03 nu există; reluările apar în aceeași listă (decizie).
   - Limita IAS 36 a reluării nu e verificată separat; `65421` o acoperă cât timp amortizarea nu s-a schimbat (contabil).
 - **M4.4**
-  - Rândul 8 al D101 (rezerva din reevaluare devenită impozabilă) nu e legat în Finanțe; FA dă suma în `RevaluationReserveTaxable`, iar legarea așteaptă formularul D101 2026.
+  - Rândul 8 al D101 legat la 12.12.2026 (fișa `REVALUATION_RESERVE_TAXABLE`, `P8` și `P10` = `P7` + `P8`), pe structura D101 din depozit (OPANAF 206/2025, corectată 26.01.2026, XSD `d101_20250214.xsd`); validarea fișierului cu DUKIntegrator rămâne cu verificarea D406/D101 din C4.
   - Cota istorică a transferului (cota planului din luna de efect, la prima reevaluare) și metoda brută pe valoare netă zero, aplicată ca metoda netă (contabil).
 - **M4.5**
   - Importul primește numai CSV (UTF-8, separatorul „;”); un fișier Excel se salvează întâi ca CSV (decizie).

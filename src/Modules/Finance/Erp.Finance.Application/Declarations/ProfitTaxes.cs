@@ -197,9 +197,11 @@ internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext c
         // Amortizarea mijloacelor fixe (02.15 M3.7): cumulat pana la sfarsitul trimestrului; fara sume (sau fara modul) randurile lipsesc.
         var depreciation = data.Regime == 2 ? null : fiscalDepreciation.FirstOrDefault() is { } fixedAssets
             ? await fixedAssets.GetSummaryAsync(context.CompanyId, year, quarter * 3, ct).ConfigureAwait(false) : null;
-        var withDepreciation = depreciation is not null && (depreciation.BookDepreciation != 0m || depreciation.TaxDeductible != 0m);
+        var withDepreciation = depreciation is not null
+            && (depreciation.BookDepreciation != 0m || depreciation.TaxDeductible != 0m || depreciation.RevaluationReserveTaxable != 0m);
         var bases = new ProfitTaxBases(data.SalaryExpense, data.NetTurnover, ProfitTax.AvailableLoss(year, data.History ?? []),
-            withDepreciation ? depreciation!.BookDepreciation : null, withDepreciation ? depreciation!.TaxDeductible : null);
+            withDepreciation ? depreciation!.BookDepreciation : null, withDepreciation ? depreciation!.TaxDeductible : null,
+            withDepreciation ? depreciation!.RevaluationReserveTaxable : null);
         var result = ProfitTax.Compute(data.Turnover, manual, data.Regime, rate, data.PriorTax, rules, bases);
         var id = await store.SaveAsync(context.CompanyId, year, quarter, data.Regime, rate, result, context.UserId, ct).ConfigureAwait(false);
         audit.Describe("Fin.ProfitTax", id, new { year, quarter, result.TaxDue });

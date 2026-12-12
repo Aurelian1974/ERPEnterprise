@@ -62,5 +62,21 @@ public sealed class ProfitTaxXmlTests
         var rows = D101XmlGenerator.Rows(sheet).ToDictionary(r => r.Name, r => r.Value);
 
         Assert.Equal((1_500L, 2_500L, 41_000L), (rows["P16"], rows["P34"], rows["P35"]));
+        Assert.Equal((0L, 40_000L), (rows["P8"], rows["P10"]));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public void D101_puts_the_taxable_revaluation_reserve_on_row_8_and_carries_it_into_rows_10_22_and_35()
+    {
+        // 02.15 M4.4: P8 = rezerva devenita impozabila, P10 = P7 + P8 - P9, P22 = P10 - P16 - P21, P35 = P22 + P34.
+        var sheet = new Dictionary<string, decimal>(StringComparer.Ordinal)
+        {
+            ["REVENUES"] = 100_000m, ["EXPENSES"] = 60_000m, ["DEPRECIATION_BOOK"] = 2_500m, ["DEPRECIATION_TAX"] = 1_500m, ["REVALUATION_RESERVE_TAXABLE"] = 800m,
+        };
+
+        var rows = D101XmlGenerator.Rows(sheet).ToDictionary(r => r.Name, r => r.Value);
+
+        Assert.Equal((40_000L, 800L, 40_800L, 39_300L, 41_800L), (rows["P7"], rows["P8"], rows["P10"], rows["P22"], rows["P35"]));
     }
 }

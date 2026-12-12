@@ -88,7 +88,8 @@ public sealed class D100XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
 /// <summary>
 /// Fisierul XML al D101 (C4.6b) din fisa trimestrului 4 a anului financiar: perioada (luna_i, an_i, luna, an, Data_I, Data_S), codul obligatiei
 /// (D101_CODE din regulile versionate) si randurile P ale formularului din randurile fisei: P1/P2/P3 veniturile, cheltuielile si diferenta (fara
-/// separarea activitatii financiare, P4-P6 zero), P7/P10 rezultatul contabil, P16 deducerile, P21 veniturile neimpozabile, P22, P34 cheltuielile
+/// separarea activitatii financiare, P4-P6 zero), P7 rezultatul contabil, P8 elementele similare veniturilor (rezerva din reevaluare devenita
+/// impozabila, 02.15 M4.4; fara subrandurile P081-P084, toate zero), P10 = P7 + P8 (P9 zero), P16 deducerile, P21 veniturile neimpozabile, P22, P34 cheltuielile
 /// nedeductibile (inclusiv protocolul si cheltuielile sociale peste limita), P35/P38a rezultatul fiscal, P39/P39a pierderea de recuperat si cea
 /// recuperata, P40/P40a profitul impozabil sau pierderea, P41/P411 impozitul, P42/P421 creditele, P43/P431 sponsorizarile, P48/P481 impozitul anual,
 /// P50 impozitul declarat in D100, P52/P53 de plata sau de recuperat. Codul bugetar, numarul de evidenta, CAEN si declarantul se completeaza la
@@ -120,7 +121,9 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
         var result = revenues - expenses;
         var deductions = L("DEDUCTIONS") + L("DEPRECIATION_TAX");
         var nonTaxable = L("NON_TAXABLE");
-        var profit = result - deductions - nonTaxable;
+        var similarIncome = L("REVALUATION_RESERVE_TAXABLE");
+        var adjusted = result + similarIncome;
+        var profit = adjusted - deductions - nonTaxable;
         var nonDeductible = L("NON_DEDUCTIBLE") + L("PROTOCOL_OVER") + L("SOCIAL_OVER") + L("DEPRECIATION_BOOK");
         var fiscal = profit + nonDeductible;
         var lossUsed = L("LOSS");
@@ -132,7 +135,7 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
         var prior = L("PRIOR");
         return
         [
-            ("P1", revenues), ("P2", expenses), ("P3", result), ("P4", 0), ("P5", 0), ("P6", 0), ("P7", result), ("P10", result), ("P16", deductions),
+            ("P1", revenues), ("P2", expenses), ("P3", result), ("P4", 0), ("P5", 0), ("P6", 0), ("P7", result), ("P8", similarIncome), ("P10", adjusted), ("P16", deductions),
             ("P21", nonTaxable), ("P22", profit), ("P34", nonDeductible), ("P35", fiscal), ("P38a", fiscal), ("P39", L("LOSS_AVAILABLE")), ("P39a", lossUsed),
             ("P40", taxable), ("P40a", fiscal < 0 ? -fiscal : 0), ("P41", tax), ("P411", tax), ("P42", credits), ("P421", credits), ("P43", sponsorship),
             ("P431", sponsorship), ("P48", annual), ("P481", annual), ("P50", prior), ("P52", Math.Max(0, annual - prior)), ("P53", Math.Max(0, prior - annual)),
