@@ -202,9 +202,10 @@ Procedurile: `fa.usp_AssetDisposal_Validate` (în tranzacția apelantului când 
 | `FixedAssets.Disposal.Create` (casare, donație, aport, OB) | ✓ | ✓ (ciornă) | — | — | — |
 | `FixedAssets.Disposal.Approve` | — | — | ✓ | — | — |
 | `FixedAssets.Disposal.Validate` | ✓ | — | — | — | — |
-| `FixedAssets.Disposal.SignCommittee` | — | ✓ | ✓ | ✓ | — |
 | `Sales.Invoice.AssetLine` (linia `FV-MF`) | ✓ | — | — | — | ✓ |
 | `FixedAssets.Disposal.Reverse` | ✓ (și Contabilul șef) | — | — | — | — |
+
+**Decizie (12.12.2026, responsabilul proiectului):** semnarea comisiei se face strict pe hârtie, pe procesul-verbal tipărit, nu în aplicație. Permisiunea `FixedAssets.Disposal.SignCommittee` nu există; comisia se trece pe document, iar numele și semnăturile se scriu pe procesul-verbal. Aceeași regulă pentru procesele-verbale din M4 (conservare, deprecieri, mișcări).
 
 ## 9. Cerințe legale și integrări
 

@@ -137,7 +137,8 @@ test('Lipsa neimputabilă validată din „Ieșiri” → registrul ieșirilor �
   // Istoricul fișei: ieșirea apare cu tranzacția.
   await page.goto(`/mijloace-fixe/fise?id=${String(asset.id)}`);
   await page.getByRole('tab', { name: 'Istoric' }).click();
-  await expect(page.getByRole('cell', { name: /IMF-LIP/ })).toBeVisible();
+  // Ieșirea are în istoric un rând pe fiecare mișcare (brutul și amortizarea).
+  await expect(page.getByRole('cell', { name: /IMF-LIP/ }).first()).toBeVisible();
   await page.screenshot({ path: `${shots}/fisa-istoric.png`, fullPage: true });
 
   // m5-01 (factura FV-MF goală) și m5-03 (casarea nouă), pentru verificarea vizuală.
