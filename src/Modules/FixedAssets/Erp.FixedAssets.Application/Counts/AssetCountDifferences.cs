@@ -139,7 +139,7 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
     IRequestHandler<CreateAssetDisposal, SavedAssetDisposal> disposals, IRequestHandler<CreateInUseOperation, SavedInUseOperation> operations,
     IRequestHandler<CreateAssetTransfer, SavedAssetTransfer> transfers, IRequestHandler<CreateAssetValueChange, SavedAssetValueChange> valueChanges,
     IRequestHandler<CreateAssetConservation, SavedAssetConservation> conservations, IAssetIntakeStore intakes, IFixedAssetConfigurationStore faConfig,
-    IntakeLineBuilder intakeLines)
+    IntakeLineBuilder intakeLines, IAssetThresholdPolicy thresholds)
     : IQueryHandler<GetAssetCountDifferences, IReadOnlyList<AssetCountDifferenceDto>>, IQueryHandler<PrintAssetCountReport, ExportedFile>,
     IQueryHandler<GetAssetCountResult, IReadOnlyList<AssetCountAccountRowDto>>, ICommandHandler<SaveAssetCountResolutions, ResolvedAssetCount>,
     ICommandHandler<ValidateAssetCount, ValidatedAssetCount>, ICommandHandler<CloseAssetCount, ResolvedAssetCount>
@@ -161,6 +161,7 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
 
     public async Task<ResolvedAssetCount> Handle(SaveAssetCountResolutions request, CancellationToken cancellationToken)
     {
+        await CheckSurplusThresholdAsync(request.Resolutions, cancellationToken).ConfigureAwait(false);
         var rowVersion = await store.ResolveAsync(context.CompanyId, context.UserId, request.Id, request.Resolutions, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetCount", request.Id, new
         {
@@ -168,6 +169,39 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
             Kinds = request.Resolutions.GroupBy(r => r.ResolutionKind).ToDictionary(g => g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), g => g.Count()),
         });
         return new ResolvedAssetCount(rowVersion);
+    }
+
+    /// <summary>
+    /// Plusul de mijloc fix (MFI-PLS) intra cu valoarea justa la data zilei: sub pragul de valoare, pe o grupa corporala care nu primeste bunuri sub prag
+    /// (politica firmei si a grupei, ca la intrare, 65007), intrarea generata nu s-ar putea valida, deci rezolvarea e refuzata si bunul se trece ca plus de
+    /// obiecte de inventar (pasul M7.8, rămase).
+    /// </summary>
+    private async Task CheckSurplusThresholdAsync(IReadOnlyList<AssetCountResolutionInput> resolutions, CancellationToken ct)
+    {
+        var surpluses = resolutions.Where(r => r.ResolutionKind == AssetCountResolutionKinds.Surplus && r.AssetGroupId is not null && r.FairValue is not null)
+            .ToList();
+        if (surpluses.Count == 0)
+        {
+            return;
+        }
+
+        var today = BusinessDay.Today(time);
+        if (await thresholds.GetThresholdAsync(context.CompanyId, today, ct).ConfigureAwait(false) is not { } threshold)
+        {
+            return;
+        }
+
+        var settings = await faConfig.GetSettingsAsync(context.CompanyId, ct).ConfigureAwait(false);
+        var policy = settings is null ? BelowThresholdPolicy.InventoryObject : (BelowThresholdPolicy)settings.BelowThresholdPolicy;
+        foreach (var r in surpluses.Where(r => r.FairValue < threshold))
+        {
+            var group = await faConfig.GetGroupAsync(context.CompanyId, r.AssetGroupId!.Value, ct).ConfigureAwait(false);
+            if (group is not null && (AssetNature)group.Nature == AssetNature.Tangible && !ThresholdRules.MayEnterBelowThreshold(policy, group.AllowBelowThreshold))
+            {
+                throw IntakeRules.Invalid("FA_COUNT_INVALID", string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"),
+                    $"Plusul cu valoarea justă de {r.FairValue:N2} lei este sub pragul de {threshold:N2} lei al mijloacelor fixe; alegeți o grupă de obiecte de inventar (plus de obiecte de inventar, intrare prin Stocuri)."));
+            }
+        }
     }
 
     public async Task<ValidatedAssetCount> Handle(ValidateAssetCount request, CancellationToken cancellationToken)

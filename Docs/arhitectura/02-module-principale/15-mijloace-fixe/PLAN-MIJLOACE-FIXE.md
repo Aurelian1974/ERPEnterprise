@@ -456,7 +456,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Funcționalitate (server)**
 
-- Plusul de mijloc fix sub pragul de valoare: rezolvarea „plus” îl acceptă, dar intrarea `MFI-PLS` nu se poate valida. De refuzat la rezolvare, cu trimiterea spre plusul de obiecte de inventar (M7.8).
 - Compunerea fișelor mută pe fișa rezultată restul de reluat al donației sau plusului (`475x`) (M7.8).
 - Durata fiscală a fișei noi la compunere, verificată față de intervalul clasei (`65440`) (M4.8).
 - Stornarea unei reclasificări, urmărită de `fa.tvf_AssetLedgerGroup` (registrele pe grupe) (M7.4).

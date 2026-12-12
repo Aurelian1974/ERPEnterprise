@@ -148,6 +148,9 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         // Deprecierea fara valoarea de inventar stabilita de comisie: refuzata (65854).
         Assert.Equal("FA_COUNT_INVALID", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveAssetCountResolutions(draft.Id,
             [For(Diff(AssetCountDifferenceKinds.Condition, d => d.AssetId == packer), AssetCountResolutionKinds.Impairment)])))).Code);
+        // Plusul de mijloc fix sub pragul de 5.000 lei, pe o grupa fara bunuri sub prag: refuzat la rezolvare (intrarea nu s-ar putea valida).
+        Assert.Equal("FA_COUNT_INVALID", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveAssetCountResolutions(draft.Id,
+            [For(Diff(AssetCountDifferenceKinds.Extra, d => d.LabelCode is null), AssetCountResolutionKinds.Surplus, fair: 600m, groupId: group)])))).Code);
         var packerBook = lines.Single(l => l.AssetId == packer).BookValue;
         var packerRecoverable = Math.Round(packerBook / 2m, 2);
         await Send(new SaveAssetCountResolutions(draft.Id, [
