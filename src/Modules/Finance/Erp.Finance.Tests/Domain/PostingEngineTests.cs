@@ -195,6 +195,33 @@ public sealed class PostingEngineTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M5-A4")]
+    public void Recovered_materials_take_the_group_account_then_3028_then_the_warehouse_never_371()
+    {
+        // Raspunsul 3 al contabilului: piesele de schimb recuperate iau 3024 din contul grupei, restul 3028 din rol; fara rol, contul gestiunii; niciodata 371.
+        static Erp.Finance.Application.Accounting.ResolutionData Data(bool withRole) => new(
+            withRole ? [new("StockAccount", null, null, null, "371"), new(PostingEngine.RecoveredMaterialStockRole, null, null, null, "3028")] : [new("StockAccount", null, null, null, "371")],
+            new Dictionary<int, string>(), new Dictionary<string, string>(), new Dictionary<string, string>(), new Dictionary<int, byte>(), new Dictionary<string, byte>())
+        {
+            VariantGroups = new Dictionary<int, int> { [501] = 12 },
+            GroupAccounts = new Dictionary<(int, string), string> { [(12, "Stock")] = "3024" },
+            WarehouseAccounts = new Dictionary<int, WarehouseAccountDef> { [7] = new("3021", false) },
+        };
+        var payload = Invoice();
+        var stock = new ModelLineDef(1, "StockIn", 1, "Stock", "371");
+        AccountingComponent Recovered(int variant, int? warehouse) => new("StockIn", 1m, 1m) { ItemVariantId = variant, WarehouseId = warehouse, OperationTypeCode = PostingEngine.RecoveryIn };
+        var ctx = Data(true).ToContext(0.05m);
+
+        Assert.Equal(("3024", ResolvedFrom.ItemGroup), Pick(PostingEngine.Resolve(stock, Recovered(501, 7), payload, null, ctx)));
+        Assert.Equal(("3028", ResolvedFrom.Role), Pick(PostingEngine.Resolve(stock, Recovered(999, 7), payload, null, ctx)));
+        var noRole = Data(false).ToContext(0.05m);
+        Assert.Equal(("3021", ResolvedFrom.Warehouse), Pick(PostingEngine.Resolve(stock, Recovered(999, 7), payload, null, noRole)));
+        Assert.Null(PostingEngine.Resolve(stock, Recovered(999, null), payload, null, noRole).Code);
+
+        static (string?, ResolvedFrom) Pick((string? Code, ResolvedFrom From, IReadOnlyList<string> Tried) r) => (r.Code, r.From);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M1-A11")]
     public void Fixed_asset_keys_take_the_asset_group_accounts_before_the_role()
     {

@@ -155,7 +155,7 @@ Cheile sunt un nomenclator livrat (cod, nu text liber). Fiecare cheie are un **l
 | --- | --- |
 | `Revenue` | Override pe linie → articol (`fin.ItemAccounting.RevenueAccount`, pe firmă) → grupa de articole → tipul articolului → rolul `SalesRevenue` (cu condiții) → implicit model |
 | `Expense` | Override → articol (`ExpenseAccount`) → grupa → tipul → tipul de cheltuială (decont, F1) → rolul `PurchaseExpense` → implicit |
-| `Stock` | Override → gestiunea cu `StockAccountOverride` = 1 (`357`, `354`, `8033`; adăugat pe 26.11.2026, Stocuri S1 §3.5) → articol (`StockAccount`) → grupa → tipul → gestiunea (cont pe gestiune, pentru `371` vs `378` / `357`) → implicit |
+| `Stock` | Override → gestiunea cu `StockAccountOverride` = 1 (`357`, `354`, `8033`; adăugat pe 26.11.2026, Stocuri S1 §3.5) → articol (`StockAccount`) → grupa → tipul → gestiunea (cont pe gestiune, pentru `371` vs `378` / `357`) → implicit. La intrarea `RECOVERY_IN` (materialele recuperate la casarea mijloacelor fixe, adăugat pe 12.12.2026, 02.15 M5.2): override → gestiunea de consignație → grupa → rolul `RecoveredMaterialStock` (`3028`) → gestiunea, fără implicit (`371`) |
 | `CostOfSales` | Articol → grupa → tipul → rolul `CostOfGoodsSold` → implicit |
 | `PartnerReceivable`, `PartnerPayable` | Contul de pe profilul financiar al partenerului (excepție, F3) → rolul `CustomerReceivable` / `SupplierPayable` cu condițiile lui (tip partener, grupă, monedă → `4111.01` / `.02` / `.03`, `401.01` / `.02` / `.03`) → implicit |
 | `PartnerAdvance` | Profilul partenerului → rolul `CustomerAdvance` / `SupplierAdvance` → implicit |

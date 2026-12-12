@@ -103,6 +103,10 @@ public sealed record PostingResult(int? VariantId, IReadOnlyList<PostingLine> Li
 public static class PostingEngine
 {
     public const string RoundingGainRole = "RoundingGain";
+
+    /// <summary>Intrarea materialelor recuperate la casarea mijloacelor fixe (miscarea Stocurilor) si rolul contului ei implicit (3028).</summary>
+    public const string RecoveryIn = "RECOVERY_IN";
+    public const string RecoveredMaterialStockRole = "RecoveredMaterialStock";
     public const string RoundingLossRole = "RoundingLoss";
 
     public static PostingResult Build(PostingModelDef? model, AccountingPayload payload, ResolutionContext ctx)
@@ -233,6 +237,10 @@ public static class PostingEngine
                 (Lookup(ctx.ExpenseTypeAccounts, c.ExpenseTypeCode, tried, "tipul de cheltuială"), ResolvedFrom.OperationType), (Role("PurchaseExpense"), ResolvedFrom.Role)),
             "Revenue" => First(Override(), ItemGroup("Revenue"), (Role("SalesRevenue"), ResolvedFrom.Role)),
             "CostOfSales" => First(Override(), ItemGroup("CostOfSales"), (Role("CostOfGoodsSold"), ResolvedFrom.Role)),
+            // Materialele recuperate la casare (02.15 M5.2; raspunsul 3 al expertului contabil): contul articolului (grupa, de exemplu 3024 pentru
+            // piese) → rolul RecoveredMaterialStock (3028 deseuri) → contul gestiunii; nu 371 (deseurile nu sunt marfuri), nici contul implicit al modelului.
+            "Stock" when string.Equals(c.OperationTypeCode, RecoveryIn, StringComparison.Ordinal) => First(Override(), Warehouse(true), ItemGroup("Stock"),
+                (Role(RecoveredMaterialStockRole), ResolvedFrom.Role), Warehouse(false)),
             "Stock" => First(Override(), Warehouse(true), ItemGroup("Stock"), Warehouse(false), (Role("StockAccount"), ResolvedFrom.Role)),
             "RetailMarkup" => First(Override(), (Role("RetailMarkup"), ResolvedFrom.Role)),
             "GoodsReceivedNotInvoiced" => First(Override(), (Role("SupplierInvoicesToReceive"), ResolvedFrom.Role)),
@@ -253,6 +261,11 @@ public static class PostingEngine
         if (Found.Item1 is { Length: > 0 } code)
         {
             return (Analytic(code, Found.Item2), Found.Item2, tried);
+        }
+
+        if (line.AccountKey == "Stock" && string.Equals(c.OperationTypeCode, RecoveryIn, StringComparison.Ordinal))
+        {
+            return (null, ResolvedFrom.Default, tried);
         }
 
         tried.Add("contul implicit al modelului");
