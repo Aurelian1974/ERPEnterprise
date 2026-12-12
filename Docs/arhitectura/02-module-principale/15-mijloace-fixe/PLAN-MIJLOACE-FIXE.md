@@ -485,7 +485,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 
 **Lucru tehnic fără pas (se poate planifica)**
 
-- Tabelul tranzacțiilor din M1 §3 rămas în urma M5.4: `IMF-GRP` apare „Manuală”, dar se creează din factura `FV-MF` (manual e refuzată, `65610`), iar sursa `MFI-GRP` e numită `IES-GRP`; de aliniat cu precizările M5.4.
 - Materialele recuperate în ecranul „Mișcări în folosință” (M6.3).
 - Lista celor care nu au confirmat primirea (M6.5).
 - Selectorul grupelor la inventar (M7.1).
