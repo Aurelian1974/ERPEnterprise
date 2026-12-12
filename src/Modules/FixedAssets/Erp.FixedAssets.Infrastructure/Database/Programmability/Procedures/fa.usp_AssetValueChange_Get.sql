@@ -19,7 +19,7 @@ BEGIN
     SELECT l.Id, l.LineNumber, l.AssetId, a.InventoryNumber, a.Name AS AssetName, a.Status AS AssetStatus, a.AssetGroupId, g.ComponentPolicy, l.BookCode,
            l.Amount, l.RemainingLifeMonths, l.AsComponent, l.ComponentName, l.ComponentAssetId, ca.InventoryNumber AS ComponentInventoryNumber,
            l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.NewAssetGroupId, l.NewDepreciationProfileId, l.NewSalvageValue, l.NewUnitsTotal,
-           l.Notes, l.RecoverableValue, l.NewClassificationId, l.OldAssetGroupId
+           l.Notes, l.RecoverableValue, l.NewClassificationId, l.OldAssetGroupId, l.ReclassCause, l.TaxPriorYearsDifference
     FROM fa.AssetValueChangeLine AS l
     JOIN fa.AssetValueChange AS d ON d.Id = l.AssetValueChangeId AND d.CompanyId = @CompanyId
     JOIN fa.Asset AS a ON a.Id = l.AssetId

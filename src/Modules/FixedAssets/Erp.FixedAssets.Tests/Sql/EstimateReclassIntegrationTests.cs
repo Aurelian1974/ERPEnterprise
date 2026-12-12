@@ -132,10 +132,10 @@ public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database
 
         // Aceeasi grupa: refuzata (65450).
         Assert.Equal("FA_RECLASS_SAME_GROUP", await Error(async () => await Send(new CreateAssetValueChange(await Transaction("MVM-RCL"),
-            new DateOnly(2026, 11, 30), null, null, null, null, [new AssetValueChangeLineInput(van, NewAssetGroupId: auto)]))));
+            new DateOnly(2026, 11, 30), null, null, null, null, [new AssetValueChangeLineInput(van, NewAssetGroupId: auto, ReclassCause: 1)]))));
 
         // AUTO (2133) -> ECHIP (2131): RECLASS_OUT/IN cu soldurile, fisa in grupa noua, nota „2131 = 2133” si amortizarea „2813 = 2813”.
-        var reclass = await Validated("MVM-RCL", new AssetValueChangeLineInput(van, NewAssetGroupId: echip));
+        var reclass = await Validated("MVM-RCL", new AssetValueChangeLineInput(van, NewAssetGroupId: echip, ReclassCause: 1));
         Assert.Equal(echip, await Query<int>("SELECT AssetGroupId FROM fa.Asset WHERE Id = @Id", new { Id = van }));
         Assert.Equal(auto, reclass.Lines.Single().OldAssetGroupId);
         Assert.Equal([("RECLASS_IN", 60_000m, 5_000m), ("RECLASS_OUT", -60_000m, -5_000m)], await QueryList<(string, decimal, decimal)>("""
@@ -178,5 +178,39 @@ public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database
             SELECT AssetGroupId, SUM(GrossDelta), SUM(DepreciationDelta) FROM fa.tvf_AssetLedgerGroup(@CompanyId, 'BOOK', '20261201')
             WHERE AssetId = @Id GROUP BY AssetGroupId HAVING SUM(GrossDelta) <> 0 OR SUM(DepreciationDelta) <> 0
             """, new { Database.CompanyId, Id = van }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-4.9")]
+    public async Task The_classification_correction_puts_the_tax_life_in_the_class_range_and_shows_the_prior_years_difference()
+    {
+        // Raspunsul 9 al expertului contabil: la reclasificare durata fiscala ramane (cauza 1, fara durata noua); la corectarea incadrarii (cauza 2)
+        // durata totala trebuie sa fie in intervalul clasei (2.2.10: 8-12 ani), iar diferenta fiscala a anilor anteriori apare pe linie.
+        Allow();
+        var gauge = await Asset("Stand de calibrare (corectare)", "MASUR", 24_000m);
+        var echip = await Group("ECHIP");
+        var taxBefore = await Book(gauge, "TAX");
+        await Execute("""
+            INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DepreciationDelta, MonthsDelta, DocumentType, DocumentId, CreatedBy)
+            VALUES (@Id, 'TAX', '20251201', 'DEPRECIATION', 2000, 12, 'FixedAssets.DepreciationRun', 3, 1)
+            """, new { Id = gauge });
+
+        Assert.Equal(OperationErrorCodes.Invalid, await Error(async () => await Send(new CreateAssetValueChange(await Transaction("MVM-RCL"),
+            new DateOnly(2026, 11, 30), null, null, null, null, [new AssetValueChangeLineInput(gauge, NewAssetGroupId: echip)]))));
+        Assert.Equal(OperationErrorCodes.Invalid, await Error(async () => await Send(new CreateAssetValueChange(await Transaction("MVM-RCL"),
+            new DateOnly(2026, 11, 30), null, null, null, null,
+            [new AssetValueChangeLineInput(gauge, RemainingLifeMonths: 100, NewAssetGroupId: echip, ReclassCause: 1)]))));
+
+        // 12 luni amortizate + 11 luni pana in decembrie + 30 ramase = 53 de luni, sub minimul de 96 (65440).
+        Assert.Equal("FA_TAX_LIFE_OUT_OF_RANGE", await Error(() => Validated("MVM-RCL",
+            new AssetValueChangeLineInput(gauge, RemainingLifeMonths: 30, NewAssetGroupId: echip, ReclassCause: 2))));
+
+        // 12 + 11 + 100 = 123 de luni; diferenta anilor anteriori = 24.000 × 12 / 123 - 2.000 = 341,46. Stornarea reface durata.
+        var fix = await Validated("MVM-RCL", new AssetValueChangeLineInput(gauge, RemainingLifeMonths: 100, NewAssetGroupId: echip, ReclassCause: 2));
+        Assert.Equal((byte)2, fix.Lines.Single().ReclassCause);
+        Assert.Equal(341.46m, fix.Lines.Single().TaxPriorYearsDifference);
+        Assert.Equal((short)123, (await Book(gauge, "TAX")).Life);
+        await Send(new ReverseAssetValueChange(fix.Id, new DateOnly(2026, 11, 30), "Greșeală", fix.RowVersion));
+        Assert.Equal(taxBefore, await Book(gauge, "TAX"));
     }
 }

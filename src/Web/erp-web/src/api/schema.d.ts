@@ -21541,6 +21541,10 @@ export interface components {
             newClassificationId?: null | number;
             /** Format: int32 */
             oldAssetGroupId?: null | number;
+            /** Format: int32 */
+            reclassCause?: null | number;
+            /** Format: double */
+            taxPriorYearsDifference?: null | number;
         };
         AssetValueChangeLineInput: {
             /** Format: int64 */
@@ -21570,6 +21574,8 @@ export interface components {
             newAssetGroupId?: null | number;
             /** Format: int32 */
             newClassificationId?: null | number;
+            /** Format: int32 */
+            reclassCause?: null | number;
         };
         AssetValueChangeListItemDto: {
             /** Format: int64 */

@@ -63,11 +63,12 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
         lines.Columns.Add("Notes", typeof(string));
         lines.Columns.Add("RecoverableValue", typeof(decimal));
         lines.Columns.Add("NewClassificationId", typeof(int));
+        lines.Columns.Add("ReclassCause", typeof(byte));
         foreach (var l in record.Lines)
         {
             lines.Rows.Add(l.LineNumber, l.AssetId, Db(l.BookCode), Db(l.Amount), Db(l.RemainingLifeMonths), l.AsComponent, Db(l.ComponentName),
                 Db(l.SourceDocumentType), Db(l.SourceDocumentId), Db(l.SourceLineId), Db(l.NewAssetGroupId), Db(l.NewDepreciationProfileId),
-                Db(l.NewSalvageValue), Db(l.NewUnitsTotal), Db(l.Notes), Db(l.RecoverableValue), Db(l.NewClassificationId));
+                Db(l.NewSalvageValue), Db(l.NewUnitsTotal), Db(l.Notes), Db(l.RecoverableValue), Db(l.NewClassificationId), Db(l.ReclassCause));
         }
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetValueChange_Save", new

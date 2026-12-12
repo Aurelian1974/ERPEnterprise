@@ -14,7 +14,8 @@ import { dateText } from '../sales/salesApi';
 import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import {
-  ESTIMATE, ESTIMATE_BEHAVIOR, estimateApi, estimateErrors, nextMonth, RECLASS, RECLASS_BEHAVIOR, VALUE_CHANGE_DOCUMENT_TYPE, valueChangeApi,
+  ESTIMATE, ESTIMATE_BEHAVIOR, estimateApi, estimateErrors, nextMonth, RECLASS, RECLASS_BEHAVIOR, RECLASS_CAUSE_CORRECTION, RECLASS_CAUSE_RECLASS,
+  VALUE_CHANGE_DOCUMENT_TYPE, valueChangeApi,
   valueChangeKeys, useValueChange, useValueChanges, type EstimateLineDraft, type ImpairmentHeader, type ValueChange,
 } from './valueChangesApi';
 
@@ -24,6 +25,9 @@ const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string) => (iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
 const isEstimateKind = (kind: string) => kind === ESTIMATE || kind === RECLASS;
 const kindKey = (kind: string): TextKey => (kind === RECLASS ? 'fa.est.kind.reclass' : 'fa.est.kind.estimate');
+const causeKey = (cause: number | null | undefined): TextKey | undefined =>
+  (cause === RECLASS_CAUSE_RECLASS ? 'fa.est.cause.reclass' : cause === RECLASS_CAUSE_CORRECTION ? 'fa.est.cause.correction' : undefined);
+const causeText = (cause: number | null | undefined) => { const key = causeKey(cause); return key === undefined ? '—' : t(key); };
 
 /**
  * Mijloace fixe › Estimări și reclasificări (02.15 M4 3.2 și 4.9, pasul M4.6): schimbarea duratei rămase, a metodei sau a valorii reziduale
@@ -152,7 +156,9 @@ function EstimateLines({ document, options }: { readonly document: ValueChange; 
         <tr>
           <th scope="col">{t('fa.asset.col.asset')}</th>
           {reclass
-            ? (<><th scope="col">{t('fa.est.oldGroup')}</th><th scope="col">{t('fa.est.newGroup')}</th><th scope="col">{t('fa.est.classification')}</th></>)
+            ? (<><th scope="col">{t('fa.est.oldGroup')}</th><th scope="col">{t('fa.est.newGroup')}</th><th scope="col">{t('fa.est.classification')}</th>
+              <th scope="col">{t('fa.est.cause')}</th><th scope="col" className="num">{t('fa.mvm.remainingLife')}</th>
+              <th scope="col" className="num">{t('fa.est.taxPriorYears')}</th></>)
             : (<><th scope="col">{t('fa.mvm.book')}</th><th scope="col" className="num">{t('fa.mvm.remainingLife')}</th>
               <th scope="col">{t('fa.est.profile')}</th><th scope="col" className="num">{t('fa.est.salvage')}</th></>)}
         </tr>
@@ -166,6 +172,9 @@ function EstimateLines({ document, options }: { readonly document: ValueChange; 
                 <td>{nameOf(options.groups, l.oldAssetGroupId ?? l.assetGroupId)}</td>
                 <td>{nameOf(options.groups, l.newAssetGroupId)}</td>
                 <td>{l.newClassificationId == null ? '—' : nameOf(options.classifications, l.newClassificationId)}</td>
+                <td>{causeText(l.reclassCause)}</td>
+                <td className="num">{l.remainingLifeMonths ?? '—'}</td>
+                <td className="num">{l.taxPriorYearsDifference == null ? '—' : money(l.taxPriorYearsDifference)}</td>
               </>)
               : (<>
                 <td>{l.bookCode == null ? '—' : t(`fa.book.${l.bookCode}` as TextKey)}</td>
@@ -221,6 +230,7 @@ const linesOf = (document: ValueChange | undefined): EstimateLineDraft[] => (doc
   assetId: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, bookCode: l.bookCode ?? 'BOOK',
   remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths), profileId: l.newDepreciationProfileId ?? null,
   salvage: l.newSalvageValue == null ? '' : String(l.newSalvageValue), groupId: l.newAssetGroupId ?? null, classificationId: l.newClassificationId ?? null,
+  cause: l.reclassCause ?? null,
 }));
 
 /** Ciorna estimării (MVM-DNU) sau a reclasificării (MVM-RCL): antetul și, pe fișă, estimările noi ori grupa nouă. */
@@ -279,7 +289,7 @@ function EstimateForm({ document, options, canSave, onSaved }: {
       ...draft,
       lines: [...draft.lines, {
         assetId: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '',
-        groupId: null, classificationId: null,
+        groupId: null, classificationId: null, cause: draft.kind === RECLASS ? RECLASS_CAUSE_RECLASS : null,
       }],
     });
     setSearch('');
@@ -348,7 +358,8 @@ function EstimateForm({ document, options, canSave, onSaved }: {
               <tr>
                 <th scope="col">{t('fa.asset.col.asset')}</th>
                 {reclass
-                  ? (<><th scope="col">{t('fa.est.newGroup')}</th><th scope="col">{t('fa.est.classification')}</th></>)
+                  ? (<><th scope="col">{t('fa.est.newGroup')}</th><th scope="col">{t('fa.est.classification')}</th><th scope="col">{t('fa.est.cause')}</th>
+                    <th scope="col">{t('fa.est.taxRemainingLife')}</th></>)
                   : (<><th scope="col">{t('fa.mvm.book')}</th><th scope="col">{t('fa.mvm.remainingLife')}</th><th scope="col">{t('fa.est.profile')}</th>
                     <th scope="col">{t('fa.est.salvage')}</th></>)}
                 <th scope="col"><span className="sr-only">{t('fa.bmf.remove')}</span></th>
@@ -372,6 +383,18 @@ function EstimateForm({ document, options, canSave, onSaved }: {
                           <option value="">{t('fa.est.keepClassification')}</option>
                           {classifications.map((c) => <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>)}
                         </select>
+                      </td>
+                      <td>
+                        <select className="cell-input" value={l.cause ?? ''} aria-label={t('fa.est.cause')}
+                          onChange={(e) => setLine(i, { cause: idOf(e.target.value), remainingLife: '' })}>
+                          <option value="">—</option>
+                          <option value={RECLASS_CAUSE_RECLASS}>{t('fa.est.cause.reclass')}</option>
+                          <option value={RECLASS_CAUSE_CORRECTION}>{t('fa.est.cause.correction')}</option>
+                        </select>
+                      </td>
+                      <td>
+                        <input className="cell-input num" inputMode="numeric" value={l.remainingLife} disabled={l.cause !== RECLASS_CAUSE_CORRECTION}
+                          placeholder={t('fa.est.unchanged')} aria-label={t('fa.est.taxRemainingLife')} onChange={(e) => setLine(i, { remainingLife: e.target.value })} />
                       </td>
                     </>)
                     : (<>

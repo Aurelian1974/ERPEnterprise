@@ -342,10 +342,15 @@ export interface EstimateLineDraft {
   readonly salvage: string;
   readonly groupId: number | null;
   readonly classificationId: number | null;
+  /** Cauza reclasificării: 1 reclasificare (durata rămâne), 2 corectarea încadrării (durata fiscală rămasă nouă, opțională). */
+  readonly cause: number | null;
 }
 
+export const RECLASS_CAUSE_RECLASS = 1;
+export const RECLASS_CAUSE_CORRECTION = 2;
+
 export type EstimateErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.lifeInvalid' | 'fa.est.changeRequired' | 'fa.est.salvageInvalid'
-  | 'fa.est.groupRequired';
+  | 'fa.est.groupRequired' | 'fa.est.causeRequired';
 
 export function estimateErrors(kind: string, date: string, lines: readonly EstimateLineDraft[]): EstimateErrorKey[] {
   const errors: EstimateErrorKey[] = [];
@@ -353,6 +358,8 @@ export function estimateErrors(kind: string, date: string, lines: readonly Estim
   if (lines.length === 0) errors.push('fa.mvm.linesRequired');
   if (kind === RECLASS) {
     if (lines.some((l) => l.groupId === null)) errors.push('fa.est.groupRequired');
+    if (lines.some((l) => l.cause === null)) errors.push('fa.est.causeRequired');
+    if (lines.some((l) => l.cause === RECLASS_CAUSE_CORRECTION && l.remainingLife.trim() !== '' && !lifeOk(l.remainingLife))) errors.push('fa.mvm.lifeInvalid');
     return errors;
   }
   if (lines.some((l) => !lifeOk(l.remainingLife))) errors.push('fa.mvm.lifeInvalid');
@@ -362,7 +369,10 @@ export function estimateErrors(kind: string, date: string, lines: readonly Estim
 }
 
 export const estimateLineBody = (kind: string, l: EstimateLineDraft) => (kind === RECLASS
-  ? { assetId: l.assetId, asComponent: false, newAssetGroupId: l.groupId, newClassificationId: l.classificationId }
+  ? {
+    assetId: l.assetId, asComponent: false, newAssetGroupId: l.groupId, newClassificationId: l.classificationId, reclassCause: l.cause,
+    remainingLifeMonths: l.cause === RECLASS_CAUSE_CORRECTION && l.remainingLife.trim() !== '' ? Number(l.remainingLife) : null,
+  }
   : {
     assetId: l.assetId, asComponent: false, bookCode: l.bookCode,
     remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),

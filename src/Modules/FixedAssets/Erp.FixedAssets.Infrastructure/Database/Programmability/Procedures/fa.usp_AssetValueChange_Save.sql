@@ -45,6 +45,8 @@ BEGIN
     -- Campurile felurilor M4.6 apar numai pe felul lor: grupa si clasa noua la reclasificare, metoda, valoarea reziduala si unitatile la estimare.
     IF @ChangeKind <> 'RECLASS' AND EXISTS (SELECT 1 FROM @Lines WHERE NewAssetGroupId IS NOT NULL OR NewClassificationId IS NOT NULL)
         THROW 65406, N'Grupa și clasa nouă se schimbă numai prin reclasificare.', 1;
+    IF @ChangeKind <> 'RECLASS' AND EXISTS (SELECT 1 FROM @Lines WHERE ReclassCause IS NOT NULL)
+        THROW 65406, N'Cauza se alege numai la reclasificare.', 1;
     IF @ChangeKind <> 'ESTIMATE' AND EXISTS (SELECT 1 FROM @Lines WHERE NewDepreciationProfileId IS NOT NULL OR NewSalvageValue IS NOT NULL OR NewUnitsTotal IS NOT NULL)
         THROW 65406, N'Metoda, valoarea reziduală și unitățile se schimbă numai prin schimbarea estimărilor.', 1;
 
@@ -127,9 +129,14 @@ BEGIN
     END;
 
     -- Reclasificarea (M4.6, MVM-RCL): grupa noua (alta decat cea curenta, 65450; aceeasi natura, nu investitii sau obiecte de inventar) si, optional,
-    -- clasa noua din catalog; regimul, sumele si duratele raman.
+    -- clasa noua din catalog; regimul si sumele raman. Cauza (raspunsul 9 al expertului contabil): 1 reclasificare, durata ramane; 2 corectarea
+    -- incadrarii, cu durata fiscala ramasa noua optionala (durata totala in intervalul clasei corecte, 65440 la validare).
     IF @ChangeKind = 'RECLASS'
     BEGIN
+        IF EXISTS (SELECT 1 FROM @Lines WHERE ReclassCause IS NULL)
+            THROW 65406, N'Alegeți cauza reclasificării pentru fiecare fișă (reclasificare sau corectarea încadrării).', 1;
+        IF EXISTS (SELECT 1 FROM @Lines WHERE RemainingLifeMonths IS NOT NULL AND ReclassCause <> 2)
+            THROW 65406, N'Durata fiscală nouă se dă numai la corectarea încadrării; la reclasificare durata rămâne.', 1;
         IF EXISTS (SELECT 1 FROM @Lines AS l JOIN fa.Asset AS a ON a.Id = l.AssetId WHERE a.Status NOT IN (2, 3, 4))
             THROW 65401, N'Se reclasifică numai fișele în funcțiune, în conservare sau amortizate complet.', 1;
         IF EXISTS (SELECT 1 FROM @Lines WHERE NewAssetGroupId IS NULL)
@@ -146,9 +153,9 @@ BEGIN
                    WHERE l.NewClassificationId IS NOT NULL
                      AND NOT EXISTS (SELECT 1 FROM fa.AssetClassification AS c WHERE c.Id = l.NewClassificationId AND c.IsSelectable = 1 AND c.ValidTo IS NULL))
             THROW 65406, N'Clasa nouă trebuie să fie o clasă în vigoare a catalogului, cu durate.', 1;
-        IF EXISTS (SELECT 1 FROM @Lines WHERE BookCode IS NOT NULL OR Amount IS NOT NULL OR RecoverableValue IS NOT NULL OR RemainingLifeMonths IS NOT NULL
+        IF EXISTS (SELECT 1 FROM @Lines WHERE BookCode IS NOT NULL OR Amount IS NOT NULL OR RecoverableValue IS NOT NULL
                    OR AsComponent = 1 OR SourceDocumentType IS NOT NULL)
-            THROW 65406, N'Reclasificarea are pe linie numai grupa și, opțional, clasa nouă.', 1;
+            THROW 65406, N'Reclasificarea are pe linie numai grupa, cauza și, opțional, clasa nouă și durata fiscală.', 1;
     END;
 
     IF @Id IS NULL
@@ -179,9 +186,9 @@ BEGIN
 
     INSERT INTO fa.AssetValueChangeLine (AssetValueChangeId, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName,
         SourceDocumentType, SourceDocumentId, SourceLineId, NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue,
-        NewClassificationId)
+        NewClassificationId, ReclassCause)
     SELECT @Id, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName, SourceDocumentType, SourceDocumentId, SourceLineId,
-           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue, NewClassificationId
+           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue, NewClassificationId, ReclassCause
     FROM @Lines;
 
     SELECT Id, RowVersion FROM fa.AssetValueChange WHERE Id = @Id;

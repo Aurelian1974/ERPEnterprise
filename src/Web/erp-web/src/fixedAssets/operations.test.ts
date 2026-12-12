@@ -121,6 +121,7 @@ describe('reevaluarea (m4-04)', () => {
 describe('estimări și reclasificări (M4.6)', () => {
   const line: EstimateLineDraft = {
     assetId: 7, inventoryNumber: 'MF7', name: 'Mașină', bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '', groupId: null, classificationId: null,
+    cause: null,
   };
 
   it('cere la estimare cel puțin o estimare nouă și o valoare reziduală pozitivă', () => {
@@ -129,10 +130,12 @@ describe('estimări și reclasificări (M4.6)', () => {
     expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, remainingLife: '12' }])).toEqual([]);
   });
 
-  it('cere la reclasificare grupa nouă și trimite numai grupa și clasa', () => {
-    expect(estimateErrors(RECLASS, '2026-12-10', [line])).toEqual(['fa.est.groupRequired']);
-    expect(estimateLineBody(RECLASS, { ...line, groupId: 3, remainingLife: '12' }))
-      .toEqual({ assetId: 7, asComponent: false, newAssetGroupId: 3, newClassificationId: null });
+  it('cere la reclasificare grupa nouă și cauza; durata fiscală numai la corectarea încadrării', () => {
+    expect(estimateErrors(RECLASS, '2026-12-10', [line])).toEqual(['fa.est.groupRequired', 'fa.est.causeRequired']);
+    expect(estimateLineBody(RECLASS, { ...line, groupId: 3, remainingLife: '12', cause: 1 }))
+      .toEqual({ assetId: 7, asComponent: false, newAssetGroupId: 3, newClassificationId: null, reclassCause: 1, remainingLifeMonths: null });
+    expect(estimateLineBody(RECLASS, { ...line, groupId: 3, remainingLife: '100', cause: 2 }))
+      .toEqual({ assetId: 7, asComponent: false, newAssetGroupId: 3, newClassificationId: null, reclassCause: 2, remainingLifeMonths: 100 });
     expect(estimateLineBody(ESTIMATE, { ...line, bookCode: 'TAX', remainingLife: '60', salvage: '2.400,00' })).toEqual({
       assetId: 7, asComponent: false, bookCode: 'TAX', remainingLifeMonths: 60, newDepreciationProfileId: null, newSalvageValue: 2400,
     });

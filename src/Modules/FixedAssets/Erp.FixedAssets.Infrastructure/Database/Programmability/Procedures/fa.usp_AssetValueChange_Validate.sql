@@ -398,6 +398,59 @@ BEGIN
                    WHERE l.AssetValueChangeId = @Id AND a.AssetGroupId = l.NewAssetGroupId)
             THROW 65450, N'Grupa nouă este aceeași cu grupa curentă a fișei.', 1;
 
+        -- Corectarea incadrarii (cauza 2, raspunsul 9 al expertului contabil): pe TAX durata totala (lunile amortizate + lunile pana la luna efectului +
+        -- durata ramasa noua, ori durata de acum fara durata noua) trebuie sa fie in intervalul clasei corecte (65440). Durata schimbata ramane in
+        -- fa.AssetValueChangeBook pentru stornare; pe metoda liniara, diferenta de amortizare fiscala a anilor anteriori (amortizarea cu durata noua a
+        -- lunilor dinainte de 1 ianuarie al anului efectului minus cea realizata atunci) ramane pe linie, informativa. Cauza lipsa (ciorne vechi) = 1.
+        DECLARE @TaxFix TABLE (LineId bigint NOT NULL PRIMARY KEY, AssetBookId bigint NOT NULL, AssetId bigint NOT NULL, OldLife smallint NOT NULL,
+            NewLife int NOT NULL, OldProfileId int NOT NULL, OldSalvage decimal(19,4) NOT NULL, OldUnits decimal(19,4) NULL, Method tinyint NOT NULL,
+            Base decimal(19,4) NOT NULL, PriorMonths int NOT NULL, PriorDepreciation decimal(19,4) NOT NULL, ClassificationId int NULL);
+        INSERT INTO @TaxFix (LineId, AssetBookId, AssetId, OldLife, NewLife, OldProfileId, OldSalvage, OldUnits, Method, Base, PriorMonths, PriorDepreciation,
+            ClassificationId)
+        SELECT l.Id, b.Id, b.AssetId, b.UsefulLifeMonths,
+               CASE WHEN l.RemainingLifeMonths IS NULL THEN b.UsefulLifeMonths
+                    ELSE b.PriorDepreciationMonths + ISNULL(v.DepreciatedMonths, 0)
+                         + CASE WHEN n.NextMonth < @Month THEN DATEDIFF(MONTH, n.NextMonth, @Month) ELSE 0 END + l.RemainingLifeMonths END,
+               b.DepreciationProfileId, b.SalvageValue, b.UnitsTotal, p.Method, ISNULL(v.GrossValue, 0) - b.SalvageValue,
+               b.PriorDepreciationMonths + ISNULL(y.Months, 0), ISNULL(y.Depreciation, 0), COALESCE(l.NewClassificationId, a.ClassificationId)
+        FROM fa.AssetValueChangeLine AS l
+        JOIN fa.Asset AS a ON a.Id = l.AssetId
+        JOIN fa.AssetBook AS b WITH (UPDLOCK) ON b.AssetId = l.AssetId AND b.BookCode = 'TAX'
+        JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
+        LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = b.AssetId AND v.BookCode = b.BookCode
+        OUTER APPLY (
+            SELECT COALESCE(DATEADD(MONTH, 1, MAX(x.PeriodDate)), DATEADD(MONTH, b.PriorDepreciationMonths, b.DepreciationStart)) AS NextMonth
+            FROM (SELECT g.PeriodDate FROM fa.AssetLedger AS g
+                  WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'DEPRECIATION'
+                  GROUP BY g.PeriodDate
+                  HAVING SUM(CAST(g.MonthsDelta AS int)) > 0 OR SUM(g.DepreciationDelta) <> 0) AS x
+        ) AS n
+        OUTER APPLY (
+            SELECT SUM(CASE WHEN g.MovementType = 'DEPRECIATION' THEN CAST(g.MonthsDelta AS int) ELSE 0 END) AS Months,
+                   SUM(g.DepreciationDelta) AS Depreciation
+            FROM fa.AssetLedger AS g
+            WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.PeriodDate < DATEFROMPARTS(YEAR(@Month), 1, 1)
+              AND g.MovementType NOT IN ('RECLASS_OUT', 'RECLASS_IN')
+        ) AS y
+        WHERE l.AssetValueChangeId = @Id AND l.ReclassCause = 2;
+
+        DECLARE @FixLife nvarchar(30) = (
+            SELECT TOP (1) a.InventoryNumber
+            FROM @TaxFix AS f
+            JOIN fa.Asset AS a ON a.Id = f.AssetId
+            JOIN fa.AssetClassification AS c ON c.Id = f.ClassificationId
+            WHERE c.MinLifeYears IS NOT NULL
+              AND (f.NewLife < CEILING(c.MinLifeYears * 12) OR (c.MaxLifeYears IS NOT NULL AND f.NewLife > FLOOR(c.MaxLifeYears * 12)))
+            ORDER BY a.InventoryNumber);
+        IF @FixLife IS NOT NULL
+        BEGIN
+            DECLARE @FixLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală totală a fișei ', @FixLife,
+                N' este în afara intervalului clasei corecte (HG 2139/2004); la corectarea încadrării dați durata fiscală rămasă nouă.');
+            THROW 65440, @FixLifeMessage, 1;
+        END;
+        IF EXISTS (SELECT 1 FROM @TaxFix WHERE NewLife > 32767 OR NewLife < 1)
+            THROW 65406, N'Durata fiscală totală nouă nu este validă.', 1;
+
         UPDATE fa.AssetValueChange
         SET Number = @Number, Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
@@ -406,6 +459,25 @@ BEGIN
         SET PriorAssetStatus = a.Status, OldAssetGroupId = a.AssetGroupId, OldClassificationId = a.ClassificationId
         FROM fa.AssetValueChangeLine AS l JOIN fa.Asset AS a ON a.Id = l.AssetId
         WHERE l.AssetValueChangeId = @Id;
+
+        INSERT INTO fa.AssetValueChangeBook (AssetValueChangeLineId, AssetBookId, OldUsefulLifeMonths, NewUsefulLifeMonths, OldDepreciationProfileId,
+            OldSalvageValue, OldUnitsTotal)
+        SELECT LineId, AssetBookId, OldLife, CAST(NewLife AS smallint), OldProfileId, OldSalvage, OldUnits
+        FROM @TaxFix
+        WHERE NewLife <> OldLife;
+
+        UPDATE b
+        SET UsefulLifeMonths = CAST(f.NewLife AS smallint), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        FROM fa.AssetBook AS b
+        JOIN @TaxFix AS f ON f.AssetBookId = b.Id
+        WHERE f.NewLife <> f.OldLife;
+
+        UPDATE l
+        SET TaxPriorYearsDifference = CASE WHEN f.PriorMonths >= f.NewLife THEN f.Base ELSE ROUND(f.Base * f.PriorMonths / f.NewLife, 2) END
+                                      - f.PriorDepreciation
+        FROM fa.AssetValueChangeLine AS l
+        JOIN @TaxFix AS f ON f.LineId = l.Id
+        WHERE f.NewLife <> f.OldLife AND f.Method = 1 AND f.PriorMonths > 0;
 
         UPDATE a
         SET AssetGroupId = l.NewAssetGroupId, ClassificationId = COALESCE(l.NewClassificationId, a.ClassificationId), ModifiedAt = SYSUTCDATETIME(),
