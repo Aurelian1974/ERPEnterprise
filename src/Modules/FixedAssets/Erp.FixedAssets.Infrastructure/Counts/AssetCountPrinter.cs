@@ -63,6 +63,11 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
             });
             c.Item().PaddingTop(8).AlignCenter().Text("LISTĂ DE INVENTARIERE").Bold().FontSize(12);
             c.Item().AlignCenter().Text($"{Kinds[kind]} · data {Day(count.CountDate)} · inventarul {count.Number} ({count.TransactionCode})");
+            if (kind == AssetCountLineKinds.Asset)
+            {
+                c.Item().AlignCenter().Text($"Valoarea contabilă la {Day(AssetCountValuation.ValueDate(count.CountDate))}").FontSize(8);
+            }
+
             c.Item().AlignRight().Text("Cod 14-3-12/b").FontSize(7);
         });
         page.Content().PaddingTop(8).Column(c =>

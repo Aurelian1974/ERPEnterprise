@@ -90,6 +90,30 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
 
     [Fact]
     [Trait("Criteriu", "02.15-M7-A1")]
+    public async Task The_book_value_has_the_count_month_depreciation_only_when_the_count_is_on_the_last_day_of_the_month()
+    {
+        // Raspunsul 12 al contabilului (plan 5.1): valoarea din lista se regaseste in balanta la data inventarului.
+        Grant();
+        var member = await Employee("inv.val", "Valentin", "Pop");
+        var hall = await Location("INV-VAL", "Hală valori");
+        var truck = await Asset("Autoutilitară valori", 12_000m, member, hall);
+        await Execute("""
+            INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DepreciationDelta, MonthsDelta, DocumentType, DocumentId, CreatedBy)
+            VALUES (@Id, 'BOOK', '2026-11-01', 'DEPRECIATION', 100, 1, 'Test', 1, 1), (@Id, 'BOOK', '2026-12-01', 'DEPRECIATION', 100, 1, 'Test', 1, 1);
+            """, new { Id = truck });
+        var draft = await Draft([hall], [new AssetCountCommitteeInput(1, "Comisia", true, [new AssetCountMemberInput(member, true)], [])], false);
+        var value = () => Query<decimal>("SELECT BookValue FROM fa.tvf_AssetCountSnapshot(@Count) WHERE AssetId = @Asset",
+            new { Count = draft.Id, Asset = truck });
+        Assert.Equal(11_900m, await value());
+        await Execute("UPDATE fa.AssetCount SET CountDate = '2026-12-31' WHERE Id = @Id", new { draft.Id });
+        Assert.Equal(11_800m, await value());
+        Assert.Equal((new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 31)),
+            (AssetCountValuation.ValueDate(new DateOnly(2026, 12, 10)), AssetCountValuation.ValueDate(new DateOnly(2026, 12, 31))));
+        await Send(new CancelAssetCount(draft.Id, (await Send(new GetAssetCount(draft.Id))).RowVersion));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A1")]
     public async Task The_snapshot_has_exactly_the_records_at_the_count_date_and_only_earlier_operations_change_the_unscanned_lines()
     {
         Grant();

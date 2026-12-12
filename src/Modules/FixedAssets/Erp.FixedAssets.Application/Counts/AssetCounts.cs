@@ -26,6 +26,16 @@ public static class AssetCountLineKinds
     public const byte ThirdParty = 3;
 }
 
+/// <summary>
+/// Data valorii contabile din listele de inventariere (raspunsul 12 al contabilului, plan 5.1): data inventarului cand e ultima zi a lunii (cu
+/// amortizarea lunii), altfel sfarsitul lunii anterioare, ca valoarea sa se regaseasca in balanta. Aceeasi regula in fa.tvf_AssetCountSnapshot.
+/// </summary>
+public static class AssetCountValuation
+{
+    public static DateOnly ValueDate(DateOnly countDate) =>
+        countDate.Day == DateTime.DaysInMonth(countDate.Year, countDate.Month) ? countDate : new DateOnly(countDate.Year, countDate.Month, 1).AddDays(-1);
+}
+
 public sealed record AssetCountMemberInput(int EmployeeId, bool IsChair);
 
 public sealed record AssetCountCommitteeInput(short CommitteeNo, string Name, bool IsCentral, IReadOnlyList<AssetCountMemberInput> Members,
