@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
+using Erp.Finance.Contracts.Accounts;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Application.Operations;
@@ -673,7 +674,7 @@ internal sealed class AssetDisposalQueryHandlers(IAssetDisposalStore store, IEnu
 internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
     OperationPeriodGuard periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit, IPrecisionService precision,
     IEnumerable<IRecoveredMaterialIntakePort> intakes, IInUseIssueStore inUseIssues, InUseIssueService inUseService,
-    IFixedAssetConfigurationStore configuration)
+    IFixedAssetConfigurationStore configuration, IGlAccountValidator accounts)
     : ICommandHandler<CreateAssetDisposal, SavedAssetDisposal>, ICommandHandler<SaveAssetDisposal, SavedAssetDisposal>,
     ICommandHandler<ApproveAssetDisposal, SavedAssetDisposal>, ICommandHandler<ValidateAssetDisposal, SavedAssetDisposal>,
     ICommandHandler<ReverseAssetDisposal, SavedAssetDisposal>, ICommandHandler<CancelAssetDisposal, SavedAssetDisposal>
@@ -700,6 +701,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
 
         var investment = TransferErrors.Text(request.InvestmentAccountCode);
         DisposalRules.Details(kind, request.PartnerId, request.ContractRef, request.IsSponsorship, investment, request.Lines);
+        await EnsureInvestmentAccountAsync(investment, request.DocumentDate, cancellationToken).ConfigureAwait(false);
         var saved = await store.SaveAsync(new AssetDisposalRecord(null, context.CompanyId, tx.Id, kind, request.DocumentDate, request.ReasonId,
             request.PartnerId, null, null, TransferErrors.Text(request.Notes), request.Lines, request.Members ?? [], null)
         {
@@ -717,6 +719,24 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         return saved;
     }
 
+    /// <summary>
+    /// Contul titlurilor primite la aport (forma 261-265 verificata de DisposalRules) trebuie sa existe in planul de conturi si sa primeasca inregistrari la
+    /// data documentului (IGlAccountValidator al Finantelor: activ, fara analitice in vigoare; plan 5.1, M5.5).
+    /// </summary>
+    private async Task EnsureInvestmentAccountAsync(string? code, DateOnly date, CancellationToken ct)
+    {
+        if (code is null)
+        {
+            return;
+        }
+
+        var check = await accounts.ValidateAsync(context.CompanyId, code, date, ct).ConfigureAwait(false);
+        if (!check.IsValid)
+        {
+            throw new ErpException(ErpErrorKind.Validation, DisposalErrorCodes.DetailsRequired, check.Reason ?? $"Contul {code} nu poate fi folosit.");
+        }
+    }
+
     public async Task<SavedAssetDisposal> Handle(SaveAssetDisposal request, CancellationToken cancellationToken)
     {
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DisposalRules.NotFound();
@@ -727,6 +747,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
 
         var investment = TransferErrors.Text(request.InvestmentAccountCode);
         DisposalRules.Details(document.DisposalKind, request.PartnerId, request.ContractRef, request.IsSponsorship, investment, request.Lines);
+        await EnsureInvestmentAccountAsync(investment, request.DocumentDate, cancellationToken).ConfigureAwait(false);
         var saved = await store.SaveAsync(new AssetDisposalRecord(document.Id, context.CompanyId, document.TransactionTypeId, document.DisposalKind,
             request.DocumentDate, request.ReasonId, request.PartnerId, document.SourceDocumentType, document.SourceDocumentId, TransferErrors.Text(request.Notes),
             request.Lines, request.Members ?? [], request.RowVersion)

@@ -231,6 +231,9 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         // Aportul cere contul titlurilor primite (261-265) si valoarea de aport pe fisa.
         Assert.Equal(DisposalErrorCodes.DetailsRequired, await Error(() => Send(new CreateAssetDisposal(contribution, ExitDay, null, company,
             null, [new AssetDisposalLineInput(press, 16_000m)], null, ContractRef: "Hotărârea AGA 3/2026", InvestmentAccountCode: "267"))));
+        // Contul de forma buna, dar absent din planul de conturi: refuzat (verificat in Finante, plan 5.1).
+        Assert.Equal(DisposalErrorCodes.DetailsRequired, await Error(() => Send(new CreateAssetDisposal(contribution, ExitDay, null, company,
+            null, [new AssetDisposalLineInput(press, 16_000m)], null, ContractRef: "Hotărârea AGA 3/2026", InvestmentAccountCode: "263.99"))));
         var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-APT"), ExitDay, null, company, null, [new AssetDisposalLineInput(press, 16_000m)],
             null, ContractRef: "Hotărârea AGA 3/2026", InvestmentAccountCode: "261"));
         var draft = await Send(new GetAssetDisposal(saved.Id));
