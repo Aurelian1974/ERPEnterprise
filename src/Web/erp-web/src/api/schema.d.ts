@@ -21554,6 +21554,8 @@ export interface components {
             reclassCause?: null | number;
             /** Format: double */
             taxPriorYearsDifference?: null | number;
+            /** Format: double */
+            replacementCost?: null | number;
         };
         AssetValueChangeLineInput: {
             /** Format: int64 */
@@ -21585,6 +21587,8 @@ export interface components {
             newClassificationId?: null | number;
             /** Format: int32 */
             reclassCause?: null | number;
+            /** Format: double */
+            replacementCost?: null | number;
         };
         AssetValueChangeListItemDto: {
             /** Format: int64 */

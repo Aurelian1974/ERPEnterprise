@@ -11,7 +11,8 @@ namespace Erp.FixedAssets.Application.Operations;
 /// </summary>
 public sealed record RevaluationInputRow(long LineId, long AssetId, string InventoryNumber, string BookCode, decimal FairValue, decimal GrossValue,
     decimal AccumulatedDepreciation, decimal Impairment, decimal RevaluationReserve, decimal PriorResult, int AssetGroupId = 0, string? AssetGroupCode = null,
-    string? AssetAccountCode = null, string? DepreciationAccountCode = null, string? ImpairmentAccountCode = null, string? ReserveAccountCode = null);
+    string? AssetAccountCode = null, string? DepreciationAccountCode = null, string? ImpairmentAccountCode = null, string? ReserveAccountCode = null,
+    decimal? ReplacementCost = null);
 
 /// <summary>Efectul pe un regim, scris de validare in jurnal (MovementType REVALUATION).</summary>
 public sealed record RevaluationBookDelta(long LineId, string BookCode, decimal GrossDelta, decimal DepreciationDelta, decimal ImpairmentDelta,
@@ -35,6 +36,8 @@ public static class RevaluationMethods
 /// <item>metoda neta: amortizarea cumulata se elimina (28xx = 21x), valoarea bruta noua = valoarea justa;</item>
 /// <item>metoda bruta: valoarea bruta si amortizarea se inmultesc cu indicele valoare justa / valoare neta (bruta rotunjita, amortizarea = bruta -
 /// valoarea justa); pe o valoare neta zero se aplica metoda neta;</item>
+/// <item>fisa cu valoarea neta zero si costul de inlocuire brut din raport (raspunsul 6 al expertului contabil): valoarea bruta noua = costul de
+/// inlocuire, amortizarea = costul de inlocuire - valoarea justa, pe orice metoda;</item>
 /// <item>diferenta (valoarea justa - valoarea neta): o crestere recupereaza intai cheltuiala recunoscuta de reevaluarile anterioare (7813), restul in
 /// rezerva (105); o scadere consuma intai rezerva fisei, restul pe cheltuiala (6813).</item>
 /// </list>
@@ -51,7 +54,12 @@ public static class RevaluationCalculator
 
         decimal newGross, newDepreciation;
         var grossBase = row.GrossValue - row.Impairment;
-        if (method == RevaluationMethods.Gross && netBefore > 0m)
+        if (netBefore <= 0m && row.ReplacementCost is { } replacement && replacement >= row.FairValue)
+        {
+            newGross = replacement;
+            newDepreciation = replacement - row.FairValue;
+        }
+        else if (method == RevaluationMethods.Gross && netBefore > 0m)
         {
             newGross = round(grossBase * row.FairValue / netBefore);
             newDepreciation = newGross - row.FairValue;

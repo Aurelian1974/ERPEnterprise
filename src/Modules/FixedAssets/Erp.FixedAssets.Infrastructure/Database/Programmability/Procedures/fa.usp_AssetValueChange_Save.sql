@@ -36,6 +36,8 @@ BEGIN
         THROW 65406, N'Investiția aleasă nu este o investiție în curs activă a firmei.', 1;
     IF EXISTS (SELECT 1 FROM @Lines GROUP BY AssetId, BookCode HAVING COUNT(*) > 1)
         THROW 65406, N'O fișă apare de două ori pe același regim.', 1;
+    IF @ChangeKind <> 'REVALUATION' AND EXISTS (SELECT 1 FROM @Lines WHERE ReplacementCost IS NOT NULL)
+        THROW 65406, N'Costul de înlocuire se trece numai la reevaluare.', 1;
     IF EXISTS (SELECT 1 FROM @Lines WHERE SourceLineId IS NOT NULL GROUP BY SourceDocumentType, SourceLineId HAVING COUNT(*) > 1)
         THROW 65406, N'O linie sursă apare de două ori în document.', 1;
     IF EXISTS (SELECT 1 FROM @Lines AS l WHERE NOT EXISTS (SELECT 1 FROM fa.Asset AS a WHERE a.Id = l.AssetId AND a.CompanyId = @CompanyId
@@ -102,6 +104,9 @@ BEGIN
             THROW 65406, N'Introduceți valoarea justă din raportul evaluatorului pentru fiecare fișă.', 1;
         IF EXISTS (SELECT 1 FROM @Lines WHERE Amount IS NOT NULL OR BookCode IS NOT NULL OR AsComponent = 1 OR SourceDocumentType IS NOT NULL)
             THROW 65406, N'Reevaluarea are pe linie numai valoarea justă și, opțional, durata rămasă nouă.', 1;
+        -- Costul de inlocuire brut (raspunsul 6): optional, cel putin valoarea justa; se foloseste numai la fisele cu valoarea neta zero.
+        IF EXISTS (SELECT 1 FROM @Lines WHERE ReplacementCost IS NOT NULL AND (RecoverableValue IS NULL OR ReplacementCost <= 0 OR ReplacementCost < RecoverableValue))
+            THROW 65406, N'Costul de înlocuire din raport este pozitiv și cel puțin egal cu valoarea justă.', 1;
     END;
 
     -- Schimbarea estimarilor (M4.6, MVM-DNU): pe un regim al fisei, durata ramasa noua (de la luna efectului) si/sau, pe regimurile contabile (BOOK,
@@ -186,9 +191,9 @@ BEGIN
 
     INSERT INTO fa.AssetValueChangeLine (AssetValueChangeId, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName,
         SourceDocumentType, SourceDocumentId, SourceLineId, NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue,
-        NewClassificationId, ReclassCause)
+        NewClassificationId, ReclassCause, ReplacementCost)
     SELECT @Id, LineNumber, AssetId, BookCode, Amount, RemainingLifeMonths, AsComponent, ComponentName, SourceDocumentType, SourceDocumentId, SourceLineId,
-           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue, NewClassificationId, ReclassCause
+           NewAssetGroupId, NewDepreciationProfileId, NewSalvageValue, NewUnitsTotal, Notes, RecoverableValue, NewClassificationId, ReclassCause, ReplacementCost
     FROM @Lines;
 
     SELECT Id, RowVersion FROM fa.AssetValueChange WHERE Id = @Id;

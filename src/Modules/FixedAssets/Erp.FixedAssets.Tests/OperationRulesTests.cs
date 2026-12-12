@@ -137,6 +137,21 @@ public sealed class OperationRulesTests
 
     [Fact]
     [Trait("Criteriu", "02.15-M4-A4")]
+    public void A_fully_depreciated_asset_takes_the_replacement_cost_as_gross_and_without_it_the_net_method()
+    {
+        // Raspunsul 6: fisa 60.000 amortizata complet, valoarea justa 18.000, costul de inlocuire 72.000 din raport: brut 72.000, amortizare 54.000.
+        var withCost = RevaluationCalculator.Compute(Revalued(18_000m, 60_000m, 60_000m) with { ReplacementCost = 72_000m }, RevaluationMethods.Net, Cents);
+        Assert.Equal((12_000m, -6_000m, 18_000m, 0m), (withCost.GrossDelta, withCost.DepreciationDelta, withCost.ReserveDelta, withCost.Result));
+
+        // Fara costul de inlocuire: metoda neta (brutul = valoarea justa); pe o fisa cu valoare neta costul nu se foloseste.
+        var without = RevaluationCalculator.Compute(Revalued(18_000m, 60_000m, 60_000m), RevaluationMethods.Gross, Cents);
+        Assert.Equal((-42_000m, -60_000m, 18_000m), (without.GrossDelta, without.DepreciationDelta, without.ReserveDelta));
+        var notZero = RevaluationCalculator.Compute(Revalued(50_000m, 100_000m, 60_000m) with { ReplacementCost = 120_000m }, RevaluationMethods.Net, Cents);
+        Assert.Equal((-50_000m, -60_000m), (notZero.GrossDelta, notZero.DepreciationDelta));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
     public void A_decrease_consumes_the_reserve_first_and_the_rest_is_an_expense()
     {
         var delta = RevaluationCalculator.Compute(Revalued(50_000m, 100_000m, 40_000m, reserve: 5_000m), RevaluationMethods.Net, Cents);

@@ -247,9 +247,12 @@ export interface RevaluationLineDraft {
   readonly name: string;
   readonly fairValue: string;
   readonly remainingLife: string;
+  /** Costul de înlocuire brut din raport (răspunsul 6): la fișa cu valoarea netă zero dă brutul nou; gol = metoda netă. */
+  readonly replacementCost?: string;
 }
 
-export type RevaluationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.rev.fairValueRequired' | 'fa.mvm.lifeInvalid';
+export type RevaluationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.rev.fairValueRequired' | 'fa.mvm.lifeInvalid'
+  | 'fa.rev.replacementCostInvalid';
 
 /** allowMissing: reevaluarea în masă (MVM-REVM) păstrează în ciornă fișele fără valoare justă (vin din import); validarea le cere. */
 export function revaluationErrors(date: string, lines: readonly RevaluationLineDraft[], allowMissing = false): RevaluationErrorKey[] {
@@ -266,6 +269,15 @@ export function revaluationErrors(date: string, lines: readonly RevaluationLineD
   if (lines.some((l) => !lifeOk(l.remainingLife))) {
     errors.push('fa.mvm.lifeInvalid');
   }
+  if (lines.some((l) => {
+    const text = (l.replacementCost ?? '').trim();
+    if (text === '') return false;
+    const cost = parseAmount(text);
+    const fair = parseAmount(l.fairValue);
+    return cost === undefined || cost <= 0 || (fair !== undefined && cost < fair);
+  })) {
+    errors.push('fa.rev.replacementCostInvalid');
+  }
   return errors;
 }
 
@@ -273,6 +285,7 @@ export const revaluationLineBody = (l: RevaluationLineDraft) => ({
   assetId: l.assetId,
   recoverableValue: l.fairValue.trim() === '' ? null : (parseAmount(l.fairValue) ?? null),
   remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
+  replacementCost: (l.replacementCost ?? '').trim() === '' ? null : (parseAmount(l.replacementCost ?? '') ?? null),
   asComponent: false,
 });
 

@@ -159,6 +159,7 @@ function RevaluationLines({ document }: { readonly document: ValueChange }) {
         <tr>
           <th scope="col">{t('fa.asset.col.asset')}</th>
           <th scope="col" className="num">{t('fa.rev.fairValue')}</th>
+          <th scope="col" className="num">{t('fa.rev.replacementCost')}</th>
           <th scope="col" className="num">{t('fa.rev.netChange')}</th>
           <th scope="col" className="num">{t('fa.mvm.remainingLife')}</th>
         </tr>
@@ -168,6 +169,7 @@ function RevaluationLines({ document }: { readonly document: ValueChange }) {
           <tr key={l.id}>
             <td><Link to={`/mijloace-fixe/fise?id=${l.assetId}`}><span className="mono">{l.inventoryNumber}</span> {l.assetName}</Link></td>
             <td className="num">{money(l.recoverableValue)}</td>
+            <td className="num">{l.replacementCost == null ? '—' : money(l.replacementCost)}</td>
             <td className="num">{money(l.amount)}</td>
             <td className="num">{l.remainingLifeMonths ?? '—'}</td>
           </tr>
@@ -228,6 +230,7 @@ function RevaluationBooks({ document }: { readonly document: ValueChange }) {
 const linesOf = (document: ValueChange | undefined): RevaluationLineDraft[] => (document?.lines ?? []).map((l) => ({
   assetId: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName,
   fairValue: l.recoverableValue == null ? '' : String(l.recoverableValue), remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths),
+  replacementCost: l.replacementCost == null ? '' : String(l.replacementCost),
 }));
 
 /** Ciorna reevaluarii (MVM-REV): antetul si, pe fisa, valoarea justa din raport si durata ramasa noua (optionala). */
@@ -338,6 +341,7 @@ function RevaluationForm({ document, options, canSave, allowMissing = false, onS
               <tr>
                 <th scope="col">{t('fa.asset.col.asset')}</th>
                 <th scope="col">{t('fa.rev.fairValue')}</th>
+                <th scope="col">{t('fa.rev.replacementCost')}</th>
                 <th scope="col">{t('fa.mvm.remainingLife')}</th>
                 <th scope="col"><span className="sr-only">{t('fa.bmf.remove')}</span></th>
               </tr>
@@ -349,6 +353,10 @@ function RevaluationForm({ document, options, canSave, allowMissing = false, onS
                   <td>
                     <input className="cell-input num" inputMode="decimal" value={l.fairValue} aria-label={t('fa.rev.fairValue')}
                       onChange={(e) => setLine(i, { fairValue: e.target.value })} />
+                  </td>
+                  <td>
+                    <input className="cell-input num" inputMode="decimal" value={l.replacementCost ?? ''} placeholder={t('fa.rev.replacementCostHint')}
+                      aria-label={t('fa.rev.replacementCost')} onChange={(e) => setLine(i, { replacementCost: e.target.value })} />
                   </td>
                   <td>
                     <input className="cell-input num" inputMode="numeric" value={l.remainingLife} placeholder={t('fa.rev.lifeUnchanged')}

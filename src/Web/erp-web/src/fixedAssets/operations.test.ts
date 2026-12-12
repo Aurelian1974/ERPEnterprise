@@ -110,11 +110,18 @@ describe('reevaluarea (m4-04)', () => {
     expect(revaluationErrors('', [])).toEqual(['fa.mvm.dateRequired', 'fa.mvm.linesRequired']);
     // Reevaluarea în masă păstrează în ciornă fișele fără valoare (vin din import).
     expect(revaluationErrors('2026-11-30', [rev('')], true)).toEqual([]);
-    expect(revaluationLineBody(rev('')).recoverableValue).toBeNull();
+    expect(revaluationLineBody(rev('')).recoverableValue).toBeNull();  });
+
+  it('costul de înlocuire e opțional, pozitiv și cel puțin valoarea justă (răspunsul 6)', () => {
+    expect(revaluationErrors('2026-11-30', [{ ...rev('18.000,00'), replacementCost: '72.000,00' }])).toEqual([]);
+    expect(revaluationErrors('2026-11-30', [{ ...rev('18.000,00'), replacementCost: '10.000,00' }])).toEqual(['fa.rev.replacementCostInvalid']);
+    expect(revaluationLineBody({ ...rev('18.000,00'), replacementCost: '72.000,00' }).replacementCost).toBe(72000);
+    expect(revaluationLineBody(rev('18.000,00')).replacementCost).toBeNull();
   });
 
   it('trimite valoarea justă ca valoare recuperabilă, fără sumă', () => {
-    expect(revaluationLineBody(rev('1.080.000,00', '240'))).toEqual({ assetId: 7, recoverableValue: 1_080_000, remainingLifeMonths: 240, asComponent: false });
+    expect(revaluationLineBody(rev('1.080.000,00', '240'))).toEqual({ assetId: 7, recoverableValue: 1_080_000, remainingLifeMonths: 240, replacementCost: null,
+      asComponent: false });
   });
 });
 

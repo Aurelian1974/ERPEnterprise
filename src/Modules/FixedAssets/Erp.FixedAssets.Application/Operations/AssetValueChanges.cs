@@ -88,13 +88,13 @@ public static class ValueChangeOperations
 public sealed record AssetValueChangeLineInput(long AssetId, decimal? Amount = null, short? RemainingLifeMonths = null, bool AsComponent = false,
     string? ComponentName = null, long? InvoiceId = null, long? InvoiceLineId = null, string? Notes = null, decimal? RecoverableValue = null,
     string? BookCode = null, int? NewDepreciationProfileId = null, decimal? NewSalvageValue = null, decimal? NewUnitsTotal = null, int? NewAssetGroupId = null,
-    int? NewClassificationId = null, byte? ReclassCause = null);
+    int? NewClassificationId = null, byte? ReclassCause = null, decimal? ReplacementCost = null);
 
 public sealed record AssetValueChangeLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     int AssetGroupId, byte ComponentPolicy, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent, string? ComponentName,
     long? ComponentAssetId, string? ComponentInventoryNumber, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId,
     int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue, int? NewClassificationId = null,
-    int? OldAssetGroupId = null, byte? ReclassCause = null, decimal? TaxPriorYearsDifference = null);
+    int? OldAssetGroupId = null, byte? ReclassCause = null, decimal? TaxPriorYearsDifference = null, decimal? ReplacementCost = null);
 
 /// <summary>
 /// Un regim al unei fise din document (si al componentelor create): valorile si durata curente, lunile ramase si sumele documentului (documentul se
@@ -118,7 +118,7 @@ public sealed record SavedAssetValueChange(long Id, byte[] RowVersion);
 public sealed record ValueChangeLineRecord(short LineNumber, long AssetId, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent,
     string? ComponentName, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId, int? NewDepreciationProfileId,
     decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue = null, int? NewClassificationId = null,
-    byte? ReclassCause = null);
+    byte? ReclassCause = null, decimal? ReplacementCost = null);
 
 public sealed record AssetValueChangeRecord(long? Id, int CompanyId, int TransactionTypeId, string ChangeKind, DateOnly DocumentDate, DateOnly EffectiveMonth,
     int? ReasonId, long? ConstructionId, string? Notes, IReadOnlyList<ValueChangeLineRecord> Lines, byte[]? RowVersion);
@@ -243,6 +243,8 @@ internal static class ValueChangeRules
             l.RuleFor(x => x.Notes).MaximumLength(400).WithMessage("Observațiile liniei au cel mult 400 de caractere.");
             l.RuleFor(x => x.RecoverableValue).GreaterThanOrEqualTo(0m).When(x => x.RecoverableValue is not null)
                 .WithMessage("Valoarea recuperabilă nu poate fi negativă.");
+            l.RuleFor(x => x.ReplacementCost).Must((x, v) => v is null || (v > 0m && x.RecoverableValue is not null && v >= x.RecoverableValue))
+                .WithMessage("Costul de înlocuire din raport este pozitiv și cel puțin egal cu valoarea justă.");
             l.RuleFor(x => x.ReclassCause).InclusiveBetween((byte)1, (byte)2).When(x => x.ReclassCause is not null)
                 .WithMessage("Cauza reclasificării este reclasificarea sau corectarea încadrării.");
         }).OverridePropertyName("lines");
@@ -644,7 +646,7 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
             kind == ValueChangeKinds.Revaluation ? l.RemainingLifeMonths : null, false, null,
             sources.Count == 0 ? null : FixedAssetDocumentTypes.AssetValueChange, sources.Count == 0 ? null : impairmentId,
             sources.TryGetValue(l.AssetId, out var sourceLine) ? sourceLine : null, null, null, null, null, ValueChangeRules.Text(l.Notes),
-            l.RecoverableValue)).ToList();
+            l.RecoverableValue, ReplacementCost: l.ReplacementCost)).ToList();
         return await store.SaveAsync(new AssetValueChangeRecord(id, context.CompanyId, tx.Id, kind, documentDate,
             ValueChangeRules.EffectiveMonth(documentDate, effective), reasonId, null, ValueChangeRules.Text(notes), lines, rowVersion),
             context.UserId, ct).ConfigureAwait(false);

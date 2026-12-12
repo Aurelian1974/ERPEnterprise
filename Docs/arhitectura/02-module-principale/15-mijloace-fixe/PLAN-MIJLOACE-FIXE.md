@@ -468,7 +468,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 
-- Reevaluarea fișei cu valoarea netă zero: costul de înlocuire brut din raport, durata rămasă obligatorie, textul de politică în raport (M4.4; răspunsul 6).
 - Compunerea fișelor nepuse în funcțiune și adăugarea la o fișă existentă, cu opțiunea duratei (M4.8; răspunsul 10).
 - Subvențiile pentru investiții `4751`/`4752`/`4758` urmărite pe fișă, ca să intre în `InvestmentSupport` din D406 active (donațiile și plusurile intră din 12.12.2026) (M7.6, M7.8; răspunsul 14).
 - Clasificarea imobilelor pe fișă (construcție nouă, teren construibil, veche, teren neconstruibil) și opțiunea de taxare, pentru regimul TVA din `FV-MF` (M5.3; răspunsul 13).
@@ -483,6 +482,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Tabloul de bord: liste proprii pentru rândurile „De făcut”; căutarea etichetei deteriorate și în afara locației deschise, cu seria și la obiectele de inventar; coada etichetelor de reînnoit și pentru obiectele de inventar (M7.7a).
 - Fișa pe persoană cu mișcările bunurilor terților; DataMatrix cu mai multe câmpuri; previzualizarea formatului de etichetă (M7.7b).
 - Ecranul „Estimări și reclasificări” cu câmpul unităților totale (fără machetă) (M4.6).
+- Raportul reevaluării (procesul-verbal tipărit) cu textul politicii contabile pentru fișele cu valoarea netă zero, dintr-o setare a firmei (M4.4; răspunsul 6).
 - „Istoric”: etichete pentru felul mișcării în locul codurilor tehnice; lățimea listelor Locație și Centru de cost în m4-07/m4-08 (M4.9).
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
 - Filtrul pe tranzacție al registrului ieșirilor în ecran (M5.7); filtrele de dată pe `DateInput` (`zz.ll.aaaa`); fișa mijlocului fix nu mai iese din pagină (M5.7).
@@ -512,7 +512,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 3 | Deșeurile din casare | `3028` / `3024` implicit, fără `371` | făcut (12.12.2026): grupa articolului → rolul `RecoveredMaterialStock` → gestiunea |
 | 4 | Sponsorizarea | valoarea netă (+ TVA autofactură) | rămâne; avertismentul: făcut (12.12.2026); TVA și plafonul: 5.5 |
 | 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | făcut (12.12.2026): planul-umbră la metoda liniară; plafonul și politica existau |
-| 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | 5.1 |
+| 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | făcut (12.12.2026): costul de înlocuire pe linie; textul politicii: raportul reevaluării, 5.1 Ecrane |
 | 7 | Rezerva la ieșire | după deductibilitatea ieșirii | lipsurile: făcut (12.12.2026), cu indicatorul de calamitate; 5.4 (aportul simplu) |
 | 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | făcut cu plafonul separat la reluare (`65422`, 12.12.2026) |
 | 9 | Reclasificarea | durata rămâne; la corectarea încadrării se recalculează | făcut (cauza pe linie, 12.12.2026) |

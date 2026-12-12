@@ -24,7 +24,7 @@ BEGIN
                    FROM fa.AssetLedger AS g
                    WHERE g.AssetId = b.AssetId AND g.BookCode = b.BookCode AND g.MovementType = 'REVALUATION'), 0) AS PriorResult,
            gr.Id AS AssetGroupId, gr.Code AS AssetGroupCode, gr.AssetAccountCode, gr.DepreciationAccountCode, gr.ImpairmentAccountCode,
-           gr.RevaluationReserveAccountCode AS ReserveAccountCode
+           gr.RevaluationReserveAccountCode AS ReserveAccountCode, l.ReplacementCost
     FROM fa.AssetValueChangeLine AS l
     JOIN fa.AssetValueChange AS d ON d.Id = l.AssetValueChangeId AND d.CompanyId = @CompanyId
     JOIN fa.Asset AS a ON a.Id = l.AssetId
