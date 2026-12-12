@@ -17,4 +17,14 @@ public sealed class FixedAssetStatementQuery(IDbSession session) : IFixedAssetSt
                 ToMonth = new DateTime(to.Year, to.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
             },
             session.Transaction, 120, CommandType.StoredProcedure, cancellationToken: ct))];
+
+    public async Task<IReadOnlyList<FixedAssetScrapDto>> GetScrapByCostCenterAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<FixedAssetScrapDto>(new CommandDefinition("fa.usp_Report_FixedAssetScrap",
+            new
+            {
+                CompanyId = companyId,
+                FromMonth = new DateTime(from.Year, from.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
+                ToMonth = new DateTime(to.Year, to.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
+            },
+            session.Transaction, 120, CommandType.StoredProcedure, cancellationToken: ct))];
 }

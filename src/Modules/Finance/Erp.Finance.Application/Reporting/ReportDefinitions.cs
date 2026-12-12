@@ -135,9 +135,10 @@ public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAsset
         var turnoverDims = withDims ? await Read(false, true).ConfigureAwait(false) : [];
         var dimensions = data.Dimensions.ToDictionary(d => (d.DimensionType, d.Code.ToUpperInvariant()), d => d.Id);
         var statementQuery = fixedAssets.FirstOrDefault();
-        var scrap = statementQuery is not null && formulas.Any(f => UsesScrap(f))
-            ? await statementQuery.GetAsync(companyId, from, to, ct).ConfigureAwait(false)
-            : [];
+        var usesScrap = statementQuery is not null && formulas.Any(f => UsesScrap(f));
+        var scrap = usesScrap ? await statementQuery!.GetAsync(companyId, from, to, ct).ConfigureAwait(false) : [];
+        // Coloanele filtrate pe centrul de cost iau casarile pe centrul liniei de casare (plan 5.1); fisele nu au proiect, deci filtrul pe proiect da 0.
+        var scrapByCostCenter = usesScrap && withDims ? await statementQuery!.GetScrapByCostCenterAsync(companyId, from, to, ct).ConfigureAwait(false) : [];
 
         IEnumerable<BalanceRow> Filter(IEnumerable<BalanceRow> rows, string kind, string code)
         {
@@ -150,8 +151,22 @@ public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAsset
         {
             if (a.Measure == AccountMeasure.FixedAssetScrap)
             {
-                return a.DimensionKind is not null || filter is not null ? [] : [.. scrap.Where(s => s.GrossScrapped != 0 && a.Accounts.Any(x => x.Matches(s.AccountCode)))
-                    .Select(s => (s.AccountCode, closingRows.FirstOrDefault(r => r.AccountCode == s.AccountCode)?.AccountName ?? s.AccountCode, s.GrossScrapped))];
+                string Name(string code) => closingRows.FirstOrDefault(r => r.AccountCode == code)?.AccountName ?? code;
+                if (a.DimensionKind is null && filter is null)
+                {
+                    return [.. scrap.Where(s => s.GrossScrapped != 0 && a.Accounts.Any(x => x.Matches(s.AccountCode)))
+                        .Select(s => (s.AccountCode, Name(s.AccountCode), s.GrossScrapped))];
+                }
+
+                var costCenters = new[] { (Kind: a.DimensionKind, Code: a.DimensionCode), (Kind: filter?.Kind, Code: filter?.Code) }.Where(d => d.Kind is not null).ToList();
+                if (costCenters.Any(d => d.Kind != "CC"))
+                {
+                    return [];
+                }
+
+                var ids = costCenters.Select(d => dimensions.TryGetValue(("COST_CENTER", d.Code!.ToUpperInvariant()), out var v) ? v : -1).Distinct().ToList();
+                return ids.Count != 1 ? [] : [.. scrapByCostCenter.Where(s => s.CostCenterId == ids[0] && a.Accounts.Any(x => x.Matches(s.AccountCode)))
+                    .GroupBy(s => s.AccountCode).Select(g => (g.Key, Name(g.Key), g.Sum(s => s.GrossScrapped))).Where(r => r.Item3 != 0)];
             }
 
             var turnover = a.Measure is AccountMeasure.TurnoverDebit or AccountMeasure.TurnoverCredit;

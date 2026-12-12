@@ -465,7 +465,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Inventarierea: componentele (fișe cu părinte) în listă; avertismentul de mișcare ține cont de sursa unei linii noi de transfer OB; atașamentul deciziei într-un câmp propriu; coloanele „Valoarea de inventar” și deprecierea completate în listele tipărite (M7.1).
 - Bunurile terților: legătura cu contractul de achiziții (A1), numărul de inventar ales, nu text liber (M6.7).
 - Durata rămasă la transferul în grup ca opțiune pe document (M5.4).
-- `DC` în F40 ține cont de filtrul de dimensiune al coloanei (M7.5).
 - Starea bunului pe fiecare fișă a procesului-verbal de casare, nu numai în motiv și observații (M5.1).
 - Amortizarea accelerată fiscală pentru brevete și programe pe grupele necorporale: marcajul pe grupă, după regula verificată pe textul oficial al Codului fiscal (M1).
 

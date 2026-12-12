@@ -11,8 +11,14 @@ public sealed record FixedAssetStatementRowDto(string AccountCode, string? Depre
     decimal DepreciationDecreases, decimal DepreciationClosing, decimal ImpairmentOpening, decimal ImpairmentIncreases, decimal ImpairmentDecreases,
     decimal ImpairmentClosing);
 
+/// <summary>„Din care dezmembrari si casari” pe contul grupei si pe centrul de cost al liniei de casare (null = fara centru), pentru coloanele F40 filtrate.</summary>
+public sealed record FixedAssetScrapDto(string AccountCode, int? CostCenterId, decimal GrossScrapped);
+
 public interface IFixedAssetStatementQuery
 {
     /// <summary>Pentru C5: situatia pe lunile perioadei From..To (exercitiul financiar), din jurnalul de valori.</summary>
     Task<IReadOnlyList<FixedAssetStatementRowDto>> GetAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
+
+    /// <summary>Pentru C5: casarile perioadei pe cont si centru de cost (functia DC a unei coloane cu filtru pe centrul de cost; plan 5.1).</summary>
+    Task<IReadOnlyList<FixedAssetScrapDto>> GetScrapByCostCenterAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 }

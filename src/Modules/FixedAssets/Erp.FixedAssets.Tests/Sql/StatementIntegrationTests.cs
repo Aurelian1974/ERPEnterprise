@@ -29,7 +29,7 @@ public sealed class StatementIntegrationTests(FixedAssetsDatabase database) : Fi
 
     private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
 
-    private async Task<long> Asset(string name, decimal value)
+    private async Task<long> Asset(string name, decimal value, int? costCenter = null)
     {
         var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'AUTO'", new { Database.CompanyId });
         var location = await Query<int>("""
@@ -37,7 +37,7 @@ public sealed class StatementIntegrationTests(FixedAssetsDatabase database) : Fi
                 INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'CJ-F40', N'Depozit F40', 1, 1);
             SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'CJ-F40';
             """, new { Database.CompanyId });
-        var line = new AssetIntakeLineInput(name, group, null, value, 1, LocationId: location, ResponsibleEmployeeId: await Admin());
+        var line = new AssetIntakeLineInput(name, group, null, value, 1, LocationId: location, ResponsibleEmployeeId: await Admin(), CostCenterId: costCenter);
         var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), new DateOnly(2026, 11, 10), null, null, "Aport", null, null, false, null,
             [line], null));
         var intake = await Send(new GetAssetIntake((await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion))).Id));
@@ -105,6 +105,24 @@ public sealed class StatementIntegrationTests(FixedAssetsDatabase database) : Fi
 
         Assert.Equal(before + 48_500m, rows.Where(r => r.AccountCode == account).Sum(r => r.GrossScrapped));
         Assert.Equal(f40Before + 48_500m, await F40("F40.21.4"));
+
+        // Coloanele F40 filtrate pe centrul de cost: casarile pe centrul liniei de casare (plan 5.1); fisa fara centru ramane pe null.
+        var costCenter = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-F40')
+                INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', N'CC-F40', N'Atelier F40', 1);
+            SELECT Id FROM core.DimensionValue WHERE CompanyId = @CompanyId AND DimensionType = 'COST_CENTER' AND Code = N'CC-F40';
+            """, new { Database.CompanyId });
+        await Scrap(await Asset("Autoutilitară (casare F40, atelier)", 30_000m, costCenter));
+        IReadOnlyList<FixedAssetScrapDto> byCostCenter = [];
+        await using (var provider = Services(null, null))
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            byCostCenter = await scope.ServiceProvider.GetRequiredService<IFixedAssetStatementQuery>().GetScrapByCostCenterAsync(Database.CompanyId, From, To, Ct);
+        }
+
+        Assert.Equal(30_000m, byCostCenter.Single(r => r.AccountCode == account && r.CostCenterId == costCenter).GrossScrapped);
+        Assert.Equal((await Statement()).Where(r => r.AccountCode == account).Sum(r => r.GrossScrapped),
+            byCostCenter.Where(r => r.AccountCode == account).Sum(r => r.GrossScrapped));
 
         // Vederea publicata are miscarile fisei (intrarea si casarea).
         Assert.Equal(0m, await Query<decimal>("SELECT SUM(GrossDelta) FROM fa.vw_AssetLedgerFact WHERE AssetId = @Id AND BookCode = 'BOOK'", new { Id = truck }));
