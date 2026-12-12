@@ -26,6 +26,9 @@ USING (VALUES
     ('InventoryObjectInUse',       N'Obiecte de inventar în folosință (8039)',          N'Override → rolul InventoryObjectInUse → implicit'),
     ('ContributionInKind',         N'Aport în natură (456)',                            N'Override → rolul ContributionInKind → implicit'),
     ('DonationReceived',           N'Donații primite (4753)',                           N'Override → rolul DonationReceived → implicit'),
+    -- Plusul la inventar si reluarea la venituri a donatiilor si plusurilor (02.15 M7.8; OMFP 1802 pct. 394 alin. (3), functiunea contului 475).
+    ('InventorySurplusReceived',   N'Plusuri de inventar de natura imobilizărilor (4754)', N'Override → rolul InventorySurplusReceived → implicit'),
+    ('InvestmentSubsidyIncome',    N'Venituri din subvenții pentru investiții (7584)',  N'Override → rolul InvestmentSubsidyIncome → implicit'),
     ('RecoveredMaterialIncome',    N'Venituri din materialele recuperate la casare (7588)', N'Override → rolul RecoveredMaterialIncome → implicit'),
     ('DonationExpense',            N'Donații acordate (6582)',                          N'Override → rolul DonationExpense → implicit'),
     ('ContributedInvestment',      N'Titlurile primite pentru aport (261-265)',         N'Override (contul ales pe document) → rolul ContributedInvestment → implicit'),
@@ -77,7 +80,7 @@ FROM (VALUES ('DepreciationExpense', N'6811'), ('ImpairmentExpense', N'6813'), (
              ('DonationReceived', N'4753'), ('RecoveredMaterialIncome', N'7588'), ('DonationExpense', N'6582'), ('ContributedInvestment', N'265'),
              ('AssetContributionGain', N'768'), ('AssetContributionLoss', N'668'), ('ChargeReceivableEmployee', N'4282'),
              ('ChargeReceivableThirdParty', N'461'), ('ChargeIncome', N'7581'), ('ThirdPartyAssetsRented', N'8031'),
-             ('ThirdPartyAssetsCustody', N'8033')) AS v (Role, Code)
+             ('ThirdPartyAssetsCustody', N'8033'), ('InventorySurplusReceived', N'4754'), ('InvestmentSubsidyIncome', N'7584')) AS v (Role, Code)
 JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = v.Code
 WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccountRoleAssignment AS r WHERE r.CompanyId IS NULL AND r.Role = v.Role AND r.PartnerKind IS NULL
                   AND r.CurrencyCode IS NULL);

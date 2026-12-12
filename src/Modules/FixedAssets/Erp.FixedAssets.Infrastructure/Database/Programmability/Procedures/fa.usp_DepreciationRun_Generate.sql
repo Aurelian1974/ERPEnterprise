@@ -15,6 +15,9 @@ BEGIN
     -- 4. Liniile SURPLUS_TRANSFER (M4.4, RevaluationSurplusTransfer = 1): pe BOOK si pe TAX (grupele cu RevaluationAffectsTax) cu rezerva din reevaluare,
     --    diferenta dintre amortizarea lunii (pe valoarea reevaluata) si cota de pe costul istoric (HistoricalDepreciation a primei reevaluari), cel mult
     --    rezerva ramasa; o linie pe regim, in luna documentului. Pe BOOK da nota 105 = 1175, pe TAX rezerva devenita impozabila.
+    -- 5. Liniile GRANT_RELEASE (pasul M7.8): pe BOOK, la fisele intrate prin donatie sau plus la inventar cu sold de reluat (fa.tvf_AssetGrant),
+    --    cota din amortizarea lunii corespunzatoare partii din valoarea bruta acoperite de sold (soldul / brutul), cel mult soldul; in luna in care fisa
+    --    se amortizeaza complet, tot soldul. Da nota 4753/4754 = 7584 (OMFP 1802 pct. 394 alin. (3), functiunea contului 475).
     -- Ciorna existenta a lunii se regenereaza; luna validata e refuzata (65255). Cu @Simulate = 1 nu scrie nimic si intoarce aceleasi agregate ca _Get.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -162,10 +165,25 @@ BEGIN
         ) AS t
         WHERE t.Difference > 0;
 
+    INSERT INTO #Lines (AssetId, AssetBookId, BookCode, AssetGroupId, CostCenterId, LineKind, PlanMonth, Amount, Units, IsLastMonth)
+    SELECT t.AssetId, t.AssetBookId, 'BOOK', t.AssetGroupId, t.CostCenterId, 'GRANT_RELEASE', @PeriodMonth,
+           CASE WHEN t.IsLast = 1 OR t.Proposed >= t.Remaining THEN t.Remaining ELSE t.Proposed END, NULL, 0
+    FROM (
+        SELECT l.AssetId, l.AssetBookId, l.AssetGroupId, MAX(l.CostCenterId) AS CostCenterId, MAX(CAST(l.IsLastMonth AS tinyint)) AS IsLast,
+               MAX(g.Remaining) AS Remaining,
+               CAST(ROUND(SUM(l.Amount) * MAX(g.Amount) / NULLIF(MAX(v.GrossValue), 0), 2) AS decimal(19,2)) AS Proposed
+        FROM #Lines AS l
+        JOIN fa.tvf_AssetGrant(@CompanyId) AS g ON g.AssetId = l.AssetId
+        JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = 'BOOK'
+        WHERE l.BookCode = 'BOOK' AND l.LineKind IN ('REGULAR', 'CATCH_UP') AND g.Remaining > 0
+        GROUP BY l.AssetId, l.AssetBookId, l.AssetGroupId
+    ) AS t
+    WHERE t.Proposed > 0 OR t.IsLast = 1;
+
     DECLARE @Book decimal(19,2), @Tax decimal(19,2), @Ifrs decimal(19,2), @Surplus decimal(19,2), @Assets int;
-    SELECT @Book = ISNULL(SUM(CASE WHEN BookCode = 'BOOK' AND LineKind <> 'SURPLUS_TRANSFER' THEN Amount END), 0),
-           @Tax = ISNULL(SUM(CASE WHEN BookCode = 'TAX' AND LineKind <> 'SURPLUS_TRANSFER' THEN Amount END), 0),
-           @Ifrs = ISNULL(SUM(CASE WHEN BookCode = 'IFRS' AND LineKind <> 'SURPLUS_TRANSFER' THEN Amount END), 0),
+    SELECT @Book = ISNULL(SUM(CASE WHEN BookCode = 'BOOK' AND LineKind IN ('REGULAR', 'CATCH_UP') THEN Amount END), 0),
+           @Tax = ISNULL(SUM(CASE WHEN BookCode = 'TAX' AND LineKind IN ('REGULAR', 'CATCH_UP') THEN Amount END), 0),
+           @Ifrs = ISNULL(SUM(CASE WHEN BookCode = 'IFRS' AND LineKind IN ('REGULAR', 'CATCH_UP') THEN Amount END), 0),
            @Surplus = ISNULL(SUM(CASE WHEN BookCode = 'BOOK' AND LineKind = 'SURPLUS_TRANSFER' THEN Amount END), 0),
            @Assets = COUNT(DISTINCT AssetId)
     FROM #Lines;

@@ -23,6 +23,22 @@ public sealed class DisposalRulesTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M7-A3")]
+    public void The_exit_releases_the_rest_of_the_donation_or_surplus_with_the_intake_operation_and_reverses_it_with_the_opposite_sign()
+    {
+        var surplus = Effect("BOOK", 600m, 100m, 0m) with { GrantRelease = 500m, GrantOperation = "COUNT_SURPLUS" };
+
+        var payload = DisposalAccounting.Build(34, "IMF 000034", null, new DateOnly(2026, 12, 28), [surplus], reversal: false)!;
+        var grant = Assert.Single(payload.Components, c => c.Component == DisposalAccounting.GrantComponent);
+        Assert.Equal(("COUNT_SURPLUS", 500m), (grant.OperationTypeCode, grant.AmountRon));
+        Assert.Equal(-500m, DisposalAccounting.Build(34, "IMF 000034", null, new DateOnly(2026, 12, 28), [surplus], reversal: true)!
+            .Components.Single(c => c.Component == DisposalAccounting.GrantComponent).AmountRon);
+        // Fara sold de reluat (fisa cumparata), nicio componenta GrantRelease.
+        Assert.DoesNotContain(DisposalAccounting.Build(35, "IMF 000035", null, new DateOnly(2026, 12, 28), [Effect("BOOK", 600m, 100m, 0m)], reversal: false)!
+            .Components, c => c.Component == DisposalAccounting.GrantComponent);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M5-A8")]
     public void The_reversal_note_has_the_opposite_amounts_and_a_fully_written_off_asset_has_no_net_line()
     {

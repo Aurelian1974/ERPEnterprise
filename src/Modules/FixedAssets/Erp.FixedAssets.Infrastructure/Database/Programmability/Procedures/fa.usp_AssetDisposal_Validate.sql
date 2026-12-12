@@ -109,12 +109,15 @@ BEGIN
     JOIN fa.Asset AS a ON a.Id = l.AssetId
     WHERE l.AssetDisposalId = @Id;
 
+    -- Soldul donatiei sau al plusului la inventar (M7.8) trece la venituri la iesire (4753/4754 = 7584), pe regimul BOOK.
     INSERT INTO fa.AssetDisposalLineBook (AssetDisposalLineId, BookCode, GrossValue, AccumulatedDepreciation, ExitDepreciation, ExitMonths, Impairment,
-        RevaluationReserve)
+        RevaluationReserve, GrantRelease)
     SELECT l.Id, v.BookCode, v.GrossValue, v.AccumulatedDepreciation,
-           ISNULL(x.Amount, 0), ISNULL(x.Months, 0), v.Impairment, v.RevaluationReserve
+           ISNULL(x.Amount, 0), ISNULL(x.Months, 0), v.Impairment, v.RevaluationReserve,
+           CASE WHEN v.BookCode = 'BOOK' AND gr.Remaining > 0 THEN gr.Remaining ELSE 0 END
     FROM fa.AssetDisposalLine AS l
     JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId
+    LEFT JOIN fa.tvf_AssetGrant(@CompanyId) AS gr ON gr.AssetId = l.AssetId
     OUTER APPLY (SELECT SUM(g.DepreciationDelta) AS Amount, SUM(CAST(g.MonthsDelta AS int)) AS Months
                  FROM fa.AssetLedger AS g
                  WHERE g.DocumentType = 'FixedAssets.AssetDisposal' AND g.DocumentId = @Id AND g.DocumentLineId = l.Id AND g.BookCode = v.BookCode
@@ -174,9 +177,9 @@ BEGIN
             ModifiedBy = @UserId
         FROM fa.DepreciationRun AS r
         JOIN @Runs AS x ON x.Id = r.Id
-        CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN l.BookCode = 'BOOK' AND l.LineKind <> 'SURPLUS_TRANSFER' THEN l.Amount END), 0) AS Book,
-                            ISNULL(SUM(CASE WHEN l.BookCode = 'TAX' AND l.LineKind <> 'SURPLUS_TRANSFER' THEN l.Amount END), 0) AS Tax,
-                            ISNULL(SUM(CASE WHEN l.BookCode = 'IFRS' AND l.LineKind <> 'SURPLUS_TRANSFER' THEN l.Amount END), 0) AS Ifrs,
+        CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN l.BookCode = 'BOOK' AND l.LineKind IN ('REGULAR', 'CATCH_UP') THEN l.Amount END), 0) AS Book,
+                            ISNULL(SUM(CASE WHEN l.BookCode = 'TAX' AND l.LineKind IN ('REGULAR', 'CATCH_UP') THEN l.Amount END), 0) AS Tax,
+                            ISNULL(SUM(CASE WHEN l.BookCode = 'IFRS' AND l.LineKind IN ('REGULAR', 'CATCH_UP') THEN l.Amount END), 0) AS Ifrs,
                             ISNULL(SUM(CASE WHEN l.BookCode = 'BOOK' AND l.LineKind = 'SURPLUS_TRANSFER' THEN l.Amount END), 0) AS Surplus,
                             COUNT(DISTINCT l.AssetId) AS Assets
                      FROM fa.DepreciationRunLine AS l WHERE l.DepreciationRunId = r.Id) AS t;

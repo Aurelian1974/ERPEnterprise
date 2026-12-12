@@ -130,7 +130,7 @@ public sealed record AssetDisposalRecord(long? Id, int CompanyId, int Transactio
 /// <summary>Valorile unei linii pe un regim dupa validare sau stornare (fa.usp_AssetDisposal_Effects).</summary>
 public sealed record DisposalEffect(long LineId, long AssetId, string InventoryNumber, int? AssetGroupId, int? CostCenterId, long? ParentLineId,
     decimal? IncomeAmount, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation, decimal ExitDepreciation, short ExitMonths,
-    decimal Impairment, decimal RevaluationReserve, decimal NetValue);
+    decimal Impairment, decimal RevaluationReserve, decimal NetValue, decimal GrantRelease = 0m, string? GrantOperation = null);
 
 public sealed record PostedAssetDisposal(IReadOnlyList<DisposalEffect> Effects, byte[] RowVersion);
 
@@ -282,6 +282,12 @@ public static class DisposalAccounting
     public const string ContributionLoss = "CONTRIBUTION_LOSS";
     public const string ContributionComponent = "AssetContribution";
 
+    /// <summary>
+    /// Reluarea la venituri a soldului donatiei sau al plusului la inventar (M7.8): „4753/4754 = 7584”, componenta GrantRelease cu operatia intrarii
+    /// (DONATION sau COUNT_SURPLUS), ca la amortizarea lunara.
+    /// </summary>
+    public const string GrantComponent = "GrantRelease";
+
     /// <summary>Lipsa imputata (M5.6): „4282 = 7581” pentru angajat, „461 = 7581” pentru tert (cu partenerul), fara TVA.</summary>
     public const string ChargeComponent = "AssetCharge";
     public const string ChargeEmployee = "CHARGE_EMPLOYEE";
@@ -306,6 +312,11 @@ public static class DisposalAccounting
             Add(e, Component, Impairment, e.Impairment, null);
             Add(e, Component, net, e.NetValue, e.CostCenterId);
             Add(e, Component, Reserve, e.RevaluationReserve, null);
+            if (e.GrantOperation is { } grant)
+            {
+                Add(e, GrantComponent, grant, e.GrantRelease, e.CostCenterId);
+            }
+
             if (kind != DisposalKinds.Contribution)
             {
                 continue;

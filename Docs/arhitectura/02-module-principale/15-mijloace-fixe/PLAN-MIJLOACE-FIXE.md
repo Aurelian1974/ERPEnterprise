@@ -85,6 +85,7 @@ Ordinea din specificație: M1 configurare → M2 registru și intrări → M3 am
 | M7.7a | Tabloul de bord (m7-07), „Încheie locația” pe telefon (mutat din M7.3), eticheta deteriorată pe telefon (căutarea după serie sau denumire, „etichetă de reînnoit” în coada de etichete, mutată din M7.2) | M7-A1…A8 (fluxurile) | ✓ |
 | M7.7b | Bunurile terților în fișa pe persoană („Include bunuri terți”, m6-03) și în predarea la plecare (mutate din M6.7), etichetele rămase (editarea formatelor și a seriilor numerelor de inventar, DataMatrix) | M7-A1…A8 (fluxurile) | ✓ |
 | M7.7c | E2E-ul inventarierii (pornire, scanare, diferențe, închidere) cu verificarea vizuală a ecranelor m7-01…m7-07 | M7-A1…A8 (fluxurile) | ✓ |
+| M7.8 | Contarea plusului `MFI-PLS` (`21x` = `4754`) și reluarea `4753` / `4754` = `7584`: lunar în `AML` (linia `GRANT_RELEASE`, în proporția amortizării contabile) și restul la ieșire | M7-A3, M5-A1 | ✓ Făcut (12.12.2026) |
 
 ## 4. Note de implementare
 
@@ -443,7 +444,9 @@ Riscuri: nota extrabilanțieră `8039` cu o singură parte poate să nu fie acce
 
 **M7.7c (11.12.2026).** E2E `e2e/fixed-assets-m7.spec.ts` (mediul Docker separat): datele prin API (o locație nouă, două bunuri ale terților, seria inventarierilor, un angajat cu utilizatorul lui, rolul `MEMBRU_COMISIE`, parola schimbată și 2FA-ul obligatoriu activat din test cu codul TOTP), apoi din ecran: pornirea inventarului (m7-01), scanarea pe telefon (412 px) a unui bun și „Încheie locația” cu celălalt lipsă (m7-02), rezolvarea lipsei „Fără acțiune” cu motivul, validarea și închiderea (m7-03); capturile m7-01…m7-03, rapoartele și tabloul de bord în `test-results/fa-m7`. Testul a găsit un defect: „Încheie locația” imediat după o scanare refuza ca offline, pentru că trimiterea scanării era încă în curs (coada plină); `flush` așteaptă acum trimiterea în curs. Capturile: textul investițiilor în curs a devenit „{count} în curs (cont 231)”. Administratorul E2E e cont de sistem și nu se poate lega de un angajat, de aceea scanarea folosește un utilizator nou.
 
-## 5. Rămase de făcut (verificat la 12.12.2026, după M5.8 și citirea normelor la conservare)
+**M7.8 (12.12.2026).** Decizia responsabilului proiectului (12.12.2026): plusul de mijloc fix la inventar se contează pe `4754` (OMFP 1802 pct. 394 alin. (3)), iar `4753` și `4754` se reiau pe `7584` pe măsura amortizării și, pentru rest, la ieșire. Migrarea `2026.12.233` adaugă felul `GRANT_RELEASE` în `CK_DepreciationRunLine_Kind` și `fa.AssetDisposalLineBook.GrantRelease`. `fa.tvf_AssetGrant` dă pe bun suma primită (intrările `Intake.Donation` și `Intake.CountSurplus` din jurnal, pe BOOK), operația (`DONATION`/`COUNT_SURPLUS`) și restul de reluat (fără liniile `GRANT_RELEASE` din `AML`-urile validate și fără reluarea ieșirilor validate). `fa.usp_DepreciationRun_Generate` adaugă linia `GRANT_RELEASE` = amortizarea contabilă a lunii × suma primită / valoarea brută, rotunjită la 2 zecimale, cu restul întreg în ultima lună sau când propunerea îl depășește; totalurile pe regim și nota de amortizare numără numai `REGULAR`/`CATCH_UP`, iar linia nu scrie în jurnal. Ieșirea validată reține restul pe `AssetDisposalLineBook`, iar `fa.usp_AssetDisposal_Effects` îl dă cu operația. Contarea: componenta `GrantRelease` în `AmortizareCalculata` și `MijlocFixIesit` (debit `4753` / `4754` după operație, credit `7584` cu centrul de cost), `AssetCost` pe `COUNT_SURPLUS` credit `4754` în `MijlocFixIntrat`/`MijlocFixAnulat`; cheile `InventorySurplusReceived` (`4754`) și `InvestmentSubsidyIncome` (`7584`) în seed-ul Finanțelor. Validarea `MFI-PLS` nu mai e refuzată, iar ciorna generată din inventar se completează pe loc (locul, responsabilul, centrul de cost), ca ciornele din factură, NIR și investiție. Teste: SQL `GrantReleaseIntegrationTests` (donația: cota lunii, nota `4753` = `7584`, restul la casare), `AssetCountResolutionIntegrationTests` (plusul completat, validat, contat `21x` = `4754`), unitar `DisposalRulesTests` (restul la ieșire și semnul opus la stornare).
+
+## 5. Rămase de făcut (verificat la 12.12.2026, după M7.8)
 
 Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele pașilor din secțiunea 4; punctele închise au fost scoase (rămân în notele pașilor). Fiecare punct are în paranteză cine îl închide sau unde intră; „fără pas” înseamnă că nu e încă planificat.
 
@@ -451,7 +454,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 
 **Decizii ale responsabilului proiectului**
 
-- Contarea plusului de mijloc fix la inventar (`MFI-PLS`): blochează închiderea unui inventar cu plus (M7.3).
 - Imputarea fără TVA, contrar deciziei 6 din M6 (M5.6, M6.3, M6.6).
 - Dreptul `Inv.Movement.Backdate` la casarea cu materiale recuperate (M5.2).
 - Cine emite factura `FV-MF` (M5.3).
@@ -464,6 +466,7 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - Baza sponsorizării (M5.7a).
 - Cota istorică a transferului rezervei și metoda brută pe valoare netă zero (M4.4).
 - Limita IAS 36 a reluării (M4.3); durata fiscală la reclasificare (M4.6); compunerea fișelor (M4.8).
+- Tratamentul fiscal al venitului `7584` din reluarea donației și a plusului și amortizarea fiscală a acestor bunuri (M7.8).
 
 **Verificări externe și fiscale**
 
@@ -497,6 +500,10 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - Service worker-ul pentru scanarea offline și tipărirea etichetelor locațiilor (M7.2).
 - E2E-ul fluxurilor cu documente (M5, M6, M7.3; cer date de stoc și mijloace fixe puse în funcțiune în baza E2E).
 - Verificarea vizuală a ecranelor M1, a formularelor M4.10 și a m7-04/m7-06.
+- Reluarea `475x` în ecranul m3-01 (indicatorul și tab-ul) și restul de reluat în fișa bunului (M7.8).
+- Compunerea fișelor nu mută restul de reluat al donației sau plusului pe fișa rezultată (M7.8).
+- `InvestmentSupport` din D406 active rămâne 0, deși `fa.tvf_AssetGrant` dă acum suma primită (M7.8).
+- Plusul de mijloc fix sub pragul de valoare: rezolvarea îl acceptă, dar intrarea `MFI-PLS` nu se poate valida; de rezolvat ca obiect de inventar (M7.8).
 
 ### 5.2 Pe pași
 
@@ -652,7 +659,6 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
   - Tipărirea etichetelor locațiilor nu există (fără pas).
   - Inventarul stocurilor (S6) nu folosește `BarcodeCamera` (planul Stocurilor).
 - **M7.3**
-  - **Decizie:** contarea plusului de mijloc fix (`MFI-PLS`, `Intake.CountSurplus`); până atunci validarea e refuzată (`FA_INTAKE_TRANSACTION_NOT_SUPPORTED`) și inventarul cu plus nu se poate închide.
   - Finanțele nu consumă `IAssetCountResultQuery` (registrul-inventar 14-1-2).
   - Plusul de obiecte de inventar și bunul extra trecut la o grupă OB nu generează document; intrarea S2 se face manual.
   - Bunul terților negăsit nu creează sarcină pentru administrator (notificările Nucleului).
@@ -687,3 +693,9 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - **M7.7c**
   - Banda filelor din Rapoarte (peste 12 file) depășește lățimea paginii; de așezat pe secțiuni ca în m7-05 (fără pas).
   - E2E-ul nu acoperă diferențele cu documente generate (lipsa imputată, plusul, mutarea); rămân în testele SQL (M7-A3).
+- **M7.8**
+  - Ecranul m3-01 nu arată reluarea `475x`; fișa nu arată restul de reluat (fără pas).
+  - Compunerea fișelor nu mută restul de reluat (fără pas).
+  - `InvestmentSupport` în D406 active rămâne 0 (fără pas).
+  - Plusul sub prag nu se poate valida ca mijloc fix (fără pas).
+  - Tratamentul fiscal al `7584` (contabilul).

@@ -167,6 +167,10 @@ public static class AssetAccountKeys
     public const string ContributionInKind = "ContributionInKind";
     public const string DonationReceived = "DonationReceived";
 
+    /// <summary>Plusul la inventar de natura imobilizarilor (4754) si venitul din reluarea donatiilor si plusurilor (7584), M7.8.</summary>
+    public const string InventorySurplusReceived = "InventorySurplusReceived";
+    public const string InvestmentSubsidyIncome = "InvestmentSubsidyIncome";
+
     /// <summary>Venitul din materialele recuperate la casare (7588), contrapartida intrarii NIR-REC (M5.2).</summary>
     public const string RecoveredMaterialIncome = "RecoveredMaterialIncome";
 
@@ -214,6 +218,8 @@ public static class AssetAccountKeys
         [ThirdPartyAssetsCustody] = "ThirdPartyAssetsCustody",
         [ContributionInKind] = "ContributionInKind",
         [DonationReceived] = "DonationReceived",
+        [InventorySurplusReceived] = "InventorySurplusReceived",
+        [InvestmentSubsidyIncome] = "InvestmentSubsidyIncome",
         [RecoveredMaterialIncome] = "RecoveredMaterialIncome",
         [DonationExpense] = "DonationExpense",
         [ContributedInvestment] = "ContributedInvestment",

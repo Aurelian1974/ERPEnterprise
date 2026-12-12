@@ -80,7 +80,7 @@ Codul tipului de document e același în `core.NumberSeries`, în `core.Transact
 
 | `DocumentType` | Document | Serie implicită | Contare (regimul contabil) | Detaliat în |
 | --- | --- | --- | --- | --- |
-| `AssetIntake` | Intrare de mijloc fix: creează una sau mai multe fișe și le dă valoarea de intrare (din factură, NIR, investiție în curs, producție proprie, aport, donație, plus la inventar, leasing financiar, preluare inițială) | `MFI` | Da: `21x` / `20x` = `404` / `231` / `722` / `1012` / `4753` ... | M2 |
+| `AssetIntake` | Intrare de mijloc fix: creează una sau mai multe fișe și le dă valoarea de intrare (din factură, NIR, investiție în curs, producție proprie, aport, donație, plus la inventar, leasing financiar, preluare inițială) | `MFI` | Da: `21x` / `20x` = `404` / `231` / `722` / `1012` / `4753` / `4754` ... | M2 |
 | `ConstructionInProgress` | Investiție în curs (`231`, `235`): fișa care acumulează facturi, consumuri din stoc și manoperă până la decontarea pe mijloace fixe | `INC` | Da, pe fiecare adăugare: `231` = `404` / `3xx` / `722` | M2 |
 | `AssetCommissioning` | Proces-verbal de recepție și punere în funcțiune (PIF): fixează data de început a amortizării | `PIF` | Nu (doar trecerea din „în curs de punere în funcțiune” în „în funcțiune”) | M2 |
 | `DepreciationRun` | Fișa de amortizare lunară: amortizarea lunii pe toate mijloacele fixe și regimurile firmei | `AML` | Da: `6811` = `28xx` (doar `BOOK`) | M3 |
@@ -361,6 +361,7 @@ Modulele nu știu conturi (C2 §3.1). Mijloacele fixe trimit în `AccountingPayl
 | `LeaseLiability` | — | `LeaseLiability` (`167`, datoria de leasing financiar) |
 | `InventoryObjectInUse` | — | `InventoryObjectInUse` (`8039`, extrabilanțier) |
 | `ContributionInKind` / `DonationReceived` | — | `ContributionInKind` (`1012` sau `456`) / `DonationReceived` (`4753`) |
+| `InventorySurplusReceived` / `InvestmentSubsidyIncome` | — | `InventorySurplusReceived` (`4754`, plusurile de inventar de natura imobilizărilor) / `InvestmentSubsidyIncome` (`7584`, venitul din reluarea `475x`; M7.8) |
 
 **Modelele de contare livrate** (C2 §3.2, un model pe eveniment; detaliile în partea care publică evenimentul):
 
@@ -369,14 +370,14 @@ Modulele nu știu conturi (C2 §3.1). Mijloacele fixe trimit în `AccountingPayl
 | `MijlocFixIntrat` · din factură | `21x` / `20x` = `231.PRL` (factura de furnizor A5 contează `231.PRL` = `404` și TVA-ul; soldul `231.PRL` e coada „Imobilizări de preluat”) | M2 |
 | `MijlocFixIntrat` · din investiție | `21x` = `231` | M2 |
 | `MijlocFixIntrat` · producție proprie | `21x` = `722` (sau `231` = `722` pe parcurs, apoi `21x` = `231`) | M2 |
-| `MijlocFixIntrat` · aport / donație / plus | `21x` = `456` / `4753` / `4753` (plusul la inventar, conform OMFP 1802) | M2, M7 |
+| `MijlocFixIntrat` · aport / donație / plus | `21x` = `456` / `4753` / `4754` (plusul la inventar, OMFP 1802 pct. 394 alin. (3); M7.8) | M2, M7 |
 | `MijlocFixIntrat` · preluare inițială | Fără notă (soldurile vin din balanța de deschidere); doar verificarea concordanței `21x` / `28xx` cu fișele (C3) | M2 |
-| `AmortizareCalculata` | `6811` = `28xx`, pe grupă, centru de cost și (opțional) pe bun | M3 |
+| `AmortizareCalculata` | `6811` = `28xx`, pe grupă, centru de cost și (opțional) pe bun; reluarea donației și a plusului, `4753` / `4754` = `7584`, în proporția amortizării (linia `GRANT_RELEASE`, M7.8) | M3, M7 |
 | `MijlocFixModificat` · modernizare | `21x` = `404` sau `231` | M4 |
 | `MijlocFixModificat` · depreciere / reluare | `6813` = `29xx` / `29xx` = `7813` | M4 |
 | `MijlocFixModificat` · reevaluare | Creștere: `21x` = `105` (sau `7813` până la deprecierea anterioară); descreștere: `105` = `21x`, apoi `6813` = `21x`; eliminarea amortizării (metoda netă): `28xx` = `21x` | M4 |
 | `MijlocFixModificat` · transfer surplus | `105` = `1175` (lunar, pe măsura amortizării, sau la ieșire, setare 3.11) | M3, M5 |
-| `MijlocFixIesit` | `28xx` = `21x` (amortizarea), `6583` = `21x` (valoarea rămasă), `105` = `1175` (rezerva rămasă) | M5 |
+| `MijlocFixIesit` | `28xx` = `21x` (amortizarea), `6583` = `21x` (valoarea rămasă), `105` = `1175` (rezerva rămasă), `4753` / `4754` = `7584` (restul nereluat al donației sau plusului, M7.8) | M5, M7 |
 | `ObiectInventarDatInFolosinta` | Extrabilanțier: debit `8039` (cheltuiala `603` = `303` o face bonul de consum S2) | M6 |
 
 ### 3.10 Nomenclatoarele modulului

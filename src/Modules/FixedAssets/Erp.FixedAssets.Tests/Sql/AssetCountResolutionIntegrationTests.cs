@@ -158,7 +158,7 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
             For(Diff(AssetCountDifferenceKinds.Condition, d => d.AssetId == packer), AssetCountResolutionKinds.Impairment, fair: packerRecoverable),
             For(Diff(AssetCountDifferenceKinds.Condition, d => d.AssetId == press), AssetCountResolutionKinds.Scrap),
             For(Diff(AssetCountDifferenceKinds.Condition, d => d.AssetId == spare), AssetCountResolutionKinds.Conservation),
-            For(Diff(AssetCountDifferenceKinds.Extra, d => d.LabelCode is null), AssetCountResolutionKinds.Surplus, fair: 600m, groupId: group),
+            For(Diff(AssetCountDifferenceKinds.Extra, d => d.LabelCode is null), AssetCountResolutionKinds.Surplus, fair: 6_000m, groupId: group),
             For(Diff(AssetCountDifferenceKinds.Extra, d => d.LabelCode == "MF 999118"), AssetCountResolutionKinds.ScanError,
                 reason: "Etichetă rămasă pe o piesă recuperată"),
         ]));
@@ -185,13 +185,30 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
             WHERE d.Id IN (SELECT DocumentId FROM fa.AssetCountResolution WHERE AssetCountId = @Id) AND t.Code = N'IMF-LIP' AND d.Status = 1
             """, new { draft.Id }));
 
-        // Plusul monitorului: MFI-PLS sursat din inventar; validarea lui asteapta contarea plusului (nedecisa).
+        // Plusul monitorului (valoarea justa peste prag): MFI-PLS sursat din inventar, validat cu nota „21x = 4754” (M7.8); soldul de reluat la venituri e plusul.
         var surplusIntake = await Send(new GetAssetIntake(validated.Documents.Single(d => d.DocumentType == FixedAssetDocumentTypes.AssetIntake).DocumentId));
         Assert.Equal("MFI-PLS", surplusIntake.TransactionCode);
-        Assert.Equal(600m, Assert.Single(surplusIntake.Lines).IntakeValue);
+        Assert.Equal(6_000m, Assert.Single(surplusIntake.Lines).IntakeValue);
         Assert.Equal(FixedAssetDocumentTypes.AssetCount, surplusIntake.Lines[0].SourceDocumentType);
-        Assert.Equal(IntakeErrorCodes.TransactionNotSupported, (await Assert.ThrowsAnyAsync<ErpException>(() =>
-            Send(new ValidateAssetIntake(surplusIntake.Id, surplusIntake.RowVersion)))).Code);
+        // Ciorna generata se completeaza (responsabilul cerut de grupa), apoi se valideaza.
+        var found = surplusIntake.Lines[0];
+        var completed = await Send(new SaveAssetIntakeDetails(surplusIntake.Id, null, false, surplusIntake.Notes, [new AssetIntakeLineDetailInput(found.LineNumber,
+            found.Name, found.AssetGroupId, found.ClassificationId, found.LocationId, admin, found.CostCenterId)], surplusIntake.RowVersion));
+        await Send(new ValidateAssetIntake(surplusIntake.Id, completed.RowVersion));
+        var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.MijlocFixIntrat' AND Payload LIKE @Id",
+                     new { Id = $"%\"assetIntakeId\":{surplusIntake.Id},%" }))
+        {
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>(sp)
+                .HandleAsync(System.Text.Json.JsonSerializer.Deserialize<MijlocFixIntrat>(payload, web)!, Ct));
+        }
+
+        Assert.Equal(6_000m, await Query<decimal>("""
+            SELECT ISNULL(SUM(l.CreditRon), 0) FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            WHERE e.SourceDocumentType = N'FixedAssets.AssetIntake' AND e.SourceDocumentId = @Id AND g.Code = '4754'
+            """, new { surplusIntake.Id }));
+        Assert.Equal(("COUNT_SURPLUS", 6_000m), await Query<(string, decimal)>(
+            "SELECT Operation, Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @Id", new { Database.CompanyId, Id = surplusIntake.Lines[0].AssetId }));
 
         var count = await Send(new GetAssetCount(draft.Id));
         Assert.Equal(AssetCountStatuses.Validated, count.Status);
@@ -201,7 +218,7 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         var result = await Send(new GetAssetCountResult(draft.Id));
         // Rezultatul pe conturi: valoarea de inventar e fara videoproiector, cu masina depreciata la valoarea recuperabila si cu plusul monitorului.
         Assert.Equal(result.Sum(r => r.BookValue) - lines.Single(l => l.AssetId == projector).BookValue - (packerBook - Math.Min(packerBook, packerRecoverable))
-            + 600m, result.Sum(r => r.InventoryValue));
+            + 6_000m, result.Sum(r => r.InventoryValue));
         Erp.Pdf.PdfSetup.Configure(null);
         Assert.NotEmpty((await Send(new PrintAssetCountReport(draft.Id))).Content);
     }

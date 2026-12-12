@@ -26,6 +26,8 @@ CROSS JOIN (VALUES
     (11, 'AssetCost', N'CONTRIBUTION',   2, 'ContributionInKind',       N'456',  0),
     (12, 'AssetCost', N'DONATION',       2, 'DonationReceived',         N'4753', 0),
     (13, 'AssetCost', N'FINANCE_LEASE',  2, 'LeaseLiability',           N'167',  0),
+    -- Plusul la inventar (MFI-PLS, pasul M7.8): 4754 „Plusuri de inventar de natura imobilizărilor” (OMFP 1802 pct. 394 alin. (3)).
+    (16, 'AssetCost', N'COUNT_SURPLUS',  2, 'InventorySurplusReceived', N'4754', 0),
     -- Intrarea din factura de furnizor (MFI-FF, M2.4): valoarea trece de pe 231.PRL, unde a pus-o factura, pe contul grupei.
     (14, 'AssetCost', N'SUPPLIER_INVOICE', 2, 'AssetPendingIntake',     N'231.PRL', 0),
     -- Decontarea investiției în curs (MFI-INC, M2.5): AssetCost are operația CONSTRUCTION (doar debitul 21x); creditul e componenta ConstructionCost, cu grupa
@@ -145,7 +147,8 @@ WHERE pm.EventType = 'MiscareStocValidata' AND pm.IsSystem = 1
 
 -- Amortizarea lunara a mijloacelor fixe (02.15 M3 3.2, 4.1, pasul M3.5; C2: AmortizareCalculata / AmortizareStornata): „6811 = 28xx” pe componenta Depreciation,
 -- cu grupa (contul de amortizare al grupei, cheia AccumulatedDepreciation) si centrul de cost pe cheltuiala; stornarea are aceleasi linii, cu sumele de semn
--- opus. Transferul surplusului din reevaluare (pasul M4.4): componenta SurplusTransfer, „105 = 1175”. Jurnalul MF.
+-- opus. Transferul surplusului din reevaluare (pasul M4.4): componenta SurplusTransfer, „105 = 1175”. Reluarea la venituri a donatiilor si a plusurilor
+-- la inventar (pasul M7.8): componenta GrantRelease, „4753 = 7584” (DONATION) sau „4754 = 7584” (COUNT_SURPLUS). Jurnalul MF.
 DECLARE @DepreciationModels TABLE (EventType varchar(80), Name nvarchar(200));
 INSERT INTO @DepreciationModels VALUES
     ('AmortizareCalculata', N'Amortizarea lunară a mijloacelor fixe'),
@@ -164,11 +167,14 @@ JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelVariant AS v WHERE v.ModelId = pm.Id AND v.Priority = 90);
 
 INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
-SELECT pv.Id, x.LineNumber, x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
 FROM @DepreciationModels AS m
-CROSS JOIN (VALUES (1, 'Depreciation', 1, 'DepreciationExpense', N'6811', 4), (2, 'Depreciation', 2, 'AccumulatedDepreciation', NULL, 0),
-                   (3, 'SurplusTransfer', 1, 'RevaluationReserve', N'105', 0), (4, 'SurplusTransfer', 2, 'RealizedRevaluationSurplus', N'1175', 0))
-    AS x (LineNumber, Component, Side, AccountKey, DefaultCode, CopyDimensions)
+CROSS JOIN (VALUES (1, 'Depreciation', NULL, 1, 'DepreciationExpense', N'6811', 4), (2, 'Depreciation', NULL, 2, 'AccumulatedDepreciation', NULL, 0),
+                   (3, 'SurplusTransfer', NULL, 1, 'RevaluationReserve', N'105', 0), (4, 'SurplusTransfer', NULL, 2, 'RealizedRevaluationSurplus', N'1175', 0),
+                   (5, 'GrantRelease', N'DONATION', 1, 'DonationReceived', N'4753', 0),
+                   (6, 'GrantRelease', N'COUNT_SURPLUS', 1, 'InventorySurplusReceived', N'4754', 0),
+                   (7, 'GrantRelease', NULL, 2, 'InvestmentSubsidyIncome', N'7584', 4))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = m.EventType AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
 LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
@@ -379,6 +385,20 @@ FROM (VALUES
         (31, 'AssetCharge', N'CHARGE_EMPLOYEE',    2, 'ChargeIncome',               N'7581', 4),
         (32, 'AssetCharge', N'CHARGE_THIRD_PARTY', 1, 'ChargeReceivableThirdParty', N'461',  1),
         (33, 'AssetCharge', N'CHARGE_THIRD_PARTY', 2, 'ChargeIncome',               N'7581', 4))
+    AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
+JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
+JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90
+LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.Code = x.DefaultCode
+WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id AND l.LineNumber = x.LineNumber);
+
+-- Reluarea la venituri la iesire (02.15 M7.8): soldul donatiei sau al plusului la inventar, componenta GrantRelease, „4753 = 7584” (DONATION) sau
+-- „4754 = 7584” (COUNT_SURPLUS). Se adauga variantei standard a modelului MijlocFixIesit, doar daca lipsesc.
+INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
+SELECT pv.Id, x.LineNumber, x.Component, x.FilterType, x.Side, x.AccountKey, a.Id, x.CopyDimensions, N'{DocumentNumber}'
+FROM (VALUES
+        (40, 'GrantRelease', N'DONATION',      1, 'DonationReceived',         N'4753', 0),
+        (41, 'GrantRelease', N'COUNT_SURPLUS', 1, 'InventorySurplusReceived', N'4754', 0),
+        (42, 'GrantRelease', NULL,             2, 'InvestmentSubsidyIncome',  N'7584', 4))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90

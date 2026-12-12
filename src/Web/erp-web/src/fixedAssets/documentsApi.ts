@@ -34,7 +34,7 @@ export const DocumentTypes = {
 
 /** Comportamentele intrarilor fara sursa (formularul complet); celelalte se genereaza din sursa si se completeaza pe loc. */
 export const MANUAL_INTAKE_BEHAVIORS: readonly string[] = ['Intake.OwnProduction', 'Intake.Contribution', 'Intake.Donation', 'Intake.FinanceLease'];
-export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = ['Intake.FromSupplierInvoice', 'Intake.FromReceipt', 'Intake.FromConstruction'];
+export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = ['Intake.FromSupplierInvoice', 'Intake.FromReceipt', 'Intake.FromConstruction', 'Intake.CountSurplus'];
 
 /** Starea documentelor M2: 1 ciorna, 2 validat, 3 stornat, 4 anulat. */
 export const documentPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 ? 'pill warn' : 'pill off');

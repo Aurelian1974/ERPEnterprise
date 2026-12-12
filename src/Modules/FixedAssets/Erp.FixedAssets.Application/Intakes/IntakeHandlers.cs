@@ -20,6 +20,9 @@ public static class IntakeOperations
     public const string Donation = "DONATION";
     public const string FinanceLease = "FINANCE_LEASE";
 
+    /// <summary>Plusul la inventar (MFI-PLS, M7.8): contrapartida 4754 „Plusuri de inventar de natura imobilizărilor” (OMFP 1802 pct. 394 alin. (3)).</summary>
+    public const string CountSurplus = "COUNT_SURPLUS";
+
     /// <summary>Intrarea din factura de furnizor (MFI-FF, M2.4): contrapartida 231.PRL, unde a pus-o factura.</summary>
     public const string SupplierInvoice = "SUPPLIER_INVOICE";
 
@@ -45,6 +48,7 @@ public static class IntakeOperations
     public static string? OperationOf(string behavior) =>
         behavior is FromSupplierInvoiceBehavior or FromReceiptBehavior or PriceAdjustmentBehavior or IntraGroupBehavior ? SupplierInvoice
         : behavior == ConstructionWorkflow.SettleBehavior ? ConstructionWorkflow.SettleOperation
+        : behavior == CountSurplusBehavior ? CountSurplus
         : Manual.GetValueOrDefault(behavior);
 
     /// <summary>Tipul documentului sursă al intrării din achiziții: factura (MFI-FF) sau NIR-ul (MFI-NIR); null pentru celelalte comportamente.</summary>
@@ -304,14 +308,6 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         if (intake.Status != 1)
         {
             throw ErpException.Conflict("FA_INTAKE_STATUS", "Intrarea nu mai este ciornă.");
-        }
-
-        // Plusul la inventar (MFI-PLS, M7.3): ciorna generata de inventar se valideaza numai dupa stabilirea contarii plusului (contul de contrapartida),
-        // inca nedecisa; pana atunci validarea e refuzata, nu facuta fara nota.
-        if (intake.Behavior == IntakeOperations.CountSurplusBehavior)
-        {
-            throw IntakeRules.Invalid(IntakeErrorCodes.TransactionNotSupported,
-                "Contarea plusului la inventar (MFI-PLS) nu este încă stabilită: intrarea nu poate fi validată deocamdată.");
         }
 
         // Preluarea initiala (MFI-INI, M2.6) nu face nota si e datata in ziua dinaintea primei luni din ERP, luna inchisa ca „importata” de balanta de

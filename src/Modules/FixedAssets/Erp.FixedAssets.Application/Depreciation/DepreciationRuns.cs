@@ -50,7 +50,7 @@ public sealed record DepreciationRunHeader(long? Id, DateOnly PeriodMonth, strin
     public byte[]? RowVersion { get; init; }
 }
 
-/// <summary>Suma pe regim, grupa, centru de cost si fel (REGULAR, CATCH_UP, SURPLUS_TRANSFER).</summary>
+/// <summary>Suma pe regim, grupa, centru de cost si fel (REGULAR, CATCH_UP, SURPLUS_TRANSFER, GRANT_RELEASE).</summary>
 public sealed record DepreciationRunAggregate(string BookCode, int AssetGroupId, string AssetGroupCode, string AssetGroupName, string? DepreciationAccountCode,
     int? CostCenterId,
     string? CostCenterCode, string LineKind, decimal Amount, int Lines);
@@ -129,9 +129,12 @@ public sealed record ValidatedDepreciationRun(byte[] RowVersion, IReadOnlyList<C
 
 public sealed record CompletedAsset(long AssetId, string InventoryNumber);
 
-/// <summary>O componenta a notei (regimul BOOK): Depreciation (6811 = 28xx) sau SurplusTransfer (105 = 1175, M4.4).</summary>
+/// <summary>
+/// O componenta a notei (regimul BOOK): Depreciation (6811 = 28xx), SurplusTransfer (105 = 1175, M4.4) sau GrantRelease (4753/4754 = 7584, M7.8, cu operatia
+/// intrarii in OperationTypeCode).
+/// </summary>
 public sealed record DepreciationAccountingLine(string Component, int AssetGroupId, int? CostCenterId, long? AssetId, string? InventoryNumber, decimal Amount,
-    string? AccountAnalytic);
+    string? AccountAnalytic, string? OperationTypeCode);
 
 /// <summary>Stornarea: RowVersion-ul documentului stornat si Id-ul ciornei noi a lunii.</summary>
 public sealed record ReversedDepreciationRun(byte[] RowVersion, long DraftId);
@@ -257,17 +260,20 @@ internal static class DepreciationRunRules
                 .OrderBy(g => g.Key.CostCenterCode ?? "\uffff", StringComparer.Ordinal)
                 .Select(g => new DepreciationRunCostCenterDto(g.Key.CostCenterId, g.Key.CostCenterCode, Lines(g, AssetBooks.Book), Money(Sum(g, AssetBooks.Book)),
                     Money(Sum(g, AssetBooks.Tax)), Money(Sum(g, AssetBooks.Ifrs))))],
-            Note = [.. data.Aggregates.Where(a => a.BookCode == AssetBooks.Book && a.LineKind != "SURPLUS_TRANSFER")
+            Note = [.. data.Aggregates.Where(a => a.BookCode == AssetBooks.Book && IsDepreciation(a))
                 .GroupBy(a => a.DepreciationAccountCode).OrderBy(g => g.Key ?? "\uffff", StringComparer.Ordinal)
                 .Select(g => new DepreciationNoteLineDto(g.Key, Money(g.Sum(a => a.Amount))))],
         };
     }
 
     private static decimal Sum(IEnumerable<DepreciationRunAggregate> rows, string book) =>
-        rows.Where(a => a.BookCode == book && a.LineKind != "SURPLUS_TRANSFER").Sum(a => a.Amount);
+        rows.Where(a => a.BookCode == book && IsDepreciation(a)).Sum(a => a.Amount);
 
     private static int Lines(IEnumerable<DepreciationRunAggregate> rows, string book) =>
-        rows.Where(a => a.BookCode == book && a.LineKind != "SURPLUS_TRANSFER").Sum(a => a.Lines);
+        rows.Where(a => a.BookCode == book && IsDepreciation(a)).Sum(a => a.Lines);
+
+    /// <summary>Liniile de amortizare (REGULAR, CATCH_UP), fara transferul surplusului si reluarea subventiilor (M7.8).</summary>
+    private static bool IsDepreciation(DepreciationRunAggregate a) => a.LineKind is "REGULAR" or "CATCH_UP";
 
     public static string Money(decimal value) => RegisterMoney.Text(value, true)!;
 }
@@ -407,6 +413,7 @@ internal sealed class DepreciationRunHandlers(IDepreciationRunStore store, Depre
         {
             AssetGroupId = l.AssetGroupId, CostCenterId = l.CostCenterId, AssetId = l.AssetId, InventoryNumber = l.InventoryNumber,
             SourceLineRef = (i + 1).ToString(CultureInfo.InvariantCulture), AccountAnalytic = l.AccountAnalytic ?? string.Empty,
+            OperationTypeCode = l.OperationTypeCode,
         }).ToList();
         return new AccountingPayload(FixedAssetDocumentTypes.DepreciationRun, number, date, date, "RON", 1m, [], components)
         {
