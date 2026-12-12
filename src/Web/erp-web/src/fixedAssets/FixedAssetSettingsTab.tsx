@@ -19,7 +19,7 @@ export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT'
 
 type ToggleKey = 'ifrsBookEnabled' | 'autoCommissionOnIntake' | 'depreciationByCostCenter' | 'conservationSuspendsBook' | 'conservationSuspendsTax'
   | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook' | 'custodyAccountAnalytics'
-  | 'inUsePersonAnalytics';
+  | 'inUsePersonAnalytics' | 'openingRequiresBalance';
 type ChoiceKey = 'intakeFromInvoiceMode' | 'depreciationPostingDetail' | 'revaluationMethod' | 'revaluationSurplusTransfer' | 'belowThresholdPolicy'
   | 'inUseTracking' | 'componentDefault' | 'placementAccountAnalytics';
 
@@ -115,6 +115,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           {choice('fa.cfg.intakeMode', 'fa.cfg.intakeModeHelp', 'intakeFromInvoiceMode',
             [[1, 'fa.cfg.intakeMode.1'], [2, 'fa.cfg.intakeMode.2'], [3, 'fa.cfg.intakeMode.3']])}
           {toggle('fa.cfg.autoCommission', 'fa.cfg.autoCommissionHelp', 'autoCommissionOnIntake')}
+          {toggle('fa.cfg.openingBalance', 'fa.cfg.openingBalanceHelp', 'openingRequiresBalance')}
           {choice('fa.cfg.componentDefault', 'fa.cfg.componentDefaultHelp', 'componentDefault',
             [[0, 'fa.component.0'], [1, 'fa.component.1'], [2, 'fa.component.2']])}
           <h3 className="sec-h">{t('fa.cfg.depreciation')}</h3>

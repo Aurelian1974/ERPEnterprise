@@ -517,14 +517,38 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
 /// cumulate importate de Finante, C3.4): imobilizarea pe sold debitor, amortizarea, deprecierea si rezerva pe sold creditor. Conturile grupelor pot fi sintetice:
 /// soldul lor e suma analiticelor.
 /// </summary>
-internal sealed class GetOpeningAssetsCheckHandler(IAssetOpeningStore openings, IBalanceQuery balances, ICurrentContext context)
+internal sealed class GetOpeningAssetsCheckHandler(OpeningAssetsCheck check, ICurrentContext context)
     : IQueryHandler<GetOpeningAssetsCheck, OpeningAssetsCheckDto>
 {
-    public async Task<OpeningAssetsCheckDto> Handle(GetOpeningAssetsCheck request, CancellationToken cancellationToken)
+    public Task<OpeningAssetsCheckDto> Handle(GetOpeningAssetsCheck request, CancellationToken cancellationToken) =>
+        check.RunAsync(context.CompanyId, request.OpeningDate, cancellationToken);
+}
+
+/// <summary>
+/// Calculul verificarii OPENING_ASSETS, folosit de ecran si de validarea MFI-INI: cand setarea OpeningRequiresBalance cere egalitatea (M2 7, 5.1), o diferenta
+/// pe un cont opreste validarea cu 65105 FA_OPENING_BALANCE_MISMATCH.
+/// </summary>
+public sealed class OpeningAssetsCheck(IAssetOpeningStore openings, IBalanceQuery balances)
+{
+    public const string MismatchCode = "FA_OPENING_BALANCE_MISMATCH";
+
+    public async Task EnsureBalancedAsync(int companyId, DateOnly openingDate, CancellationToken cancellationToken)
     {
-        var totals = await openings.TotalsAsync(context.CompanyId, request.OpeningDate, cancellationToken).ConfigureAwait(false);
-        var next = request.OpeningDate.AddDays(1);
-        var ledger = await balances.GetBalanceAsync(new BalanceRequest(context.CompanyId, null, next, next, 3, true, null, false, false, false), cancellationToken)
+        var result = await RunAsync(companyId, openingDate, cancellationToken).ConfigureAwait(false);
+        if (!result.Balanced)
+        {
+            var differences = string.Join(", ", result.Accounts.Where(a => a.Difference != 0m)
+                .Select(a => $"{a.AccountCode ?? "fără cont"}: {a.Difference.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ro-RO"))}"));
+            throw ErpException.Conflict(MismatchCode,
+                $"Totalurile preluării diferă de balanța de deschidere ({differences}); setările cer egalitatea înainte de validare.");
+        }
+    }
+
+    public async Task<OpeningAssetsCheckDto> RunAsync(int companyId, DateOnly openingDate, CancellationToken cancellationToken)
+    {
+        var totals = await openings.TotalsAsync(companyId, openingDate, cancellationToken).ConfigureAwait(false);
+        var next = openingDate.AddDays(1);
+        var ledger = await balances.GetBalanceAsync(new BalanceRequest(companyId, null, next, next, 3, true, null, false, false, false), cancellationToken)
             .ConfigureAwait(false);
 
         var parts = totals.SelectMany(t => new (string? Account, byte Kind, OpeningGroupTotals Group, decimal Amount)[]
@@ -546,7 +570,7 @@ internal sealed class GetOpeningAssetsCheckHandler(IAssetOpeningStore openings, 
         .OrderBy(a => a.Kind).ThenBy(a => a.AccountCode, StringComparer.Ordinal)
         .ToList();
 
-        return new OpeningAssetsCheckDto(request.OpeningDate, totals.Sum(t => t.AssetCount), totals.Sum(t => t.DraftCount), accounts.All(a => a.Difference == 0m),
+        return new OpeningAssetsCheckDto(openingDate, totals.Sum(t => t.AssetCount), totals.Sum(t => t.DraftCount), accounts.All(a => a.Difference == 0m),
             accounts);
     }
 

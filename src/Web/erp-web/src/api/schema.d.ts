@@ -28220,6 +28220,8 @@ export interface components {
             custodyAccountAnalytics: boolean;
             /** @default false */
             inUsePersonAnalytics: boolean;
+            /** @default false */
+            openingRequiresBalance: boolean;
         };
         ForecastConstructionDto: {
             /** Format: int64 */

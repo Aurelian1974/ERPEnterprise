@@ -2,6 +2,7 @@ using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Periods;
 using Erp.FixedAssets.Application;
+using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -103,6 +104,17 @@ public sealed class OpeningIntegrationTests(FixedAssetsDatabase database) : Fixe
         var depreciation = Assert.Single(check.Accounts, a => a.AccountCode == "2813");
         Assert.Equal((60000.00m, 61180.00m, -1180.00m), (depreciation.RegisterAmount, depreciation.LedgerAmount, depreciation.Difference));
         Assert.Equal("ECHIP", Assert.Single(depreciation.Groups).AssetGroupCode);
+
+        // Setarea OpeningRequiresBalance (M2 7, plan 5.1): cu diferența de pe 2813, validarea e refuzată cu 65105; fără setare, verificarea doar informează.
+        Permissions.UnionWith([FixedAssetsPermissions.ConfigurationView, FixedAssetsPermissions.ConfigurationManage]);
+        var settings = await Send(new GetFixedAssetSettings());
+        var version = await Send(new SaveFixedAssetSettings(settings with { OpeningRequiresBalance = true }));
+        Assert.True((await Send(new GetFixedAssetSettings())).OpeningRequiresBalance);
+        var blocked = await Send(new GetAssetIntake(strung));
+        var refused = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetIntake(strung, blocked.RowVersion)));
+        Assert.Equal(("FA_OPENING_BALANCE_MISMATCH", ErpErrorKind.Conflict), (refused.Code, refused.Kind));
+        Assert.Contains("2813", refused.Message, StringComparison.Ordinal);
+        await Send(new SaveFixedAssetSettings(settings with { OpeningRequiresBalance = false, RowVersion = version }));
 
         // Validarea: luna noiembrie e închisă ca importată, dar preluarea nu face notă; fișele intră direct în funcțiune, cu numărul și datele clientului.
         foreach (var id in new[] { strung, freza })

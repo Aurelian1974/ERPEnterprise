@@ -416,6 +416,7 @@ Un rând pe firmă. Ecranul `m1-05`.
 | `RequireApprovalKinds` | `nvarchar(100)` | `DISPOSAL,REVALUATION,IMPAIRMENT,RESTRUCTURE` | Ce documente trec prin „De aprobat” (aprobarea e a rolului Șef administrativ sau Director economic) |
 | `ComponentDefault` | `tinyint` | 0 | Politica implicită pentru grupele noi (3.5 `ComponentPolicy`) |
 | `CountRequiresScan` | `bit` | 0 | La inventariere, bunurile se confirmă doar prin scanarea etichetei (M7) |
+| `OpeningRequiresBalance` | `bit` | 0 | Preluarea inițială `MFI-INI` se validează numai când verificarea `OPENING_ASSETS` nu are diferențe (altfel `65105`, M2 3.8; adăugată la 12.12.2026, plan 5.1) |
 | `PlacementAccountAnalytics` | `tinyint` | 0 | Analiticul de loc al conturilor 21x/28xx/29x (M4.1b, decizia din 10.12.2026): 0 fără, 1 pe locație, 2 pe punctul de lucru (sucursala) al locației; sufixul e codul locului |
 | `CustodyAccountAnalytics` | `bit` | 0 | Adaugă codul gestiunii de mijloace fixe (nomenclatorul `CUSTODY`, `fa.AssetCustody`) la analitic: `2131.CJ.G01` |
 | `CapitalizeBorrowingCostsInBook` | `bit` | 0 | Precizare M2.5b (10.12.2026): politica firmei de a capitaliza dobânda investițiilor în curs și în `BOOK` („`231.INV` = `722`”); 0 = dobânda intră doar în `IFRS` (M2 3.5) |

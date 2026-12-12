@@ -37,6 +37,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Intakes.IAssetIntakeStore, Intakes.AssetIntakeStore>();
         services.AddScoped<Application.Intakes.IntakeLineBuilder>();
         services.AddScoped<Application.Intakes.IntakeLineChecker>();
+        services.AddScoped<Application.Intakes.OpeningAssetsCheck>();
         services.AddScoped<Application.Intakes.IAssetOpeningStore, Intakes.AssetOpeningStore>();
         // Ajustarea de pret NIR -> factura, generarea automata si profilul de imobilizare al articolului (M2.4b).
         services.AddScoped<Application.Intakes.IAssetPriceAdjustmentStore, Intakes.PriceAdjustmentStore>();

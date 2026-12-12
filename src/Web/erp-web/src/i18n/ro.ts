@@ -11330,6 +11330,8 @@ export const ro = {
   'fa.cfg.intakeMode.3': 'Fișe create și validate automat',
   'fa.cfg.autoCommission': 'Punere în funcțiune odată cu intrarea',
   'fa.cfg.autoCommissionHelp': 'PIF-ul se generează și se validează la data intrării, pentru bunurile puse imediat în funcțiune.',
+  'fa.cfg.openingBalance': 'Preluarea inițială cere egalitatea cu balanța',
+  'fa.cfg.openingBalanceHelp': 'Ciornele MFI-INI se validează numai când totalurile pe conturile grupelor sunt egale cu balanța de deschidere.',
   'fa.cfg.componentDefault': 'Componentele grupelor noi',
   'fa.cfg.componentDefaultHelp': 'Politica propusă la crearea unei grupe.',
   'fa.cfg.depreciation': 'Amortizare',

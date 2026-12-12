@@ -457,7 +457,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Funcționalitate (server)**
 
 - Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
-- Setarea care face verificarea `OPENING_ASSETS` blocantă (`65105`, M2 7) (M2).
 - Permisiunile documentelor legate de rolurile livrate Contabil șef, Director economic și Membru comisie (M1).
 - Ciornele generate din inventar verifică permisiunile pe felul documentului (acum numai la operațiile OB) (M7.3).
 - Imputări: analiticul de angajat al `4282` și când imputările documentului sunt către mai mulți angajați; valoarea de înlocuire propusă din lista de inventar (M5.6).

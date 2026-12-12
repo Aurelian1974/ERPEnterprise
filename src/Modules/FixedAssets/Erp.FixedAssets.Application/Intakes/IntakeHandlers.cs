@@ -298,7 +298,7 @@ public sealed class IntakeLineBuilder(IFixedAssetConfigurationStore config, IAss
 internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixedAssetConfigurationStore config, IntakeLineChecker checker,
     IAccountingPeriodGuard periods, INumberSeriesService numbers, IOutbox outbox, ICurrentContext context,
     TimeProvider time, IAuditScope audit, CommissioningWorkflow commissioningWorkflow, IDocumentLinkService links, IConstructionStore constructions,
-    IPrecisionService precision, Depreciation.DepreciationPlanService plans, GroupInvoiceMatching groupInvoices)
+    IPrecisionService precision, Depreciation.DepreciationPlanService plans, GroupInvoiceMatching groupInvoices, OpeningAssetsCheck openingCheck)
     : ICommandHandler<ValidateAssetIntake, SavedIntake>, ICommandHandler<ReverseAssetIntake, SavedIntake>,
     ICommandHandler<CancelAssetIntake, SavedIntake>
 {
@@ -323,6 +323,12 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
         if (!opening && IntakeAnalyticPlace.Missing(settings, intake.Lines.Select(l => (l.LineNumber, l.LocationId, l.CustodyId))) is { } missing)
         {
             throw IntakeRules.Invalid(IntakeErrorCodes.PlacementRequired, missing);
+        }
+
+        // Setarea OpeningRequiresBalance (M2 7): preluarea se valideaza numai cand totalurile datei (ciornele si intrarile validate) egaleaza balanta.
+        if (opening && settings?.OpeningRequiresBalance == true)
+        {
+            await openingCheck.EnsureBalancedAsync(context.CompanyId, intake.DocumentDate, cancellationToken).ConfigureAwait(false);
         }
 
         var scope = await checker.BeginAsync(intake.DocumentDate, settings, opening, cancellationToken).ConfigureAwait(false);
