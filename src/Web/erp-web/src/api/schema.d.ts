@@ -21317,6 +21317,10 @@ export interface components {
             effects: components["schemas"]["AssetValueDelta"][];
             /** Format: byte */
             rowVersion: string;
+            /** Format: int64 */
+            targetAssetId?: null | number;
+            targetInventoryNumber?: null | string;
+            targetName?: null | string;
         };
         AssetRestructureListItemDto: {
             /** Format: int64 */
@@ -24654,6 +24658,8 @@ export interface components {
             notes: null | string;
             sourceAssetIds: number[];
             targets: components["schemas"]["RestructureTargetInput"][];
+            /** Format: int64 */
+            targetAssetId?: null | number;
         };
         CreateAssetTransfer: {
             /** Format: int32 */
@@ -39714,6 +39720,8 @@ export interface components {
             targets: components["schemas"]["RestructureTargetInput"][];
             /** Format: byte */
             rowVersion: string;
+            /** Format: int64 */
+            targetAssetId?: null | number;
         };
         SaveAssetPropertyVat: {
             /** Format: int64 */

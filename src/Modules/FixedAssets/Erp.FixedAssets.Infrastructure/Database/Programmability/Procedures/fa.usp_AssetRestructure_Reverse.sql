@@ -55,9 +55,16 @@ BEGIN
     FROM fa.AssetLedger AS g
     WHERE g.DocumentType = 'FixedAssets.AssetRestructure' AND g.DocumentId = @Id;
 
+    -- Fisele noi trec in starea 9; tinta existenta (raspunsul 10) ramane, cu durata regimurilor de dinainte.
     UPDATE a SET Status = 9, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a
-    JOIN fa.AssetRestructureTarget AS t ON t.AssetId = a.Id AND t.AssetRestructureId = @Id AND t.KeepsSource = 0;
+    JOIN fa.AssetRestructureTarget AS t ON t.AssetId = a.Id AND t.AssetRestructureId = @Id AND t.KeepsSource = 0
+    JOIN fa.AssetRestructure AS r ON r.Id = t.AssetRestructureId
+    WHERE r.TargetAssetId IS NULL OR r.TargetAssetId <> a.Id;
+
+    UPDATE b SET UsefulLifeMonths = x.PriorUsefulLifeMonths, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM fa.AssetBook AS b
+    JOIN fa.AssetRestructureTargetBook AS x ON x.AssetRestructureId = @Id AND x.AssetId = b.AssetId AND x.BookCode = b.BookCode;
 
     DELETE FROM fa.AssetPlacement WHERE SourceDocumentType = 'FixedAssets.AssetRestructure' AND SourceDocumentId = @Id;
 

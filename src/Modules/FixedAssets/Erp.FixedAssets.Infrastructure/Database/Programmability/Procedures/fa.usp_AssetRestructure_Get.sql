@@ -8,9 +8,11 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT r.Id, r.TransactionTypeId, tt.Code AS TransactionCode, r.RestructureKind, r.Number, r.DocumentDate, r.EffectiveMonth, r.Status, r.Notes,
-           r.ValidatedAt, r.ReversalDate, r.ReversalReason, r.CreatedAt, r.CreatedBy, r.RowVersion
+           r.ValidatedAt, r.ReversalDate, r.ReversalReason, r.CreatedAt, r.CreatedBy, r.RowVersion, r.TargetAssetId,
+           ta.InventoryNumber AS TargetInventoryNumber, ta.Name AS TargetName
     FROM fa.AssetRestructure AS r
     JOIN core.TransactionType AS tt ON tt.Id = r.TransactionTypeId
+    LEFT JOIN fa.Asset AS ta ON ta.Id = r.TargetAssetId
     WHERE r.Id = @Id AND r.CompanyId = @CompanyId;
 
     SELECT s.Id, s.LineNumber, s.AssetId, a.InventoryNumber, a.Name AS AssetName, a.Status AS AssetStatus, g.Code AS AssetGroupCode,

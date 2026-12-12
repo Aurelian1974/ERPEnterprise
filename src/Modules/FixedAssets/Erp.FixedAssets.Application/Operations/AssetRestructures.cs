@@ -24,7 +24,7 @@ public sealed record AssetRestructureTargetDto(long Id, short LineNumber, bool K
 public sealed record AssetRestructureDto(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number,
     DateOnly DocumentDate, DateOnly EffectiveMonth, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason,
     DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetRestructureSourceDto> Sources, IReadOnlyList<AssetRestructureTargetDto> Targets,
-    IReadOnlyList<AssetValueDelta> Effects, byte[] RowVersion);
+    IReadOnlyList<AssetValueDelta> Effects, byte[] RowVersion, long? TargetAssetId = null, string? TargetInventoryNumber = null, string? TargetName = null);
 
 public sealed record AssetRestructureListItemDto(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode,
     string RestructureKind, byte Status, int SourceCount, int TargetCount);
@@ -36,7 +36,8 @@ public sealed record RestructureTargetInput(bool KeepsSource, string? Name, deci
     int? ResponsibleEmployeeId, int? CostCenterId, short? RemainingLifeMonths);
 
 public sealed record AssetRestructureRecord(long? Id, int CompanyId, int TransactionTypeId, string RestructureKind, DateOnly DocumentDate,
-    DateOnly EffectiveMonth, string? Notes, IReadOnlyList<long> SourceAssetIds, IReadOnlyList<RestructureTargetInput> Targets, byte[]? RowVersion);
+    DateOnly EffectiveMonth, string? Notes, IReadOnlyList<long> SourceAssetIds, IReadOnlyList<RestructureTargetInput> Targets, byte[]? RowVersion,
+    long? TargetAssetId = null);
 
 /// <summary>Soldul unei surse pe un regim.</summary>
 public sealed record RestructureBalance(long AssetId, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment,
@@ -190,18 +191,19 @@ public sealed record GetAssetRestructures(byte? Status = null) : IQuery<IReadOnl
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record GetAssetRestructure(long Id) : IQuery<AssetRestructureDto>;
 
-/// <summary>Compunerea (CDM-CMP) sau descompunerea (CDM-DSC): sursele, tintele, data si luna efectului (implicit luna urmatoare).</summary>
+/// <summary>Compunerea (CDM-CMP) sau descompunerea (CDM-DSC): sursele, tintele, data si luna efectului (implicit luna urmatoare). TargetAssetId: la
+/// compunere, fisa existenta care primeste sursele (raspunsul 10); RemainingLifeMonths pe tinta = durata ramasa prelungita, gol = durata ei ramasa.</summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.RestructureCreate)]
 [Audited("FixedAssets.AssetRestructure.Create")]
 public sealed record CreateAssetRestructure(int TransactionTypeId, DateOnly DocumentDate, DateOnly? EffectiveMonth, string? Notes,
-    IReadOnlyList<long> SourceAssetIds, IReadOnlyList<RestructureTargetInput> Targets) : ICommand<SavedAssetRestructure>;
+    IReadOnlyList<long> SourceAssetIds, IReadOnlyList<RestructureTargetInput> Targets, long? TargetAssetId = null) : ICommand<SavedAssetRestructure>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.RestructureCreate)]
 [Audited("FixedAssets.AssetRestructure.Save")]
 public sealed record SaveAssetRestructure(long Id, DateOnly DocumentDate, DateOnly? EffectiveMonth, string? Notes, IReadOnlyList<long> SourceAssetIds,
-    IReadOnlyList<RestructureTargetInput> Targets, byte[] RowVersion) : ICommand<SavedAssetRestructure>;
+    IReadOnlyList<RestructureTargetInput> Targets, byte[] RowVersion, long? TargetAssetId = null) : ICommand<SavedAssetRestructure>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.RestructureValidate)]
@@ -222,7 +224,7 @@ internal static class RestructureRules
 {
     public static void Lines<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> notes,
         System.Linq.Expressions.Expression<Func<T, IEnumerable<long>>> sources,
-        System.Linq.Expressions.Expression<Func<T, IEnumerable<RestructureTargetInput>>> targets)
+        System.Linq.Expressions.Expression<Func<T, IEnumerable<RestructureTargetInput>>> targets, Func<T, long?> existingTarget)
     {
         validator.RuleFor(notes).MaximumLength(1000).WithName("notes").WithMessage("Observațiile au cel mult 1000 de caractere.");
         validator.RuleFor(sources).NotEmpty().WithName("sourceAssetIds").WithMessage("Alegeți fișele sursă.");
@@ -231,10 +233,11 @@ internal static class RestructureRules
             .WithMessage("O fișă apare de două ori între surse.");
         validator.RuleFor(targets).NotEmpty().WithName("targets").WithMessage("Adăugați fișele rezultate.");
         validator.RuleFor(targets).Must(t => t is null || t.Count() <= 100).WithName("targets").WithMessage("Un document are cel mult 100 de fișe rezultate.");
+        validator.RuleForEach(targets).Must((root, t) => t.KeepsSource || existingTarget(root) is not null || !string.IsNullOrWhiteSpace(t.Name))
+            .WithName("name").WithMessage("Fișa nouă cere denumirea.");
         validator.RuleForEach(targets).ChildRules(t =>
         {
             t.RuleFor(x => x.Name).MaximumLength(200).WithName("name").WithMessage("Denumirea are cel mult 200 de caractere.");
-            t.RuleFor(x => x.Name).NotEmpty().When(x => !x.KeepsSource).WithName("name").WithMessage("Fișa nouă cere denumirea.");
             t.RuleFor(x => x.SharePercent).GreaterThan(0m).LessThan(100m).When(x => x.SharePercent is not null).WithName("sharePercent")
                 .WithMessage("Procentul este între 0 și 100.");
             t.RuleFor(x => x.GrossAmount).GreaterThan(0m).When(x => x.GrossAmount is not null).WithName("grossAmount")
@@ -257,7 +260,7 @@ internal sealed class CreateAssetRestructureValidator : AbstractValidator<Create
     public CreateAssetRestructureValidator()
     {
         RuleFor(x => x.TransactionTypeId).GreaterThan(0).WithName("transactionTypeId").WithMessage("Alegeți tranzacția.");
-        RestructureRules.Lines(this, x => x.Notes, x => x.SourceAssetIds, x => x.Targets);
+        RestructureRules.Lines(this, x => x.Notes, x => x.SourceAssetIds, x => x.Targets, x => x.TargetAssetId);
     }
 }
 
@@ -266,7 +269,7 @@ internal sealed class SaveAssetRestructureValidator : AbstractValidator<SaveAsse
     public SaveAssetRestructureValidator()
     {
         RuleFor(x => x.RowVersion).NotEmpty().WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");
-        RestructureRules.Lines(this, x => x.Notes, x => x.SourceAssetIds, x => x.Targets);
+        RestructureRules.Lines(this, x => x.Notes, x => x.SourceAssetIds, x => x.Targets, x => x.TargetAssetId);
     }
 }
 
@@ -312,7 +315,7 @@ internal sealed class AssetRestructureCommandHandlers(IAssetRestructureStore sto
 
         var saved = await store.SaveAsync(new AssetRestructureRecord(null, context.CompanyId, tx.Id, kind, request.DocumentDate,
             request.EffectiveMonth ?? RestructureRules.DefaultEffect(request.DocumentDate), TransferErrors.Text(request.Notes), request.SourceAssetIds,
-            RestructureRules.Clean(request.Targets), null), context.UserId, cancellationToken).ConfigureAwait(false);
+            RestructureRules.Clean(request.Targets), null, request.TargetAssetId), context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetRestructure", saved.Id,
             new { tx.Code, request.DocumentDate, Sources = request.SourceAssetIds.Count, Targets = request.Targets.Count });
         return saved;
@@ -323,7 +326,8 @@ internal sealed class AssetRestructureCommandHandlers(IAssetRestructureStore sto
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw RestructureRules.NotFound();
         var saved = await store.SaveAsync(new AssetRestructureRecord(document.Id, context.CompanyId, document.TransactionTypeId, document.RestructureKind,
             request.DocumentDate, request.EffectiveMonth ?? RestructureRules.DefaultEffect(request.DocumentDate), TransferErrors.Text(request.Notes),
-            request.SourceAssetIds, RestructureRules.Clean(request.Targets), request.RowVersion), context.UserId, cancellationToken).ConfigureAwait(false);
+            request.SourceAssetIds, RestructureRules.Clean(request.Targets), request.RowVersion, request.TargetAssetId), context.UserId, cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetRestructure", saved.Id,
             new { request.DocumentDate, Sources = request.SourceAssetIds.Count, Targets = request.Targets.Count });
         return saved;

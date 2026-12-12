@@ -15,8 +15,8 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @Current binary(8), @Kind varchar(5), @Date date, @Month date;
-    SELECT @Status = Status, @Current = RowVersion, @Kind = RestructureKind, @Date = DocumentDate, @Month = EffectiveMonth
+    DECLARE @Status tinyint, @Current binary(8), @Kind varchar(5), @Date date, @Month date, @TargetAssetId bigint;
+    SELECT @Status = Status, @Current = RowVersion, @Kind = RestructureKind, @Date = DocumentDate, @Month = EffectiveMonth, @TargetAssetId = TargetAssetId
     FROM fa.AssetRestructure WITH (UPDLOCK, HOLDLOCK)
     WHERE Id = @Id AND CompanyId = @CompanyId;
 
@@ -40,7 +40,21 @@ BEGIN
     -- ea (sursa PIF-ului „FixedAssets.AssetRestructure”, linia = tinta).
     DECLARE @Pending bit = CASE WHEN EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 1) THEN 1 ELSE 0 END;
 
-    EXEC fa.usp_AssetOperation_Check @Assets = @Assets, @EffectiveDate = @Month;
+    -- Fisa tinta existenta (raspunsul 10): aceeasi grupa si aceeasi stare ca sursele; luna efectului neamortizata si pe ea (65402).
+    DECLARE @Checked fa.AssetIdList;
+    INSERT INTO @Checked (Id) SELECT Id FROM @Assets;
+    IF @TargetAssetId IS NOT NULL
+    BEGIN
+        DECLARE @TargetStatus tinyint, @TargetGroup int;
+        SELECT @TargetStatus = Status, @TargetGroup = AssetGroupId FROM fa.Asset WITH (UPDLOCK, HOLDLOCK) WHERE Id = @TargetAssetId AND CompanyId = @CompanyId;
+        IF @TargetStatus IS NULL OR @TargetStatus NOT IN (1, 2, 4)
+            OR EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id
+                       WHERE a.AssetGroupId <> @TargetGroup OR (a.Status = 1 AND @TargetStatus <> 1) OR (a.Status <> 1 AND @TargetStatus = 1))
+            THROW 65406, N'Fișa țintă existentă nu mai este în grupa și în starea surselor; reîncărcați documentul.', 1;
+        INSERT INTO @Checked (Id) VALUES (@TargetAssetId);
+    END;
+
+    EXEC fa.usp_AssetOperation_Check @Assets = @Checked, @EffectiveDate = @Month;
 
     -- Pe TAX, sursele cu amortizare inceputa au aceeasi metoda (65471).
     IF @Kind = 'MERGE' AND (
@@ -92,7 +106,7 @@ BEGIN
         CROSS APPLY (SELECT TOP (1) a.CompanyId, a.Name, a.AssetGroupId, a.ClassificationId, a.AcquisitionModeId, a.IsLeased, a.Status
                      FROM fa.AssetRestructureSource AS s JOIN fa.Asset AS a ON a.Id = s.AssetId
                      WHERE s.AssetRestructureId = @Id ORDER BY s.LineNumber) AS f
-        WHERE t.AssetRestructureId = @Id AND t.KeepsSource = 0
+        WHERE t.AssetRestructureId = @Id AND t.KeepsSource = 0 AND t.AssetId IS NULL
     ) AS s ON 1 = 0
     WHEN NOT MATCHED THEN
         INSERT (CompanyId, Name, AssetGroupId, ClassificationId, AcquisitionModeId, Status, IntakeDate, CommissioningDate, IsLeased, CreatedBy)
@@ -103,6 +117,13 @@ BEGIN
     UPDATE t SET AssetId = c.AssetId
     FROM fa.AssetRestructureTarget AS t
     JOIN @Created AS c ON c.TargetId = t.Id;
+
+    -- Fisele care primesc valori: cele noi si tinta existenta.
+    DECLARE @Into TABLE (TargetId bigint NOT NULL PRIMARY KEY, LineNumber smallint NOT NULL, AssetId bigint NOT NULL);
+    INSERT INTO @Into (TargetId, LineNumber, AssetId) SELECT TargetId, LineNumber, AssetId FROM @Created;
+    INSERT INTO @Into (TargetId, LineNumber, AssetId)
+    SELECT t.Id, t.LineNumber, t.AssetId FROM fa.AssetRestructureTarget AS t
+    WHERE t.AssetRestructureId = @Id AND t.KeepsSource = 0 AND t.AssetId = @TargetAssetId;
 
     DECLARE @NewAssets core.BigIdList;
     INSERT INTO @NewAssets (Id) SELECT AssetId FROM @Created;
@@ -152,6 +173,34 @@ BEGIN
         JOIN fa.AssetClassification AS k ON k.Id = a.ClassificationId
         WHERE k.MaxLifeYears IS NOT NULL AND b.UsefulLifeMonths > FLOOR(k.MaxLifeYears * 12)
         ORDER BY a.InventoryNumber);
+    -- Tinta existenta: durata ramasa ramane sau, cu RemainingLifeMonths pe linia tintei, se prelungeste pe fiecare regim (durata = lunile consumate +
+    -- durata ramasa noua; la tinta in curs, chiar durata noua). Durata dinainte se tine pentru stornare. Tinta amortizata complet cere durata (65406).
+    IF @TargetAssetId IS NOT NULL
+    BEGIN
+        DECLARE @NewLife smallint = (SELECT RemainingLifeMonths FROM fa.AssetRestructureTarget WHERE AssetRestructureId = @Id AND AssetId = @TargetAssetId);
+        IF @NewLife IS NULL AND @TargetStatus = 4
+            THROW 65406, N'Fișa țintă este amortizată complet: alegeți durata prelungită pe care se amortizează valoarea adăugată.', 1;
+        IF @NewLife IS NOT NULL
+        BEGIN
+            INSERT INTO fa.AssetRestructureTargetBook (AssetRestructureId, AssetId, BookCode, PriorUsefulLifeMonths, NewUsefulLifeMonths)
+            SELECT @Id, b.AssetId, b.BookCode, b.UsefulLifeMonths,
+                   CAST(CASE WHEN @TargetStatus = 1 THEN @NewLife
+                             ELSE b.PriorDepreciationMonths + ISNULL(v.DepreciatedMonths, 0) + @NewLife END AS smallint)
+            FROM fa.AssetBook AS b
+            LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = b.AssetId AND v.BookCode = b.BookCode
+            WHERE b.AssetId = @TargetAssetId;
+
+            UPDATE b SET UsefulLifeMonths = x.NewUsefulLifeMonths, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+            FROM fa.AssetBook AS b
+            JOIN fa.AssetRestructureTargetBook AS x ON x.AssetRestructureId = @Id AND x.AssetId = b.AssetId AND x.BookCode = b.BookCode;
+
+            -- Pe TAX durata ramasa noua e cel mult maximul clasei din catalog (65440).
+            IF EXISTS (SELECT 1 FROM fa.Asset AS a JOIN fa.AssetClassification AS k ON k.Id = a.ClassificationId
+                       WHERE a.Id = @TargetAssetId AND k.MaxLifeYears IS NOT NULL AND @NewLife > FLOOR(k.MaxLifeYears * 12))
+                SET @TaxLife = (SELECT InventoryNumber FROM fa.Asset WHERE Id = @TargetAssetId);
+        END;
+    END;
+
     IF @TaxLife IS NOT NULL
     BEGIN
         DECLARE @TaxLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală rămasă a fișei noi ', @TaxLife,
@@ -164,7 +213,7 @@ BEGIN
     WITH m AS (
         SELECT x.SourceAssetId, c.AssetId, SUM(x.GrossDelta) AS Gross
         FROM @Moves AS x
-        JOIN @Created AS c ON c.LineNumber = x.TargetLineNumber
+        JOIN @Into AS c ON c.LineNumber = x.TargetLineNumber
         WHERE x.BookCode = 'BOOK'
         GROUP BY x.SourceAssetId, c.AssetId
         HAVING SUM(x.GrossDelta) > 0
@@ -213,7 +262,7 @@ BEGIN
     SELECT c.AssetId, m.BookCode, @Month, CASE @Kind WHEN 'MERGE' THEN 'MERGE_IN' ELSE 'SPLIT_IN' END, SUM(m.GrossDelta), SUM(m.DepreciationDelta),
            SUM(m.ImpairmentDelta), SUM(m.ReserveDelta), 'FixedAssets.AssetRestructure', @Id, c.TargetId, @UserId
     FROM @Moves AS m
-    JOIN @Created AS c ON c.LineNumber = m.TargetLineNumber
+    JOIN @Into AS c ON c.LineNumber = m.TargetLineNumber
     GROUP BY c.AssetId, c.TargetId, m.BookCode
     HAVING SUM(m.GrossDelta) <> 0 OR SUM(m.DepreciationDelta) <> 0 OR SUM(m.ImpairmentDelta) <> 0 OR SUM(m.ReserveDelta) <> 0;
 

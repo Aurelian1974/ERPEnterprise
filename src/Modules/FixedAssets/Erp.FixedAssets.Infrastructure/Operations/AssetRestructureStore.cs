@@ -35,7 +35,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
             [.. sources],
             [.. targets.Select(t => new AssetRestructureTargetDto(t.Id, t.LineNumber, t.KeepsSource, t.AssetId, t.InventoryNumber, t.Name, t.SharePercent,
                 t.GrossAmount, t.LocationId, t.LocationName, t.ResponsibleEmployeeId, t.CostCenterId, t.RemainingLifeMonths))],
-            [.. effects.Select(Effect)], h.RowVersion);
+            [.. effects.Select(Effect)], h.RowVersion, h.TargetAssetId, h.TargetInventoryNumber, h.TargetName);
     }
 
     public async Task<SavedAssetRestructure> SaveAsync(AssetRestructureRecord record, int userId, CancellationToken ct)
@@ -45,6 +45,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.RestructureKind, DocumentDate = Date(record.DocumentDate),
             EffectiveMonth = Date(record.EffectiveMonth), record.Notes, record.RowVersion, Sources = Ids(record.SourceAssetIds), Targets = Targets(record.Targets),
+            record.TargetAssetId,
         }, ct)).ConfigureAwait(false);
         return new SavedAssetRestructure(row.Id, row.RowVersion);
     }
@@ -155,7 +156,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number, DateTime DocumentDate,
         DateTime EffectiveMonth, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason, DateTime CreatedAt,
-        int CreatedBy, byte[] RowVersion);
+        int CreatedBy, byte[] RowVersion, long? TargetAssetId = null, string? TargetInventoryNumber = null, string? TargetName = null);
 
     private sealed record TargetRow(long Id, short LineNumber, bool KeepsSource, long? AssetId, string? InventoryNumber, string? Name, decimal? SharePercent,
         decimal? GrossAmount, int? LocationId, string? LocationName, int? ResponsibleEmployeeId, int? CostCenterId, short? RemainingLifeMonths);

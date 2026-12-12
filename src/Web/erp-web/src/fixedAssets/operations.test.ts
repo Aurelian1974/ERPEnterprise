@@ -180,6 +180,13 @@ describe('compunerea și descompunerea (M4.8)', () => {
       responsibleEmployeeId: null, costCenterId: null, remainingLifeMonths: null }]);
   });
 
+  it('compunerea pe o fișă existentă nu cere denumirea și trimite durata prelungită (răspunsul 10)', () => {
+    const d = { ...newRestructureDraft(MERGE, '2026-11-30'), sources: [source(1), source(2)], existing: source(9) };
+    expect(restructureErrors(d)).toEqual([]);
+    const extended = { ...d, targets: [{ ...emptyTarget(), name: 'ignorat', life: '48' }] };
+    expect(restructureTargetsBody(extended).map((x) => [x.name, x.remainingLifeMonths])).toEqual([[null, 48]]);
+  });
+
   it('descompunerea 60/40: sursa păstrează 60 %, procentele fac 100', () => {
     const d = newRestructureDraft(SPLIT, '2026-11-30');
     const keep = { ...emptyTarget(true), share: '60' };

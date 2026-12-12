@@ -180,6 +180,8 @@ const draftOf = (kind: RestructureKind, document: Restructure | undefined): Rest
     kind, transactionTypeId: document.transactionTypeId, date: document.documentDate, effectiveMonth: document.effectiveMonth, notes: document.notes ?? '',
     mode: gross ? 'gross' : 'percent',
     sources: document.sources.map((s) => ({ id: s.assetId, inventoryNumber: s.inventoryNumber, name: s.assetName })),
+    existing: document.targetAssetId == null ? null
+      : { id: document.targetAssetId, inventoryNumber: document.targetInventoryNumber ?? '', name: document.targetName ?? '' },
     targets: document.targets.map((x) => ({
       keepsSource: x.keepsSource, name: x.keepsSource ? '' : (x.name ?? ''), share: decimalText(gross ? x.grossAmount : x.sharePercent),
       locationId: x.locationId ?? null, costCenterId: x.costCenterId ?? null, life: x.remainingLifeMonths == null ? '' : String(x.remainingLifeMonths),
@@ -203,6 +205,7 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
   const baseline = useMemo(() => draftOf(kind, document), [kind, document]);
   const [draft, setDraft] = useState(baseline);
   const [search, setSearch] = useState('');
+  const [targetSearch, setTargetSearch] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const split = kind === SPLIT;
@@ -236,6 +239,19 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
       setDraft({ ...draft, sources: [...draft.sources, source] });
     }
     setSearch('');
+  });
+
+  /** Fișa țintă existentă a compunerii (răspunsul 10), după numărul de inventar. */
+  const chooseExisting = () => guarded(async () => {
+    const page = await transferApi.findAsset(targetSearch.trim());
+    const exact = page.items.find((a) => a.inventoryNumber.toUpperCase() === targetSearch.trim().toUpperCase())
+      ?? (page.items.length === 1 ? page.items[0] : undefined);
+    if (exact === undefined) {
+      setError(t('fa.bmf.assetNotFound'));
+      return;
+    }
+    setDraft({ ...draft, existing: { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name } });
+    setTargetSearch('');
   });
 
   const setTarget = (index: number, change: Partial<RestructureTargetDraft>) =>
@@ -311,6 +327,30 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
           </table>
         )}
       </fieldset>
+      {!split && (
+        <fieldset disabled={!canSave}>
+          <legend>{t('fa.cdm.existing')}</legend>
+          <p className="muted small">{t('fa.cdm.existingHint')}</p>
+          {draft.existing === null
+            ? canSave && (
+              <div className="cols3">
+                <label className="stacked">{t('fa.bmf.byNumber')}
+                  <input className="cell-input mono" value={targetSearch} maxLength={30} onChange={(e) => setTargetSearch(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && targetSearch.trim() !== '') { e.preventDefault(); void chooseExisting(); } }} />
+                </label>
+                <div className="stacked">
+                  <button type="button" className="btn ghost" disabled={busy || targetSearch.trim() === ''} onClick={() => void chooseExisting()}>{t('fa.cdm.chooseExisting')}</button>
+                </div>
+              </div>
+            )
+            : (
+              <p>
+                <span className="mono">{draft.existing.inventoryNumber}</span> {draft.existing.name}{' '}
+                {canSave && <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, existing: null })}>{t('fa.cdm.newTarget')}</button>}
+              </p>
+            )}
+        </fieldset>
+      )}
       <fieldset disabled={!canSave}>
         <legend>{t('fa.cdm.targets')}</legend>
         <table className="simple">
@@ -330,7 +370,9 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
                 <td>
                   {x.keepsSource
                     ? <span className="muted">{t('fa.cdm.keepsSource')}</span>
-                    : <input className="cell-input" value={x.name} maxLength={200} aria-label={t('fa.cdm.targetName')}
+                    : draft.existing !== null
+                      ? <span><span className="mono">{draft.existing.inventoryNumber}</span> {draft.existing.name}</span>
+                      : <input className="cell-input" value={x.name} maxLength={200} aria-label={t('fa.cdm.targetName')}
                       onChange={(e) => setTarget(i, { name: e.target.value })} />}
                 </td>
                 {split && (
@@ -340,20 +382,20 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
                   </td>
                 )}
                 <td>
-                  <select className="cell-input" value={x.locationId ?? ''} aria-label={t('fa.cdm.location')} onChange={(e) => setTarget(i, { locationId: idOf(e.target.value) })}>
+                  <select className="cell-input" value={x.locationId ?? ''} aria-label={t('fa.cdm.location')} disabled={draft.existing !== null} onChange={(e) => setTarget(i, { locationId: idOf(e.target.value) })}>
                     <option value="">{t('fa.cdm.sameAsSource')}</option>
                     {options.lookups.locations.map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
                   </select>
                 </td>
                 <td>
-                  <select className="cell-input" value={x.costCenterId ?? ''} aria-label={t('fa.cdm.costCenter')}
+                  <select className="cell-input" value={x.costCenterId ?? ''} aria-label={t('fa.cdm.costCenter')} disabled={draft.existing !== null}
                     onChange={(e) => setTarget(i, { costCenterId: idOf(e.target.value) })}>
                     <option value="">{t('fa.cdm.sameAsSource')}</option>
                     {costCenters.map((c) => <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>)}
                   </select>
                 </td>
                 <td className="num">
-                  <input className="cell-input num" inputMode="numeric" value={x.life} maxLength={4} placeholder={t('fa.cdm.lifeDefault')} aria-label={t('fa.cdm.life')}
+                  <input className="cell-input num" inputMode="numeric" value={x.life} maxLength={4} placeholder={t(draft.existing !== null ? 'fa.cdm.lifeKeep' : 'fa.cdm.lifeDefault')} aria-label={t('fa.cdm.life')}
                     onChange={(e) => setTarget(i, { life: e.target.value })} />
                 </td>
                 {split && (

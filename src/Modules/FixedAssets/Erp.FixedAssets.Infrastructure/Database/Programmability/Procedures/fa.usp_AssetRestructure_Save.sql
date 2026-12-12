@@ -9,7 +9,8 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetRestructure_Save
     @Notes              nvarchar(1000) = NULL,
     @RowVersion         binary(8) = NULL,
     @Sources            fa.AssetIdList READONLY,
-    @Targets            fa.AssetRestructureTargetList READONLY
+    @Targets            fa.AssetRestructureTargetList READONLY,
+    @TargetAssetId      bigint = NULL
 AS
 BEGIN
     -- Ciorna compunerii sau descompunerii (02.15 M4 3.4), in tranzactia aplicatiei (SP-03): antetul, sursele si tintele, inlocuite la fiecare
@@ -35,7 +36,7 @@ BEGIN
             THROW 65470, N'Compunerea are cel puțin două fișe sursă.', 1;
         IF (SELECT COUNT(*) FROM @Targets) <> 1 OR EXISTS (SELECT 1 FROM @Targets WHERE KeepsSource = 1 OR SharePercent IS NOT NULL OR GrossAmount IS NOT NULL)
             THROW 65406, N'Compunerea are o singură fișă rezultată, nouă, care preia toate valorile surselor.', 1;
-        IF EXISTS (SELECT 1 FROM @Targets WHERE NULLIF(LTRIM(RTRIM(Name)), N'') IS NULL)
+        IF @TargetAssetId IS NULL AND EXISTS (SELECT 1 FROM @Targets WHERE NULLIF(LTRIM(RTRIM(Name)), N'') IS NULL)
             THROW 65406, N'Fișa rezultată din compunere cere denumirea.', 1;
         IF (SELECT COUNT(DISTINCT a.AssetGroupId) FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id) > 1
             THROW 65406, N'Sursele compunerii sunt din aceeași grupă; reclasificați întâi fișele din alte grupe.', 1;
@@ -69,10 +70,24 @@ BEGIN
                       AND x.CompanyId = @CompanyId AND x.DimensionType = 'COST_CENTER')))
         THROW 65406, N'Locul unei fișe rezultate are o locație, un responsabil sau un centru de cost care nu sunt ale firmei.', 1;
 
+    -- Fisa tinta existenta (raspunsul 10): numai la compunere, din grupa surselor, alta decat sursele, in aceeasi stare ca ele (toate in curs sau
+    -- in functiune ori amortizata complet), fara sa fie in conservare, iesita sau compusa (65406).
+    IF @TargetAssetId IS NOT NULL
+    BEGIN
+        DECLARE @TargetStatus tinyint, @TargetGroup int;
+        SELECT @TargetStatus = Status, @TargetGroup = AssetGroupId FROM fa.Asset WHERE Id = @TargetAssetId AND CompanyId = @CompanyId;
+        IF @RestructureKind <> 'MERGE' OR @TargetStatus IS NULL OR EXISTS (SELECT 1 FROM @Sources WHERE Id = @TargetAssetId)
+            OR EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.AssetGroupId <> @TargetGroup)
+            OR @TargetStatus NOT IN (1, 2, 4)
+            OR (@TargetStatus = 1 AND EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status <> 1))
+            OR (@TargetStatus <> 1 AND EXISTS (SELECT 1 FROM @Sources AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status = 1))
+            THROW 65406, N'Fișa țintă existentă se alege numai la compunere: din grupa surselor, alta decât sursele și în aceeași stare ca ele (toate în curs sau toate în funcțiune).', 1;
+    END;
+
     IF @Id IS NULL
     BEGIN
-        INSERT INTO fa.AssetRestructure (CompanyId, TransactionTypeId, RestructureKind, DocumentDate, EffectiveMonth, Status, Notes, CreatedBy)
-        VALUES (@CompanyId, @TransactionTypeId, @RestructureKind, @DocumentDate, @EffectiveMonth, 1, @Notes, @UserId);
+        INSERT INTO fa.AssetRestructure (CompanyId, TransactionTypeId, RestructureKind, DocumentDate, EffectiveMonth, Status, Notes, TargetAssetId, CreatedBy)
+        VALUES (@CompanyId, @TransactionTypeId, @RestructureKind, @DocumentDate, @EffectiveMonth, 1, @Notes, @TargetAssetId, @UserId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -91,7 +106,8 @@ BEGIN
             THROW 65406, N'Felul documentului nu se schimbă.', 1;
 
         UPDATE fa.AssetRestructure
-        SET DocumentDate = @DocumentDate, EffectiveMonth = @EffectiveMonth, Notes = @Notes, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        SET DocumentDate = @DocumentDate, EffectiveMonth = @EffectiveMonth, Notes = @Notes, TargetAssetId = @TargetAssetId, ModifiedAt = SYSUTCDATETIME(),
+            ModifiedBy = @UserId
         WHERE Id = @Id;
 
         DELETE FROM fa.AssetRestructureSource WHERE AssetRestructureId = @Id;
@@ -105,7 +121,7 @@ BEGIN
 
     INSERT INTO fa.AssetRestructureTarget (AssetRestructureId, LineNumber, KeepsSource, AssetId, Name, SharePercent, GrossAmount, LocationId,
         ResponsibleEmployeeId, CostCenterId, RemainingLifeMonths)
-    SELECT @Id, t.LineNumber, t.KeepsSource, CASE WHEN t.KeepsSource = 1 THEN (SELECT TOP (1) Id FROM @Sources) END,
+    SELECT @Id, t.LineNumber, t.KeepsSource, CASE WHEN t.KeepsSource = 1 THEN (SELECT TOP (1) Id FROM @Sources) ELSE @TargetAssetId END,
            NULLIF(LTRIM(RTRIM(t.Name)), N''), t.SharePercent, t.GrossAmount, t.LocationId, t.ResponsibleEmployeeId, t.CostCenterId, t.RemainingLifeMonths
     FROM @Targets AS t;
 

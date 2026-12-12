@@ -192,6 +192,58 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
 
     [Fact]
     [Trait("Criteriu", "02.15-M4-A7")]
+    public async Task Sources_added_to_an_existing_asset_keep_its_number_and_extend_its_life_until_reversed()
+    {
+        Allow();
+        var sources = await Assets(("Modul raft A", 4_000m), ("Modul raft B", 3_000m));
+        var target = (await Assets(("Linie de rafturi", 20_000m)))[0];
+        var number = await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = target });
+        var before = await Totals([.. sources, target]);
+        var targetBefore = await Totals([target]);
+        Task<short> Life(string book) => Query<short>("SELECT UsefulLifeMonths FROM fa.AssetBook WHERE AssetId = @Id AND BookCode = @Book",
+            new { Id = target, Book = book });
+        var lifeBefore = await Life("BOOK");
+        var merge = await Transaction("CDM-CMP");
+        var date = new DateOnly(2026, 11, 30);
+
+        // Tinta nu e si sursa (65406); fara denumire, fisa tinta isi pastreaza numele.
+        Assert.Equal("FA_OPERATION_INVALID", await Error(() => Send(new CreateAssetRestructure(merge, date, null, null, [sources[0], target],
+            [new RestructureTargetInput(false, null, null, null, null, null, null, null)], target))));
+
+        var saved = await Send(new CreateAssetRestructure(merge, date, null, "Extinderea liniei", sources,
+            [new RestructureTargetInput(false, null, null, null, null, null, null, 48)], target));
+        var draft = await Send(new GetAssetRestructure(saved.Id));
+        Assert.Equal((target, number), (draft.TargetAssetId, draft.TargetInventoryNumber));
+        await Send(new ValidateAssetRestructure(draft.Id, draft.RowVersion));
+
+        var posted = await Send(new GetAssetRestructure(draft.Id));
+        Assert.Equal(target, posted.Targets.Single().AssetId);
+        Assert.Equal(number, await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = target }));
+        Assert.Equal((byte)2, await Status(target));
+        Assert.Equal(before, await Totals([target]));
+        foreach (var source in sources)
+        {
+            Assert.Equal((byte)7, await Status(source));
+        }
+
+        // Durata prelungita: lunile consumate (niciuna inca) + 48, pe fiecare regim.
+        Assert.Equal((short)48, await Life("BOOK"));
+        Assert.Equal((short)48, await Life("TAX"));
+        Assert.Contains((await Send(new GetAssetDepreciationPlan(target))).Rows, r => r.BookCode == "BOOK" && r.PeriodMonth == new DateOnly(2026, 12, 1));
+
+        // Stornarea: sursele revin, tinta ramane cu valorile si durata ei.
+        await Send(new ReverseAssetRestructure(posted.Id, new DateOnly(2026, 12, 2), "Greșeală", posted.RowVersion));
+        Assert.Equal((byte)2, await Status(target));
+        Assert.Equal(targetBefore, await Totals([target]));
+        Assert.Equal(lifeBefore, await Life("BOOK"));
+        foreach (var source in sources)
+        {
+            Assert.Equal((byte)2, await Status(source));
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A7")]
     public async Task Merging_sources_with_different_started_tax_methods_is_refused()
     {
         Allow();

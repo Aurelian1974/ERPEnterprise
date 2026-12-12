@@ -42,6 +42,8 @@ export interface RestructureDraft {
   readonly mode: 'percent' | 'gross';
   readonly sources: readonly RestructureSourceDraft[];
   readonly targets: readonly RestructureTargetDraft[];
+  /** La compunere, fișa existentă care primește sursele (răspunsul 10); durata țintei = durata prelungită, gol = durata ei rămasă. */
+  readonly existing: RestructureSourceDraft | null;
 }
 
 export type RestructureErrorKey = 'fa.mvm.dateRequired' | 'fa.cdm.minSources' | 'fa.cdm.oneSource' | 'fa.cdm.minTargets' | 'fa.cdm.nameRequired'
@@ -56,7 +58,7 @@ export function restructureErrors(draft: RestructureDraft): RestructureErrorKey[
   if (draft.kind === MERGE && draft.sources.length < 2) errors.push('fa.cdm.minSources');
   if (draft.kind === SPLIT && draft.sources.length !== 1) errors.push('fa.cdm.oneSource');
   if (draft.kind === SPLIT && draft.targets.length < 2) errors.push('fa.cdm.minTargets');
-  if (draft.targets.some((x) => !x.keepsSource && x.name.trim() === '')) errors.push('fa.cdm.nameRequired');
+  if (draft.existing === null && draft.targets.some((x) => !x.keepsSource && x.name.trim() === '')) errors.push('fa.cdm.nameRequired');
   if (draft.targets.some((x) => x.life.trim() !== '' && !/^\d{1,4}$/.test(x.life.trim()))) errors.push('fa.cdm.lifeInvalid');
   if (draft.kind === SPLIT) {
     const shares = draft.targets.map((x) => parseAmount(x.share));
@@ -74,7 +76,7 @@ export const emptyTarget = (keepsSource = false): RestructureTargetDraft => ({ k
 
 export function newRestructureDraft(kind: RestructureKind, date: string): RestructureDraft {
   return {
-    kind, transactionTypeId: null, date, effectiveMonth: '', notes: '', mode: 'percent', sources: [],
+    kind, transactionTypeId: null, date, effectiveMonth: '', notes: '', mode: 'percent', sources: [], existing: null,
     targets: kind === MERGE ? [emptyTarget()] : [emptyTarget(true), emptyTarget()],
   };
 }
@@ -110,7 +112,7 @@ export function restructureTargetsBody(d: RestructureDraft) {
   return d.targets.map((x) => {
     const share = d.kind === SPLIT ? (parseAmount(x.share) ?? null) : null;
     return {
-      keepsSource: x.keepsSource, name: x.keepsSource ? null : text(x.name), sharePercent: d.mode === 'percent' ? share : null,
+      keepsSource: x.keepsSource, name: x.keepsSource || d.existing !== null ? null : text(x.name), sharePercent: d.mode === 'percent' ? share : null,
       grossAmount: d.mode === 'gross' ? share : null, locationId: x.locationId, responsibleEmployeeId: null, costCenterId: x.costCenterId,
       remainingLifeMonths: x.life.trim() === '' ? null : Number(x.life.trim()),
     };
@@ -120,6 +122,7 @@ export function restructureTargetsBody(d: RestructureDraft) {
 const header = (d: RestructureDraft) => ({
   documentDate: d.date, effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth, notes: text(d.notes),
   sourceAssetIds: d.sources.map((s) => s.id), targets: restructureTargetsBody(d),
+  targetAssetId: d.kind === MERGE ? (d.existing?.id ?? null) : null,
 });
 
 export const restructureApi = {
