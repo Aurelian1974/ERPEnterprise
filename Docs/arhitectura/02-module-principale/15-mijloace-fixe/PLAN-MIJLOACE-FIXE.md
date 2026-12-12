@@ -475,11 +475,10 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
 - Clasa 8 în SAF-T (M6.1).
 - D101 2026, rândul 8 (M4.4).
 - Formulele F40 la fiecare versiune a formularului (M7.5).
-- Codul fiscal oficial pentru TVA-ul donației (M5.5; în C4).
 
 **Legături cu alte module**
 
-- Finanțe: `IAssetCountResultQuery` (registrul-inventar 14-1-2) și valorile fiscale noi (D101, sponsorizarea; C4).
+- Finanțe: `IAssetCountResultQuery` (registrul-inventar 14-1-2) și valorile fiscale noi (D101, sponsorizarea, autofactura donației; C4).
 - 02.11 Personal: predarea automată la încetare și alerta din tabloul de bord.
 - 02.13: trimiterea lunară pe e-mail a rapoartelor.
 - 02.08: citirile utilajelor.
@@ -579,7 +578,7 @@ Toți pașii M1–M7 sunt livrați. Lista strânge ce au lăsat deschis notele p
   - E2E-ul transferului în grup cu factura primitorului lipsește (cu cel din M5.4).
 - **M5.5**
   - Contul `668` al diferenței nefavorabile la aport e ales, nu prescris (contabil).
-  - TVA-ul donației și plafonul sponsorizării se calculează în C4; textul oficial al Codului fiscal se verifică acolo.
+  - TVA-ul donației (autofactura pe valoarea netă) și plafonul de 3‰ al sponsorizării se calculează în C4; temeiul oficial e verificat (12.12.2026, precizările M5.5 din M5).
   - Contul titlurilor e verificat numai ca formă (261–265); un cont inexistent duce nota în „De contat”.
   - Aportul nu creează titlurile într-un registru de investiții financiare (nu există modul).
   - E2E-ul donației și aportului lipsește.
