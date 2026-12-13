@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RESOLUTIONS, documentLink, documentPlan, isThirdParty, resolutionsFor } from './handoverApi';
+import { RESOLUTIONS, documentLink, documentPlan, isThirdParty, locationsFor, resolutionsFor } from './handoverApi';
 
 describe('predarea la plecare (M6.6, m6-04)', () => {
   it('alege documentul după fel și rezolvare', () => {
@@ -18,6 +18,12 @@ describe('predarea la plecare (M6.6, m6-04)', () => {
     expect(resolutionsFor('MF')).toBe(RESOLUTIONS);
     expect(isThirdParty('BT')).toBe(true);
     expect(isThirdParty('OB')).toBe(false);
+  });
+
+  it('restituirea oferă numai locațiile de depozitare, la mijloace fixe și la obiecte de inventar', () => {
+    const locations = [{ id: 1, isInUseStorage: true }, { id: 2, isInUseStorage: false }, { id: 3 }];
+    expect(locationsFor(2, locations).map((l) => l.id)).toEqual([1]);
+    expect(locationsFor(3, locations)).toBe(locations);
   });
 
   it('leagă documentul de ecranul lui', () => {

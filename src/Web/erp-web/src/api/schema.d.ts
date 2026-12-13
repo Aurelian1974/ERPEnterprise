@@ -18069,6 +18069,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/handovers/{id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RefreshEmployeeHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/handovers/{id}/cancel": {
         parameters: {
             query?: never;
@@ -23364,6 +23380,20 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        RefreshEmployeeHandover: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+        };
+        RefreshedEmployeeHandover: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            added: number;
+        };
         CloseLineBody: {
             /** Format: int64 */
             lineId: null | number;
@@ -28079,6 +28109,7 @@ export interface components {
             id: number;
             code: string;
             name: string;
+            isInUseStorage?: boolean;
         };
         FamilyAttributeInput: {
             /** Format: int32 */
@@ -115389,6 +115420,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosedEmployeeHandover"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RefreshEmployeeHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshEmployeeHandover"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshedEmployeeHandover"];
                 };
             };
             /** @description Bad Request */

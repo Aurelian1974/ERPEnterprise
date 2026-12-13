@@ -23,6 +23,12 @@ BEGIN
     IF @Current <> @RowVersion
         THROW 65016, N'Predarea la plecare a fost modificată între timp de alt utilizator; reîncărcați documentul.', 1;
 
+    -- Pasul 5.1: bunurile primite dupa deschidere trebuie adaugate si rezolvate inainte de inchidere (65765).
+    DECLARE @New int;
+    EXEC fa.usp_EmployeeHandover_AddItems @CompanyId = @CompanyId, @Id = @Id, @EmployeeId = @EmployeeId, @Added = @New OUTPUT;
+    IF @New > 0
+        THROW 65765, N'Persoana a primit bunuri după deschiderea predării; adăugați-le pe predare („Adaugă bunurile primite”) și rezolvați-le.', 1;
+
     IF EXISTS (
         SELECT 1
         FROM fa.EmployeeHandoverItem AS i

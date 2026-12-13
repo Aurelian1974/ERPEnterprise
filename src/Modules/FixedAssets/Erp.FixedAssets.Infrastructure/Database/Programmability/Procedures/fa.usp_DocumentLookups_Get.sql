@@ -11,7 +11,7 @@ BEGIN
     WHERE t.DocumentType LIKE 'FixedAssets.%' AND t.IsActive = 1 AND (t.CompanyId IS NULL OR t.CompanyId = @CompanyId)
     ORDER BY t.DocumentType, t.SortOrder, t.Code;
 
-    SELECT l.Id, l.Code, l.Name
+    SELECT l.Id, l.Code, l.Name, l.IsInUseStorage
     FROM core.Location AS l
     WHERE l.CompanyId = @CompanyId AND l.IsActive = 1
     ORDER BY l.Code;

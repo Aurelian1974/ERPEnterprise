@@ -59,6 +59,13 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
         return new ClosedEmployeeHandover(id, row.RowVersion, row.ChargeTotal);
     }
 
+    public async Task<RefreshedEmployeeHandover> RefreshAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<RefreshedRow>(Command("fa.usp_EmployeeHandover_Refresh",
+            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
+        return new RefreshedEmployeeHandover(id, row.RowVersion, row.Added);
+    }
+
     public Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_EmployeeHandover_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct));
@@ -81,4 +88,6 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record ClosedRow(byte[] RowVersion, decimal ChargeTotal);
+
+    private sealed record RefreshedRow(byte[] RowVersion, int Added);
 }

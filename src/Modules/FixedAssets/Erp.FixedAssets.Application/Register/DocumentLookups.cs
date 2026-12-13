@@ -7,7 +7,8 @@ namespace Erp.FixedAssets.Application.Register;
 
 public sealed record FaTransactionDto(int Id, string Code, string Name, string DocumentType, string Behavior);
 
-public sealed record FaLocationDto(int Id, string Code, string Name);
+/// <summary>IsInUseStorage: locatia de depozitare a bunurilor restituite (filtrul restituirii, M6 3.3).</summary>
+public sealed record FaLocationDto(int Id, string Code, string Name, bool IsInUseStorage = false);
 
 public sealed record FaEmployeeDto(int Id, string EmployeeNo, string Name);
 

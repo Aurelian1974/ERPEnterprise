@@ -240,6 +240,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65762] = (ErpErrorKind.Validation, "FA_HANDOVER_DOCUMENT_MISMATCH"),
         [65763] = (ErpErrorKind.Conflict, "FA_HANDOVER_STATUS"),
         [65764] = (ErpErrorKind.Conflict, "FA_THIRD_PARTY_STATUS"),
+        [65765] = (ErpErrorKind.Conflict, "FA_HANDOVER_NEW_ITEMS"),
         // M7 Inventarierea (M7 7; pasul M7.1).
         [65850] = (ErpErrorKind.Conflict, "FA_COUNT_STATUS"),
         [65851] = (ErpErrorKind.Conflict, "FA_COUNT_OVERLAP"),

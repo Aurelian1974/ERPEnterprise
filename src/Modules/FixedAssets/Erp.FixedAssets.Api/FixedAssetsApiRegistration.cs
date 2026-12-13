@@ -224,6 +224,8 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ResolveEmployeeHandoverItem").Saves<SavedEmployeeHandover>();
         fa.MapPost("/handovers/{id:long}/close", (long id, CloseEmployeeHandover body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CloseEmployeeHandover").Saves<ClosedEmployeeHandover>();
+        fa.MapPost("/handovers/{id:long}/refresh", (long id, RefreshEmployeeHandover body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("RefreshEmployeeHandover").Saves<RefreshedEmployeeHandover>();
         fa.MapPost("/handovers/{id:long}/cancel", (long id, CancelEmployeeHandover body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelEmployeeHandover").Saves<SavedEmployeeHandover>();
         fa.MapGet("/handovers/{id:long}/print", async (long id, ISender sender, CancellationToken ct) =>

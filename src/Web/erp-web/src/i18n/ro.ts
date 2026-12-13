@@ -10227,6 +10227,8 @@ export const ro = {
   'fa.plp.print': 'Fișa de predare (PDF)',
   'fa.plp.close': 'Închide predarea',
   'fa.plp.closed': 'Predarea a fost închisă.',
+  'fa.plp.refresh': 'Adaugă bunurile primite',
+  'fa.plp.refreshed': 'Bunurile primite după deschidere au fost adăugate: {count}.',
   'fa.plp.cancel': 'Anulează predarea',
   'fa.plp.cancelled': 'Predarea a fost anulată.',
   'fa.inv.subtitle': 'Inventarierea mijloacelor fixe, a obiectelor în folosință și a bunurilor terților, cu comisii pe locații.',

@@ -12,6 +12,7 @@ BEGIN
     -- Deschiderea predarii la plecare (02.15 M6 3.5; pasul M6.6), manual: pozitiile sunt mijloacele fixe active cu persoana responsabila acum
     -- (fa.AssetPlacement curent) si obiectele de inventar cu cantitate in folosinta ei, din jurnal. 65761 predare deschisa deja, 65756 persoana sau
     -- succesorul din alta firma ori data plecarii inaintea deschiderii. Pasul M7.7b: si bunurile tertilor active in grija persoanei (valoarea declarata).
+    -- Pozitiile le scrie fa.usp_EmployeeHandover_AddItems (aceeasi regula la adaugarea bunurilor primite dupa deschidere).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,25 +29,7 @@ BEGIN
     VALUES (@CompanyId, @EmployeeId, @Number, @OpenedOn, @LeaveDate, @SuccessorEmployeeId, NULLIF(LTRIM(RTRIM(@Notes)), N''), @UserId);
     DECLARE @Id bigint = SCOPE_IDENTITY();
 
-    INSERT INTO fa.EmployeeHandoverItem (EmployeeHandoverId, AssetId, Quantity, Value)
-    SELECT @Id, a.Id, 1, ISNULL(v.GrossValue, 0)
-    FROM fa.AssetPlacement AS p
-    JOIN fa.Asset AS a ON a.Id = p.AssetId AND a.CompanyId = @CompanyId
-    LEFT JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = a.Id AND v.BookCode = 'BOOK'
-    WHERE p.ResponsibleEmployeeId = @EmployeeId AND p.ValidTo IS NULL AND a.Status IN (1, 2, 3, 4);
-
-    INSERT INTO fa.EmployeeHandoverItem (EmployeeHandoverId, InUseRecordId, Quantity, Value)
-    SELECT @Id, r.Id, SUM(m.QuantityDelta), SUM(m.ValueDelta)
-    FROM fa.InUseRecord AS r
-    JOIN fa.InUseMovement AS m ON m.InUseRecordId = r.Id
-    WHERE r.CompanyId = @CompanyId AND r.EmployeeId = @EmployeeId
-    GROUP BY r.Id
-    HAVING SUM(m.QuantityDelta) <> 0;
-
-    INSERT INTO fa.EmployeeHandoverItem (EmployeeHandoverId, ThirdPartyAssetId, Quantity, Value)
-    SELECT @Id, b.Id, 1, b.DeclaredValue
-    FROM fa.ThirdPartyAsset AS b
-    WHERE b.CompanyId = @CompanyId AND b.EmployeeId = @EmployeeId AND b.Status = 1;
+    EXEC fa.usp_EmployeeHandover_AddItems @CompanyId = @CompanyId, @Id = @Id, @EmployeeId = @EmployeeId;
 
     SELECT Id, RowVersion FROM fa.EmployeeHandover WHERE Id = @Id;
 END;

@@ -40,6 +40,9 @@ public sealed record SavedEmployeeHandover(long Id, byte[] RowVersion);
 
 public sealed record ClosedEmployeeHandover(long Id, byte[] RowVersion, decimal ChargeTotal);
 
+/// <summary>Added: pozitiile adaugate (bunurile primite dupa deschidere).</summary>
+public sealed record RefreshedEmployeeHandover(long Id, byte[] RowVersion, int Added);
+
 /// <summary>Portul predarii (fa.usp_EmployeeHandover_*).</summary>
 public interface IEmployeeHandoverStore
 {
@@ -54,6 +57,8 @@ public interface IEmployeeHandoverStore
         CancellationToken ct);
 
     Task<ClosedEmployeeHandover> CloseAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+
+    Task<RefreshedEmployeeHandover> RefreshAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 
     Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 }
@@ -83,6 +88,12 @@ public sealed record ResolveEmployeeHandoverItem(long Id, long ItemId, byte? Res
 [RequiresPermission(FixedAssetsPermissions.HandoverManage)]
 [Audited("FixedAssets.EmployeeHandover.Close")]
 public sealed record CloseEmployeeHandover(long Id, byte[] RowVersion) : ICommand<ClosedEmployeeHandover>;
+
+/// <summary>Adauga bunurile primite de persoana dupa deschidere (o dare ulterioara), fara anularea si redeschiderea predarii (pasul 5.1).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.HandoverManage)]
+[Audited("FixedAssets.EmployeeHandover.Refresh")]
+public sealed record RefreshEmployeeHandover(long Id, byte[] RowVersion) : ICommand<RefreshedEmployeeHandover>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.HandoverManage)]
@@ -133,6 +144,7 @@ internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INu
     : IQueryHandler<GetEmployeeHandovers, IReadOnlyList<EmployeeHandoverListItemDto>>, IQueryHandler<GetEmployeeHandover, EmployeeHandoverDto>,
     ICommandHandler<OpenEmployeeHandover, SavedEmployeeHandover>, ICommandHandler<ResolveEmployeeHandoverItem, SavedEmployeeHandover>,
     ICommandHandler<CloseEmployeeHandover, ClosedEmployeeHandover>, ICommandHandler<CancelEmployeeHandover, SavedEmployeeHandover>,
+    ICommandHandler<RefreshEmployeeHandover, RefreshedEmployeeHandover>,
     IQueryHandler<PrintEmployeeHandover, ExportedFile>
 {
     public Task<IReadOnlyList<EmployeeHandoverListItemDto>> Handle(GetEmployeeHandovers request, CancellationToken cancellationToken) =>
@@ -167,6 +179,13 @@ internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INu
                 i.ResolutionDocumentType ?? string.Empty, i.ResolutionDocumentId ?? 0))]), cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.EmployeeHandover", request.Id, new { closed.ChargeTotal });
         return closed;
+    }
+
+    public async Task<RefreshedEmployeeHandover> Handle(RefreshEmployeeHandover request, CancellationToken cancellationToken)
+    {
+        var refreshed = await store.RefreshAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.EmployeeHandover", request.Id, new { refreshed.Added });
+        return refreshed;
     }
 
     public async Task<SavedEmployeeHandover> Handle(CancelEmployeeHandover request, CancellationToken cancellationToken)

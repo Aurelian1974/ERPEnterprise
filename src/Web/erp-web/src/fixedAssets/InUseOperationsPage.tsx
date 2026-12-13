@@ -321,7 +321,7 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
               <label className="stacked">{t(draft.kind === 2 ? 'fa.inuse.op.storage' : 'fa.inuse.location')}
                 <select className="cell-input" value={l.toLocationId ?? ''} onChange={(e) => setLine(l.lineNumber, { toLocationId: idOf(e.target.value) })}>
                   <option value="">—</option>
-                  {lookups.locations.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
+                  {(draft.kind === 2 ? lookups.locations.filter((x) => x.isInUseStorage === true) : lookups.locations).map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
                 </select>
               </label>
             )}

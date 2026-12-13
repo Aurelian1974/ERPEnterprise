@@ -42,6 +42,10 @@ export function documentPlan(kind: string, resolution: Resolution): DocumentPlan
   }
 }
 
+/** Locațiile oferite rezolvării: restituirea (2) merge numai la o locație de depozitare a bunurilor folosite, la mijloace fixe și la obiecte de inventar. */
+export const locationsFor = <L extends { readonly isInUseStorage?: boolean }>(resolution: Resolution, locations: readonly L[]): readonly L[] =>
+  resolution === 2 ? locations.filter((l) => l.isInUseStorage === true) : locations;
+
 /** Ruta ecranului documentului legat. */
 export function documentLink(type: string | null, id: number | null): string | undefined {
   if (type === null || id === null) return undefined;
@@ -95,6 +99,10 @@ export const handoverApi = {
       params: { path: { id } }, body: { id, itemId, resolution, documentType, documentId, rowVersion },
     })),
   close: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/close', {
+    params: { path: { id } }, body: { id, rowVersion },
+  })),
+  /** Adaugă bunurile primite de persoană după deschidere (o dare ulterioară), fără anularea predării; întoarce numărul pozițiilor adăugate. */
+  refresh: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/refresh', {
     params: { path: { id } }, body: { id, rowVersion },
   })),
   cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/cancel', {

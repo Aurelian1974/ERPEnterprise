@@ -82,6 +82,8 @@ Deschisă automat când HR (02.11, viitor) înregistrează data de încetare, sa
 
 La închidere, documentul are toate pozițiile rezolvate și documentele validate (`65760`), totalul imputat și semnăturile. Publică `PredareLaPlecareInchisa` v1 cu suma de reținut, folosită de lichidarea salarială (02.11) sau de o factură de imputare (V5, pentru colaboratori).
 
+*Precizare 5.1 (13.12.2026):* un bun dat persoanei după deschiderea predării se adaugă pe predarea deschisă (acțiunea „Adaugă bunurile primite”, `fa.usp_EmployeeHandover_Refresh`), fără anulare și redeschidere: mijlocul fix fără poziție în curs, diferența de cantitate și de valoare la obiectul de inventar, bunul terților fără poziție. O poziție e în curs cât timp nu are document validat. Închiderea refuză predarea cu bunuri neadăugate (`65765`). La restituire, ecranul oferă numai locațiile de depozitare a bunurilor folosite (`IsInUseStorage`), la mijloacele fixe și la obiectele de inventar (și în „Mișcări în folosință”).
+
 ### 3.6 Bunurile terților (`fa.ThirdPartyAsset`)
 
 Evidență fără valoare în bilanț, pentru bunuri care nu sunt ale firmei dar stau la ea: luate cu chirie sau în leasing operațional (`8031`), primite în custodie sau comodat (`8033`), echipamente de la furnizori (de exemplu automat de cafea, frigider de la distribuitor). Câmpuri: proprietarul (partener), contractul (număr, perioadă, link spre contractul de achiziții A1 dacă există), valoarea declarată, contul extrabilanțier, locul și persoana, numărul de inventar opțional (seria `InUseRecordNumber`). Intrarea și ieșirea publică evenimente extrabilanțiere; apar la inventariere (M7) în liste separate și în predarea la plecare.
@@ -179,6 +181,7 @@ public sealed record InUsePositionDto(long InUseRecordId, string? IndividualNumb
 | 65762 | `FA_HANDOVER_DOCUMENT_MISMATCH` | 400 | Documentul legat de poziția predării nu o conține, nu se potrivește rezolvării sau e anulat ori stornat (pasul M6.6) |
 | 65763 | `FA_HANDOVER_STATUS` | 409 | Predarea nu mai este deschisă (pasul M6.6) |
 | 65764 | `FA_THIRD_PARTY_STATUS` | 409 | Bunul terțului nu mai este în evidență: restituit sau anulat (pasul M6.7) |
+| 65765 | `FA_HANDOVER_NEW_ITEMS` | 409 | Persoana a primit bunuri după deschiderea predării; se adaugă înainte de închidere (pasul 5.1, 13.12.2026) |
 | 65770 | `FA_INUSE_COMMITTEE_REQUIRED` | 400 | Casare fără comisie |
 | 65780 | `FA_INUSE_REVERSE_BLOCKED` | 409 | Stornarea dării după mișcări ulterioare ale pozițiilor |
 | 65790 | `FA_INUSE_OPENING_MISMATCH` | 400 | Preluarea inițială nu se potrivește cu soldul `8035` din balanța de deschidere (avertisment blocant, confirmabil cu motiv) |

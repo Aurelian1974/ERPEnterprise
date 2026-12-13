@@ -13,7 +13,7 @@ import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
-  documentLink, isThirdParty, resolutionsFor, documentPlan, handoverApi, handoverKeys, useHandover, useHandovers, type Handover, type HandoverItem, type Resolution,
+  documentLink, isThirdParty, locationsFor, resolutionsFor, documentPlan, handoverApi, handoverKeys, useHandover, useHandovers, type Handover, type HandoverItem, type Resolution,
 } from './handoverApi';
 
 const statusKey = (status: number) => `fa.plp.status.${String(status)}` as TextKey;
@@ -124,13 +124,13 @@ function HandoverPanel({ id }: { readonly id: number }) {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
+  const run = async (action: () => Promise<unknown>, done: TextKey | ((result: unknown) => string)) => {
     setBusy(true);
     setError(undefined);
     try {
-      await action();
+      const result = await action();
       await queryClient.invalidateQueries({ queryKey: handoverKeys.all });
-      notify(t(done));
+      notify(typeof done === 'function' ? done(result) : t(done));
     } catch (e) {
       setError(problemMessage(e));
     } finally {
@@ -171,6 +171,9 @@ function HandoverPanel({ id }: { readonly id: number }) {
           <>
             <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion), 'fa.plp.closed')}>
               {t('fa.plp.close')}</button>
+            <button type="button" className="btn ghost" disabled={busy}
+              onClick={() => void run(() => handoverApi.refresh(h.id, h.rowVersion), (r) => t('fa.plp.refreshed', { count: String((r as { added: number }).added) }))}>
+              {t('fa.plp.refresh')}</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled')}>
               {t('fa.plp.cancel')}</button>
           </>
@@ -182,7 +185,7 @@ function HandoverPanel({ id }: { readonly id: number }) {
 
 function ItemRow({ handover, item, editable, run }: {
   readonly handover: Handover; readonly item: HandoverItem; readonly editable: boolean;
-  readonly run: (action: () => Promise<unknown>, done: TextKey) => Promise<void>;
+  readonly run: (action: () => Promise<unknown>, done: TextKey | ((result: unknown) => string)) => Promise<void>;
 }) {
   const lookups = useDocumentLookups();
   const [resolution, setResolution] = useState<Resolution | 0>((item.resolution ?? 0) as Resolution | 0);
@@ -229,7 +232,7 @@ function ItemRow({ handover, item, editable, run }: {
             {plan?.needsLocation === true && (
               <select className="cell-input" value={locationId} aria-label={t('fa.inuse.location')} onChange={(e) => setLocationId(Number(e.target.value))}>
                 <option value={0}>{t('fa.inuse.location')}</option>
-                {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+                {locationsFor(resolution as Resolution, lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
               </select>
             )}
             <button type="button" className="btn ghost sm" disabled={transaction === undefined} onClick={() => void run(generate, 'fa.plp.generated')}>

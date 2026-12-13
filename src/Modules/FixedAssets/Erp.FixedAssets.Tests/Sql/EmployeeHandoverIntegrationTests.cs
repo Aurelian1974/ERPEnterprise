@@ -89,6 +89,52 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A4")]
+    public async Task An_item_given_after_opening_is_added_to_the_open_handover_and_blocks_closing_until_added()
+    {
+        Permissions.UnionWith([FixedAssetsPermissions.AssetView, FixedAssetsPermissions.InUseView, FixedAssetsPermissions.InUseIssue,
+            FixedAssetsPermissions.InUseReturn, FixedAssetsPermissions.HandoverManage]);
+        var radu = await Employee("plp.radu", "Radu", "Ilie");
+        var storage = await Location("PLP-MAG", "Magazie obiecte folosite Cluj", storage: true);
+        var office = await Location("PLP-BIR", "Birou Cluj, etaj 2", storage: false);
+        var lamp = await Issued("Lampă de birou", 120m, radu);
+
+        // Locatiile de restituire se filtreaza dupa marcajul de depozitare.
+        var locations = (await Send(new Erp.FixedAssets.Application.Register.GetFixedAssetDocumentLookups())).Locations;
+        Assert.True(locations.Single(l => l.Id == storage).IsInUseStorage);
+        Assert.False(locations.Single(l => l.Id == office).IsInUseStorage);
+
+        var opened = await Send(new OpenEmployeeHandover(radu, new DateOnly(2026, 12, 31), null, "Încetare"));
+        Assert.Single((await Send(new GetEmployeeHandover(opened.Id))).Items);
+
+        // O dare dupa deschidere: inchiderea e refuzata (65765) pana la adaugare; adaugarea nu dubleaza pozitiile.
+        var mouse = await Issued("Mouse wireless", 80m, radu);
+        var handover = await Send(new GetEmployeeHandover(opened.Id));
+        Assert.Equal("FA_HANDOVER_NEW_ITEMS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new CloseEmployeeHandover(opened.Id, handover.RowVersion)))).Code);
+        var refreshed = await Send(new RefreshEmployeeHandover(opened.Id, handover.RowVersion));
+        Assert.Equal(1, refreshed.Added);
+        Assert.Equal(0, (await Send(new RefreshEmployeeHandover(opened.Id, refreshed.RowVersion))).Added);
+        handover = await Send(new GetEmployeeHandover(opened.Id));
+        Assert.Equal([lamp, mouse], handover.Items.Select(i => i.InUseRecordId!.Value).Order());
+        Assert.Equal(80m, handover.Items.Single(i => i.InUseRecordId == mouse).Value);
+
+        // Pozitiile rezolvate cu documentul validat nu se mai adauga; apoi predarea se inchide.
+        foreach (var record in new[] { lamp, mouse })
+        {
+            var back = await Operation("OBR-MAN", new InUseOperationLineInput(1, record, 1m, ToLocationId: storage, Condition: 1));
+            await Resolve(opened.Id, handover.Items.Single(i => i.InUseRecordId == record).Id, HandoverResolutions.Returned,
+                FixedAssetDocumentTypes.InUseReturn, back);
+            await ValidateOperation(back);
+        }
+
+        handover = await Send(new GetEmployeeHandover(opened.Id));
+        Assert.Equal(0, (await Send(new RefreshEmployeeHandover(opened.Id, handover.RowVersion))).Added);
+        await Send(new CloseEmployeeHandover(opened.Id, (await Send(new GetEmployeeHandover(opened.Id))).RowVersion));
+        Assert.Equal((byte)3, (await Send(new GetEmployeeHandover(opened.Id))).Status);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-A4")]
     public async Task The_handover_closes_only_after_all_documents_are_validated_and_sums_the_charges()
     {
         Permissions.UnionWith([FixedAssetsPermissions.IntakeCreate, FixedAssetsPermissions.IntakeValidate, FixedAssetsPermissions.AssetView,

@@ -456,8 +456,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Funcționalitate (server)**
 
-- Imputări: valoarea de înlocuire propusă din lista de inventar (M5.6).
-- Predarea la plecare: o dare ulterioară către aceeași persoană se adaugă, fără anulare și redeschidere; locația de depozitare filtrată și la mijloacele fixe returnate (M6.6).
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
 - Vederea responsabilului de loc restrânsă la locațiile lui; lista celor care nu au confirmat primirea (M6.5).
 - Inventarierea: componentele (fișe cu părinte) în listă; avertismentul de mișcare ține cont de sursa unei linii noi de transfer OB; atașamentul deciziei într-un câmp propriu; coloanele „Valoarea de inventar” și deprecierea completate în listele tipărite (M7.1).
@@ -472,7 +470,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Ecrane**
 
 - m3-01: reluarea `475x` (indicatorul și tab-ul); fișa bunului: restul de reluat (M7.8).
-- Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; locațiile de restituire filtrate pe `IsInUseStorage`; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
+- Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
 - Selectorul grupelor de perimetru la inventar și comparația de suprapunere pe grupe (M7.1).
 - Balanța pe grupe: comutatoarele „Pe conturi” și „Cu deprecieri”, concordanțele `231.PRL` și `8035`, „decembrie estimat din plan”, deprecierea finală în ecran (M7.4).
 - Situația amortizării în ecran și pe regimul fiscal (API-ul primește `TAX`); registrul numerelor cu data alocării și formularul tipizat (M7.4).
