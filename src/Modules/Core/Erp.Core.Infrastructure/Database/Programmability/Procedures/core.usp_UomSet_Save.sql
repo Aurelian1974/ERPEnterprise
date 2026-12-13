@@ -9,8 +9,9 @@ CREATE OR ALTER PROCEDURE core.usp_UomSet_Save
 AS
 BEGIN
     -- Setul de UM (02.01, 3.3): o singura linie de baza cu factor 1, factori pozitivi, cel mult o linie implicita pe circuit.
-    -- Liniile se inlocuiesc; UM de baza a articolelor din set urmeaza linia de baza. Restrictia „factorii nu se schimba daca
-    -- articolele au stoc sau documente” se aplica odata cu modulele Stocuri si Vanzari.
+    -- Liniile se inlocuiesc; UM de baza a articolelor din set urmeaza linia de baza. Dupa ce un articol din set a fost folosit
+    -- intr-un document (Item.FirstUsedAt), liniile existente raman cu aceeasi UM, acelasi factor si aceeasi baza (50011, invariantul
+    -- 13); se pot adauga UM noi si schimba implicitele (PLAN-NUCLEU N1.1).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -39,6 +40,12 @@ BEGIN
     BEGIN
         IF @IsActive = 0 AND EXISTS (SELECT 1 FROM core.Item WHERE UomSetId = @Id AND IsActive = 1)
             THROW 50010, N'Setul e folosit de articole active.', 1;
+
+        IF EXISTS (SELECT 1 FROM core.Item WHERE UomSetId = @Id AND FirstUsedAt IS NOT NULL)
+           AND EXISTS (SELECT 1 FROM core.UomSetLine AS e
+                       WHERE e.UomSetId = @Id
+                         AND NOT EXISTS (SELECT 1 FROM @Lines AS l WHERE l.UomId = e.UomId AND l.FactorToBase = e.FactorToBase AND l.IsBase = e.IsBase))
+            THROW 50011, N'Setul are articole folosite în documente; UM existente, factorii lor și UM de bază nu se mai schimbă (se pot adăuga UM noi).', 1;
 
         UPDATE core.UomSet
         SET Code = @Code, Name = @Name, IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

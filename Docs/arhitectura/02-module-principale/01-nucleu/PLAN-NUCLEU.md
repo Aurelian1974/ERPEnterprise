@@ -36,7 +36,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | Pas | Conținut | Criterii | Stare |
 | --- | --- | --- | --- |
 | **N1** | **Integritatea datelor** | | |
-| N1.1 | Setul de UM: `usp_UomSet_Save` refuză cu `50011` schimbarea factorilor, a UM de bază sau ștergerea unei linii când un articol cu setul are `FirstUsedAt` (acum rescrie liniile și actualizează `Item.BaseUomId` și pe articolele folosite) | invariantul 13 din §3.3 | De făcut |
+| N1.1 | Setul de UM: `usp_UomSet_Save` refuză cu `50011` schimbarea factorilor, a UM de bază sau ștergerea unei linii când un articol cu setul are `FirstUsedAt` (acum rescrie liniile și actualizează `Item.BaseUomId` și pe articolele folosite) | invariantul 13 din §3.3 | ✓ Făcut (13.12.2026) |
 | N1.2 | Codurile de bare: `ItemBarcode.VariantId` obligatoriu (migrarea completează codurile existente cu varianta implicită a articolului, apoi `NOT NULL`, index pe `VariantId`, `@VariantId` obligatoriu în `usp_ItemBarcode_Save`). Corecția D1: funcția publică `core.fn_ItemBarcode_Resolve` (listă de coduri → articol, variantă, UM, factor), pe care trec `inv.usp_InventoryCode_Resolve`, `purch.usp_SupplierMatch_Load` și `sales.usp_CustomerMatch_Load` | A27 | De făcut |
 | N1.3 | Variantele în bază: index unic filtrat `(ItemId) WHERE Axis1ValueId IS NULL` pentru varianta implicită (acum `UQ_ItemVariant_Axes` e filtrat pe `IS NOT NULL`), `CK_ItemVariant_Slots` (sloturile ocupate în ordine), index care începe cu `ItemVariant.ItemId`; implicitele pe circuit unice pe `ItemUom` (indexuri filtrate, ca pe `UomSetLine`) | A24 | De făcut |
 | N1.4 | Chei și indexuri: indexuri pe FK-urile fără index (`Partner.IntraGroupCompanyId`, `Partner.MergedIntoId`, `Item.MergedIntoId`, `Item.DepositItemId`, `Item.CpvCode`, `ItemAllowedValue(ValueId)`, `ItemGroupDefaultValue(ValueId)`, `ValueListGroup(ParentId)`); FK `UnitOfMeasure.UneceCode` → `UneceUnit`; `Item.CnCode` trece pe `varchar(8)` cu CHECK de 8 cifre, ca pe familie și variantă | — | De făcut |
@@ -117,6 +117,8 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 ## 4. Note de implementare
 
 Se completează la livrarea fiecărui pas.
+
+**N1.1 (13.12.2026).** `core.usp_UomSet_Save`: cât timp un articol din set are `FirstUsedAt`, fiecare linie existentă trebuie să rămână cu aceeași UM, același factor și aceeași bază, altfel `50011` (`CORE_UOM_FACTOR_LOCKED`). Se pot adăuga UM noi și schimba implicitele pe circuit. Test: `Set_of_a_used_item_keeps_its_units_factors_and_base_but_accepts_new_units` (factor schimbat, linie scoasă, bază mutată refuzate; UM nouă acceptată).
 
 ## 5. Rămase de făcut (verificat la 13.12.2026)
 

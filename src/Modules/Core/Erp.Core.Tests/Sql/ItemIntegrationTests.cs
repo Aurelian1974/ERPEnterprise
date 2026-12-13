@@ -132,6 +132,39 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N1.1")]
+    public async Task Set_of_a_used_item_keeps_its_units_factors_and_base_but_accepts_new_units()
+    {
+        var lookups = await ItemLookups();
+        var piece = lookups.Units.Single(u => u.UneceCode == "H87").Id;
+        var box = lookups.Units.Single(u => u.UneceCode == "XBX").Id;
+        var pack = lookups.Units.First(u => u.Id != piece && u.Id != box).Id;
+        var code = "U" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var set = await Send(new SaveUomSet(null, code, "Bax 6", true,
+            [new UomLineDto(piece, "1", true, false, false, true), new UomLineDto(box, "6", false, true, true, false)], null));
+        var item = await Send((await NewItem(ItemCode(), "Folosit în documente")) with { UomSetId = set.Id });
+        await using (var connection = new Microsoft.Data.SqlClient.SqlConnection(database.ConnectionString))
+            await Dapper.SqlMapper.ExecuteAsync(connection, "UPDATE core.Item SET FirstUsedAt = SYSUTCDATETIME() WHERE Id = @id;", new { id = item.Id });
+
+        async Task<byte[]> Version() => (await ItemLookups()).UomSets.Single(s => s.Id == set.Id).RowVersion;
+        var factor = await Assert.ThrowsAsync<ErpException>(async () => await Send(new SaveUomSet(set.Id, code, "Bax 6", true,
+            [new UomLineDto(piece, "1", true, false, false, true), new UomLineDto(box, "12", false, true, true, false)], await Version())));
+        Assert.Equal("CORE_UOM_FACTOR_LOCKED", factor.Code);
+        var removed = await Assert.ThrowsAsync<ErpException>(async () => await Send(new SaveUomSet(set.Id, code, "Bax 6", true,
+            [new UomLineDto(piece, "1", true, true, true, true)], await Version())));
+        Assert.Equal("CORE_UOM_FACTOR_LOCKED", removed.Code);
+        var rebased = await Assert.ThrowsAsync<ErpException>(async () => await Send(new SaveUomSet(set.Id, code, "Bax 6", true,
+            [new UomLineDto(box, "1", true, true, true, true), new UomLineDto(piece, "0.166667", false, false, false, false)], await Version())));
+        Assert.Equal("CORE_UOM_FACTOR_LOCKED", rebased.Code);
+
+        // O UM noua si implicitele schimbate se accepta; baza articolului ramane bucata.
+        await Send(new SaveUomSet(set.Id, code, "Bax 6", true,
+            [new UomLineDto(piece, "1", true, true, false, true), new UomLineDto(box, "6", false, false, true, false), new UomLineDto(pack, "3", false, false, false, false)],
+            await Version()));
+        Assert.Equal(piece, (await Send(new GetItem(item.Id))).BaseUomId);
+    }
+
+    [Fact]
     public async Task Item_groups_form_a_tree_without_cycles_and_search_includes_subgroups()
     {
         var root = await Send(new SaveItemGroup(null, ItemCode(), "Băuturi", null, 10, true, null));
