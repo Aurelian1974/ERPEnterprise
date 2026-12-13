@@ -20,7 +20,8 @@
     3. kitul (de test daca lipsesc cheile de semnare) din commitul trimis, verificat (PackagedKitTests); tagul pe commit, publicat.
        Kitul ramane in artifacts; instalarea de test se actualizeaza manual din el, cu ErpSetup.
     Toate proiectele ruleaza si cu -AllSql (in fundal) sau -FullSql; testele de volum (Category=Volume: luna de 2 milioane de linii,
-    importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza numai cu -AllSql, -FullSql sau la kitul pentru client.
+    importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza la orice kit (-Kit, inclusiv kitul clientului), cu -AllSql si cu -FullSql;
+    nu la livrarea obisnuita (decizia D7 din planul Nucleului, 13.12.2026).
     -WaitSql ruleaza integrarea inainte de commit (esecul opreste livrarea). -FullSql la fel, pe ambele servere: SQL Server 2022 si
     SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev). Un kit pentru client (cu cheile de semnare) activeaza singur
     -Kit si -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de commit.
@@ -143,8 +144,8 @@ if (-not $SkipTests) {
         Write-Host "Fara integrarea SQL din Docker: de la $($verified.Substring(0, 7)) nu s-a schimbat nimic din ce ating testele SQL ($($changedFiles.Count) fisiere: documentatie, interfata, configurari, build)." -ForegroundColor Yellow
     }
     else {
-        # Testele de volum (Category=Volume) ruleaza numai la integrarea completa ceruta: kitul clientului, -FullSql, -AllSql.
-        $sqlVolume = $FullSql -or $AllSql
+        # Testele de volum (Category=Volume) ruleaza numai la integrarea completa ceruta: orice kit (D7, 13.12.2026), -FullSql, -AllSql.
+        $sqlVolume = $Kit -or $FullSql -or $AllSql
         $what = if ($sqlProjects.Count -eq $everything.Count) { 'toate proiectele' } else { $sqlProjects -join ', ' }
         Write-Host "Integrarea SQL: $what$(if (-not $sqlVolume) { ', fara testele de volum' }). Motiv: $why" -ForegroundColor Cyan
         if ($Kit -or $FullSql -or $WaitSql -or ($previous -and $previous.State -eq 'failed')) {

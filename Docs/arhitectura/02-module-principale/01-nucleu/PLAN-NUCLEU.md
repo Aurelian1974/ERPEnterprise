@@ -21,7 +21,8 @@ Lista din §5 se citește și se actualizează la fiecare pas (decizia din 10.12
 
 1. **D1 (13.12.2026, Aurelian, varianta B cu trei corecții): citirea tabelelor `core` din celelalte module.** Măsurat la decizie: 577 din 1.385 de obiecte programabile ale celorlalte module citesc direct 49 de tabele `core`; între celelalte module nu există citiri directe. Se acceptă citirea directă, fără scriere, a tabelelor din lista închisă din NUCLEU §7 (46 de tabele), cu coloanele citite drept contract și seed-urile de catalog ca singură excepție de scriere. P1 (Scop și principii), invariantul din `AGENTS.md` și NUCLEU §7 au fost modificate la decizie. Rescrierea procedurilor pe vederi `core.v_*` (varianta A) nu se face. Cele trei corecții, scoase din listă: `ItemBarcode` (N1), `Outbox` și `InboxProcessed` (N6).
 2. **D4 (13.12.2026, Aurelian, varianta C): nomenclatorul NC8.** `core.CnCode` rămâne cu un rând pe cod (modelul din nota A6.1), cu FK pe `ParentKey`. Se adaugă tabelul `core.CnCodeHistory`, cu o versiune pentru fiecare perioadă a unui cod (denumirea, UM suplimentară, `ValidFrom`, `ValidTo`, anul fișierului), scris de importul anual, ca nomenclatorul să se poată citi cum era la o dată trecută și ca un cod readus să-și păstreze perioadele vechi. Nu se fac versiunile pe rânduri din §7 (`UNIQUE (Code, ValidFrom)`, contradictoriu cu FK-ul pe `ParentKey`), indexul `(Kind, Code)` și `Key varchar(20)`. NUCLEU §7 a fost corectat la decizie (N1).
-3. **D3 (13.12.2026, Aurelian, varianta B): drepturile SQL.** Rolurile pe schemă create de bootstrap (`role_core` … `role_rpt`, inclusiv `role_fa`) rămân cum sunt, iar utilizatorul aplicației e membru în toate. Nu se dau drepturi între module pe obiecte și nu se face mediul cu loginuri separate din §7: toate schemele au proprietarul `dbo`, deci lanțul de proprietate face ca drepturile să nu prindă o procedură care citește tabelele altui modul. Granița P1 se verifică printr-un test pe dependențele reale ale obiectelor (`sys.sql_expression_dependencies`), cu lista închisă din D1 (N14). §7 din NUCLEU.md și 08 §5.6 au fost corectate la decizie.
+3. **D7 (13.12.2026, Aurelian): testele de volum la kit.** Testele `Category=Volume` (A18, C1-A10, F3-A13) rulează la orice kit (`-Kit`, inclusiv kitul de test), cu `-AllSql` și cu `-FullSql`; nu la livrarea obișnuită. Înlocuiește decizia din 09.12.2026 (doar kitul clientului). Aplicat la decizie în `build/eod.ps1`, `GIT-04`, `TESTE.md` și `CLAUDE.md`.
+4. **D3 (13.12.2026, Aurelian, varianta B): drepturile SQL.** Rolurile pe schemă create de bootstrap (`role_core` … `role_rpt`, inclusiv `role_fa`) rămân cum sunt, iar utilizatorul aplicației e membru în toate. Nu se dau drepturi între module pe obiecte și nu se face mediul cu loginuri separate din §7: toate schemele au proprietarul `dbo`, deci lanțul de proprietate face ca drepturile să nu prindă o procedură care citește tabelele altui modul. Granița P1 se verifică printr-un test pe dependențele reale ale obiectelor (`sys.sql_expression_dependencies`), cu lista închisă din D1 (N14). §7 din NUCLEU.md și 08 §5.6 au fost corectate la decizie.
 
 Ce cere decizia responsabilului proiectului e în §5.3; punctele care depind de ea sunt scoase din pași în §5.2 și nu încep până la răspuns. Restul pașilor se fac autonom (§5.1).
 
@@ -74,7 +75,6 @@ Se scoate din pas și nu se începe până la răspunsul din §5.3. După răspu
 | Precizia `DocumentLink.Amount` / `AmountRon` (migrare dacă devine `decimal(19,2)`, altfel corectarea regulii în spec) | N15 | D2 |
 | Localitatea obligatoriu din SIRUTA pe firmă, sediu, locație și partener (migrare de completare a `CitySirutaCode`, apoi obligatoriu) | N1 | D5 |
 | Consumatorii `PartenerUnificat` / `ArticolUnificat` în Vânzări, Achiziții, Finanțe | N5 | D6 |
-| Rularea testelor de volum (A18) la kitul de test | N14 | D7 |
 | Autentificarea Windows (`/account/windows`, `UserExternalLogin`) | — (pas nou, dacă se aprobă) | D8 |
 
 ### 5.3 Decizii pentru responsabilul proiectului
@@ -87,7 +87,7 @@ Se scoate din pas și nu se începe până la răspunsul din §5.3. După răspu
 | D4 | ~~`core.CnCode` cu versiuni de valabilitate sau un rând pe cod?~~ | **Hotărât 13.12.2026: varianta C** (§2): un rând pe cod plus `core.CnCodeHistory` (N1) | N1 |
 | D5 | Localitatea obligatoriu din nomenclatorul SIRUTA (§3.1) sau text liber rezolvat automat (`usp_City_Resolve`, cum e acum)? | `City` e text `NOT NULL`, `CitySirutaCode` opțional | N1 |
 | D6 | Cine consumă `PartenerUnificat` / `ArticolUnificat`? | Contractul spune că Vânzările, Achizițiile și Finanțele își mută documentele pe partenerul păstrat, dar nu există consumatori; documentele validate sunt imutabile, deci probabil doar ciornele și nomenclatoarele modulelor | N5 |
-| D7 | Testele de volum (A18, `Category=Volume`) rulează la kitul de test? | Acum rulează numai cu `-AllSql`; §12 cere ca toate criteriile să treacă pentru poarta fazei 0 | N14 |
+| D7 | ~~Testele de volum (A18) rulează la kitul de test?~~ | **Hotărât 13.12.2026: da, la orice kit** (§2); aplicat în `build/eod.ps1` | — |
 | D8 | Autentificarea Windows (`/account/windows`, `UserExternalLogin`), opțională în §9: se face? | Nu există | — |
 
 ### 5.4 Dependențe de alte module

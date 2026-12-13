@@ -25,7 +25,7 @@
     Testele cu praguri de timp stranse (Category=Performance, de exemplu 02.02-C1-A10 < 100 ms) nu ruleaza in partile paralele: sub
     incarcarea celorlalte containere masoara contentia, nu codul. Ruleaza la final, pe rand, in partile <Proiect>-perf.
     Testele de volum (Category=Volume: luna de 2 milioane de linii, importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza
-    implicit; -NoVolume le sare (integrarea unui kit de test din eod.ps1: ele raman pentru kitul clientului, -AllSql si -FullSql).
+    implicit; -NoVolume le sare (integrarea livrarii obisnuite din eod.ps1: ele raman pentru orice kit, -AllSql si -FullSql).
 
     Actualizarea din kitul publicat (ReleasedKitUpgradeIntegrationTests): kitul ultimei etichete dinaintea commit-ului curent, din
     artifacts/ERP-<eticheta>-kit, cu datele demonstrative ale acelei etichete (git show). -PreviousKit da alt kit; fara kit, testul se sare.
@@ -52,7 +52,7 @@ param(
 
     [switch] $NoBuild,
 
-    # Fara testele de volum (Category=Volume): asa ruleaza eod.ps1 integrarea unui kit de test.
+    # Fara testele de volum (Category=Volume): asa ruleaza eod.ps1 integrarea livrarii obisnuite.
     [switch] $NoVolume,
 
     # Fara imaginea pregatita si fara volumul de sabloane: fiecare container schimba colatia si isi construieste sablonul.
