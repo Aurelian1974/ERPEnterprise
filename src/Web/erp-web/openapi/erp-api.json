@@ -96202,6 +96202,13 @@
           "checkedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "citySirutaCode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

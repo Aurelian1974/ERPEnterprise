@@ -573,6 +573,7 @@ export const ro = {
   'partner.anaf.fetch': 'Preia de la ANAF',
   'partner.anaf.fetching': 'Se interoghează ANAF…',
   'partner.anaf.filled': 'Datele de la ANAF au fost completate. Verificați-le și salvați fișa.',
+  'partner.anaf.chooseCity': 'Localitatea de la ANAF („{city}”) nu a fost găsită sau nu e unică în județ: alegeți-o din listă.',
   'partner.anaf.needCui': 'Introduceți întâi un CUI valid.',
   'partner.anaf.eInvoice': 'e-Factura: înregistrat',
   'partner.anaf.noEInvoice': 'e-Factura: neînregistrat',

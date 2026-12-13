@@ -478,6 +478,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N1.10")]
     public async Task Anaf_lookup_checks_the_cui_reports_unknown_cuis_and_the_check_time_is_saved_with_the_partner()
     {
         var invalid = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new LookupAnafCompany("RO12345679")));
@@ -492,6 +493,13 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
             "Str. Gării nr. 21", "Mun. Suceava", "SV", "720004", null, checkedAt);
         var company = await Send(new LookupAnafCompany("RO " + cui));
         Assert.Equal(cui, company.FiscalCode);
+        // N1.10: localitatea ANAF unica in judet vine legata de SIRUTA, cu numele oficial; cea ambigua ramane de ales in formular.
+        Assert.Equal("Suceava", company.City);
+        Assert.NotNull(company.CitySirutaCode);
+        var other = NewFiscalCode();
+        anaf.Companies[other] = anaf.Companies[cui] with { FiscalCode = other, City = "Avrămești", CountyCode = "AB" };
+        var ambiguous = await Send(new LookupAnafCompany(other));
+        Assert.Equal(("Avrămești", (int?)null), (ambiguous.City, ambiguous.CitySirutaCode));
 
         var saved = await Send(Legal(Code(), company.Name, company.FiscalCode, properties: await Segment()) with
         {

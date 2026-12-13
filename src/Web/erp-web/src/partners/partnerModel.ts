@@ -145,8 +145,8 @@ export function anafBadge(partner: Pick<PartnerListItem, 'partnerType' | 'anafIn
  * Campurile fisei completate din raspunsul ANAF. Judetul se ia doar daca exista in nomenclator (codul auto ANAF, de exemplu
  * „SV”, „B”); telefonul doar daca ANAF il are. Momentul verificarii se salveaza odata cu fisa.
  */
-export function anafToForm(company: AnafCompany, counties: readonly { code: string; countryCode: string }[]): Record<string, string | boolean | null> {
-  const values: Record<string, string | boolean | null> = {
+export function anafToForm(company: AnafCompany, counties: readonly { code: string; countryCode: string }[]): Record<string, string | number | boolean | null> {
+  const values: Record<string, string | number | boolean | null> = {
     fiscalCode: company.fiscalCode,
     name: company.name,
     countryCode: 'RO',
@@ -163,8 +163,8 @@ export function anafToForm(company: AnafCompany, counties: readonly { code: stri
   }
   if (company.city != null) {
     values.city = company.city;
-    // Textul ANAF („Mun. Suceava”) se leaga de SIRUTA la salvare, pe server; codul ales inainte nu mai e valabil.
-    values.citySirutaCode = null;
+    // Serverul leaga localitatea ANAF de SIRUTA cand e unica in judet (N1.10); altfel ramane de ales din lista inainte de salvare.
+    values.citySirutaCode = company.citySirutaCode ?? null;
   }
   if (company.postalCode != null) {
     values.postalCode = company.postalCode;

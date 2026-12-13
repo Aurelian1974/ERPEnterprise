@@ -21,7 +21,7 @@ public sealed record ImportJobDto(int Id, string EntityType, string FileName, by
 /// <summary>Un rand valid, normalizat, gata de salvare (salvat in jobul de import pana la confirmare).</summary>
 public sealed record PartnerImportRow(int RowNumber, string? Code, string Name, byte PartnerType, string? FiscalCode, bool IsCustomer, bool IsSupplier,
     int? PartnerGroupId, bool VatPayer, bool VatOnCollection, bool AnafInactive, DateTime? AnafCheckedAt, string? TradeRegisterNo, string Address,
-    string City, string? CountyCode, string CountryCode, string? PostalCode, string? Phone, string? Email, bool IsActive);
+    string City, string? CountyCode, string CountryCode, string? PostalCode, string? Phone, string? Email, bool IsActive, int? CitySirutaCode = null);
 
 /// <summary>Un rand cu erori, cu valorile din fisier, pentru descarcarea „randurilor cu erori” (4.8 pasul 4).</summary>
 public sealed record ImportErrorRow(int RowNumber, IReadOnlyList<string?> Values, string Message);
@@ -126,7 +126,7 @@ internal static class ImportJson
 }
 
 internal sealed class AnalyzePartnerImportHandler(IPartnerSpreadsheet spreadsheet, IPartnerStore partners, IOrganizationStore organization,
-    IImportJobStore jobs, IAnafVatRegistry anaf, IValidator<SavePartner> validator, ICurrentContext context, TimeProvider clock)
+    IImportJobStore jobs, IAnafVatRegistry anaf, IValidator<SavePartner> validator, ICityStore cities, ICurrentContext context, TimeProvider clock)
     : IQueryHandler<AnalyzePartnerImport, PartnerImportAnalysis>
 {
     // Campurile comenzii SavePartner si coloanele foii, ca erorile validatorului sa arate coloana din Excel.
@@ -202,6 +202,7 @@ internal sealed class AnalyzePartnerImportHandler(IPartnerSpreadsheet spreadshee
             }
         }
 
+        valid = await ResolveCitiesAsync(valid, errors, cancellationToken).ConfigureAwait(false);
         valid = CheckDuplicatesInFile(valid, errors);
         valid = await MatchExistingAsync(valid, errors, warnings, cancellationToken).ConfigureAwait(false);
 
@@ -356,6 +357,44 @@ internal sealed class AnalyzePartnerImportHandler(IPartnerSpreadsheet spreadshee
         return result;
     }
 
+    // D5 (N1.10): in Romania localitatea se leaga de SIRUTA inca de la analiza; numele negasit sau ambiguu e eroare pe rand,
+    // cu propunerile din judet (altfel randul ar pica abia la import, cu CORE_CITY_REQUIRED). Cea gasita ia numele oficial si codul.
+    private async Task<List<(PartnerSheetRow Row, SavePartner Command)>> ResolveCitiesAsync(List<(PartnerSheetRow Row, SavePartner Command)> rows,
+        List<ImportIssueDto> errors, CancellationToken ct)
+    {
+        static bool Romanian(SavePartner c) => c.CountryCode == "RO" && !string.IsNullOrWhiteSpace(c.CountyCode);
+        var keys = rows.Where(r => Romanian(r.Command) && !string.IsNullOrWhiteSpace(r.Command.City))
+            .Select(r => CityMatching.Key(r.Command.CountyCode!, r.Command.City)).Distinct().ToList();
+        var matches = (await cities.MatchManyAsync(keys, ct).ConfigureAwait(false))
+            .ToDictionary(m => (m.CountyCode, m.City));
+        var result = new List<(PartnerSheetRow Row, SavePartner Command)>(rows.Count);
+        foreach (var (row, command) in rows)
+        {
+            if (!Romanian(command))
+            {
+                result.Add((row, command));
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(command.City))
+            {
+                errors.Add(new ImportIssueDto(row.RowNumber, PartnerSheet.Header("City"), row["City"], "Localitatea este obligatorie pentru adresele din România."));
+                continue;
+            }
+
+            if (matches.TryGetValue(CityMatching.Key(command.CountyCode!, command.City), out var match) && match.SirutaCode is int code)
+            {
+                result.Add((row, command with { City = match.Name!, CitySirutaCode = code }));
+                continue;
+            }
+
+            var missing = match ?? new CityMatchDto(command.CountyCode!.Trim(), command.City.Trim(), null, null, []);
+            errors.Add(new ImportIssueDto(row.RowNumber, PartnerSheet.Header("City"), row["City"], CityMatching.Message(missing)));
+        }
+
+        return result;
+    }
+
     // Acelasi cod sau acelasi CUI de doua ori in fisier: primul rand ramane, urmatoarele sunt erori.
     private static List<(PartnerSheetRow Row, SavePartner Command)> CheckDuplicatesInFile(List<(PartnerSheetRow Row, SavePartner Command)> rows,
         List<ImportIssueDto> errors)
@@ -436,7 +475,7 @@ internal sealed class AnalyzePartnerImportHandler(IPartnerSpreadsheet spreadshee
         new(rowNumber, PartnerRules.Clean(c.Code), c.Name.Trim(), c.PartnerType, PartnerRules.NormalizeFiscalCode(c.PartnerType, c.FiscalCode),
             c.IsCustomer, c.IsSupplier, c.PartnerGroupId, c.VatPayer, c.VatOnCollection, c.AnafInactive, anafCheckedAt, PartnerRules.Clean(c.TradeRegisterNo),
             c.Address.Trim(), c.City.Trim(), PartnerRules.Clean(c.CountyCode), c.CountryCode, PartnerRules.Clean(c.PostalCode), PartnerRules.Clean(c.Phone),
-            PartnerRules.Clean(c.Email), c.IsActive);
+            PartnerRules.Clean(c.Email), c.IsActive, c.CitySirutaCode);
 
     private static ErpValidationException File(string message) => new(new Dictionary<string, string[]> { ["file"] = [message] });
 }
@@ -510,7 +549,7 @@ internal sealed class ImportPartnerBatchHandler(IImportJobStore jobs, IPartnerSt
             }
 
             var partner = new PartnerRecord(match?.Id, code, row.Name, row.PartnerType, row.FiscalCode, false, null, row.IsCustomer, row.IsSupplier,
-                row.PartnerGroupId, row.VatPayer, row.VatOnCollection, row.AnafInactive, row.TradeRegisterNo, row.Address, row.City, null, row.CountyCode,
+                row.PartnerGroupId, row.VatPayer, row.VatOnCollection, row.AnafInactive, row.TradeRegisterNo, row.Address, row.City, row.CitySirutaCode, row.CountyCode,
                 row.CountryCode, row.PostalCode, row.Phone, row.Email, match?.IntraGroupCompanyId, row.IsActive, null, match?.RowVersion, row.AnafCheckedAt);
             var saved = await partners.SaveAsync(partner, context.UserId, cancellationToken).ConfigureAwait(false);
             var individual = row.PartnerType == (byte)PartnerType.Individual;

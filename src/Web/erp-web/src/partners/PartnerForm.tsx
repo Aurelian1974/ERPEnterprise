@@ -222,6 +222,10 @@ export function PartnerForm({ partner, lookups, orgLookups, section, canManage, 
       }
       form.clearErrors('fiscalCode');
       setAnaf(company);
+      // N1.10: localitatea ANAF negasita sau ambigua in judet se alege din lista inainte de salvare.
+      if (company.city != null && company.countyCode != null && (company.citySirutaCode ?? null) === null) {
+        form.setError('city', { type: 'manual', message: t('partner.anaf.chooseCity', { city: company.city }) });
+      }
       notify(t('partner.anaf.filled'));
     } catch (e) {
       const message = applyServerErrors(e, form.setError, ['fiscalCode']);

@@ -58,11 +58,9 @@ BEGIN
         THROW 50021, N'Zona listei este 1 (organizarea) sau 2 (partenerii).', 1;
 
     SELECT TOP (@Top) r.Kind, r.Id, r.OwnerId, r.OwnerCode, r.OwnerName, r.Label, r.Address, r.CountyCode, r.City,
-           (SELECT TOP (3) c.SirutaCode, c.Name
-            FROM core.City AS c
-            WHERE c.CountyCode = r.CountyCode AND c.[Level] = 3 AND c.IsActive = 1 AND LEN(LTRIM(r.City)) >= 2
-              AND c.NameSearch LIKE (LEFT(LTRIM(r.City), 3) + N'%') COLLATE Latin1_General_100_CI_AI_SC_UTF8
-            ORDER BY ABS(LEN(c.Name) - LEN(r.City)), c.Name
+           (SELECT TOP (3) p.SirutaCode, p.Name
+            FROM core.fn_CityProposals(r.CountyCode, r.City) AS p
+            ORDER BY p.[Rank], p.Distance, p.Name
             FOR JSON PATH) AS Proposals
     FROM @Rows AS r
     ORDER BY r.OwnerName, r.Kind, r.Id;

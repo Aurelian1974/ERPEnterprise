@@ -15,8 +15,8 @@ public sealed partial class PartnerIntegrationTests
     private static readonly PartnerSpreadsheet Sheet = new();
 
     private static IReadOnlyList<string?> SheetRow(string? code, string name, string type, string? cui, string customer = "Da", string supplier = "Nu",
-        string? county = "SV", string? country = null, string? group = null) =>
-        [code, name, type, customer, supplier, cui, null, "Nu", "Nu", "Nu", group, "Str. Gării nr. 21", "Suceava", county, country, "720004", null, null, null];
+        string? county = "SV", string? country = null, string? group = null, string city = "Suceava") =>
+        [code, name, type, customer, supplier, cui, null, "Nu", "Nu", "Nu", group, "Str. Gării nr. 21", city, county, country, "720004", null, null, null];
 
     private static string File(IEnumerable<IReadOnlyList<string?>> rows) =>
         Convert.ToBase64String(Sheet.Write([.. rows], new PartnerSheetLists([], [], [])));
@@ -165,6 +165,32 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal(("Nume din fișier", "Str. ANAF nr. 1", "SV", true, true, true), (partner.Name, partner.Address, partner.CountyCode, partner.VatPayer,
             partner.VatOnCollection, partner.AnafInactive));
         Assert.NotNull(partner.AnafCheckedAt);
+        // Localitatea ANAF („Mun. Suceava”) e legata de SIRUTA la analiza (N1.10).
+        Assert.Equal("Suceava", partner.City);
+        Assert.NotNull(partner.CitySirutaCode);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-N1.10")]
+    public async Task Romanian_row_with_a_city_missing_from_siruta_is_an_error_with_proposals_and_a_found_city_takes_its_code()
+    {
+        var found = NewFiscalCode();
+        var job = await Upload(File([
+            SheetRow(Code(), "Localitate bună SRL", "Juridică RO", found, city: "suceava"),
+            SheetRow(Code(), "Localitate greșită SRL", "Juridică RO", NewFiscalCode(), city: "Suceva"),
+            SheetRow(Code(), "Localitate ambiguă SRL", "Juridică RO", NewFiscalCode(), county: "AB", city: "Avrămești"),
+            SheetRow(Code(), "Fără localitate SRL", "Juridică RO", NewFiscalCode(), city: ""),
+        ]));
+
+        Assert.Equal((1, 3), (job.ValidRows, job.ErrorRows));
+        Assert.Contains(job.Errors, e => e.Row == 3 && e.Message.Contains("Suceava", StringComparison.Ordinal));
+        Assert.Contains(job.Errors, e => e.Row == 4 && e.Message.Contains("nu este unică", StringComparison.Ordinal) && e.Message.Contains("Avrămești", StringComparison.Ordinal));
+        Assert.Contains(job.Errors, e => e.Row == 5 && e.Message.Contains("bligator", StringComparison.Ordinal));
+
+        await Confirm(job.Id);
+        var partner = await Send(new GetPartner((await Send(new SearchPartners(found))).Items.Single().Id));
+        Assert.Equal("Suceava", partner.City);
+        Assert.NotNull(partner.CitySirutaCode);
     }
 
     [Fact]

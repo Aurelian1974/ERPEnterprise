@@ -19908,6 +19908,8 @@ export interface components {
             phone: null | string;
             /** Format: date-time */
             checkedAt: string;
+            /** Format: int32 */
+            citySirutaCode?: null | number;
         };
         AnafConnectionDto: {
             /** Format: int32 */

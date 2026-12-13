@@ -29,16 +29,23 @@ export function CityField<T extends FieldValues & AddressFields>({ form, label, 
   const county = useWatch({ control: form.control, name: 'countyCode' as Path<T> }) as string | null;
   const siruta = country === 'RO' && county !== null && county !== '';
 
-  // Alt judet (sau alta tara): codul vechi nu mai e valabil; textul ramane, ca utilizatorul sa vada ce avea.
+  const code = useWatch({ control: form.control, name: 'citySirutaCode' as Path<T> }) as number | null | undefined;
+
+  // Alt judet (sau alta tara): codul vechi nu mai e valabil; textul ramane, ca utilizatorul sa vada ce avea. Un cod pus odata cu
+  // judetul (completarea de la ANAF, N1.10) apartine judetului nou si ramane.
   const previousCounty = useRef(county);
+  const previousCode = useRef(code);
   useEffect(() => {
-    if (previousCounty.current !== county || !siruta) {
-      if (form.getValues('citySirutaCode' as Path<T>) !== null) {
+    const countyChanged = previousCounty.current !== county;
+    const codeChanged = previousCode.current !== code;
+    if ((countyChanged && !codeChanged) || !siruta) {
+      if (form.getValues('citySirutaCode' as Path<T>) != null) {
         form.setValue('citySirutaCode' as Path<T>, null as PathValue<T, Path<T>>, { shouldDirty: true });
       }
     }
     previousCounty.current = county;
-  }, [form, county, siruta]);
+    previousCode.current = form.getValues('citySirutaCode' as Path<T>) as number | null | undefined;
+  }, [form, county, code, siruta]);
 
   return siruta
     ? <SirutaSelect key={county} form={form} county={county} label={label} className={className} />

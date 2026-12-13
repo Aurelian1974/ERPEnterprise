@@ -76,4 +76,9 @@ describe('datele ANAF în fișă', () => {
     expect('phone' in values).toBe(false);
     expect('countyCode' in anafToForm(company, [{ code: 'CJ', countryCode: 'RO' }])).toBe(false);
   });
+
+  it('localitatea legată de SIRUTA pe server vine cu codul; fără cod rămâne de ales (N1.10)', () => {
+    expect(anafToForm({ ...company, city: 'Sectorul 1', citySirutaCode: 179132 }, [])).toMatchObject({ city: 'Sectorul 1', citySirutaCode: 179132 });
+    expect(anafToForm(company, [])).toMatchObject({ city: 'Sector 1 Mun. București', citySirutaCode: null });
+  });
 });
