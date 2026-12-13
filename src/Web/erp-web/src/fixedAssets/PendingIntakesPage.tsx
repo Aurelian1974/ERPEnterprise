@@ -10,6 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money, useDocumentOptions, type DocumentOptions } from './DocumentParts';
+import { GroupInvoiceMatches } from './GroupTransferPanels';
 import { DocumentTypes, faDocumentApi, usePendingIntakes, wholePieces, type PendingLine, type PendingPick } from './documentsApi';
 
 /** Alegerea pe o linie a cozii: bucatile de generat (implicit tot restul intreg) si grupa (implicit propunerea). */
@@ -242,6 +243,7 @@ export function PendingIntakesPage() {
         )}
         <ErrorBanner message={error} />
       </section>
+      <GroupInvoiceMatches />
     </div>
   );
 }

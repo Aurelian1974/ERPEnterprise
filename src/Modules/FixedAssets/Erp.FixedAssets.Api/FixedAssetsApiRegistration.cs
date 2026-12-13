@@ -110,6 +110,10 @@ public static class FixedAssetsApiRegistration
             .WithName("SaveAssetIntakeDetails").Saves<SavedIntake>();
         fa.MapGet("/intakes/{id:long}/group-transfer-lives", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetGroupTransferLives(id), ct))
             .WithName("GetGroupTransferLives").Produces<IReadOnlyList<GroupTransferLifeDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/intakes/{id:long}/group-transfer-origin", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetGroupTransferOrigin(id), ct))
+            .WithName("GetGroupTransferOrigin").Produces<IReadOnlyList<GroupTransferOriginDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/group-invoice-matches", (long? invoiceId, ISender sender, CancellationToken ct) => sender.Send(new GetGroupInvoiceMatches(invoiceId), ct))
+            .WithName("GetGroupInvoiceMatches").Produces<IReadOnlyList<GroupInvoiceMatchDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPost("/intakes/{id:long}/validate", (long id, ValidateAssetIntake body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("ValidateAssetIntake").Saves<SavedIntake>();
         fa.MapPost("/intakes/{id:long}/reverse", (long id, ReverseAssetIntake body, ISender sender, CancellationToken ct) =>

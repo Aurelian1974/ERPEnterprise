@@ -468,7 +468,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
 - Obiectele de inventar la eticheta deteriorată: seria (pozițiile nu au câmp de serie) și coada etichetelor de reînnoit (nu există tipărirea etichetelor pentru obiectele de inventar); așteaptă decizia, întrebarea E9 din sesiunea 6 (M7.7a).
 - DataMatrix cu mai multe câmpuri: așteaptă decizia (câmpurile, separatorul și citirea la scanare), întrebarea E10 din sesiunea 6 (M7.7b).
-- Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
 - Previzualizarea cu discount pe linie înainte de salvare (M5.3).
 - Decizia de imputare tipărită (macheta m5-04) (M5.6).
 - Grila formularelor `cols3` pentru tot modulul (M6.7).

@@ -338,6 +338,11 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         Assert.Equal((FixedAssetDocumentTypes.AssetDisposal, disposalId, disposal.Lines.Single().Id),
             (line.SourceDocumentType, line.SourceDocumentId!.Value, line.SourceLineId!.Value));
         Assert.Contains(number, line.Notes!, StringComparison.Ordinal);
+        // Fisa vanzatorului, aratata de intrare (plan 5.1, E13).
+        var origin = Assert.Single(await Send(new GetGroupTransferOrigin(intakeId), companyId: Database.OtherCompanyId));
+        Assert.Equal((line.Id, number, "Laptop Dell Latitude (grup)", disposal.Number), (origin.IntakeLineId, origin.InventoryNumber, origin.AssetName,
+            origin.DisposalNumber));
+        Assert.Empty(await Send(new GetGroupTransferOrigin(intakeId)));
         // Durata propusa: cea ramasa la vanzator (acelasi profil liniar).
         var remaining = await Query<short>("""
             SELECT CAST(b.UsefulLifeMonths - b.PriorDepreciationMonths - ISNULL((SELECT SUM(MonthsDelta) FROM fa.AssetLedger
@@ -381,12 +386,17 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         Assert.Null(await Pending());
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetIntakeLine WHERE SourceDocumentType = 'Purchasing.SupplierInvoice' AND SourceLineId = @Id",
             new { Id = groupLine }));
+        // Coada si factura arata MFI-GRP de care s-a legat linia (plan 5.1, E13).
+        var match = Assert.Single(await Send(new GetGroupInvoiceMatches(groupInvoice), companyId: Database.OtherCompanyId));
+        Assert.Equal((groupLine, intakeId, 1m, 0m), (match.LineId, match.IntakeId, match.ClosedQty, match.TakenBeforeQty));
+        Assert.Contains(await Send(new GetGroupInvoiceMatches(), companyId: Database.OtherCompanyId), m => m.LineId == groupLine);
         // A doua rulare (evenimentul retrimis) nu inchide din nou.
         await InTransaction(sp => sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(groupInvoice, Ct), Database.OtherCompanyId);
         Assert.Null(await Pending());
         await Send(new CancelAssetIntake(intakeId, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).RowVersion),
             companyId: Database.OtherCompanyId);
         Assert.Equal(1m, await Pending());
+        Assert.Empty(await Send(new GetGroupInvoiceMatches(groupInvoice), companyId: Database.OtherCompanyId));
 
         // Stornarea facturii readuce fisa (ciorna primitorului e deja anulata).
         var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = N'EROARE'");

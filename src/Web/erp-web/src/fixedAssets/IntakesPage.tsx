@@ -20,6 +20,7 @@ import {
   applyGroupLives, INTRA_GROUP_BEHAVIOR, useGroupTransferLives,
 } from './documentsApi';
 import { parseAmount } from './fixedAssetsApi';
+import { GroupTransferOrigin } from './GroupTransferPanels';
 
 const STATUSES = [1, 2, 3, 4] as const;
 const statusKey = (status: number) => `fa.doc.status.${status}` as TextKey;
@@ -148,6 +149,7 @@ function IntakePanel({ id, options, can, onSelect }: {
       ) : (
         <IntakeLinesView intake={data} options={options} />
       )}
+      {data.behavior === INTRA_GROUP_BEHAVIOR && <GroupTransferOrigin intakeId={data.id} />}
       <IntakeActions intake={data} can={can} />
     </div>
   );

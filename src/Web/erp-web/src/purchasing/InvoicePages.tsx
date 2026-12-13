@@ -6,6 +6,7 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { GroupInvoiceMatches } from '../fixedAssets/GroupTransferPanels';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
 import { moneyText } from './ordersApi';
@@ -237,7 +238,8 @@ export function InvoicePage() {
   const valid = Number.isInteger(invoiceId) && invoiceId > 0;
   const detail = useInvoice(valid ? invoiceId : undefined);
   const navigate = useNavigate();
-  const permissions = useCurrentUser().data?.permissions ?? [];
+  const currentUser = useCurrentUser().data;
+  const permissions = currentUser?.permissions ?? [];
   const { run, error, busy } = useRunner();
   const [reason, setReason] = useState('');
   if (!valid) return <div className="page"><p className="muted">{t('purch.invoice.notFound')}</p></div>;
@@ -397,6 +399,9 @@ export function InvoicePage() {
           <DocumentTrailPanel document={{ module: 'purch', documentType: h.docKind === 3 ? 'Purchasing.SupplierCreditNote' : 'Purchasing.SupplierInvoice', documentId: h.id }} />
         </section>
       )}
+      {/* Factura de grup legata de MFI-GRP (Mijloace fixe M5.8; plan 5.1, E13): numai cu modulul licentiat si dreptul de vizualizare. */}
+      {validated && h.docKind !== 3 && currentUser?.modules.includes('FixedAssets') === true && permissions.includes('FixedAssets.Asset.View')
+        && <GroupInvoiceMatches invoiceId={h.id} />}
     </div>
   );
 }

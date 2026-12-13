@@ -16613,6 +16613,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/intakes/{id}/group-transfer-origin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGroupTransferOrigin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/group-invoice-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGroupInvoiceMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/pending-intakes": {
         parameters: {
             query?: never;
@@ -29098,6 +29130,37 @@ export interface components {
             groupMonths: number;
             /** Format: int16 */
             sellerRemainingMonths: null | number;
+        };
+        GroupTransferOriginDto: {
+            /** Format: int64 */
+            intakeLineId: number;
+            sellerCompanyName: string;
+            disposalNumber: null | string;
+            inventoryNumber: string;
+            assetName: string;
+        };
+        GroupInvoiceMatchDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceNumber: string;
+            supplierDocNo: null | string;
+            partnerName: string;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int16 */
+            lineNumber: number;
+            variantName: string;
+            /** Format: double */
+            qty: number;
+            /** Format: int64 */
+            intakeId: number;
+            intakeNumber: null | string;
+            /** Format: uint8 */
+            intakeStatus: number;
+            /** Format: double */
+            closedQty: number;
+            /** Format: double */
+            takenBeforeQty: number;
         };
         GoodsReceiptDetail: {
             header: components["schemas"]["GoodsReceiptHeaderDto"];
@@ -110211,6 +110274,68 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGroupTransferOrigin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupTransferOriginDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGroupInvoiceMatches: {
+        parameters: {
+            query?: {
+                invoiceId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupInvoiceMatchDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

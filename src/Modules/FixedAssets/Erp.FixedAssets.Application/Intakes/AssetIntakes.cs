@@ -81,6 +81,9 @@ public interface IAssetIntakeStore
 
     /// <summary>Intrările MFI-GRP ciornă sau validate de la partenerul dat, cu numărul FV-MF (M5.8, legarea facturii de grup).</summary>
     Task<IReadOnlyList<GroupIntakeRef>> ListGroupIntakesAsync(int companyId, int partnerId, CancellationToken ct);
+
+    /// <summary>Originea liniilor unei intrari MFI-GRP (fa.usp_GroupTransfer_Origin; plan 5.1, E13).</summary>
+    Task<IReadOnlyList<GroupTransferOriginDto>> GroupTransferOriginAsync(int companyId, long intakeId, CancellationToken ct);
 }
 
 /// <summary>O intrare MFI-GRP: SourceDocumentRef = numărul facturii FV-MF a firmei vânzătoare.</summary>

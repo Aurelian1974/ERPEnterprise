@@ -95,6 +95,25 @@ export function useGroupTransferLives(id: number, enabled: boolean) {
   });
 }
 
+/** Fisa vanzatorului pentru liniile unei intrari MFI-GRP (plan 5.1, E13). */
+export function useGroupTransferOrigin(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...faDocumentKeys.intake(id), 'group-origin'] as const,
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/intakes/{id}/group-transfer-origin', { params: { path: { id } }, signal })),
+  });
+}
+
+/** Liniile facturilor de grup legate de MFI-GRP (coada si factura din Achizitii; plan 5.1, E13). */
+export function useGroupInvoiceMatches(invoiceId: number | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...faDocumentKeys.pending, 'group-matches', invoiceId ?? 0] as const,
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/group-invoice-matches', {
+      params: { query: invoiceId === undefined ? {} : { invoiceId } }, signal })),
+  });
+}
+
 export function useIntake(id: number | undefined) {
   return useQuery({
     queryKey: faDocumentKeys.intake(id ?? 0),
