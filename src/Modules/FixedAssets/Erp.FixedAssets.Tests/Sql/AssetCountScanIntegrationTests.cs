@@ -189,7 +189,7 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
             FROM fa.Asset AS p WHERE p.Id = @Parent;
             DECLARE @Id bigint = SCOPE_IDENTITY();
             INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DocumentType, DocumentId, GrossDelta, CreatedBy)
-            VALUES (@Id, 'BOOK', '2026-11-20', 'INTAKE', 'TEST', 1, 2500, 1);
+            VALUES (@Id, 'BOOK', '2026-11-01', 'INTAKE', 'TEST', 1, 2500, 1);
             SELECT @Id;
             """, new { Label = componentLabel, Parent = press });
 
