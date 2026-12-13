@@ -466,7 +466,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - Obiectele de inventar la eticheta deteriorată: seria (pozițiile nu au câmp de serie) și coada etichetelor de reînnoit (nu există tipărirea etichetelor pentru obiectele de inventar); așteaptă decizia, întrebarea E9 din sesiunea 6 (M7.7a).
 - DataMatrix cu mai multe câmpuri: așteaptă decizia (câmpurile, separatorul și citirea la scanare), întrebarea E10 din sesiunea 6 (M7.7b).
-- Grila formularelor `cols3` pentru tot modulul (M6.7).
 - Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a).
 - Scanarea offline cu service worker (lista și pentru alte locații), poza atașată și offline, tipărirea etichetelor locațiilor (M7.2).
 

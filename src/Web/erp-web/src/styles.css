@@ -674,7 +674,15 @@ select.chip { background: var(--surface-field); }
 
 /* Fapt „eticheta deasupra valorii” (fisa mijlocului fix, tab-ul General). */
 .company-panel div.stacked { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.company-panel .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+/*
+ * Grila formularelor Mijloacelor fixe pe trei coloane, oriunde in modul (plan 5.1, E18; M6.7): si in sectiunile „card” din afara panoului fisei
+ * (coada, inventarierea, bunurile tertilor, fisa pe persoana). Campurile din grila au eticheta deasupra; pe ecran ingust grila trece pe o coloana.
+ */
+.cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 12px; align-items: start; }
+.cols3 > label.stacked, .cols3 > div.stacked { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+@media (max-width: 900px) {
+  .cols3 { grid-template-columns: minmax(0, 1fr); }
+}
 
 .chip {
   border: 1px solid var(--line-strong);
