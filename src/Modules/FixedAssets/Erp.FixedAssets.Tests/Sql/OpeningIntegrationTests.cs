@@ -100,9 +100,9 @@ public sealed class OpeningIntegrationTests(FixedAssetsDatabase database) : Fixe
         var check = await Send(new GetOpeningAssetsCheck(OpeningDate));
         Assert.Equal((2, 2, false), (check.AssetCount, check.DraftCount, check.Balanced));
         var gross = Assert.Single(check.Accounts, a => a.AccountCode == "2131");
-        Assert.Equal((150000.00m, 150000.00m, 0m), (gross.RegisterAmount, gross.LedgerAmount, gross.Difference));
+        Assert.Equal(("150000.00", "150000.00", "0.00"), (gross.RegisterAmount, gross.LedgerAmount, gross.Difference));
         var depreciation = Assert.Single(check.Accounts, a => a.AccountCode == "2813");
-        Assert.Equal((60000.00m, 61180.00m, -1180.00m), (depreciation.RegisterAmount, depreciation.LedgerAmount, depreciation.Difference));
+        Assert.Equal(("60000.00", "61180.00", "-1180.00"), (depreciation.RegisterAmount, depreciation.LedgerAmount, depreciation.Difference));
         Assert.Equal("ECHIP", Assert.Single(depreciation.Groups).AssetGroupCode);
 
         // Setarea OpeningRequiresBalance (M2 7, plan 5.1): cu diferența de pe 2813, validarea e refuzată cu 65105; fără setare, verificarea doar informează.

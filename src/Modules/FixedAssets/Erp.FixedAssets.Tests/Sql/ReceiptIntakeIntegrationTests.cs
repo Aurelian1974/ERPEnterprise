@@ -211,7 +211,7 @@ public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) 
         Assert.Equal([("231.PRL", 3_480m, 0m), ("408", 0m, 4_210.80m), ("4428", 730.80m, 0m)], await Entries("Purchasing.GoodsReceipt", receiptId));
 
         var queue = (await Send(new GetPendingAssetIntakes())).Single(q => q.SourceDocumentType == FixedAssetBehaviors.GoodsReceipt && q.LineId == lineId);
-        Assert.Equal((1m, 3_480m, 0m), (queue.RemainingQty, queue.ValueRon, queue.NonDeductibleVatRon));
+        Assert.Equal(("1", "3480.00", "0.00"), (queue.RemainingQty, queue.ValueRon, queue.NonDeductibleVatRon));
 
         var intake = await Validated(receiptId, lineId, 1);
         var line = intake.Lines.Single();
@@ -284,7 +284,7 @@ public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) 
             """, new { draft.Id }));
         // Bucata nepreluată: valoarea liniei din coadă cuprinde diferența (10.440 + 120), restul 1.
         var queue = (await Send(new GetPendingAssetIntakes())).Single(q => q.SourceDocumentType == FixedAssetBehaviors.GoodsReceipt && q.LineId == lineId);
-        Assert.Equal((1m, 10_560m), (queue.RemainingQty, queue.ValueRon));
+        Assert.Equal(("1", "10560.00"), (queue.RemainingQty, queue.ValueRon));
     }
 
     [Fact]

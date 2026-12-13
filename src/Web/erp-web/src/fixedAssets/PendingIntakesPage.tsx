@@ -8,6 +8,7 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
+import { quantityText } from '../format/money';
 import { dateText } from '../sales/salesApi';
 import { money, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { GroupInvoiceMatches } from './GroupTransferPanels';
@@ -183,7 +184,7 @@ export function PendingIntakesPage() {
                     <td>{line.invoiceNumber}<div className="muted small">{dateText(line.invoiceDate)} · {line.partnerName}</div></td>
                     <td><span className="mono">{line.variantCode}</span> {line.variantName}</td>
                     <td className="num">
-                      {choice === undefined ? line.remainingQty.toLocaleString('ro-RO') : (
+                      {choice === undefined ? quantityText(line.remainingQty) : (
                         <input className="cell-input num" inputMode="numeric" value={choice.pieces} aria-label={t('fa.intake.pieces')}
                           onChange={(e) => update(line, { pieces: e.target.value })} />
                       )}

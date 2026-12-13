@@ -29137,17 +29137,14 @@ export interface components {
             /** Format: int16 */
             lineNumber: number;
             variantName: string;
-            /** Format: double */
-            qty: number;
+            qty: string;
             /** Format: int64 */
             intakeId: number;
             intakeNumber: null | string;
             /** Format: uint8 */
             intakeStatus: number;
-            /** Format: double */
-            closedQty: number;
-            /** Format: double */
-            takenBeforeQty: number;
+            closedQty: string;
+            takenBeforeQty: string;
         };
         GoodsReceiptDetail: {
             header: components["schemas"]["GoodsReceiptHeaderDto"];
@@ -32732,12 +32729,9 @@ export interface components {
             accountCode: null | string;
             /** Format: uint8 */
             kind: number;
-            /** Format: double */
-            registerAmount: number;
-            /** Format: double */
-            ledgerAmount: number;
-            /** Format: double */
-            difference: number;
+            registerAmount: string;
+            ledgerAmount: string;
+            difference: string;
             groups: components["schemas"]["OpeningGroupAmountDto"][];
         };
         OpeningAssetImportDto: {
@@ -32830,8 +32824,7 @@ export interface components {
             assetGroupCode: string;
             /** Format: int32 */
             assetCount: number;
-            /** Format: double */
-            amount: number;
+            amount: string;
         };
         OpeningImportDto: {
             /** Format: int32 */
@@ -33932,18 +33925,12 @@ export interface components {
             itemVariantId: number;
             variantCode: string;
             variantName: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            remainingQty: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            nonDeductibleVatRon: number;
-            /** Format: double */
-            valueRon: number;
-            /** Format: double */
-            unitValueRon: number;
+            qty: string;
+            remainingQty: string;
+            netAmountRon: string;
+            nonDeductibleVatRon: string;
+            valueRon: string;
+            unitValueRon: string;
             /** Format: int32 */
             costCenterId: null | number;
             /** Format: int32 */

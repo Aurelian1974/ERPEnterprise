@@ -88,17 +88,17 @@ public sealed record OpeningAssetImportDto(int TotalRows, int ValidRows, int Err
     IReadOnlyList<long> IntakeIds, ExportedFile? ErrorFile);
 
 /// <summary>Suma unei grupe pe un cont al verificarii.</summary>
-public sealed record OpeningGroupAmountDto(string AssetGroupCode, int AssetCount, decimal Amount);
+public sealed record OpeningGroupAmountData(string AssetGroupCode, int AssetCount, decimal Amount);
 
 /// <summary>
 /// Un cont al verificarii OPENING_ASSETS. Kind: 1 valoarea de intrare (sold debitor), 2 amortizarea, 3 deprecierea, 4 rezerva din reevaluare (sold creditor).
 /// AccountCode null: grupa nu are cont pentru o suma preluata. Difference = registru − balanta.
 /// </summary>
-public sealed record OpeningAccountCheckDto(string? AccountCode, byte Kind, decimal RegisterAmount, decimal LedgerAmount, decimal Difference,
-    IReadOnlyList<OpeningGroupAmountDto> Groups);
+public sealed record OpeningAccountCheckData(string? AccountCode, byte Kind, decimal RegisterAmount, decimal LedgerAmount, decimal Difference,
+    IReadOnlyList<OpeningGroupAmountData> Groups);
 
 /// <summary>Verificarea la data de deschidere: conturile, fisele preluate (din care ciorne) si daca totul e egal.</summary>
-public sealed record OpeningAssetsCheckDto(DateOnly OpeningDate, int AssetCount, int DraftCount, bool Balanced, IReadOnlyList<OpeningAccountCheckDto> Accounts);
+public sealed record OpeningAssetsCheckData(DateOnly OpeningDate, int AssetCount, int DraftCount, bool Balanced, IReadOnlyList<OpeningAccountCheckData> Accounts);
 
 /// <summary>Totalurile preluarii pe grupa (fa.usp_AssetOpening_Totals).</summary>
 public sealed record OpeningGroupTotals(int AssetGroupId, string AssetGroupCode, string AssetAccountCode, string? DepreciationAccountCode,
@@ -520,8 +520,8 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
 internal sealed class GetOpeningAssetsCheckHandler(OpeningAssetsCheck check, ICurrentContext context)
     : IQueryHandler<GetOpeningAssetsCheck, OpeningAssetsCheckDto>
 {
-    public Task<OpeningAssetsCheckDto> Handle(GetOpeningAssetsCheck request, CancellationToken cancellationToken) =>
-        check.RunAsync(context.CompanyId, request.OpeningDate, cancellationToken);
+    public async Task<OpeningAssetsCheckDto> Handle(GetOpeningAssetsCheck request, CancellationToken cancellationToken) =>
+        (await check.RunAsync(context.CompanyId, request.OpeningDate, cancellationToken).ConfigureAwait(false)).ToDto();
 }
 
 /// <summary>
@@ -544,7 +544,7 @@ public sealed class OpeningAssetsCheck(IAssetOpeningStore openings, IBalanceQuer
         }
     }
 
-    public async Task<OpeningAssetsCheckDto> RunAsync(int companyId, DateOnly openingDate, CancellationToken cancellationToken)
+    public async Task<OpeningAssetsCheckData> RunAsync(int companyId, DateOnly openingDate, CancellationToken cancellationToken)
     {
         var totals = await openings.TotalsAsync(companyId, openingDate, cancellationToken).ConfigureAwait(false);
         var next = openingDate.AddDays(1);
@@ -563,14 +563,14 @@ public sealed class OpeningAssetsCheck(IAssetOpeningStore openings, IBalanceQuer
         {
             var register = g.Sum(p => p.Amount);
             var ledgerAmount = g.Key.Account is { } code ? Balance(ledger, code, g.Key.Kind == 1) : 0m;
-            return new OpeningAccountCheckDto(g.Key.Account, g.Key.Kind, register, ledgerAmount, register - ledgerAmount,
-                [.. g.Where(p => p.Amount != 0m).Select(p => new OpeningGroupAmountDto(p.Group.AssetGroupCode, p.Group.AssetCount, p.Amount))]);
+            return new OpeningAccountCheckData(g.Key.Account, g.Key.Kind, register, ledgerAmount, register - ledgerAmount,
+                [.. g.Where(p => p.Amount != 0m).Select(p => new OpeningGroupAmountData(p.Group.AssetGroupCode, p.Group.AssetCount, p.Amount))]);
         })
         .Where(a => a.RegisterAmount != 0m || a.LedgerAmount != 0m)
         .OrderBy(a => a.Kind).ThenBy(a => a.AccountCode, StringComparer.Ordinal)
         .ToList();
 
-        return new OpeningAssetsCheckDto(openingDate, totals.Sum(t => t.AssetCount), totals.Sum(t => t.DraftCount), accounts.All(a => a.Difference == 0m),
+        return new OpeningAssetsCheckData(openingDate, totals.Sum(t => t.AssetCount), totals.Sum(t => t.DraftCount), accounts.All(a => a.Difference == 0m),
             accounts);
     }
 
@@ -581,4 +581,19 @@ public sealed class OpeningAssetsCheck(IAssetOpeningStore openings, IBalanceQuer
             .Sum(r => r.OpeningDebit + r.PriorDebit - r.OpeningCredit - r.PriorCredit);
         return debit ? net : -net;
     }
+}
+
+// Raspunsul HTTP al verificarii preluarii cu sumele ca text (UI-05; plan 5.1, E19i); validarea MFI-INI foloseste tipurile *Data cu decimal.
+public sealed record OpeningGroupAmountDto(string AssetGroupCode, int AssetCount, string Amount);
+
+public sealed record OpeningAccountCheckDto(string? AccountCode, byte Kind, string RegisterAmount, string LedgerAmount, string Difference,
+    IReadOnlyList<OpeningGroupAmountDto> Groups);
+
+public sealed record OpeningAssetsCheckDto(DateOnly OpeningDate, int AssetCount, int DraftCount, bool Balanced, IReadOnlyList<OpeningAccountCheckDto> Accounts);
+
+internal static class OpeningCheckResponses
+{
+    public static OpeningAssetsCheckDto ToDto(this OpeningAssetsCheckData c) => new(c.OpeningDate, c.AssetCount, c.DraftCount, c.Balanced,
+        [.. c.Accounts.Select(a => new OpeningAccountCheckDto(a.AccountCode, a.Kind, FaAmounts.Money(a.RegisterAmount), FaAmounts.Money(a.LedgerAmount),
+            FaAmounts.Money(a.Difference), [.. a.Groups.Select(g => new OpeningGroupAmountDto(g.AssetGroupCode, g.AssetCount, FaAmounts.Money(g.Amount)))]))]);
 }

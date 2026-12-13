@@ -162,7 +162,7 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
             await Entries(FacturaFurnizorValidata.DocumentType, invoiceId));
 
         var queue = (await Send(new GetPendingAssetIntakes())).Single(q => q.LineId == lineId);
-        Assert.Equal((5m, 5m, 29_450m, 5_890m, (byte)1), (queue.Qty, queue.RemainingQty, queue.ValueRon, queue.UnitValueRon, queue.Kind));
+        Assert.Equal(("5", "5", "29450.00", "5890.00", (byte)1), (queue.Qty, queue.RemainingQty, queue.ValueRon, queue.UnitValueRon, queue.Kind));
 
         var tx = await Transaction("MFI-FF");
         var generated = await Send(new GenerateAssetIntakesFromInvoices(tx,
@@ -190,7 +190,7 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
 
         // Stornarea intrării readuce linia în coadă, cu toate bucățile.
         await Send(new ReverseAssetIntake(intake.Id, Day, "Factura greșită", (await Send(new GetAssetIntake(intake.Id))).RowVersion));
-        Assert.Equal(5m, (await Send(new GetPendingAssetIntakes())).Single(q => q.LineId == lineId).RemainingQty);
+        Assert.Equal("5", (await Send(new GetPendingAssetIntakes())).Single(q => q.LineId == lineId).RemainingQty);
     }
 
     [Fact]

@@ -20,8 +20,8 @@ namespace Erp.FixedAssets.Application.Intakes;
 /// din profilul de imobilizare al articolului.
 /// </summary>
 public sealed record PendingAssetIntakeDto(long InvoiceId, string InvoiceNumber, DateOnly InvoiceDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
-    byte Kind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal Qty, decimal RemainingQty, decimal NetAmountRon,
-    decimal NonDeductibleVatRon, decimal ValueRon, decimal UnitValueRon, int? CostCenterId, int? ProjectId, int AgeDays,
+    byte Kind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, string Qty, string RemainingQty, string NetAmountRon,
+    string NonDeductibleVatRon, string ValueRon, string UnitValueRon, int? CostCenterId, int? ProjectId, int AgeDays,
     string SourceDocumentType = FixedAssetBehaviors.SupplierInvoice, int? ProposedAssetGroupId = null, int? ProposedClassificationId = null);
 
 /// <summary>
@@ -104,8 +104,9 @@ internal sealed class GetPendingAssetIntakesHandler(IAssetPurchaseLineReader pur
             var receipt = l.DocumentType == FixedAssetBehaviors.GoodsReceipt;
             var profile = byItem.GetValueOrDefault(l.ItemId);
             return new PendingAssetIntakeDto(l.InvoiceId, l.Number, l.DocumentDate, l.PartnerId, l.PartnerName, l.LineId, l.LineNumber, l.NonStockAssetKind, l.ItemId,
-                l.ItemVariantId, l.VariantCode, l.VariantName, l.QtyBase, remaining[PendingLines.Id(l)], l.NetAmountRon, receipt ? 0m : l.ValueRon - l.NetAmountRon,
-                l.ValueRon, l.QtyBase == 0m ? l.ValueRon : decimal.Round(l.ValueRon / l.QtyBase, 2, MidpointRounding.AwayFromZero), l.CostCenterId, l.ProjectId,
+                l.ItemVariantId, l.VariantCode, l.VariantName, FaAmounts.Qty(l.QtyBase), FaAmounts.Qty(remaining[PendingLines.Id(l)]), FaAmounts.Money(l.NetAmountRon),
+                FaAmounts.Money(receipt ? 0m : l.ValueRon - l.NetAmountRon), FaAmounts.Money(l.ValueRon),
+                FaAmounts.Money(l.QtyBase == 0m ? l.ValueRon : decimal.Round(l.ValueRon / l.QtyBase, 2, MidpointRounding.AwayFromZero)), l.CostCenterId, l.ProjectId,
                 today.DayNumber - l.DocumentDate.DayNumber, l.DocumentType, profile?.AssetGroupId, profile?.ClassificationId);
         })];
     }

@@ -267,4 +267,7 @@ export const inputsOf = (intake: Intake): IntakeLineInput[] => intake.lines.map(
 }));
 
 /** Cate bucati se pot genera dintr-o linie a cozii: doar rest intreg (o fisa pe bucata). */
-export const wholePieces = (remaining: number) => (Number.isInteger(remaining) && remaining > 0 ? remaining : 0);
+export const wholePieces = (remaining: string) => {
+  const pieces = Number(remaining);
+  return Number.isInteger(pieces) && pieces > 0 ? pieces : 0;
+};

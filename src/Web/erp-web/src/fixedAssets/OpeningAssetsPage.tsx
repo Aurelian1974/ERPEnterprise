@@ -242,7 +242,7 @@ export function OpeningAssetsPage() {
                       </thead>
                       <tbody>
                         {c.accounts.map((a) => (
-                          <tr key={`${a.accountCode ?? '-'}:${a.kind}`} className={a.difference === 0 ? undefined : 'current'}>
+                          <tr key={`${a.accountCode ?? '-'}:${a.kind}`} className={a.difference === '0.00' ? undefined : 'current'}>
                             <td className="mono">{a.accountCode ?? t('fa.open.noAccount')}</td>
                             <td>{t(`fa.open.kind${a.kind}` as TextKey)}</td>
                             <td className="num">{money(a.registerAmount)}</td>

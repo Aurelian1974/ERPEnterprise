@@ -382,9 +382,9 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         var fvmf = (await Send(new GetInvoice(saved.Id))).Header.Number!;
         Assert.Equal(fvmf, intake.SourceDocumentRef);
         var (groupInvoice, groupLine) = await GroupSupplierInvoice(seller, new string([.. fvmf.Where(char.IsLetterOrDigit)]).ToLowerInvariant());
-        async Task<decimal?> Pending() => (await Send(new GetPendingAssetIntakes(), companyId: Database.OtherCompanyId))
+        async Task<string?> Pending() => (await Send(new GetPendingAssetIntakes(), companyId: Database.OtherCompanyId))
             .SingleOrDefault(q => q.LineId == groupLine)?.RemainingQty;
-        Assert.Equal(1m, await Pending());
+        Assert.Equal("1", await Pending());
         await InTransaction(async sp =>
         {
             await sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(groupInvoice, Ct);
@@ -395,14 +395,14 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             new { Id = groupLine }));
         // Coada si factura arata MFI-GRP de care s-a legat linia (plan 5.1, E13).
         var match = Assert.Single(await Send(new GetGroupInvoiceMatches(groupInvoice), companyId: Database.OtherCompanyId));
-        Assert.Equal((groupLine, intakeId, 1m, 0m), (match.LineId, match.IntakeId, match.ClosedQty, match.TakenBeforeQty));
+        Assert.Equal((groupLine, intakeId, "1", "0"), (match.LineId, match.IntakeId, match.ClosedQty, match.TakenBeforeQty));
         Assert.Contains(await Send(new GetGroupInvoiceMatches(), companyId: Database.OtherCompanyId), m => m.LineId == groupLine);
         // A doua rulare (evenimentul retrimis) nu inchide din nou.
         await InTransaction(sp => sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(groupInvoice, Ct), Database.OtherCompanyId);
         Assert.Null(await Pending());
         await Send(new CancelAssetIntake(intakeId, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).RowVersion),
             companyId: Database.OtherCompanyId);
-        Assert.Equal(1m, await Pending());
+        Assert.Equal("1", await Pending());
         Assert.Empty(await Send(new GetGroupInvoiceMatches(groupInvoice), companyId: Database.OtherCompanyId));
 
         // Stornarea facturii readuce fisa (ciorna primitorului e deja anulata).

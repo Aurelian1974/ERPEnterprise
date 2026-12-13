@@ -29,8 +29,8 @@ const options: DocumentOptions = {
 
 const pending = (over: Partial<PendingLine>): PendingLine => ({
   invoiceId: 1, invoiceNumber: 'FF 1', invoiceDate: '2026-11-10', partnerId: 3, partnerName: 'Ditech', lineId: 100, lineNumber: 1, kind: 1, itemId: 5,
-  itemVariantId: 5, variantCode: 'LAP', variantName: 'Laptop', qty: 5, remainingQty: 5, netAmountRon: 29450, nonDeductibleVatRon: 0, valueRon: 29450,
-  unitValueRon: 5890, costCenterId: 4, projectId: null, ageDays: 3, sourceDocumentType: 'Purchasing.SupplierInvoice', proposedAssetGroupId: 2,
+  itemVariantId: 5, variantCode: 'LAP', variantName: 'Laptop', qty: '5', remainingQty: '5', netAmountRon: '29450.00', nonDeductibleVatRon: '0.00', valueRon: '29450.00',
+  unitValueRon: '5890.00', costCenterId: 4, projectId: null, ageDays: 3, sourceDocumentType: 'Purchasing.SupplierInvoice', proposedAssetGroupId: 2,
   proposedClassificationId: 7, ...over,
 });
 
@@ -61,7 +61,7 @@ describe('Mijloace fixe › documentele (M2.7b)', () => {
     const groups = picksByTransaction([invoice, receipt], chosen, options);
     expect(groups.map((g) => [g.transactionTypeId, g.sourceDocumentType, g.lines.map((l) => [l.invoiceLineId, l.pieces, l.classificationId])]))
       .toEqual([[10, 'Purchasing.SupplierInvoice', [[100, 5, 7]]], [11, 'Purchasing.GoodsReceipt', [[200, 1, 7]]]]);
-    expect([wholePieces(5), wholePieces(2.5), wholePieces(0)]).toEqual([5, 0, 0]);
+    expect([wholePieces('5'), wholePieces('2.5'), wholePieces('0')]).toEqual([5, 0, 0]);
   });
 
   it('verifică comisia PIF-ului și observațiile', () => {

@@ -10,6 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
+import { requestNumber } from '../format/money';
 import { dateText } from '../sales/salesApi';
 import { AssetLineFields, emptyLine, lineErrors, lineFields, money, ReversePanel, useDocumentOptions, type AssetLineDraft, type DocumentOptions } from './DocumentParts';
 import { faDocumentApi, faDocumentKeys, useConstruction, useConstructions, useConstructionStockIssues, usePendingIntakes, type Construction } from './documentsApi';
@@ -462,7 +463,7 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
         <button type="button" className="btn primary" disabled={busy || chosen.size === 0}
           onClick={() => void run(() => faDocumentApi.addInvoices({
             constructionId: construction.id, transactionTypeId: transaction.id,
-            lines: lines.filter((l) => chosen.has(l.lineId)).map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: l.remainingQty })),
+            lines: lines.filter((l) => chosen.has(l.lineId)).map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: requestNumber(l.remainingQty) })),
           }), 'fa.inc.invoicesAdded').then((ok) => ok && setChosen(new Set()))}>
           {t('fa.inc.addInvoices')}
         </button>

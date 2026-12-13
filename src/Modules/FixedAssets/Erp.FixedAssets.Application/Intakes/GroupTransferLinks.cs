@@ -15,7 +15,7 @@ public sealed record GroupTransferOriginDto(long IntakeLineId, string SellerComp
 /// inchise de legare; TakenBeforeQty = bucatile deja luate intr-o intrare (ciorna sau validata) inaintea legarii, de verificat de utilizator.
 /// </summary>
 public sealed record GroupInvoiceMatchDto(long InvoiceId, string InvoiceNumber, string? SupplierDocNo, string PartnerName, long LineId, short LineNumber,
-    string VariantName, decimal Qty, long IntakeId, string? IntakeNumber, byte IntakeStatus, decimal ClosedQty, decimal TakenBeforeQty);
+    string VariantName, string Qty, long IntakeId, string? IntakeNumber, byte IntakeStatus, string ClosedQty, string TakenBeforeQty);
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
@@ -68,8 +68,8 @@ internal sealed class GroupTransferLinkHandlers(IAssetIntakeStore intakes, IAsse
         {
             var state = available.FirstOrDefault(a => a.Line.DocumentType == m.Line.DocumentType && a.Line.LineId == m.Line.LineId);
             return new GroupInvoiceMatchDto(m.Line.InvoiceId, m.Line.Number, m.Line.SupplierDocNo, m.Line.PartnerName, m.Line.LineId, m.Line.LineNumber,
-                m.Line.VariantName, m.Line.QtyBase, m.Intake.Id, m.Intake.Number, m.Intake.Status, state?.Closed ?? 0m,
-                (state?.InDraft ?? 0m) + (state?.Consumed ?? 0m));
+                m.Line.VariantName, FaAmounts.Qty(m.Line.QtyBase), m.Intake.Id, m.Intake.Number, m.Intake.Status, FaAmounts.Qty(state?.Closed ?? 0m),
+                FaAmounts.Qty((state?.InDraft ?? 0m) + (state?.Consumed ?? 0m)));
         })];
     }
 }
