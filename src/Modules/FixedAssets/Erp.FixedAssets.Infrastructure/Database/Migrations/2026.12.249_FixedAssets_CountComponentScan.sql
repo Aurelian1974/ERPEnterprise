@@ -3,6 +3,9 @@
 -- gasit; ComponentOfLineId = linia bunului principal, ComponentAssetId = fisa componentei.
 ALTER TABLE fa.AssetCountScan DROP CONSTRAINT CK_AssetCountScan_Result;
 ALTER TABLE fa.AssetCountScan ADD CONSTRAINT CK_AssetCountScan_Result CHECK (ResultKind IN (1, 2, 3, 4, 5));
+ALTER TABLE fa.AssetCountScan DROP CONSTRAINT CK_AssetCountScan_Line;
+ALTER TABLE fa.AssetCountScan ADD CONSTRAINT CK_AssetCountScan_Line
+    CHECK ((ResultKind IN (1, 2) AND AssetCountLineId IS NOT NULL) OR (ResultKind IN (3, 4, 5) AND AssetCountLineId IS NULL));
 ALTER TABLE fa.AssetCountScan ADD
     ComponentOfLineId bigint NULL CONSTRAINT FK_AssetCountScan_ComponentOfLine REFERENCES fa.AssetCountLine (Id),
     ComponentAssetId  bigint NULL CONSTRAINT FK_AssetCountScan_ComponentAsset REFERENCES fa.Asset (Id);
