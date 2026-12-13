@@ -854,6 +854,38 @@ select.chip { background: var(--surface-field); }
   color: var(--muted);
 }
 
+/* Banda rapoartelor pe sectiuni (Mijloace fixe › Rapoarte, ca in m7-05): titlul sectiunii deasupra filelor ei. */
+.tabs.report-sections {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.tab-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  padding-right: 10px;
+  margin-right: 6px;
+  border-right: 1px solid var(--line, #dfe4ec);
+  position: relative;
+  padding-top: 14px;
+}
+
+.tab-section:last-child {
+  border-right: 0;
+}
+
+.tab-section-label {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--muted, #6b7685);
+}
+
 .tabs {
   display: flex;
   gap: 4px;

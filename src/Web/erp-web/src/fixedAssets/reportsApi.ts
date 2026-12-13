@@ -22,28 +22,46 @@ type FaReportLabel = 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpir
   | 'fa.report.conservations' | 'fa.report.disposals' | 'fa.report.disposalResults' | 'fa.report.charges' | 'fa.report.recoveredMaterials'
   | 'fa.report.groupBalance' | 'fa.report.depreciationStatement' | 'fa.report.numberRegister' | 'fa.report.inUseGrouped';
 
-export const FA_REPORTS: readonly {
-  readonly code: FaReport; readonly label: FaReportLabel; readonly values: boolean; readonly depreciation?: boolean; readonly inUse?: boolean;
-}[] = [
-  { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', values: false },
-  { code: 'warranty-expiring', label: 'fa.report.warrantyExpiring', values: false },
-  { code: 'intakes', label: 'fa.report.intakes', values: true },
-  { code: 'depreciation-month', label: 'fa.report.depreciationMonth', values: false, depreciation: true },
-  { code: 'fully-depreciated', label: 'fa.report.fullyDepreciated', values: false },
-  { code: 'by-responsible', label: 'fa.report.byResponsible', values: false },
-  { code: 'movements', label: 'fa.report.movements', values: false },
-  { code: 'value-changes', label: 'fa.report.valueChanges', values: true },
-  { code: 'impairments', label: 'fa.report.impairments', values: true },
-  { code: 'conservations', label: 'fa.report.conservations', values: false },
-  { code: 'disposals', label: 'fa.report.disposals', values: true },
-  { code: 'disposal-results', label: 'fa.report.disposalResults', values: true },
-  { code: 'charges', label: 'fa.report.charges', values: true },
-  { code: 'recovered-materials', label: 'fa.report.recoveredMaterials', values: true },
-  { code: 'number-register', label: 'fa.report.numberRegister', values: false },
-  { code: 'group-balance', label: 'fa.report.groupBalance', values: true },
-  { code: 'depreciation-statement', label: 'fa.report.depreciationStatement', values: false, depreciation: true },
-  { code: 'in-use-grouped', label: 'fa.report.inUseGrouped', values: false, inUse: true },
+/** Sectiunile benzii de rapoarte (pasul 5.1, ca in m7-05): rapoartele stau grupate dupa partea modulului. */
+export type FaReportSection = 'register' | 'depreciation' | 'operations' | 'disposals' | 'inUse';
+
+export const FA_REPORT_SECTIONS: readonly { readonly code: FaReportSection; readonly label: `fa.report.section.${FaReportSection}` }[] = [
+  { code: 'register', label: 'fa.report.section.register' },
+  { code: 'depreciation', label: 'fa.report.section.depreciation' },
+  { code: 'operations', label: 'fa.report.section.operations' },
+  { code: 'disposals', label: 'fa.report.section.disposals' },
+  { code: 'inUse', label: 'fa.report.section.inUse' },
 ];
+
+// Ordinea listei urmeaza sectiunile: navigarea cu sagetile trece de la o sectiune la urmatoarea.
+export const FA_REPORTS: readonly {
+  readonly code: FaReport; readonly label: FaReportLabel; readonly section: FaReportSection; readonly values: boolean; readonly depreciation?: boolean;
+  readonly inUse?: boolean;
+}[] = [
+  { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', section: 'register', values: false },
+  { code: 'warranty-expiring', label: 'fa.report.warrantyExpiring', section: 'register', values: false },
+  { code: 'intakes', label: 'fa.report.intakes', section: 'register', values: true },
+  { code: 'number-register', label: 'fa.report.numberRegister', section: 'register', values: false },
+  { code: 'group-balance', label: 'fa.report.groupBalance', section: 'register', values: true },
+  { code: 'depreciation-month', label: 'fa.report.depreciationMonth', section: 'depreciation', values: false, depreciation: true },
+  { code: 'depreciation-statement', label: 'fa.report.depreciationStatement', section: 'depreciation', values: false, depreciation: true },
+  { code: 'fully-depreciated', label: 'fa.report.fullyDepreciated', section: 'depreciation', values: false },
+  { code: 'by-responsible', label: 'fa.report.byResponsible', section: 'operations', values: false },
+  { code: 'movements', label: 'fa.report.movements', section: 'operations', values: false },
+  { code: 'value-changes', label: 'fa.report.valueChanges', section: 'operations', values: true },
+  { code: 'impairments', label: 'fa.report.impairments', section: 'operations', values: true },
+  { code: 'conservations', label: 'fa.report.conservations', section: 'operations', values: false },
+  { code: 'disposals', label: 'fa.report.disposals', section: 'disposals', values: true },
+  { code: 'disposal-results', label: 'fa.report.disposalResults', section: 'disposals', values: true },
+  { code: 'charges', label: 'fa.report.charges', section: 'disposals', values: true },
+  { code: 'recovered-materials', label: 'fa.report.recoveredMaterials', section: 'disposals', values: true },
+  { code: 'in-use-grouped', label: 'fa.report.inUseGrouped', section: 'inUse', values: false, inUse: true },
+];
+
+/** Rapoartele vizibile grupate pe sectiuni, fara sectiunile goale. */
+export function reportSections(reports: readonly (typeof FA_REPORTS)[number][]) {
+  return FA_REPORT_SECTIONS.map((s) => ({ ...s, reports: reports.filter((r) => r.section === s.code) })).filter((s) => s.reports.length > 0);
+}
 
 /** Rapoartele vizibile: rapoartele de valori cer dreptul de valori, cele de amortizare dreptul de amortizare, obiectele în folosință dreptul lor. */
 export function visibleReports(canViewValues: boolean, canViewDepreciation = false, canViewInUse = false) {

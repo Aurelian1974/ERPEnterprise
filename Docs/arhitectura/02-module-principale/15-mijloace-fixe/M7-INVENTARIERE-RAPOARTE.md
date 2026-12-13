@@ -271,3 +271,5 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 | 8 | Situația activelor imobilizate | Calculată din jurnal și dată C5 prin contract | ✓ Aprobat autonom |
 | 9 | D406 active | Secțiunea dată C4 prin contract, din jurnal | ✓ Aprobat autonom |
 | 10 | Tabloul de bord | În modul, pentru contabil și administrator; analizele avansate în 02.13 | ✓ Aprobat autonom |
+
+*Precizare 5.1 (13.12.2026, sesiunea 6, E4):* banda filelor din „Mijloace fixe › Rapoarte” e așezată pe secțiuni, ca meniul din m7-05: Registru (fișele fără PIF, garanțiile, intrările, registrul numerelor, balanța pe grupe), Amortizare, Operații, Ieșiri, Obiecte în folosință; secțiunile fără rapoarte vizibile (drepturi) nu apar, iar săgețile trec de la o secțiune la următoarea.

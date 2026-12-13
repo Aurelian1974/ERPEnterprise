@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { exportQuery, reportFrom, visibleReports } from './reportsApi';
+import { exportQuery, reportFrom, reportSections, visibleReports } from './reportsApi';
 
 describe('Mijloace fixe › rapoartele (M2.7f)', () => {
   it('intrările în perioadă cer dreptul de valori', () => {
-    expect(visibleReports(false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated', 'by-responsible', 'movements', 'conservations', 'number-register']);
-    expect(visibleReports(true).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'intakes', 'fully-depreciated', 'by-responsible', 'movements', 'value-changes', 'impairments', 'conservations', 'disposals', 'disposal-results', 'charges', 'recovered-materials', 'number-register', 'group-balance']);
+    expect(visibleReports(false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'number-register', 'fully-depreciated', 'by-responsible', 'movements', 'conservations']);
+    expect(visibleReports(true).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'intakes', 'number-register', 'group-balance', 'fully-depreciated', 'by-responsible', 'movements', 'value-changes', 'impairments', 'conservations', 'disposals', 'disposal-results', 'charges', 'recovered-materials']);
   });
 
   it('alege raportul din adresă numai dacă e vizibil', () => {
@@ -24,7 +24,7 @@ describe('Mijloace fixe › rapoartele (M2.7f)', () => {
 
 describe('Mijloace fixe › rapoartele M3 (M3.9)', () => {
   it('arată amortizarea lunii numai cu dreptul de amortizare', () => {
-    expect(visibleReports(false, false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'fully-depreciated', 'by-responsible', 'movements', 'conservations', 'number-register']);
+    expect(visibleReports(false, false).map((r) => r.code)).toEqual(['without-commissioning', 'warranty-expiring', 'number-register', 'fully-depreciated', 'by-responsible', 'movements', 'conservations']);
     expect(visibleReports(true, true).map((r) => r.code)).toContain('depreciation-month');
     expect(reportFrom('depreciation-month', false, false)).toBe('without-commissioning');
     expect(reportFrom('depreciation-month', false, true)).toBe('depreciation-month');
@@ -87,5 +87,12 @@ describe('Mijloace fixe › registrele (M7.4)', () => {
     expect(exportQuery('depreciation-statement', { ...filters, assetGroupId: 7 }, 'Pdf')).toEqual({ periodMonth: '2026-11-01', assetGroupId: 7, format: 'Pdf' });
     expect(exportQuery('number-register', filters, 'Csv')).toEqual({ format: 'Csv' });
     expect(exportQuery('in-use-grouped', filters, 'Excel')).toEqual({ to: '2026-12-31', days: 2, format: 'Excel' });
+  });
+});
+
+describe('banda rapoartelor pe secțiuni (m7-05)', () => {
+  it('grupează rapoartele vizibile și omite secțiunile goale', () => {
+    expect(reportSections(visibleReports(false)).map((x) => [x.code, x.reports.length])).toEqual([['register', 3], ['depreciation', 1], ['operations', 3]]);
+    expect(reportSections(visibleReports(true, true, true)).map((x) => x.code)).toEqual(['register', 'depreciation', 'operations', 'disposals', 'inUse']);
   });
 });

@@ -15,8 +15,7 @@ import { ExportButtons, type ExportFormat } from '../reports/ExportButtons';
 import { dateText } from '../sales/salesApi';
 import {
   STALE_DAYS, exportQuery, reportFrom, useAssetIntakeSummary, useAssetsWithoutCommissioning, useDepreciationMonthReport, useExpiringWarranties,
-  useFullyDepreciatedAssets, visibleReports, type FaReport,
-} from './reportsApi';
+  useFullyDepreciatedAssets, visibleReports, reportSections, type FaReport } from './reportsApi';
 import { monthLabel, previousMonth } from './depreciationApi';
 import { DisposalChargesReport, DisposalRegisterReport, DisposalResultsReport, RecoveredMaterialsReport } from './DisposalReports';
 import { DepreciationStatementReport, GroupBalanceReport, InUseGroupedReport, NumberRegisterReport } from './RegisterReports';
@@ -82,8 +81,11 @@ export function FixedAssetReportsPage() {
         <div className="actions"><ExportButtons busy={busy} onExport={(format) => void onExport(format)} /></div>
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
-      <div className="tabs" role="tablist" aria-label={t('menu.faReports')}>
-        {reports.map((r, index) => (
+      <div className="tabs report-sections" role="tablist" aria-label={t('menu.faReports')}>
+        {reportSections(reports).map((section) => (
+          <div key={section.code} className="tab-section" role="presentation">
+            <span className="tab-section-label" aria-hidden="true">{t(section.label)}</span>
+            {section.reports.map((r) => { const index = reports.indexOf(r); return (
           <button key={r.code} ref={(b) => { if (b === null) { buttons.current.delete(r.code); } else { buttons.current.set(r.code, b); } }}
             type="button" role="tab" id={`fa-report-${r.code}`} aria-selected={report === r.code} aria-controls="fa-report-panel"
             tabIndex={report === r.code ? 0 : -1} className={report === r.code ? 'tab on' : 'tab'} onClick={() => open(r.code)}
@@ -97,6 +99,8 @@ export function FixedAssetReportsPage() {
             }}>
             {t(r.label)}
           </button>
+            ); })}
+          </div>
         ))}
       </div>
       <section className="card" role="tabpanel" id="fa-report-panel" aria-labelledby={`fa-report-${report}`}>

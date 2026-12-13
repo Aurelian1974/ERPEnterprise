@@ -477,7 +477,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Previzualizarea cu discount pe linie înainte de salvare (M5.3).
 - Decizia de imputare tipărită (macheta m5-04) (M5.6).
 - Exportul Excel din m6-05 (M6.7).
-- Banda filelor din Rapoarte așezată pe secțiuni, ca în m7-05 (M7.7c).
 - Grila formularelor `cols3` pentru tot modulul (M6.7).
 - Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a).
 - Scanarea offline cu service worker (lista și pentru alte locații), poza atașată și offline, tipărirea etichetelor locațiilor (M7.2).
