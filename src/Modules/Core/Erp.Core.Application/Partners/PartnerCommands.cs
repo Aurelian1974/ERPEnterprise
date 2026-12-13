@@ -98,7 +98,7 @@ internal static class PartnerCodes
             }
         }
 
-        throw ErpException.Conflict("CORE_DUPLICATE_CODE",
+        throw ErpException.Conflict("CORE_PARTNER_DUPLICATE_CODE",
             "Seria „Cod partener” produce doar coduri deja folosite; schimbați prefixul seriei în Configurare › Serii sau introduceți codul.");
     }
 }

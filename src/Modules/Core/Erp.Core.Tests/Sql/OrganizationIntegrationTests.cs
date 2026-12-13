@@ -395,6 +395,19 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
 
         Assert.Equal("EXD-2027-000001", january.Formatted);
         Assert.Equal(50001, missing.Number);
+        // Mesajul spune ce serie sa se adauge (N1.7): tipul documentului si anul.
+        Assert.Contains("pentru anul 2027", missing.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-N1.7")]
+    public async Task New_year_series_is_created_from_the_last_year_with_a_series_even_after_a_year_without_documents()
+    {
+        var (companyId, _) = await SeriesAsync(autoRollover: true);
+
+        var afterGap = await NextInTransactionAsync(companyId, new DateOnly(2028, 3, 1));
+
+        Assert.Equal("EXD-2028-000001", afterGap.Formatted);
     }
 
     [Fact]

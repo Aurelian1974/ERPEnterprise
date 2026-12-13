@@ -14,7 +14,8 @@ BEGIN
     -- si incrementarea, fara goluri (A3).
     -- Alegerea seriei (3.6 punctul 16): seria aleasa de utilizator (@SeriesId), altfel seria cu prefixul din prima regula potrivita
     -- (core.fn_NumberSeriesRuleMatch), altfel seria implicita, a punctului de lucru inaintea celei a firmei.
-    -- Prima validare dintr-un an nou creeaza seria anului, cu acelasi prefix, daca seria anului anterior are AutoRollover.
+    -- Prima validare dintr-un an nou creeaza seria anului, cu acelasi prefix, daca ultima serie dintr-un an anterior are AutoRollover
+    -- (si dupa un an fara documente, N1.7); altfel mesajul spune ce serie sa se adauge.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -55,23 +56,24 @@ BEGIN
         SELECT TOP (1) p.CompanyId, p.BranchId, p.DocumentTypeId, p.Prefix, @Year, 1, 1, p.Padding, p.IsFiscal,
                CASE WHEN @TargetPrefix IS NULL THEN 1 ELSE 0 END, 1, 1
         FROM core.NumberSeries AS p WITH (UPDLOCK, HOLDLOCK)
-        WHERE p.CompanyId = @CompanyId AND p.DocumentTypeId = @DocumentTypeId AND p.[Year] = @Year - 1 AND p.AutoRollover = 1
+        WHERE p.CompanyId = @CompanyId AND p.DocumentTypeId = @DocumentTypeId AND p.[Year] < @Year AND p.AutoRollover = 1
           AND ((@TargetPrefix IS NULL AND (p.IsDefault = 1 OR p.ClosedAt IS NOT NULL)) OR p.PrefixKey = @TargetPrefix)
           AND (p.BranchId = @BranchId OR p.BranchId IS NULL)
           AND NOT EXISTS (SELECT 1 FROM core.NumberSeries AS n
                           WHERE n.CompanyId = p.CompanyId AND n.BranchId IS NOT DISTINCT FROM p.BranchId
                             AND n.DocumentTypeId = p.DocumentTypeId AND n.PrefixKey = p.PrefixKey AND n.[Year] = @Year)
-        ORDER BY CASE WHEN p.BranchId = @BranchId THEN 0 ELSE 1 END, p.IsDefault DESC, p.Id DESC;
+        ORDER BY p.[Year] DESC, CASE WHEN p.BranchId = @BranchId THEN 0 ELSE 1 END, p.IsDefault DESC, p.Id DESC;
 
         IF @@ROWCOUNT = 0
         BEGIN
-            IF @TargetPrefix IS NOT NULL
-            BEGIN
-                DECLARE @Message nvarchar(300) = CONCAT(N'Regula de alegere cere seria ', @TargetPrefix,
-                    N', dar ea nu există (sau e închisă) pentru acest an. Definiți-o în Configurare › Serii.');
-                THROW 50001, @Message, 1;
-            END;
-            THROW 50001, N'Nu există o serie de numerotare implicită pentru acest tip de document și an. Definiți una în Configurare › Serii.', 1;
+            DECLARE @TypeName nvarchar(200) = ISNULL((SELECT Name FROM core.DocumentType WHERE Id = @DocumentTypeId), @DocumentTypeCode);
+            DECLARE @Message nvarchar(500) = CASE WHEN @TargetPrefix IS NOT NULL
+                THEN CONCAT(N'Regula de alegere cere seria ', @TargetPrefix, N' pentru „', @TypeName, N'” în ', @Year,
+                     N', dar ea nu există sau e închisă. Adăugați seria ', @TargetPrefix, N' pentru anul ', @Year, N' în Configurare › Serii.')
+                ELSE CONCAT(N'Nu există o serie implicită pentru „', @TypeName, N'” în ', @Year,
+                     N'. Adăugați în Configurare › Serii o serie implicită pentru anul ', @Year,
+                     N' (sau bifați reînnoirea anuală pe seria anului anterior).') END;
+            THROW 50001, @Message, 1;
         END;
 
         SET @Chosen = SCOPE_IDENTITY();

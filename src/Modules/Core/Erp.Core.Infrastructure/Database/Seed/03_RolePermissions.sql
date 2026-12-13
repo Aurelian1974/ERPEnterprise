@@ -18,15 +18,13 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'NOMENCLATOARE', N'Core.CnNomenclature.Manage'),
         (N'NOMENCLATOARE', N'Core.Dimension.Manage'),
         (N'NOMENCLATOARE', N'Core.Import.Run'),
-        (N'AUDITOR',       N'Core.Company.View'),
-        (N'AUDITOR',       N'Core.Partner.View'),
-        (N'AUDITOR',       N'Core.Item.View'),
-        (N'AUDITOR',       N'Core.Audit.View'),
-        (N'AUDITOR',       N'Core.Employee.View'),
         (N'STANDARD',      N'Core.Partner.View'),
         (N'STANDARD',      N'Core.Item.View'),
         (N'STANDARD',      N'Core.Company.View')
     ) AS fixed (RoleCode, PermissionCode)
+    UNION ALL
+    -- AUDITOR: orice consultare a Nucleului (N1.7), ca la Vanzari; nu si datele personale (Core.Partner.ViewPersonalData).
+    SELECT N'AUDITOR', p.Code FROM core.Permission AS p WHERE p.ModuleCode = N'Core' AND p.Code LIKE N'Core.%.View'
 )
 INSERT INTO core.RolePermission (RoleId, PermissionId)
 SELECT r.Id, p.Id

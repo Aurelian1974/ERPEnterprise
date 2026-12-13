@@ -104,12 +104,12 @@ function defaultsFor(partner: PartnerDetail | undefined, definitions: readonly P
   };
 }
 
-/** Erorile serverului pe proprietati vin ca „properties.12”; in formular campul e „props.p12”. */
+/** Erorile serverului pe proprietati vin ca „properties.12”; in formular campul e „props.p12”. Codul dublat ajunge pe campul cod. */
 function remapPropertyErrors(error: unknown): unknown {
   if (!(error instanceof ApiError)) {
     return error;
   }
-  const remapped: Record<string, readonly string[]> = {};
+  const remapped: Record<string, readonly string[]> = error.code === 'CORE_PARTNER_DUPLICATE_CODE' ? { code: [error.message] } : {};
   for (const [field, messages] of Object.entries(error.fieldErrors)) {
     const match = /^properties\.(\d+)$/.exec(field);
     remapped[match === null ? field : `props.${propKey(Number(match[1]))}`] = messages;

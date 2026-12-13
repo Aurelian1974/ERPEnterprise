@@ -152,7 +152,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
 
         var duplicateCode = await Assert.ThrowsAsync<ErpException>(async () =>
             await Send(Legal(code.ToLowerInvariant(), "Alt partener", NewFiscalCode(), properties: await Segment())));
-        Assert.Equal("CORE_DUPLICATE_CODE", duplicateCode.Code);
+        Assert.Equal("CORE_PARTNER_DUPLICATE_CODE", duplicateCode.Code);
 
         var invalid = await Assert.ThrowsAsync<ErpValidationException>(() => Send(Legal(Code(), "Invalid", "RO12345679", supplier: true, customer: false)));
         Assert.Contains("fiscalCode", invalid.Errors.Keys);

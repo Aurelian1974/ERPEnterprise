@@ -59,7 +59,7 @@ BEGIN
         THROW 50021, N'Firma din grup aleasă nu există.', 1;
 
     IF EXISTS (SELECT 1 FROM core.Partner WITH (UPDLOCK, HOLDLOCK) WHERE CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
-        THROW 50018, N'Codul partenerului există deja.', 1;
+        THROW 50088, N'Codul partenerului există deja.', 1;
 
     -- Un CUI o singura data in toata baza (21.11.2026): mesajul spune unde exista partenerul, care se poate folosi pe documente.
     IF @FiscalCode IS NOT NULL
