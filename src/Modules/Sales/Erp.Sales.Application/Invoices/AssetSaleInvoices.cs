@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Contracts;
 using Erp.Sales.Contracts;
+using FluentValidation;
 
 namespace Erp.Sales.Application.Invoices;
 
@@ -27,10 +28,22 @@ public sealed record AssetSaleLineRow(long InvoiceId, string Number, DateOnly Do
 [RequiresPermission(SalesPermissions.InvoiceAssetLine)]
 public sealed record GetInvoiceAssets(string? Search = null, long? InvoiceId = null) : IQuery<IReadOnlyList<InvoiceAssetDto>>;
 
-/// <summary>Valorile estimate ale fisei la data facturii, pentru pretul fara TVA dat.</summary>
+/// <summary>
+/// Valorile estimate ale fisei la data facturii, pentru pretul fara TVA dat. Cu DiscountPct, pretul net e cel al liniei salvate (pretul minus discountul,
+/// rotunjit ca pe factura; 02.15 M5, pasul M5.3; plan 5.1, E14).
+/// </summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.InvoiceAssetLine)]
-public sealed record GetInvoiceAssetPreview(long AssetId, DateOnly DocDate, decimal NetPrice) : IQuery<InvoiceAssetPreviewDto>;
+public sealed record GetInvoiceAssetPreview(long AssetId, DateOnly DocDate, decimal NetPrice, decimal? DiscountPct = null) : IQuery<InvoiceAssetPreviewDto>;
+
+internal sealed class GetInvoiceAssetPreviewValidator : AbstractValidator<GetInvoiceAssetPreview>
+{
+    public GetInvoiceAssetPreviewValidator()
+    {
+        RuleFor(x => x.NetPrice).GreaterThanOrEqualTo(0m).WithName("netPrice").WithMessage("Prețul fără TVA este cel puțin zero.");
+        RuleFor(x => x.DiscountPct).Must(d => d is null or (>= 0m and < 100m)).WithName("discountPct").WithMessage("Discountul este sub 100%.");
+    }
+}
 
 /// <summary>Concordanta ASSET_SALES (C3): liniile FV-MF validate in interval fara iesirea IMF-VZ (linia facturii neconsumata pe DISPOSE).</summary>
 [Module(SalesModule.Code)]
@@ -86,7 +99,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
             var rate = vatRates.FirstOrDefault(r => r.Id == rateId && r.IsValidAt(request.DocDate))
                 ?? throw SalesErrors.InvalidReference("Cota de TVA a liniei nu este valabilă la data facturii.");
             var discount = input.DiscountPct ?? 0m;
-            var net = InvoiceCalculator.Money(input.UnitPrice!.Value * (1m - (discount / 100m)));
+            var net = NetPrice(input.UnitPrice!.Value, discount);
             lines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.Manual, null, null, item.VariantId, Name(asset), item.UomId, 1m, 1m, null,
                 input.UnitPrice.Value, discount, rate.Id, rate.Percent, "S", null, net, InvoiceCalculator.Money(net * rate.Percent / 100m), 0m, 0m, null, null,
                 request.DeliveryPointId, null, null, null, AssetId: asset.AssetId, AssetInventoryNumber: asset.InventoryNumber));
@@ -147,6 +160,9 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
             p.RevaluationReserve, p.EstimatedGainLoss, p.PropertyVatRegime);
     }
 
+    /// <summary>Pretul net al liniei cu fisa: pretul minus discountul, rotunjit ca valoarea liniei (acelasi calcul la salvare si la previzualizare).</summary>
+    public static decimal NetPrice(decimal unitPrice, decimal discountPct) => InvoiceCalculator.Money(unitPrice * (1m - (discountPct / 100m)));
+
     private static string Name(SaleableAssetDto asset) => asset.Name.Length <= 300 ? asset.Name : asset.Name[..300];
 
     private void EnsureRight()
@@ -171,7 +187,7 @@ internal sealed class AssetSaleInvoiceQueries(AssetSaleInvoicing invoicing, IInv
         invoicing.SearchAsync(request.Search, request.InvoiceId, cancellationToken);
 
     public Task<InvoiceAssetPreviewDto> Handle(GetInvoiceAssetPreview request, CancellationToken cancellationToken) =>
-        invoicing.PreviewAsync(request.AssetId, request.DocDate, request.NetPrice, cancellationToken);
+        invoicing.PreviewAsync(request.AssetId, request.DocDate, AssetSaleInvoicing.NetPrice(request.NetPrice, request.DiscountPct ?? 0m), cancellationToken);
 
     public async Task<IReadOnlyList<AssetSaleGapDto>> Handle(GetAssetSalesCheck request, CancellationToken cancellationToken)
     {

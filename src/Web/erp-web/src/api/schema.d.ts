@@ -101960,6 +101960,7 @@ export interface operations {
             query: {
                 docDate: string;
                 netPrice: number;
+                discountPct?: number;
             };
             header?: never;
             path: {

@@ -8931,7 +8931,6 @@ export const ro = {
   'sales.inv.asset.netPrice': 'Preț fără TVA',
   'sales.inv.asset.netBook': 'Valoare rămasă',
   'sales.inv.asset.gainLoss': 'Rezultat estimat',
-  'sales.inv.asset.afterSave': 'calculat la salvare',
   'sales.inv.asset.vat.byLaw': 'Imobil taxabil prin efectul legii; între persoane înregistrate: taxare inversă',
   'sales.inv.asset.vat.byOption': 'Imobil taxabil prin opțiune; între persoane înregistrate: taxare inversă',
   'sales.inv.asset.vat.exempt': 'Imobil scutit de TVA (art. 292 alin. (2) lit. f))',

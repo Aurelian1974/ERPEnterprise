@@ -295,9 +295,10 @@ export function propertyVatRegimeKey(regime: string): TextKey {
 function AssetPreviewCells({ assetId, docDate, price, discount }: { readonly assetId: number | undefined; readonly docDate: string; readonly price: string; readonly discount: string }) {
   const value = optionalNumber(price);
   const off = optionalNumber(discount);
-  const preview = useInvoiceAssetPreview(assetId, docDate, value === null || Number.isNaN(value) || (off !== null && off > 0) ? undefined : value);
+  // Discountul gresit (nenumeric sau de cel putin 100%) opreste previzualizarea; cel valid merge la server, care da pretul net ca la salvare (E14).
+  const badDiscount = off !== null && (Number.isNaN(off) || off < 0 || off >= 100);
+  const preview = useInvoiceAssetPreview(assetId, docDate, value === null || Number.isNaN(value) || badDiscount ? undefined : value, off ?? 0);
   if (assetId === undefined) return <><td className="num">—</td><td className="num">—</td></>;
-  if (off !== null && off > 0) return <><td className="num">{preview.data === undefined ? '—' : moneyText(preview.data.netBook)}</td><td className="num muted small">{t('sales.inv.asset.afterSave')}</td></>;
   return (
     <>
       <td className="num">{preview.data === undefined ? '—' : moneyText(preview.data.netBook)}</td>

@@ -163,6 +163,10 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         Assert.True(preview.ExitMonthDepreciation > 0m);
         Assert.Equal(preview.GrossBook - preview.AccumulatedBook, preview.NetBook);
         Assert.Equal(18_000m - preview.NetBook, preview.EstimatedGainLoss);
+        // Cu discountul liniei (plan 5.1, E14): rezultatul fata de pretul net al liniei salvate (20.000 - 12,5% = 17.500).
+        var discounted = await Send(new GetInvoiceAssetPreview(car, Today, 20_000m, 12.5m));
+        Assert.Equal(17_500m - discounted.NetBook, discounted.EstimatedGainLoss);
+        Assert.Equal(CoreErrorCodes.Validation, await Code(async () => await Send(new GetInvoiceAssetPreview(car, Today, 20_000m, 100m))));
 
         // Validarea: iesirea IMF-VZ in aceeasi tranzactie, venitul liniei, fisa iesita, linia facturii consumata pe DISPOSE.
         var issued = await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));

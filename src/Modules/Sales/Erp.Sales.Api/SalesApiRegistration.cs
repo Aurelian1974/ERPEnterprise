@@ -561,8 +561,8 @@ public static class SalesApiRegistration
         sales.MapGet("/invoices/assets", (string? search, long? invoiceId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetInvoiceAssets(search, invoiceId), ct))
             .WithName("GetInvoiceAssets").Produces<IReadOnlyList<InvoiceAssetDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
-        sales.MapGet("/invoices/assets/{assetId:long}/preview", (long assetId, DateOnly docDate, decimal netPrice, ISender sender, CancellationToken ct) =>
-                sender.Send(new GetInvoiceAssetPreview(assetId, docDate, netPrice), ct))
+        sales.MapGet("/invoices/assets/{assetId:long}/preview", (long assetId, DateOnly docDate, decimal netPrice, decimal? discountPct, ISender sender,
+                CancellationToken ct) => sender.Send(new GetInvoiceAssetPreview(assetId, docDate, netPrice, discountPct), ct))
             .WithName("GetInvoiceAssetPreview").Produces<InvoiceAssetPreviewDto>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapGet("/invoices/asset-sales-check", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetAssetSalesCheck(from, to), ct))

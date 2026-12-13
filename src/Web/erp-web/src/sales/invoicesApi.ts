@@ -97,7 +97,8 @@ export const invoiceKeys = {
   sends: (id: number) => ['sales', 'docs', 'invoice', id, 'sends'] as const,
   advances: (partnerId: number) => ['sales', 'docs', 'open-advances', partnerId] as const,
   assets: (search: string) => ['sales', 'docs', 'invoice-assets', search] as const,
-  assetPreview: (assetId: number, docDate: string, netPrice: number) => ['sales', 'docs', 'invoice-asset-preview', assetId, docDate, netPrice] as const,
+  assetPreview: (assetId: number, docDate: string, netPrice: number, discountPct: number) =>
+    ['sales', 'docs', 'invoice-asset-preview', assetId, docDate, netPrice, discountPct] as const,
   assetSalesCheck: (from: string, to: string) => ['sales', 'docs', 'asset-sales-check', from, to] as const,
   runs: ['sales', 'docs', 'mass-runs'] as const,
   run: (id: number) => ['sales', 'docs', 'mass-run', id] as const,
@@ -166,14 +167,17 @@ export function useInvoiceAssets(search: string) {
   });
 }
 
-/** Previzualizarea iesirii fisei la pretul fara TVA scris: valorile pe regim si rezultatul estimat; serverul calculeaza, clientul doar afiseaza. */
-export function useInvoiceAssetPreview(assetId: number | undefined, docDate: string, netPrice: number | undefined) {
+/**
+ * Previzualizarea iesirii fisei la pretul fara TVA scris si discountul liniei (plan 5.1, E14): valorile pe regim si rezultatul estimat; pretul net il
+ * calculeaza serverul ca la salvare, clientul doar afiseaza.
+ */
+export function useInvoiceAssetPreview(assetId: number | undefined, docDate: string, netPrice: number | undefined, discountPct = 0) {
   return useQuery({
-    queryKey: invoiceKeys.assetPreview(assetId ?? 0, docDate, netPrice ?? 0),
+    queryKey: invoiceKeys.assetPreview(assetId ?? 0, docDate, netPrice ?? 0, discountPct),
     enabled: assetId !== undefined && netPrice !== undefined,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoices/assets/{assetId}/preview', {
-      params: { path: { assetId: assetId ?? 0 }, query: { docDate, netPrice: netPrice ?? 0 } }, signal,
+      params: { path: { assetId: assetId ?? 0 }, query: discountPct > 0 ? { docDate, netPrice: netPrice ?? 0, discountPct } : { docDate, netPrice: netPrice ?? 0 } }, signal,
     })),
   });
 }
