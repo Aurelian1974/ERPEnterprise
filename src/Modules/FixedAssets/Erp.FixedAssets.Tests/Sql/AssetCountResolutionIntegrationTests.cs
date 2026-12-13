@@ -19,6 +19,9 @@ namespace Erp.FixedAssets.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {
+    // Sumele raspunsurilor vin ca text invariant (plan 5.1, E19b).
+    private static decimal D(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+
     private static readonly DateOnly CountDate = new(2026, 12, 10);
 
     private Task<int> Transaction(string code) => Query<int>("SELECT Id FROM core.TransactionType WHERE Code = @Code AND CompanyId IS NULL", new { Code = code });
@@ -151,7 +154,7 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         // Plusul de mijloc fix sub pragul de 5.000 lei, pe o grupa fara bunuri sub prag: refuzat la rezolvare (intrarea nu s-ar putea valida).
         Assert.Equal("FA_COUNT_INVALID", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveAssetCountResolutions(draft.Id,
             [For(Diff(AssetCountDifferenceKinds.Extra, d => d.LabelCode is null), AssetCountResolutionKinds.Surplus, fair: 600m, groupId: group)])))).Code);
-        var packerBook = lines.Single(l => l.AssetId == packer).BookValue;
+        var packerBook = D(lines.Single(l => l.AssetId == packer).BookValue);
         var packerRecoverable = Math.Round(packerBook / 2m, 2);
         await Send(new SaveAssetCountResolutions(draft.Id, [
             For(missingProjector, AssetCountResolutionKinds.Charged, admin, 2_100m),
@@ -187,7 +190,7 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         Assert.All(after.Where(d => d.DocumentId is not null), d => Assert.False(d.DocumentValidated));
         // Lipsurile OB (casti imputate, 2 scaune neimputabile) in acelasi OBC-LIP; lipsa videoproiectorului imputata in IMF-LIP.
         Assert.Single(after.Where(d => d.DocumentType == FixedAssetDocumentTypes.InUseWriteOff).Select(d => d.DocumentId).Distinct());
-        Assert.Equal(2m, after.Single(d => d.InUseRecordId == chairs && d.DifferenceKind == AssetCountDifferenceKinds.Missing).Quantity);
+        Assert.Equal("2", after.Single(d => d.InUseRecordId == chairs && d.DifferenceKind == AssetCountDifferenceKinds.Missing).Quantity);
         Assert.Equal(1, await Query<int>("""
             SELECT COUNT(*) FROM fa.AssetDisposal AS d JOIN core.TransactionType AS t ON t.Id = d.TransactionTypeId
             WHERE d.Id IN (SELECT DocumentId FROM fa.AssetCountResolution WHERE AssetCountId = @Id) AND t.Code = N'IMF-LIP' AND d.Status = 1
@@ -225,8 +228,8 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
 
         var result = await Send(new GetAssetCountResult(draft.Id));
         // Rezultatul pe conturi: valoarea de inventar e fara videoproiector, cu masina depreciata la valoarea recuperabila si cu plusul monitorului.
-        Assert.Equal(result.Sum(r => r.BookValue) - lines.Single(l => l.AssetId == projector).BookValue - (packerBook - Math.Min(packerBook, packerRecoverable))
-            + 6_000m, result.Sum(r => r.InventoryValue));
+        Assert.Equal(result.Sum(r => D(r.BookValue)) - D(lines.Single(l => l.AssetId == projector).BookValue) - (packerBook - Math.Min(packerBook, packerRecoverable))
+            + 6_000m, result.Sum(r => D(r.InventoryValue)));
         Erp.Pdf.PdfSetup.Configure(null);
         Assert.NotEmpty((await Send(new PrintAssetCountReport(draft.Id))).Content);
     }

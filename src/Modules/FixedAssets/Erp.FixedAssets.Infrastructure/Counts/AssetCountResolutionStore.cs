@@ -9,8 +9,8 @@ namespace Erp.FixedAssets.Infrastructure.Counts;
 /// <summary>Diferentele, rezolvarile, validarea si inchiderea inventarului (fa.usp_AssetCount_Differences/Resolve/Validate/Close; pasul M7.3).</summary>
 public sealed class AssetCountResolutionStore(IDbSession session) : IAssetCountResolutionStore
 {
-    public async Task<IReadOnlyList<AssetCountDifferenceDto>> DifferencesAsync(int companyId, long id, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<AssetCountDifferenceDto>(Command("fa.usp_AssetCount_Differences", new { CompanyId = companyId, Id = id }, ct))
+    public async Task<IReadOnlyList<AssetCountDifferenceData>> DifferencesAsync(int companyId, long id, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<AssetCountDifferenceData>(Command("fa.usp_AssetCount_Differences", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)];
 
     public async Task<byte[]> ResolveAsync(int companyId, int userId, long id, IReadOnlyList<AssetCountResolutionInput> resolutions, CancellationToken ct)

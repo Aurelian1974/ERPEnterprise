@@ -302,7 +302,7 @@ public static class FixedAssetsApiRegistration
         fa.MapPost("/asset-counts/{id:long}/close", (long id, CloseAssetCount body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CloseAssetCount").Saves<ResolvedAssetCount>();
         fa.MapGet("/asset-counts/{id:long}/result", (long id, ISender sender, CancellationToken ct) =>
-            sender.Send(new GetAssetCountResult(id), ct)).WithName("GetAssetCountResult").Produces<IReadOnlyList<Erp.FixedAssets.Contracts.AssetCountAccountRowDto>>()
+            sender.Send(new GetAssetCountResult(id), ct)).WithName("GetAssetCountResult").Produces<IReadOnlyList<AssetCountResultRowDto>>()
             .ProducesProblem(StatusCodes.Status409Conflict);
         fa.MapGet("/asset-counts/{id:long}/report", async (long id, ISender sender, CancellationToken ct) =>
             {

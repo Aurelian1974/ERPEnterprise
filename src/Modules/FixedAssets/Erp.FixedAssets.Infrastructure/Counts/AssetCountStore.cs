@@ -16,7 +16,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
             r.Status, r.Lines, r.Checked))];
     }
 
-    public async Task<AssetCountDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<AssetCountData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -26,7 +26,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         var committees = (await grid.ReadAsync<CommitteeRow>().ConfigureAwait(false)).ToList();
         var members = (await grid.ReadAsync<MemberRow>().ConfigureAwait(false)).ToList();
         var committeeLocations = (await grid.ReadAsync<CommitteeLocationRow>().ConfigureAwait(false)).ToList();
-        var progress = (await grid.ReadAsync<ProgressRow>().ConfigureAwait(false)).Select(p => new AssetCountProgressDto(p.LocationId, p.LocationName,
+        var progress = (await grid.ReadAsync<ProgressRow>().ConfigureAwait(false)).Select(p => new AssetCountProgressData(p.LocationId, p.LocationName,
             p.Lines, p.Checked, p.Assets, p.InUseRecords, p.ThirdParty, p.Documentary, p.BookValue,
             p.FinishedAt is { } f ? DateTime.SpecifyKind(f, DateTimeKind.Utc) : null)).ToList();
         if (h is null)
@@ -34,7 +34,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
             return null;
         }
 
-        return new AssetCountDto(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, DateOnly.FromDateTime(h.CountDate), Date(h.DueDate),
+        return new AssetCountData(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, DateOnly.FromDateTime(h.CountDate), Date(h.DueDate),
             h.IncludeAssets, h.IncludeInUse, h.IncludeThirdParty, h.DecisionReference, h.Status, h.Notes, h.StartedAt, h.Lines, h.Checked, h.BookValue,
             h.ChangedLines, locations, groups,
             [.. committees.Select(c => new AssetCountCommitteeDto(c.CommitteeNo, c.Name, c.IsCentral,
@@ -43,14 +43,14 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
             progress, h.RowVersion, h.DecisionAttachmentId, h.DecisionFileName);
     }
 
-    public async Task<IReadOnlyList<AssetCountLineDto>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct)
+    public async Task<IReadOnlyList<AssetCountLineData>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_Lines",
             new { CompanyId = companyId, Id = id, LocationId = locationId, LineKind = lineKind }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var components = (await grid.ReadAsync<ComponentRow>().ConfigureAwait(false))
-            .ToLookup(c => c.LineId, c => new AssetCountComponentDto(c.AssetId, c.InventoryNumber, c.Name, c.BookValue));
-        return [.. rows.Select(r => new AssetCountLineDto(r.Id, r.LineKind, r.AssetId, r.InUseRecordId, r.ThirdPartyAssetId, r.LabelCode, r.Name, r.UomCode,
+            .ToLookup(c => c.LineId, c => new AssetCountComponentData(c.AssetId, c.InventoryNumber, c.Name, c.BookValue));
+        return [.. rows.Select(r => new AssetCountLineData(r.Id, r.LineKind, r.AssetId, r.InUseRecordId, r.ThirdPartyAssetId, r.LabelCode, r.Name, r.UomCode,
             r.ExpectedLocationId, r.ExpectedLocationName, r.ExpectedEmployeeId, r.ExpectedEmployeeName, r.ExpectedQuantity, r.BookValue, r.CheckMode,
             r.IsConserved, r.FoundQuantity, r.FoundLocationId, r.FoundLocationName, r.Condition, r.LabelRenewal, r.ScannedAt, r.OwnerName,
             r.ContractNumber, Date(r.ContractStart), r.ImpairedValue, r.ImpairmentReason, components.Contains(r.Id) ? [.. components[r.Id]] : null))];

@@ -5,7 +5,7 @@ namespace Erp.FixedAssets.Tests;
 /// <summary>Coloanele listei de inventariere tiparite (Cod 14-3-12/b; pasul 5.1): valoarea de inventar si deprecierea hotarata de comisie.</summary>
 public sealed class CountRulesTests
 {
-    private static AssetCountLineDto Line(decimal expected, decimal? found, decimal book, decimal? fair = null, string? reason = null) =>
+    private static AssetCountLineData Line(decimal expected, decimal? found, decimal book, decimal? fair = null, string? reason = null) =>
         new(1, 1, 10, null, null, "MF 000402", "Videoproiector", "buc", 1, "Birou", null, null, expected, book, 1, false, found, null, null, null, false,
             null, null, null, null, fair, reason);
 
@@ -33,7 +33,7 @@ public sealed class CountRulesTests
     [Trait("Criteriu", "02.15-M7-A1")]
     public void A_component_follows_its_principal_and_counts_in_the_line_total()
     {
-        var motor = new AssetCountComponentDto(11, "MF 000402-C1", "Lampă", 300m);
+        var motor = new AssetCountComponentData(11, "MF 000402-C1", "Lampă", 300m);
         Assert.Null(AssetCountValuation.ComponentInventoryValue(Line(1m, null, 1_800m) with { Components = [motor] }, motor));
         Assert.Null(AssetCountValuation.ComponentInventoryValue(Line(1m, 0m, 1_800m) with { Components = [motor] }, motor));
         // Deprecierea hotarata pe principal nu schimba componenta.

@@ -20306,12 +20306,10 @@ export interface components {
             /** Format: int32 */
             openCount: number;
         };
-        AssetCountAccountRowDto: {
+        AssetCountResultRowDto: {
             accountCode: string;
-            /** Format: double */
-            bookValue: number;
-            /** Format: double */
-            inventoryValue: number;
+            bookValue: string;
+            inventoryValue: string;
         };
         AssetCountCommitteeDto: {
             /** Format: int16 */
@@ -20355,14 +20353,10 @@ export interface components {
             /** Format: int32 */
             expectedEmployeeId: null | number;
             expectedEmployeeName: null | string;
-            /** Format: double */
-            expectedQuantity: null | number;
-            /** Format: double */
-            foundQuantity: null | number;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            bookValue: null | number;
+            expectedQuantity: null | string;
+            foundQuantity: null | string;
+            quantity: string;
+            bookValue: null | string;
             /** Format: uint8 */
             condition: null | number;
             /** Format: int64 */
@@ -20372,10 +20366,8 @@ export interface components {
             /** Format: int32 */
             chargeEmployeeId: null | number;
             chargeEmployeeName: null | string;
-            /** Format: double */
-            chargeAmount: null | number;
-            /** Format: double */
-            fairValue: null | number;
+            chargeAmount: null | string;
+            fairValue: null | string;
             /** Format: int32 */
             assetGroupId: null | number;
             reason: null | string;
@@ -20423,8 +20415,7 @@ export interface components {
             lines: number;
             /** Format: int32 */
             checked: number;
-            /** Format: double */
-            bookValue: number;
+            bookValue: string;
             /** Format: int32 */
             changedLines: number;
             locations: components["schemas"]["AssetCountRefDto"][];
@@ -20478,15 +20469,12 @@ export interface components {
             /** Format: int32 */
             expectedEmployeeId: null | number;
             expectedEmployeeName: null | string;
-            /** Format: double */
-            expectedQuantity: number;
-            /** Format: double */
-            bookValue: number;
+            expectedQuantity: string;
+            bookValue: string;
             /** Format: uint8 */
             checkMode: number;
             isConserved: boolean;
-            /** Format: double */
-            foundQuantity: null | number;
+            foundQuantity: null | string;
             /** Format: int32 */
             foundLocationId: null | number;
             foundLocationName: null | string;
@@ -20506,8 +20494,7 @@ export interface components {
             assetId: number;
             inventoryNumber: null | string;
             name: string;
-            /** Format: double */
-            bookValue: number;
+            bookValue: string;
         };
         AssetCountListItemDto: {
             /** Format: int64 */
@@ -20566,8 +20553,7 @@ export interface components {
             thirdParty: number;
             /** Format: int32 */
             documentary: number;
-            /** Format: double */
-            bookValue: number;
+            bookValue: string;
             /** Format: date-time */
             finishedAt?: null | string;
         };
@@ -116849,7 +116835,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetCountAccountRowDto"][];
+                    "application/json": components["schemas"]["AssetCountResultRowDto"][];
                 };
             };
             /** @description Conflict */

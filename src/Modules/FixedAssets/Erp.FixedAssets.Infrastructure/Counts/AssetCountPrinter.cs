@@ -19,7 +19,7 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
 
     private static readonly string[] Kinds = ["", "Mijloace fixe", "Obiecte de inventar în folosință", "Bunuri aparținând altor entități"];
 
-    public byte[] PrintLists(AssetCountDto count, IReadOnlyList<AssetCountLineDto> lines, CompanySnapshotDto company)
+    public byte[] PrintLists(AssetCountData count, IReadOnlyList<AssetCountLineData> lines, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(count);
         ArgumentNullException.ThrowIfNull(lines);
@@ -47,8 +47,8 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
         }).GeneratePdf();
     }
 
-    private static void Page(PageDescriptor page, AssetCountDto count, CompanySnapshotDto company, int? locationId, string? locationName, byte kind,
-        IReadOnlyList<AssetCountLineDto> lines)
+    private static void Page(PageDescriptor page, AssetCountData count, CompanySnapshotDto company, int? locationId, string? locationName, byte kind,
+        IReadOnlyList<AssetCountLineData> lines)
     {
         var thirdParty = kind == AssetCountLineKinds.ThirdParty;
         page.Size(PageSizes.A4.Landscape());
@@ -172,7 +172,7 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
     /// (linii, constatate, valoarea contabila), diferentele cu rezolvarea si documentul generat (numarul sau „ciornă”), totalurile si semnaturile
     /// comisiei centrale.
     /// </summary>
-    public byte[] PrintReport(AssetCountDto count, IReadOnlyList<AssetCountDifferenceDto> differences, CompanySnapshotDto company)
+    public byte[] PrintReport(AssetCountData count, IReadOnlyList<AssetCountDifferenceData> differences, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(count);
         ArgumentNullException.ThrowIfNull(differences);

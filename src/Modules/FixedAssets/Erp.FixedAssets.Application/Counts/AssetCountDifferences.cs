@@ -42,7 +42,7 @@ public static class AssetCountResolutionKinds
     public const byte Confirmed = 11;
 }
 
-public sealed record AssetCountDifferenceDto(long? AssetCountLineId, long? AssetCountScanId, byte DifferenceKind, byte? LineKind, long? AssetId,
+public sealed record AssetCountDifferenceData(long? AssetCountLineId, long? AssetCountScanId, byte DifferenceKind, byte? LineKind, long? AssetId,
     long? InUseRecordId, long? ThirdPartyAssetId, string? LabelCode, string? Name, int? ExpectedLocationId, string? ExpectedLocationName,
     int? FoundLocationId, string? FoundLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName, decimal? ExpectedQuantity,
     decimal? FoundQuantity, decimal Quantity, decimal? BookValue, byte? Condition, long? ResolutionId, byte? ResolutionKind, int? ChargeEmployeeId,
@@ -67,7 +67,7 @@ public sealed record ValidatedAssetCount(byte[] RowVersion, IReadOnlyList<AssetC
 
 public interface IAssetCountResolutionStore
 {
-    Task<IReadOnlyList<AssetCountDifferenceDto>> DifferencesAsync(int companyId, long id, CancellationToken ct);
+    Task<IReadOnlyList<AssetCountDifferenceData>> DifferencesAsync(int companyId, long id, CancellationToken ct);
 
     Task<byte[]> ResolveAsync(int companyId, int userId, long id, IReadOnlyList<AssetCountResolutionInput> resolutions, CancellationToken ct);
 
@@ -93,7 +93,7 @@ public sealed record PrintAssetCountReport(long Id) : IQuery<ExportedFile>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.CountView)]
-public sealed record GetAssetCountResult(long Id) : IQuery<IReadOnlyList<AssetCountAccountRowDto>>;
+public sealed record GetAssetCountResult(long Id) : IQuery<IReadOnlyList<AssetCountResultRowDto>>;
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.CountResolve)]
@@ -141,14 +141,15 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
     IRequestHandler<CreateAssetConservation, SavedAssetConservation> conservations, IAssetIntakeStore intakes, IFixedAssetConfigurationStore faConfig,
     IntakeLineBuilder intakeLines, IAssetThresholdPolicy thresholds)
     : IQueryHandler<GetAssetCountDifferences, IReadOnlyList<AssetCountDifferenceDto>>, IQueryHandler<PrintAssetCountReport, ExportedFile>,
-    IQueryHandler<GetAssetCountResult, IReadOnlyList<AssetCountAccountRowDto>>, ICommandHandler<SaveAssetCountResolutions, ResolvedAssetCount>,
+    IQueryHandler<GetAssetCountResult, IReadOnlyList<AssetCountResultRowDto>>, ICommandHandler<SaveAssetCountResolutions, ResolvedAssetCount>,
     ICommandHandler<ValidateAssetCount, ValidatedAssetCount>, ICommandHandler<CloseAssetCount, ResolvedAssetCount>
 {
-    public Task<IReadOnlyList<AssetCountDifferenceDto>> Handle(GetAssetCountDifferences request, CancellationToken cancellationToken) =>
-        store.DifferencesAsync(context.CompanyId, request.Id, cancellationToken);
+    public async Task<IReadOnlyList<AssetCountDifferenceDto>> Handle(GetAssetCountDifferences request, CancellationToken cancellationToken) =>
+        [.. (await store.DifferencesAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)).Select(d => d.ToDto())];
 
-    public Task<IReadOnlyList<AssetCountAccountRowDto>> Handle(GetAssetCountResult request, CancellationToken cancellationToken) =>
-        store.ResultAsync(context.CompanyId, request.Id, cancellationToken);
+    public async Task<IReadOnlyList<AssetCountResultRowDto>> Handle(GetAssetCountResult request, CancellationToken cancellationToken) =>
+        [.. (await store.ResultAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false))
+            .Select(r => new AssetCountResultRowDto(r.AccountCode, FaAmounts.Money(r.BookValue), FaAmounts.Money(r.InventoryValue)))];
 
     public async Task<ExportedFile> Handle(PrintAssetCountReport request, CancellationToken cancellationToken)
     {
@@ -234,7 +235,7 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
     /// Ciornele rezolvarilor, cate una pe fel (toate lipsurile de mijloace fixe intr-un IMF-LIP etc.), create prin handler-ele documentelor in tranzactia
     /// validarii; documentul are data zilei si referinta inventarului in observatii. Intoarce legaturile rezolvare - document.
     /// </summary>
-    private async Task<List<AssetCountDocumentLink>> GenerateAsync(AssetCountDto count, IReadOnlyList<AssetCountResolutionToGenerate> rows,
+    private async Task<List<AssetCountDocumentLink>> GenerateAsync(AssetCountData count, IReadOnlyList<AssetCountResolutionToGenerate> rows,
         CancellationToken ct)
     {
         var links = new List<AssetCountDocumentLink>();
@@ -345,7 +346,7 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
             .FirstOrDefault(t => t.IsActive && string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase))?.Id
         ?? throw ErpException.Conflict(FixedAssetErrorCodes.NotFound, $"Tranzacția {code} lipsește sau este inactivă: documentul nu poate fi generat.");
 
-    private async Task<AssetCountDto> LoadAsync(long id, CancellationToken ct) =>
+    private async Task<AssetCountData> LoadAsync(long id, CancellationToken ct) =>
         await counts.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false)
         ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Inventarul nu există în firma curentă.");
 }

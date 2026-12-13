@@ -39,8 +39,8 @@ export interface ResolutionDraft {
 }
 
 export const draftOf = (d: Difference): ResolutionDraft => ({
-  resolutionKind: d.resolutionKind, chargeEmployeeId: d.chargeEmployeeId, chargeAmount: d.chargeAmount === null ? '' : String(d.chargeAmount),
-  fairValue: d.fairValue === null ? '' : String(d.fairValue), assetGroupId: d.assetGroupId, reason: d.reason ?? '',
+  resolutionKind: d.resolutionKind, chargeEmployeeId: d.chargeEmployeeId, chargeAmount: d.chargeAmount ?? '',
+  fairValue: d.fairValue ?? '', assetGroupId: d.assetGroupId, reason: d.reason ?? '',
 });
 
 export const differenceKey = (d: Pick<Difference, 'assetCountLineId' | 'assetCountScanId' | 'differenceKind'>) =>

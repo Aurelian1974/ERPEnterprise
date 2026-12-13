@@ -36,7 +36,7 @@ public static class AssetCountValuation
     /// Valoarea de inventar pe lista tiparita (Cod 14-3-12/b; pasul 5.1): valoarea justa a deprecierii hotarate de comisie; altfel valoarea contabila
     /// (sau declarata) cand bunul s-a gasit in cantitatea scriptica; goala cand linia nu e constatata sau cantitatea difera (o completeaza comisia).
     /// </summary>
-    public static decimal? InventoryValue(AssetCountLineDto line)
+    public static decimal? InventoryValue(AssetCountLineData line)
     {
         ArgumentNullException.ThrowIfNull(line);
         if (line.FoundQuantity is not { } found)
@@ -48,7 +48,7 @@ public static class AssetCountValuation
     }
 
     /// <summary>Deprecierea pe lista: valoarea contabila minus valoarea justa, cu motivul comisiei; null fara depreciere hotarata.</summary>
-    public static (decimal Amount, string? Reason)? Impairment(AssetCountLineDto line)
+    public static (decimal Amount, string? Reason)? Impairment(AssetCountLineData line)
     {
         ArgumentNullException.ThrowIfNull(line);
         return line.ImpairedValue is { } fair && fair < line.BookValue ? (line.BookValue - fair, line.ImpairmentReason) : null;
@@ -58,7 +58,7 @@ public static class AssetCountValuation
     /// Valoarea de inventar a unei componente: urmeaza bunul principal (sesiunea 5, T4). Principalul gasit in cantitatea scriptica = valoarea
     /// contabila a componentei (deprecierea hotarata pe principal nu o schimba); nerezolvat sau lipsa = gol.
     /// </summary>
-    public static decimal? ComponentInventoryValue(AssetCountLineDto line, AssetCountComponentDto component)
+    public static decimal? ComponentInventoryValue(AssetCountLineData line, AssetCountComponentData component)
     {
         ArgumentNullException.ThrowIfNull(line);
         ArgumentNullException.ThrowIfNull(component);
@@ -66,7 +66,7 @@ public static class AssetCountValuation
     }
 
     /// <summary>Valoarea contabila a liniei cu componentele bunului principal (totalurile listei).</summary>
-    public static decimal BookValueWithComponents(AssetCountLineDto line)
+    public static decimal BookValueWithComponents(AssetCountLineData line)
     {
         ArgumentNullException.ThrowIfNull(line);
         return line.BookValue + (line.Components?.Sum(c => c.BookValue) ?? 0m);
@@ -88,29 +88,29 @@ public sealed record AssetCountMemberDto(int EmployeeId, string EmployeeName, bo
 public sealed record AssetCountCommitteeDto(short CommitteeNo, string Name, bool IsCentral, IReadOnlyList<AssetCountMemberDto> Members,
     IReadOnlyList<AssetCountRefDto> Locations);
 
-public sealed record AssetCountProgressDto(int? LocationId, string? LocationName, int Lines, int Checked, int Assets, int InUseRecords, int ThirdParty,
+public sealed record AssetCountProgressData(int? LocationId, string? LocationName, int Lines, int Checked, int Assets, int InUseRecords, int ThirdParty,
     int Documentary, decimal BookValue, DateTime? FinishedAt = null);
 
-public sealed record AssetCountDto(long Id, string Number, int TransactionTypeId, string TransactionCode, DateOnly CountDate, DateOnly? DueDate,
+public sealed record AssetCountData(long Id, string Number, int TransactionTypeId, string TransactionCode, DateOnly CountDate, DateOnly? DueDate,
     bool IncludeAssets, bool IncludeInUse, bool IncludeThirdParty, string? DecisionReference, byte Status, string? Notes, DateTime? StartedAt, int Lines,
     int Checked, decimal BookValue, int ChangedLines, IReadOnlyList<AssetCountRefDto> Locations, IReadOnlyList<AssetCountRefDto> Groups,
-    IReadOnlyList<AssetCountCommitteeDto> Committees, IReadOnlyList<AssetCountProgressDto> Progress, byte[] RowVersion,
+    IReadOnlyList<AssetCountCommitteeDto> Committees, IReadOnlyList<AssetCountProgressData> Progress, byte[] RowVersion,
     int? DecisionAttachmentId = null, string? DecisionFileName = null);
 
 public sealed record AssetCountListItemDto(long Id, string Number, string TransactionCode, DateOnly CountDate, DateOnly? DueDate, byte Status, int Lines,
     int Checked);
 
-public sealed record AssetCountLineDto(long Id, byte LineKind, long? AssetId, long? InUseRecordId, long? ThirdPartyAssetId, string LabelCode, string Name,
+public sealed record AssetCountLineData(long Id, byte LineKind, long? AssetId, long? InUseRecordId, long? ThirdPartyAssetId, string LabelCode, string Name,
     string UomCode, int? ExpectedLocationId, string? ExpectedLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName, decimal ExpectedQuantity,
     decimal BookValue, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId, string? FoundLocationName, byte? Condition,
     bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber, DateOnly? ContractStart, decimal? ImpairedValue = null,
-    string? ImpairmentReason = null, IReadOnlyList<AssetCountComponentDto>? Components = null);
+    string? ImpairmentReason = null, IReadOnlyList<AssetCountComponentData>? Components = null);
 
 /// <summary>
 /// O componenta (fisa cu parinte) a bunului principal de pe linie, la data inventarului (pasul 5.1, sesiunea 5 T4): afisata informativ sub linie,
 /// fara scanare si fara diferente proprii; valoarea ei intra in totaluri si urmeaza constatarea bunului principal.
 /// </summary>
-public sealed record AssetCountComponentDto(long AssetId, string? InventoryNumber, string Name, decimal BookValue);
+public sealed record AssetCountComponentData(long AssetId, string? InventoryNumber, string Name, decimal BookValue);
 
 public sealed record RunningAssetCountDto(long Id, string Number, DateOnly CountDate, bool IncludeAssets, bool IncludeInUse);
 
@@ -129,9 +129,9 @@ public interface IAssetCountStore
 {
     Task<IReadOnlyList<AssetCountListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct);
 
-    Task<AssetCountDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<AssetCountData?> GetAsync(int companyId, long id, CancellationToken ct);
 
-    Task<IReadOnlyList<AssetCountLineDto>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct);
+    Task<IReadOnlyList<AssetCountLineData>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct);
 
     Task<SavedAssetCount> SaveAsync(int companyId, int userId, AssetCountRecord record, CancellationToken ct);
 
@@ -226,10 +226,10 @@ public sealed class SaveAssetCountValidator : AbstractValidator<SaveAssetCount>
 /// <summary>Listele de inventariere tiparite (QuestPDF, in Infrastructure).</summary>
 public interface IAssetCountPrinter
 {
-    byte[] PrintLists(AssetCountDto count, IReadOnlyList<AssetCountLineDto> lines, CompanySnapshotDto company);
+    byte[] PrintLists(AssetCountData count, IReadOnlyList<AssetCountLineData> lines, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de inventariere (M7 3.4, pasul M7.3): perimetrul, comisiile, rezultatele pe locatii, diferentele cu rezolvarea si documentul.</summary>
-    byte[] PrintReport(AssetCountDto count, IReadOnlyList<AssetCountDifferenceDto> differences, CompanySnapshotDto company);
+    byte[] PrintReport(AssetCountData count, IReadOnlyList<AssetCountDifferenceData> differences, CompanySnapshotDto company);
 }
 
 internal sealed class AssetCountHandlers(IAssetCountStore store, INumberSeriesService numbers, IOutbox outbox, IAssetCountPrinter printer,
@@ -243,12 +243,14 @@ internal sealed class AssetCountHandlers(IAssetCountStore store, INumberSeriesSe
     public Task<IReadOnlyList<AssetCountListItemDto>> Handle(GetAssetCounts request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.Status, cancellationToken);
 
-    public Task<AssetCountDto> Handle(GetAssetCount request, CancellationToken cancellationToken) => LoadAsync(request.Id, cancellationToken);
+    public async Task<AssetCountDto> Handle(GetAssetCount request, CancellationToken cancellationToken) =>
+        (await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false)).ToDto();
 
     public async Task<IReadOnlyList<AssetCountLineDto>> Handle(GetAssetCountLines request, CancellationToken cancellationToken)
     {
         await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
-        return await store.LinesAsync(context.CompanyId, request.Id, request.LocationId, request.LineKind, cancellationToken).ConfigureAwait(false);
+        var lines = await store.LinesAsync(context.CompanyId, request.Id, request.LocationId, request.LineKind, cancellationToken).ConfigureAwait(false);
+        return [.. lines.Select(l => l.ToDto())];
     }
 
     public async Task<ExportedFile> Handle(PrintAssetCountLists request, CancellationToken cancellationToken)
@@ -302,7 +304,7 @@ internal sealed class AssetCountHandlers(IAssetCountStore store, INumberSeriesSe
         return new SavedAssetCount(request.Id, version);
     }
 
-    private async Task<AssetCountDto> LoadAsync(long id, CancellationToken ct) =>
+    private async Task<AssetCountData> LoadAsync(long id, CancellationToken ct) =>
         await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false)
         ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Inventarul nu există în firma curentă.");
 }

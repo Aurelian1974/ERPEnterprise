@@ -148,9 +148,9 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
 
         var after = await Send(new GetAssetCountLines(draft.Id));
         var p = after.Single(l => l.AssetId == projector);
-        Assert.Equal((1m, room, (byte?)2), (p.FoundQuantity, p.FoundLocationId, p.Condition));
-        Assert.Equal((1m, room), (after.Single(l => l.AssetId == laptop).FoundQuantity, after.Single(l => l.AssetId == laptop).FoundLocationId));
-        Assert.Equal(12m, after.Single(l => l.InUseRecordId == chairs).FoundQuantity);
+        Assert.Equal(("1", room, (byte?)2), (p.FoundQuantity, p.FoundLocationId, p.Condition));
+        Assert.Equal(("1", room), (after.Single(l => l.AssetId == laptop).FoundQuantity, after.Single(l => l.AssetId == laptop).FoundLocationId));
+        Assert.Equal("12", after.Single(l => l.InUseRecordId == chairs).FoundQuantity);
 
         // Bunul gasit deja de alta comisie (aici, simulat: constatarea videoproiectorului trecuta pe comisia centrala): raspunsul o numeste,
         // cantitatea ramane 1 (M7 4.3).
@@ -163,9 +163,9 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
 
         // Un plus de numarare pe pozitie (+1) si apoi o noua numaratoare (o inlocuieste).
         await Send(new RecordAssetCountScans(draft.Id, [Scan(room, chairsLabel, minute: 7)]));
-        Assert.Equal(13m, (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.InUseRecordId == chairs).FoundQuantity);
+        Assert.Equal("13", (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.InUseRecordId == chairs).FoundQuantity);
         await Send(new RecordAssetCountScans(draft.Id, [Scan(room, chairsLabel, quantity: 12m, minute: 8)]));
-        Assert.Equal(12m, (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.InUseRecordId == chairs).FoundQuantity);
+        Assert.Equal("12", (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.InUseRecordId == chairs).FoundQuantity);
 
         // Plan 5.1 (E9b): eticheta de reinnoit si pe obiectul de inventar (numaratoarea data ramane), in coada; eticheta tiparita a pozitiei il scoate.
         await Send(new RecordAssetCountScans(draft.Id, [Scan(room, chairsLabel, quantity: 12m, minute: 9) with { LabelRenewal = true }]));
@@ -228,10 +228,11 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         Assert.DoesNotContain(lines, l => l.AssetId == component);
         var principal = lines.Single(l => l.AssetId == press);
         var shown = Assert.Single(principal.Components!);
-        Assert.Equal((component, componentLabel, 2_500m), (shown.AssetId, shown.InventoryNumber, shown.BookValue));
+        Assert.Equal((component, componentLabel, "2500.00"), (shown.AssetId, shown.InventoryNumber, shown.BookValue));
         var count = await Send(new GetAssetCount(draft.Id));
-        Assert.Equal(principal.BookValue + 2_500m, count.BookValue);
-        Assert.Equal(principal.BookValue + 2_500m, count.Progress.Single(p => p.LocationId == room).BookValue);
+        var principalBook = decimal.Parse(principal.BookValue, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(FaAmounts.Money(principalBook + 2_500m), count.BookValue);
+        Assert.Equal(FaAmounts.Money(principalBook + 2_500m), count.Progress.Single(p => p.LocationId == room).BookValue);
 
         // Eticheta componentei: „componenta a MF ...”, nu bun extra, si principalul ramane neconstatat.
         var scanned = Assert.Single(await Send(new RecordAssetCountScans(draft.Id, [Scan(room, componentLabel.ToLowerInvariant(), minute: 1)])));
@@ -243,7 +244,11 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
 
         // Principalul gasit: componenta are valoarea de inventar a ei.
         await Send(new RecordAssetCountScans(draft.Id, [Scan(room, principal.LabelCode, minute: 2)]));
-        var found = (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.AssetId == press);
+        // Regulile valorii lucreaza pe randurile interne cu decimal (raspunsul are textul; plan 5.1, E19b).
+        IReadOnlyList<AssetCountLineData> data = [];
+        await InTransaction(async sp => data = await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<IAssetCountStore>(sp).LinesAsync(Database.CompanyId, draft.Id, null, null, Ct));
+        var found = data.Single(l => l.AssetId == press);
         Assert.Equal(2_500m, AssetCountValuation.ComponentInventoryValue(found, found.Components!.Single()));
         Assert.Equal(found.BookValue + 2_500m, AssetCountValuation.BookValueWithComponents(found));
     }

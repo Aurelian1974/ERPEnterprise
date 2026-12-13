@@ -6,7 +6,7 @@ import { allowedResolutions, DIFF, differenceKey, draftOf, RES, resolutionBody, 
 const diff = (over: Partial<Difference>): Difference => ({
   assetCountLineId: 5, assetCountScanId: null, differenceKind: DIFF.MISSING, lineKind: 1, assetId: 9, inUseRecordId: null, thirdPartyAssetId: null,
   labelCode: 'MF 000402', name: 'Videoproiector', expectedLocationId: 10, expectedLocationName: 'Sala', foundLocationId: null, foundLocationName: null,
-  expectedEmployeeId: null, expectedEmployeeName: null, expectedQuantity: 1, foundQuantity: null, quantity: 1, bookValue: 1200, condition: null,
+  expectedEmployeeId: null, expectedEmployeeName: null, expectedQuantity: '1', foundQuantity: null, quantity: '1', bookValue: '1200.00', condition: null,
   resolutionKind: null, chargeEmployeeId: null, chargeEmployeeName: null, chargeAmount: null, fairValue: null, assetGroupId: null, reason: null,
   documentType: null, documentId: null, documentNumber: null, documentValidated: null, ...over,
 } as Difference);

@@ -12,6 +12,7 @@ import { useNotifier } from '../components/Notifier';
 import { formatDateTime, todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
+import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import { useAssetGroups } from './fixedAssetsApi';
@@ -375,7 +376,7 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
                 <td>{l.labelCode}</td>
                 <td>{l.name}{l.isConserved && <span className="muted small">{` · ${t('fa.inv.conserved')}`}</span>}</td>
                 <td>{l.expectedEmployeeName ?? '—'}</td>
-                <td className="num">{`${l.expectedQuantity.toLocaleString('ro-RO')} ${l.uomCode}`}</td>
+                <td className="num">{`${quantityText(l.expectedQuantity)} ${l.uomCode}`}</td>
                 <td className="num">{money(l.bookValue)}</td>
                 <td>{l.checkMode === 2 ? t('fa.inv.documentary') : t('fa.inv.scan')}</td>
               </tr>

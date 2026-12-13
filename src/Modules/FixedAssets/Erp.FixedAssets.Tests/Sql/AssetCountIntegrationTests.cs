@@ -165,9 +165,9 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Equal(0, count.ChangedLines);
         var lines = await Send(new GetAssetCountLines(draft.Id));
         var asset = lines.Single(l => l.AssetId == projector);
-        Assert.Equal((room, adrian, 1m, 4_200m, (byte)1), (asset.ExpectedLocationId!.Value, asset.ExpectedEmployeeId!.Value, asset.ExpectedQuantity, asset.BookValue,
+        Assert.Equal((room, adrian, "1", "4200.00", (byte)1), (asset.ExpectedLocationId!.Value, asset.ExpectedEmployeeId!.Value, asset.ExpectedQuantity, asset.BookValue,
             asset.CheckMode));
-        Assert.Equal(4_800m, lines.Single(l => l.ThirdPartyAssetId == fridge.Id).BookValue);
+        Assert.Equal("4800.00", lines.Single(l => l.ThirdPartyAssetId == fridge.Id).BookValue);
         Assert.Equal("Contract distribuitor", lines.Single(l => l.ThirdPartyAssetId == fridge.Id).ContractNumber);
 
         // Mutarea cu data ulterioara inventarului nu schimba lista; cea cu data anterioara, validata dupa pornire, e semnalata si intra la reimprospatare.

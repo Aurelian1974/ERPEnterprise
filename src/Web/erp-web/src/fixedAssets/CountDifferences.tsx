@@ -8,6 +8,7 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
+import { quantityText, sumAmounts } from '../format/money';
 import { countKeys, type AssetCount } from './countApi';
 import {
   allowedResolutions, DIFF, differenceKey, differencesApi, draftOf, RES, resolutionBody, resolutionProblem, useDifferences, type Difference,
@@ -62,7 +63,7 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
   if (differences.isError && differences.data === undefined) {
     return <LoadError message={differences.error.message} onRetry={() => void differences.refetch()} />;
   }
-  const missingValue = rows.filter((d) => d.differenceKind === DIFF.MISSING && d.lineKind !== 3).reduce((s, d) => s + (d.bookValue ?? 0), 0);
+  const missingValue = sumAmounts(rows.filter((d) => d.differenceKind === DIFF.MISSING && d.lineKind !== 3).map((d) => d.bookValue));
   return (
     <section aria-label={t('fa.diff.title')} aria-busy={differences.isFetching}>
       <h3>{t('fa.diff.title')}</h3>
@@ -93,7 +94,7 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
                 <tr key={differenceKey(d)} className={r.resolutionKind === null ? 'warnr' : undefined}>
                   <td>{t(diffKey(d.differenceKind))}{d.condition !== null && d.differenceKind === DIFF.CONDITION ? ` · ${t(`fa.scan.condition.${String(d.condition)}` as TextKey)}` : ''}</td>
                   <td>{`${d.labelCode ?? ''} ${d.name ?? ''}`.trim()}<div className="muted small">{where}</div></td>
-                  <td className="num">{d.quantity.toLocaleString('ro-RO')}</td>
+                  <td className="num">{quantityText(d.quantity)}</td>
                   <td className="num">{d.bookValue === null ? '—' : money(d.bookValue)}</td>
                   <td>
                     {editable ? (
