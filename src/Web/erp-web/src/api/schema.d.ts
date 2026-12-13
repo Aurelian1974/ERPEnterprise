@@ -26810,6 +26810,18 @@ export interface components {
             /** Format: int32 */
             lines: number;
         };
+        DepreciationGrantReleaseDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterCode: null | string;
+            /** Format: int32 */
+            lines: number;
+            amount: string;
+        };
         DepreciationRunCostCenterDto: {
             /** Format: int32 */
             costCenterId: null | number;
@@ -26851,6 +26863,8 @@ export interface components {
             groups?: components["schemas"]["DepreciationRunGroupDto"][];
             costCenters?: components["schemas"]["DepreciationRunCostCenterDto"][];
             note?: components["schemas"]["DepreciationNoteLineDto"][];
+            grantRelease: string;
+            grantReleases: components["schemas"]["DepreciationGrantReleaseDto"][];
         };
         DepreciationRunExceptionDto: {
             /** Format: int64 */

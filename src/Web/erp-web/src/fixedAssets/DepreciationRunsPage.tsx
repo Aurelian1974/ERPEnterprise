@@ -17,7 +17,7 @@ import {
 } from './depreciationApi';
 
 const TABS = [['groups', 'fa.run.tab.groups'], ['costCenters', 'fa.run.tab.costCenters'], ['catchUps', 'fa.run.tab.catchUps'],
-  ['exceptions', 'fa.run.tab.exceptions']] as const satisfies readonly (readonly [string, TextKey])[];
+  ['grants', 'fa.run.tab.grants'], ['exceptions', 'fa.run.tab.exceptions']] as const satisfies readonly (readonly [string, TextKey])[];
 type Tab = (typeof TABS)[number][0];
 
 /** Luna din adresa („?luna=2026-11”) sau luna trecuta. */
@@ -116,6 +116,10 @@ export function DepreciationRunsPage() {
               <div className="muted small">{t('fa.run.bookHint')}</div></div>
             <div className="kpi"><div className="kpi-label">{t('fa.run.tax')}</div><div className="kpi-value">{formatAmount(doc.taxAmount)}</div>
               <div className="muted small">{t('fa.run.taxHint')}</div></div>
+            {Number(doc.grantRelease) !== 0 && (
+              <div className="kpi"><div className="kpi-label">{t('fa.run.grant')}</div><div className="kpi-value">{formatAmount(doc.grantRelease)}</div>
+                <div className="muted small">{t('fa.run.grantHint')}</div></div>
+            )}
             {Number(doc.surplusAmount) !== 0 && (
               <div className="kpi"><div className="kpi-label">{t('fa.run.surplus')}</div><div className="kpi-value">{formatAmount(doc.surplusAmount)}</div>
                 <div className="muted small">{t('fa.run.surplusHint')}</div></div>
@@ -183,13 +187,14 @@ export function DepreciationRunsPage() {
                       open(next, true);
                     }
                   }}>
-                  {t(label)} {key === 'catchUps' ? doc.catchUps.length : key === 'exceptions' ? doc.exceptions.length : ''}
+                  {t(label)} {key === 'catchUps' ? doc.catchUps.length : key === 'exceptions' ? doc.exceptions.length : key === 'grants' ? doc.grantReleases.length : ''}
                 </button>
               ))}
             </div>
             {panel('groups', <GroupsTable doc={doc} />)}
             {panel('costCenters', <CostCentersTable doc={doc} />)}
             {panel('catchUps', <CatchUpsTable doc={doc} />)}
+            {panel('grants', <GrantReleasesTable doc={doc} />)}
             {panel('exceptions', <ExceptionsTable doc={doc} />)}
           </div>
           <div className="card">
@@ -314,6 +319,34 @@ function CatchUpsTable({ doc }: { readonly doc: DepreciationRun }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Reluarea 4753 / 4754 = 7584 pe grupă și centru de cost (M7.8; plan 5.1, E17); restul pe fișă e în tab-ul „Subvenții” al fișei. */
+function GrantReleasesTable({ doc }: { readonly doc: DepreciationRun }) {
+  if (doc.grantReleases.length === 0) {
+    return <p className="muted">{t('fa.run.noGrants')}</p>;
+  }
+  return (
+    <>
+      <table className="simple">
+        <thead>
+          <tr>
+            <th scope="col">{t('fa.run.group')}</th><th scope="col">{t('fa.run.costCenter')}</th>
+            <th scope="col" className="num">{t('fa.run.assets')}</th><th scope="col" className="num">{t('fa.run.amount')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {doc.grantReleases.map((g) => (
+            <tr key={`${String(g.assetGroupId)}-${String(g.costCenterId ?? 0)}`}>
+              <td><span className="mono">{g.code}</span> {g.name}</td><td>{g.costCenterCode ?? '—'}</td>
+              <td className="num">{g.lines}</td><td className="num">{formatAmount(g.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">{t('fa.run.grantNote')}</p>
+    </>
   );
 }
 

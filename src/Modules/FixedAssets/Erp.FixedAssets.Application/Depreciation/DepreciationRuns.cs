@@ -79,7 +79,15 @@ public sealed record DepreciationRunDto(long? Id, DateOnly PeriodMonth, string? 
 
     /// <summary>Nota care va rezulta (BOOK): creditul pe contul de amortizare al grupei, debitul pe cheltuiala modelului livrat.</summary>
     public IReadOnlyList<DepreciationNoteLineDto> Note { get; init; } = [];
+
+    /// <summary>Reluarea 4753 / 4754 = 7584 a lunii (liniile GRANT_RELEASE, M7.8; plan 5.1, E17): totalul, ca text.</summary>
+    public string GrantRelease { get; init; } = "0.00";
+
+    /// <summary>Reluarea pe grupa si centru de cost (tab-ul „Reluare 475x” din m3-01).</summary>
+    public IReadOnlyList<DepreciationGrantReleaseDto> GrantReleases { get; init; } = [];
 }
+
+public sealed record DepreciationGrantReleaseDto(int AssetGroupId, string Code, string Name, int? CostCenterId, string? CostCenterCode, int Lines, string Amount);
 
 public sealed record DepreciationRunGroupDto(int AssetGroupId, string Code, string Name, string? Account, int Lines, string Book, string Tax, string Ifrs,
     string Difference);
@@ -263,8 +271,17 @@ internal static class DepreciationRunRules
             Note = [.. data.Aggregates.Where(a => a.BookCode == AssetBooks.Book && IsDepreciation(a))
                 .GroupBy(a => a.DepreciationAccountCode).OrderBy(g => g.Key ?? "\uffff", StringComparer.Ordinal)
                 .Select(g => new DepreciationNoteLineDto(g.Key, Money(g.Sum(a => a.Amount))))],
+            GrantRelease = Money(data.Aggregates.Where(IsGrantRelease).Sum(a => a.Amount)),
+            GrantReleases = [.. data.Aggregates.Where(IsGrantRelease)
+                .GroupBy(a => (a.AssetGroupId, a.AssetGroupCode, a.AssetGroupName, a.CostCenterId, a.CostCenterCode))
+                .OrderBy(g => g.Key.AssetGroupCode, StringComparer.Ordinal).ThenBy(g => g.Key.CostCenterCode ?? "\uffff", StringComparer.Ordinal)
+                .Select(g => new DepreciationGrantReleaseDto(g.Key.AssetGroupId, g.Key.AssetGroupCode, g.Key.AssetGroupName, g.Key.CostCenterId, g.Key.CostCenterCode,
+                    g.Sum(a => a.Lines), Money(g.Sum(a => a.Amount))))],
         };
     }
+
+    /// <summary>Reluarea subventiilor si a plusurilor (GRANT_RELEASE, numai pe BOOK).</summary>
+    private static bool IsGrantRelease(DepreciationRunAggregate a) => a.BookCode == AssetBooks.Book && a.LineKind == "GRANT_RELEASE";
 
     private static decimal Sum(IEnumerable<DepreciationRunAggregate> rows, string book) =>
         rows.Where(a => a.BookCode == book && IsDepreciation(a)).Sum(a => a.Amount);
