@@ -206,6 +206,8 @@ export interface InUseOperationLineDraft {
   readonly quantity: string;
   readonly toEmployeeId: number | null;
   readonly toLocationId: number | null;
+  /** Locația poziției (sursa), pentru avertismentul inventarului în curs și la liniile încă nesalvate. */
+  readonly fromLocationId?: number | null;
   readonly toCostCenterId: number | null;
   readonly condition: number | null;
   readonly treatment: number | null;

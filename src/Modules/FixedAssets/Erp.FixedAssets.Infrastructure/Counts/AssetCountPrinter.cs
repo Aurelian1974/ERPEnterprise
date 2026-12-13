@@ -110,10 +110,12 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
                     Cell(table, line.ExpectedQuantity.ToString("0.######", Romanian), right: true);
                     Cell(table, line.FoundQuantity?.ToString("0.######", Romanian) ?? string.Empty, right: true);
                     Cell(table, line.BookValue.ToString("N2", Romanian), right: true);
-                    Cell(table, string.Empty, right: true);
+                    Cell(table, AssetCountValuation.InventoryValue(line)?.ToString("N2", Romanian) ?? string.Empty, right: true);
                     Cell(table, thirdParty
                         ? $"{line.OwnerName} · {line.ContractNumber ?? "—"}{(line.ContractStart is { } start ? $", {Day(start)}" : string.Empty)}"
-                        : string.Empty);
+                        : AssetCountValuation.Impairment(line) is { } impairment
+                            ? $"{impairment.Amount.ToString("N2", Romanian)}{(impairment.Reason is null ? string.Empty : $" · {impairment.Reason}")}"
+                            : string.Empty);
                 }
             });
             c.Item().AlignRight().Text($"Total valoare: {lines.Sum(l => l.BookValue).ToString("N2", Romanian)} lei").Bold();

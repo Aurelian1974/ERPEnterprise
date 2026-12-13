@@ -457,7 +457,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Funcționalitate (server)**
 
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
-- Inventarierea: componentele (fișe cu părinte) în listă; avertismentul de mișcare ține cont de sursa unei linii noi de transfer OB; atașamentul deciziei într-un câmp propriu; coloanele „Valoarea de inventar” și deprecierea completate în listele tipărite (M7.1).
+- Inventarierea: componentele (fișe cu părinte) în listă (M7.1). Ca linii proprii ar apărea ca lipsă, deși se inventariază odată cu bunul principal; cere decizia: afișare informativă sub bunul principal, fără scanare proprie (propunere), sau linii scanabile. Restul punctului făcut la 13.12.2026 (sesiunea 4, S5): sursa liniei noi în avertisment, decizia atașată, coloanele valorii de inventar și deprecierii (M7, precizarea 5.1 la M7.1).
 - Bunurile terților: legătura cu contractul de achiziții (A1), numărul de inventar ales, nu text liber (M6.7).
 - Durata rămasă la transferul în grup ca opțiune pe document (M5.4).
 - Amortizarea accelerată fiscală pentru brevete și programe pe grupele necorporale: marcajul pe grupă, după regula verificată pe textul oficial al Codului fiscal (M1).
@@ -476,6 +476,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Tabloul de bord: liste proprii pentru rândurile „De făcut”; căutarea etichetei deteriorate și în afara locației deschise, cu seria și la obiectele de inventar; coada etichetelor de reînnoit și pentru obiectele de inventar (M7.7a).
 - Fișa pe persoană cu mișcările bunurilor terților; DataMatrix cu mai multe câmpuri; previzualizarea formatului de etichetă (M7.7b).
 - Ecranul „Estimări și reclasificări” cu câmpul unităților totale (fără machetă) (M4.6).
+- Atașarea și descărcarea deciziei de inventariere în fișa inventarului (m7-01; API-ul `/asset-counts/{id}/decision` există din 13.12.2026) (M7.1).
 - Raportul reevaluării (procesul-verbal tipărit) cu textul politicii contabile pentru fișele cu valoarea netă zero, dintr-o setare a firmei (M4.4; răspunsul 6).
 - „Istoric”: etichete pentru felul mișcării în locul codurilor tehnice; lățimea listelor Locație și Centru de cost în m4-07/m4-08 (M4.9).
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).

@@ -114,6 +114,30 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
 
     [Fact]
     [Trait("Criteriu", "02.15-M7-A1")]
+    public async Task The_signed_decision_is_attached_in_its_own_field_and_a_new_one_replaces_it()
+    {
+        // Pasul 5.1: decizia de inventariere intr-un camp propriu, langa referinta text.
+        Grant();
+        var member = await Employee("inv.dec", "Dana", "Ene");
+        var room = await Location("INV-DEC", "Sala decizii");
+        var draft = await Draft([room], [new AssetCountCommitteeInput(1, "Comisia", true, [new AssetCountMemberInput(member, true)], [])], false);
+        Assert.Null((await Send(new GetAssetCount(draft.Id))).DecisionAttachmentId);
+
+        await Send(new AttachAssetCountDecision(draft.Id, "decizia-1.pdf", [1, 2, 3]));
+        await Send(new AttachAssetCountDecision(draft.Id, "decizia-2.pdf", [4, 5]));
+        var count = await Send(new GetAssetCount(draft.Id));
+        Assert.Equal("decizia-2.pdf", count.DecisionFileName);
+        var file = await Send(new DownloadAssetCountDecision(draft.Id));
+        Assert.Equal("decizia-2.pdf", file.FileName);
+        Assert.Equal(new byte[] { 4, 5 }, file.Content);
+
+        await Send(new CancelAssetCount(draft.Id, count.RowVersion));
+        Assert.Equal("FA_OPERATION_STATUS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new AttachAssetCountDecision(draft.Id, "decizia-3.pdf", [6])))).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A1")]
     public async Task The_snapshot_has_exactly_the_records_at_the_count_date_and_only_earlier_operations_change_the_unscanned_lines()
     {
         Grant();

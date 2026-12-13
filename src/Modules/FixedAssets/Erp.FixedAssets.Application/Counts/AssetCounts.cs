@@ -32,6 +32,28 @@ public static class AssetCountLineKinds
 /// </summary>
 public static class AssetCountValuation
 {
+    /// <summary>
+    /// Valoarea de inventar pe lista tiparita (Cod 14-3-12/b; pasul 5.1): valoarea justa a deprecierii hotarate de comisie; altfel valoarea contabila
+    /// (sau declarata) cand bunul s-a gasit in cantitatea scriptica; goala cand linia nu e constatata sau cantitatea difera (o completeaza comisia).
+    /// </summary>
+    public static decimal? InventoryValue(AssetCountLineDto line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (line.FoundQuantity is not { } found)
+        {
+            return null;
+        }
+
+        return line.ImpairedValue ?? (found > 0m && found == line.ExpectedQuantity ? line.BookValue : null);
+    }
+
+    /// <summary>Deprecierea pe lista: valoarea contabila minus valoarea justa, cu motivul comisiei; null fara depreciere hotarata.</summary>
+    public static (decimal Amount, string? Reason)? Impairment(AssetCountLineDto line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.ImpairedValue is { } fair && fair < line.BookValue ? (line.BookValue - fair, line.ImpairmentReason) : null;
+    }
+
     public static DateOnly ValueDate(DateOnly countDate) =>
         countDate.Day == DateTime.DaysInMonth(countDate.Year, countDate.Month) ? countDate : new DateOnly(countDate.Year, countDate.Month, 1).AddDays(-1);
 }
@@ -54,7 +76,8 @@ public sealed record AssetCountProgressDto(int? LocationId, string? LocationName
 public sealed record AssetCountDto(long Id, string Number, int TransactionTypeId, string TransactionCode, DateOnly CountDate, DateOnly? DueDate,
     bool IncludeAssets, bool IncludeInUse, bool IncludeThirdParty, string? DecisionReference, byte Status, string? Notes, DateTime? StartedAt, int Lines,
     int Checked, decimal BookValue, int ChangedLines, IReadOnlyList<AssetCountRefDto> Locations, IReadOnlyList<AssetCountRefDto> Groups,
-    IReadOnlyList<AssetCountCommitteeDto> Committees, IReadOnlyList<AssetCountProgressDto> Progress, byte[] RowVersion);
+    IReadOnlyList<AssetCountCommitteeDto> Committees, IReadOnlyList<AssetCountProgressDto> Progress, byte[] RowVersion,
+    int? DecisionAttachmentId = null, string? DecisionFileName = null);
 
 public sealed record AssetCountListItemDto(long Id, string Number, string TransactionCode, DateOnly CountDate, DateOnly? DueDate, byte Status, int Lines,
     int Checked);
@@ -62,7 +85,8 @@ public sealed record AssetCountListItemDto(long Id, string Number, string Transa
 public sealed record AssetCountLineDto(long Id, byte LineKind, long? AssetId, long? InUseRecordId, long? ThirdPartyAssetId, string LabelCode, string Name,
     string UomCode, int? ExpectedLocationId, string? ExpectedLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName, decimal ExpectedQuantity,
     decimal BookValue, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId, string? FoundLocationName, byte? Condition,
-    bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber, DateOnly? ContractStart);
+    bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber, DateOnly? ContractStart, decimal? ImpairedValue = null,
+    string? ImpairmentReason = null);
 
 public sealed record RunningAssetCountDto(long Id, string Number, DateOnly CountDate, bool IncludeAssets, bool IncludeInUse);
 
@@ -92,6 +116,9 @@ public interface IAssetCountStore
     Task<RefreshedAssetCount> RefreshAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 
     Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+
+    /// <summary>Decizia de inventariere atasata (fa.usp_AssetCount_SetDecision; pasul 5.1).</summary>
+    Task<byte[]> SetDecisionAsync(int companyId, int userId, long id, int attachmentId, CancellationToken ct);
 
     Task<IReadOnlyList<RunningAssetCountDto>> RunningAsync(int companyId, IReadOnlyList<int> locationIds, CancellationToken ct);
 }

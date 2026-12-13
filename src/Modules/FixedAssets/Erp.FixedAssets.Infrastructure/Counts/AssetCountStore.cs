@@ -40,7 +40,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
             [.. committees.Select(c => new AssetCountCommitteeDto(c.CommitteeNo, c.Name, c.IsCentral,
                 [.. members.Where(m => m.CommitteeNo == c.CommitteeNo).Select(m => new AssetCountMemberDto(m.EmployeeId, m.EmployeeName, m.IsChair))],
                 [.. committeeLocations.Where(l => l.CommitteeNo == c.CommitteeNo).Select(l => new AssetCountRefDto(l.LocationId, string.Empty, l.LocationName))]))],
-            progress, h.RowVersion);
+            progress, h.RowVersion, h.DecisionAttachmentId, h.DecisionFileName);
     }
 
     public async Task<IReadOnlyList<AssetCountLineDto>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct)
@@ -50,7 +50,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         return [.. rows.Select(r => new AssetCountLineDto(r.Id, r.LineKind, r.AssetId, r.InUseRecordId, r.ThirdPartyAssetId, r.LabelCode, r.Name, r.UomCode,
             r.ExpectedLocationId, r.ExpectedLocationName, r.ExpectedEmployeeId, r.ExpectedEmployeeName, r.ExpectedQuantity, r.BookValue, r.CheckMode,
             r.IsConserved, r.FoundQuantity, r.FoundLocationId, r.FoundLocationName, r.Condition, r.LabelRenewal, r.ScannedAt, r.OwnerName,
-            r.ContractNumber, Date(r.ContractStart)))];
+            r.ContractNumber, Date(r.ContractStart), r.ImpairedValue, r.ImpairmentReason))];
     }
 
     public async Task<SavedAssetCount> SaveAsync(int companyId, int userId, AssetCountRecord record, CancellationToken ct)
@@ -139,7 +139,11 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     private sealed record HeaderRow(long Id, string Number, int TransactionTypeId, string TransactionCode, DateTime CountDate, DateTime? DueDate,
         bool IncludeAssets, bool IncludeInUse, bool IncludeThirdParty, string? DecisionReference, byte Status, string? Notes, DateTime? StartedAt,
-        int Lines, int Checked, decimal BookValue, int ChangedLines, byte[] RowVersion);
+        int Lines, int Checked, decimal BookValue, int ChangedLines, byte[] RowVersion, int? DecisionAttachmentId, string? DecisionFileName);
+
+    public Task<byte[]> SetDecisionAsync(int companyId, int userId, long id, int attachmentId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetCount_SetDecision",
+            new { CompanyId = companyId, UserId = userId, Id = id, AttachmentId = attachmentId }, ct));
 
     private sealed record RefRow(int Id, string Code, string Name);
 
@@ -156,7 +160,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         string UomCode, int? ExpectedLocationId, string? ExpectedLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName,
         decimal ExpectedQuantity, decimal BookValue, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId,
         string? FoundLocationName, byte? Condition, bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber,
-        DateTime? ContractStart);
+        DateTime? ContractStart, decimal? ImpairedValue, string? ImpairmentReason);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

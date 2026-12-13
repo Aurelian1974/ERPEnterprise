@@ -255,6 +255,14 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("RefreshAssetCount").Saves<RefreshedAssetCount>();
         fa.MapPost("/asset-counts/{id:long}/cancel", (long id, CancelAssetCount body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CancelAssetCount").Saves<SavedAssetCount>();
+        fa.MapPost("/asset-counts/{id:long}/decision", (long id, AttachAssetCountDecision body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("AttachAssetCountDecision").Saves<SavedAssetCount>();
+        fa.MapGet("/asset-counts/{id:long}/decision", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new DownloadAssetCountDecision(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("DownloadAssetCountDecision").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/asset-counts/{id:long}/lists", async (long id, int? locationId, ISender sender, CancellationToken ct) =>
             {
                 var file = await sender.Send(new PrintAssetCountLists(id, locationId), ct);

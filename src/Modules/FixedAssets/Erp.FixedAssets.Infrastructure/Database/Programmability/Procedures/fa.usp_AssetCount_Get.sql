@@ -5,7 +5,7 @@ AS
 BEGIN
     -- Inventarul (02.15 M7 3.1; pasul M7.1; ecranul m7-01): antetul cu totalurile si avertismentul „evidenta s-a schimbat dupa instantaneu”
     -- (ChangedLines: diferentele intre liniile nescanate si instantaneul recalculat, numai in desfasurare), perimetrul, comisiile cu membrii si
-    -- locatiile lor si progresul pe locatii.
+    -- locatiile lor si progresul pe locatii. Pasul 5.1: decizia atasata (Id-ul si numele fisierului).
     SET NOCOUNT ON;
 
     DECLARE @Changed int = 0;
@@ -25,9 +25,10 @@ BEGIN
            (SELECT COUNT(*) FROM fa.AssetCountLine WHERE AssetCountId = c.Id) AS Lines,
            (SELECT COUNT(*) FROM fa.AssetCountLine WHERE AssetCountId = c.Id AND (ScannedAt IS NOT NULL OR FoundQuantity IS NOT NULL)) AS Checked,
            (SELECT ISNULL(SUM(BookValue), 0) FROM fa.AssetCountLine WHERE AssetCountId = c.Id AND LineKind IN (1, 2)) AS BookValue,
-           @Changed AS ChangedLines, c.RowVersion
+           @Changed AS ChangedLines, c.RowVersion, c.DecisionAttachmentId, da.FileName AS DecisionFileName
     FROM fa.AssetCount AS c
     JOIN core.TransactionType AS t ON t.Id = c.TransactionTypeId
+    LEFT JOIN core.Attachment AS da ON da.Id = c.DecisionAttachmentId
     WHERE c.Id = @Id AND c.CompanyId = @CompanyId;
 
     SELECT l.Id, l.Code, l.Name

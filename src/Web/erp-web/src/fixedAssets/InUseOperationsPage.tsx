@@ -185,6 +185,7 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
   lines: (document?.lines ?? []).map((l) => ({
     lineNumber: l.lineNumber, recordId: l.inUseRecordId, label: `${l.itemCode} · ${l.itemName}${l.individualNumber == null ? '' : ` (${l.individualNumber})`}`,
     available: String(l.recordQuantity), quantity: String(l.quantity), toEmployeeId: l.toEmployeeId ?? null, toLocationId: l.toLocationId ?? null,
+    fromLocationId: l.fromLocationId,
     toCostCenterId: l.toCostCenterId ?? null, condition: l.condition ?? null, treatment: l.treatment ?? null, chargeEmployeeId: l.chargeEmployeeId ?? null,
     chargePartner: l.chargePartnerId == null ? null : { id: l.chargePartnerId, name: l.chargePartnerName ?? '' }, chargeAmount: l.chargeAmount == null ? '' : String(l.chargeAmount),
     dueDate: l.dueDate ?? '', decisionRef: l.decisionRef ?? '',
@@ -225,7 +226,7 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
       ...draft,
       lines: [...draft.lines, {
         lineNumber: next, recordId: r.id, label: `${r.itemCode} · ${r.itemName}${r.individualNumber == null ? '' : ` (${r.individualNumber})`}`,
-        available: String(r.quantity), quantity: String(r.quantity), toEmployeeId: null, toLocationId: null,
+        available: String(r.quantity), quantity: String(r.quantity), toEmployeeId: null, toLocationId: null, fromLocationId: r.locationId,
         // La lipsa, centrul de cost propus pentru venitul din imputare e al pozitiei.
         toCostCenterId: draft.kind === 4 ? r.costCenterId : null, condition: null,
         treatment: null, chargeEmployeeId: null, chargePartner: null, chargeAmount: '', dueDate: '', decisionRef: '',
@@ -409,7 +410,7 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
       {canSave && (
         <>
           {transactions.length === 0 && document === undefined && <p className="field-error" role="alert">{t('fa.inuse.op.noTransaction')}</p>}
-          <RunningCountWarning locationIds={draft.lines.map((l) => l.toLocationId)} />
+          <RunningCountWarning locationIds={draft.lines.flatMap((l) => [l.toLocationId, l.fromLocationId])} />
           {errors.map((key) => <p key={key} className="field-error" role="alert">{t(key)}</p>)}
           <ErrorBanner message={error} />
           <div className="actions">
