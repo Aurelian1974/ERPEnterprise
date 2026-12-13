@@ -8,14 +8,14 @@ namespace Erp.FixedAssets.Application.Reports;
 // Tabloul de bord al mijloacelor fixe (02.15 M7 3.5; pasul M7.7a; macheta m7-07): la o data (implicit azi), pe regimul contabil, fara obiectele de
 // inventar (natura 5) in valori. Indicatorii (valoarea bruta si neta cu gradul de uzura, amortizarea lunii si starea AML-ului, investitiile in curs,
 // obiectele in folosinta), valoarea pe grupe, amortizarea pe 7 luni (luna fara AML validat = estimarea din plan) si lista „De facut”. Imobilizarile
-// de preluat (coada din receptii) se numara numai pentru cine are dreptul de preluare.
+// de preluat (coada din receptii) se numara numai pentru cine are dreptul de preluare. Sumele circula ca text (FaAmounts; plan 5.1, E19a).
 
-public sealed record FixedAssetDashboardKpisDto(int AssetCount, decimal Gross, decimal Net, decimal? WearPercent, decimal MonthDepreciation, byte? RunStatus,
-    int ConstructionCount, decimal ConstructionAmount, decimal InUseValue, int InUsePersons);
+public sealed record FixedAssetDashboardKpisDto(int AssetCount, string Gross, string Net, decimal? WearPercent, string MonthDepreciation, byte? RunStatus,
+    int ConstructionCount, string ConstructionAmount, string InUseValue, int InUsePersons);
 
-public sealed record FixedAssetDashboardGroupDto(string GroupCode, string GroupName, decimal Gross, decimal Net);
+public sealed record FixedAssetDashboardGroupDto(string GroupCode, string GroupName, string Gross, string Net);
 
-public sealed record FixedAssetDashboardMonthDto(DateOnly PeriodMonth, decimal Amount, bool IsEstimate, decimal Planned);
+public sealed record FixedAssetDashboardMonthDto(DateOnly PeriodMonth, string Amount, bool IsEstimate, string Planned);
 
 public sealed record FixedAssetDashboardTodoDto(int? PendingIntakes, int AwaitingCommissioning, int UnconfirmedTransfers, int UnconfirmedInUse,
     int OpenHandovers, int WarrantiesExpiring, int FullyDepreciated, string? OpenCountNumber, long? OpenCountId, int ContractsExpiring);

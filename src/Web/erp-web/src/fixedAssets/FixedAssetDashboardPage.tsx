@@ -50,8 +50,8 @@ export function FixedAssetDashboardPage() {
   const dashboard = useFixedAssetDashboard(asOf);
   const data = dashboard.data;
   const series = useMemo<LineChartSeries[]>(() => data === undefined ? [] : [
-    { key: 'actual', name: t('fa.dash.depreciation'), points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: m.isEstimate ? m.planned : m.amount })) },
-    { key: 'plan', name: t('fa.dash.plan'), dashed: true, points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: m.planned })) },
+    { key: 'actual', name: t('fa.dash.depreciation'), points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: Number(m.isEstimate ? m.planned : m.amount) })) },
+    { key: 'plan', name: t('fa.dash.plan'), dashed: true, points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: Number(m.planned) })) },
   ], [data]);
 
   return (
@@ -70,7 +70,8 @@ export function FixedAssetDashboardPage() {
 function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; readonly series: LineChartSeries[] }) {
   const k = data.kpis;
   const current = data.months[data.months.length - 1];
-  const maxNet = Math.max(1, ...data.groups.map((g) => g.net));
+  // Graficul si barele cer coordonate numerice (doar desen; sumele afisate raman textul de pe server, plan 5.1, E19a).
+  const maxNet = Math.max(1, ...data.groups.map((g) => Number(g.net)));
   const todo = todoItems(data.todo);
   const runState = k.runStatus === 3 ? t('fa.dash.runValidated') : k.runStatus === 1 ? t('fa.dash.runDraft') : t('fa.dash.runNone');
   return (
@@ -96,7 +97,7 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
             {data.groups.map((g) => (
               <li key={g.groupCode}>
                 <span className="hbar-label" title={g.groupName}>{`${g.groupCode} · ${g.groupName}`}</span>
-                <span className="hbar-track"><span className="hbar-fill" style={{ width: `${String(Math.max(0, g.net) / maxNet * 100)}%` }} /></span>
+                <span className="hbar-track"><span className="hbar-fill" style={{ width: `${String(Math.max(0, Number(g.net)) / maxNet * 100)}%` }} /></span>
                 <span className="num">{money(g.net)}</span>
               </li>
             ))}

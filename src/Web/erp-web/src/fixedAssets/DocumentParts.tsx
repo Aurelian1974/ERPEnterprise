@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { DateInput } from '../components/DateInput';
+import { formatAmount } from '../finance/cashApi';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
@@ -249,4 +250,5 @@ export function ReversePanel({ busy, onReverse, label = 'fa.doc.reverse' }: {
 
 /** Suma calculata de server, afisata in format romanesc. */
 const amount = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const money = (value: number | null | undefined) => (value == null ? '—' : amount.format(value));
+/** Suma afisata: textul de pe server (plan 5.1, E19) fara calcule cu number; numarul ramane pana la trecerea tuturor DTO-urilor. */
+export const money = (value: string | number | null | undefined) => (value == null ? '—' : typeof value === 'string' ? formatAmount(value) : amount.format(value));

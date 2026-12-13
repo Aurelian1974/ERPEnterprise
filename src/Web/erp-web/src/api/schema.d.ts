@@ -28474,41 +28474,32 @@ export interface components {
         FixedAssetDashboardGroupDto: {
             groupCode: string;
             groupName: string;
-            /** Format: double */
-            gross: number;
-            /** Format: double */
-            net: number;
+            gross: string;
+            net: string;
         };
         FixedAssetDashboardKpisDto: {
             /** Format: int32 */
             assetCount: number;
-            /** Format: double */
-            gross: number;
-            /** Format: double */
-            net: number;
+            gross: string;
+            net: string;
             /** Format: double */
             wearPercent: null | number;
-            /** Format: double */
-            monthDepreciation: number;
+            monthDepreciation: string;
             /** Format: uint8 */
             runStatus: null | number;
             /** Format: int32 */
             constructionCount: number;
-            /** Format: double */
-            constructionAmount: number;
-            /** Format: double */
-            inUseValue: number;
+            constructionAmount: string;
+            inUseValue: string;
             /** Format: int32 */
             inUsePersons: number;
         };
         FixedAssetDashboardMonthDto: {
             /** Format: date */
             periodMonth: string;
-            /** Format: double */
-            amount: number;
+            amount: string;
             isEstimate: boolean;
-            /** Format: double */
-            planned: number;
+            planned: string;
         };
         FixedAssetDashboardTodoDto: {
             /** Format: int32 */

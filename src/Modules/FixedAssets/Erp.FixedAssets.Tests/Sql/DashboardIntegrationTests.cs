@@ -18,6 +18,9 @@ public sealed class DashboardIntegrationTests(FixedAssetsDatabase database) : Fi
 {
     private static readonly DateOnly AsOf = new(2026, 12, 15);
 
+    // Sumele vin ca text invariant (plan 5.1, E19a).
+    private static decimal D(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+
     private Task<int> Transaction(string code) => Query<int>("SELECT Id FROM core.TransactionType WHERE Code = @Code AND CompanyId IS NULL", new { Code = code });
 
     private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
@@ -54,17 +57,18 @@ public sealed class DashboardIntegrationTests(FixedAssetsDatabase database) : Fi
         Assert.Equal(AsOf, after.AsOf);
         // Fisa receptionata fara PIF e deja in evidenta (receptia inregistreaza valoarea in contul imobilizarii): ambele se numara.
         Assert.Equal(before.Kpis.AssetCount + 2, after.Kpis.AssetCount);
-        Assert.Equal(before.Kpis.Gross + 165_000m, after.Kpis.Gross);
-        Assert.Equal(before.Kpis.Net + 165_000m, after.Kpis.Net);
+        Assert.Equal(D(before.Kpis.Gross) + 165_000m, D(after.Kpis.Gross));
+        Assert.Equal(D(before.Kpis.Net) + 165_000m, D(after.Kpis.Net));
+        Assert.Matches(@"^-?\d+\.\d{2}$", after.Kpis.Gross);
         var auto = after.Groups.Single(g => g.GroupCode == "AUTO");
-        Assert.Equal((before.Groups.SingleOrDefault(g => g.GroupCode == "AUTO")?.Gross ?? 0m) + 165_000m, auto.Gross);
-        Assert.Equal(after.Kpis.Gross, after.Groups.Sum(g => g.Gross));
+        Assert.Equal(D(before.Groups.SingleOrDefault(g => g.GroupCode == "AUTO")?.Gross ?? "0") + 165_000m, D(auto.Gross));
+        Assert.Equal(D(after.Kpis.Gross), after.Groups.Sum(g => D(g.Gross)));
 
         Assert.Equal(7, after.Months.Count);
         Assert.Equal(new DateOnly(2026, 6, 1), after.Months[0].PeriodMonth);
         Assert.Equal(new DateOnly(2026, 12, 1), after.Months[^1].PeriodMonth);
         Assert.True(after.Months[^1].IsEstimate);
-        Assert.True(after.Months[^1].Planned > before.Months[^1].Planned);
+        Assert.True(D(after.Months[^1].Planned) > D(before.Months[^1].Planned));
 
         Assert.Equal(before.Todo.AwaitingCommissioning + 1, after.Todo.AwaitingCommissioning);
         Assert.NotNull(after.Todo.PendingIntakes);
