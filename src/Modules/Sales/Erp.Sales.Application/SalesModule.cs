@@ -103,6 +103,8 @@ public static class SalesPermissions
     public const string InvoiceWithDelivery = "Sales.Invoice.WithDelivery";
     public const string InvoiceViewCost = "Sales.Invoice.ViewCost";
     public const string InvoiceAssetLine = "Sales.Invoice.AssetLine";
+    /// <summary>Dreptul ingust al contabilului de mijloace fixe: emite numai factura FV-MF (02.15 M5, Precizare D3).</summary>
+    public const string InvoiceAssetSale = "Sales.Invoice.AssetSale";
     public const string BillingPlanManage = "Sales.BillingPlan.Manage";
     public const string EInvoiceView = "Sales.EInvoice.View";
     public const string EInvoiceResubmit = "Sales.EInvoice.Resubmit";

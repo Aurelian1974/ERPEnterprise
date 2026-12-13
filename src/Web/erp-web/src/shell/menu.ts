@@ -279,6 +279,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'fa-conservations', label: 'menu.faConservations', path: '/mijloace-fixe/conservare', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-restructures', label: 'menu.faRestructures', path: '/mijloace-fixe/restructurari', section: 'fa.menu.operations', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
       { id: 'fa-disposals', label: 'menu.faDisposals', path: '/mijloace-fixe/iesiri', section: 'fa.menu.disposals', module: 'FixedAssets', permission: 'FixedAssets.Asset.View' },
+      { id: 'fa-asset-sale-invoices', label: 'menu.faAssetSaleInvoices', path: '/mijloace-fixe/facturi-vanzare', section: 'fa.menu.disposals', module: 'Sales', permission: 'Sales.Invoice.AssetSale' },
       { id: 'fa-in-use', label: 'menu.faInUse', path: '/mijloace-fixe/obiecte-folosinta', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.View' },
       { id: 'fa-in-use-issues', label: 'menu.faInUseIssues', path: '/mijloace-fixe/dare-folosinta', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.View' },
       { id: 'fa-in-use-operations', label: 'menu.faInUseOperations', path: '/mijloace-fixe/miscari-folosinta', section: 'fa.menu.inventoryObjects', module: 'FixedAssets', permission: 'FixedAssets.InUse.View' },

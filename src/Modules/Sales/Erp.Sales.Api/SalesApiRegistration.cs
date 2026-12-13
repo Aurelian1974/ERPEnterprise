@@ -580,6 +580,30 @@ public static class SalesApiRegistration
         sales.MapPost("/invoices/{id:long}/validate", (long id, ValidateInvoice body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { Id = id }, ct))
             .WithName("ValidateInvoice").Saves<InvoiceState>();
+        // Factura FV-MF cu dreptul ingust Sales.Invoice.AssetSale (02.15 M5, Precizare D3): numai facturile de vanzare a mijloacelor fixe.
+        sales.MapGet("/asset-sale-invoices", (SalesInvoiceStatus? status, int? partnerId, string? search, DateOnly? from, DateOnly? to, ISender sender,
+                CancellationToken ct) => sender.Send(new GetAssetSaleInvoices(status, partnerId, search, from, to), ct))
+            .WithName("GetAssetSaleInvoices").Produces<IReadOnlyList<SalesInvoiceRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/asset-sale-invoices/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetSaleInvoice(id), ct))
+            .WithName("GetAssetSaleInvoice").Produces<SalesInvoiceDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapGet("/asset-sale-invoices/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var pdf = await sender.Send(new GetAssetSaleInvoicePdf(id), ct).ConfigureAwait(false);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .WithName("GetAssetSaleInvoicePdf").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
+        sales.MapPost("/asset-sale-invoices", (SaveInvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(new SaveAssetSaleInvoice(body with { Id = null }), ct))
+            .WithName("CreateAssetSaleInvoice").Saves<SalesDocumentSaved>();
+        sales.MapPut("/asset-sale-invoices/{id:long}", (long id, SaveInvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(new SaveAssetSaleInvoice(body with { Id = id }), ct))
+            .WithName("UpdateAssetSaleInvoice").Saves<SalesDocumentSaved>();
+        sales.MapPost("/asset-sale-invoices/{id:long}/delete", (long id, DeleteInvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(new DeleteAssetSaleInvoice(id, body.RowVersion), ct))
+            .WithName("DeleteAssetSaleInvoice").Saves<bool>();
+        sales.MapPost("/asset-sale-invoices/{id:long}/validate", (long id, ValidateInvoice body, ISender sender, CancellationToken ct) =>
+                sender.Send(new ValidateAssetSaleInvoice(id, body.RowVersion), ct))
+            .WithName("ValidateAssetSaleInvoice").Saves<InvoiceState>();
         sales.MapPost("/invoices/{id:long}/send", (long id, SendInvoiceEmail body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("SendInvoiceEmail").Saves<InvoiceState>();
         sales.MapGet("/invoices/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>

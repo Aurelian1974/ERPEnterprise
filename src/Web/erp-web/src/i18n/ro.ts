@@ -10125,6 +10125,7 @@ export const ro = {
   'fa.cns.noTransaction': 'Tranzacția de punere în conservare (CNS-PUN) nu este activă.',
   'fa.menu.disposals': 'Ieșiri',
   'menu.faDisposals': 'Ieșiri',
+  'menu.faAssetSaleInvoices': 'Facturi de vânzare MF',
   // M6 Obiectele de inventar în folosință (m6-01, m6-02; pasul M6.1).
   'fa.menu.inventoryObjects': 'Obiecte de inventar',
   'fa.menu.counting': 'Inventariere',
@@ -10681,6 +10682,8 @@ export const ro = {
   'fa.imf.recoveryQtyInvalid': 'Cantitatea fiecărui material este un număr pozitiv.',
   'fa.imf.recoveryPriceInvalid': 'Prețul de valorificare este un număr cel puțin zero.',
   'fa.imf.recoveryDocument': 'Intrate în stoc prin {number}.',
+  'fa.fvmf.title': 'Facturi de vânzare a mijloacelor fixe',
+  'fa.fvmf.subtitle': 'Factura FV-MF emisă cu dreptul de emitere a vânzării mijloacelor fixe; celelalte facturi rămân ale Vânzărilor.',
   'fa.imf.recoveryPending': 'Intrarea materialelor recuperate (NIR-REC) așteaptă validarea gestionarului în Stocuri › Încărcări și descărcări, la data documentului: data e în afara limitei de antedatare.',
   'fa.imf.record': 'Proces-verbal de scoatere din funcțiune',
   'fa.imf.chargeDecisionPdf': 'Decizie de imputare',

@@ -122,6 +122,40 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             "RON", null, null, null, null, null, null, null, null, null,
             [new SalesInvoiceLineInput(null, null, null, null, 1m, price, null, null, null, null, asset)], null, null));
 
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A1")]
+    public async Task The_narrow_asset_sale_right_issues_validates_and_deletes_only_asset_invoices()
+    {
+        await Allow();
+        var (car, _) = await Asset("Autoturism (drept îngust)", 41_000m);
+        var (van, _) = await Asset("Autoutilitară (drept îngust)", 38_000m);
+        var buyer = await Customer();
+        Permissions.ExceptWith([SalesPermissions.InvoiceView, SalesPermissions.InvoiceEdit, SalesPermissions.InvoiceValidate]);
+        Permissions.Add(SalesPermissions.InvoiceAssetSale);
+        SaveInvoice Draft(int? transaction, long asset, decimal price) => new(null, transaction, Today, buyer, "RON", null, null, null, null, null, null, null,
+            null, null, [new SalesInvoiceLineInput(null, null, null, null, 1m, price, null, null, null, null, asset)], null, null);
+
+        // Fara drepturile Vanzarilor, factura obisnuita e refuzata; dreptul ingust nu acopera alta tranzactie decat FV-MF.
+        Assert.Equal(CoreErrorCodes.Forbidden, await Code(() => Send(Draft(null, car, 30_000m))));
+        Assert.Equal("SALES_INV_ASSET_SALE_ONLY", await Code(async () => await Send(new SaveAssetSaleInvoice(Draft(await Transaction("FV-MAN"), car, 30_000m)))));
+
+        // Fara tranzactie aleasa se ia FV-MF; ciorna rezerva fisa, iar stergerea ei o elibereaza.
+        var first = await Send(new SaveAssetSaleInvoice(Draft(null, car, 30_000m)));
+        var detail = await Send(new GetAssetSaleInvoice(first.Id));
+        Assert.Equal(("FV-MF", (long?)car), (detail.Header.TransactionCode, detail.Lines.Single().AssetId));
+        Assert.Contains(await Send(new GetAssetSaleInvoices()), r => r.Id == first.Id);
+        Assert.True(await Send(new DeleteAssetSaleInvoice(first.Id, first.RowVersion)));
+        Assert.Equal("SALES_NOT_FOUND", await Code(() => Send(new GetAssetSaleInvoice(first.Id))));
+
+        // Validarea cu dreptul ingust: numarul fiscal, iesirea IMF-VZ, fisa vanduta.
+        var second = await Send(new SaveAssetSaleInvoice(Draft(await Transaction("FV-MF"), van, 25_000m)));
+        var state = await Send(new ValidateAssetSaleInvoice(second.Id, (await Send(new GetAssetSaleInvoice(second.Id))).Header.RowVersion));
+        Assert.Equal(SalesInvoiceStatus.Validated, state.Status);
+        Assert.NotNull(await SaleOf(second.Id));
+        Assert.Equal((byte)8, await AssetStatus(van));
+        Assert.Equal(CoreErrorCodes.Forbidden, await Code(() => Send(new GetInvoice(second.Id))));
+    }
+
     private static async Task<string> Code(Func<Task> action) => (await Assert.ThrowsAnyAsync<ErpException>(action)).Code;
 
     private Task<byte> AssetStatus(long asset) => Query<byte>("SELECT Status FROM fa.Asset WHERE Id = @Id", new { Id = asset });

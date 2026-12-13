@@ -15,6 +15,7 @@ import { GenerationWizard } from '../transactions/GenerationWizard';
 import { CreditCard } from './CreditNotesPages';
 import { SendForm, TotalsRow, useRunner } from './DocumentParts';
 import { DraftPriceApproval } from './OrderPricingPanel';
+import { ASSET_SALE_INVOICES, assetSaleInvoicesApi } from '../fixedAssets/AssetSaleInvoicesPage';
 import {
   ASSET_SALE, EINV_PILL, EInvStatus, INVOICE_KINDS, INVOICE_PILL, INVOICE_STATUSES, InvoiceStatus, LineSource, cashReceiptPath, eInvStatusKey, invoiceActions, invoiceKindKey, invoiceLabel,
   invoiceStatusKey, invoicesApi, useInvoice, useInvoiceAssetPreview, useInvoiceAssets, useInvoices, useOpenAdvances, useSubmissions, vatSummary, type InvoiceDetail, type SaveInvoice,
@@ -148,7 +149,7 @@ export function manualInvoiceErrors(d: InvoiceDraft, withDelivery: boolean, asse
   };
 }
 
-function toSave(d: InvoiceDraft, transactionTypeId: number, withDelivery: boolean, assetSale = false): SaveInvoice {
+function toSave(d: InvoiceDraft, transactionTypeId: number | null, withDelivery: boolean, assetSale = false): SaveInvoice {
   const text = (v: string) => (v.trim() === '' ? null : v.trim());
   return {
     id: null, transactionTypeId, docDate: d.docDate, partnerId: d.partner?.id ?? 0, currencyCode: null, paymentTermDays: null, paymentMethodId: null,
@@ -162,12 +163,17 @@ function toSave(d: InvoiceDraft, transactionTypeId: number, withDelivery: boolea
   };
 }
 
-/** Factura fara sursa (FV-MAN, pretul din motorul de pret daca nu e scris) sau cu livrare (FV-LIV, v5-07: avizul intern iese din gestiunea aleasa la validare). */
-export function NewInvoicePage() {
+/**
+ * Factura fara sursa (FV-MAN, pretul din motorul de pret daca nu e scris) sau cu livrare (FV-LIV, v5-07: avizul intern iese din gestiunea aleasa la validare).
+ * Cu `narrow`, factura FV-MF a contabilului de mijloace fixe (dreptul ingust Sales.Invoice.AssetSale, Precizare D3): tranzactia FV-MF implicita, adresele
+ * /api/sales/asset-sale-invoices si lista din Mijloace fixe.
+ */
+export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }) {
   const [params] = useSearchParams();
   const tx = Number(params.get('tx')) || undefined;
-  const withDelivery = params.get('livrare') === '1';
-  const assetSale = params.get('mf') === '1';
+  const withDelivery = !narrow && params.get('livrare') === '1';
+  const assetSale = narrow || params.get('mf') === '1';
+  const listPath = narrow ? ASSET_SALE_INVOICES : '/vanzari/facturi';
   const navigate = useNavigate();
   const initial: InvoiceDraft = { partner: undefined, warehouseId: undefined, docDate: todayIso(), customerOrderRef: '', buyerReference: '', notes: '', lines: [emptyLine()] };
   const [d, setD] = useState(initial);
@@ -181,11 +187,12 @@ export function NewInvoicePage() {
   const set = (patch: Partial<InvoiceDraft>) => setD({ ...d, ...patch });
   const setLine = (key: number, patch: Partial<LineDraft>) => set({ lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
   const title = t(assetSale ? 'sales.inv.newAssetSale' : withDelivery ? 'sales.inv.newWithDelivery' : 'sales.inv.newManual');
-  if (tx === undefined) return <Shell title={title}><p className="banner warn">{t('sales.dn.noTransaction')}</p></Shell>;
+  if (tx === undefined && !narrow) return <Shell title={title}><p className="banner warn">{t('sales.dn.noTransaction')}</p></Shell>;
   const save = () => {
     setShow(true);
     if (errors.partner || errors.warehouse || errors.lines) return;
-    void run(() => invoicesApi.save(toSave(d, tx, withDelivery, assetSale)), t('common.saved'), (r) => { markClean(); void navigate(`/vanzari/facturi/${r.id}`); });
+    const body = toSave(d, tx ?? null, withDelivery, assetSale);
+    void run(() => (narrow ? assetSaleInvoicesApi.save(body) : invoicesApi.save(body)), t('common.saved'), (r) => { markClean(); void navigate(`${listPath}/${r.id}`); });
   };
   return (
     <Shell title={title} crumb={title} sub={t(assetSale ? 'sales.inv.assetSaleHelp' : withDelivery ? 'sales.inv.withDeliveryHelp' : 'sales.inv.manualHelp')}>
@@ -230,7 +237,7 @@ export function NewInvoicePage() {
         {show && errors.lines && <p className="field-error" role="alert">{t('sales.dn.err.lines')}</p>}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn ghost" to="/vanzari/facturi">{t('common.cancel')}</Link>
+          <Link className="btn ghost" to={listPath}>{t('common.cancel')}</Link>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>{t('common.save')}</button>
         </div>
       </section>

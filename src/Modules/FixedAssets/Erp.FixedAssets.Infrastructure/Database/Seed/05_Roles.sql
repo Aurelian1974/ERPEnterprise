@@ -65,6 +65,9 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'CONTABIL_SEF',      N'FixedAssets.Disposal.Reverse'),
         -- Linia FV-MF a facturii de vanzare (M5 8, pasul M5.3); dreptul e al Vanzarilor, legat doar daca exista.
         (N'CONTABIL_MF',       N'Sales.Invoice.AssetLine'),
+        -- Precizare D3: contabilul emite singur factura FV-MF cu dreptul ingust (fara drepturile facturilor Vanzarilor) si cauta clientul.
+        (N'CONTABIL_MF',       N'Sales.Invoice.AssetSale'),
+        (N'CONTABIL_MF',       N'Core.Partner.View'),
         -- M6 (M6 8): administratorul de patrimoniu tine evidenta de folosinta (casarea doar ciorna, prin dreptul ei); responsabilul de loc vede,
         -- transfera in locatiile lui si confirma primirea. Contabilul de mijloace fixe le are pe toate prin regula modulului.
         (N'ADMIN_PATRIMONIU',  N'FixedAssets.InUse.View'),

@@ -62,6 +62,7 @@ USING (VALUES
     (N'Sales.Invoice.WithDelivery',  N'Factura cu livrare (cere și drepturile de stoc pe gestiune)'),
     (N'Sales.Invoice.ViewCost',      N'Costul și marja pe factură'),
     (N'Sales.Invoice.AssetLine',     N'Linia cu mijloc fix pe factura FV-MF (vânzarea mijloacelor fixe)'),
+    (N'Sales.Invoice.AssetSale',     N'Emiterea facturii FV-MF (vânzarea mijloacelor fixe), fără celelalte facturi'),
     (N'Sales.BillingPlan.Manage',    N'Planurile de facturare recurentă'),
     (N'Sales.EInvoice.View',         N'Starea e-Factura a facturilor'),
     (N'Sales.EInvoice.Resubmit',     N'Retrimiterea facturii în e-Factura'),

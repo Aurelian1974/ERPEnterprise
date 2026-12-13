@@ -677,7 +677,7 @@ Criteriile V1-A4, V1-A5, V1-A6 și V1-A8 sunt critice: legăturile decid cât ma
 
 Modulul 02.15 ([README](../15-mijloace-fixe/README.md), părțile M1–M7) a fost adăugat pe 27.11.2026. Precizările de mai jos completează acest document; unde textul de mai sus spune altceva, precizarea are prioritate.
 
-- **Tranzacția nouă `FV-MF` „Factură de vânzare a mijloacelor fixe”**: fără sursă, doar linii cu articolul tehnic nestocabil `MF-VANZARE` legate de o fișă (`AssetId` obligatoriu), venitul pe cheia `AssetSaleIncome` (`7583`), grupul de consum `DISPOSE`. Drept: `Sales.Invoice.AssetLine`. Folosită și pentru transferul în altă firmă a grupului (M5 §3.6).
+- **Tranzacția nouă `FV-MF` „Factură de vânzare a mijloacelor fixe”**: fără sursă, doar linii cu articolul tehnic nestocabil `MF-VANZARE` legate de o fișă (`AssetId` obligatoriu), venitul pe cheia `AssetSaleIncome` (`7583`), grupul de consum `DISPOSE`. Drept: `Sales.Invoice.AssetLine`; contabilul de mijloace fixe o emite cu dreptul îngust `Sales.Invoice.AssetSale`, fără celelalte drepturi ale facturilor (02.15 M5, Precizare D3). Folosită și pentru transferul în altă firmă a grupului (M5 §3.6).
 
 ## Precizări din 02.12 CRM (aplicate pe 27.11.2026)
 

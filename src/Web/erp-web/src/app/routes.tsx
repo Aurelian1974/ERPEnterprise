@@ -17,6 +17,7 @@ import { ValueChangesPage } from '../fixedAssets/ValueChangesPage';
 import { ConservationsPage } from '../fixedAssets/ConservationsPage';
 import { RestructuresPage } from '../fixedAssets/RestructuresPage';
 import { DisposalsPage } from '../fixedAssets/DisposalsPage';
+import { AssetSaleInvoicePage, AssetSaleInvoicesPage } from '../fixedAssets/AssetSaleInvoicesPage';
 import { InUseIssuesPage } from '../fixedAssets/InUseIssuesPage';
 import { InUseOperationsPage } from '../fixedAssets/InUseOperationsPage';
 import { InUseSheetPage } from '../fixedAssets/InUseSheetPage';
@@ -203,6 +204,9 @@ export const routes = [
       { path: 'mijloace-fixe/conservare', element: <ConservationsPage /> },
       { path: 'mijloace-fixe/restructurari', element: <RestructuresPage /> },
       { path: 'mijloace-fixe/iesiri', element: <DisposalsPage /> },
+      { path: 'mijloace-fixe/facturi-vanzare', element: <AssetSaleInvoicesPage /> },
+      { path: 'mijloace-fixe/facturi-vanzare/nou', element: <NewSalesInvoicePage narrow /> },
+      { path: 'mijloace-fixe/facturi-vanzare/:id', element: <AssetSaleInvoicePage /> },
       { path: 'mijloace-fixe/obiecte-folosinta', element: <InUsePage /> },
       { path: 'mijloace-fixe/dare-folosinta', element: <InUseIssuesPage /> },
       { path: 'mijloace-fixe/miscari-folosinta', element: <InUseOperationsPage /> },
