@@ -527,7 +527,7 @@ Un rând pe pereche (linie sursă, linie destinație). Pentru sursele pe antet (
 | `TransactionTypeId` | `int` | Tranzacția destinației |
 | `ConsumptionGroup` | `varchar(20)` | Copiat din tranzacție, ca disponibilul să se calculeze fără join |
 | `Qty` | `decimal(19,6) NULL` | Cantitatea preluată, în UM de bază a articolului |
-| `Amount`, `AmountRon` | `decimal(19,4) NULL` | Valoarea preluată (surse pe antet sau pe valoare) |
+| `Amount`, `AmountRon` | `decimal(19,2) NULL` | Valoarea preluată (surse pe antet sau pe valoare), rotunjită la 2 zecimale prin `IPrecisionService`, ca valorile documentelor (`SQL-07`). Preluarea care închide o linie sau un document ia exact restul, deci suma preluărilor e egală la ban cu valoarea sursei. Prețul nu e în legătură, iar cantitatea e în `Qty` (`decimal(19,6)`) (decizia D2 din [planul Nucleului](PLAN-NUCLEU.md), 13.12.2026) |
 | `State` | `tinyint` | 1 În ciornă · 2 Activă · 0 Inactivă (destinația anulată sau stornată) |
 | `CreatedAt`, `CreatedBy`, `DeactivatedAt`, `DeactivatedBy` | | Audit |
 
