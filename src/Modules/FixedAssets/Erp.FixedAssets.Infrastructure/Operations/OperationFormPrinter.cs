@@ -385,6 +385,87 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
     }
 
     /// <summary>Brutul BOOK mutat de pe sursa (din efectul validarii), pozitiv.</summary>
+    public byte[] ChargeDecision(Application.Disposals.AssetDisposalDto disposal, CompanySnapshotDto company)
+    {
+        ArgumentNullException.ThrowIfNull(disposal);
+        ArgumentNullException.ThrowIfNull(company);
+        var lineOf = disposal.Lines.GroupBy(l => l.AssetId).ToDictionary(g => g.Key, g => g.First());
+        // O decizie pe persoana imputata (angajat sau tert), cu bunurile ei; sumele sunt cele din ieșire (fără TVA).
+        var people = disposal.Charges
+            .Where(c => c.Treatment == Application.Disposals.ShortageTreatments.Imputed && c.Amount is > 0m)
+            .GroupBy(c => (c.EmployeeId, c.PartnerId, Name: c.EmployeeName ?? c.PartnerName ?? "…"))
+            .ToList();
+        return Page(company, "DECIZIE DE IMPUTARE", null, disposal.Number, disposal.DocumentDate, disposal.Status, c =>
+        {
+            var first = true;
+            foreach (var person in people)
+            {
+                if (!first)
+                {
+                    c.Item().PageBreak();
+                }
+
+                first = false;
+                var charges = person.ToList();
+                var acts = Join(charges.Select(x => x.DecisionRef));
+                c.Item().Text(t =>
+                {
+                    t.Span("Persoana căreia i se impută: ").Bold();
+                    t.Span($"{person.Key.Name}{(person.Key.EmployeeId is null ? " (terț)" : " (angajat)")}");
+                });
+                if (acts.Length > 0)
+                {
+                    c.Item().Text(t => { t.Span("Actul de imputare: ").Bold(); t.Span(acts); });
+                }
+
+                c.Item().Text($"Pe baza constatării lipsei la inventar, consemnată în documentul {disposal.TransactionCode} {disposal.Number ?? "(ciornă)"} din " +
+                    $"{Day(disposal.DocumentDate)}{(disposal.ReasonName is null ? string.Empty : $" ({disposal.ReasonName})")}, se impută persoanei de mai sus " +
+                    "contravaloarea bunurilor lipsă, după cum urmează:");
+                c.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.ConstantColumn(32);
+                        cols.RelativeColumn(2);
+                        cols.RelativeColumn(5);
+                        cols.RelativeColumn(2);
+                        cols.RelativeColumn(2);
+                    });
+                    Header(table, "Nr. crt.", "Nr. de inventar", "Denumirea", "Suma imputată", "Scadența");
+                    var i = 0;
+                    foreach (var charge in charges)
+                    {
+                        var line = lineOf.GetValueOrDefault(charge.AssetId);
+                        Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                        Cell(table, line?.InventoryNumber ?? string.Empty);
+                        Cell(table, line?.AssetName ?? string.Empty);
+                        Cell(table, Money(charge.Amount ?? 0m), right: true);
+                        Cell(table, charge.DueDate is { } due ? Day(due) : string.Empty);
+                    }
+                });
+                c.Item().Text(t =>
+                {
+                    t.Span("Total imputat: ").Bold();
+                    t.Span($"{Money(charges.Sum(x => x.Amount ?? 0m))} lei");
+                });
+                Notes(c, disposal.Notes);
+                c.Item().PaddingTop(16).Row(r =>
+                {
+                    r.RelativeItem().Column(s =>
+                    {
+                        s.Item().Text("Conducătorul unității").Bold();
+                        s.Item().PaddingTop(30).Text("....................................");
+                    });
+                    r.RelativeItem().Column(s =>
+                    {
+                        s.Item().Text("Am luat la cunoștință (numele, data, semnătura)").Bold();
+                        s.Item().PaddingTop(30).Text("....................................");
+                    });
+                });
+            }
+        });
+    }
+
     public byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(revaluation);

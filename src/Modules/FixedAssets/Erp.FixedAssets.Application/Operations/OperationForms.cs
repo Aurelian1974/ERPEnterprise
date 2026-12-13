@@ -31,6 +31,9 @@ public interface IOperationFormPrinter
     /// <summary>Procesul-verbal de scoatere din folosinta a obiectelor de inventar (M6.3): casarea sau lipsa, cu comisia si materialele recuperate.</summary>
     byte[] InUseWriteOff(InUse.InUseOperationDto operation, string? warehouseName, CompanySnapshotDto company);
 
+    /// <summary>Decizia de imputare a lipsei (macheta m5-04; plan 5.1, E15): o pagina pe persoana imputata.</summary>
+    byte[] ChargeDecision(Disposals.AssetDisposalDto disposal, CompanySnapshotDto company);
+
     /// <summary>Procesul-verbal de reevaluare (plan 5.1, E12); policyText = politica contabila tiparita la fisele cu valoarea neta zero.</summary>
     byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company);
 }

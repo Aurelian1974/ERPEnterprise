@@ -6,6 +6,7 @@ using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Infrastructure.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -268,6 +269,8 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         var saved = await Send(new CreateAssetDisposal(shortage, ExitDay, null, null, "Lipsă la inventar", lines, null));
         var draft = await Send(new GetAssetDisposal(saved.Id));
         Assert.Equal("FA_CHARGE_PERSON_REQUIRED", await Error(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion))));
+        // Fara imputari decizia nu se tipareste (plan 5.1, E15).
+        Assert.Equal(OperationErrorCodes.Invalid, await Error(() => Send(new PrintChargeDecision(draft.Id))));
         Assert.Equal("FA_CHARGE_PERSON_REQUIRED", await Error(() => Send(new SaveAssetDisposal(draft.Id, ExitDay, null, null, null, lines, null,
             draft.RowVersion, Charges: [new AssetDisposalChargeInput(projector, ShortageTreatments.Imputed, Amount: 2_100m)]))));
 
@@ -290,6 +293,10 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
         Assert.Equal((byte)8, await Status(projector));
         Assert.Equal(net + 900m - 300m - screenRate, (await Send(new GetAssetDisposal(draft.Id))).BookNetValue);
+        // Decizia de imputare tiparita (macheta m5-04; plan 5.1, E15).
+        var decision = await Send(new PrintChargeDecision(draft.Id));
+        Assert.StartsWith("decizie-imputare-", decision.FileName, StringComparison.Ordinal);
+        Assert.Equal("%PDF"u8.ToArray(), decision.Content.Take(4).ToArray());
 
         var charge = JsonSerializer.Deserialize<Erp.FixedAssets.Contracts.ImputareInregistrata>(await Query<string>(
             "SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.ImputareInregistrata' AND Payload LIKE @Id ORDER BY Id",

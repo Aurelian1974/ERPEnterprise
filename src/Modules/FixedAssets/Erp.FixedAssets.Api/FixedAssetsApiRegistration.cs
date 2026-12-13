@@ -382,6 +382,12 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("PrintAssetDisposal").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/disposals/{id:long}/charge-decision", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintChargeDecision(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintChargeDecision").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/transfers/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
             {
                 var file = await sender.Send(new PrintAssetTransfer(id), ct);

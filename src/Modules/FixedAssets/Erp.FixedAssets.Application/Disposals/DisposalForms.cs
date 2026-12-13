@@ -33,3 +33,30 @@ internal sealed class PrintAssetDisposalHandler(IAssetDisposalStore store, IOper
             printer.Disposal(disposal, context.HasPermission(FixedAssetsPermissions.AssetViewValues), warehouse, company));
     }
 }
+
+/// <summary>
+/// Decizia de imputare tiparita din lipsa la inventar (02.15 M5 3.5, macheta m5-04, pasul M5.6; plan 5.1, E15): o pagina pe persoana imputata (angajat sau
+/// tert), cu bunurile, sumele fara TVA, scadentele si actul de imputare, plus semnaturile. Numai cu dreptul de valori; lipsa fara imputari e refuzata.
+/// </summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
+public sealed record PrintChargeDecision(long Id) : IQuery<ExportedFile>;
+
+internal sealed class PrintChargeDecisionHandler(IAssetDisposalStore store, IOperationFormPrinter printer, ICompanyDirectory companies,
+    ICurrentContext context) : IQueryHandler<PrintChargeDecision, ExportedFile>
+{
+    public async Task<ExportedFile> Handle(PrintChargeDecision request, CancellationToken cancellationToken)
+    {
+        var disposal = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Ieșirea nu există în firma curentă.");
+        if (!disposal.Charges.Any(c => c.Treatment == ShortageTreatments.Imputed && c.Amount is > 0m))
+        {
+            throw new ErpException(ErpErrorKind.Validation, OperationErrorCodes.Invalid,
+                "Ieșirea nu are bunuri imputate cu sumă: decizia de imputare nu are ce cuprinde.");
+        }
+
+        var company = await companies.GetAtAsync(context.CompanyId, disposal.DocumentDate, cancellationToken).ConfigureAwait(false);
+        var name = disposal.Number is null ? $"ciorna-{disposal.Id}" : string.Concat(disposal.Number.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '-'));
+        return new ExportedFile($"decizie-imputare-{name}.pdf", "application/pdf", printer.ChargeDecision(disposal, company));
+    }
+}

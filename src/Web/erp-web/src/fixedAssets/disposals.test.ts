@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookOf, contractMismatches, disposalErrors, emptyCharge, hasCondition, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
+import { bookOf, chargeDecisionPath, contractMismatches, hasImputedCharge, disposalErrors, emptyCharge, hasCondition, investmentAccountValid, isManualKind, needsApproval, type DisposalDraft } from './disposalsApi';
 
 // Ieșirile (02.15 M5.1, M5.2, M5.5): erorile de formă ale ciornei casării (cu materialele recuperate), ale donației și aportului, valorile pe regim
 // și aprobarea cerută.
@@ -72,6 +72,14 @@ describe('ciorna ieșirii', () => {
     expect(bookOf(books, 1, 'BOOK')?.grossValue).toBe(64300);
     expect(bookOf(books, 1, 'TAX')).toBeUndefined();
     expect([needsApproval('SCRAP'), needsApproval('TO_OB'), needsApproval('SALE')]).toEqual([true, true, false]);
+  });
+
+  it('tipărește decizia de imputare numai cu o fișă imputată cu sumă (plan 5.1, E15)', () => {
+    const charge = { assetId: 7, treatment: 1, employeeId: 3, employeeName: 'Mihnea Pavel', partnerId: null, partnerName: null, amount: 2100, dueDate: null, decisionRef: null };
+    expect(hasImputedCharge({ charges: [charge] })).toBe(true);
+    expect(hasImputedCharge({ charges: [{ ...charge, treatment: 2, amount: null }] })).toBe(false);
+    expect(hasImputedCharge({ charges: [] })).toBe(false);
+    expect(chargeDecisionPath(34)).toBe('/api/fixed-assets/disposals/34/charge-decision');
   });
 
   it('la donație semnalează valoarea din contract diferită de valoarea netă și refuză o valoare negativă (răspunsul 4)', () => {

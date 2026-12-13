@@ -17,7 +17,7 @@ import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } fr
 import { PdfButton } from './PdfButton';
 import { useInUseItems } from './inUseApi';
 import {
-  bookOf, contractMismatches, DISPOSAL_DOCUMENT_TYPE, TO_IN_USE_CAUSES, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
+  bookOf, chargeDecisionPath, contractMismatches, DISPOSAL_DOCUMENT_TYPE, hasImputedCharge, TO_IN_USE_CAUSES, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
   SHORTAGE_TREATMENTS, useDisposal, useDisposals, useRecoveryWarehouses, type ChargeDraft, type Disposal, type DisposalCharge, type DisposalDraft, type DisposalMemberDraft,
   type ManualKind, type RecoveryDraft,
 } from './disposalsApi';
@@ -718,6 +718,9 @@ function DisposalActions({ document, permissions }: { readonly document: Disposa
       <div className="actions">
         {document.disposalKind === 'SCRAP' && (
           <PdfButton path={`/api/fixed-assets/disposals/${String(document.id)}/pdf`} fileName='pv-scoatere-din-functiune.pdf' label={t('fa.imf.record')} />
+        )}
+        {hasImputedCharge(document) && permissions.includes('FixedAssets.Asset.ViewValues') && (
+          <PdfButton path={chargeDecisionPath(document.id)} fileName='decizie-imputare.pdf' label={t('fa.imf.chargeDecisionPdf')} />
         )}
         {draft && manual && permissions.includes(CREATE) && (
           <button type="button" className="btn ghost" disabled={busy} onClick={() => {

@@ -223,6 +223,10 @@ export async function searchRecoveryVariants(search: string): Promise<RecoveryVa
   return unwrap(await api.GET('/api/fixed-assets/disposals/recovery-variants', { params: { query: { search } } }));
 }
 
+/** Lipsa cu cel puțin o fișă imputată cu sumă: are decizie de imputare tipărită (macheta m5-04; plan 5.1, E15). */
+export const hasImputedCharge = (document: Pick<Disposal, 'charges'>) => (document.charges ?? []).some((c) => c.treatment === 1 && Number(c.amount ?? 0) > 0);
+export const chargeDecisionPath = (id: number) => `/api/fixed-assets/disposals/${String(id)}/charge-decision`;
+
 export const disposalApi = {
   create: async (d: DisposalDraft) => unwrap(await api.POST('/api/fixed-assets/disposals', {
     body: { transactionTypeId: d.transactionTypeId ?? 0, ...body(d) },

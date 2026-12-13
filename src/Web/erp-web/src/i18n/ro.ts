@@ -10649,6 +10649,7 @@ export const ro = {
   'fa.imf.recoveryPriceInvalid': 'Prețul de valorificare este un număr cel puțin zero.',
   'fa.imf.recoveryDocument': 'Intrate în stoc prin {number}.',
   'fa.imf.record': 'Proces-verbal de scoatere din funcțiune',
+  'fa.imf.chargeDecisionPdf': 'Decizie de imputare',
   'fa.imf.done': 'Fișele au ieșit din evidență; cota lunii ieșirii a fost înregistrată de ieșire, iar amortizarea lunară nu le mai cuprinde.',
   'fa.cdm.subtitle': 'Compunerea mai multor fișe într-una și împărțirea unei fișe în mai multe, cu valorile mutate pe fiecare regim.',
   'fa.cdm.newMerge': 'Compunere nouă',
