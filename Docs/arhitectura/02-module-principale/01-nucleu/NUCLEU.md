@@ -4,6 +4,8 @@
 
 Nucleul e primul modul livrat (faza 0) și singurul pe care îl folosesc toate celelalte. Conține identitatea instalării și a firmelor, utilizatorii și drepturile, nomenclatoarele comune, numerotarea, precizia, audit-ul, atașamentele și licența, plus pipeline-ul comun prin care trece orice comandă. Document părinte: [02 Module principale](../MODULE_PRINCIPALE.md). Principii: [01 Scop și principii](../../01-scop-si-principii/SCOP_SI_PRINCIPII.md) (P1–P10).
 
+Planul de completare și lista „Rămase de făcut” a Nucleului: [PLAN-NUCLEU.md](PLAN-NUCLEU.md) (13.12.2026).
+
 ## 1. Scop și perimetru
 
 | Zonă | Ce face Nucleul | Ce NU face (și cine face) |

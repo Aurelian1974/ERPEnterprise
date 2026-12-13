@@ -1,0 +1,87 @@
+# ERP · 02.01 Nucleu · Planul de completare (N1–N15)
+
+Plan întocmit pe 13.12.2026, la cererea lui Aurelian („pentru nucleu nu avem făcut niciun plan; trebuie verificat ce mai trebuie făcut, ce se mai poate îmbunătăți”).
+Nucleul a fost implementat pe măsură ce l-au cerut celelalte module (etapele inițiale, A0 din Achiziții, nivelul A din [RAMAS-DE-FACUT-GENERAL](../RAMAS-DE-FACUT-GENERAL.md) §12.1), fără un plan propriu.
+Planul de față vine dintr-o comparație între [NUCLEU.md](NUCLEU.md) (§3–§12 și precizările de la final) și cod: `src/Modules/Core`, `src/Auth`, `src/Shared`, `src/Host`, `src/Worker` și `src/Web/erp-web`.
+Comparația s-a făcut prin citire și căutări, fără rularea testelor. Starea din cod a fiecărui punct se reconfirmă la începutul pasului care îl face.
+
+Ca la celelalte module, fiecare pas se termină cu testele lui (criteriile din §12), commit și push pe `main` (`build/eod.ps1`) și integrarea SQL trecută; kitul și tagul se fac numai la cerere (`GIT-06`).
+Lista din §5 se citește și se actualizează la fiecare pas (decizia din 10.12.2026).
+
+## 1. Ordinea
+
+1. **N1 integritatea datelor**: sunt defecte reale, care pot strica date deja salvate.
+2. **N2 retenția** și **N3 monitorul de integrări**: tabelele tehnice cresc fără limită, iar mesajele eșuate nu se pot relua din aplicație.
+3. **N4 licența în Worker**: completează invariantul „modul nelicențiat = inactiv” (A6).
+4. **N5–N7 contracte, evenimente și domeniul pe dimensiuni**: deblochează punctele care așteaptă în Mijloace fixe (M6 §8) și Vânzări.
+5. **N8–N12 funcționalități lipsă din specificație**: GDPR, profilul meu, asistentul, rapoartele, cheile API.
+6. **N13 ANAF periodic**, **N14 testele criteriilor**, **N15 alinierea documentației**. N14 și N15 se pot face oricând; N15 e doar documentație.
+
+## 2. Decizii de pornire
+
+Nu sunt decizii luate la întocmire. Ce cere decizia responsabilului proiectului e în §5.2; pașii afectați nu încep până la răspuns.
+
+## 3. Pașii
+
+| Pas | Conținut | Criterii | Stare |
+| --- | --- | --- | --- |
+| N1 | **Integritatea datelor.** `usp_UomSet_Save` refuză cu `50011` schimbarea factorilor, a UM de bază sau ștergerea unei linii când un articol cu setul are `FirstUsedAt` (acum rescrie liniile și actualizează `Item.BaseUomId` și pe articolele folosite). `ItemBarcode.VariantId` devine obligatoriu: migrarea completează codurile existente cu varianta implicită a articolului, apoi `NOT NULL`, index pe `VariantId`, `@VariantId` obligatoriu în `usp_ItemBarcode_Save`. Unicitatea variantei implicite în bază: index unic filtrat `(ItemId) WHERE Axis1ValueId IS NULL` (acum `UQ_ItemVariant_Axes` e filtrat pe `IS NOT NULL`, deci nu o acoperă) și `CK_ItemVariant_Slots` (sloturile ocupate în ordine). Implicitele pe circuit unice pe `ItemUom` (indexuri filtrate, ca pe `UomSetLine`). Indexuri pe FK-urile fără index: `Partner.IntraGroupCompanyId`, `Partner.MergedIntoId`, `Item.MergedIntoId`, `Item.DepositItemId`, `Item.CpvCode`, `ItemAllowedValue(ValueId)`, `ItemGroupDefaultValue(ValueId)`, `ValueListGroup(ParentId)`, un index care începe cu `ItemVariant.ItemId`. FK `UnitOfMeasure.UneceCode` → `UneceUnit` | A24, invariantul 13 din §3.3 | De făcut |
+| N2 | **Retenția (§4.9).** Joburi în Worker, cu durate în setări (spec: „tehnice configurabile”): outbox procesat după 30 de zile (`usp_Outbox_Purge`), `InboxProcessed` pe aceeași fereastră, `IdempotencyKey` după 24 de ore (și `usp_IdempotencyKey_Claim` ignoră cheia mai veche de 24 de ore), `LoginEvent` după un an, atașamentele trimise de programările de rapoarte (rămas din A4.3). Ștergere în loturi, fără blocarea tabelelor | §4.9, §4.1 | De făcut |
+| N3 | **Monitorul de integrări (§4.5, §10, §11.1).** Lista outbox-ului cu filtre (stare, tip, perioadă), detaliul mesajului, `usp_Outbox_Retry` pentru cele `Failed` (cu audit), contorul de eșuate pe tabul „Integrări” din Configurare › Sistem, permisiunea `Core.Integration.Monitor` (acum livrată, dar nefolosită). Health-check-ul ceasului serverului față de SQL (alertă peste 2 minute, §4.6) | — | De făcut |
+| N4 | **Licența în Worker și consumatori (§4.4 p.3).** `OutboxDispatcher` sare peste consumatorii modulelor nelicențiate (mesajul rămâne, se livrează după activare), joburile Hangfire ale modulelor nelicențiate nu rulează (verificare la execuție, licența se reîncarcă la 5 minute). Evenimentul `LicentaActualizata` la încărcarea licenței. Testul de pornire cu licență parțială (endpoint-uri, meniu, joburi) | A6, A7 | De făcut |
+| N5 | **Evenimente (§5).** `ArticolModificat` primește `ItemFamilyId` și se publică și din `SetItemFamily` și `SaveItemModel`. `CodNcArticolModificat` la schimbarea NC8 pe articol, familie sau variantă (importul anual publică acum `NomenclatorFiscalModificat` cu `Kind = CnCode`, nedocumentat). Consumatorii `PartenerUnificat` / `ArticolUnificat` se stabilesc în §5.2 D6. `VariantaArticolModificata` **nu** se publică (decizia din 08.12.2026, RAMAS-DE-FACUT-GENERAL) | — | De făcut |
+| N6 | **Contracte publice (§6).** `IItemVariantService` complet: `FindByBarcodeAsync` (cu `usp_ItemVariant_FindByBarcode` publică: variantă + UM + factor), `GetAsync`, `GetGridAsync`, `SnapshotAsync` / `ItemVariantSnapshotDto`. `MarkUsedAsync` pe listă (TVP) și apelat la validarea oricărui document cu variante, nu doar din registrul de stoc (acum facturile de servicii nu blochează varianta, modelul și familia). `CompanySnapshotDto` cu punctul de lucru (`branchId`) și contul bancar implicit (antetul documentelor, §9 „Mențiuni obligatorii”). `BnrRatesJob` scrie prin `IExchangeRateWriter`, nu prin SQL și anvelopă copiate. După N6, procedurile celorlalte module care fac join pe `core.ItemBarcode` trec pe procedura publică (vezi §5.2 D1) | A27 | De făcut |
+| N7 | **Domeniul rolului pe dimensiuni (§3.4, §4.1).** `HasPermission(permission, DimensionRef? scope)` aplică `DimensionScope` din atribuire (acum `HttpCurrentContext` și `OutboxDispatcher` ignoră `scope`), filtrul pe listele care declară dimensiunea. Primul consumator: responsabilul de loc din Mijloace fixe (M6 §8, PLAN-MIJLOACE-FIXE §5.5) | — | De făcut |
+| N8 | **GDPR (§9).** „Anonimizează persoana” pe partenerul persoană fizică (`Core.Partner.Anonymize` există doar ca permisiune): datele personale din nomenclator, contacte și adrese înlocuite, documentele fiscale neschimbate, audit. Exportul datelor unei persoane (art. 15/20) | A19 | De făcut |
+| N9 | **Profilul meu (§11.2, macheta 08).** Ruta și meniul din antet; limba, firma implicită, preferințele de notificare (există în bază), sesiunile proprii cu închidere (acum doar administratorul, `/users/{id}/sessions`) | — | De făcut |
+| N10 | **Asistentul de configurare (§11.2, macheta 10).** Pașii Nucleului (firma, serii, utilizatori, SMTP), apoi pașii modulelor licențiate (Mijloace fixe, CRM, BI din precizări), steagul de setup existent | — | De făcut |
+| N11 | **Rapoartele Nucleului (§10).** Articole incomplete pentru e-Factura, lista transversală a variantelor (familie, grupă, atribute), parteneri incompleți (CUI invalid, fără județ) lângă dubluri, exportul jurnalului de audit prin `IReportExporter`, sumarul familiilor (articole, variante, blocare); familiile ca tab în Configurare (§11) în locul rutei separate. Câmpurile lipsă din fișe: codul de taxare inversă internă pe articol (`Item.DomesticReverseChargeCode`, citit de Vânzări, dar nescris nicăieri) și sigla firmei (`LogoAttachmentId` cu FK spre `core.Attachment`, încărcare, folosire în PDF în locul `Branding:LogoPath`) | — | De făcut |
+| N12 | **Cheile API (§9, §4.6, AGENTS.md).** `ids.ApiKey` (amprenta cheii, nu cheia), handler-ul de autentificare, contul tehnic/POS, revocarea, cheile refuzate la dezactivarea contului, ecranul din Utilizatori; tipurile „Formular web” (CRM) și „Ecran” (BI) rămân pentru modulele lor. Se citește întâi specificația de autentificare (08 §8) | — | De făcut |
+| N13 | **ANAF periodic (§9).** Job de reîmprospătare `VatOnCollection` și `AnafInactive` pe partenerii activi, în loturi, cu notificare la schimbare (acum doar la căutare manuală și import) | — | De făcut |
+| N14 | **Testele criteriilor (§12).** Noi: A15 (100.000 de parteneri și articole, p95 sub 500 ms), A23 (`CORE_FISCAL_CODE_NOT_LICENSED` pe câmpul CUI, grupul cu un CUI lipsă), A25 (20 de validări concurente pe aceeași combinație), A27 (după N6). De completat: A2 printr-o comandă reală de validare (acum alocă direct), A11 cursul de închidere, A13 scanarea jurnalelor Serilog, A26 adăugarea de valori după blocare. Trăsăturile `02.01-A…` lipsă pe testele existente: A1, A7, A12, A21 (testele „brasov”); trăsătura A6 mutată de pe testul OpenAPI pe testul din N4. Test că permisiunile declarate în cod există în seed (catalogul vine din seed, nu e generat din cod, §3.4) | A2, A6, A7, A11–A13, A15, A21, A23, A25–A27 | De făcut |
+| N15 | **Alinierea specificației cu codul**, numai documentație: §4.4 licența stă în bază, nu în `erp.lic`; §4.7 Data Protection în loc de DPAPI; §5 evenimentele existente nedocumentate (`UtilizatorBlocat`, `PartenerUnificat`, `ArticolUnificat`) și Auth fără consumator pentru `UtilizatorDezactivat` (sesiunile se închid sincron); §6 semnăturile reale (`IPrecisionService`, `ICompanyDirectory`, `IItemCatalog` în loc de `IItemLookup`, `ILicenseInfo`, `IExchangeRateWriter`) și contractele adăugate (`IEmailOutbox`, `IImportJobs`, `IReportExporter`, `IPeriodLock`, `IDocumentLinkService`, `IWorkingCalendar` etc.); §7 tabelul codurilor (50017–50022 au alt sens în `SqlErrors.cs`; 50023–50087 lipsesc; exemplul `THROW 50018/50019` din §3.3.1 e greșit, codul folosește 50083, 50080, 50081); §8 permisiunile din seed lipsă din tabel; denumirile (`IntraGroupCompanyId`, `ModuleCode`, `DimensionType`, `RequestType`, `ItemBarcode.VariantId`, `IsGroupParent` înlocuit de `CompanyGroup.ParentCompanyId`); scoaterea precizării MF `AppliesToAssetGroupIds`, contrazisă de precizarea din 09.12 | — | De făcut |
+
+## 4. Note de implementare
+
+Se completează la livrarea fiecărui pas.
+
+## 5. Rămase de făcut (verificat la 13.12.2026)
+
+### 5.1 Lucru care se poate face autonom
+
+Pașii N1–N15 din §3, cu excepția părților care așteaptă §5.2. Puncte mici, fără pas propriu (intră în pasul indicat):
+
+- `Item.CnCode` `nvarchar(10)` fără CHECK, față de `varchar(8)` cu CHECK pe familie și variantă (N1).
+- Seria anului nou se creează automat doar din anul imediat anterior cu `AutoRollover = 1`; după un an lipsă, prima validare dă `50001` (N1, cu mesaj care spune ce serie să adauge).
+- `usp_Partner_Save` aruncă `50018` generic pentru codul duplicat; cod propriu `CORE_PARTNER_DUPLICATE_CODE` (N1).
+- `50028` (procedură publică apelată fără tranzacție) nu e mapat și dă 500; e intenționat (eroare de programare), de documentat (N15).
+- Rolul AUDITOR din Nucleu are lista de permisiuni fixă; Vânzările și Mijloacele fixe folosesc `LIKE N'%.View'` (N1, în seed).
+- `CnCode` fără `RowVersion` / `CreatedAt` / `CreatedBy`; copiii rescriși integral (`UomSetLine`, `ItemUom`, `ItemAttribute`, `ItemAllowedValue`, `ItemFamily*`) fără audit propriu: de documentat ca abatere sau de completat (N15).
+- `/account/forgot` e o pagină statică fără flux; de verificat față de 08 §8 (N12).
+
+### 5.2 Decizii pentru responsabilul proiectului
+
+| # | Întrebare | Situația | Pași afectați |
+| --- | --- | --- | --- |
+| D1 | Celelalte module citesc tabelele `core` direct, în procedurile lor? | §7 permite doar `core.v_*` și procedurile publice; în cod sunt doar 3 vederi, iar procedurile din `inv`, `purch`, `sales`, `fin`, `fa` fac `JOIN` direct pe `core.Item`, `Partner`, `ItemVariant`, `ItemBarcode`, `Company` (câteva sute de fișiere). Variante: excepție documentată (citire în SQL, scrierea numai prin proceduri) sau vederi publice și migrarea procedurilor | N6, N15 |
+| D2 | `DocumentLink.Amount` / `AmountRon`: `decimal(19,4)` (cum spune §3.6.2 și cum e în cod) sau `decimal(19,2)` (regula SQL pentru valori)? | Contradicție în specificație | N15 |
+| D3 | Rolurile SQL pe modul (`role_sales`, `role_fin` …) din §7 se fac sau se scot din specificație? | Există doar `role_core` | N15 |
+| D4 | `core.CnCode` cu versiuni de valabilitate (`UNIQUE (Code, ValidFrom)`, cum cere §7) sau un singur rând pe cod (cum e acum, cu importul anual care propune modificări)? | Codul are `UX_CnCode_Code (Code)` | N1 |
+| D5 | Localitatea obligatoriu din nomenclatorul SIRUTA (§3.1) sau text liber rezolvat automat (`usp_City_Resolve`, cum e acum)? | `City` e text `NOT NULL`, `CitySirutaCode` opțional | N1 |
+| D6 | Cine consumă `PartenerUnificat` / `ArticolUnificat`? | Contractul spune că Vânzările, Achizițiile și Finanțele își mută documentele pe partenerul păstrat, dar nu există consumatori; documentele validate sunt imutabile, deci probabil doar ciornele și nomenclatoarele modulelor | N5 |
+| D7 | Testele de volum (A18, `Category=Volume`) rulează la kitul de test? | Acum rulează numai cu `-AllSql`; §12 cere ca toate criteriile să treacă pentru poarta fazei 0 | N14 |
+| D8 | Autentificarea Windows (`/account/windows`, `UserExternalLogin`), opțională în §9: se face? | Nu există | — |
+
+### 5.3 Dependențe de alte module
+
+- **BI** (neimplementat): `ReportSchedule.ReportPackId`, `WaitForEvent`, `ParamsJson`; `IHomeWidgetProvider`; setarea `ReportingConnection`; cheile de dispozitiv „Ecran”.
+- **CRM** (neimplementat): rolul de partener `Prospect`; cheile API „Formular web” (după N12).
+- **Vânzări / Finanțe**: `IPartnerExposureProvider` are doar implementarea implicită `NoPartnerExposure` (0), deci limita de credit se compară doar cu documentul curent; implementarea reală ține de sold (Finanțe) și comenzi deschise (Vânzări).
+- **Finanțe**: `CursValutarActualizat` nu are consumator (reevaluarea, §5).
+- **Mijloace fixe**: notificările pentru bunul terților negăsit și confirmarea anuală (M7.3, M6.5); vederea responsabilului de loc (N7).
+- **Vânzări**: șabloanele PDF configurabile pe document (`PrintTemplateId`, V5.6) și legătura factură → notă de credit (V7.1) nu există în Nucleu; de reconfirmat cu Vânzările înainte de a intra într-un pas.
+
+### 5.4 Limitări acceptate
+
+- Ecranele pentru țări, județe și localități nu există; §3.5 le cere doar livrate cu kitul și actualizabile.
+- `IX_ItemVariant_NameSearch` lipsește intenționat (căutarea variantelor e pe fragment, migrarea `2026.12.182`).

@@ -8,14 +8,14 @@ Document unitar întocmit la cererea lui Aurelian (06.12.2026). Adună într-un 
 [Stocuri, PLAN](05-stocuri/PLAN-STOCURI.md) și [README](05-stocuri/README.md) (01.12.2026, `Stc`), [Nucleu](01-nucleu/NUCLEU.md) și notele din celelalte module (`Nuc`).
 
 **Limite ale inventarului.** Lista Finanțelor are 12 zile; ce s-a livrat de atunci (de exemplu C2–C5) trebuie bifat în ea înainte de a planifica din ea.
-La Nucleu nu există listă proprie: punctele lui sunt deduse din notele celorlalte module și din câteva căutări în cod (de exemplu, în `src` există doar
+La Nucleu lista proprie e [PLAN-NUCLEU §5](01-nucleu/PLAN-NUCLEU.md) (din 13.12.2026); până atunci punctele lui erau deduse din notele celorlalte module și din câteva căutări în cod (de exemplu, în `src` există doar
 preferințele de notificare, nu `INotificationService`). Nu am rulat teste și nu am citit codul linie cu linie; o stare din cod trebuie confirmată la începutul fiecărui pas.
 
 ## 1. Starea pe module
 
 | Modul | Stare | Ce lipsește, pe scurt |
 | --- | --- | --- |
-| 02.01 Nucleu | Implementat pentru nevoile modulelor de până acum | Serviciul de notificări, înlocuitorii aprobatorilor, familiile de articole, motorul comun de rapoarte (PDF, trimitere programată), restricția rolului „Deblocare an” |
+| 02.01 Nucleu | Implementat pentru nevoile modulelor de până acum; nivelul A livrat (06.12.2026) | Pașii N1–N15 din [plan](01-nucleu/PLAN-NUCLEU.md) (13.12.2026): integritatea datelor, retenția, monitorul de integrări, licența în Worker, contractele, domeniul pe dimensiuni, GDPR, profilul, asistentul, cheile API, testele criteriilor |
 | 02.02 Finanțe | F1–F5.2b și C1–C5 livrate, cu restanțe | 38 de puncte proprii (ecranele F5.3, concordanțe, declarații, situații financiare), 14 care așteaptă alte module, 10 criterii fără test |
 | 02.03 Vânzări | V1–V7.1 livrate | Lista din §7 a planului: retururi (SGR), discounturi pe alte documente, rapoarte amânate, vederile pentru Raportare și CRM |
 | 02.04 Achiziții | A0–A7 livrate | Import și costuri (A6), editoarele din A2, restul rapoartelor A7, notificările |
