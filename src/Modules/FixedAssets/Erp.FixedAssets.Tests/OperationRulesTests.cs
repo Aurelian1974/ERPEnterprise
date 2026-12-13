@@ -66,7 +66,7 @@ public sealed class OperationRulesTests
         Assert.Null(Application.Intakes.IntakeAnalyticPlace.Missing(null, lines));
     }
 
-    private static AssetValueChangeDto Document(string kind) => new(22, 1, "MVM-DEP", "ValueChange.Impairment", kind, "MVM 000022", new DateOnly(2026, 11, 30),
+    private static AssetValueChangeData Document(string kind) => new(22, 1, "MVM-DEP", "ValueChange.Impairment", kind, "MVM 000022", new DateOnly(2026, 11, 30),
         new DateOnly(2026, 12, 1), null, null, null, null, 3, null, null, null, null, DateTime.UtcNow, 1, [], [], [1]);
 
     private static PostedValueChange Posted(string movement, decimal impairment) => new(

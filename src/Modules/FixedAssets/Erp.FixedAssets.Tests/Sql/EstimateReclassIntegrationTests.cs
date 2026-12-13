@@ -208,7 +208,7 @@ public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database
         // 12 + 11 + 100 = 123 de luni; diferenta anilor anteriori = 24.000 × 12 / 123 - 2.000 = 341,46. Stornarea reface durata.
         var fix = await Validated("MVM-RCL", new AssetValueChangeLineInput(gauge, RemainingLifeMonths: 100, NewAssetGroupId: echip, ReclassCause: 2));
         Assert.Equal((byte)2, fix.Lines.Single().ReclassCause);
-        Assert.Equal(341.46m, fix.Lines.Single().TaxPriorYearsDifference);
+        Assert.Equal("341.46", fix.Lines.Single().TaxPriorYearsDifference);
         Assert.Equal((short)123, (await Book(gauge, "TAX")).Life);
         await Send(new ReverseAssetValueChange(fix.Id, new DateOnly(2026, 11, 30), "Greșeală", fix.RowVersion));
         Assert.Equal(taxBefore, await Book(gauge, "TAX"));

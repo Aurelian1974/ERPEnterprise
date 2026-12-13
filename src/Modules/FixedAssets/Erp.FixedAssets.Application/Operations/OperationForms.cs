@@ -35,7 +35,7 @@ public interface IOperationFormPrinter
     byte[] ChargeDecision(Disposals.AssetDisposalData disposal, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de reevaluare (plan 5.1, E12); policyText = politica contabila tiparita la fisele cu valoarea neta zero.</summary>
-    byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company);
+    byte[] Revaluation(AssetValueChangeData revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company);
 }
 
 /// <summary>Bonul de miscare 14-2-3A al bonului (de regula validat; ciorna se tipareste marcata).</summary>

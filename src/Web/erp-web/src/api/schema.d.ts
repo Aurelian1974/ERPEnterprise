@@ -21713,24 +21713,15 @@ export interface components {
             usefulLifeMonths: number;
             /** Format: int32 */
             remainingMonths: number;
-            /** Format: double */
-            grossValue: number;
-            /** Format: double */
-            accumulatedDepreciation: number;
-            /** Format: double */
-            impairment: number;
-            /** Format: double */
-            netValue: number;
-            /** Format: double */
-            revaluationReserve: number;
-            /** Format: double */
-            documentGrossDelta: number;
-            /** Format: double */
-            documentImpairmentDelta: number;
-            /** Format: double */
-            documentDepreciationDelta: number;
-            /** Format: double */
-            documentReserveDelta: number;
+            grossValue: string;
+            accumulatedDepreciation: string;
+            impairment: string;
+            netValue: string;
+            revaluationReserve: string;
+            documentGrossDelta: string;
+            documentImpairmentDelta: string;
+            documentDepreciationDelta: string;
+            documentReserveDelta: string;
         };
         AssetValueChangeDto: {
             /** Format: int64 */
@@ -21784,8 +21775,7 @@ export interface components {
             /** Format: uint8 */
             componentPolicy: number;
             bookCode: null | string;
-            /** Format: double */
-            amount: null | number;
+            amount: null | string;
             /** Format: int16 */
             remainingLifeMonths: null | number;
             asComponent: boolean;
@@ -21802,23 +21792,18 @@ export interface components {
             newAssetGroupId: null | number;
             /** Format: int32 */
             newDepreciationProfileId: null | number;
-            /** Format: double */
-            newSalvageValue: null | number;
-            /** Format: double */
-            newUnitsTotal: null | number;
+            newSalvageValue: null | string;
+            newUnitsTotal: null | string;
             notes: null | string;
-            /** Format: double */
-            recoverableValue: null | number;
+            recoverableValue: null | string;
             /** Format: int32 */
             newClassificationId?: null | number;
             /** Format: int32 */
             oldAssetGroupId?: null | number;
             /** Format: int32 */
             reclassCause?: null | number;
-            /** Format: double */
-            taxPriorYearsDifference?: null | number;
-            /** Format: double */
-            replacementCost?: null | number;
+            taxPriorYearsDifference?: null | string;
+            replacementCost?: null | string;
         };
         AssetValueChangeLineInput: {
             /** Format: int64 */
@@ -21868,8 +21853,7 @@ export interface components {
             reasonName: null | string;
             /** Format: int32 */
             assetCount: number;
-            /** Format: double */
-            amount: null | number;
+            amount: null | string;
         };
         AssetValueChangeReportDto: {
             /** Format: int64 */

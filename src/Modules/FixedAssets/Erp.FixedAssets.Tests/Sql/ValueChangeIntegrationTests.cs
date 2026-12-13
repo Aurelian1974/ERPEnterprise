@@ -159,7 +159,7 @@ public sealed class ValueChangeIntegrationTests(FixedAssetsDatabase database) : 
         Assert.StartsWith("MVM", mvm.Number, StringComparison.Ordinal);
         Assert.Equal(new DateOnly(2026, 12, 1), mvm.EffectiveMonth);
         var line = mvm.Lines.Single();
-        Assert.Equal(14_200m, line.Amount);
+        Assert.Equal("14200.00", line.Amount);
         Assert.Equal($"{parentNumber}/1", line.ComponentInventoryNumber);
         var component = line.ComponentAssetId!.Value;
         Assert.Equal(((byte)2, forklift), await Query<(byte, long)>("SELECT Status, ParentAssetId FROM fa.Asset WHERE Id = @Id", new { Id = component }));

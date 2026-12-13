@@ -466,7 +466,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
-    public byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company)
+    public byte[] Revaluation(AssetValueChangeData revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(revaluation);
         ArgumentNullException.ThrowIfNull(lines);

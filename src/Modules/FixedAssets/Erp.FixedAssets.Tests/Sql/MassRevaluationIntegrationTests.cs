@@ -159,7 +159,7 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
         var withMissing = await Send(new GetAssetValueChange(draft.Id));
         Assert.Equal(OperationErrorCodes.Invalid, await Error(() => Send(new ValidateAssetValueChange(withMissing.Id, withMissing.RowVersion))));
         var kept = withMissing.Lines.Where(l => l.RecoverableValue is not null)
-            .Select(l => new AssetValueChangeLineInput(l.AssetId, RecoverableValue: l.RecoverableValue, Notes: l.Notes)).ToList();
+            .Select(l => new AssetValueChangeLineInput(l.AssetId, RecoverableValue: FaAmounts.Parse(l.RecoverableValue!), Notes: l.Notes)).ToList();
         var saved = await Send(new SaveAssetValueChange(withMissing.Id, withMissing.DocumentDate, withMissing.EffectiveMonth, null, null, withMissing.Notes, kept,
             withMissing.RowVersion));
         await Send(new ValidateAssetValueChange(saved.Id, saved.RowVersion));
@@ -167,7 +167,10 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
         Assert.Equal((90_000m, 0m, 0m, 10_000m), await Balance(sediu));
         Assert.Equal((63_000m, 0m, 0m, 0m), await Balance(magazie));
         // Procesul-verbal al documentului validat: valoarea neta dinainte din valoarea justa si efectul din jurnal.
-        var report = RevaluationReport.FromBooks(await Send(new GetAssetValueChange(saved.Id))).Where(l => l.BookCode == "BOOK")
+        // Raportul lucreaza pe randul intern cu decimal (raspunsul are textul; plan 5.1, E19f).
+        AssetValueChangeData? document = null;
+        await InTransaction(async sp => document = await sp.GetRequiredService<IAssetValueChangeStore>().GetAsync(Database.CompanyId, saved.Id, Ct));
+        var report = RevaluationReport.FromBooks(document!).Where(l => l.BookCode == "BOOK")
             .ToDictionary(l => l.InventoryNumber, l => (l.NetBefore, l.FairValue, l.ReserveDelta, l.Result));
         Assert.Equal((80_000m, 90_000m, 10_000m, 0m), report[number[sediu]]);
         Assert.Equal((81_000m, 63_000m, -11_000m, -7_000m), report[number[magazie]]);

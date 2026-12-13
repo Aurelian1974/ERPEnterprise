@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Operations;
 
 namespace Erp.FixedAssets.Infrastructure.Operations;
@@ -17,10 +18,10 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
             DateFrom = Date(from), DateTo = Date(to),
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetValueChangeListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), DateOnly.FromDateTime(r.EffectiveMonth),
-            r.TransactionCode, r.ChangeKind, r.Status, r.ReasonName, r.AssetCount, r.Amount))];
+            r.TransactionCode, r.ChangeKind, r.Status, r.ReasonName, r.AssetCount, FaAmounts.Money(r.Amount)))];
     }
 
-    public async Task<AssetValueChangeDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<AssetValueChangeData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetValueChange_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -30,12 +31,12 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
             return null;
         }
 
-        var lines = await grid.ReadAsync<AssetValueChangeLineDto>().ConfigureAwait(false);
+        var lines = await grid.ReadAsync<AssetValueChangeLineData>().ConfigureAwait(false);
         var books = await grid.ReadAsync<BookRow>().ConfigureAwait(false);
-        return new AssetValueChangeDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior, h.ChangeKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
+        return new AssetValueChangeData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior, h.ChangeKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
             DateOnly.FromDateTime(h.EffectiveMonth), h.ReasonId, h.ReasonName, h.ConstructionId, h.ConstructionName, h.Status, h.Notes, h.ValidatedAt,
             Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy, [.. lines],
-            [.. books.Select(b => new AssetValueChangeBookDto(b.AssetId, b.BookCode, b.UsefulLifeMonths,
+            [.. books.Select(b => new AssetValueChangeBookData(b.AssetId, b.BookCode, b.UsefulLifeMonths,
                 Math.Max(0, b.UsefulLifeMonths - b.PriorDepreciationMonths - b.DepreciatedMonths), b.GrossValue, b.AccumulatedDepreciation, b.Impairment,
                 b.GrossValue - b.AccumulatedDepreciation - b.Impairment, b.RevaluationReserve, b.DocumentGrossDelta, b.DocumentImpairmentDelta,
                 b.DocumentDepreciationDelta, b.DocumentReserveDelta))],

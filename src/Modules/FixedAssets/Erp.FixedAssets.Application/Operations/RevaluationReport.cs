@@ -27,7 +27,7 @@ public static class RevaluationReport
     private static readonly string[] BookOrder = [AssetBooks.Book, AssetBooks.Tax, AssetBooks.Ifrs];
 
     /// <summary>Ciorna: soldurile curente si efectul calculat de RevaluationCalculator (aceleasi randuri ca previzualizarea).</summary>
-    public static IReadOnlyList<RevaluationReportLine> FromPreview(AssetValueChangeDto document, IReadOnlyList<RevaluationInputRow> rows,
+    public static IReadOnlyList<RevaluationReportLine> FromPreview(AssetValueChangeData document, IReadOnlyList<RevaluationInputRow> rows,
         IReadOnlyList<RevaluationBookDelta> deltas)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -51,7 +51,7 @@ public static class RevaluationReport
     /// efectul net (valoarea justa e RecoverableValue pe linie). Regimurile fara efect raman afara, in afara de BOOK (un regim fiscal neafectat de
     /// reevaluare nu apare).
     /// </summary>
-    public static IReadOnlyList<RevaluationReportLine> FromBooks(AssetValueChangeDto document)
+    public static IReadOnlyList<RevaluationReportLine> FromBooks(AssetValueChangeData document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return [.. document.Lines.Where(l => l.RecoverableValue is not null).OrderBy(l => l.LineNumber)

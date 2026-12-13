@@ -199,7 +199,7 @@ function ValueChangeBooks({ document }: { readonly document: ValueChange }) {
               <td className="num">{money(b.accumulatedDepreciation)}</td>
               <td className="num">{money(b.netValue)}</td>
               <td className="num">{t('fa.mvm.monthsOf', { remaining: b.remainingMonths, total: b.usefulLifeMonths })}</td>
-              <td className="num">{b.documentGrossDelta === 0 ? '—' : money(b.documentGrossDelta)}</td>
+              <td className="num">{b.documentGrossDelta === '0.00' ? '—' : money(b.documentGrossDelta)}</td>
             </tr>
           ))}
         </tbody>

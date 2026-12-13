@@ -5,15 +5,15 @@ namespace Erp.FixedAssets.Tests;
 /// <summary>Randurile procesului-verbal de reevaluare (plan 5.1, E12; 02.15 M4, raspunsul 6 al expertului contabil).</summary>
 public sealed class RevaluationReportTests
 {
-    private static AssetValueChangeLineDto Line(long id, short number, long assetId, decimal? fairValue, decimal? replacementCost = null) =>
+    private static AssetValueChangeLineData Line(long id, short number, long assetId, decimal? fairValue, decimal? replacementCost = null) =>
         new(id, number, assetId, $"MF {assetId:000000}", $"Clădire {assetId}", 2, 1, 0, null, null, null, false, null, null, null, null, null, null, null,
             null, null, null, null, fairValue, ReplacementCost: replacementCost);
 
-    private static AssetValueChangeBookDto Book(long assetId, string book, decimal net, decimal gross = 0m, decimal depreciation = 0m,
+    private static AssetValueChangeBookData Book(long assetId, string book, decimal net, decimal gross = 0m, decimal depreciation = 0m,
         decimal impairment = 0m, decimal reserve = 0m) =>
         new(assetId, book, 600, 400, 0m, 0m, 0m, net, 0m, gross, impairment, depreciation, reserve);
 
-    private static AssetValueChangeDto Document(byte status, IReadOnlyList<AssetValueChangeLineDto> lines, IReadOnlyList<AssetValueChangeBookDto> books) =>
+    private static AssetValueChangeData Document(byte status, IReadOnlyList<AssetValueChangeLineData> lines, IReadOnlyList<AssetValueChangeBookData> books) =>
         new(9, 1, "MVM-REV", "ValueChange.Revaluation", ValueChangeKinds.Revaluation, status == 1 ? null : "MVM 000009", new DateOnly(2026, 12, 13),
             new DateOnly(2026, 12, 1), null, null, null, null, status, null, null, null, null, DateTime.UtcNow, 1, lines, books, [1]);
 

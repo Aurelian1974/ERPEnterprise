@@ -196,7 +196,7 @@ function ImpairmentBooks({ document }: { readonly document: ValueChange }) {
               <td className="num">{money(b.accumulatedDepreciation)}</td>
               <td className="num">{money(b.impairment)}</td>
               <td className="num">{money(b.netValue)}</td>
-              <td className="num">{b.documentImpairmentDelta === 0 ? '—' : money(b.documentImpairmentDelta)}</td>
+              <td className="num">{b.documentImpairmentDelta === '0.00' ? '—' : money(b.documentImpairmentDelta)}</td>
             </tr>
           ))}
         </tbody>

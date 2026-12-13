@@ -90,7 +90,7 @@ public sealed record AssetValueChangeLineInput(long AssetId, decimal? Amount = n
     string? BookCode = null, int? NewDepreciationProfileId = null, decimal? NewSalvageValue = null, decimal? NewUnitsTotal = null, int? NewAssetGroupId = null,
     int? NewClassificationId = null, byte? ReclassCause = null, decimal? ReplacementCost = null);
 
-public sealed record AssetValueChangeLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
+public sealed record AssetValueChangeLineData(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     int AssetGroupId, byte ComponentPolicy, string? BookCode, decimal? Amount, short? RemainingLifeMonths, bool AsComponent, string? ComponentName,
     long? ComponentAssetId, string? ComponentInventoryNumber, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, int? NewAssetGroupId,
     int? NewDepreciationProfileId, decimal? NewSalvageValue, decimal? NewUnitsTotal, string? Notes, decimal? RecoverableValue, int? NewClassificationId = null,
@@ -100,18 +100,18 @@ public sealed record AssetValueChangeLineDto(long Id, short LineNumber, long Ass
 /// Un regim al unei fise din document (si al componentelor create): valorile si durata curente, lunile ramase si sumele documentului (documentul se
 /// citeste numai cu dreptul de a vedea valorile).
 /// </summary>
-public sealed record AssetValueChangeBookDto(long AssetId, string BookCode, short UsefulLifeMonths, int RemainingMonths, decimal GrossValue,
+public sealed record AssetValueChangeBookData(long AssetId, string BookCode, short UsefulLifeMonths, int RemainingMonths, decimal GrossValue,
     decimal AccumulatedDepreciation, decimal Impairment, decimal NetValue, decimal RevaluationReserve, decimal DocumentGrossDelta,
     decimal DocumentImpairmentDelta, decimal DocumentDepreciationDelta, decimal DocumentReserveDelta);
 
 /// <summary>Documentul de modificare a valorii (m4-02 - m4-05). Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat.</summary>
-public sealed record AssetValueChangeDto(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string ChangeKind, string? Number,
+public sealed record AssetValueChangeData(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string ChangeKind, string? Number,
     DateOnly DocumentDate, DateOnly EffectiveMonth, int? ReasonId, string? ReasonName, long? ConstructionId, string? ConstructionName, byte Status,
     string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy,
-    IReadOnlyList<AssetValueChangeLineDto> Lines, IReadOnlyList<AssetValueChangeBookDto> Books, byte[] RowVersion);
+    IReadOnlyList<AssetValueChangeLineData> Lines, IReadOnlyList<AssetValueChangeBookData> Books, byte[] RowVersion);
 
 public sealed record AssetValueChangeListItemDto(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode,
-    string ChangeKind, byte Status, string? ReasonName, int AssetCount, decimal? Amount);
+    string ChangeKind, byte Status, string? ReasonName, int AssetCount, string? Amount);
 
 public sealed record SavedAssetValueChange(long Id, byte[] RowVersion);
 
@@ -142,7 +142,7 @@ public interface IAssetValueChangeStore
     Task<IReadOnlyList<AssetValueChangeListItemDto>> ListAsync(int companyId, string? changeKind, byte? status, DateOnly? from, DateOnly? to,
         CancellationToken ct);
 
-    Task<AssetValueChangeDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<AssetValueChangeData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedAssetValueChange> SaveAsync(AssetValueChangeRecord record, int userId, CancellationToken ct);
 
@@ -297,7 +297,7 @@ internal sealed class ReverseAssetValueChangeValidator : AbstractValidator<Rever
 /// </summary>
 public static class ValueChangeAccounting
 {
-    public static AccountingPayload? Build(AssetValueChangeDto document, PostedValueChange posted, string behavior, SettledConstruction? construction,
+    public static AccountingPayload? Build(AssetValueChangeData document, PostedValueChange posted, string behavior, SettledConstruction? construction,
         DateOnly date, bool reversal)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -364,7 +364,7 @@ public static class ValueChangeAccounting
     /// Deprecierea si reluarea (M4.3; C2, modelul MijlocFixModificat): AssetImpairment pe fiecare linie, cu suma de pe BOOK, grupa („29xx”), fisa si
     /// centrul de cost, si operatia IMPAIRMENT („6813 = 29xx”) sau IMPAIRMENT_REVERSAL („29xx = 7813”). La stornare sumele au semn opus.
     /// </summary>
-    private static AccountingPayload? Impairment(AssetValueChangeDto document, PostedValueChange posted, DateOnly date, bool reversal)
+    private static AccountingPayload? Impairment(AssetValueChangeData document, PostedValueChange posted, DateOnly date, bool reversal)
     {
         var sign = (reversal ? -1m : 1m) * (document.ChangeKind == ValueChangeKinds.Impairment ? 1m : -1m);
         var components = new List<AccountingComponent>();
@@ -393,7 +393,7 @@ public static class ValueChangeAccounting
     }
 
     /// <summary>Reevaluarea (M4.4): componentele AssetRevaluation ale fiecarei linii, din efectul pe BOOK (RevaluationCalculator.Components).</summary>
-    private static AccountingPayload? Revaluation(AssetValueChangeDto document, PostedValueChange posted, DateOnly date, bool reversal)
+    private static AccountingPayload? Revaluation(AssetValueChangeData document, PostedValueChange posted, DateOnly date, bool reversal)
     {
         var components = new List<AccountingComponent>();
         foreach (var line in posted.Lines)
@@ -417,7 +417,7 @@ public static class ValueChangeAccounting
     /// Reclasificarea (M4.6): soldurile BOOK ale fisei (RECLASS_IN) trec din conturile grupei vechi in cele ale grupei noi: „21x nou = 21x vechi”,
     /// „28xx vechi = 28xx nou”, „29xx vechi = 29xx nou”, „105 vechi = 105 nou”; componentele ...In au grupa noua, ...Out grupa veche.
     /// </summary>
-    private static AccountingPayload? Reclassification(AssetValueChangeDto document, PostedValueChange posted, DateOnly date, bool reversal)
+    private static AccountingPayload? Reclassification(AssetValueChangeData document, PostedValueChange posted, DateOnly date, bool reversal)
     {
         var sign = reversal ? -1m : 1m;
         var components = new List<AccountingComponent>();
@@ -476,7 +476,7 @@ internal sealed class AssetValueChangeQueryHandlers(IAssetValueChangeStore store
         store.ListAsync(context.CompanyId, request.ChangeKind, request.Status, request.DateFrom, request.DateTo, cancellationToken);
 
     public async Task<AssetValueChangeDto> Handle(GetAssetValueChange request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ValueChangeRules.NotFound()).ToDto();
 }
 
 internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
@@ -757,7 +757,7 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     }
 
     /// <summary>Documentul justificativ cerut de tranzactie (M4 2 regula 6): cel putin un atasament pe document, altfel 65430.</summary>
-    private async Task EnsureJustifiedAsync(AssetValueChangeDto document, CancellationToken ct)
+    private async Task EnsureJustifiedAsync(AssetValueChangeData document, CancellationToken ct)
     {
         if (!ValueChangeKinds.NeedsJustification(document.ChangeKind))
         {
@@ -774,7 +774,7 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     }
 
     /// <summary>Investitia decontata (MVM-MODM cu investitie): totalurile si starea ei se recalculeaza; grupa si proiectul merg in nota.</summary>
-    private async Task<SettledConstruction?> ConstructionAsync(AssetValueChangeDto document, CancellationToken ct)
+    private async Task<SettledConstruction?> ConstructionAsync(AssetValueChangeData document, CancellationToken ct)
     {
         if (document.ConstructionId is not { } id)
         {
@@ -787,14 +787,14 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
     }
 
     /// <summary>Planul fiselor si al componentelor, din luna efectului (decizia 3 a detalierii M4).</summary>
-    private Task PlanAsync(AssetValueChangeDto document, PostedValueChange posted, CancellationToken ct)
+    private Task PlanAsync(AssetValueChangeData document, PostedValueChange posted, CancellationToken ct)
     {
         var assets = posted.Lines.Select(l => l.AssetId).Concat(posted.Lines.Where(l => l.ComponentAssetId is not null).Select(l => l.ComponentAssetId!.Value))
             .Distinct().ToList();
         return plans.RebuildAsync(assets, FixedAssetDocumentTypes.AssetValueChange, document.Id, ct, effectiveMonth: document.EffectiveMonth);
     }
 
-    private async Task EnqueueAsync(AssetValueChangeDto document, PostedValueChange posted, SettledConstruction? construction, DateOnly date, bool reversal,
+    private async Task EnqueueAsync(AssetValueChangeData document, PostedValueChange posted, SettledConstruction? construction, DateOnly date, bool reversal,
         CancellationToken ct)
     {
         var tx = await transactions.GetAsync(document.TransactionTypeId, ct).ConfigureAwait(false);

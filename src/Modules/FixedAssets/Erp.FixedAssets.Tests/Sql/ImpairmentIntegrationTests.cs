@@ -133,8 +133,8 @@ public sealed class ImpairmentIntegrationTests(FixedAssetsDatabase database) : F
 
         var done = await Send(new GetAssetValueChange(current.Id));
         Assert.Equal((byte)3, done.Status);
-        Assert.Equal(14_400m, done.Lines.Single().Amount);
-        Assert.Equal(48_000m, done.Lines.Single().RecoverableValue);
+        Assert.Equal("14400.00", done.Lines.Single().Amount);
+        Assert.Equal("48000.00", done.Lines.Single().RecoverableValue);
         Assert.Equal(14_400m, await Impairment(van));
         Assert.Equal(0m, await Impairment(van, "TAX"));
 
