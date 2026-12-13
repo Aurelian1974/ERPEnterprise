@@ -20,12 +20,12 @@ const kindKey = (kind: number) => `fa.bt.kind.${String(kind)}` as TextKey;
 const statusKey = (status: number) => `fa.bt.status.${String(status)}` as TextKey;
 
 const emptyDraft = (): ThirdPartyDraft => ({
-  id: null, kind: 1, inventoryNumber: '', name: '', owner: undefined, contractNumber: '', contractStart: '', contractEnd: '', declaredValue: 0,
+  id: null, kind: 1, inventoryNumber: '', allocateNumber: true, name: '', owner: undefined, contractNumber: '', contractStart: '', contractEnd: '', declaredValue: 0,
   locationId: 0, employeeId: 0, receivedOn: todayIso(), notes: '', rowVersion: null,
 });
 
 const fromRow = (r: ThirdPartyAsset): ThirdPartyDraft => ({
-  id: r.id, kind: r.kind, inventoryNumber: r.inventoryNumber ?? '', name: r.name, owner: { id: r.ownerPartnerId, name: r.ownerName },
+  id: r.id, kind: r.kind, inventoryNumber: r.inventoryNumber ?? '', allocateNumber: false, name: r.name, owner: { id: r.ownerPartnerId, name: r.ownerName },
   contractNumber: r.contractNumber ?? '', contractStart: r.contractStart ?? '', contractEnd: r.contractEnd ?? '', declaredValue: r.declaredValue,
   locationId: r.locationId, employeeId: r.employeeId ?? 0, receivedOn: r.receivedOn, notes: r.notes ?? '', rowVersion: r.rowVersion,
 });
@@ -108,7 +108,13 @@ export function ThirdPartyAssetsPage() {
               </select>
             </label>
             <label className="stacked">{t('fa.bt.number')}
-              <input className="cell-input" value={draft.inventoryNumber} maxLength={30} onChange={(e) => setDraft({ ...draft, inventoryNumber: e.target.value })} />
+              <input className="cell-input" value={draft.inventoryNumber} maxLength={30} placeholder={draft.allocateNumber ? t('fa.bt.numberFromSeries') : undefined}
+                onChange={(e) => setDraft({ ...draft, inventoryNumber: e.target.value })} />
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={draft.allocateNumber} disabled={draft.inventoryNumber.trim() !== ''}
+                onChange={(e) => setDraft({ ...draft, allocateNumber: e.target.checked })} />
+              {t('fa.bt.allocateNumber')}
             </label>
             <label className="stacked">{t('fa.bt.name')}
               <input className="cell-input" value={draft.name} maxLength={200} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />

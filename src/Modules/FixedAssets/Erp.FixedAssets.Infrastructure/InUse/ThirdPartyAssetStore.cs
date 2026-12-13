@@ -26,7 +26,7 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
         {
             CompanyId = companyId, UserId = userId, record.Id, record.Kind, record.InventoryNumber, record.Name, record.OwnerPartnerId, record.ContractNumber,
             ContractStart = Day(record.ContractStart), ContractEnd = Day(record.ContractEnd), record.DeclaredValue, record.LocationId, record.EmployeeId,
-            ReceivedOn = Day(record.ReceivedOn), record.Notes, record.RowVersion,
+            ReceivedOn = Day(record.ReceivedOn), record.Notes, record.RowVersion, record.AllocateNumber,
         }, ct)).ConfigureAwait(false);
         return (new SavedThirdPartyAsset(row.Id, row.RowVersion), row.IsNew);
     }

@@ -10438,6 +10438,8 @@ export const ro = {
   'fa.bt.all': 'Toate',
   'fa.bt.state': 'Stare',
   'fa.bt.number': 'Nr.',
+  'fa.bt.allocateNumber': 'Număr din seria obiectelor de inventar',
+  'fa.bt.numberFromSeries': 'se alocă la salvare',
   'fa.bt.name': 'Denumire',
   'fa.bt.owner': 'Proprietar',
   'fa.bt.contract': 'Contract',

@@ -103,4 +103,29 @@ public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database
         Assert.Equal(new DateOnly(2026, 12, 10), closed.Single(a => a.Id == press.Id).ReturnedOn);
         Assert.Equal((byte)9, closed.Single(a => a.Id == pallets.Id).Status);
     }
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-3.6")]
+    public async Task The_inventory_number_comes_from_the_in_use_series_and_a_typed_series_number_moves_the_series_on()
+    {
+        // Plan 5.1: numarul din seria implicita a obiectelor de inventar, nu doar text liber; un numar scris in forma seriei o avanseaza.
+        Permissions.UnionWith([FixedAssetsPermissions.InUseView, FixedAssetsPermissions.ThirdPartyManage]);
+        var owner = await Owner();
+        var hall = await Location();
+        var (prefix, next, padding) = await Query<(string, long, byte)>("""
+            SELECT Prefix, NextNumber, Padding FROM fa.InventoryNumberSeries WHERE CompanyId = @CompanyId AND Kind = 2 AND IsDefault = 1 AND IsActive = 1
+            """, new { Database.CompanyId });
+        string Format(long value) => $"{prefix} {value.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(padding, '0')}";
+
+        var allocated = await Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Custody, null, "Frigider distribuitor", owner, null, null, null, 0m, hall,
+            null, Received, null, null, AllocateNumber: true));
+        Assert.Equal(Format(next), (await Send(new GetThirdPartyAssets())).Single(a => a.Id == allocated.Id).InventoryNumber);
+
+        await Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Custody, Format(next + 5), "Automat de cafea", owner, null, null, null, 0m, hall, null,
+            Received, null, null));
+        Assert.Equal(next + 6, await Query<long>(
+            "SELECT NextNumber FROM fa.InventoryNumberSeries WHERE CompanyId = @CompanyId AND Kind = 2 AND IsDefault = 1", new { Database.CompanyId }));
+
+        Assert.Equal("FA_INUSE_INVALID", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Custody,
+            Format(next).ToLowerInvariant(), "Dublură", owner, null, null, null, 0m, hall, null, Received, null, null)))).Code);
+    }
 }

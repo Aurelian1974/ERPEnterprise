@@ -24,12 +24,13 @@ describe('bunurile terților (M6.7, m6-05)', () => {
 
   it('trimite câmpurile goale ca null și persoana lipsă fără Id', () => {
     const draft: ThirdPartyDraft = {
-      id: null, kind: 2, inventoryNumber: ' ', name: ' Paleți ', owner: { id: 7, name: 'Client' }, contractNumber: '', contractStart: '', contractEnd: '2027-03-31',
+      id: null, kind: 2, inventoryNumber: ' ', allocateNumber: true, name: ' Paleți ', owner: { id: 7, name: 'Client' }, contractNumber: '', contractStart: '', contractEnd: '2027-03-31',
       declaredValue: 3_360, locationId: 4, employeeId: 0, receivedOn: '2026-12-01', notes: '', rowVersion: null,
     };
     expect(saveBody(draft)).toEqual({
       id: null, kind: 2, inventoryNumber: null, name: 'Paleți', ownerPartnerId: 7, contractNumber: null, contractStart: null, contractEnd: '2027-03-31',
-      declaredValue: 3_360, locationId: 4, employeeId: null, receivedOn: '2026-12-01', notes: null, rowVersion: null,
+      declaredValue: 3_360, locationId: 4, employeeId: null, receivedOn: '2026-12-01', notes: null, rowVersion: null, allocateNumber: true,
     });
+    expect(saveBody({ ...draft, inventoryNumber: 'BT-7' }).allocateNumber).toBe(false);
   });
 });

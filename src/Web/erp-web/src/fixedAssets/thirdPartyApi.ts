@@ -17,6 +17,8 @@ export interface ThirdPartyDraft {
   readonly id: number | null;
   readonly kind: number;
   readonly inventoryNumber: string;
+  /** Fără număr scris: următorul număr din seria obiectelor de inventar. */
+  readonly allocateNumber: boolean;
   readonly name: string;
   readonly owner: { id: number; name: string } | undefined;
   readonly contractNumber: string;
@@ -54,7 +56,7 @@ export function saveBody(d: ThirdPartyDraft) {
     id: d.id, kind: d.kind, inventoryNumber: nullable(d.inventoryNumber), name: d.name.trim(), ownerPartnerId: d.owner?.id ?? 0,
     contractNumber: nullable(d.contractNumber), contractStart: nullable(d.contractStart), contractEnd: nullable(d.contractEnd),
     declaredValue: d.declaredValue, locationId: d.locationId, employeeId: d.employeeId === 0 ? null : d.employeeId, receivedOn: d.receivedOn,
-    notes: nullable(d.notes), rowVersion: d.rowVersion,
+    notes: nullable(d.notes), rowVersion: d.rowVersion, allocateNumber: d.allocateNumber && d.inventoryNumber.trim() === '',
   };
 }
 

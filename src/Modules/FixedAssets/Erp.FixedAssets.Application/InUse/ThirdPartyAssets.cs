@@ -25,7 +25,7 @@ public sealed record SavedThirdPartyAsset(long Id, byte[] RowVersion);
 
 public sealed record ThirdPartyAssetRecord(long? Id, byte Kind, string? InventoryNumber, string Name, int OwnerPartnerId, string? ContractNumber,
     DateOnly? ContractStart, DateOnly? ContractEnd, decimal DeclaredValue, int LocationId, int? EmployeeId, DateOnly ReceivedOn, string? Notes,
-    byte[]? RowVersion);
+    byte[]? RowVersion, bool AllocateNumber = false);
 
 /// <summary>Portul bunurilor tertilor (fa.usp_ThirdPartyAsset_*).</summary>
 public interface IThirdPartyAssetStore
@@ -47,9 +47,10 @@ public sealed record GetThirdPartyAssets(byte? Status = null, int? OwnerPartnerI
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.ThirdPartyManage)]
 [Audited("FixedAssets.ThirdPartyAsset.Save")]
+// AllocateNumber: fara numar scris, se ia urmatorul numar din seria implicita a obiectelor de inventar (plan 5.1).
 public sealed record SaveThirdPartyAsset(long? Id, byte Kind, string? InventoryNumber, string Name, int OwnerPartnerId, string? ContractNumber,
     DateOnly? ContractStart, DateOnly? ContractEnd, decimal DeclaredValue, int LocationId, int? EmployeeId, DateOnly ReceivedOn, string? Notes,
-    byte[]? RowVersion) : ICommand<SavedThirdPartyAsset>;
+    byte[]? RowVersion, bool AllocateNumber = false) : ICommand<SavedThirdPartyAsset>;
 
 /// <summary>Restituirea proprietarului (Cancel = false, cu data) sau anularea inregistrarii gresite (Cancel = true).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -104,7 +105,7 @@ internal sealed class ThirdPartyAssetHandlers(IThirdPartyAssetStore store, IOutb
 
         var (saved, isNew) = await store.SaveAsync(context.CompanyId, context.UserId, new ThirdPartyAssetRecord(request.Id, request.Kind,
             request.InventoryNumber, request.Name, request.OwnerPartnerId, request.ContractNumber, request.ContractStart, request.ContractEnd,
-            request.DeclaredValue, request.LocationId, request.EmployeeId, request.ReceivedOn, request.Notes, request.RowVersion), cancellationToken)
+            request.DeclaredValue, request.LocationId, request.EmployeeId, request.ReceivedOn, request.Notes, request.RowVersion, request.AllocateNumber), cancellationToken)
             .ConfigureAwait(false);
         if (isNew)
         {

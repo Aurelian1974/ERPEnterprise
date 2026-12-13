@@ -43053,6 +43053,8 @@ export interface components {
             notes: null | string;
             /** Format: byte */
             rowVersion: null | string;
+            /** @default false */
+            allocateNumber: boolean;
         };
         SaveTransactionType: {
             /** Format: int32 */
