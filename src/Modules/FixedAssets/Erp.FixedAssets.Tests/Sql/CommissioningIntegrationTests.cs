@@ -175,8 +175,17 @@ public sealed class CommissioningIntegrationTests(FixedAssetsDatabase database) 
             SELECT TOP (1) Id, CAST(MinLifeYears * 12 AS smallint) FROM fa.AssetClassification
             WHERE Code LIKE '2.1.%' AND IsSelectable = 1 AND ValidTo IS NULL AND MinLifeYears = ROUND(MinLifeYears, 0) ORDER BY Code
             """);
-        AssetIntakeLineInput Line(int? classification) => new("Strung CNC", group, classification, 90_000m, LocationId: location, ResponsibleEmployeeId: emp,
-            Books: [new AssetIntakeBookInput("BOOK", linear, months), new AssetIntakeBookInput("TAX", super, months)]);
+        // Fara clasa pe linie se aplica clasa grupei: durata din intervalul ei, ca refuzul sa vina din metoda, nu din durata.
+        var groupMonths = await Query<short>("""
+            SELECT CAST(CEILING(c.MinLifeYears) * 12 AS smallint) FROM fa.AssetGroup AS g JOIN fa.AssetClassification AS c ON c.Id = g.DefaultClassificationId
+            WHERE g.Id = @Group
+            """, new { Group = group });
+        AssetIntakeLineInput Line(int? classification)
+        {
+            var life = classification is null ? groupMonths : months;
+            return new("Strung CNC", group, classification, 90_000m, LocationId: location, ResponsibleEmployeeId: emp,
+                Books: [new AssetIntakeBookInput("BOOK", linear, life), new AssetIntakeBookInput("TAX", super, life)]);
+        }
         async Task<AssetIntakeDto> Validated(int? classification)
         {
             var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), Day, null, null, "Aport 4/2026", null, null, false, null,
