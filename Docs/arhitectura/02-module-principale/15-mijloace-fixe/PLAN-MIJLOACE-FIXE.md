@@ -475,7 +475,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
 - Previzualizarea cu discount pe linie înainte de salvare (M5.3).
 - Decizia de imputare tipărită (macheta m5-04) (M5.6).
-- Exportul Excel din m6-05 (M6.7).
 - Grila formularelor `cols3` pentru tot modulul (M6.7).
 - Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a).
 - Scanarea offline cu service worker (lista și pentru alte locații), poza atașată și offline, tipărirea etichetelor locațiilor (M7.2).

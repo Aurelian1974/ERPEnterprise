@@ -8,6 +8,7 @@ import { useNotifier } from '../components/Notifier';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
+import { ReportExport } from '../finance/reportExport';
 import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
@@ -39,6 +40,12 @@ export function ThirdPartyAssetsPage() {
   const [owner, setOwner] = useState<{ id: number; name: string } | undefined>();
   const [expiring, setExpiring] = useState(false);
   const list = useThirdPartyAssets({ status, ownerPartnerId: owner?.id, expiringDays: expiring ? 90 : undefined });
+  // Exportul ia aceleasi filtre ca lista (plan 5.1, sesiunea 6 E6): starea, proprietarul, expirarea in 90 de zile.
+  const exportQuery = {
+    ...(status !== undefined ? { status } : {}),
+    ...(owner !== undefined ? { partnerId: owner.id } : {}),
+    ...(expiring ? { days: 90 } : {}),
+  };
   const lookups = useDocumentLookups();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -85,7 +92,10 @@ export function ThirdPartyAssetsPage() {
           <h1>{t('menu.faThirdParty')}</h1>
           <div className="sub2">{t('fa.bt.subtitle')}</div>
         </div>
-        <div className="actions"><button type="button" className="btn primary" onClick={() => edit(emptyDraft())}>{t('fa.bt.new')}</button></div>
+        <div className="actions">
+          <ReportExport path="/api/fixed-assets/reports/third-party/export" query={exportQuery} fileName="bunuri-terti.xlsx" />
+          <button type="button" className="btn primary" onClick={() => edit(emptyDraft())}>{t('fa.bt.new')}</button>
+        </div>
       </div>
       <div className="toolbar-row">
         <select className="cell-input" style={{ width: 'auto' }} aria-label={t('fa.bt.state')} value={status ?? 0} onChange={(e) => setStatus(Number(e.target.value) || undefined)}>

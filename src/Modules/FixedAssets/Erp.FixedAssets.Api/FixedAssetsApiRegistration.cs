@@ -600,10 +600,11 @@ public static class FixedAssetsApiRegistration
             .WithName("PrintAssetSheet").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapGet("/reports/{code}/export", async (string code, int? minAgeDays, int? days, DateOnly? from, DateOnly? to, ReportFormat? format, DateOnly? periodMonth,
-            long? assetId, string? bookCode, int? year, int? employeeId, int? assetGroupId, int? transactionTypeId, ISender sender, CancellationToken ct) =>
+            long? assetId, string? bookCode, int? year, int? employeeId, int? assetGroupId, int? transactionTypeId, byte? status, int? partnerId, ISender sender,
+            CancellationToken ct) =>
             {
                 var file = await sender.Send(new ExportFixedAssetReport(code, minAgeDays, days, from, to, format ?? ReportFormat.Excel, periodMonth, assetId, bookCode, year,
-                    employeeId, assetGroupId, transactionTypeId), ct);
+                    employeeId, assetGroupId, transactionTypeId, status, partnerId), ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("ExportFixedAssetReport").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);

@@ -2,6 +2,7 @@ using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Reporting;
 using Erp.FixedAssets.Application.Configuration;
+using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
@@ -103,6 +104,9 @@ public static class RegisterReportCodes
     public const string DepreciationStatement = "depreciation-statement";
     public const string NumberRegister = "number-register";
     public const string InUseGrouped = "in-use-grouped";
+
+    /// <summary>Lista bunurilor tertilor din m6-05 (pasul 5.1, sesiunea 6 E6), cu filtrele ecranului: Status, PartnerId (proprietarul), Days (expira in).</summary>
+    public const string ThirdParty = "third-party";
 }
 
 /// <summary>Gruparea raportului „Obiecte in folosinta”: 1 grupa articolului, 2 locatia, 3 centrul de cost, 4 vechimea darii, 5 articolul.</summary>
@@ -336,7 +340,7 @@ internal static class RegisterReportTables
     public static string AgeBucket(long? key) => key is >= 1 and <= 3 ? Ages[key.Value] : "—";
 
     public static bool Handles(string code) => code is RegisterReportCodes.GroupBalance or RegisterReportCodes.DepreciationStatement
-        or RegisterReportCodes.NumberRegister or RegisterReportCodes.InUseGrouped;
+        or RegisterReportCodes.NumberRegister or RegisterReportCodes.InUseGrouped or RegisterReportCodes.ThirdParty;
 
     public static async Task<(ReportTable Table, string FileName)> BuildAsync(ISender sender, ExportFixedAssetReport request, DateOnly today,
         CancellationToken ct)
@@ -396,6 +400,26 @@ internal static class RegisterReportTables
                             Status(r.Status), r.DisposalDate is { } d ? ReportText.Day(d) : null])],
                         [$"Ultimul număr alocat {page.LastNumber}; {page.Numbers} numere; ieșite în {today.Year}: {page.DisposedThisYear}; anulate: {page.Cancelled}"]),
                         $"registru-numere-{today:yyyyMMdd}");
+                }
+
+            case RegisterReportCodes.ThirdParty:
+                {
+                    var rows = await sender.Send(new GetThirdPartyAssets(request.Status, request.PartnerId, request.EmployeeId, request.Days), ct)
+                        .ConfigureAwait(false);
+                    var notes = new List<string> { $"Bunurile terților la {ReportText.Day(today)}: {rows.Count}, valoarea declarată {ReportText.Money(rows.Sum(r => r.DeclaredValue))}" };
+                    notes.AddRange(rows.GroupBy(r => r.OffBalanceAccountCode).OrderBy(g => g.Key, StringComparer.Ordinal)
+                        .Select(g => $"Contul {g.Key}: {ReportText.Money(g.Sum(r => r.DeclaredValue))}"));
+                    return (new ReportTable("Bunurile terților", "Bunurile tertilor", [
+                            new("number", "Nr. inventar"), new("name", "Denumire"), new("kind", "Felul"), new("account", "Cont"), new("owner", "Proprietar"),
+                            new("contract", "Contract"), new("start", "De la"), new("end", "Până la"), new("value", "Valoare declarată", true),
+                            new("location", "Locația"), new("person", "Persoana"), new("received", "Primit la"), new("status", "Starea"),
+                        ],
+                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.InventoryNumber, r.Name, r.Kind == ThirdPartyKinds.Rented ? "chirie / leasing" : "custodie",
+                            r.OffBalanceAccountCode, r.OwnerName, r.ContractNumber, r.ContractStart is { } cs ? ReportText.Day(cs) : null,
+                            r.ContractEnd is { } ce ? ReportText.Day(ce) : null,
+                            ReportText.Money(r.DeclaredValue), r.LocationName, r.EmployeeName, ReportText.Day(r.ReceivedOn),
+                            r.Status switch { 1 => "activ", 2 => "restituit", _ => "anulat" }])],
+                        notes), $"bunuri-terti-{today:yyyyMMdd}");
                 }
 
             default:

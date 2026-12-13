@@ -2,6 +2,7 @@ using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.InUse;
+using Erp.FixedAssets.Application.Reports;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Infrastructure.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +103,14 @@ public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database
         Assert.Equal((byte)2, closed.Single(a => a.Id == press.Id).Status);
         Assert.Equal(new DateOnly(2026, 12, 10), closed.Single(a => a.Id == press.Id).ReturnedOn);
         Assert.Equal((byte)9, closed.Single(a => a.Id == pallets.Id).Status);
+
+        // Exportul din m6-05 (plan 5.1, sesiunea 6 E6) ia aceleasi filtre ca lista: proprietarul, toate starile, in CSV.
+        Permissions.Add(FixedAssetsPermissions.AssetView);
+        var csv = System.Text.Encoding.UTF8.GetString((await Send(new ExportFixedAssetReport(RegisterReportCodes.ThirdParty, Format: ReportFormat.Csv,
+            PartnerId: owner))).Content);
+        Assert.Contains("Presă hidraulică 200 t", csv, StringComparison.Ordinal);
+        Assert.Contains("restituit", csv, StringComparison.Ordinal);
+        Assert.Contains("anulat", csv, StringComparison.Ordinal);
     }
     [Fact]
     [Trait("Criteriu", "02.15-M6-3.6")]

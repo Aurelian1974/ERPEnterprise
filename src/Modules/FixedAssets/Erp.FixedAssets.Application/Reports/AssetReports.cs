@@ -76,7 +76,7 @@ public sealed record GetAssetIntakeSummary(DateOnly? From = null, DateOnly? To =
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record ExportFixedAssetReport(string Code, int? MinAgeDays = null, int? Days = null, DateOnly? From = null, DateOnly? To = null,
     ReportFormat Format = ReportFormat.Excel, DateOnly? PeriodMonth = null, long? AssetId = null, string? BookCode = null, int? Year = null,
-    int? EmployeeId = null, int? AssetGroupId = null, int? TransactionTypeId = null)
+    int? EmployeeId = null, int? AssetGroupId = null, int? TransactionTypeId = null, byte? Status = null, int? PartnerId = null)
     : IQuery<ExportedFile>;
 
 /// <summary>Verificarile parametrilor (pipeline-ul valideaza doar comenzile, deci interogarile se verifica in handler).</summary>
