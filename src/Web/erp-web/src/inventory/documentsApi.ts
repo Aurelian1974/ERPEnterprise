@@ -93,6 +93,19 @@ export interface EditorLine {
   readonly inventoryObject?: boolean;
 }
 
+/**
+ * Inca un primitor pentru acelasi obiect de inventar (M6.2): o linie noua, imediat dupa cea data, cu acelasi articol, cantitatea de completat si
+ * fara primitor; cantitatile se impart de utilizator (darea automata pastreaza fiecare linie cu primitorul ei).
+ */
+export function splitLine(lines: readonly EditorLine[], index: number): EditorLine[] {
+  const source = lines[index];
+  if (source === undefined) {
+    return [...lines];
+  }
+  const copy: EditorLine = { ...source, qty: '', employee: null, locationId: source.locationId ?? '' };
+  return [...lines.slice(0, index + 1), copy, ...lines.slice(index + 1)];
+}
+
 export function toLinesBody(lines: readonly EditorLine[]): SaveStockDocument['lines'] {
   return lines.map((l) => ({
     itemVariantId: l.itemVariantId, uomId: null, qty: l.qty.trim().replace(',', '.'), uomFactor: '1',
@@ -136,6 +149,22 @@ export function useMovementReasons() {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/movement-reasons', { signal })),
     staleTime: 5 * 60_000,
   });
+}
+
+/** Locatiile primitoare ale bonului de consum, prin Stocuri (dreptul bonului, fara drepturile Nucleului; 02.15 M6.2). */
+export function useReceiverLocations(enabled: boolean) {
+  return useQuery({
+    queryKey: ['inventory', 'receivers'] as const,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/receivers', { signal })).locations,
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+/** Primitorii bonului de consum cautati dupa nume sau marca (angajatii activi ai firmei curente). */
+export async function searchReceivers(search: string): Promise<{ id: number; name: string }[]> {
+  const choices = unwrap(await api.GET('/api/inventory/receivers', { params: { query: { search } } }));
+  return choices.employees.map((e) => ({ id: e.id, name: e.name }));
 }
 
 export function useTransitShipments(openOnly: boolean) {

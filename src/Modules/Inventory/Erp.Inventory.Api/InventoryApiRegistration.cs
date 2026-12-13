@@ -121,6 +121,8 @@ public static class InventoryApiRegistration
             .WithName("GetStockDocument").Produces<StockDocumentDto>().ProducesProblem(StatusCodes.Status404NotFound);
         inventory.MapGet("/movement-reasons", (ISender sender, CancellationToken ct) => sender.Send(new GetMovementReasons(), ct))
             .WithName("GetMovementReasons").Produces<IReadOnlyList<MovementReasonDto>>();
+        inventory.MapGet("/receivers", (string? search, ISender sender, CancellationToken ct) => sender.Send(new GetReceiverChoices(search), ct))
+            .WithName("GetReceiverChoices").Produces<ReceiverChoicesDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         inventory.MapPost("/documents", (SaveStockDocument body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
             .WithName("CreateStockDocument").Saves();
         inventory.MapPut("/documents/{id:int}", (int id, SaveStockDocument body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))

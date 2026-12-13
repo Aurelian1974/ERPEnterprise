@@ -456,7 +456,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Funcționalitate (server)**
 
-- Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
 - Inventarierea: componentele (fișe cu părinte) în listă (M7.1). Ca linii proprii ar apărea ca lipsă, deși se inventariază odată cu bunul principal; cere decizia: afișare informativă sub bunul principal, fără scanare proprie (propunere), sau linii scanabile. Restul punctului făcut la 13.12.2026 (sesiunea 4, S5): sursa liniei noi în avertisment, decizia atașată, coloanele valorii de inventar și deprecierii (M7, precizarea 5.1 la M7.1).
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**

@@ -21,9 +21,11 @@ export function CountSelect({ value, onChange, minStatus = 1 }: {
 }
 
 /** Alegerea unui angajat al firmei dupa nume (comisia, imputarile). */
-export function EmployeePicker({ value, onChange, placeholder }: {
+export function EmployeePicker({ value, onChange, placeholder, search: searchFn }: {
   readonly value: { id: number; name: string } | undefined; readonly onChange: (e: { id: number; name: string } | undefined) => void;
   readonly placeholder: string;
+  /** Cautarea proprie a modulului (de exemplu primitorii bonului prin Stocuri); implicit lista angajatilor din Nucleu. */
+  readonly search?: (text: string) => Promise<{ id: number; name: string }[]>;
 }) {
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<{ id: number; name: string }[]>([]);
@@ -32,6 +34,10 @@ export function EmployeePicker({ value, onChange, placeholder }: {
   }
   const find = async () => {
     try {
+      if (searchFn !== undefined) {
+        setOptions(await searchFn(search.trim()));
+        return;
+      }
       const page = unwrap(await api.GET('/api/core/employees', { params: { query: { Search: search.trim(), IsActive: true, Page: 1, PageSize: 10 } } }));
       setOptions(page.items.map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}` })));
     } catch {

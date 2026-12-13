@@ -6,13 +6,12 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import {
-  ApprovalStatus, approvalLabel, documentKeys, documentsApi, documentTypes, DocumentStatus, statusLabel, toLinesBody, useMovementReasons,
-  useStockDocument, useStockDocuments, type EditorLine, type StockDocument,
+  ApprovalStatus, approvalLabel, documentKeys, documentsApi, documentTypes, DocumentStatus, searchReceivers, splitLine, statusLabel, toLinesBody, useMovementReasons,
+  useReceiverLocations, useStockDocument, useStockDocuments, type EditorLine, type StockDocument,
 } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
 import { EmployeePicker } from './CountPickers';
-import { useOrgTree } from '../org/orgApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
@@ -141,8 +140,9 @@ function DocumentEditor({ type, document, user, onSaved }: {
     employee: l.employeeId == null ? null : { id: l.employeeId, name: l.employeeName ?? String(l.employeeId) },
     locationId: l.locationId == null ? '' : String(l.locationId), inventoryObject: l.isInventoryObject === true,
   })));
-  const tree = useOrgTree();
-  const locations = (tree.data?.locations ?? []).filter((x) => x.companyId === user.companyId && x.isActive);
+  // Primitorii si locatiile vin prin Stocuri, cu dreptul bonului: gestionarul nu are drepturile Nucleului (M6.2).
+  const receiverLocations = useReceiverLocations(info.receivers === true);
+  const locations = receiverLocations.data ?? [];
   const [rejectNote, setRejectNote] = useState('');
   // Validarea, aprobarea si stornarea lucreaza pe versiunea salvata: cu modificari nesalvate, intai „Salvează”.
   const snapshot = JSON.stringify([date, from, to, reason, notes, lines]);
@@ -271,7 +271,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
                     {line.inventoryObject === false
                       ? '—'
                       : draft
-                        ? <EmployeePicker value={line.employee ?? undefined} placeholder={t('inv.doc.receiver')}
+                        ? <EmployeePicker value={line.employee ?? undefined} placeholder={t('inv.doc.receiver')} search={searchReceivers}
                           onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, employee: e ?? null } : l)))} />
                         : (line.employee?.name ?? '—')}
                   </td>
@@ -281,7 +281,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
                     {line.inventoryObject === false
                       ? '—'
                       : (
-                        <select className="cell-input" value={line.locationId ?? ''} aria-label={t('inv.doc.receiverLocation')}
+                        <select className="cell-input" value={line.locationId ?? ''} aria-label={t('inv.doc.receiverLocation')} disabled={!draft}
                           onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, locationId: e.target.value } : l)))}>
                           <option value="">{t('common.none')}</option>
                           {locations.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
@@ -292,6 +292,10 @@ function DocumentEditor({ type, document, user, onSaved }: {
                 {!draft && <td className="num">{document?.lines[index]?.costAmountPosted ?? ''}</td>}
                 {draft && (
                   <td>
+                    {info.receivers === true && line.inventoryObject !== false && (
+                      <button type="button" className="btn ghost small" title={t('inv.doc.addReceiverHint')}
+                        onClick={() => setLines(splitLine(lines, index))}>{t('inv.doc.addReceiver')}</button>
+                    )}
                     <button type="button" className="btn ghost small" onClick={() => setLines(lines.filter((_, i) => i !== index))}>{t('inv.depots.remove')}</button>
                   </td>
                 )}

@@ -87,6 +87,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IDimensionRules, Application.Dimensions.DimensionRules>();
         services.AddScoped<Application.Organization.ICompanyVersionStore, Organization.CompanyVersionStore>();
         services.AddScoped<ICompanyDirectory, Application.Organization.CompanyDirectory>();
+        services.AddScoped<IOrganizationChoices, Employees.OrganizationChoices>();
         services.AddScoped<Application.Partners.IDuplicateStore, Partners.DuplicateStore>();
         services.AddScoped<Items.ItemVariantStore>();
         services.AddScoped<Application.Items.IItemVariantStore>(sp => sp.GetRequiredService<Items.ItemVariantStore>());

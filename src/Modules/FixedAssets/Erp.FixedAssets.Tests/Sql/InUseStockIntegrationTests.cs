@@ -91,6 +91,39 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
 
     [Fact]
     [Trait("Criteriu", "02.15-M6-A1")]
+    public async Task The_storekeeper_without_core_rights_gets_the_receivers_and_splits_a_line_between_two_of_them()
+    {
+        await Allow();
+        Assert.DoesNotContain("Core.Employee.View", Permissions);
+        var admin = await Admin();
+        var location = await Location();
+        var lastName = await Query<string>("SELECT LastName FROM core.Employee WHERE Id = @Id", new { Id = admin });
+
+        // Listele vin prin Stocuri, cu dreptul bonului: angajatul cautat dupa nume si locatia activa a firmei.
+        var choices = await Send(new GetReceiverChoices(lastName));
+        Assert.Contains(choices.Employees, e => e.Id == admin);
+        Assert.Contains(choices.Locations, l => l.Id == location && l.Code == "OB-BC");
+        Permissions.Remove(InventoryPermissions.ConsumptionEdit);
+        Assert.Equal(ErpErrorKind.Forbidden, (await Assert.ThrowsAsync<ErpException>(() => Send(new GetReceiverChoices()))).Kind);
+        Permissions.Add(InventoryPermissions.ConsumptionEdit);
+
+        // Mai multi primitori pentru acelasi articol: linia se imparte, fiecare parte cu primitorul ei, si darea automata ii pastreaza pe toti.
+        await SetAuto(true);
+        var (warehouse, variant) = await Stock("S");
+        var other = await Query<int>("""
+            INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, IsActive, CreatedBy) VALUES (@CompanyId, @No, N'Ana', N'Primitor', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, No = "P" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant() });
+        var draft = await Consumption(warehouse, variant, Line(variant, "3", employee: admin), Line(variant, "2", employee: other, location: location));
+        await Send(new ValidateStockDocument(draft.Id, draft.RowVersion));
+        var issue = await Send(new GetInUseIssue((await IssueOf(draft.Id))!.Value));
+        Assert.Equal((byte)3, issue.Status);
+        Assert.Contains((await Send(new GetInUseRecords(Today, EmployeeId: admin))).Rows, r => r.IssueId == issue.Id && r.Quantity == 3m);
+        Assert.Contains((await Send(new GetInUseRecords(Today, EmployeeId: other))).Rows, r => r.IssueId == issue.Id && r.Quantity == 2m);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M6-A1")]
     public async Task The_validated_stock_issue_creates_and_validates_the_in_use_issue_and_its_reversal_reverses_it()
     {
         await Allow();

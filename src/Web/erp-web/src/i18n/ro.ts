@@ -10103,6 +10103,8 @@ export const ro = {
   'fa.menu.counting': 'Inventariere',
   'inv.doc.receiver': 'Primitor',
   'inv.doc.receiverLocation': 'Locația primitoare',
+  'inv.doc.addReceiver': 'Adaugă primitor',
+  'inv.doc.addReceiverHint': 'Încă o linie cu același articol, pentru alt primitor; împărțiți cantitatea între linii.',
   'inv.doc.receiverHint': 'Obiectele de inventar se dau în folosință la validare, persoanei sau locației de pe linie; pe celelalte articole primitorul se ignoră.',
   'menu.faInUse': 'Obiecte în folosință',
   'menu.faInUseIssues': 'Dare în folosință',

@@ -7765,6 +7765,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/receivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceiverChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/documents/{id}/validate": {
         parameters: {
             query?: never;
@@ -32346,6 +32362,21 @@ export interface components {
             periodEnd: string;
             /** Format: int32 */
             rows: number;
+        };
+        EmployeeChoice: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+        };
+        LocationChoice: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        ReceiverChoicesDto: {
+            employees: components["schemas"]["EmployeeChoice"][];
+            locations: components["schemas"]["LocationChoice"][];
         };
         MovementReasonDto: {
             /** Format: int32 */
@@ -78975,6 +79006,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MovementReasonDto"][];
+                };
+            };
+        };
+    };
+    GetReceiverChoices: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiverChoicesDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
