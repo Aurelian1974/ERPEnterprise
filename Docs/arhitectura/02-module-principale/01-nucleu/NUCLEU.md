@@ -1102,7 +1102,7 @@ Proceduri stocate principale (convenție de nume `core.usp_<Entitate>_<Acțiune>
 | `core.usp_Outbox_FetchBatch` | Lot de mesaje cu `UPDLOCK, READPAST` | Nu |
 | `core.usp_Audit_Search` | Căutare în jurnalul de audit, paginată | Nu |
 
-Permisiuni SQL: fiecare modul are propriul rol de bază de date (`role_sales`, `role_fin` ș.a.) cu drepturi complete pe schema lui, `SELECT` pe `core.v_*` și `EXECUTE` pe procedurile publice. Aplicația folosește un singur login SQL, dar testele de arhitectură verifică aceste granițe pe un mediu cu loginuri separate.
+Permisiuni SQL (decizia D3 din [planul Nucleului](PLAN-NUCLEU.md), 13.12.2026): fiecare schemă are propriul rol de bază de date (`role_core`, `role_sales`, `role_fin` ș.a., creat de bootstrap, [08 §5.6](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md)) cu drepturi complete pe schema lui, iar utilizatorul aplicației e membru în toate rolurile, fără `db_owner`. Nu se dau drepturi între module pe obiecte și nu există un mediu cu loginuri separate: toate schemele au proprietarul `dbo`, deci lanțul de proprietate face ca o procedură să nu verifice dreptul pe tabelele altei scheme, iar drepturile n-ar arăta o încălcare. Granița P1 se verifică printr-un test de arhitectură pe baza de test, din dependențele reale ale obiectelor (`sys.sql_expression_dependencies`): un obiect al unui modul poate referi în altă schemă numai `core.v_*`, procedurile publice și excepțiile documentate.
 
 Coduri de eroare: Nucleul folosește plaja SQL `50000–50999` (`SP-04`), iar în API codurile stabile au prefixul `CORE_` (`NET-09`).
 

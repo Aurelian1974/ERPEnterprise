@@ -521,7 +521,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::core TO role_core;
 -- ... identic pentru ids, hangfire, intg, fin, inv, sales, purch, wms, tms, mfg, hr, pos, cons, crm, rpt
 ```
 
-Drepturile între module (de exemplu `SELECT` pe `core.v_*` și `EXECUTE` pe procedurile publice ale Nucleului pentru `role_sales`) nu stau în bootstrap: se dau în fișierul obiectului, în `Programmability/`, imediat după `CREATE OR ALTER` (02.01, secțiunea 7).
+Nu se dau drepturi între module: utilizatorul aplicației e membru în toate rolurile, iar granița dintre module se verifică printr-un test de arhitectură pe dependențele obiectelor (02.01, secțiunea 7, decizia D3 din 13.12.2026).
 
 ### 5.7 Topologia pe calculator
 
