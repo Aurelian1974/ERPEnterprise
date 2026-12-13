@@ -146,8 +146,6 @@ Se completează pe măsura rezolvării pașilor: un punct care cere o decizie se
 
 ### 5.4 Dependențe de alte module
 
-- **BI** (neimplementat): `ReportSchedule.ReportPackId`, `WaitForEvent`, `ParamsJson`; `IHomeWidgetProvider`; setarea `ReportingConnection`; cheile de dispozitiv „Ecran”.
-- **CRM** (neimplementat): rolul de partener `Prospect`; cheile API „Formular web” (după N12).
 - **Vânzări / Finanțe**: `IPartnerExposureProvider` are doar implementarea implicită `NoPartnerExposure` (0), deci limita de credit se compară doar cu documentul curent; implementarea reală ține de sold (Finanțe) și comenzi deschise (Vânzări).
 - **Finanțe**: `CursValutarActualizat` nu are consumator (reevaluarea, §5).
 - **Mijloace fixe**: notificările pentru bunul terților negăsit și confirmarea anuală (M7.3, M6.5); vederea responsabilului de loc (N7).
