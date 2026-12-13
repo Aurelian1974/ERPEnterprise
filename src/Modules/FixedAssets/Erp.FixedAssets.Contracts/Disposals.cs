@@ -23,8 +23,9 @@ public interface IAssetDisposalPort
     /// <summary>Iesirea IMF-VZ a facturii validate; intoarce Id-ul iesirii. Arunca eroarea M5 (65601, 65602, 65603...) daca o fisa nu poate iesi.</summary>
     Task<long> DisposeAsync(AssetSaleDisposalRequest request, CancellationToken ct);
 
-    /// <summary>Stornarea iesirii facturii (nota de credit integrala, V6); nimic daca factura nu are iesire.</summary>
-    Task ReverseAsync(int companyId, long salesInvoiceId, DateOnly reversalDate, CancellationToken ct);
+    /// <summary>Stornarea iesirii facturii (nota de credit integrala, V6); nimic daca factura nu are iesire. Cu luna iesirii inchisa fisa revine in luna
+    /// stornarii cu valorile de la iesire (M5 4.5) si intoarce avertismentul de aratat utilizatorului; altfel null.</summary>
+    Task<string?> ReverseAsync(int companyId, long salesInvoiceId, DateOnly reversalDate, CancellationToken ct);
 }
 
 /// <summary>O fisa vandabila: numarul, denumirea, centrul de cost (pentru venitul 7583) si starea.</summary>

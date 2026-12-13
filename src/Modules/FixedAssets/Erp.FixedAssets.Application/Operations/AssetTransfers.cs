@@ -270,6 +270,9 @@ public sealed class OperationPeriodGuard(IAccountingPeriodGuard periods, ICurren
             throw ErpException.Conflict(CoreErrorCodes.PeriodClosed, $"Luna lui {date:dd.MM.yyyy} este închisă; documentul nu se mai poate înregistra în ea.");
         }
     }
+
+    public Task<bool> IsOpenAsync(DateOnly date, CancellationToken ct) =>
+        periods.CanWriteAsync(context.CompanyId, date, PeriodWriteKind.SourceDocument, ct);
 }
 
 /// <summary>IAssetPlacementQuery (M4 6) pe firma curenta; fara licenta Mijloacelor fixe nu intoarce nimic.</summary>

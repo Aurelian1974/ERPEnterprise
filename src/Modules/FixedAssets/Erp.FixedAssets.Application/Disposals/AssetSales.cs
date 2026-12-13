@@ -96,21 +96,25 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
         return saved.Id;
     }
 
-    public async Task ReverseAsync(int companyId, long salesInvoiceId, DateOnly reversalDate, CancellationToken ct)
+    public async Task<string?> ReverseAsync(int companyId, long salesInvoiceId, DateOnly reversalDate, CancellationToken ct)
     {
         if (!Active || await store.FindBySourceAsync(companyId, SalesInvoice, salesInvoiceId, ct).ConfigureAwait(false) is not { } id)
         {
-            return;
+            return null;
         }
 
         var document = await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw DisposalRules.NotFound();
         await groupTransfers.ReverseAsync(id, ct).ConfigureAwait(false);
-        await periods.EnsureOpenAsync(document.DocumentDate, ct).ConfigureAwait(false);
         await periods.EnsureOpenAsync(reversalDate, ct).ConfigureAwait(false);
-        var posted = await store.ReverseAsync(companyId, context.UserId, id, null, reversalDate, $"Stornarea facturii de vânzare ({document.Notes})", fromInvoice: true, ct)
-            .ConfigureAwait(false);
+        // Luna iesirii inchisa (M5 4.5): fisa se reface in luna stornarii cu valorile de la iesire; procedura alege acelasi drum si cand amortizarea
+        // s-a validat dupa iesire.
+        var late = !await periods.IsOpenAsync(document.DocumentDate, ct).ConfigureAwait(false);
+        var posted = await store.ReverseAsync(companyId, context.UserId, id, null, reversalDate, $"Stornarea facturii de vânzare ({document.Notes})",
+            fromInvoice: true, ct, late).ConfigureAwait(false);
+        posted = SaleReversal.KeepExitDepreciation(posted);
         await links.DeactivateAsync(Ref(id), ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(DisposalAccounting.Event(document, posted, reversalDate, true, companyId, context.CorrelationId), ct).ConfigureAwait(false);
+        return posted.IsLate ? SaleReversal.Warning(document, reversalDate) : null;
     }
 
     private bool Active => license.IsModuleActive(FixedAssetsModule.Code);
@@ -124,5 +128,29 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
             throw new ErpException(ErpErrorKind.Validation, "FA_MODULE_INACTIVE",
                 "Vânzarea mijloacelor fixe cere modulul Mijloace fixe, care nu este licențiat; scoateți liniile cu fișă din factură.");
         }
+    }
+}
+
+/// <summary>
+/// Stornarea facturii FV-MF cu luna iesirii inchisa (02.15 M5 4.5): fisa revine in luna stornarii cu valorile de la iesire. Cota lunii iesirii
+/// („6811 = 28xx”, inregistrata in luna inchisa) nu se storneaza: nota de stornare inverseaza numai scoaterea din evidenta, iar evenimentul nu mai
+/// anuleaza amortizarea lunii iesirii.
+/// </summary>
+public static class SaleReversal
+{
+    public static PostedAssetDisposal KeepExitDepreciation(PostedAssetDisposal posted)
+    {
+        ArgumentNullException.ThrowIfNull(posted);
+        return posted.IsLate
+            ? posted with { Effects = [.. posted.Effects.Select(e => e with { ExitDepreciation = 0m, ExitMonths = 0 })] }
+            : posted;
+    }
+
+    public static string Warning(AssetDisposalDto document, DateOnly reversalDate)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var assets = string.Join(", ", document.Lines.Select(l => l.InventoryNumber));
+        return $"Luna ieșirii ({document.DocumentDate:MM.yyyy}) este închisă: fișele {assets} revin în evidență în {reversalDate:MM.yyyy}, cu valorile de la "
+            + "ieșire. Amortizarea lunii ieșirii rămâne; lunile dintre ieșire și stornare se recuperează la amortizarea lunii stornării.";
     }
 }

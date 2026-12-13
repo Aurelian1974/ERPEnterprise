@@ -446,7 +446,7 @@ Riscuri: nota extrabilanțieră `8035` cu o singură parte poate să nu fie acce
 
 **M7.8 (12.12.2026).** Decizia responsabilului proiectului (12.12.2026): plusul de mijloc fix la inventar se contează pe `4754` (OMFP 1802 pct. 394 alin. (3)), iar `4753` și `4754` se reiau pe `7584` pe măsura amortizării și, pentru rest, la ieșire. Migrarea `2026.12.233` adaugă felul `GRANT_RELEASE` în `CK_DepreciationRunLine_Kind` și `fa.AssetDisposalLineBook.GrantRelease`. `fa.tvf_AssetGrant` dă pe bun suma primită (intrările `Intake.Donation` și `Intake.CountSurplus` din jurnal, pe BOOK), operația (`DONATION`/`COUNT_SURPLUS`) și restul de reluat (fără liniile `GRANT_RELEASE` din `AML`-urile validate și fără reluarea ieșirilor validate). `fa.usp_DepreciationRun_Generate` adaugă linia `GRANT_RELEASE` = amortizarea contabilă a lunii × suma primită / valoarea brută, rotunjită la 2 zecimale, cu restul întreg în ultima lună sau când propunerea îl depășește; totalurile pe regim și nota de amortizare numără numai `REGULAR`/`CATCH_UP`, iar linia nu scrie în jurnal. Ieșirea validată reține restul pe `AssetDisposalLineBook`, iar `fa.usp_AssetDisposal_Effects` îl dă cu operația. Contarea: componenta `GrantRelease` în `AmortizareCalculata` și `MijlocFixIesit` (debit `4753` / `4754` după operație, credit `7584` cu centrul de cost), `AssetCost` pe `COUNT_SURPLUS` credit `4754` în `MijlocFixIntrat`/`MijlocFixAnulat`; cheile `InventorySurplusReceived` (`4754`) și `InvestmentSubsidyIncome` (`7584`) în seed-ul Finanțelor. Validarea `MFI-PLS` nu mai e refuzată, iar ciorna generată din inventar se completează pe loc (locul, responsabilul, centrul de cost), ca ciornele din factură, NIR și investiție. Teste: SQL `GrantReleaseIntegrationTests` (donația: cota lunii, nota `4753` = `7584`, restul la casare), `AssetCountResolutionIntegrationTests` (plusul completat, validat, contat `21x` = `4754`), unitar `DisposalRulesTests` (restul la ieșire și semnul opus la stornare).
 
-## 5. Rămase de făcut (verificat la 12.12.2026)
+## 5. Rămase de făcut (verificat la 13.12.2026)
 
 Toți pașii M1–M7 sunt livrați. Lista strânge tot ce au lăsat deschis notele pașilor din secțiunea 4, împărțit după cine închide punctul. Fiecare punct arată în paranteză pasul din care vine. Punctele închise se scot (rămân în notele pașilor). Un punct trece din 5.2 sau 5.3 în 5.1 după răspuns.
 
@@ -456,7 +456,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Funcționalitate (server)**
 
-- Ajustarea `MFI-ADJ` la stornarea `FV-MF` când luna ieșirii e închisă; acum stornarea cere ambele perioade deschise (M5.3).
 - Imputări: valoarea de înlocuire propusă din lista de inventar (M5.6).
 - Predarea la plecare: o dare ulterioară către aceeași persoană se adaugă, fără anulare și redeschidere; locația de depozitare filtrată și la mijloacele fixe returnate (M6.6).
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).

@@ -124,6 +124,8 @@ MF 000433 (laptop, 5.890,00, amortizat 163,61 după decembrie) se vinde la Exemp
 | Stornarea facturii `FV-MF` în luna următoare, cu luna ieșirii închisă | Stornarea facturii în V6 reface fișa printr-o intrare de corecție în luna deschisă (`MFI-ADJ` cu valorile de la ieșire), cu avertisment |
 | Ieșire din conservare | Conservarea se închide automat la data ieșirii |
 
+*Precizare 5.1 (13.12.2026), stornarea `FV-MF` cu luna ieșirii închisă:* intrarea de corecție este chiar stornarea `IMF-VZ` / `IMF-GRP`, fără un document `MFI-ADJ` separat (tranzacția `MFI-ADJ` rămâne ajustarea de preț NIR → factură, M2 3.4). Când luna ieșirii e închisă sau amortizarea lunii ei s-a validat după ieșire, rândurile `DISPOSAL` se inversează cu data lunii stornării, iar cota lunii ieșirii rămâne: fișa revine cu valoarea brută și amortizarea de la ieșire, nota de stornare nu mai conține `6811 = 28xx`, iar lunile dintre ieșire și stornare le recuperează amortizarea lunii stornării (`CATCH_UP`). Nota de credit întoarce avertismentul în răspunsul validării. Stornarea în aceeași lună cu ieșirea rămâne cea obișnuită (`65406` dacă se cere refacerea în luna ieșirii). Celelalte ieșiri (casarea, donația, lipsa) păstrează `65690`.
+
 ## 5. Evenimente
 
 | Eveniment | Direcție | Conținut | Consumatori |

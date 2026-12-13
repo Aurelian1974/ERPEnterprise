@@ -140,7 +140,8 @@ public sealed record DisposalEffect(long LineId, long AssetId, string InventoryN
     decimal? IncomeAmount, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation, decimal ExitDepreciation, short ExitMonths,
     decimal Impairment, decimal RevaluationReserve, decimal NetValue, decimal GrantRelease = 0m, string? GrantOperation = null);
 
-public sealed record PostedAssetDisposal(IReadOnlyList<DisposalEffect> Effects, byte[] RowVersion);
+/// <summary>IsLate: stornarea facturii a refacut fisa in luna stornarii (luna iesirii inchisa, M5 4.5); cota lunii iesirii ramane.</summary>
+public sealed record PostedAssetDisposal(IReadOnlyList<DisposalEffect> Effects, byte[] RowVersion, bool IsLate = false);
 
 /// <summary>
 /// Portul iesirilor (fa.usp_AssetDisposal_*). Erorile SQL: 65015 inexistenta, 65016 versiunea, 65110 componente lipsa, 65405 starea documentului,
@@ -159,8 +160,10 @@ public interface IAssetDisposalStore
 
     Task<PostedAssetDisposal> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct);
 
+    /// <summary>late: stornarea facturii cu luna iesirii inchisa reface fisa in luna stornarii (M5 4.5); procedura o alege si singura cand amortizarea
+    /// s-a validat dupa iesire.</summary>
     Task<PostedAssetDisposal> ReverseAsync(int companyId, int userId, long id, byte[]? rowVersion, DateOnly reversalDate, string reason, bool fromInvoice,
-        CancellationToken ct);
+        CancellationToken ct, bool late = false);
 
     Task<SavedAssetDisposal> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 

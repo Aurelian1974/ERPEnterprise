@@ -50,12 +50,17 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
 
         await invoices.ValidateAsync(companyId, h.Id, allocated, [], eStatus, deadline, rowVersion, context.UserId, ct).ConfigureAwait(false);
         var (version, reopened) = await store.ValidateAsync(companyId, h.Id, context.UserId, ct).ConfigureAwait(false);
+        var warnings = new List<string>();
         if (h.CreditKind == SalesCreditKind.FullReversal && h.ReversedInvoiceId is { } reversedId)
         {
             // Legaturile facturii stornate se elibereaza: avizele si liniile de comanda redevin de facturat (V6 3.4).
             await links.DeactivateAsync(InvoiceErrors.Ref(reversedId), ct).ConfigureAwait(false);
-            // Factura FV-MF stornata integral: iesirea IMF-VZ se storneaza in aceeasi tranzactie (V6, 02.15 M5 3.2; luna iesirii deschisa).
-            await assets.ReverseAsync(reversedId, h.DocDate, ct).ConfigureAwait(false);
+            // Factura FV-MF stornata integral: iesirea IMF-VZ se storneaza in aceeasi tranzactie (V6, 02.15 M5 3.2); cu luna iesirii inchisa fisa
+            // revine in luna notei de credit, cu avertisment (M5 4.5).
+            if (await assets.ReverseAsync(reversedId, h.DocDate, ct).ConfigureAwait(false) is { } warning)
+            {
+                warnings.Add(warning);
+            }
         }
 
         // Cu portul Integrarilor pornit, nota de credit intra in coada e-Factura (UBL 381 → standard CN) in tranzactia validarii (02.14 4.3).
@@ -75,7 +80,7 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
             Number = allocated.Formatted, CreditNote = true, h.CreditKind, h.ReversedInvoiceId, h.CustomerReturnId, h.TotalAmountRon, ReopenedNotes = reopened,
             EInvoice = eStatus, EInvoiceQueued = queued is not null,
         });
-        return new InvoiceState(h.Id, allocated.Formatted, SalesInvoiceStatus.Validated, emailed?.RowVersion ?? version, []);
+        return new InvoiceState(h.Id, allocated.Formatted, SalesInvoiceStatus.Validated, emailed?.RowVersion ?? version, warnings);
     }
 }
 

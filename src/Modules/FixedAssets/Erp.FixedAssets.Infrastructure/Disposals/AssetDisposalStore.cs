@@ -99,12 +99,22 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         PostedAsync("fa.usp_AssetDisposal_Validate", new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number }, ct);
 
     public Task<PostedAssetDisposal> ReverseAsync(int companyId, int userId, long id, byte[]? rowVersion, DateOnly reversalDate, string reason,
-        bool fromInvoice, CancellationToken ct) =>
-        PostedAsync("fa.usp_AssetDisposal_Reverse", new
+        bool fromInvoice, CancellationToken ct, bool late = false) =>
+        ReversedAsync(new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
-            FromInvoice = fromInvoice,
+            FromInvoice = fromInvoice, Late = late,
         }, ct);
+
+    private async Task<PostedAssetDisposal> ReversedAsync(object parameters, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_Reverse", parameters, ct)).ConfigureAwait(false);
+        var effects = (await grid.ReadAsync<DisposalEffect>().ConfigureAwait(false)).ToList();
+        var state = await grid.ReadSingleAsync<ReversedRow>().ConfigureAwait(false);
+        return new PostedAssetDisposal(effects, state.RowVersion, state.IsLate);
+    }
+
+    private sealed record ReversedRow(byte[] RowVersion, bool IsLate);
 
     public async Task<SavedAssetDisposal> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {

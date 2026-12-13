@@ -127,14 +127,12 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
         return assets.ToDictionary(a => a.AssetId, a => a.CostCenterId);
     }
 
-    /// <summary>Nota de credit integrala a unei facturi FV-MF storneaza iesirea ei (nimic la alte facturi).</summary>
-    public async Task ReverseAsync(long invoiceId, DateOnly date, CancellationToken ct)
-    {
-        if (ports.FirstOrDefault() is { } port)
-        {
-            await port.ReverseAsync(context.CompanyId, invoiceId, date, ct).ConfigureAwait(false);
-        }
-    }
+    /// <summary>Nota de credit integrala a unei facturi FV-MF storneaza iesirea ei (nimic la alte facturi); intoarce avertismentul stornarii cu luna
+    /// iesirii inchisa (02.15 M5 4.5), daca e cazul.</summary>
+    public async Task<string?> ReverseAsync(long invoiceId, DateOnly date, CancellationToken ct) =>
+        ports.FirstOrDefault() is { } port
+            ? await port.ReverseAsync(context.CompanyId, invoiceId, date, ct).ConfigureAwait(false)
+            : null;
 
     public async Task<IReadOnlyList<InvoiceAssetDto>> SearchAsync(string? search, long? invoiceId, CancellationToken ct) =>
         ports.FirstOrDefault() is { } port

@@ -209,6 +209,51 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M5-A3")]
+    public async Task With_the_exit_month_closed_the_invoice_reversal_brings_the_asset_back_in_the_reversal_month_with_its_exit_values()
+    {
+        await Allow();
+        var (car, _) = await Asset("Autoturism (stornare cu luna închisă)", 40_000m);
+        var buyer = await Customer();
+        var saved = await AssetDraft(buyer, car, 15_000m);
+        await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
+        var disposalId = await SaleOf(saved.Id) ?? throw new InvalidOperationException("Factura validata nu are iesire.");
+        var exit = (await Send(new GetAssetDisposal(disposalId))).Books.Single(b => b.BookCode == AssetBooks.Book);
+        Assert.True(exit.ExitDepreciation > 0m);
+        var month = new DateOnly(Today.Year, Today.Month, 1);
+        var next = month.AddMonths(1);
+
+        // Refacerea in luna stornarii cere o luna ulterioara iesirii (65406).
+        var sameMonth = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => InTransaction(sp =>
+            sp.GetRequiredService<IAssetDisposalStore>().ReverseAsync(Database.CompanyId, Database.AdminId, disposalId, null, Today, "Test", true, Ct, late: true)));
+        Assert.Equal(65406, sameMonth.Number);
+
+        PostedAssetDisposal? reversed = null;
+        await InTransaction(async sp => reversed = await sp.GetRequiredService<IAssetDisposalStore>()
+            .ReverseAsync(Database.CompanyId, Database.AdminId, disposalId, null, next, "Stornarea facturii", true, Ct, late: true));
+        var posted = reversed ?? throw new InvalidOperationException("Stornarea nu a intors valorile.");
+        Assert.True(posted.IsLate);
+        Assert.Equal((byte)2, await AssetStatus(car));
+
+        // Cota lunii iesirii ramane in luna ei; scoaterea din evidenta se inverseaza in luna stornarii; fisa are valorile de la iesire.
+        var rows = await QueryList<(string Movement, DateTime Period, decimal Gross, decimal Depreciation)>("""
+            SELECT MovementType, PeriodDate, GrossDelta, DepreciationDelta FROM fa.AssetLedger
+            WHERE DocumentType = 'FixedAssets.AssetDisposal' AND DocumentId = @Id AND BookCode = 'BOOK'
+            """, new { Id = disposalId });
+        Assert.Equal(exit.ExitDepreciation, rows.Where(r => r.Movement == "DEPRECIATION").Sum(r => r.Depreciation));
+        Assert.Contains(rows, r => r.Movement == "DISPOSAL" && DateOnly.FromDateTime(r.Period) == next && r.Gross == 40_000m
+            && r.Depreciation == exit.AccumulatedDepreciation);
+        var balance = await Query<(decimal Gross, decimal Depreciation)>(
+            "SELECT GrossValue, AccumulatedDepreciation FROM fa.vw_AssetBookBalance WHERE AssetId = @Id AND BookCode = 'BOOK'", new { Id = car });
+        Assert.Equal((40_000m, exit.AccumulatedDepreciation), balance);
+
+        // Nota de stornare nu mai anuleaza „6811 = 28xx” din luna inchisa.
+        var components = DisposalAccounting.Components(SaleReversal.KeepExitDepreciation(posted).Effects, true, DisposalKinds.Sale);
+        Assert.DoesNotContain(components, c => c.OperationTypeCode == DisposalAccounting.ExitDepreciation);
+        Assert.Contains(components, c => c.OperationTypeCode == DisposalAccounting.Depreciation && c.Amount == -exit.AccumulatedDepreciation);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M5-A1")]
     public async Task When_the_asset_can_no_longer_leave_the_invoice_stays_a_draft_and_no_fiscal_number_is_used()
     {
