@@ -299,6 +299,10 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
             {t('fa.inv.printLists')}
           </button>
         )}
+        <button type="button" className="btn ghost"
+          onClick={() => void downloadFile(`/api/fixed-assets/asset-counts/${String(c.id)}/location-labels`, {}, 'etichete-locatii.pdf')}>
+          {t('fa.inv.locationLabels')}
+        </button>
         {c.decisionAttachmentId != null && (
           <button type="button" className="btn ghost"
             onClick={() => void downloadFile(`/api/fixed-assets/asset-counts/${String(c.id)}/decision`, {}, c.decisionFileName ?? 'decizie.pdf')}>

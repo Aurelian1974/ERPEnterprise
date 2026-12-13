@@ -188,6 +188,12 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
         var pdf = await Send(new PrintAssetCountLists(draft.Id));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.True(pdf.Content.Length > 1_000);
+        // Etichetele locatiilor perimetrului (plan 5.1, E20) si formatul inexistent (65015).
+        var locationLabels = await Send(new PrintAssetCountLocationLabels(draft.Id));
+        Assert.Equal("application/pdf", locationLabels.ContentType);
+        Assert.StartsWith("etichete-locatii-", locationLabels.FileName, StringComparison.Ordinal);
+        Assert.True(locationLabels.Content.Length > 1_000);
+        Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new PrintAssetCountLocationLabels(draft.Id, int.MaxValue)))).Code);
         var current = await Send(new GetAssetCount(draft.Id));
         var annual = await Transaction("INV-ANUAL");
         Assert.Equal("FA_COUNT_STATUS", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveAssetCount(draft.Id, annual,

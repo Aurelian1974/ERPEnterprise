@@ -36,6 +36,17 @@ export const scanKeys = {
 
 const listKey = (countId: number, locationId: number) => `erp.fa.scan.list.${String(countId)}.${String(locationId)}`;
 const queueKey = 'erp.fa.scan.queue';
+const scopeKey = 'erp.fa.scan.scope';
+
+/** Locațiile comisiei salvate pe telefon (plan 5.1, E20): pagina le arată și fără legătură cu serverul. */
+export function storedScope(): ScanScope[] | undefined {
+  const raw = localStorage.getItem(scopeKey);
+  return raw === null ? undefined : (JSON.parse(raw) as ScanScope[]);
+}
+
+export function storeScope(scope: readonly ScanScope[]): void {
+  localStorage.setItem(scopeKey, JSON.stringify(scope));
+}
 
 /** Lista locației salvată pe telefon (pentru lucrul offline). */
 export function storedList(countId: number, locationId: number): ScanList | undefined {
@@ -109,7 +120,11 @@ export function scanCounters(list: ScanList): { expected: number; found: number;
 export function useScanScope() {
   return useQuery({
     queryKey: scanKeys.scope(),
-    queryFn: async () => unwrap(await api.GET('/api/fixed-assets/asset-counts/scan-scope')),
+    queryFn: async () => {
+      const scope = unwrap(await api.GET('/api/fixed-assets/asset-counts/scan-scope'));
+      storeScope(scope);
+      return scope;
+    },
   });
 }
 
@@ -137,3 +152,18 @@ export const scanApi = {
     params: { path: { id: countId, scanId } }, body: { id: countId, scanId, fileName: file.name, content: await fileToBase64(file) },
   })),
 };
+
+/**
+ * Descarcă pe telefon listele tuturor locațiilor comisiei (plan 5.1, E20), cu scanările din coadă reaplicate peste lista serverului, ca scanarea
+ * să meargă offline și în celelalte locații. Întoarce câte liste au fost salvate; o eroare oprește descărcarea (listele salvate rămân).
+ */
+export async function downloadLists(scope: readonly ScanScope[], load: typeof scanApi.list = scanApi.list): Promise<number> {
+  let saved = 0;
+  for (const s of scope) {
+    const fresh = await load(s.assetCountId, s.locationId);
+    const queued = readQueue().filter((q) => q.countId === s.assetCountId && q.locationId === s.locationId);
+    storeList(queued.reduce((l, q) => applyScan(l, q).list, fresh));
+    saved += 1;
+  }
+  return saved;
+}

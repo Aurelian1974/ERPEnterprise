@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyScan, matchesSearch, newScan, readQueue, scanCounters, storedList, storeList, writeQueue, type ScanLine, type ScanList } from './scanApi';
+import {
+  applyScan, downloadLists, matchesSearch, newScan, readQueue, scanCounters, storedList, storedScope, storeList, storeScope, writeQueue, type ScanLine,
+  type ScanList, type ScanScope,
+} from './scanApi';
 
 // Scanarea pe telefon (02.15 M7 3.2; pasul M7.2): aplicarea locală a scanării ca pe server, contoarele locației și coada offline cu ScanId (M7-A2).
 
@@ -72,5 +75,30 @@ describe('scanarea inventarului', () => {
     expect(r.line).toMatchObject({ foundQuantity: 1, labelRenewal: true });
     expect(applyScan(r.list, newScan(7, 10, { code: 'MF 000402' })).line?.labelRenewal).toBe(true);
     expect(newScan(7, 10, { code: 'MF 000402' }).labelRenewal).toBe(false);
+  });
+});
+
+describe('scanarea offline în toate locațiile comisiei (plan 5.1, E20)', () => {
+  beforeEach(() => localStorage.clear());
+
+  const place = (locationId: number, locationCode: string): ScanScope => ({
+    assetCountId: 7, number: 'INV 000012', countDate: '2026-12-10', locationId, locationCode, locationName: locationCode, committeeNo: 1,
+    committeeName: 'Comisia 1', expected: 2, found: 0, finishedAt: null,
+  });
+
+  it('descarcă lista fiecărei locații și reaplică peste ea scanările din coadă', async () => {
+    writeQueue([newScan(7, 10, { code: 'MF 000402' })]);
+    const other: ScanList = { ...list, header: { ...list.header, locationId: 20, locationCode: 'BIROU' }, lines: [line({ id: 9, labelCode: 'MF 000500' })] };
+    const saved = await downloadLists([place(10, 'SALA'), place(20, 'BIROU')],
+      (_countId, locationId) => Promise.resolve(locationId === 10 ? list : other));
+    expect(saved).toBe(2);
+    expect(storedList(7, 10)?.lines[0]?.foundQuantity).toBe(1);
+    expect(storedList(7, 20)?.lines[0]?.labelCode).toBe('MF 000500');
+  });
+
+  it('păstrează locațiile comisiei pe telefon pentru pagina fără legătură cu serverul', () => {
+    expect(storedScope()).toBeUndefined();
+    storeScope([place(10, 'SALA')]);
+    expect(storedScope()?.map((s) => s.locationCode)).toEqual(['SALA']);
   });
 });

@@ -281,6 +281,13 @@ public static class FixedAssetsApiRegistration
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintAssetCountLists").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        // Etichetele locatiilor inventarului (M7.2; plan 5.1, E20): codul locatiei scanat de pagina de scanare.
+        fa.MapGet("/asset-counts/{id:long}/location-labels", async (long id, int? labelFormatId, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintAssetCountLocationLabels(id, labelFormatId), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            }).WithName("PrintAssetCountLocationLabels").Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound);
         // Diferentele, validarea si inchiderea inventarului (M7 3.3, 3.4, pasul M7.3; m7-03): rezolvarile, ciornele generate, procesul-verbal, rezultatul.
         fa.MapGet("/asset-counts/{id:long}/differences", (long id, ISender sender, CancellationToken ct) =>
             sender.Send(new GetAssetCountDifferences(id), ct)).WithName("GetAssetCountDifferences").Produces<IReadOnlyList<AssetCountDifferenceDto>>()

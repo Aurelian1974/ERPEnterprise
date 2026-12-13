@@ -8,7 +8,7 @@ import { t, type TextKey } from '../i18n';
 import { formatDateTime } from '../format/date';
 import { dateText } from '../sales/salesApi';
 import {
-  applyScan, matchesSearch, newScan, readQueue, scanApi, scanCounters, scanKeys, storedList, storeList, useScanScope, writeQueue, type QueuedScan, type ScanLine,
+  applyScan, downloadLists, matchesSearch, newScan, readQueue, scanApi, scanCounters, scanKeys, storedList, storedScope, storeList, useScanScope, writeQueue, type QueuedScan, type ScanLine,
   type ScanList, type ScanScope,
 } from './scanApi';
 
@@ -24,11 +24,26 @@ export function AssetCountScanPage() {
   const scope = useScanScope();
   const [place, setPlace] = useState<ScanScope | undefined>();
   const [code, setCode] = useState('');
+  const [downloading, setDownloading] = useState(false);
   const { notify } = useNotifier();
+  // Fără legătură cu serverul: locațiile salvate la ultima încărcare (plan 5.1, E20).
+  const places = scope.data ?? (scope.isError ? storedScope() : undefined);
+
+  const downloadAll = async () => {
+    if (scope.data === undefined) return;
+    setDownloading(true);
+    try {
+      notify(t('fa.scan.downloaded', { count: await downloadLists(scope.data) }), 'success');
+    } catch (e) {
+      notify(problemMessage(e), 'error');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const pick = () => {
     const key = code.trim().toUpperCase();
-    const match = (scope.data ?? []).find((s) => s.locationCode.toUpperCase() === key);
+    const match = (places ?? []).find((s) => s.locationCode.toUpperCase() === key);
     if (match === undefined) notify(t('fa.scan.locationUnknown'), 'error');
     else { setPlace(match); setCode(''); }
   };
@@ -39,22 +54,27 @@ export function AssetCountScanPage() {
       <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.counting')} › {t('menu.faScan')}</div>
       <div className="head"><div><h1>{t('menu.faScan')}</h1><div className="sub2">{t('fa.scan.subtitle')}</div></div></div>
       <section className="card">
-        {scope.isError && scope.data === undefined && <LoadError message={scope.error.message} onRetry={() => void scope.refetch()} />}
-        {scope.data?.length === 0 && <p className="muted">{t('fa.scan.noScope')}</p>}
-        {scope.data !== undefined && scope.data.length > 0 && (
+        {scope.isError && places === undefined && <LoadError message={scope.error.message} onRetry={() => void scope.refetch()} />}
+        {scope.data === undefined && places !== undefined && <p className="muted small">{t('fa.scan.offlineScope')}</p>}
+        {places?.length === 0 && <p className="muted">{t('fa.scan.noScope')}</p>}
+        {places !== undefined && places.length > 0 && (
           <>
             <div className="toolbar-row">
               <input className="cell-input" placeholder={t('fa.scan.locationCode')} aria-label={t('fa.scan.locationCode')} value={code}
                 onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') pick(); }} />
               <button type="button" className="btn" disabled={code.trim() === ''} onClick={pick}>{t('fa.scan.open')}</button>
+              <button type="button" className="btn ghost" disabled={downloading || scope.data === undefined} onClick={() => void downloadAll()}>
+                {t('fa.scan.downloadAll')}
+              </button>
             </div>
             <ul className="plain-list">
-              {scope.data.map((s) => (
+              {places.map((s) => (
                 <li key={`${String(s.assetCountId)}-${String(s.locationId)}`}>
                   <button type="button" className="link" onClick={() => setPlace(s)}>{`${s.locationCode} · ${s.locationName}`}</button>
                   {` — ${s.number} din ${dateText(s.countDate)} · ${t('fa.scan.committee', { no: s.committeeNo })} · `}
                   {t('fa.scan.foundOf', { found: s.found, expected: s.expected })}
                   {s.finishedAt != null && ` · ${t('fa.scan.finishedAt', { time: formatDateTime(s.finishedAt) })}`}
+                  {storedList(s.assetCountId, s.locationId) !== undefined && ` · ${t('fa.scan.saved')}`}
                 </li>
               ))}
             </ul>
