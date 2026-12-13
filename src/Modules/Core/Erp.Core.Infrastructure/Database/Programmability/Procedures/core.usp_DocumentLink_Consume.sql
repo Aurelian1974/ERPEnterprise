@@ -17,6 +17,7 @@ BEGIN
     -- al legaturilor ei) si verifica disponibilul pe grupul de consum, cu toleranta tranzactiei (50045, doar cu LimitsConsumption = 1).
     -- @State: 1 ciorna (rezerva disponibilul), 2 activa (destinatia se valideaza direct). @IgnoreTolerance: comportamentul interzice toleranta.
     -- @AllowOver: apelantul a verificat dreptul de a accepta peste disponibil si toleranta (Purch.Receipt.AcceptOverTolerance, A4 4.5); fara verificarea 50045.
+    -- Regula restului (D2, N1.6): pe sursele masurate in cantitate, preluarea care inchide linia ia valoarea ramasa exacta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -154,11 +155,55 @@ BEGIN
         END;
     END;
 
+    -- Regula restului (D2, N1.6): pe o sursa masurata in cantitate, legatura unica a destinatiei care ajunge la toata cantitatea liniei ia
+    -- valoarea ramasa exacta (valoarea liniei minus valorile preluate deja), ca suma valorilor preluate sa fie valoarea liniei: trei preluari
+    -- de cate o treime dintr-o linie de 100,00 dau 33,33 + 33,33 + 33,34. Doar daca toate preluarile anterioare au valoare si restul e pozitiv.
+    DECLARE @Rows TABLE (
+        RowNo              int IDENTITY(1,1) PRIMARY KEY,
+        SourceModule       varchar(10)   NOT NULL,
+        SourceDocumentType varchar(40)   NOT NULL,
+        SourceDocumentId   bigint        NOT NULL,
+        SourceLineId       bigint        NULL,
+        DestLineId         bigint        NULL,
+        Measure            tinyint       NULL,
+        SourceQty          decimal(19,6) NULL,
+        SourceAmount       decimal(19,2) NULL,
+        SourceAmountRon    decimal(19,2) NULL,
+        Qty                decimal(19,6) NULL,
+        Amount             decimal(19,2) NULL,
+        AmountRon          decimal(19,2) NULL
+    );
+    INSERT INTO @Rows (SourceModule, SourceDocumentType, SourceDocumentId, SourceLineId, DestLineId, Measure, SourceQty, SourceAmount, SourceAmountRon,
+        Qty, Amount, AmountRon)
+    SELECT l.SourceModule, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.DestLineId, s.Measure, l.SourceQty, l.SourceAmount,
+           l.SourceAmountRon, l.Qty, l.Amount, l.AmountRon
+    FROM @Lines AS l
+    LEFT JOIN core.TransactionTypeSource AS s ON s.TransactionTypeId = @TransactionTypeId AND s.SourceDocumentType = l.SourceDocumentType;
+
+    UPDATE r
+    SET Amount = CASE WHEN r.Amount IS NOT NULL AND r.SourceAmount IS NOT NULL AND o.Links = o.WithAmount AND r.SourceAmount - ISNULL(o.Amount, 0) > 0
+                      THEN r.SourceAmount - ISNULL(o.Amount, 0) ELSE r.Amount END,
+        AmountRon = CASE WHEN r.AmountRon IS NOT NULL AND r.SourceAmountRon IS NOT NULL AND o.Links = o.WithAmountRon
+                              AND r.SourceAmountRon - ISNULL(o.AmountRon, 0) > 0
+                         THEN r.SourceAmountRon - ISNULL(o.AmountRon, 0) ELSE r.AmountRon END
+    FROM @Rows AS r
+    CROSS APPLY (
+        SELECT COUNT(*) AS Links, COUNT(d.Amount) AS WithAmount, COUNT(d.AmountRon) AS WithAmountRon, SUM(d.Qty) AS Qty, SUM(d.Amount) AS Amount,
+               SUM(d.AmountRon) AS AmountRon
+        FROM core.DocumentLink AS d
+        WHERE d.SourceDocumentType = r.SourceDocumentType AND d.SourceDocumentId = r.SourceDocumentId
+          AND d.SourceLineId IS NOT DISTINCT FROM r.SourceLineId AND d.ConsumptionGroup = @Group AND d.State IN (1, 2)) AS o
+    WHERE r.Measure = 1 AND r.SourceQty IS NOT NULL AND r.Qty IS NOT NULL AND ISNULL(o.Qty, 0) + r.Qty >= r.SourceQty
+      AND NOT EXISTS (SELECT 1 FROM @Rows AS x
+                      WHERE x.RowNo <> r.RowNo AND x.SourceDocumentType = r.SourceDocumentType AND x.SourceDocumentId = r.SourceDocumentId
+                        AND x.SourceLineId IS NOT DISTINCT FROM r.SourceLineId);
+
     INSERT INTO core.DocumentLink (CompanyId, SourceModule, SourceDocumentType, SourceDocumentId, SourceLineId, DestModule, DestDocumentType,
         DestDocumentId, DestLineId, TransactionTypeId, ConsumptionGroup, Qty, Amount, AmountRon, State, CreatedBy)
-    SELECT @CompanyId, l.SourceModule, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, @DestModule, @DestDocumentType,
-           @DestDocumentId, l.DestLineId, @TransactionTypeId, @Group, l.Qty, l.Amount, l.AmountRon, @State, @UserId
-    FROM @Lines AS l;
+    SELECT @CompanyId, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, @DestModule, @DestDocumentType,
+           @DestDocumentId, r.DestLineId, @TransactionTypeId, @Group, r.Qty, r.Amount, r.AmountRon, @State, @UserId
+    FROM @Rows AS r
+    ORDER BY r.RowNo;
     DECLARE @Count int = @@ROWCOUNT;
 
     SELECT @Count AS LinkCount;

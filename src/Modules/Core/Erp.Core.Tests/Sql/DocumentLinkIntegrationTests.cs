@@ -226,6 +226,25 @@ public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N1.6")]
+    public async Task The_receipt_that_closes_the_order_line_takes_the_exact_remaining_value()
+    {
+        var (orderId, lineId) = (NewId(), NewId());
+        orders.Add(5, new SourceLineRow(orderId, lineId, 4, 3m, 100.00m, 100.00m));
+        var line = OrderLine(orderId, lineId);
+        for (var i = 0; i < 3; i++)
+        {
+            await ConsumeAsync("NIR-CF", Nir(NewId()), [new LinkRequest(line, NewId(), 1m, 33.33m, 33.33m)]);
+        }
+
+        await using var connection = new SqlConnection(database.ConnectionString);
+        var amounts = (await connection.QueryAsync<(decimal Amount, decimal AmountRon)>(
+            "SELECT Amount, AmountRon FROM core.DocumentLink WHERE SourceDocumentType = @type AND SourceLineId = @lineId ORDER BY Id;",
+            new { type = Order, lineId })).ToList();
+        Assert.Equal([(33.33m, 33.33m), (33.33m, 33.33m), (33.34m, 33.34m)], amounts);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A1-A5")]
     public async Task Receiving_and_invoicing_consume_the_order_line_independently()
     {
