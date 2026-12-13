@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { DateInput } from '../components/DateInput';
 import { Link, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
 import { problemMessage } from '../api/problem';
@@ -43,6 +44,7 @@ export function FixedAssetReportsPage() {
   const [atDate, setAtDate] = useState(today);
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [assetGroupId, setAssetGroupId] = useState<number | null>(null);
+  const [transactionTypeId, setTransactionTypeId] = useState<number | null>(null);
   const [groupBy, setGroupBy] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -60,7 +62,7 @@ export function FixedAssetReportsPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId, groupBy }, format));
+      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId, groupBy, transactionTypeId }, format));
       notify(t('fa.report.downloaded'));
     } catch (e) {
       setError(problemMessage(e));
@@ -108,7 +110,8 @@ export function FixedAssetReportsPage() {
         {report === 'value-changes' && <ValueChangesReport year={year} groupId={assetGroupId} onYear={setYear} onGroup={setAssetGroupId} />}
         {report === 'impairments' && <ImpairmentsReport />}
         {report === 'conservations' && <ConservationsReport />}
-        {report === 'disposals' && <DisposalRegisterReport from={from} to={to} groupId={assetGroupId} onFrom={setFrom} onTo={setTo} onGroup={setAssetGroupId} />}
+        {report === 'disposals' && <DisposalRegisterReport from={from} to={to} groupId={assetGroupId} transactionTypeId={transactionTypeId} onFrom={setFrom} onTo={setTo}
+          onGroup={setAssetGroupId} onTransaction={setTransactionTypeId} />}
         {report === 'disposal-results' && <DisposalResultsReport year={year} onYear={setYear} />}
         {report === 'charges' && <DisposalChargesReport from={from} to={to} employeeId={employeeId} onFrom={setFrom} onTo={setTo} onEmployee={setEmployeeId} />}
         {report === 'recovered-materials' && <RecoveredMaterialsReport from={from} to={to} onFrom={setFrom} onTo={setTo} />}
@@ -190,8 +193,8 @@ function Intakes({ from, to, onFrom, onTo }: { readonly from: string; readonly t
   return (
     <>
       <div className="toolbar">
-        <label>{t('fa.report.from')} <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} /></label>
-        <label>{t('fa.report.to')} <input type="date" value={to} onChange={(e) => onTo(e.target.value)} /></label>
+        <label>{t('fa.report.from')} <DateInput value={from} onChange={onFrom} aria-label={t('fa.report.from')} /></label>
+        <label>{t('fa.report.to')} <DateInput value={to} onChange={onTo} aria-label={t('fa.report.to')} /></label>
         <span className="muted small">{t('fa.report.intakesNote')}</span>
       </div>
       {summary.isError && <LoadError message={problemMessage(summary.error)} onRetry={() => void summary.refetch()} />}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { DateInput } from '../components/DateInput';
 import { problemMessage } from '../api/problem';
 import { LoadError } from '../components/LoadError';
 import { formatAmount } from '../finance/cashApi';
@@ -18,22 +19,26 @@ const idOf = (value: string) => (value === '' ? null : Number(value));
 function Period({ from, to, onFrom, onTo }: { readonly from: string; readonly to: string; readonly onFrom: (v: string) => void; readonly onTo: (v: string) => void }) {
   return (
     <>
-      <label>{t('fa.report.from')} <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} /></label>
-      <label>{t('fa.report.to')} <input type="date" value={to} onChange={(e) => onTo(e.target.value)} /></label>
+      <label>{t('fa.report.from')} <DateInput value={from} onChange={onFrom} aria-label={t('fa.report.from')} /></label>
+      <label>{t('fa.report.to')} <DateInput value={to} onChange={onTo} aria-label={t('fa.report.to')} /></label>
     </>
   );
 }
 
-export function DisposalRegisterReport({ from, to, groupId, onFrom, onTo, onGroup }: {
+export function DisposalRegisterReport({ from, to, groupId, transactionTypeId, onFrom, onTo, onGroup, onTransaction }: {
   readonly from: string;
   readonly to: string;
   readonly groupId: number | null;
+  readonly transactionTypeId: number | null;
   readonly onFrom: (v: string) => void;
   readonly onTo: (v: string) => void;
   readonly onGroup: (v: number | null) => void;
+  readonly onTransaction: (v: number | null) => void;
 }) {
   const groups = useAssetGroups();
-  const report = useDisposalRegister(from, to, groupId);
+  const lookups = useDocumentLookups();
+  const transactions = (lookups.data?.transactions ?? []).filter((x) => x.documentType === 'FixedAssets.AssetDisposal');
+  const report = useDisposalRegister(from, to, groupId, transactionTypeId);
   const data = report.data;
   return (
     <>
@@ -43,6 +48,12 @@ export function DisposalRegisterReport({ from, to, groupId, onFrom, onTo, onGrou
           <select value={groupId ?? ''} onChange={(e) => onGroup(idOf(e.target.value))}>
             <option value="">{t('fa.asset.scope.all')}</option>
             {(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>)}
+          </select>
+        </label>
+        <label>{t('fa.report.document')}{' '}
+          <select value={transactionTypeId ?? ''} onChange={(e) => onTransaction(idOf(e.target.value))}>
+            <option value="">{t('fa.asset.scope.all')}</option>
+            {transactions.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
           </select>
         </label>
       </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DateInput } from '../components/DateInput';
 import { useQueryClient } from '@tanstack/react-query';
 import { problemMessage } from '../api/problem';
 import { useCurrentUser } from '../api/session';
@@ -165,7 +166,7 @@ function ConstructionRow({ construction: c, canEdit }: { readonly construction: 
       <td>
         {canEdit ? (
           <>
-            <input type="date" aria-label={t('fa.forecast.estimatedDateFor', { number: c.number })} value={value} onChange={(e) => setValue(e.target.value)} />{' '}
+            <DateInput aria-label={t('fa.forecast.estimatedDateFor', { number: c.number })} value={value} onChange={setValue} />{' '}
             {changed && <button type="button" className="btn ghost" disabled={busy} onClick={() => void save()}>{t('common.save')}</button>}
           </>
         ) : dateText(c.estimatedCommissioningDate)}

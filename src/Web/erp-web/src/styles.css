@@ -1285,6 +1285,12 @@ table.simple tr.current td {
   grid-template-columns: minmax(340px, 5fr) 6fr;
 }
 
+/* Fisa din dreapta (de exemplu fisa mijlocului fix, M5.7) ramane in latimea paginii: tabelele late se deruleaza in fisa, nu lungesc grila. */
+.split.partners > .detail-card {
+  min-width: 0;
+  overflow-x: auto;
+}
+
 .list-card {
   display: flex;
   flex-direction: column;

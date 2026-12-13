@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { DateInput } from '../components/DateInput';
 import { problemMessage } from '../api/problem';
 import { LoadError } from '../components/LoadError';
 import { formatAmount } from '../finance/cashApi';
@@ -35,7 +36,7 @@ export function ByResponsibleReport({ employeeId, atDate, onEmployee, onDate }: 
             {(lookups.data?.employees ?? []).map((x) => <option key={x.id} value={x.id}>{`${x.name} (${x.employeeNo})`}</option>)}
           </select>
         </label>
-        <label>{t('fa.report.atDate')} <input type="date" value={atDate} onChange={(e) => onDate(e.target.value)} /></label>
+        <label>{t('fa.report.atDate')} <DateInput value={atDate} onChange={onDate} aria-label={t('fa.report.atDate')} /></label>
       </div>
       {employeeId === null && <p className="muted">{t('fa.report.chooseResponsible')}</p>}
       {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
@@ -68,8 +69,8 @@ export function MovementsReport({ from, to, onFrom, onTo }: {
   return (
     <>
       <div className="toolbar">
-        <label>{t('fa.report.from')} <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} /></label>
-        <label>{t('fa.report.to')} <input type="date" value={to} onChange={(e) => onTo(e.target.value)} /></label>
+        <label>{t('fa.report.from')} <DateInput value={from} onChange={onFrom} aria-label={t('fa.report.from')} /></label>
+        <label>{t('fa.report.to')} <DateInput value={to} onChange={onTo} aria-label={t('fa.report.to')} /></label>
       </div>
       {rows.isError && <LoadError message={problemMessage(rows.error)} onRetry={() => void rows.refetch()} />}
       <table className="simple">

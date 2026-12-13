@@ -60,6 +60,7 @@ describe('rapoartele M5 (M5.7)', () => {
   it('trimite la export perioada cu grupa sau angajatul ales și anul rezultatului', () => {
     expect(exportQuery('disposals', filters, 'Excel')).toEqual({ from: '2026-01-01', to: '2026-12-11', format: 'Excel' });
     expect(exportQuery('disposals', { ...filters, assetGroupId: 4 }, 'Excel')).toEqual({ from: '2026-01-01', to: '2026-12-11', assetGroupId: 4, format: 'Excel' });
+    expect(exportQuery('disposals', { ...filters, transactionTypeId: 9 }, 'Pdf')).toEqual({ from: '2026-01-01', to: '2026-12-11', transactionTypeId: 9, format: 'Pdf' });
     expect(exportQuery('disposal-results', filters, 'Pdf')).toEqual({ year: 2026, format: 'Pdf' });
     expect(exportQuery('charges', { ...filters, employeeId: 9 }, 'Csv')).toEqual({ from: '2026-01-01', to: '2026-12-11', employeeId: 9, format: 'Csv' });
     expect(exportQuery('recovered-materials', filters, 'Csv')).toEqual({ from: '2026-01-01', to: '2026-12-11', format: 'Csv' });

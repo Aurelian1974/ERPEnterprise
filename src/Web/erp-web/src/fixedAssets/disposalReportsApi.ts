@@ -12,19 +12,24 @@ export type DisposalChargeReport = components['schemas']['DisposalChargeReportDt
 export type RecoveredMaterialReport = components['schemas']['RecoveredMaterialReportDto'];
 
 export const disposalReportKeys = {
-  register: (from: string, to: string, groupId: number | null) => ['fixed-assets', 'reports', 'disposals', from, to, groupId ?? 0] as const,
+  register: (from: string, to: string, groupId: number | null, transactionTypeId: number | null) =>
+    ['fixed-assets', 'reports', 'disposals', from, to, groupId ?? 0, transactionTypeId ?? 0] as const,
   results: (year: number) => ['fixed-assets', 'reports', 'disposal-results', year] as const,
   charges: (from: string, to: string, employeeId: number | null) => ['fixed-assets', 'reports', 'charges', from, to, employeeId ?? 0] as const,
   recoveries: (from: string, to: string) => ['fixed-assets', 'reports', 'recovered-materials', from, to] as const,
 };
 
-export function useDisposalRegister(from: string, to: string, assetGroupId: number | null) {
+export function useDisposalRegister(from: string, to: string, assetGroupId: number | null, transactionTypeId: number | null = null) {
   return useQuery({
-    queryKey: disposalReportKeys.register(from, to, assetGroupId),
+    queryKey: disposalReportKeys.register(from, to, assetGroupId, transactionTypeId),
     enabled: from !== '' && to !== '',
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/disposals', {
-      params: { query: assetGroupId == null ? { from, to } : { from, to, assetGroupId } }, signal,
+      params: {
+        query: {
+          from, to, ...(assetGroupId == null ? {} : { assetGroupId }), ...(transactionTypeId == null ? {} : { transactionTypeId }),
+        },
+      }, signal,
     })),
   });
 }

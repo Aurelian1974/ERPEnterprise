@@ -63,7 +63,7 @@ export const STALE_DAYS = 30;
 export function exportQuery(code: FaReport,
   filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string;
     readonly employeeId?: number | null; readonly atDate?: string; readonly year?: number; readonly assetGroupId?: number | null;
-    readonly groupBy?: number },
+    readonly groupBy?: number; readonly transactionTypeId?: number | null },
   format: string): Record<string, string | number> {
   if (code === 'group-balance') {
     return { from: `${String(filters.year ?? 0)}-01-01`, to: filters.month ?? '', format };
@@ -88,8 +88,12 @@ export function exportQuery(code: FaReport,
   if (code === 'value-changes') {
     return filters.assetGroupId == null ? { year: filters.year ?? 0, format } : { year: filters.year ?? 0, assetGroupId: filters.assetGroupId, format };
   }
-  if (code === 'disposals' && filters.assetGroupId != null) {
-    return { from: filters.from, to: filters.to, assetGroupId: filters.assetGroupId, format };
+  if (code === 'disposals') {
+    return {
+      from: filters.from, to: filters.to, format,
+      ...(filters.assetGroupId == null ? {} : { assetGroupId: filters.assetGroupId }),
+      ...(filters.transactionTypeId == null ? {} : { transactionTypeId: filters.transactionTypeId }),
+    };
   }
   if (code === 'disposal-results') {
     return { year: filters.year ?? 0, format };

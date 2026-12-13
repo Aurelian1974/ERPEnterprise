@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DateInput } from '../components/DateInput';
 import { Link } from 'react-router';
 import { problemMessage } from '../api/problem';
 import { LoadError } from '../components/LoadError';
@@ -226,7 +227,7 @@ export function InUseGroupedReport({ atDate, groupBy, onDate, onGroupBy }: {
   return (
     <>
       <div className="toolbar">
-        <label>{t('fa.report.atDate')} <input type="date" value={atDate} onChange={(e) => onDate(e.target.value)} /></label>
+        <label>{t('fa.report.atDate')} <DateInput value={atDate} onChange={onDate} aria-label={t('fa.report.atDate')} /></label>
         <div className="chips-row" role="group" aria-label={t('fa.reg.groupBy')}>
           {IN_USE_GROUPINGS.map((g) => (
             <button key={g} type="button" className={groupBy === g ? 'chip on' : 'chip'} aria-pressed={groupBy === g} onClick={() => onGroupBy(g)}>

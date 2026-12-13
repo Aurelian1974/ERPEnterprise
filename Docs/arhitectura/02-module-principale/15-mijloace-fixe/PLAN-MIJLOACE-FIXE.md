@@ -474,7 +474,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Ecranul „Estimări și reclasificări” cu câmpul unităților totale (fără machetă) (M4.6).
 - Raportul reevaluării (procesul-verbal tipărit) cu textul politicii contabile pentru fișele cu valoarea netă zero, dintr-o setare a firmei (M4.4; răspunsul 6).
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
-- Filtrul pe tranzacție al registrului ieșirilor în ecran (M5.7); filtrele de dată pe `DateInput` (`zz.ll.aaaa`); fișa mijlocului fix nu mai iese din pagină (M5.7).
 - Previzualizarea cu discount pe linie înainte de salvare (M5.3).
 - Decizia de imputare tipărită (macheta m5-04) (M5.6).
 - Exportul Excel din m6-05 (M6.7).
