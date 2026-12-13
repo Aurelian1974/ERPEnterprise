@@ -248,7 +248,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
             new ConstructionSettlementLineInput("Hală — instalații", 40m, LocationId: location, ResponsibleEmployeeId: employee),
         ], 50_000m));
         var intake = await Send(new GetAssetIntake(draft.Id));
-        Assert.Equal([30_000m, 20_000m], intake.Lines.Select(l => l.IntakeValue));
+        Assert.Equal(["30000.00", "20000.00"], intake.Lines.Select(l => l.IntakeValue));
         await Send(new ValidateAssetIntake(intake.Id, intake.RowVersion));
         var hall = await Send(new GetConstruction(rampId));
         Assert.Equal(((byte)ConstructionStatus.PartiallySettled, 50_000m, 50_000m), (hall.Status, hall.SettledAmount, hall.RemainingAmount));

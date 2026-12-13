@@ -21,25 +21,25 @@ public sealed record AssetIntakeLineInput(string Name, int AssetGroupId, int? Cl
     IReadOnlyList<AssetIntakeBookInput>? Books = null, int? CustodyId = null);
 
 /// <summary>Un regim al liniei. Opening*: valorile preluarii initiale (MFI-INI, M2.6): valoarea de intrare a regimului (null = a liniei), deprecierea, rezerva.</summary>
-public sealed record AssetIntakeBookDto(string BookCode, int DepreciationProfileId, short UsefulLifeMonths, int? LifeReasonId, short PriorDepreciationMonths,
+public sealed record AssetIntakeBookData(string BookCode, int DepreciationProfileId, short UsefulLifeMonths, int? LifeReasonId, short PriorDepreciationMonths,
     decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateOnly? DepreciationStart, decimal? OpeningGrossValue = null,
     decimal OpeningImpairment = 0m, decimal OpeningRevaluationReserve = 0m);
 
-public sealed record AssetIntakeLineDto(long Id, short LineNumber, long AssetId, string? InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
+public sealed record AssetIntakeLineData(long Id, short LineNumber, long AssetId, string? InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
     int AssetGroupId, string AssetGroupCode, int? ClassificationId, string? ClassificationCode, decimal IntakeValue, decimal NonDeductibleVat,
     decimal AdditionalCost, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId, string? SerialNumber, short? ManufactureYear,
     DateOnly? WarrantyUntil, short? ParentLineNumber, int? SupplierPartnerId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-    string? Notes, byte AssetStatus, IReadOnlyList<AssetIntakeBookDto> Books, DateOnly? OpeningIntakeDate = null, DateOnly? OpeningCommissioningDate = null,
+    string? Notes, byte AssetStatus, IReadOnlyList<AssetIntakeBookData> Books, DateOnly? OpeningIntakeDate = null, DateOnly? OpeningCommissioningDate = null,
     int? CustodyId = null);
 
 /// <summary>Intrarea (m2-04). Status: 1 Ciorna · 2 Validata · 3 Stornata · 4 Anulata.</summary>
-public sealed record AssetIntakeDto(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateOnly DocumentDate,
+public sealed record AssetIntakeData(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateOnly DocumentDate,
     DateOnly AccountingDate, int AcquisitionModeId, string AcquisitionModeCode, int? PartnerId, string? PartnerName, string? SourceDocumentRef,
     string? CurrencyCode, decimal? ExchangeRate, bool CommissionImmediately, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate,
-    string? ReversalReason, DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetIntakeLineDto> Lines, byte[] RowVersion);
+    string? ReversalReason, DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetIntakeLineData> Lines, byte[] RowVersion);
 
 public sealed record AssetIntakeListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string AcquisitionModeCode, int? PartnerId,
-    string? PartnerName, byte Status, int LineCount, decimal TotalValue);
+    string? PartnerName, byte Status, int LineCount, string TotalValue);
 
 public sealed record SavedIntake(long Id, byte[] RowVersion);
 
@@ -68,7 +68,7 @@ public interface IAssetIntakeStore
 {
     Task<IReadOnlyList<AssetIntakeListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, CancellationToken ct);
 
-    Task<AssetIntakeDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<AssetIntakeData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedIntake> SaveAsync(AssetIntakeRecord intake, int userId, CancellationToken ct);
 

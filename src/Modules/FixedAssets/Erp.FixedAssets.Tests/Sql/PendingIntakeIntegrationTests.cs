@@ -169,7 +169,7 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
             [await Pick(invoiceId, lineId, 5, ["SN-1", "SN-2", "SN-3", "SN-4", "SN-5"])]));
         var draft = await Send(new GetAssetIntake(generated.Intakes.Single().Id));
         Assert.Equal(5, draft.Lines.Count);
-        Assert.All(draft.Lines, l => Assert.Equal((5_890m, "Purchasing.SupplierInvoice", lineId), (l.IntakeValue, l.SourceDocumentType!, l.SourceLineId!.Value)));
+        Assert.All(draft.Lines, l => Assert.Equal(("5890.00", "Purchasing.SupplierInvoice", lineId), (l.IntakeValue, l.SourceDocumentType!, l.SourceLineId!.Value)));
         Assert.Equal("FF DTS 88231", draft.SourceDocumentRef);
 
         // Ciorna rezervă toate bucățile: linia iese din coadă, iar a doua generare e refuzată (50045).

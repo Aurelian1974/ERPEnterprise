@@ -199,7 +199,7 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         // Plusul monitorului (valoarea justa peste prag): MFI-PLS sursat din inventar, validat cu nota „21x = 4754” (M7.8); soldul de reluat la venituri e plusul.
         var surplusIntake = await Send(new GetAssetIntake(validated.Documents.Single(d => d.DocumentType == FixedAssetDocumentTypes.AssetIntake).DocumentId));
         Assert.Equal("MFI-PLS", surplusIntake.TransactionCode);
-        Assert.Equal(6_000m, Assert.Single(surplusIntake.Lines).IntakeValue);
+        Assert.Equal("6000.00", Assert.Single(surplusIntake.Lines).IntakeValue);
         Assert.Equal(FixedAssetDocumentTypes.AssetCount, surplusIntake.Lines[0].SourceDocumentType);
         // Ciorna generata se completeaza (responsabilul cerut de grupa), apoi se valideaza.
         var found = surplusIntake.Lines[0];

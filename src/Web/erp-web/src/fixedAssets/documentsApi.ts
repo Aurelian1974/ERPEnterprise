@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { requestNumber, requestNumberOrNull } from '../format/money';
 import type { BookDraft } from './BookParts';
 
 // Mijloace fixe › documentele M2 (02.15 M2 3.3–3.6, 11; machetele m2-03 coada, m2-04 intrarea, m2-05 investitia in curs, m2-06 PIF-ul; pasul M2.7b).
@@ -252,15 +253,15 @@ export const detailsOf = (intake: Intake): IntakeLineDetail[] => intake.lines.ma
   notes: l.notes,
   books: l.books.map((b) => ({
     bookCode: b.bookCode, depreciationProfileId: b.depreciationProfileId, usefulLifeMonths: b.usefulLifeMonths, lifeReasonId: b.lifeReasonId,
-    priorDepreciationMonths: b.priorDepreciationMonths, priorAccumulatedDepreciation: b.priorAccumulatedDepreciation, salvageValue: b.salvageValue,
-    unitsTotal: b.unitsTotal,
+    priorDepreciationMonths: b.priorDepreciationMonths, priorAccumulatedDepreciation: requestNumber(b.priorAccumulatedDepreciation), salvageValue: requestNumber(b.salvageValue),
+    unitsTotal: requestNumberOrNull(b.unitsTotal),
   })),
 }));
 
 /** Liniile ciornei manuale ca linii de formular (o fisa pe linie; bucatile s-au desfacut la salvare). */
 export const inputsOf = (intake: Intake): IntakeLineInput[] => intake.lines.map((l) => ({
-  name: l.name, assetGroupId: l.assetGroupId, classificationId: l.classificationId, intakeValue: l.intakeValue, pieces: 1, nonDeductibleVat: l.nonDeductibleVat,
-  additionalCost: l.additionalCost, itemId: l.itemId, itemVariantId: l.itemVariantId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId,
+  name: l.name, assetGroupId: l.assetGroupId, classificationId: l.classificationId, intakeValue: requestNumber(l.intakeValue), pieces: 1, nonDeductibleVat: requestNumber(l.nonDeductibleVat),
+  additionalCost: requestNumber(l.additionalCost), itemId: l.itemId, itemVariantId: l.itemVariantId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId,
   costCenterId: l.costCenterId, departmentId: l.departmentId, serialNumber: l.serialNumber, manufactureYear: l.manufactureYear, warrantyUntil: l.warrantyUntil,
   parentLineNumber: l.parentLineNumber, supplierPartnerId: l.supplierPartnerId, notes: l.notes, books: null, custodyId: l.custodyId ?? null,
 }));

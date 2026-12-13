@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Contracts;
 
@@ -14,10 +15,10 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetIntake_List",
             new { CompanyId = companyId, Status = status, DateFrom = Date(from), DateTo = Date(to) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetIntakeListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.AcquisitionModeCode,
-            r.PartnerId, r.PartnerName, r.Status, r.LineCount, r.TotalValue))];
+            r.PartnerId, r.PartnerName, r.Status, r.LineCount, FaAmounts.Money(r.TotalValue)))];
     }
 
-    public async Task<AssetIntakeDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<AssetIntakeData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetIntake_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -29,14 +30,14 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<BookRow>().ConfigureAwait(false)).ToLookup(b => b.LineNumber);
-        return new AssetIntakeDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior, h.Number, DateOnly.FromDateTime(h.DocumentDate),
+        return new AssetIntakeData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior, h.Number, DateOnly.FromDateTime(h.DocumentDate),
             DateOnly.FromDateTime(h.AccountingDate), h.AcquisitionModeId, h.AcquisitionModeCode, h.PartnerId, h.PartnerName, h.SourceDocumentRef, h.CurrencyCode,
             h.ExchangeRate, h.CommissionImmediately, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
-            [.. lines.Select(l => new AssetIntakeLineDto(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.Name, l.ItemId, l.ItemVariantId, l.AssetGroupId,
+            [.. lines.Select(l => new AssetIntakeLineData(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.Name, l.ItemId, l.ItemVariantId, l.AssetGroupId,
                 l.AssetGroupCode, l.ClassificationId, l.ClassificationCode, l.IntakeValue, l.NonDeductibleVat, l.AdditionalCost, l.LocationId,
                 l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear, Date(l.WarrantyUntil), l.ParentLineNumber,
                 l.SupplierPartnerId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Notes, l.AssetStatus,
-                [.. books[l.LineNumber].Select(b => new AssetIntakeBookDto(b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId,
+                [.. books[l.LineNumber].Select(b => new AssetIntakeBookData(b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId,
                     b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal, Date(b.DepreciationStart), b.OpeningGrossValue,
                     b.OpeningImpairment, b.OpeningRevaluationReserve))], Date(l.OpeningIntakeDate), Date(l.OpeningCommissioningDate), l.CustodyId))],
             h.RowVersion);

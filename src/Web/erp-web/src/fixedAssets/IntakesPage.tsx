@@ -9,6 +9,7 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
+import { requestNumberOrNull } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { bookDraftsOf, bookErrors, bookInputs, BooksEditor, type BookDraft } from './BookParts';
@@ -225,7 +226,8 @@ export function removeManualLine(lines: readonly ManualLine[], index: number): M
 export const manualBooks = (l: ManualLine) =>
   l.books != null && l.books.length > 0 && l.booksGroupId === l.line.assetGroupId ? bookInputs(l.books) : null;
 
-const valueText = (value: number) => value.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+// Valoarea liniei vine ca text cu doua zecimale (plan 5.1, E19h); in formular cu virgula.
+const valueText = (value: string) => value.replace('.', ',');
 
 /** Erorile de forma ale intrarii manuale; cheia „lines.N.camp” pe linie. */
 export function manualErrors(lines: readonly ManualLine[], options: DocumentOptions): Record<string, TextKey> {
@@ -303,7 +305,7 @@ function ManualIntakeForm({ options, intake, transactionId, canSave, onSaved }: 
       const saved = await faDocumentApi.saveIntake({
         id: intake?.id ?? null, transactionTypeId: transactionId, documentDate: draft.documentDate, accountingDate: draft.accountingDate === '' ? null : draft.accountingDate,
         partnerId: intake?.partnerId ?? null, sourceDocumentRef: draft.sourceDocumentRef.trim() === '' ? null : draft.sourceDocumentRef.trim(),
-        currencyCode: intake?.currencyCode ?? null, exchangeRate: intake?.exchangeRate ?? null, commissionImmediately: draft.commission,
+        currencyCode: intake?.currencyCode ?? null, exchangeRate: requestNumberOrNull(intake?.exchangeRate), commissionImmediately: draft.commission,
         notes: draft.notes.trim() === '' ? null : draft.notes.trim(), rowVersion: intake?.rowVersion ?? null,
         lines: draft.lines.map((l) => ({
           ...lineFields(l.line, options.classifications), intakeValue: parseAmount(l.value) ?? 0, pieces: Number(l.pieces), nonDeductibleVat: 0, additionalCost: 0,

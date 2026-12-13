@@ -414,3 +414,5 @@ Precizări M2.7e (09.12.2026): tab-ul „Date tehnice” al fișei (m2-02, struc
 | 10 | Preluarea inițială | Import Excel în ciorne `MFI-INI`, fără notă, cu verificarea totalurilor față de balanța de deschidere | 3.8 | ✓ Aprobat autonom |
 | 11 | Ajustarea de preț NIR → factură | Automat pe valoarea de intrare dacă nu există amortizare; altfel prospectiv, prin M4 | 3.4 | ✓ Aprobat autonom |
 | 12 | Locul bunului | Istoric în `fa.AssetPlacement`, schimbat doar prin documente | 2 regula 3 | ✓ Aprobat autonom |
+
+*Precizare 5.1 (13.12.2026, sesiunea 7, E19h):* recepția (valoarea de intrare, TVA nedeductibilă, costurile accesorii pe linie, amortizarea anterioară, valoarea reziduală, valorile preluate pe regim, unitățile totale, cursul) și lista recepțiilor pleacă spre ecran ca text (UI-05). Verificarea liniilor, validarea, notele, ajustările de preț și preluarea soldurilor lucrează pe tipurile interne cu `decimal`. La resalvarea ciornei, ecranul retrimite valorile într-o cerere care primește încă numere (`requestNumber`), până la trecerea cererilor la text.

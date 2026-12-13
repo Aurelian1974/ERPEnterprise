@@ -35,7 +35,7 @@ public sealed class GroupInvoiceMatching(IAssetPurchaseLineReader purchases, IAs
     }
 
     /// <summary>La validarea MFI-GRP: facturile furnizorului din grup cu numărul FV-MF, venite înaintea ei.</summary>
-    public async Task OnGroupIntakeValidatedAsync(AssetIntakeDto intake, string number, CancellationToken ct)
+    public async Task OnGroupIntakeValidatedAsync(AssetIntakeData intake, string number, CancellationToken ct)
     {
         if (await MatchingLinesAsync(intake, ct).ConfigureAwait(false) is { Count: > 0 } lines)
         {
@@ -44,7 +44,7 @@ public sealed class GroupInvoiceMatching(IAssetPurchaseLineReader purchases, IAs
     }
 
     /// <summary>La anularea sau stornarea MFI-GRP de către primitor: liniile facturii redevin „de preluat”, dacă nu le acoperă altă MFI-GRP.</summary>
-    public async Task OnGroupIntakeRemovedAsync(AssetIntakeDto intake, CancellationToken ct)
+    public async Task OnGroupIntakeRemovedAsync(AssetIntakeData intake, CancellationToken ct)
     {
         if (await MatchingLinesAsync(intake, ct).ConfigureAwait(false) is not { Count: > 0 } lines)
         {
@@ -68,7 +68,7 @@ public sealed class GroupInvoiceMatching(IAssetPurchaseLineReader purchases, IAs
     public static string Normalize(string? number) =>
         number is null ? string.Empty : new string([.. number.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
 
-    private async Task<List<AssetPurchaseLineDto>> MatchingLinesAsync(AssetIntakeDto intake, CancellationToken ct)
+    private async Task<List<AssetPurchaseLineDto>> MatchingLinesAsync(AssetIntakeData intake, CancellationToken ct)
     {
         if (intake.Behavior != IntakeOperations.IntraGroupBehavior || intake.PartnerId is not { } partnerId
             || Normalize(intake.SourceDocumentRef) is not { Length: > 0 } number)

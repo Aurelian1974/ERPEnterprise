@@ -38,7 +38,7 @@ public interface IAssetPriceAdjustmentStore
 public static class PriceAdjustments
 {
     /// <summary>Ajustarea MFI-ADJ e document de sistem: se storneaza odata cu factura (stornarea trimite diferenta cu semn opus), nu din registru.</summary>
-    public static void EnsureNotAdjustment(AssetIntakeDto intake)
+    public static void EnsureNotAdjustment(AssetIntakeData intake)
     {
         ArgumentNullException.ThrowIfNull(intake);
         if (intake.Behavior == IntakeOperations.PriceAdjustmentBehavior)

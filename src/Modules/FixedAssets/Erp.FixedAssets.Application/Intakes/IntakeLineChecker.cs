@@ -7,9 +7,9 @@ namespace Erp.FixedAssets.Application.Intakes;
 
 /// <summary>O linie de verificat: o fisa a intrarii sau un rand al importului de preluare initiala. Gross = valoarea liniei (regimul poate avea alta, la MFI-INI).</summary>
 public sealed record IntakeCheckLine(short LineNumber, string Name, long AssetId, int AssetGroupId, int? ClassificationId, decimal Gross, short? ParentLineNumber,
-    int? LocationId, int? ResponsibleEmployeeId, string? SerialNumber, IReadOnlyList<AssetIntakeBookDto> Books)
+    int? LocationId, int? ResponsibleEmployeeId, string? SerialNumber, IReadOnlyList<AssetIntakeBookData> Books)
 {
-    public static IntakeCheckLine Of(AssetIntakeLineDto line)
+    public static IntakeCheckLine Of(AssetIntakeLineData line)
     {
         ArgumentNullException.ThrowIfNull(line);
         return new(line.LineNumber, line.Name, line.AssetId, line.AssetGroupId, line.ClassificationId, line.IntakeValue + line.NonDeductibleVat + line.AdditionalCost,

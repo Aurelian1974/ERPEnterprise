@@ -24,3 +24,8 @@ export const quantityText = (value: string | null | undefined): string => (value
 
 /** Textul de pe server pus intr-un camp de editare cu virgula zecimala („1234.5” -> „1234,5”). */
 export const decimalText = (value: string): string => value.replace('.', ',');
+
+/** Textul de pe server retrimis intr-o cerere care primeste inca numar (cererile trec la text intr-un punct separat; plan 5.1, E19). */
+export const requestNumber = (value: string): number => Number(value);
+
+export const requestNumberOrNull = (value: string | null | undefined): number | null => (value == null ? null : Number(value));

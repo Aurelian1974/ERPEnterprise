@@ -43,7 +43,7 @@ public static class ConstructionWorkflow
         construction.Status is (byte)ConstructionStatus.Active or (byte)ConstructionStatus.PartiallySettled;
 
     /// <summary>Investitiile decontate de o intrare MFI-INC (sursa liniilor ei).</summary>
-    public static IReadOnlyList<long> SettledBy(AssetIntakeDto intake) =>
+    public static IReadOnlyList<long> SettledBy(AssetIntakeData intake) =>
         [.. intake.Lines.Where(l => l.SourceDocumentType == FixedAssetDocumentTypes.ConstructionInProgress && l.SourceDocumentId is not null)
             .Select(l => l.SourceDocumentId!.Value).Distinct()];
 

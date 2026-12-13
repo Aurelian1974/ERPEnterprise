@@ -107,10 +107,10 @@ describe('Mijloace fixe › preluarea inițială (m2-07)', () => {
 
 describe('Mijloace fixe › regimurile și componentele intrării (M2.7d)', () => {
   const books = bookDraftsOf([
-    { bookCode: 'BOOK', depreciationProfileId: 1, usefulLifeMonths: 120, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: 0, salvageValue: 0,
-      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
-    { bookCode: 'TAX', depreciationProfileId: 2, usefulLifeMonths: 120, lifeReasonId: null, priorDepreciationMonths: 3, priorAccumulatedDepreciation: 250, salvageValue: 0,
-      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
+    { bookCode: 'BOOK', depreciationProfileId: 1, usefulLifeMonths: 120, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: '0.00', salvageValue: '0.00',
+      unitsTotal: null, depreciationStart: null, openingImpairment: '0.00', openingRevaluationReserve: '0.00' },
+    { bookCode: 'TAX', depreciationProfileId: 2, usefulLifeMonths: 120, lifeReasonId: null, priorDepreciationMonths: 3, priorAccumulatedDepreciation: '250.00', salvageValue: '0.00',
+      unitsTotal: null, depreciationStart: null, openingImpairment: '0.00', openingRevaluationReserve: '0.00' },
   ]);
 
   it('trimite profilul, durata și motivul editate și păstrează amortizarea anterioară', () => {
@@ -156,10 +156,10 @@ describe('Mijloace fixe › regimurile și componentele intrării (M2.7d)', () =
 
 describe('Mijloace fixe › durata pe ciorna MFI-GRP (plan 5.1)', () => {
   const books = bookDraftsOf([
-    { bookCode: 'BOOK', depreciationProfileId: 1, usefulLifeMonths: 35, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: 0, salvageValue: 0,
-      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
-    { bookCode: 'TAX', depreciationProfileId: 3, usefulLifeMonths: 36, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: 0, salvageValue: 0,
-      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
+    { bookCode: 'BOOK', depreciationProfileId: 1, usefulLifeMonths: 35, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: '0.00', salvageValue: '0.00',
+      unitsTotal: null, depreciationStart: null, openingImpairment: '0.00', openingRevaluationReserve: '0.00' },
+    { bookCode: 'TAX', depreciationProfileId: 3, usefulLifeMonths: 36, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: '0.00', salvageValue: '0.00',
+      unitsTotal: null, depreciationStart: null, openingImpairment: '0.00', openingRevaluationReserve: '0.00' },
   ]);
   const lives = [
     { lineNumber: 1, bookCode: 'BOOK', depreciationProfileId: 1, groupMonths: 36, sellerRemainingMonths: 35 },

@@ -175,7 +175,7 @@ internal sealed class GetOpeningAssetTemplateHandler(ISpreadsheetFiles files) : 
 
 /// <summary>Un rand citit si verificat, gata de importat.</summary>
 internal sealed record OpeningRow(int Row, string InventoryNumber, string? ParentNumber, AssetIntakeLineInput Line, DateOnly IntakeDate, DateOnly CommissioningDate,
-    IReadOnlyList<OpeningBookData> Books, IReadOnlyList<AssetIntakeBookDto> CheckBooks);
+    IReadOnlyList<OpeningBookData> Books, IReadOnlyList<AssetIntakeBookData> CheckBooks);
 
 internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningStore openings, IAssetIntakeStore intakes, IFixedAssetConfigurationStore config,
     IntakeLineChecker checker, IntakeLineBuilder lineBuilder, ITransactionTypeService transactions, ICurrentContext context,
@@ -444,7 +444,7 @@ internal sealed class OpeningAssetImport(ISpreadsheetFiles files, IAssetOpeningS
         var line = new AssetIntakeLineInput(name, group.Id, classificationId, bookValue.Value, LocationId: (int?)location, ResponsibleEmployeeId: (int?)employee,
             CostCenterId: (int?)costCenter, SerialNumber: serial, ManufactureYear: year, SupplierPartnerId: (int?)supplier,
             Books: [.. books.Select(b => b.Input)], CustodyId: (int?)custody);
-        var checkBooks = books.Select(b => new AssetIntakeBookDto(b.Input.BookCode, b.Input.DepreciationProfileId, b.Input.UsefulLifeMonths, null,
+        var checkBooks = books.Select(b => new AssetIntakeBookData(b.Input.BookCode, b.Input.DepreciationProfileId, b.Input.UsefulLifeMonths, null,
             b.Input.PriorDepreciationMonths, b.Input.PriorAccumulatedDepreciation, 0m, null, null, b.Data.GrossValue, b.Data.Impairment,
             b.Data.RevaluationReserve)).ToList();
         return (new OpeningRow(row.RowNumber, number, parent, line, intakeDate.Value, commissioningDate.Value, [.. books.Select(b => b.Data)], checkBooks),

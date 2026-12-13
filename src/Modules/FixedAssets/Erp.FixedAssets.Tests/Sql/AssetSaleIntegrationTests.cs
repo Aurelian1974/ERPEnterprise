@@ -340,7 +340,7 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         var intake = await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId);
         Assert.Equal(("MFI-GRP", (byte)1, (int?)seller), (intake.TransactionCode, intake.Status, intake.PartnerId));
         var line = Assert.Single(intake.Lines);
-        Assert.Equal(("Laptop Dell Latitude (grup)", "AUTO", 5_000m, "7XK2Q94", (short?)2026, (DateOnly?)new DateOnly(2029, 11, 10)),
+        Assert.Equal(("Laptop Dell Latitude (grup)", "AUTO", "5000.00", "7XK2Q94", (short?)2026, (DateOnly?)new DateOnly(2029, 11, 10)),
             (line.Name, line.AssetGroupCode, line.IntakeValue, line.SerialNumber, line.ManufactureYear, line.WarrantyUntil));
         Assert.Equal((FixedAssetDocumentTypes.AssetDisposal, disposalId, disposal.Lines.Single().Id),
             (line.SourceDocumentType, line.SourceDocumentId!.Value, line.SourceLineId!.Value));

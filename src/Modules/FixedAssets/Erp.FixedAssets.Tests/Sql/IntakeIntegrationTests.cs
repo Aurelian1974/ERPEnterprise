@@ -104,7 +104,7 @@ public sealed class IntakeIntegrationTests(FixedAssetsDatabase database) : Fixed
         Assert.Equal((byte)2, intake.Status);
         Assert.StartsWith("MFI", intake.Number, StringComparison.Ordinal);
         // Restul impartirii merge pe prima bucata (RegisterRules.SplitValue).
-        Assert.Equal([10_000.01m, 10_000.00m], intake.Lines.Select(l => l.IntakeValue));
+        Assert.Equal(["10000.01", "10000.00"], intake.Lines.Select(l => l.IntakeValue));
         Assert.All(intake.Lines, l =>
         {
             Assert.Matches(@"^MF \d{6}$", l.InventoryNumber!);
@@ -250,11 +250,12 @@ public sealed class IntakeIntegrationTests(FixedAssetsDatabase database) : Fixed
         Assert.Equal((short)1, intake.Lines.Single(l => l.Name == "Pompă de rezervă").ParentLineNumber);
 
         // Resalvarea trimite fisele cate una, cu componenta pe numarul liniei salvate si regimurile editate (durata fiscala in intervalul clasei).
-        var lines = intake.Lines.Select(l => new AssetIntakeLineInput(l.Name, l.AssetGroupId, l.ClassificationId, l.IntakeValue, 1, l.NonDeductibleVat,
-            l.AdditionalCost, l.ItemId, l.ItemVariantId, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear,
+        var lines = intake.Lines.Select(l => new AssetIntakeLineInput(l.Name, l.AssetGroupId, l.ClassificationId, FaAmounts.Parse(l.IntakeValue), 1, FaAmounts.Parse(l.NonDeductibleVat),
+            FaAmounts.Parse(l.AdditionalCost), l.ItemId, l.ItemVariantId, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear,
             l.WarrantyUntil, l.ParentLineNumber, l.SupplierPartnerId, l.Notes,
             [.. l.Books.Select(b => new AssetIntakeBookInput(b.BookCode, b.DepreciationProfileId, l.LineNumber == 1 && b.BookCode == "TAX" ? (short)108 : b.UsefulLifeMonths,
-                b.LifeReasonId, b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal))])).ToList();
+                b.LifeReasonId, b.PriorDepreciationMonths, FaAmounts.Parse(b.PriorAccumulatedDepreciation), FaAmounts.Parse(b.SalvageValue),
+                b.UnitsTotal is null ? null : FaAmounts.Parse(b.UnitsTotal)))])).ToList();
         var resaved = await Send(draft with { Id = saved.Id, RowVersion = saved.RowVersion, Lines = lines });
         var after = await Send(new GetAssetIntake(resaved.Id));
         Assert.Equal(4, after.Lines.Count);

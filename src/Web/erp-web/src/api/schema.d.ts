@@ -21103,26 +21103,16 @@ export interface components {
             lifeReasonId: null | number;
             /** Format: int16 */
             priorDepreciationMonths: number;
-            /** Format: double */
-            priorAccumulatedDepreciation: number;
-            /** Format: double */
-            salvageValue: number;
-            /** Format: double */
-            unitsTotal: null | number;
+            priorAccumulatedDepreciation: string;
+            salvageValue: string;
+            unitsTotal: null | string;
             /** Format: date */
             depreciationStart: null | string;
-            /** Format: double */
-            openingGrossValue?: null | number;
-            /**
-             * Format: double
-             * @default 0
-             */
-            openingImpairment: number;
-            /**
-             * Format: double
-             * @default 0
-             */
-            openingRevaluationReserve: number;
+            openingGrossValue?: null | string;
+            /** @default 0.00 */
+            openingImpairment: string;
+            /** @default 0.00 */
+            openingRevaluationReserve: string;
         };
         AssetIntakeBookInput: {
             bookCode: string;
@@ -21170,8 +21160,7 @@ export interface components {
             partnerName: null | string;
             sourceDocumentRef: null | string;
             currencyCode: null | string;
-            /** Format: double */
-            exchangeRate: null | number;
+            exchangeRate: null | string;
             commissionImmediately: boolean;
             /** Format: uint8 */
             status: number;
@@ -21234,12 +21223,9 @@ export interface components {
             /** Format: int32 */
             classificationId: null | number;
             classificationCode: null | string;
-            /** Format: double */
-            intakeValue: number;
-            /** Format: double */
-            nonDeductibleVat: number;
-            /** Format: double */
-            additionalCost: number;
+            intakeValue: string;
+            nonDeductibleVat: string;
+            additionalCost: string;
             /** Format: int32 */
             locationId: null | number;
             /** Format: int32 */
@@ -21337,8 +21323,7 @@ export interface components {
             status: number;
             /** Format: int32 */
             lineCount: number;
-            /** Format: double */
-            totalValue: number;
+            totalValue: string;
         };
         AssetIntakeSummaryDto: {
             /** Format: date */

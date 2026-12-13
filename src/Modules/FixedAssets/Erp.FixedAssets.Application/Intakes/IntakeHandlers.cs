@@ -80,7 +80,7 @@ public sealed record SettledConstruction(int AssetGroupId, int ProjectId);
 /// </summary>
 public static class IntakeAccounting
 {
-    public static AccountingPayload? Build(AssetIntakeDto intake, IReadOnlyList<PostedIntakeAsset> assets, DateOnly date, bool reversal,
+    public static AccountingPayload? Build(AssetIntakeData intake, IReadOnlyList<PostedIntakeAsset> assets, DateOnly date, bool reversal,
         SettledConstruction? construction = null)
     {
         ArgumentNullException.ThrowIfNull(intake);
@@ -127,7 +127,7 @@ internal sealed class GetAssetIntakesHandler(IAssetIntakeStore store, ICurrentCo
 internal sealed class GetAssetIntakeHandler(IAssetIntakeStore store, ICurrentContext context) : IQueryHandler<GetAssetIntake, AssetIntakeDto>
 {
     public async Task<AssetIntakeDto> Handle(GetAssetIntake request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw IntakeRules.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw IntakeRules.NotFound()).ToDto();
 }
 
 /// <summary>Regulile comune ale handler-elor intrarii.</summary>
@@ -172,7 +172,7 @@ internal static class IntakeRules
     public static DocumentRef Ref(long id) => new(FixedAssetDocumentTypes.Module, FixedAssetDocumentTypes.AssetIntake, id);
 
     /// <summary>Intrarea are linii preluate din documente sursă (factura, NIR-ul), cu legături ASSET_IN.</summary>
-    public static bool IsSourced(AssetIntakeDto intake) => intake.Lines.Any(l => l.SourceDocumentType is not null);
+    public static bool IsSourced(AssetIntakeData intake) => intake.Lines.Any(l => l.SourceDocumentType is not null);
 
     public static bool IsDepreciable(AssetNature nature) => nature is AssetNature.Tangible or AssetNature.Intangible;
 
@@ -441,7 +441,7 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
     /// Dobanda doar IFRS a investitiei decontate (M2 3.5, pasul M2.5b): decontarea ia partea ei din dobanda nedecontata, proportional cu ce deconteaza din ramasul
     /// BOOK (ultima decontare ia tot restul), impartita pe fise dupa valoarea lor; se adauga doar la valoarea de intrare IFRS (fa.usp_AssetIntake_Validate).
     /// </summary>
-    private async Task IfrsInterestAsync(AssetIntakeDto intake, CancellationToken ct)
+    private async Task IfrsInterestAsync(AssetIntakeData intake, CancellationToken ct)
     {
         var extra = new Dictionary<long, decimal>();
         foreach (var id in ConstructionWorkflow.SettledBy(intake))
@@ -472,7 +472,7 @@ internal sealed class ValidateAssetIntakeHandler(IAssetIntakeStore store, IFixed
     }
 
     /// <summary>Investitia decontata de intrare (MFI-INC): totalurile si starea ei se recalculeaza dupa validare sau stornare; grupa si proiectul merg in nota.</summary>
-    private async Task<SettledConstruction?> SettledConstructionAsync(AssetIntakeDto intake, CancellationToken ct)
+    private async Task<SettledConstruction?> SettledConstructionAsync(AssetIntakeData intake, CancellationToken ct)
     {
         SettledConstruction? result = null;
         foreach (var id in ConstructionWorkflow.SettledBy(intake))

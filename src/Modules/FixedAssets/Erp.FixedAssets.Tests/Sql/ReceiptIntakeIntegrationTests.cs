@@ -215,7 +215,7 @@ public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) 
 
         var intake = await Validated(receiptId, lineId, 1);
         var line = intake.Lines.Single();
-        Assert.Equal((3_480m, FixedAssetBehaviors.GoodsReceipt, lineId), (line.IntakeValue, line.SourceDocumentType!, line.SourceLineId!.Value));
+        Assert.Equal(("3480.00", FixedAssetBehaviors.GoodsReceipt, lineId), (line.IntakeValue, line.SourceDocumentType!, line.SourceLineId!.Value));
         await PostIntake(intake.Id);
         Assert.Equal(before, await PendingBalance());
 
@@ -278,7 +278,7 @@ public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) 
         await Adjust(await PostInvoice(await Invoice("DTS 90112", receiptId, lineId, 120m)));
 
         var lines = (await Send(new GetAssetIntake(draft.Id))).Lines;
-        Assert.All(lines, l => Assert.Equal(3_520m, l.IntakeValue));
+        Assert.All(lines, l => Assert.Equal("3520.00", l.IntakeValue));
         Assert.Equal(0, await Query<int>("""
             SELECT COUNT(*) FROM fa.AssetIntakeAdjustment AS a JOIN fa.AssetIntakeLine AS l ON l.AssetId = a.AssetId WHERE l.AssetIntakeId = @Id
             """, new { draft.Id }));
