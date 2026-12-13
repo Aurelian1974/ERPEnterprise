@@ -134,6 +134,7 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
         Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SetInUseSerialNumber(long.MaxValue, "X")))).Code);
 
         // Plan 5.1 (E9b): etichetele pozitiilor in formatul mijloacelor fixe (codul articolului, pozitia nu are numar individual), ZPL; pozitia straina (65015).
+        Permissions.Add(FixedAssetsPermissions.LabelPrint);
         var zpl = await Send(new PrintInUseLabels([serialized], LabelOutput.Zpl, 2));
         Assert.Equal("text/plain; charset=utf-8", zpl.ContentType);
         Assert.Contains("^XA", System.Text.Encoding.UTF8.GetString(zpl.Content), StringComparison.Ordinal);

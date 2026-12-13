@@ -172,6 +172,7 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         var renewal = Assert.Single(await Send(new GetAssetLabelRenewals(draft.Id)), r => r.InUseRecordId == chairs);
         Assert.Equal((chairsLabel, (long?)null), (renewal.InventoryNumber, renewal.AssetId));
         Erp.Pdf.PdfSetup.Configure(null);
+        Permissions.Add(FixedAssetsPermissions.LabelPrint);
         var chairLabels = await Send(new PrintInUseLabels([chairs]));
         Assert.Equal("application/pdf", chairLabels.ContentType);
         Assert.True(chairLabels.Content.Length > 1_000);
