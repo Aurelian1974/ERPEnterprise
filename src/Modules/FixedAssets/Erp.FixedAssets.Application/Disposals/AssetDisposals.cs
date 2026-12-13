@@ -203,6 +203,9 @@ public interface IAssetDisposalStore
 
     Task<GroupTransferSource> GroupTransferSourceAsync(int companyId, long disposalId, int targetCompanyId, CancellationToken ct);
 
+    /// <summary>Lunile ramase la vanzator pe liniile si regimurile ciornei MFI-GRP a firmei curente (fa.usp_GroupTransfer_Lives).</summary>
+    Task<IReadOnlyList<GroupTransferRemaining>> GroupTransferRemainingAsync(int companyId, long intakeId, CancellationToken ct);
+
     /// <summary>Iesirea validata a unui document sursa (factura); null daca nu exista.</summary>
     Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
 }
@@ -216,6 +219,8 @@ public sealed record GroupTransferSource(int TransactionTypeId, int? SellerPartn
 
 public sealed record GroupTransferLine(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId, int? ClassificationId,
     string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateOnly? WarrantyUntil);
+
+public sealed record GroupTransferRemaining(short LineNumber, string BookCode, int DepreciationProfileId, short RemainingMonths);
 
 public sealed record GroupTransferBook(long DisposalLineId, string BookCode, int DepreciationProfileId, short UsefulLifeMonths, short RemainingMonths);
 

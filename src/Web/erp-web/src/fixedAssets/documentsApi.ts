@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import type { BookDraft } from './BookParts';
 
 // Mijloace fixe › documentele M2 (02.15 M2 3.3–3.6, 11; machetele m2-03 coada, m2-04 intrarea, m2-05 investitia in curs, m2-06 PIF-ul; pasul M2.7b).
 // Sumele vin calculate de server; ecranele doar le afiseaza (fara calcule monetare in client).
@@ -34,7 +35,22 @@ export const DocumentTypes = {
 
 /** Comportamentele intrarilor fara sursa (formularul complet); celelalte se genereaza din sursa si se completeaza pe loc. */
 export const MANUAL_INTAKE_BEHAVIORS: readonly string[] = ['Intake.OwnProduction', 'Intake.Contribution', 'Intake.Donation', 'Intake.FinanceLease'];
-export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = ['Intake.FromSupplierInvoice', 'Intake.FromReceipt', 'Intake.FromConstruction', 'Intake.CountSurplus'];
+export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = ['Intake.FromSupplierInvoice', 'Intake.FromReceipt', 'Intake.FromConstruction', 'Intake.CountSurplus',
+  'Intake.IntraGroup'];
+export const INTRA_GROUP_BEHAVIOR = 'Intake.IntraGroup';
+
+export type GroupTransferLife = components['schemas']['GroupTransferLifeDto'];
+
+/** Durata pe regimurile ciornei MFI-GRP: rămasă la vânzător (pe regimul cu același profil, dacă o are) sau întreagă, propusă de grupa primitorului. */
+export function applyGroupLives(books: readonly (readonly BookDraft[])[], lineNumbers: readonly number[], lives: readonly GroupTransferLife[],
+  fromSeller: boolean): BookDraft[][] {
+  return books.map((lineBooks, i) => lineBooks.map((b) => {
+    const life = lives.find((l) => l.lineNumber === lineNumbers[i] && l.bookCode === b.bookCode);
+    if (life === undefined) return b;
+    const months = fromSeller && life.depreciationProfileId === b.profileId && life.sellerRemainingMonths !== null ? life.sellerRemainingMonths : life.groupMonths;
+    return { ...b, life: String(months) };
+  }));
+}
 
 /** Starea documentelor M2: 1 ciorna, 2 validat, 3 stornat, 4 anulat. */
 export const documentPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 ? 'pill warn' : 'pill off');
@@ -67,6 +83,15 @@ export function useIntakes(status: number | undefined) {
     queryKey: faDocumentKeys.intakeList(status),
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/intakes', { params: { query: status === undefined ? {} : { status } }, signal })),
+  });
+}
+
+/** Duratele de ales pe ciorna MFI-GRP (a grupei și cea rămasă la vânzător). */
+export function useGroupTransferLives(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...faDocumentKeys.intake(id), 'group-lives'] as const,
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/intakes/{id}/group-transfer-lives', { params: { path: { id } }, signal })),
   });
 }
 

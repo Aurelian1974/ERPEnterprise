@@ -346,6 +346,19 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             """, new { Id = laptop });
         Assert.True(remaining > 0);
         Assert.Equal(remaining, line.Books.Single(b => b.BookCode == AssetBooks.Book).UsefulLifeMonths);
+        // Optiunea pe document (plan 5.1): primitorul vede ambele durate si poate trece ciorna pe durata intreaga a grupei lui, completand-o pe loc.
+        var lives = await Send(new GetGroupTransferLives(intakeId), companyId: Database.OtherCompanyId);
+        var bookLife = lives.Single(l => l.LineNumber == line.LineNumber && l.BookCode == AssetBooks.Book);
+        Assert.Equal(remaining, bookLife.SellerRemainingMonths);
+        Assert.NotEqual(remaining, bookLife.GroupMonths);
+        await Send(new SaveAssetIntakeDetails(intakeId, null, false, null, [new AssetIntakeLineDetailInput(line.LineNumber, line.Name, line.AssetGroupId,
+            line.ClassificationId, line.LocationId, line.ResponsibleEmployeeId, line.CostCenterId, line.DepartmentId, line.SerialNumber, line.ManufactureYear,
+            line.WarrantyUntil, line.Notes, [.. lives.Where(l => l.LineNumber == line.LineNumber)
+                .Select(l => new AssetIntakeBookInput(l.BookCode, l.DepreciationProfileId, l.GroupMonths))])], intake.RowVersion),
+            companyId: Database.OtherCompanyId);
+        intake = await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId);
+        Assert.Equal(bookLife.GroupMonths, intake.Lines.Single().Books.Single(b => b.BookCode == AssetBooks.Book).UsefulLifeMonths);
+        line = intake.Lines.Single();
         // Datele tehnice si atasamentul, copiate la fisa noua.
         Assert.Equal("Intel Core Ultra 7", await Query<string>(
             "SELECT ValueText FROM core.PropertyValue WHERE PropertyDefinitionId = @P AND EntityId = @Id", new { P = property, Id = line.AssetId }));

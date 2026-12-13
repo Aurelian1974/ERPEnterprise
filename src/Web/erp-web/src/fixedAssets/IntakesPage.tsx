@@ -17,6 +17,7 @@ import {
 } from './DocumentParts';
 import {
   detailsOf, documentPill, DocumentTypes, faDocumentApi, faDocumentKeys, GENERATED_INTAKE_BEHAVIORS, MANUAL_INTAKE_BEHAVIORS, useIntake, useIntakes, type Intake,
+  applyGroupLives, INTRA_GROUP_BEHAVIOR, useGroupTransferLives,
 } from './documentsApi';
 import { parseAmount } from './fixedAssetsApi';
 
@@ -411,6 +412,12 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const sameGroup = (i: number) => intake.lines[i]?.assetGroupId === draft.lines[i]?.assetGroupId;
+  const intraGroup = intake.behavior === INTRA_GROUP_BEHAVIOR;
+  const lives = useGroupTransferLives(intake.id, intraGroup && canSave);
+  const applyLives = (fromSeller: boolean) => {
+    if (lives.data === undefined) return;
+    setDraft({ ...draft, books: applyGroupLives(draft.books, intake.lines.map((l) => l.lineNumber), lives.data, fromSeller) });
+  };
   const invalid = draft.lines.some((l, i) => Object.keys(lineErrors(l, options.classifications)).length > 0
     || (sameGroup(i) && Object.keys(bookErrors(draft.books[i] ?? [])).length > 0));
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
@@ -458,6 +465,13 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
         <label className="stacked">{t('fa.asset.notes')}
           <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
+        {intraGroup && canSave && (
+          <div className="actions">
+            <span className="muted small">{t('fa.intake.groupLives')}</span>
+            <button type="button" className="btn" disabled={lives.data === undefined} onClick={() => applyLives(true)}>{t('fa.intake.groupLivesSeller')}</button>
+            <button type="button" className="btn" disabled={lives.data === undefined} onClick={() => applyLives(false)}>{t('fa.intake.groupLivesFull')}</button>
+          </div>
+        )}
       </fieldset>
       {draft.lines.map((l, i) => {
         const source = intake.lines[i];

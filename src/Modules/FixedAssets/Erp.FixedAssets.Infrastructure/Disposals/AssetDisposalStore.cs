@@ -182,6 +182,10 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         return new GroupTransferSource(head.TransactionTypeId, head.SellerPartnerId, head.Number, DateOnly.FromDateTime(head.DocumentDate), lines, books);
     }
 
+    public async Task<IReadOnlyList<GroupTransferRemaining>> GroupTransferRemainingAsync(int companyId, long intakeId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<GroupTransferRemaining>(Command("fa.usp_GroupTransfer_Lives",
+            new { CompanyId = companyId, AssetIntakeId = intakeId }, ct)).ConfigureAwait(false)];
+
     private sealed record GroupTransferLineRow(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
         int? ClassificationId, string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateTime? WarrantyUntil);
 

@@ -48,9 +48,10 @@ internal sealed class SaveAssetIntakeDetailsValidator : AbstractValidator<SaveAs
 internal sealed class SaveAssetIntakeDetailsHandler(IAssetIntakeStore intakes, IAssetIntakeDetailsStore store, IntakeLineBuilder lineBuilder, ICurrentContext context,
     IAuditScope audit) : ICommandHandler<SaveAssetIntakeDetails, SavedIntake>
 {
-    /// <summary>Comportamentele cu ciorna generata din sursa, completata pe loc (plusul de inventar MFI-PLS: locul, responsabilul, centrul de cost).</summary>
+    /// <summary>Comportamentele cu ciorna generata din sursa, completata pe loc (plusul de inventar MFI-PLS: locul, responsabilul, centrul de cost; din
+    /// 13.12.2026 si MFI-GRP din transferul in grup: grupa, locul si regimurile primitorului, plan 5.1).</summary>
     public static bool Generated(string behavior) => behavior is IntakeOperations.FromSupplierInvoiceBehavior or IntakeOperations.FromReceiptBehavior
-        or ConstructionWorkflow.SettleBehavior or IntakeOperations.CountSurplusBehavior;
+        or ConstructionWorkflow.SettleBehavior or IntakeOperations.CountSurplusBehavior or IntakeOperations.IntraGroupBehavior;
 
     public async Task<SavedIntake> Handle(SaveAssetIntakeDetails request, CancellationToken cancellationToken)
     {

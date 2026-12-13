@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bookDraftsOf, bookErrors, bookInputs, lifeReasonsOf, profilesFor } from './BookParts';
 import { commissioningErrors } from './CommissioningsPage';
 import { emptyLine, lineErrors, lineFields, type DocumentOptions } from './DocumentParts';
-import { detailsOf, wholePieces, type Intake, type PendingLine } from './documentsApi';
+import { applyGroupLives, detailsOf, wholePieces, type Intake, type PendingLine } from './documentsApi';
 import { manualBooks, manualErrors, removeManualLine } from './IntakesPage';
 import { OPENING_COLUMNS, openingDateOf, typedRows } from './OpeningAssetsPage';
 import { picksByTransaction, transactionFor } from './PendingIntakesPage';
@@ -151,5 +151,23 @@ describe('Mijloace fixe › regimurile și componentele intrării (M2.7d)', () =
     expect(manualBooks({ line, value: '1', pieces: '1', books, booksGroupId: 2 })).toHaveLength(2);
     expect(manualBooks({ line, value: '1', pieces: '1', books, booksGroupId: 3 })).toBeNull();
     expect(manualBooks({ line, value: '1', pieces: '1' })).toBeNull();
+  });
+});
+
+describe('Mijloace fixe › durata pe ciorna MFI-GRP (plan 5.1)', () => {
+  const books = bookDraftsOf([
+    { bookCode: 'BOOK', depreciationProfileId: 1, usefulLifeMonths: 35, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: 0, salvageValue: 0,
+      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
+    { bookCode: 'TAX', depreciationProfileId: 3, usefulLifeMonths: 36, lifeReasonId: null, priorDepreciationMonths: 0, priorAccumulatedDepreciation: 0, salvageValue: 0,
+      unitsTotal: null, depreciationStart: null, openingImpairment: 0, openingRevaluationReserve: 0 },
+  ]);
+  const lives = [
+    { lineNumber: 1, bookCode: 'BOOK', depreciationProfileId: 1, groupMonths: 36, sellerRemainingMonths: 35 },
+    { lineNumber: 1, bookCode: 'TAX', depreciationProfileId: 2, groupMonths: 36, sellerRemainingMonths: 30 },
+  ];
+
+  it('pune durata întreagă a grupei sau pe cea rămasă la vânzător numai pe regimul cu același profil', () => {
+    expect(applyGroupLives([books], [1], lives, false)[0]?.map((b) => b.life)).toEqual(['36', '36']);
+    expect(applyGroupLives([books], [1], lives, true)[0]?.map((b) => b.life)).toEqual(['35', '36']);
   });
 });

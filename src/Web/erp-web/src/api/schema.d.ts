@@ -16533,6 +16533,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/intakes/{id}/group-transfer-lives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGroupTransferLives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/intakes/{id}/validate": {
         parameters: {
             query?: never;
@@ -28981,6 +28997,17 @@ export interface components {
             validTo: null | string;
             isSystem: boolean;
             isActive: boolean;
+        };
+        GroupTransferLifeDto: {
+            /** Format: int16 */
+            lineNumber: number;
+            bookCode: string;
+            /** Format: int32 */
+            depreciationProfileId: number;
+            /** Format: int16 */
+            groupMonths: number;
+            /** Format: int16 */
+            sellerRemainingMonths: null | number;
         };
         GoodsReceiptDetail: {
             header: components["schemas"]["GoodsReceiptHeaderDto"];
@@ -109997,6 +110024,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetIntakeDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGroupTransferLives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupTransferLifeDto"][];
                 };
             };
             /** @description Not Found */
