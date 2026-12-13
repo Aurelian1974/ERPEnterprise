@@ -1677,7 +1677,7 @@ export const ro = {
   'config.tab.valueLists': 'Liste de valori',
   'item.tab.variants': 'Variante',
   'item.barcode.variant': 'Varianta',
-  'item.barcode.noVariant': 'articolul (fără variantă)',
+  'item.barcode.noVariant': 'varianta implicită a articolului',
   'attr.title': 'Atribute',
   'attr.add': '+ Atribut',
   'attr.edit': 'Atributul',

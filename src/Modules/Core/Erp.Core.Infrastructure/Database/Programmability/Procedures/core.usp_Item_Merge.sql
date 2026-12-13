@@ -17,7 +17,12 @@ BEGIN
        OR NOT EXISTS (SELECT 1 FROM core.Item WITH (UPDLOCK, HOLDLOCK) WHERE Id = @RemoveId AND MergedIntoId IS NULL)
         THROW 50021, N'Unul dintre articole nu există, e inactiv sau a fost deja unit cu altul.', 1;
 
-    UPDATE core.ItemBarcode SET ItemId = @KeepId, UomId = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE ItemId = @RemoveId;
+    -- Codurile de bare trec pe varianta implicita a pastratului (N1.2); daca pastratul are variante cu axe, raman pe articolul unit.
+    UPDATE b SET ItemId = @KeepId, VariantId = d.Id, UomId = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    FROM core.ItemBarcode AS b
+    CROSS JOIN (SELECT Id FROM core.ItemVariant
+                WHERE ItemId = @KeepId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL) AS d
+    WHERE b.ItemId = @RemoveId;
 
     UPDATE u SET ItemId = @KeepId
     FROM core.ItemUom AS u

@@ -37,7 +37,7 @@ public sealed class InventoryTerminalIntegrationTests : InventoryTestBase, IClas
             null, WarehousePurpose.Regular, null))).Id;
 
     private Task Barcode(int item, string code) =>
-        Execute("INSERT INTO core.ItemBarcode (ItemId, Barcode, BarcodeType, CreatedBy) VALUES (@I, @B, 1, 1)", new { I = item, B = code });
+        Execute("INSERT INTO core.ItemBarcode (ItemId, Barcode, BarcodeType, VariantId, CreatedBy) SELECT @I, @B, 1, MIN(Id), 1 FROM core.ItemVariant WHERE ItemId = @I", new { I = item, B = code });
 
     private Task<StockPostingResult> Load(int warehouse, int variant, decimal qty, string? lot = null, DateOnly? expiry = null) =>
         InTransaction(sp => sp.GetRequiredService<IStockLedger>().PostAsync(new StockPostingRequest(Database.CompanyId, "test", "TEST", Next(), "T", Today, Today,

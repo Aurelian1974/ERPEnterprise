@@ -177,7 +177,7 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         var (rentVariant, _, _) = await NewVariant();
         var barcode = Unique("59").PadRight(13, '0');
         await Query<int>("""
-            INSERT INTO core.ItemBarcode (ItemId, Barcode, BarcodeType, CreatedBy) SELECT ItemId, @barcode, 1, 1 FROM core.ItemVariant WHERE Id = @variant;
+            INSERT INTO core.ItemBarcode (ItemId, Barcode, BarcodeType, VariantId, CreatedBy) SELECT ItemId, @barcode, 1, Id, 1 FROM core.ItemVariant WHERE Id = @variant;
             SELECT 1;
             """, new { barcode, variant });
         var variantCode = await Query<string>("SELECT Code FROM core.ItemVariant WHERE Id = @variant", new { variant });

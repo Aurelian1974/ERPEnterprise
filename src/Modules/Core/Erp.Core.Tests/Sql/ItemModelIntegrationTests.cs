@@ -122,6 +122,14 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal(1, await Send(new GenerateItemVariants(item.Id)));
         Assert.Equal(0, await Send(new GenerateItemVariants(item.Id)));
 
+        // Codul de bare identifica varianta (N1.2): articolul cu axe cere varianta, iar codul se rezolva la ea.
+        var ean = NewEan13();
+        var noVariant = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveItemBarcode(null, item.Id, ean, 1, null, true, null)));
+        Assert.Equal("CORE_INVALID_REFERENCE", noVariant.Code);
+        await Send(new SaveItemBarcode(null, item.Id, ean, 1, null, true, null, ensured.VariantId));
+        await using (var connection = new SqlConnection(database.ConnectionString))
+            Assert.Equal(ensured.VariantId, await connection.ExecuteScalarAsync<int>("SELECT VariantId FROM core.fn_ItemBarcode_Resolve(@ean);", new { ean }));
+
         // Dupa prima utilizare: SKU-ul, atributele, UM si axele familiei se blocheaza; valorile folosite raman permise.
         await MarkUsed(ensured.VariantId);
         var current = (await Send(new GetItemVariants(item.Id))).Variants.Single(v => v.Id == ensured.VariantId);

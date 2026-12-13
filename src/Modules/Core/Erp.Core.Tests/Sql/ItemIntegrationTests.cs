@@ -228,6 +228,32 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal(["Core.ItemBarcode", "Core.Item"], history.Select(h => h.EntityType));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.01-N1.2")]
+    public async Task A_barcode_belongs_to_a_variant_resolves_with_its_unit_factor_and_follows_a_merge()
+    {
+        var lookups = await ItemLookups();
+        var box = lookups.Units.Single(u => u.UneceCode == "XBX").Id;
+        var kept = await Send(await NewItem(ItemCode(), "Păstrat"));
+        var removed = await Send((await NewItem(ItemCode(), "Unit")) with { Uoms = [new UomLineDto(box, "12", false, true, false, false)] });
+        var ean = NewEan13();
+        await Send(new SaveItemBarcode(null, removed.Id, ean, 1, box, true, null));
+
+        // Fara varianta data, codul primeste varianta implicita a articolului; functia publica da articolul, varianta, UM si factorul.
+        var defaultVariant = Assert.Single((await Send(new GetItemVariants(removed.Id))).Variants).Id;
+        Assert.Equal(defaultVariant, Assert.Single((await Send(new GetItem(removed.Id))).Barcodes).VariantId);
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(database.ConnectionString);
+        var resolved = await Dapper.SqlMapper.QuerySingleAsync<(int ItemId, int VariantId, int? UomId, decimal FactorToBase)>(connection,
+            "SELECT ItemId, VariantId, UomId, FactorToBase FROM core.fn_ItemBarcode_Resolve(@ean);", new { ean });
+        Assert.Equal((removed.Id, defaultVariant, (int?)box, 12m), resolved);
+
+        // La unificare, codul trece pe varianta implicita a articolului pastrat.
+        await Send(new MergeItems(kept.Id, removed.Id));
+        var keptVariant = Assert.Single((await Send(new GetItemVariants(kept.Id))).Variants).Id;
+        Assert.Equal((kept.Id, keptVariant), await Dapper.SqlMapper.QuerySingleAsync<(int, int)>(connection,
+            "SELECT ItemId, VariantId FROM core.fn_ItemBarcode_Resolve(@ean);", new { ean }));
+    }
+
     private static IReadOnlyList<string?> ItemRow(string? code, string name, string type = "Marfă", string set = "BUC", string vat = "S21",
         string? barcode = null, string? deposit = null, string? stockable = null) =>
         [code, name, type, stockable, set, vat, null, barcode, null, deposit, null, null, "0,5", null, null, null];

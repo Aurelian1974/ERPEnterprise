@@ -20,8 +20,7 @@ BEGIN
     FROM (SELECT DISTINCT [value] AS Code FROM OPENJSON(ISNULL(@Codes, N'[]'))) AS c
     JOIN core.ItemVariant AS v ON v.CodeKey = UPPER(c.Code) AND v.IsActive = 1;
 
-    SELECT c.Code, v.Id AS ItemVariantId, b.UomId
+    SELECT c.Code, b.VariantId AS ItemVariantId, b.UomId
     FROM (SELECT DISTINCT [value] AS Code FROM OPENJSON(ISNULL(@Codes, N'[]'))) AS c
-    JOIN core.ItemBarcode AS b ON b.Barcode = c.Code AND b.IsActive = 1
-    JOIN core.ItemVariant AS v ON v.ItemId = b.ItemId AND v.IsActive = 1;
+    CROSS APPLY core.fn_ItemBarcode_Resolve(LEFT(c.Code, 50)) AS b;
 END;
