@@ -111,6 +111,12 @@ public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database
         Assert.Contains("Presă hidraulică 200 t", csv, StringComparison.Ordinal);
         Assert.Contains("restituit", csv, StringComparison.Ordinal);
         Assert.Contains("anulat", csv, StringComparison.Ordinal);
+
+        // Plan 5.1 (E10): fisa locatiei arata primirea si restituirea presei din perioada; inregistrarea anulata nu apare.
+        var sheet = await Send(new GetInUseSheet(null, hall, new DateOnly(2026, 12, 31), Received, IncludeThirdParty: true));
+        var moves = sheet.ThirdPartyMovements!.Where(m => m.Id == press.Id).Select(m => (m.Date, m.Received)).ToList();
+        Assert.Equal([(Received, true), (new DateOnly(2026, 12, 10), false)], moves);
+        Assert.DoesNotContain(sheet.ThirdPartyMovements!, m => m.Id == pallets.Id);
     }
     [Fact]
     [Trait("Criteriu", "02.15-M6-3.6")]

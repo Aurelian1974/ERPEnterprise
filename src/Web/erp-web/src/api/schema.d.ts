@@ -30242,6 +30242,7 @@ export interface components {
             /** Format: date */
             lastConfirmedOn: null | string;
             thirdParty?: null | components["schemas"]["InUseSheetThirdPartyDto"][];
+            thirdPartyMovements?: null | components["schemas"]["InUseSheetThirdPartyMovementDto"][];
         };
         InUseSheetMovementDto: {
             /** Format: date */
@@ -30282,6 +30283,17 @@ export interface components {
             transactionCode: string;
             /** Format: date */
             lastConfirmedOn: null | string;
+        };
+        InUseSheetThirdPartyMovementDto: {
+            /** Format: date */
+            date: string;
+            received: boolean;
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: null | string;
+            name: string;
+            ownerName: string;
+            declaredValue: null | string;
         };
         InUseSheetThirdPartyDto: {
             /** Format: int64 */

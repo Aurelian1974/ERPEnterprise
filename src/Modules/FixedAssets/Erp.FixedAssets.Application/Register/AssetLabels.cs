@@ -91,6 +91,38 @@ public static class LabelText
     }
 }
 
+/// <summary>
+/// Previzualizarea unui format de eticheta, si nesalvat (plan 5.1, sesiunea 6 E10): o eticheta de proba (MF 000001, denumirea si locul de exemplu,
+/// firma curenta, PIF azi) cu simbologia, dimensiunile si campurile date, ca PDF. Nu jurnalizeaza nicio tiparire.
+/// </summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.NomenclatureManage)]
+public sealed record PreviewLabelFormat(string Symbology, decimal WidthMm, decimal HeightMm, string? Fields) : IQuery<ExportedFile>;
+
+internal sealed class PreviewLabelFormatValidator : AbstractValidator<PreviewLabelFormat>
+{
+    public PreviewLabelFormatValidator()
+    {
+        RuleFor(x => x.Symbology).Must(s => s is "Code128" or "QR" or "DataMatrix").WithName("symbology").WithMessage("Simbologia nu este recunoscută.");
+        RuleFor(x => x.WidthMm).InclusiveBetween(10m, 200m).WithName("widthMm").WithMessage("Dimensiunile etichetei sunt între 10 și 200 mm.");
+        RuleFor(x => x.HeightMm).InclusiveBetween(10m, 200m).WithName("heightMm").WithMessage("Dimensiunile etichetei sunt între 10 și 200 mm.");
+    }
+}
+
+internal sealed class PreviewLabelFormatHandler(IAssetLabelPrinter printer, ICompanyDirectory companies, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<PreviewLabelFormat, ExportedFile>
+{
+    public async Task<ExportedFile> Handle(PreviewLabelFormat request, CancellationToken cancellationToken)
+    {
+        var today = BusinessDay.Today(time);
+        var company = await companies.GetAtAsync(context.CompanyId, today, cancellationToken).ConfigureAwait(false);
+        var layout = new LabelLayout("PREVIEW", LabelLayout.ParseSymbology(request.Symbology), request.WidthMm, request.HeightMm,
+            LabelLayout.ParseFields(request.Fields));
+        var sample = new AssetLabelRow(0, 0, "MF 000001", "Stivuitor electric (exemplu)", company.Name, "Sediu (exemplu)", today);
+        return new ExportedFile("previzualizare-eticheta.pdf", "application/pdf", printer.Print([(layout, [LabelText.Content(sample, layout)])], 1));
+    }
+}
+
 internal sealed class AssetLabelHandlers(IAssetLabelStore store, IAssetLabelPrinter printer, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<PrintAssetLabels, ExportedFile>, IQueryHandler<GetAssetLabelHistory, IReadOnlyList<AssetLabelPrintDto>>
 {

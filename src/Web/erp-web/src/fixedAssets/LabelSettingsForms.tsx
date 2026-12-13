@@ -7,6 +7,7 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { fixedAssetKeys } from './fixedAssetsApi';
+import { PdfButton } from './PdfButton';
 
 // Editarea formatelor de etichetă și a seriilor de numere de inventar (02.15 M1 3.8, 3.10; pasul M7.7b): aceleași reguli ca validatoarele serverului.
 
@@ -31,6 +32,12 @@ export const blankSeries = (kind: number): InventoryNumberSeries => ({
 export const fieldsText = (chosen: readonly string[]) => LABEL_FIELDS.filter((f) => chosen.includes(f)).join(',');
 
 const splitFields = (fields: string) => fields.split(',').map((f) => f.trim()).filter((f) => f !== '');
+
+/** Calea previzualizării formatului, și nesalvat (plan 5.1, E10): o etichetă de probă, ca PDF. */
+export function labelPreviewPath(f: Pick<LabelFormat, 'symbology' | 'widthMm' | 'heightMm' | 'fields'>): string {
+  const query = new URLSearchParams({ symbology: f.symbology, widthMm: String(f.widthMm), heightMm: String(f.heightMm), fields: f.fields });
+  return `/api/fixed-assets/label-formats/preview?${query.toString()}`;
+}
 
 export function labelFormatErrors(f: LabelFormat): Partial<Record<'code' | 'name' | 'size' | 'fields', TextKey>> {
   const inRange = (v: number) => Number.isFinite(v) && v >= 10 && v <= 200;
@@ -140,6 +147,9 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
       <label className="check inline"><input type="checkbox" checked={draft.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{t('common.active')}</label>
       <ErrorBanner message={error} />
       <div className="actions">
+        {errors.size === undefined && errors.fields === undefined && (
+          <PdfButton path={labelPreviewPath(draft)} fileName="previzualizare-eticheta.pdf" label={t('fa.lbl.preview')} />
+        )}
         <button type="button" className="btn" disabled={saving} onClick={onDone}>{t('common.cancel')}</button>
         <button type="button" className="btn primary" disabled={saving || Object.keys(errors).length > 0}
           onClick={() => void run({ ...draft, code: draft.code.trim(), name: draft.name.trim() })}>{t('common.save')}</button>

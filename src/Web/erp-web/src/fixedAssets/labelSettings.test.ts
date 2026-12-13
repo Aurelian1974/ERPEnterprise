@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankLabelFormat, blankSeries, fieldsText, labelFormatErrors, seriesErrors } from './LabelSettingsForms';
+import { blankLabelFormat, blankSeries, fieldsText, labelFormatErrors, labelPreviewPath, seriesErrors } from './LabelSettingsForms';
 
 describe('formatele și seriile etichetelor (M7.7b)', () => {
   it('validează formatul ca serverul', () => {
@@ -19,5 +19,12 @@ describe('formatele și seriile etichetelor (M7.7b)', () => {
     expect(seriesErrors(s, 41)).toEqual({ nextNumber: 'fa.lbl.nextNumberInvalid' });
     expect(seriesErrors(s, 40)).toEqual({});
     expect(seriesErrors({ ...s, prefix: ' ', padding: 13 }, null)).toEqual({ prefix: 'fa.lbl.prefixRequired', padding: 'fa.lbl.paddingInvalid' });
+  });
+});
+
+describe('previzualizarea formatului de etichetă (plan 5.1, E10)', () => {
+  it('trimite simbologia, dimensiunile și câmpurile formularului', () => {
+    expect(labelPreviewPath({ symbology: 'QR', widthMm: 40.5, heightMm: 25, fields: 'InventoryNumber,Name' }))
+      .toBe('/api/fixed-assets/label-formats/preview?symbology=QR&widthMm=40.5&heightMm=25&fields=InventoryNumber%2CName');
   });
 });

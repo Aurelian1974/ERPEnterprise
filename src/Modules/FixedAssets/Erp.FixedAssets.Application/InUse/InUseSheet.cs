@@ -30,10 +30,18 @@ public sealed record InUseSheetAssetDto(long Id, string InventoryNumber, string 
 public sealed record InUseSheetThirdPartyDto(long Id, string? InventoryNumber, string Name, string OffBalanceAccountCode, string OwnerName,
     string? ContractNumber, DateOnly? ContractEnd, string LocationName, DateOnly ReceivedOn, string? DeclaredValue);
 
+/// <summary>
+/// O miscare a unui bun al tertilor in perioada fisei (plan 5.1, sesiunea 6 E10): primirea (Received = true, la ReceivedOn) sau restituirea proprietarului
+/// (la ReturnedOn). Persoana si locatia sunt cele curente ale bunului: mutarea intre persoane nu are istoric.
+/// </summary>
+public sealed record InUseSheetThirdPartyMovementDto(DateOnly Date, bool Received, long Id, string? InventoryNumber, string Name, string OwnerName,
+    string? DeclaredValue);
+
 /// <summary>Fisa la data: antetul, pozitiile, miscarile din perioada, mijloacele fixe si bunurile tertilor (optional), valoarea totala si ultima confirmare.</summary>
 public sealed record InUseSheetDto(DateOnly Date, DateOnly? FromDate, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
     IReadOnlyList<InUseSheetPositionDto> Positions, IReadOnlyList<InUseSheetMovementDto> Movements, IReadOnlyList<InUseSheetAssetDto>? Assets,
-    string? Value, DateOnly? LastConfirmedOn, IReadOnlyList<InUseSheetThirdPartyDto>? ThirdParty = null);
+    string? Value, DateOnly? LastConfirmedOn, IReadOnlyList<InUseSheetThirdPartyDto>? ThirdParty = null,
+    IReadOnlyList<InUseSheetThirdPartyMovementDto>? ThirdPartyMovements = null);
 
 public sealed record InUseSheetPositionRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
     decimal UnitValue, decimal Value, DateOnly IssuedOn, DateOnly PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
@@ -180,12 +188,19 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
         }
 
         IReadOnlyList<InUseSheetThirdPartyDto>? goods = null;
+        IReadOnlyList<InUseSheetThirdPartyMovementDto>? goodsMoves = null;
         if (includeThirdParty)
         {
             // Bunurile primite pana la data si nerestituite la ea; persoana si locatia sunt cele curente ale fisei bunului (fara istoric).
-            var rows = await thirdParty.ListAsync(context.CompanyId, null, null, employeeId is > 0 ? employeeId : null, null, null, ct).ConfigureAwait(false);
-            goods = [.. rows.Where(r => r.Status != 9 && r.ReceivedOn <= at && (r.ReturnedOn is null || r.ReturnedOn > at)
-                    && (employeeId is > 0 || r.LocationId == locationId))
+            var rows = (await thirdParty.ListAsync(context.CompanyId, null, null, employeeId is > 0 ? employeeId : null, null, null, ct).ConfigureAwait(false))
+                .Where(r => r.Status != 9 && (employeeId is > 0 || r.LocationId == locationId)).ToList();
+            // Plan 5.1 (E10): primirile si restituirile din perioada fisei, in ordinea datei.
+            goodsMoves = [.. rows.Where(r => r.ReceivedOn >= start && r.ReceivedOn <= at).Select(r => (Date: r.ReceivedOn, Received: true, Row: r))
+                .Concat(rows.Where(r => r.ReturnedOn is { } back && back >= start && back <= at).Select(r => (Date: r.ReturnedOn!.Value, Received: false, Row: r)))
+                .OrderBy(m => m.Date).ThenBy(m => m.Row.Id)
+                .Select(m => new InUseSheetThirdPartyMovementDto(m.Date, m.Received, m.Row.Id, m.Row.InventoryNumber, m.Row.Name, m.Row.OwnerName,
+                    values ? Text(m.Row.DeclaredValue) : null))];
+            goods = [.. rows.Where(r => r.ReceivedOn <= at && (r.ReturnedOn is null || r.ReturnedOn > at))
                 .Select(r => new InUseSheetThirdPartyDto(r.Id, r.InventoryNumber, r.Name, r.OffBalanceAccountCode, r.OwnerName, r.ContractNumber, r.ContractEnd,
                     r.LocationName, r.ReceivedOn, values ? Text(r.DeclaredValue) : null))];
         }
@@ -198,7 +213,7 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
                 Qty(m.Quantity), values ? Text(m.Value) : null, m.DocumentNumber, m.TransactionCode))],
             assets, values ? Text(data.Positions.Sum(p => p.Value)) : null,
             data.Positions.Count == 0 ? null : data.Positions.Any(p => p.LastConfirmedOn is null) ? null : data.Positions.Min(p => p.LastConfirmedOn),
-            goods);
+            goods, goodsMoves);
     }
 
     private static string Text(decimal v) => decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture);

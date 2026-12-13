@@ -248,6 +248,29 @@ export function SheetBody({ sheet, busy, actions }: {
           )}
         </section>
       )}
+      {sheet.thirdPartyMovements != null && sheet.thirdPartyMovements.length > 0 && (
+        <section className="card">
+          <h2>{t('fa.sheet.thirdPartyMoves')}</h2>
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.sheet.moveDate')}</th><th scope="col">{t('fa.sheet.moveKind')}</th>
+                <th scope="col">{t('fa.sheet.inventoryNumber')}</th><th scope="col">{t('fa.inuse.col.item')}</th>
+                <th scope="col">{t('fa.sheet.owner')}</th><th scope="col" className="num">{t('fa.sheet.declaredValue')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sheet.thirdPartyMovements.map((m) => (
+                <tr key={`${String(m.id)}-${m.received ? 'in' : 'out'}`}>
+                  <td>{dateText(m.date)}</td><td>{t(m.received ? 'fa.sheet.moveReceived' : 'fa.sheet.moveReturned')}</td>
+                  <td className="mono">{m.inventoryNumber ?? '—'}</td><td>{m.name}</td><td>{m.ownerName}</td>
+                  <td className="num">{m.declaredValue == null ? '—' : money(m.declaredValue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
       {sheet.movements.length > 0 && (
         <section className="card">
           <h2>{t('fa.sheet.movements')}</h2>

@@ -196,6 +196,34 @@ public sealed class InUseSheetPrinter : IInUseSheetPrinter
                             }
                         });
                     }
+
+                    // Plan 5.1 (E10): primirile si restituirile bunurilor tertilor din perioada fisei.
+                    if (sheet.ThirdPartyMovements is { Count: > 0 } moves)
+                    {
+                        c.Item().PaddingTop(4).Text("Mișcările bunurilor terților în perioadă").Bold();
+                        c.Item().Table(table =>
+                        {
+                            table.ColumnsDefinition(cols =>
+                            {
+                                cols.ConstantColumn(60);
+                                cols.ConstantColumn(60);
+                                cols.RelativeColumn(2);
+                                cols.RelativeColumn(4);
+                                cols.RelativeColumn(3);
+                                cols.RelativeColumn(2);
+                            });
+                            Header(table, "Data", "Mișcarea", "Nr. inventar", "Denumirea", "Proprietarul", "Valoare declarată");
+                            foreach (var m in moves)
+                            {
+                                Cell(table, Day(m.Date));
+                                Cell(table, m.Received ? "primit" : "restituit");
+                                Cell(table, m.InventoryNumber ?? string.Empty);
+                                Cell(table, m.Name);
+                                Cell(table, m.OwnerName);
+                                Cell(table, Money(m.DeclaredValue), right: true);
+                            }
+                        });
+                    }
                 }
 
                 c.Item().Text(sheet.LastConfirmedOn is { } confirmed

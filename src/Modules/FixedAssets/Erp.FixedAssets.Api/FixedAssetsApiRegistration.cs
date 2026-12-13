@@ -77,6 +77,12 @@ public static class FixedAssetsApiRegistration
         fa.MapPut("/nomenclatures/{id:int}", (int id, NomenclatureItemDto body, ISender sender, CancellationToken ct) =>
             sender.Send(new SaveFixedAssetNomenclature(body with { Id = id }), ct)).WithName("UpdateFixedAssetNomenclature").Saves<SavedItem>();
         // Formatele de eticheta si seriile numerelor de inventar (M1 3.10; pasul M7.7b).
+        fa.MapGet("/label-formats/preview", async (string symbology, decimal widthMm, decimal heightMm, string? fields, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PreviewLabelFormat(symbology, widthMm, heightMm, fields), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PreviewLabelFormat").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPost("/label-formats", (LabelFormatDto body, ISender sender, CancellationToken ct) =>
             sender.Send(new SaveLabelFormat(body with { Id = 0, RowVersion = null }), ct)).WithName("CreateLabelFormat").Saves<SavedItem>();
         fa.MapPut("/label-formats/{id:int}", (int id, LabelFormatDto body, ISender sender, CancellationToken ct) =>
