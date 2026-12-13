@@ -197,6 +197,8 @@ public sealed record InUsePositionDto(long InUseRecordId, string? IndividualNumb
 | `FixedAssets.Handover.Manage` | ✓ | ✓ | — | — |
 | `FixedAssets.ThirdParty.Manage` | ✓ | ✓ | — | — |
 
+*Precizare D7 (13.12.2026, plan 5.3 punctul 7):* coloana „Angajat” e rolul livrat `ANGAJAT` („Angajat”, `05_Roles.sql`), cu numai `FixedAssets.InUse.ConfirmReceipt`: deschide „Bunurile mele” și confirmă primirile angajatului legat de utilizator (`ConfirmInUseReceipt` nu primește alt angajat), ca dovada să vină de la primitor, nu de la responsabil.
+
 ## 9. Cerințe legale și integrări
 
 | Cerință | Ce înseamnă pentru M6 |

@@ -10,7 +10,9 @@ USING (VALUES
     (N'CONTABIL_MF',       N'Contabil mijloace fixe',  N'Configurarea mijloacelor fixe și documentele de intrare, amortizare, operații și ieșire, fără aprobări.'),
     (N'ADMIN_PATRIMONIU',  N'Administrator patrimoniu', N'Fișele, transferurile, obiectele în folosință, inventarierea și etichetele, fără valori contabile și fără configurare.'),
     (N'SEF_ADMINISTRATIV', N'Șef administrativ',       N'Aprobările de ieșire și casare a mijloacelor fixe și vederea tuturor bunurilor.'),
-    (N'RESP_LOC',          N'Responsabil de loc',      N'Bunurile și obiectele în folosință atribuite lui; confirmă primirea.')
+    (N'RESP_LOC',          N'Responsabil de loc',      N'Bunurile și obiectele în folosință atribuite lui; confirmă primirea.'),
+    -- Rolul oricarui angajat (decizia responsabilului proiectului, 13.12.2026, plan 5.3 punctul 7): numai confirmarea primirii proprii, ca dovada.
+    (N'ANGAJAT',           N'Angajat',                 N'Confirmă primirea obiectelor de inventar date lui („Bunurile mele”); nimic altceva.')
 ) AS source (Code, Name, Description)
 ON target.Code = source.Code
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR ISNULL(target.Description, N'') <> source.Description) THEN
@@ -77,6 +79,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'RESP_LOC',          N'FixedAssets.InUse.Transfer'),
         (N'RESP_LOC',          N'FixedAssets.InUse.Return'),
         (N'RESP_LOC',          N'FixedAssets.InUse.ConfirmReceipt'),
+        (N'ANGAJAT',           N'FixedAssets.InUse.ConfirmReceipt'),
         -- M7 (M7 8): administratorul de patrimoniu pregateste, porneste, scaneaza si rezolva; seful administrativ valideaza (procesul-verbal);
         -- membrii comisiei (rolul Stocurilor) si responsabilul de loc (la INV-PREDARE) scaneaza; situatiile statutare raman ale contabilului.
         (N'ADMIN_PATRIMONIU',  N'FixedAssets.Count.View'),

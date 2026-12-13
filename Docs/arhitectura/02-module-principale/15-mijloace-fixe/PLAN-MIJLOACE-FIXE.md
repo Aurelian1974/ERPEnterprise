@@ -475,7 +475,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - D4 Creditarea `FV-MF`: creditarea valorică ajustează rezultatul cedării, cea cantitativă parțială se refuză (M5.3).
 - D5 Ecranele M4: „Adaugă ca modernizare” în coada de preluat (M4.2), importul din Excel (M4.5), filtrul pe clasă (M4.5), filtrul „Reluări” în m4-03 (M4.3).
 - D6 Închiderea inventarului cu toate locațiile încheiate, forțarea cu permisiune și motiv (M7.7a).
-- D7 Rolul livrat „Angajat” cu `ConfirmReceipt` pe primirile proprii (M6.5).
+- ~~D7 Rolul livrat „Angajat” cu `ConfirmReceipt` pe primirile proprii (M6.5).~~ Făcut (13.12.2026): rolul `ANGAJAT` (M6, Precizare D7).
 - D8 Regimul `IFRS` la activare: copierea din `BOOK` pe fișe, avertisment fără plan de conturi IFRS (M4; vezi 5.3, punctul 8).
 - D9 Adresa publică pentru linkul din QR (M2); avertismentul la `InUseTracking` = 0 și `8035` fără poziții (M6.4).
 

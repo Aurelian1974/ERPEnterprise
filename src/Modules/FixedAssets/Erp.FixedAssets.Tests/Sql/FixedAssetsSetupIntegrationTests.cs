@@ -205,9 +205,9 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             "FixedAssets.ValueChange.Validate"],
             permissions);
         var roles = await QueryList<string>("""
-            SELECT Code FROM core.Role WHERE Code IN (N'CONTABIL_MF', N'ADMIN_PATRIMONIU', N'SEF_ADMINISTRATIV', N'RESP_LOC') AND IsSystem = 1 ORDER BY Code
+            SELECT Code FROM core.Role WHERE Code IN (N'CONTABIL_MF', N'ADMIN_PATRIMONIU', N'SEF_ADMINISTRATIV', N'RESP_LOC', N'ANGAJAT') AND IsSystem = 1 ORDER BY Code
             """);
-        Assert.Equal(["ADMIN_PATRIMONIU", "CONTABIL_MF", "RESP_LOC", "SEF_ADMINISTRATIV"], roles);
+        Assert.Equal(["ADMIN_PATRIMONIU", "ANGAJAT", "CONTABIL_MF", "RESP_LOC", "SEF_ADMINISTRATIV"], roles);
         // Toate permisiunile modulului, mai putin aprobarea iesirilor (Seful administrativ, M5 8) si scanarea inventarului (comisia, M7 8).
         Assert.Equal(50, await Query<int>("""
             SELECT COUNT(*) FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
@@ -232,6 +232,8 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
         Assert.Subset(new HashSet<string>(await Granted("CONTABIL_SEF")), new HashSet<string>(chief));
         Assert.Subset(new HashSet<string>(await Granted("DIRECTOR_ECONOMIC")), new HashSet<string>([.. chief, "FixedAssets.Disposal.Approve"]));
         Assert.Equal(["FixedAssets.Asset.View", "FixedAssets.Count.Scan", "FixedAssets.Count.View"], await Granted("MEMBRU_COMISIE"));
+        // Rolul Angajat (plan 5.3, punctul 7): numai confirmarea primirii proprii.
+        Assert.Equal(["FixedAssets.InUse.ConfirmReceipt"], await Granted("ANGAJAT"));
         // Cele 14 din M1 3.1, costul investitiei (precizare M2.5) si repartizarea pe analitice (M4.1c), ultimele doua fara serie, si predarea la
         // plecare (M6.6).
         Assert.Equal(18, await Query<int>("SELECT COUNT(*) FROM core.DocumentType WHERE ModuleCode = N'FixedAssets'"));
