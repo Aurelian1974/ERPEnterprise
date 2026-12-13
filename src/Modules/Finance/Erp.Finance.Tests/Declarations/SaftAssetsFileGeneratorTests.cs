@@ -51,9 +51,9 @@ public sealed class SaftAssetsFileGeneratorTests
         Assert.Equal("RO49AAAA1B31007593840000", document.Descendants(ns + "IBANNumber").Single().Value);
         Assert.Equal(["MF 000101", "MF 000102"], document.Descendants(ns + "Asset").Select(a => a.Element(ns + "AssetID")!.Value));
         Assert.Equal("46800.00", document.Descendants(ns + "Asset").First().Descendants(ns + "BookValueEnd").Single().Value);
-        // Furnizorul fisei (AssetSupplier, optional): numai la fisa care il are, cu codul fiscal si adresa.
+        // Furnizorul fisei (AssetSupplier, optional): numai la fisa care il are, cu SupplierID „00” + codul fiscal (formatul DUKIntegrator) si adresa.
         var supplier = document.Descendants(ns + "AssetSupplier").Single();
-        Assert.Equal(("Auto Distribuție SRL", "12345678", "Cluj-Napoca"), (supplier.Element(ns + "SupplierName")!.Value, supplier.Element(ns + "SupplierID")!.Value,
+        Assert.Equal(("Auto Distribuție SRL", "0012345678", "Cluj-Napoca"), (supplier.Element(ns + "SupplierName")!.Value, supplier.Element(ns + "SupplierID")!.Value,
             supplier.Descendants(ns + "City").Single().Value));
         var transactions = document.Descendants(ns + "AssetTransaction").ToList();
         Assert.Equal("3", document.Descendants(ns + "NumberOfAssetTransactions").Single().Value);
@@ -61,7 +61,23 @@ public sealed class SaftAssetsFileGeneratorTests
         Assert.Equal(["417", "AML 000001", "3"], transactions.Select(t => t.Element(ns + "TransactionID")!.Value));
         Assert.Equal("-1200.00", transactions[1].Descendants(ns + "BookValueOnTransaction").Single().Value);
         Assert.Equal("1.6667", SaftAssetsFileGenerator.MonthlyRate(60));
+        // Sectiunile fara date ale declaratiei anuale raman goale (DUKIntegrator refuza numarul de inregistrari in ele).
+        Assert.Empty(document.Descendants(ns + "GeneralLedgerEntries").Single().Elements());
+        Assert.All(((string[])["SalesInvoices", "PurchaseInvoices", "Payments", "MovementOfGoods"]).Select(n => document.Descendants(ns + n).Single()),
+            e => Assert.Empty(e.Elements()));
     }
+
+    [Theory]
+    [Trait("Criteriu", "02.15-M7-A7")]
+    [InlineData("12345678", "RO", false, "0012345678")]
+    [InlineData("RO 12345678", "RO", true, "0012345678")]
+    [InlineData("12345678901", "RO", true, null)]
+    [InlineData("P-001", "RO", true, null)]
+    [InlineData("DE123456789", "DE", true, "01DE123456789")]
+    [InlineData("12345", "US", false, "02US12345")]
+    [InlineData("", "DE", true, null)]
+    public void The_supplier_id_uses_the_duk_format(string id, string country, bool isEu, string? expected) =>
+        Assert.Equal(expected, SaftAssetsFileGenerator.SupplierId(new SaftAssetSupplierDto("Furnizor", id, null, null, country, isEu)));
 
     [Fact]
     public async Task Without_the_fixed_assets_module_the_form_is_refused()

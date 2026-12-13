@@ -10,6 +10,8 @@ public sealed class ProfitTaxXmlTests
     private static readonly CompanySnapshotDto Company = new(1, "F1", "RO123", "Firma SRL", true, false, "J40/1/2020", 200m, "Str. Unu 1", "București", null, "B", "RO",
         null, new DateOnly(2020, 1, 1));
 
+    private static readonly D101Declarant Declarant = new("Popescu", "Maria", "Administrator", "4690");
+
     [Fact]
     [Trait("Criteriu", "02.02-C4-A8")]
     public void D100_declares_the_owed_deducted_and_payable_tax_with_the_control_sum()
@@ -43,11 +45,12 @@ public sealed class ProfitTaxXmlTests
             ["LOSS"] = 50_000m, ["TAX"] = 42_080m, ["SPONSORSHIP"] = 7_500m, ["PRIOR"] = 30_000m,
         };
 
-        var root = XDocument.Load(new MemoryStream(D101XmlGenerator.Write(Company, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), 103, sheet))).Root!;
+        var root = XDocument.Load(new MemoryStream(D101XmlGenerator.Write(Company, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), 103, sheet,
+            Declarant))).Root!;
         string? A(string name) => (string?)root.Attribute(name);
 
         Assert.Equal(("declaratie101", "103", "01.01.2026", "31.12.2026"), (root.Name.LocalName, A("cod_obligatie"), A("Data_I"), A("Data_S")));
-        Assert.Equal(("300000", "13000", "313000", "263000"), (A("P7"), A("P34"), A("P35"), A("P40")));
+        Assert.Equal(("300000", "13000", "13000", "313000", "263000"), (A("P7"), A("P33"), A("P34"), A("P35"), A("P40")));
         Assert.Equal(("42080", "7500", "34580", "4580", "0"), (A("P41"), A("P43"), A("P48"), A("P52"), A("P53")));
     }
 
@@ -61,8 +64,23 @@ public sealed class ProfitTaxXmlTests
 
         var rows = D101XmlGenerator.Rows(sheet).ToDictionary(r => r.Name, r => r.Value);
 
-        Assert.Equal((1_500L, 2_500L, 41_000L), (rows["P16"], rows["P34"], rows["P35"]));
+        Assert.Equal((1_500L, 1_500L, 2_500L, 2_500L, 41_000L), (rows["P11"], rows["P16"], rows["P28"], rows["P34"], rows["P35"]));
         Assert.Equal((0L, 40_000L), (rows["P8"], rows["P10"]));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A8")]
+    public void D101_header_carries_the_fields_required_by_dukintegrator()
+    {
+        // Structura ANAF 2024+ (corectata la 26.01.2026), validata cu DUKIntegrator la 13.12.2026: scadenta ZZLLAA = 25 a lunii a sasea dupa
+        // sfarsitul exercitiului, numarul de evidenta cu suma de control, CIF-ul numeric, declarantul si CAEN.
+        var root = XDocument.Load(new MemoryStream(D101XmlGenerator.Write(Company, new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), 103,
+            new Dictionary<string, decimal> { ["REVENUES"] = 1_000m }, Declarant))).Root!;
+        string? A(string name) => (string?)root.Attribute(name);
+
+        Assert.Equal(("250626", "11103011225250626000038", "123", "4690"), (A("scadenta"), A("nr_evid"), A("cif"), A("caen")));
+        Assert.Equal(("Popescu", "Maria", "Administrator"), (A("nume_declar"), A("prenume_declar"), A("functie_declar")));
+        Assert.All((string[])["d_rec", "d_reg", "d_anulare", "d_succ", "d_alte", "d_reglem"], a => Assert.Equal("0", A(a)));
     }
 
     [Fact]

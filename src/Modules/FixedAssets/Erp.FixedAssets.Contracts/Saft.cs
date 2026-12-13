@@ -13,8 +13,11 @@ public sealed record SaftAssetDto(long AssetId, string InventoryNumber, string A
     decimal Disposals, decimal BookValueBegin, decimal DepreciationForPeriod, decimal Appreciation, decimal Impairment, decimal AccumulatedDepreciation,
     decimal BookValueEnd, SaftAssetSupplierDto? Supplier = null, decimal InvestmentSupport = 0m);
 
-/// <summary>Furnizorul unei fise in D406 active: SupplierID = codul fiscal (codul partenerului, in lipsa lui), adresa partenerului.</summary>
-public sealed record SaftAssetSupplierDto(string Name, string Id, string? Address, string? City, string CountryCode);
+/// <summary>
+/// Furnizorul unei fise in D406 active: Id = codul fiscal (codul partenerului, in lipsa lui), adresa partenerului si tara; IsEu (tara din UE, core.Country)
+/// alege prefixul SupplierID scris de Finante (plan 5.4).
+/// </summary>
+public sealed record SaftAssetSupplierDto(string Name, string Id, string? Address, string? City, string CountryCode, bool IsEu = false);
 
 /// <summary>
 /// O tranzactie din SourceDocuments/AssetTransactions (pasul M7.6): miscarea unei fise pe un document, cu codul din nomenclatorul ANAF al miscarilor de

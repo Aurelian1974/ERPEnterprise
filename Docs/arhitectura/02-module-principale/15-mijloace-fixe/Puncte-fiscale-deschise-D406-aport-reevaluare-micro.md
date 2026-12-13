@@ -283,4 +283,5 @@ Implementare: două ramuri, comutate pe regimul fiscal al perioadei. De reverifi
 - Punctul 6: programul aplică deja regula (transferul lunar al rezervei pe regimul TAX); nu se adaugă testul pe valoarea fiscală rămasă.
 - Punctul 7: citirea A implicită, cu setarea firmei „Rezerva din reevaluare impozabilă la aport” pentru citirea B.
 - Punctul 11: rămâne la Finanțe (C4), în dependențele planului (5.5).
-- Punctele 1 și 4: verificarea cu DUKIntegrator rămâne externă (cere Java, care nu e în mediul proiectului); formulele F40 se reverifică la fiecare ordin anual.
+- Punctul 1: făcut (13.12.2026), cu Java instalat. D406 active și D101 trec DUKIntegrator după corecturile din C4 nota C4.6c (secțiunile goale și `SupplierID` la D406 active; antetul și rândurile D101). Spațiul de nume `d406` e confirmat.
+- Punctul 4: formulele F40 se reverifică la fiecare ordin anual.

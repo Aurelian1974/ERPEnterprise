@@ -329,7 +329,8 @@ export function VatReturnPage() {
 
 /**
  * Setarile de TVA ale firmei (C4.3b): pro-rata provizorie aplicata achizitiilor marcate Pro-rata; contul platitor si IBAN-ul contului unic al
- * Trezoreriei pentru propunerea de OP a obligatiilor fiscale (C4.2b); persoana de contact din antetul SAF-T (D406 active, 02.15 M7.6).
+ * Trezoreriei pentru propunerea de OP a obligatiilor fiscale (C4.2b); persoana de contact din antetul SAF-T (D406 active, 02.15 M7.6); declarantul si
+ * codul CAEN din D101 (validarea DUKIntegrator, 02.15 plan 5.4).
  */
 function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const { act, error } = useAct();
@@ -339,6 +340,10 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const [account, setAccount] = useState<string | undefined>();
   const [iban, setIban] = useState<string | undefined>();
   const [contact, setContact] = useState<string | undefined>();
+  const [lastName, setLastName] = useState<string | undefined>();
+  const [firstName, setFirstName] = useState<string | undefined>();
+  const [declarantFunction, setDeclarantFunction] = useState<string | undefined>();
+  const [caen, setCaen] = useState<string | undefined>();
   if (data.data === undefined) {
     return null;
   }
@@ -346,6 +351,10 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const accountValue = account ?? (data.data.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId));
   const ibanValue = iban ?? data.data.budgetIban ?? '';
   const contactValue = contact ?? data.data.saftContactPerson ?? '';
+  const lastNameValue = lastName ?? data.data.declarantLastName ?? '';
+  const firstNameValue = firstName ?? data.data.declarantFirstName ?? '';
+  const functionValue = declarantFunction ?? data.data.declarantFunction ?? '';
+  const caenValue = caen ?? data.data.caen ?? '';
   const banks = (accounts.data?.accounts ?? []).filter((a) => a.kind === 1 && a.isActive);
   return (
     <section className="card" aria-label={t('tax.vatSettings')}>
@@ -368,17 +377,34 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
         <label>{t('tax.saftContact')}<input className="cell-input" maxLength={200} value={contactValue} disabled={!canEdit} onChange={(e) => setContact(e.target.value)} /></label>
       </div>
       <p className="muted small">{t('tax.saftContactHint')}</p>
+      <div className="row-between">
+        <label>{t('tax.declarantLastName')}<input className="cell-input" maxLength={75} value={lastNameValue} disabled={!canEdit} onChange={(e) => setLastName(e.target.value)} /></label>
+        <label>{t('tax.declarantFirstName')}<input className="cell-input" maxLength={75} value={firstNameValue} disabled={!canEdit} onChange={(e) => setFirstName(e.target.value)} /></label>
+      </div>
+      <div className="row-between">
+        <label>{t('tax.declarantFunction')}<input className="cell-input" maxLength={50} value={functionValue} disabled={!canEdit} onChange={(e) => setDeclarantFunction(e.target.value)} /></label>
+        <label>{t('tax.caen')}<input className="cell-input" inputMode="numeric" maxLength={4} value={caenValue} disabled={!canEdit} onChange={(e) => setCaen(e.target.value)} /></label>
+      </div>
+      <p className="muted small">{t('tax.declarantHint')}</p>
       {canEdit && <button type="button" className="btn" onClick={() => void act(async () => {
         unwrap(await api.PUT('/api/finance/vat-settings', { body: {
           prorataPercent: value.trim() === '' ? null : value.trim().replace(',', '.'),
           taxPaymentAccountId: accountValue === '' ? null : Number(accountValue),
           budgetIban: ibanValue.trim() === '' ? null : ibanValue.trim(),
           saftContactPerson: contactValue.trim(),
+          declarantLastName: lastNameValue.trim(),
+          declarantFirstName: firstNameValue.trim(),
+          declarantFunction: functionValue.trim(),
+          caen: caenValue.trim(),
         } }));
         setDraft(undefined);
         setAccount(undefined);
         setIban(undefined);
         setContact(undefined);
+        setLastName(undefined);
+        setFirstName(undefined);
+        setDeclarantFunction(undefined);
+        setCaen(undefined);
       }, 'tax.vatSettingsSaved')}>{t('common.save')}</button>}
       <ErrorBanner message={error} />
     </section>

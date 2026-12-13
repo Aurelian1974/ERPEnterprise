@@ -52,7 +52,7 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
 
     private static SaftAssetSupplierDto? Supplier(AssetRow r) => r.SupplierName is null ? null
         : new SaftAssetSupplierDto(r.SupplierName, string.IsNullOrWhiteSpace(r.SupplierFiscalCode) ? r.SupplierCode! : r.SupplierFiscalCode.Trim(),
-            r.SupplierAddress, r.SupplierCity, r.SupplierCountryCode ?? "RO");
+            r.SupplierAddress, r.SupplierCity, r.SupplierCountryCode ?? "RO", r.SupplierIsEu);
 
     private static DateTime Month(DateOnly day) => new(day.Year, day.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
@@ -60,7 +60,7 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
         string ValuationClass, short? UsefulLifeMonths, byte? DepreciationMethod, decimal GrossBegin, decimal GrossEnd, decimal Additions, decimal Transfers,
         decimal Disposals, decimal BookValueBegin, decimal DepreciationForPeriod, decimal Appreciation, decimal Impairment, decimal AccumulatedDepreciation,
         decimal BookValueEnd, string? SupplierName, string? SupplierCode, string? SupplierFiscalCode, string? SupplierAddress, string? SupplierCity,
-        string? SupplierCountryCode, decimal InvestmentSupport);
+        string? SupplierCountryCode, decimal InvestmentSupport, bool SupplierIsEu);
 
     private sealed record TransactionRow(long Id, long AssetId, string? InventoryNumber, string MovementType, string TypeCode, string DocumentType,
         long DocumentId, string? DocumentNumber, DateTime TransactionDate, decimal AcquisitionCost, decimal BookValue, decimal Amount);

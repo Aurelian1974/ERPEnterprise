@@ -82,22 +82,16 @@ public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftA
 
         xml.WriteEndElement();
         xml.WriteEndElement();
+        // Sectiunile cerute de schema, dar fara date in declaratia anuala, se scriu goale: DUKIntegrator (D406Validator J2.2.18) refuza numarul de inregistrari
+        // in ele la tipul „A” (verificat la 13.12.2026, plan MF 5.4).
         xml.WriteStartElement("GeneralLedgerEntries", Namespace);
-        Element(xml, "NumberOfEntries", "0");
-        Element(xml, "TotalDebit", Amount(0));
-        Element(xml, "TotalCredit", Amount(0));
         xml.WriteEndElement();
         xml.WriteStartElement("SourceDocuments", Namespace);
-        foreach (var empty in (string[])["SalesInvoices", "PurchaseInvoices", "Payments"])
+        foreach (var empty in (string[])["SalesInvoices", "PurchaseInvoices", "Payments", "MovementOfGoods"])
         {
             xml.WriteStartElement(empty, Namespace);
-            Element(xml, "NumberOfEntries", "0");
             xml.WriteEndElement();
         }
-
-        xml.WriteStartElement("MovementOfGoods", Namespace);
-        Element(xml, "NumberOfMovementLines", "0");
-        xml.WriteEndElement();
 
         xml.WriteStartElement("AssetTransactions", Namespace);
         Element(xml, "NumberOfAssetTransactions", data.Transactions.Count.ToString(CultureInfo.InvariantCulture));
@@ -140,17 +134,38 @@ public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftA
     private ISaftAssetsQuery Query() => assets.FirstOrDefault()
         ?? throw new ErpException(ErpErrorKind.Conflict, "FIN_TAX_FORM_VERSION_MISSING", "D406 active cere modulul Mijloace fixe.");
 
+    /// <summary>
+    /// SupplierID in formatul cerut de DUKIntegrator (verificat la 13.12.2026, D406Validator J2.2.18, plan MF 5.4): „00” + CUI-ul fara „RO” pentru furnizorul
+    /// din Romania, „01” + tara + cod pentru UE, „02” + tara + cod in rest. Null cand codul nu se poate forma (furnizorul, optional in schema, nu se scrie).
+    /// </summary>
+    internal static string? SupplierId(SaftAssetSupplierDto supplier)
+    {
+        var country = supplier.CountryCode.Trim().ToUpperInvariant();
+        var code = string.Concat(supplier.Id.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
+        if (code.StartsWith(country, StringComparison.Ordinal) && code.Length > country.Length)
+        {
+            code = code[country.Length..];
+        }
+
+        if (country == "RO")
+        {
+            return code.Length is >= 2 and <= 10 && code.All(char.IsAsciiDigit) ? "00" + code : null;
+        }
+
+        return country.Length == 2 && code.Length > 0 && code.All(char.IsAsciiLetterOrDigit) ? (supplier.IsEu ? "01" : "02") + country + code : null;
+    }
+
     private static void WriteAsset(XmlWriter xml, SaftAssetDto a)
     {
         xml.WriteStartElement("Asset", Namespace);
         Element(xml, "AssetID", a.InventoryNumber);
         Element(xml, "AccountID", a.AccountCode);
         Element(xml, "Description", a.Description);
-        if (a.Supplier is { } supplier)
+        if (a.Supplier is { } supplier && SupplierId(supplier) is { } supplierId)
         {
             xml.WriteStartElement("AssetSupplier", Namespace);
             Element(xml, "SupplierName", supplier.Name);
-            Element(xml, "SupplierID", supplier.Id);
+            Element(xml, "SupplierID", supplierId);
             xml.WriteStartElement("PostalAddress", Namespace);
             Element(xml, "StreetName", string.IsNullOrWhiteSpace(supplier.Address) ? "-" : supplier.Address);
             Element(xml, "City", string.IsNullOrWhiteSpace(supplier.City) ? "-" : supplier.City);

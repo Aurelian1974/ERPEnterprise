@@ -874,7 +874,7 @@ select.chip { background: var(--surface-field); }
   align-items: flex-end;
   padding-right: 10px;
   margin-right: 6px;
-  border-right: 1px solid var(--line, #dfe4ec);
+  border-right: 1px solid var(--line);
   position: relative;
   padding-top: 14px;
 }
@@ -891,7 +891,7 @@ select.chip { background: var(--surface-field); }
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--muted, #6b7685);
+  color: var(--muted);
 }
 
 .tabs {

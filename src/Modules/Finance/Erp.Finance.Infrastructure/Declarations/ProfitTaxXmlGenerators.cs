@@ -11,8 +11,8 @@ namespace Erp.Finance.Infrastructure.Declarations;
 /// Fisierul XML al D100 pentru impozitul pe profit sau pe veniturile microintreprinderii (C4.6b): antetul firmei (luna sfarsitului trimestrului,
 /// anul, declarantul nu se completeaza aici), un element <c>obligatie</c> cu codul obligatiei din regulile versionate (fin.ProfitTaxRule:
 /// D100_CODE_PROFIT, D100_CODE_MICRO), scadenta, impozitul datorat (suma_dat), impozitul de plata (suma_plata), cota microintreprinderii si suma de
-/// control totalPlata_A (suma tuturor sumelor). Codul bugetar, numarul de evidenta si declarantul se completeaza la validarea cu DUKIntegrator
-/// (Integrari, 02.14); numele atributelor se confirma pe XSD-ul versiunii (RAMAS 4).
+/// control totalPlata_A (suma tuturor sumelor). Codul bugetar, numarul de evidenta si declarantul lipsesc inca: alinierea la structura ANAF si
+/// validarea cu DUKIntegrator, ca la D101, sunt in RAMAS 4.5.
 /// </summary>
 public sealed class D100XmlGenerator(ICompanyDirectory companies, IProfitTaxStore profitTax) : ITaxReturnFileGenerator
 {
@@ -85,19 +85,27 @@ public sealed class D100XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
     internal static void Attr(XmlWriter xml, string name, long value) => xml.WriteAttributeString(name, value.ToString(CultureInfo.InvariantCulture));
 }
 
+/// <summary>Declarantul si codul CAEN din D101 (setarile Fin.Tax.*, VatSettings), obligatorii la DUKIntegrator.</summary>
+public sealed record D101Declarant(string LastName, string FirstName, string Function, string Caen);
+
 /// <summary>
-/// Fisierul XML al D101 (C4.6b) din fisa trimestrului 4 a anului financiar: perioada (luna_i, an_i, luna, an, Data_I, Data_S), codul obligatiei
-/// (D101_CODE din regulile versionate) si randurile P ale formularului din randurile fisei: P1/P2/P3 veniturile, cheltuielile si diferenta (fara
-/// separarea activitatii financiare, P4-P6 zero), P7 rezultatul contabil, P8 elementele similare veniturilor (rezerva din reevaluare devenita
-/// impozabila, 02.15 M4.4; fara subrandurile P081-P084, toate zero), P10 = P7 + P8 (P9 zero), P16 deducerile, P21 veniturile neimpozabile, P22, P34 cheltuielile
-/// nedeductibile (inclusiv protocolul si cheltuielile sociale peste limita), P35/P38a rezultatul fiscal, P39/P39a pierderea de recuperat si cea
-/// recuperata, P40/P40a profitul impozabil sau pierderea, P41/P411 impozitul, P42/P421 creditele, P43/P431 sponsorizarile, P48/P481 impozitul anual,
-/// P50 impozitul declarat in D100, P52/P53 de plata sau de recuperat. Codul bugetar, numarul de evidenta, CAEN si declarantul se completeaza la
-/// validarea cu DUKIntegrator (02.14); numele si formulele randurilor se confirma pe XSD-ul versiunii (RAMAS 4).
+/// Fisierul XML al D101 (C4.6b) din fisa anului financiar, in structura ANAF pentru anii incheiati din 2024 (OPANAF 206/2025, corectata la 26.01.2026;
+/// spatiul de nume v10), validat cu DUKIntegrator (D101Validator J11.0.4, 13.12.2026; 02.15 plan 5.4). Antetul: optiunile nebifate (d_rec, d_reg,
+/// d_anulare, d_succ, d_alte, d_reglem), perioada (luna_i, an_i, luna, an, Data_I, Data_S), codul obligatiei (D101_CODE din regulile versionate),
+/// scadenta (ZZLLAA: ziua 25 a lunii a sasea dupa sfarsitul exercitiului, regula R17), codul bugetar, numarul de evidenta a platii (11 + obligatia + 01 +
+/// LLAA + scadenta + 0 + 000 + suma cifrelor), declarantul si CAEN din setari, CIF-ul fara „RO”. Randurile: P1/P2/P3 veniturile, cheltuielile si diferenta
+/// (fara separarea activitatii financiare, P4-P6 zero), P7 rezultatul brut, P8 elementele similare veniturilor (rezerva din reevaluare devenita impozabila,
+/// 02.15 M4.4), P10 = P7 + P8 (P9 zero), P11 amortizarea fiscala, P15 celelalte deduceri, P16 totalul deducerilor, P20/P21 veniturile neimpozabile, P22,
+/// P26 protocolul peste limita, P28 amortizarea contabila, P33 celelalte cheltuieli nedeductibile (inclusiv cele sociale peste limita), P34 totalul lor,
+/// P35/P38a rezultatul fiscal, P39/P39a pierderea de recuperat si cea recuperata, P40/P40a profitul impozabil sau pierderea, P41/P411 impozitul,
+/// P42/P421 creditele, P43/P431 sponsorizarile, P48/P481 impozitul anual, P50 impozitul declarat in D100, P52/P53 de plata sau de recuperat.
 /// </summary>
-public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStore profitTax) : ITaxReturnFileGenerator
+public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStore profitTax, IVatSettingsStore settings) : ITaxReturnFileGenerator
 {
     public const string Namespace = "mfp:anaf:dgti:d101:declaratie:v10";
+
+    /// <summary>Codul bugetar al impozitului pe profit din structura ANAF a D101 (DUKIntegrator nu il verifica).</summary>
+    public const string BudgetCode = "20470101XX";
 
     public string FormCode => "D101";
 
@@ -106,8 +114,18 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
         ArgumentNullException.ThrowIfNull(taxReturn);
         var company = await companies.GetAtAsync(companyId, taxReturn.PeriodTo, ct).ConfigureAwait(false);
         var rules = await profitTax.RulesAsync(taxReturn.PeriodTo, ct).ConfigureAwait(false);
+        async Task<string> Setting(string code) => (await settings.GetAsync(companyId, code, ct).ConfigureAwait(false))?.Trim() ?? "";
+        var declarant = new D101Declarant(await Setting(VatSettings.DeclarantLastNameSetting).ConfigureAwait(false),
+            await Setting(VatSettings.DeclarantFirstNameSetting).ConfigureAwait(false), await Setting(VatSettings.DeclarantFunctionSetting).ConfigureAwait(false),
+            await Setting(VatSettings.CaenSetting).ConfigureAwait(false));
+        if (declarant.LastName.Length == 0 || declarant.FirstName.Length == 0 || declarant.Function.Length == 0 || declarant.Caen.Length == 0)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "FIN_D101_DECLARANT_MISSING",
+                "Completați în setările declarațiilor numele, prenumele și funcția declarantului și codul CAEN, cerute de D101.");
+        }
+
         var lines = taxReturn.Lines.ToDictionary(l => l.RowCode, l => Money.ParseOptional(l.ManualValue ?? l.CalculatedValue) ?? 0, StringComparer.Ordinal);
-        var content = Write(company, taxReturn.PeriodFrom, taxReturn.PeriodTo, (int)rules.GetValueOrDefault("D101_CODE", 103m), lines);
+        var content = Write(company, taxReturn.PeriodFrom, taxReturn.PeriodTo, (int)rules.GetValueOrDefault("D101_CODE", 103m), lines, declarant);
         return new TaxFile($"D101_{company.FiscalCode}_{taxReturn.PeriodTo:yyyy}.xml", content);
     }
 
@@ -119,12 +137,17 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
         var revenues = L("REVENUES");
         var expenses = L("EXPENSES");
         var result = revenues - expenses;
-        var deductions = L("DEDUCTIONS") + L("DEPRECIATION_TAX");
+        var taxDepreciation = L("DEPRECIATION_TAX");
+        var otherDeductions = L("DEDUCTIONS");
+        var deductions = taxDepreciation + otherDeductions;
         var nonTaxable = L("NON_TAXABLE");
         var similarIncome = L("REVALUATION_RESERVE_TAXABLE");
         var adjusted = result + similarIncome;
         var profit = adjusted - deductions - nonTaxable;
-        var nonDeductible = L("NON_DEDUCTIBLE") + L("PROTOCOL_OVER") + L("SOCIAL_OVER") + L("DEPRECIATION_BOOK");
+        var protocol = L("PROTOCOL_OVER");
+        var bookDepreciation = L("DEPRECIATION_BOOK");
+        var otherNonDeductible = L("NON_DEDUCTIBLE") + L("SOCIAL_OVER");
+        var nonDeductible = protocol + bookDepreciation + otherNonDeductible;
         var fiscal = profit + nonDeductible;
         var lossUsed = L("LOSS");
         var taxable = Math.Max(0, fiscal - lossUsed);
@@ -135,24 +158,46 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
         var prior = L("PRIOR");
         return
         [
-            ("P1", revenues), ("P2", expenses), ("P3", result), ("P4", 0), ("P5", 0), ("P6", 0), ("P7", result), ("P8", similarIncome), ("P10", adjusted), ("P16", deductions),
-            ("P21", nonTaxable), ("P22", profit), ("P34", nonDeductible), ("P35", fiscal), ("P38a", fiscal), ("P39", L("LOSS_AVAILABLE")), ("P39a", lossUsed),
-            ("P40", taxable), ("P40a", fiscal < 0 ? -fiscal : 0), ("P41", tax), ("P411", tax), ("P42", credits), ("P421", credits), ("P43", sponsorship),
-            ("P431", sponsorship), ("P48", annual), ("P481", annual), ("P50", prior), ("P52", Math.Max(0, annual - prior)), ("P53", Math.Max(0, prior - annual)),
+            ("P1", revenues), ("P2", expenses), ("P3", result), ("P4", 0), ("P5", 0), ("P6", 0), ("P7", result), ("P8", similarIncome), ("P9", 0), ("P10", adjusted),
+            ("P11", taxDepreciation), ("P15", otherDeductions), ("P16", deductions), ("P20", nonTaxable), ("P21", nonTaxable), ("P22", profit), ("P26", protocol),
+            ("P28", bookDepreciation), ("P33", otherNonDeductible), ("P34", nonDeductible), ("P35", fiscal), ("P38a", fiscal), ("P39", L("LOSS_AVAILABLE")),
+            ("P39a", lossUsed), ("P40", taxable), ("P40a", fiscal < 0 ? -fiscal : 0), ("P41", tax), ("P411", tax), ("P42", credits), ("P421", credits),
+            ("P43", sponsorship), ("P431", sponsorship), ("P48", annual), ("P481", annual), ("P50", prior), ("P52", Math.Max(0, annual - prior)),
+            ("P53", Math.Max(0, prior - annual)),
         ];
     }
 
-    public static byte[] Write(CompanySnapshotDto company, DateOnly from, DateOnly to, int obligationCode, IReadOnlyDictionary<string, decimal> sheet)
+    /// <summary>Scadenta platii (regula R17): ziua 25 a lunii a sasea dupa luna sfarsitului exercitiului (anii 2022+), a treia la d_reglem.</summary>
+    public static DateOnly DueDate(DateOnly to) => new DateOnly(to.Year, to.Month, 25).AddMonths(6);
+
+    /// <summary>
+    /// Numarul de evidenta a platii: 11, codul obligatiei, 01, luna si anul sfarsitului exercitiului (LLAA), scadenta (ZZLLAA), 0 (fara dizolvare), 000 si
+    /// ultimele doua cifre ale sumei primelor 21 de cifre.
+    /// </summary>
+    public static string PaymentNumber(int obligationCode, DateOnly to, DateOnly due)
+    {
+        var head = string.Create(CultureInfo.InvariantCulture, $"11{obligationCode:000}01{to:MMyy}{due:ddMMyy}0000");
+        var sum = head.Sum(c => c - '0');
+        return head + (sum % 100).ToString("00", CultureInfo.InvariantCulture);
+    }
+
+    public static byte[] Write(CompanySnapshotDto company, DateOnly from, DateOnly to, int obligationCode, IReadOnlyDictionary<string, decimal> sheet,
+        D101Declarant declarant)
     {
         ArgumentNullException.ThrowIfNull(company);
+        ArgumentNullException.ThrowIfNull(declarant);
         var rows = Rows(sheet);
+        var due = DueDate(to);
         using var stream = new MemoryStream();
         using (var xml = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true }))
         {
             xml.WriteStartDocument();
             xml.WriteStartElement("declaratie101", Namespace);
-            xml.WriteAttributeString("d_rec", "0");
-            xml.WriteAttributeString("d_anulare", "0");
+            foreach (var option in (string[])["d_rec", "d_reg", "d_anulare", "d_succ", "d_alte", "d_reglem"])
+            {
+                xml.WriteAttributeString(option, "0");
+            }
+
             xml.WriteAttributeString("cod_obligatie", obligationCode.ToString(CultureInfo.InvariantCulture));
             D100XmlGenerator.Attr(xml, "luna_i", from.Month);
             D100XmlGenerator.Attr(xml, "an_i", from.Year);
@@ -160,7 +205,14 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
             D100XmlGenerator.Attr(xml, "an", to.Year);
             xml.WriteAttributeString("Data_I", from.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
             xml.WriteAttributeString("Data_S", to.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
-            xml.WriteAttributeString("cif", company.FiscalCode);
+            xml.WriteAttributeString("scadenta", due.ToString("ddMMyy", CultureInfo.InvariantCulture));
+            xml.WriteAttributeString("cod_bug", BudgetCode);
+            xml.WriteAttributeString("nr_evid", PaymentNumber(obligationCode, to, due));
+            xml.WriteAttributeString("nume_declar", declarant.LastName);
+            xml.WriteAttributeString("prenume_declar", declarant.FirstName);
+            xml.WriteAttributeString("functie_declar", declarant.Function);
+            xml.WriteAttributeString("cif", FiscalDigits(company.FiscalCode));
+            xml.WriteAttributeString("caen", declarant.Caen);
             xml.WriteAttributeString("denumire", company.Name);
             xml.WriteAttributeString("adresa", $"{company.Address}, {company.City}");
             foreach (var (name, value) in rows)
@@ -168,7 +220,7 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
                 D100XmlGenerator.Attr(xml, name, value);
             }
 
-            // Suma de control: randurile principale P1-P53, fara subranduri si fara P38a.
+            // Suma de control (R19): randurile principale, fara subrandurile „din care” si fara P38a-P40a.
             D100XmlGenerator.Attr(xml, "totalPlata_A", rows.Where(r => !r.Name.EndsWith('a') && r.Name.Length <= 3).Sum(r => r.Value));
             xml.WriteEndElement();
             xml.WriteEndDocument();
@@ -176,4 +228,7 @@ public sealed class D101XmlGenerator(ICompanyDirectory companies, IProfitTaxStor
 
         return stream.ToArray();
     }
+
+    /// <summary>CIF-ul numeric al firmei (fara prefixul „RO” al platitorului de TVA).</summary>
+    internal static string FiscalDigits(string fiscalCode) => string.Concat(fiscalCode.Where(char.IsAsciiDigit));
 }

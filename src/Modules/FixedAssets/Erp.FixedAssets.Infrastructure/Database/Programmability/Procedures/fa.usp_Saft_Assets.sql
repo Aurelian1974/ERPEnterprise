@@ -30,7 +30,8 @@ BEGIN
            sp.Name AS SupplierName, sp.Code AS SupplierCode, sp.FiscalCode AS SupplierFiscalCode, sp.Address AS SupplierAddress, sp.City AS SupplierCity,
            sp.CountryCode AS SupplierCountryCode,
            -- InvestmentSupport: restul 475x de reluat la sfarsitul perioadei (raspunsul 14 al contabilului, plan 5.1).
-           ISNULL((SELECT gr.Remaining FROM fa.tvf_AssetGrantAt(@CompanyId, EOMONTH(@ToMonth)) AS gr WHERE gr.AssetId = a.Id), 0) AS InvestmentSupport
+           ISNULL((SELECT gr.Remaining FROM fa.tvf_AssetGrantAt(@CompanyId, EOMONTH(@ToMonth)) AS gr WHERE gr.AssetId = a.Id), 0) AS InvestmentSupport,
+           CAST(ISNULL(cn.IsEu, 0) AS bit) AS SupplierIsEu
     FROM fa.AssetLedger AS l
     JOIN fa.Asset AS a ON a.Id = l.AssetId
     JOIN fa.AssetGroup AS g ON g.Id = a.AssetGroupId
@@ -38,9 +39,10 @@ BEGIN
     LEFT JOIN fa.AssetBook AS b ON b.AssetId = a.Id AND b.BookCode = 'BOOK'
     LEFT JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
     LEFT JOIN core.Partner AS sp ON sp.Id = a.SupplierPartnerId
+    LEFT JOIN core.Country AS cn ON cn.Code = sp.CountryCode
     WHERE a.CompanyId = @CompanyId AND l.BookCode = 'BOOK' AND l.PeriodDate <= @ToMonth AND g.Nature <> 5
     GROUP BY a.Id, a.InventoryNumber, g.AssetAccountCode, a.Name, a.IntakeDate, a.CommissioningDate, c.Code, g.Code, b.UsefulLifeMonths, p.Method,
-             sp.Name, sp.Code, sp.FiscalCode, sp.Address, sp.City, sp.CountryCode
+             sp.Name, sp.Code, sp.FiscalCode, sp.Address, sp.City, sp.CountryCode, cn.IsEu
     HAVING SUM(CASE WHEN l.PeriodDate >= @FromMonth THEN 1 ELSE 0 END) > 0
         OR SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.GrossDelta ELSE 0 END) <> 0
         OR SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.DepreciationDelta ELSE 0 END) <> 0

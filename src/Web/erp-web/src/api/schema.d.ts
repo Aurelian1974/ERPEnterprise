@@ -43379,6 +43379,10 @@ export interface components {
             taxPaymentAccountId?: null | number;
             budgetIban?: null | string;
             saftContactPerson?: null | string;
+            declarantLastName?: null | string;
+            declarantFirstName?: null | string;
+            declarantFunction?: null | string;
+            caen?: null | string;
         };
         SaveVehicle: {
             /** Format: int32 */
@@ -46847,6 +46851,10 @@ export interface components {
             taxPaymentAccountId?: null | number;
             budgetIban?: null | string;
             saftContactPerson?: null | string;
+            declarantLastName?: null | string;
+            declarantFirstName?: null | string;
+            declarantFunction?: null | string;
+            caen?: null | string;
         };
         VehicleDto: {
             /** Format: int32 */

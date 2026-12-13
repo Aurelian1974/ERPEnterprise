@@ -97,7 +97,7 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Equal((0m, 60_000m, 60_000m, 0m), (asset.GrossBegin, asset.Additions, asset.Disposals, asset.GrossEnd));
         Assert.Equal(0m, asset.BookValueEnd);
         Assert.Equal("liniara", asset.DepreciationMethod);
-        Assert.Equal(new SaftAssetSupplierDto("Auto Distribuție SRL", fiscal, "Str. Fabricii 3", "Cluj-Napoca", "RO"), asset.Supplier);
+        Assert.Equal(new SaftAssetSupplierDto("Auto Distribuție SRL", fiscal, "Str. Fabricii 3", "Cluj-Napoca", "RO", IsEu: true), asset.Supplier);
         Assert.Equal(new HashSet<string> { "10", "30", "130", "40" }, data.Transactions.Where(t => t.InventoryNumber == pressNumber).Select(t => t.TypeCode).ToHashSet());
         var pressed = data.Assets.Single(a => a.InventoryNumber == pressNumber);
         Assert.Equal((10_500m, -500m, 10_000m), (pressed.Additions, pressed.Transfers, pressed.GrossEnd));
@@ -126,7 +126,8 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
         XNamespace ns = SaftFileGenerator.Namespace;
         Assert.Equal("A", document.Descendants(ns + "HeaderComment").Single().Value);
         Assert.Contains(document.Descendants(ns + "Asset"), a => a.Element(ns + "AssetID")!.Value == number
-            && a.Element(ns + "AssetSupplier")?.Element(ns + "SupplierID")?.Value == fiscal);
+            && a.Element(ns + "AssetSupplier")?.Element(ns + "SupplierID")?.Value == "00" + fiscal);
+        Assert.Empty(document.Descendants(ns + "GeneralLedgerEntries").Single().Elements());
         Assert.Equal(data.Transactions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
             document.Descendants(ns + "NumberOfAssetTransactions").Single().Value);
     }
