@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  applyScan, downloadLists, matchesSearch, newScan, readQueue, scanCounters, storedList, storedScope, storeList, storeScope, writeQueue, type ScanLine,
+  applyScan, downloadLists, matchesSearch, newScan, scannedCode, readQueue, scanCounters, storedList, storedScope, storeList, storeScope, writeQueue, type ScanLine,
   type ScanList, type ScanScope,
 } from './scanApi';
 
@@ -100,5 +100,13 @@ describe('scanarea offline în toate locațiile comisiei (plan 5.1, E20)', () =>
     expect(storedScope()).toBeUndefined();
     storeScope([place(10, 'SALA')]);
     expect(storedScope()?.map((s) => s.locationCode)).toEqual(['SALA']);
+  });
+});
+
+describe('codul DataMatrix cu denumirea (plan 5.1, E10)', () => {
+  it('păstrează numai numărul de inventar, până la separator', () => {
+    expect(scannedCode('MF 000402|Videoproiector Epson')).toBe('MF 000402');
+    expect(scannedCode(' OB 000688 ')).toBe('OB 000688');
+    expect(newScan(7, 10, { code: 'MF 000402|Videoproiector' }).code).toBe('MF 000402');
   });
 });

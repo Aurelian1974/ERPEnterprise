@@ -91,8 +91,53 @@ public enum LabelSymbology
     DataMatrix = 3,
 }
 
-/// <summary>O eticheta: numarul de inventar (codat) si randurile de text din campurile formatului, in ordinea lor.</summary>
-public sealed record LabelContent(string InventoryNumber, IReadOnlyList<string> Lines);
+/// <summary>O eticheta: numarul de inventar (codat), randurile de text din campurile formatului, in ordinea lor, si denumirea bunului (in DataMatrix).</summary>
+public sealed record LabelContent(string InventoryNumber, IReadOnlyList<string> Lines, string? Name = null);
+
+/// <summary>
+/// Continutul codului de pe eticheta (plan 5.1, E10; decizia responsabilului proiectului din 13.12.2026): DataMatrix = numarul de inventar, separatorul
+/// „|” si denumirea (fara diacritice, numai ASCII tiparibil, cel mult 60 de caractere); Code 128 si QR = numai numarul de inventar. La scanare se
+/// citeste numai numarul de inventar, pana la separator (terminalul-tastatura si camera trimit tot textul codului).
+/// </summary>
+public static class LabelPayload
+{
+    public const char Separator = '|';
+
+    private const int NameMaxLength = 60;
+
+    public static string Encode(LabelLayout layout, LabelContent label)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(label);
+        var name = layout.Symbology == LabelSymbology.DataMatrix && label.Name is { } n ? Ascii(n) : "";
+        return name.Length == 0 ? label.InventoryNumber : string.Concat(label.InventoryNumber, Separator.ToString(), name);
+    }
+
+    /// <summary>Codul scanat redus la numarul de inventar: textul pana la primul separator, fara spatiile de la capete.</summary>
+    public static string ScannedCode(string scanned)
+    {
+        ArgumentNullException.ThrowIfNull(scanned);
+        var end = scanned.IndexOf(Separator, StringComparison.Ordinal);
+        return (end < 0 ? scanned : scanned[..end]).Trim();
+    }
+
+    private static string Ascii(string text)
+    {
+        var result = new StringBuilder(text.Length);
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            result.Append(c == Separator ? '/' : char.IsWhiteSpace(c) ? ' ' : c is >= ' ' and <= '~' ? c : '?');
+        }
+
+        var ascii = result.ToString().Trim();
+        return ascii.Length <= NameMaxLength ? ascii : ascii[..NameMaxLength].TrimEnd();
+    }
+}
 
 /// <summary>Formatul unei etichete: simbologia, dimensiunile in milimetri si campurile tiparite.</summary>
 public sealed record LabelLayout(string Code, LabelSymbology Symbology, decimal WidthMm, decimal HeightMm, IReadOnlyList<string> Fields)
@@ -147,7 +192,7 @@ public static class ZplLabels
                 {
                     // ^BX: DataMatrix ECC 200 (calitatea 200), modulul in puncte dupa inaltimea etichetei; simbolul patrat il alege imprimanta.
                     var module = Math.Clamp((height - 32) / 24, 2, 12);
-                    zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BXN,{module},200^FD{Escape(label.InventoryNumber)}^FS");
+                    zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BXN,{module},200^FD{Escape(LabelPayload.Encode(layout, label))}^FS");
                 }
                 else
                 {

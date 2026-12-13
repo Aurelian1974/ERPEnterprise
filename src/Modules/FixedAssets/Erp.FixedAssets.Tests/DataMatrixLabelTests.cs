@@ -71,6 +71,25 @@ public sealed class DataMatrixLabelTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M2-3.10")]
+    public void The_datamatrix_carries_the_number_and_the_ascii_name_and_the_scan_keeps_only_the_number()
+    {
+        var layout = new LabelLayout("ET-30x30-DM", LabelSymbology.DataMatrix, 30, 30, ["InventoryNumber"]);
+        var label = new LabelContent("MF 000402", ["MF 000402"], "Videoproiector | ședință ţ");
+
+        var payload = LabelPayload.Encode(layout, label);
+
+        Assert.Equal("MF 000402|Videoproiector / sedinta t", payload);
+        Assert.Equal(payload, Decode(DataMatrixCode.Encode(payload)));
+        Assert.Equal("MF 000402", LabelPayload.ScannedCode(payload));
+        Assert.Equal("MF 000402", LabelPayload.ScannedCode(" MF 000402 "));
+        Assert.Equal("MF 000402", LabelPayload.Encode(layout with { Symbology = LabelSymbology.Code128 }, label));
+        Assert.Equal("MF 000402", LabelPayload.Encode(layout with { Symbology = LabelSymbology.Qr }, label));
+        Assert.Contains("^FDMF 000402|Videoproiector / sedinta t^FS", ZplLabels.Render(layout, [label], 1), StringComparison.Ordinal);
+        Assert.Equal(60, LabelPayload.Encode(layout, label with { Name = new string('x', 80) }).Length - "MF 000402|".Length);
+    }
+
+    [Fact]
     public void The_format_fields_are_known_and_unique()
     {
         Assert.True(LabelFormatRules.ValidFields("InventoryNumber, Name,CommissioningDate"));

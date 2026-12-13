@@ -248,6 +248,8 @@ Machetele sunt în [ecrane/m7-inventariere-rapoarte/](ecrane/m7-inventariere-rap
 
 **Precizări M7.7b (11.12.2026):** bunurile terților intră în fișa pe persoană numai la cerere (opțiunea m6-03) și mereu în „Bunurile mele”; în predarea la plecare au rezolvările 1, 2 și 3, fără document generat, iar restituirea rămâne în ecranul Bunurile terților. Formatele de etichetă livrate rămân doar de citit (numai starea); numărul următor al unei serii nu scade. DataMatrix se codează cu ZXing.Net (Apache-2.0).
 
+*Precizare 5.1 (13.12.2026, sesiunea 6, E10; decizia responsabilului proiectului din 13.12.2026):* codul DataMatrix al etichetei cuprinde numărul de inventar și denumirea bunului, despărțite de separatorul `|` (denumirea fără diacritice, numai ASCII tipăribil, cel mult 60 de caractere; un `|` din denumire devine `/`). La scanare se citește numai numărul de inventar, textul până la `|`: pe telefon (terminalul-tastatură și camera) și pe server (scanările și căutarea etichetei deteriorate). Code 128 și QR rămân numai cu numărul de inventar; etichetele locațiilor (E20) au numai codul locației.
+
 ## Precizări din 02.13 Raportare și BI (aplicate pe 27.11.2026)
 
 Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțile BI1–BI5) a fost documentat pe 27.11.2026. Precizările de mai jos completează acest document; unde textul de mai sus spune altceva, precizarea are prioritate. Vederile publicate sunt doar citire și sunt contracte versionate: o schimbare incompatibilă cere o versiune nouă a vederii (`_v2`), cu vechea păstrată o versiune de produs.

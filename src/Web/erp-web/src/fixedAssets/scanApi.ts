@@ -68,10 +68,18 @@ export function writeQueue(queue: readonly QueuedScan[]): void {
   else localStorage.setItem(queueKey, JSON.stringify(queue));
 }
 
+/**
+ * Codul scanat redus la numărul de inventar (plan 5.1, E10): codul DataMatrix are după „|” și denumirea bunului, care nu se folosește la scanare.
+ */
+export function scannedCode(text: string): string {
+  const end = text.indexOf('|');
+  return (end < 0 ? text : text.slice(0, end)).trim();
+}
+
 export function newScan(countId: number, locationId: number,
   fields: Partial<Pick<QueuedScan, 'code' | 'quantity' | 'condition' | 'description' | 'labelRenewal'>>,
   now: Date = new Date()): QueuedScan {
-  const code = fields.code?.trim() ?? '';
+  const code = scannedCode(fields.code ?? '');
   return {
     countId, locationId, scanId: crypto.randomUUID(), code: code === '' ? null : code, quantity: fields.quantity ?? null,
     condition: fields.condition ?? null, description: fields.description?.trim() || null, scannedAt: now.toISOString(),

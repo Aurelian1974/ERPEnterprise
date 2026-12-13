@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Contracts;
+using Erp.FixedAssets.Domain;
 using FluentValidation;
 
 namespace Erp.FixedAssets.Application.Counts;
@@ -126,7 +127,9 @@ public sealed class RecordAssetCountScansValidator : AbstractValidator<RecordAss
         {
             s.RuleFor(x => x.ScanId).NotEmpty().WithName("scanId").WithMessage("Scanarea nu are identificator.");
             s.RuleFor(x => x.LocationId).GreaterThan(0).WithName("locationId").WithMessage("Alegeți locația.");
-            s.RuleFor(x => x.Code).MaximumLength(40).WithName("code").WithMessage("Codul are cel mult 40 de caractere.");
+            // Codul DataMatrix poate avea si denumirea dupa separator (plan 5.1, E10): limita e pe numarul de inventar citit.
+            s.RuleFor(x => x.Code).Must(c => c is null || LabelPayload.ScannedCode(c).Length <= 40).WithName("code")
+                .WithMessage("Codul are cel mult 40 de caractere.");
             s.RuleFor(x => x.Description).MaximumLength(400).WithName("description").WithMessage("Descrierea are cel mult 400 de caractere.");
             s.RuleFor(x => x).Must(x => !string.IsNullOrWhiteSpace(x.Code) || !string.IsNullOrWhiteSpace(x.Description)).OverridePropertyName("description")
                 .WithMessage("Bunul fără etichetă are nevoie de o descriere.");
@@ -157,7 +160,7 @@ internal sealed class AssetCountScanHandlers(IAssetCountScanStore store, IAttach
     IQueryHandler<SearchAssetCountLines, IReadOnlyList<AssetCountScanSearchDto>>
 {
     public Task<IReadOnlyList<AssetCountScanSearchDto>> Handle(SearchAssetCountLines request, CancellationToken cancellationToken) =>
-        store.SearchAsync(context.CompanyId, request.Id, context.UserId, request.Text.Trim(), cancellationToken);
+        store.SearchAsync(context.CompanyId, request.Id, context.UserId, LabelPayload.ScannedCode(request.Text), cancellationToken);
 
     public Task<IReadOnlyList<AssetLabelRenewalDto>> Handle(GetAssetLabelRenewals request, CancellationToken cancellationToken) =>
         store.LabelRenewalsAsync(context.CompanyId, request.AssetCountId, cancellationToken);
@@ -178,7 +181,7 @@ internal sealed class AssetCountScanHandlers(IAssetCountScanStore store, IAttach
 
     public async Task<IReadOnlyList<AssetCountScanResultDto>> Handle(RecordAssetCountScans request, CancellationToken cancellationToken)
     {
-        var scans = request.Scans.OrderBy(s => s.ScannedAt).ToList();
+        var scans = request.Scans.Select(s => s.Code is null ? s : s with { Code = LabelPayload.ScannedCode(s.Code) }).OrderBy(s => s.ScannedAt).ToList();
         var results = await store.ScanAsync(context.CompanyId, request.Id, context.UserId, scans, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetCount", request.Id, new
         {

@@ -87,7 +87,7 @@ public static class LabelText
             }
         }
 
-        return new LabelContent(row.InventoryNumber, lines);
+        return new LabelContent(row.InventoryNumber, lines, row.Name);
     }
 }
 

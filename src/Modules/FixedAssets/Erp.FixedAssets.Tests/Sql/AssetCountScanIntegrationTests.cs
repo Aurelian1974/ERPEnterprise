@@ -122,7 +122,8 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
 
         AssetCountScanInput[] batch = [
             Scan(room, projectorLabel.ToLowerInvariant(), condition: 2, minute: 1),
-            Scan(room, laptopLabel, minute: 2),
+            // Plan 5.1 (E10): codul DataMatrix are si denumirea dupa „|”; se citeste numai numarul de inventar.
+            Scan(room, laptopLabel + "|Laptop Dell Latitude 5440", minute: 2),
             Scan(room, chairsLabel, quantity: 11m, minute: 3),
             Scan(room, chairsLabel, minute: 4),
             Scan(room, "XX-999", minute: 5),
