@@ -16,6 +16,9 @@ public static class AssetCountScanResults
     public const byte OtherLocation = 2;
     public const byte Extra = 3;
     public const byte Unlabeled = 4;
+
+    /// <summary>Eticheta unei componente a unui bun de pe lista (sesiunea 5, T4): nu e bun extra si nu marcheaza principalul gasit.</summary>
+    public const byte Component = 5;
 }
 
 public sealed record AssetCountScopeDto(long AssetCountId, string Number, DateOnly CountDate, int LocationId, string LocationCode, string LocationName,
@@ -162,7 +165,8 @@ internal sealed class AssetCountScanHandlers(IAssetCountScanStore store, IAttach
             New = results.Count(r => !r.Duplicate),
             Found = results.Count(r => !r.Duplicate && r.ResultKind == AssetCountScanResults.Found),
             OtherLocation = results.Count(r => !r.Duplicate && r.ResultKind == AssetCountScanResults.OtherLocation),
-            Extra = results.Count(r => !r.Duplicate && r.ResultKind >= AssetCountScanResults.Extra),
+            Extra = results.Count(r => !r.Duplicate && r.ResultKind is AssetCountScanResults.Extra or AssetCountScanResults.Unlabeled),
+            Component = results.Count(r => !r.Duplicate && r.ResultKind == AssetCountScanResults.Component),
             LabelRenewal = scans.Count(s => s.LabelRenewal),
         });
         return results;

@@ -173,6 +173,57 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
     }
 
     [Fact]
+    [Trait("Criteriu", "02.15-M7-A1")]
+    public async Task A_component_is_shown_under_its_principal_counts_in_the_totals_and_its_label_does_not_mark_the_principal_found()
+    {
+        // Sesiunea 5, T4 (decizia: afisare informativa sub bunul principal, fara scanare proprie).
+        Grant();
+        var admin = await Admin();
+        var room = await Location("SCAN-COMP", "Sala componentelor");
+        var press = await Asset("Presă hidraulică", 40_000m, admin, room);
+        var componentLabel = "C-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var component = await Query<long>("""
+            INSERT INTO fa.Asset (CompanyId, InventoryNumber, Name, AssetGroupId, AcquisitionModeId, Status, IntakeDate, CommissioningDate, ParentAssetId,
+                                  ComponentNo, CreatedBy)
+            SELECT p.CompanyId, @Label, N'Motor presă', p.AssetGroupId, p.AcquisitionModeId, 2, '2026-11-20', '2026-11-20', p.Id, 1, 1
+            FROM fa.Asset AS p WHERE p.Id = @Parent;
+            DECLARE @Id bigint = SCOPE_IDENTITY();
+            INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DocumentType, DocumentId, GrossDelta, CreatedBy)
+            VALUES (@Id, 'BOOK', '2026-11-20', 'INTAKE', 'TEST', 1, 2500, 1);
+            SELECT @Id;
+            """, new { Label = componentLabel, Parent = press });
+
+        var draft = await Send(new SaveAssetCount(null, await Transaction("INV-ANUAL"), CountDate, new DateOnly(2026, 12, 31), true, false, false,
+            "Decizia 24/2026", null, [room], [], [new AssetCountCommitteeInput(1, "Comisia componentelor", true, [new AssetCountMemberInput(admin, true)], [room])],
+            null));
+        await Send(new StartAssetCount(draft.Id, draft.RowVersion));
+
+        // Componenta nu are linie proprie: apare sub bunul principal, cu valoarea ei, inclusa in totaluri.
+        var lines = await Send(new GetAssetCountLines(draft.Id));
+        Assert.DoesNotContain(lines, l => l.AssetId == component);
+        var principal = lines.Single(l => l.AssetId == press);
+        var shown = Assert.Single(principal.Components!);
+        Assert.Equal((component, componentLabel, 2_500m), (shown.AssetId, shown.InventoryNumber, shown.BookValue));
+        var count = await Send(new GetAssetCount(draft.Id));
+        Assert.Equal(principal.BookValue + 2_500m, count.BookValue);
+        Assert.Equal(principal.BookValue + 2_500m, count.Progress.Single(p => p.LocationId == room).BookValue);
+
+        // Eticheta componentei: „componenta a MF ...”, nu bun extra, si principalul ramane neconstatat.
+        var scanned = Assert.Single(await Send(new RecordAssetCountScans(draft.Id, [Scan(room, componentLabel.ToLowerInvariant(), minute: 1)])));
+        Assert.Equal(AssetCountScanResults.Component, scanned.ResultKind);
+        Assert.Null(scanned.LineId);
+        Assert.Equal((principal.LabelCode, "Motor presă"), (scanned.LabelCode, scanned.Name));
+        Assert.Null((await Send(new GetAssetCountLines(draft.Id))).Single(l => l.AssetId == press).FoundQuantity);
+        Assert.Empty((await Send(new GetAssetCountScanList(draft.Id, room))).Extras);
+
+        // Principalul gasit: componenta are valoarea de inventar a ei.
+        await Send(new RecordAssetCountScans(draft.Id, [Scan(room, principal.LabelCode, minute: 2)]));
+        var found = (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.AssetId == press);
+        Assert.Equal(2_500m, AssetCountValuation.ComponentInventoryValue(found, found.Components!.Single()));
+        Assert.Equal(found.BookValue + 2_500m, AssetCountValuation.BookValueWithComponents(found));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M7-A2")]
     public async Task Finishing_a_location_is_reopened_by_a_new_scan_and_a_damaged_label_goes_to_the_renewal_queue_until_printed()
     {

@@ -456,7 +456,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Funcționalitate (server)**
 
-- Inventarierea: componentele (fișe cu părinte) în listă (M7.1). Ca linii proprii ar apărea ca lipsă, deși se inventariază odată cu bunul principal; cere decizia: afișare informativă sub bunul principal, fără scanare proprie (propunere), sau linii scanabile. Restul punctului făcut la 13.12.2026 (sesiunea 4, S5): sursa liniei noi în avertisment, decizia atașată, coloanele valorii de inventar și deprecierii (M7, precizarea 5.1 la M7.1).
+- Niciun punct deschis: bonul de consum (primitorii, M6.2), componentele în inventariere (M7.1), metodele fiscale pe necorporale și metoda superaccelerată (M1) s-au făcut în sesiunea 5 (13.12.2026); legătura bunurilor terților cu contractul A1 e în 5.5.
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 

@@ -45,12 +45,15 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     public async Task<IReadOnlyList<AssetCountLineDto>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<LineRow>(Command("fa.usp_AssetCount_Lines",
+        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_Lines",
             new { CompanyId = companyId, Id = id, LocationId = locationId, LineKind = lineKind }, ct)).ConfigureAwait(false);
+        var rows = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
+        var components = (await grid.ReadAsync<ComponentRow>().ConfigureAwait(false))
+            .ToLookup(c => c.LineId, c => new AssetCountComponentDto(c.AssetId, c.InventoryNumber, c.Name, c.BookValue));
         return [.. rows.Select(r => new AssetCountLineDto(r.Id, r.LineKind, r.AssetId, r.InUseRecordId, r.ThirdPartyAssetId, r.LabelCode, r.Name, r.UomCode,
             r.ExpectedLocationId, r.ExpectedLocationName, r.ExpectedEmployeeId, r.ExpectedEmployeeName, r.ExpectedQuantity, r.BookValue, r.CheckMode,
             r.IsConserved, r.FoundQuantity, r.FoundLocationId, r.FoundLocationName, r.Condition, r.LabelRenewal, r.ScannedAt, r.OwnerName,
-            r.ContractNumber, Date(r.ContractStart), r.ImpairedValue, r.ImpairmentReason))];
+            r.ContractNumber, Date(r.ContractStart), r.ImpairedValue, r.ImpairmentReason, components.Contains(r.Id) ? [.. components[r.Id]] : null))];
     }
 
     public async Task<SavedAssetCount> SaveAsync(int companyId, int userId, AssetCountRecord record, CancellationToken ct)
@@ -161,6 +164,8 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         decimal ExpectedQuantity, decimal BookValue, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId,
         string? FoundLocationName, byte? Condition, bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber,
         DateTime? ContractStart, decimal? ImpairedValue, string? ImpairmentReason);
+
+    private sealed record ComponentRow(long LineId, long AssetId, string? InventoryNumber, string Name, decimal BookValue);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

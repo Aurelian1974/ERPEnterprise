@@ -8,6 +8,8 @@ BEGIN
     -- Liniile inventarului (02.15 M7 3.1, 3.4; pasul M7.1): lista asteptata pe locatie si fel, cu U/M, valoarea contabila si constatarea; sursa
     -- ecranului m7-01 si a listelor de inventariere tiparite (Cod 14-3-12/b). Pentru bunurile tertilor: proprietarul si contractul (actul de predare).
     -- Pasul 5.1: valoarea justa si motivul deprecierii hotarate de comisie (rezolvarea Depreciere a diferentei de stare), pentru coloanele listei.
+    -- Sesiunea 5, T4: al doilea rezultat = componentele bunurilor principale (fise cu parinte) la data inventarului, afisate informativ sub linia
+    -- lor, fara scanare proprie.
     SET NOCOUNT ON;
 
     SELECT l.Id, l.LineKind, l.AssetId, l.InUseRecordId, l.ThirdPartyAssetId, l.LabelCode, l.Name,
@@ -33,4 +35,13 @@ BEGIN
       AND (@LocationId IS NULL OR l.ExpectedLocationId = @LocationId)
       AND (@LineKind IS NULL OR l.LineKind = @LineKind)
     ORDER BY loc.Name, l.LineKind, l.LabelCodeKey, l.Id;
+
+    SELECT l.Id AS LineId, k.AssetId, k.InventoryNumber, k.Name, k.BookValue
+    FROM fa.AssetCountLine AS l
+    JOIN fa.AssetCount AS c ON c.Id = l.AssetCountId AND c.CompanyId = @CompanyId
+    CROSS APPLY fa.tvf_AssetComponentsAt(l.AssetId, c.CountDate) AS k
+    WHERE l.AssetCountId = @Id AND l.LineKind = 1
+      AND (@LocationId IS NULL OR l.ExpectedLocationId = @LocationId)
+      AND (@LineKind IS NULL OR l.LineKind = @LineKind)
+    ORDER BY l.Id, k.InventoryNumber, k.AssetId;
 END;

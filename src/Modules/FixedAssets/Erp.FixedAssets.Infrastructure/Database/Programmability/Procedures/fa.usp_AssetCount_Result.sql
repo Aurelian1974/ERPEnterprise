@@ -6,6 +6,8 @@ BEGIN
     -- Rezultatul inventarului pe conturi, pentru registrul-inventar al Finantelor (02.15 M7 3.4, 6 IAssetCountResultQuery; pasul M7.3): pe contul
     -- de imobilizare al grupei, valoarea contabila a mijloacelor fixe din instantaneu si valoarea de inventar (a celor gasite sau confirmate
     -- documentar, plus valoarea justa a plusurilor de mijloace fixe); denumirea contului o pune Finantele. Numai inventarul validat sau inchis.
+    -- Sesiunea 5, T4: componentele urmeaza bunul principal, pe contul grupei lor: valoarea de inventar cand principalul e gasit sau confirmat,
+    -- 0 cand lipseste (iesirea include componentele); deprecierea hotarata pe principal nu le schimba.
     SET NOCOUNT ON;
 
     DECLARE @Status tinyint = (SELECT Status FROM fa.AssetCount WHERE Id = @Id AND CompanyId = @CompanyId);
@@ -27,6 +29,16 @@ BEGIN
                      WHERE rr.AssetCountLineId = l.Id AND rr.DifferenceKind IN (1, 6)) AS r
         OUTER APPLY (SELECT TOP (1) rr.FairValue FROM fa.AssetCountResolution AS rr
                      WHERE rr.AssetCountLineId = l.Id AND rr.DifferenceKind = 4 AND rr.ResolutionKind = 5) AS dep
+        WHERE l.AssetCountId = @Id AND l.LineKind = 1
+        UNION ALL
+        SELECT g.AssetAccountCode, k.BookValue,
+               CASE WHEN l.ScannedAt IS NULL AND (r.ResolutionKind IS NULL OR r.ResolutionKind NOT IN (9, 11)) THEN 0 ELSE k.BookValue END
+        FROM fa.AssetCountLine AS l
+        JOIN fa.AssetCount AS c ON c.Id = l.AssetCountId
+        CROSS APPLY fa.tvf_AssetComponentsAt(l.AssetId, c.CountDate) AS k
+        JOIN fa.AssetGroup AS g ON g.Id = k.AssetGroupId
+        OUTER APPLY (SELECT TOP (1) rr.ResolutionKind FROM fa.AssetCountResolution AS rr
+                     WHERE rr.AssetCountLineId = l.Id AND rr.DifferenceKind IN (1, 6)) AS r
         WHERE l.AssetCountId = @Id AND l.LineKind = 1
         UNION ALL
         SELECT g.AssetAccountCode, 0, r.FairValue

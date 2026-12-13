@@ -12,6 +12,8 @@ BEGIN
     -- (ultima data), comisia si momentul ultimei scanari. Intoarce rezultatul fiecarei scanari din lot (inclusiv a celor primite deja).
     -- Pasul M7.7a: scanarea cu LabelRenewal marcheaza linia „eticheta de reinnoit” (coada etichetelor); o scanare noua intr-o locatie incheiata
     -- o redeschide (sterge randul din fa.AssetCountLocationFinish).
+    -- Sesiunea 5, T4: eticheta unei componente (fisa cu parinte) a unui bun de pe lista = „componenta a MF ...” (ResultKind 5): nu e bun extra si
+    -- nu marcheaza principalul gasit; raspunsul are eticheta principalului si denumirea componentei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -34,7 +36,8 @@ BEGIN
     DECLARE @New TABLE (
         ScanId uniqueidentifier NOT NULL PRIMARY KEY, LocationId int NOT NULL, CommitteeId int NOT NULL, Code nvarchar(40) NULL,
         Quantity decimal(19,6) NULL, Condition tinyint NULL, Description nvarchar(400) NULL, ScannedAt datetime2(3) NOT NULL, LabelRenewal bit NOT NULL,
-        LineId bigint NULL, ExpectedLocationId int NULL, ResultKind tinyint NOT NULL DEFAULT (3), AlreadyFoundCommitteeNo smallint NULL);
+        LineId bigint NULL, ExpectedLocationId int NULL, ResultKind tinyint NOT NULL DEFAULT (3), AlreadyFoundCommitteeNo smallint NULL,
+        ComponentOfLineId bigint NULL, ComponentAssetId bigint NULL);
 
     INSERT INTO @New (ScanId, LocationId, CommitteeId, Code, Quantity, Condition, Description, ScannedAt, LabelRenewal)
     SELECT s.ScanId, s.LocationId, m.CommitteeId, NULLIF(LTRIM(RTRIM(s.Code)), N''), s.Quantity, s.Condition, NULLIF(LTRIM(RTRIM(s.Description)), N''),
@@ -47,6 +50,11 @@ BEGIN
                  ResultKind = CASE WHEN l.ExpectedLocationId IS NULL OR l.ExpectedLocationId = n.LocationId THEN 1 ELSE 2 END
     FROM @New AS n
     JOIN fa.AssetCountLine AS l ON l.AssetCountId = @AssetCountId AND l.LabelCodeKey = UPPER(n.Code);
+    UPDATE n SET ResultKind = 5, ComponentOfLineId = l.Id, ComponentAssetId = k.Id
+    FROM @New AS n
+    JOIN fa.Asset AS k ON k.CompanyId = @CompanyId AND k.InventoryNumberKey = UPPER(n.Code) AND k.ParentAssetId IS NOT NULL
+    JOIN fa.AssetCountLine AS l ON l.AssetCountId = @AssetCountId AND l.AssetId = k.ParentAssetId
+    WHERE n.LineId IS NULL AND n.Code IS NOT NULL;
     UPDATE @New SET ResultKind = 4 WHERE Code IS NULL;
 
     -- Bunul gasit deja de alta comisie (M7 4.3): scanarea se primeste, cantitatea nu se dubleaza, iar raspunsul spune comisia care l-a gasit.
@@ -57,9 +65,9 @@ BEGIN
     WHERE l.ScannedAt IS NOT NULL AND l.CommitteeId <> n.CommitteeId;
 
     INSERT INTO fa.AssetCountScan (AssetCountId, AssetCountLineId, ScanId, LocationId, CommitteeId, Code, ResultKind, Quantity, Condition, Description,
-                                   ScannedAt, ScannedBy, LabelRenewal)
+                                   ScannedAt, ScannedBy, LabelRenewal, ComponentOfLineId, ComponentAssetId)
     SELECT @AssetCountId, LineId, ScanId, LocationId, CommitteeId, Code, ResultKind, Quantity, Condition, Description, ScannedAt, @UserId,
-           CASE WHEN LineId IS NULL THEN 0 ELSE LabelRenewal END
+           CASE WHEN LineId IS NULL THEN 0 ELSE LabelRenewal END, ComponentOfLineId, ComponentAssetId
     FROM @New;
 
     DELETE f FROM fa.AssetCountLocationFinish AS f
@@ -97,13 +105,14 @@ BEGIN
     FROM fa.AssetCountLine AS l
     JOIN PerLine AS p ON p.LineId = l.Id;
 
-    SELECT x.ScanId, x.ResultKind, x.AssetCountLineId AS LineId, x.Code, l.LabelCode, ISNULL(l.Name, x.Description) AS Name, l.LineKind,
+    SELECT x.ScanId, x.ResultKind, x.AssetCountLineId AS LineId, x.Code, l.LabelCode, COALESCE(k.Name, l.Name, x.Description) AS Name, l.LineKind,
            l.ExpectedLocationId, el.Name AS ExpectedLocationName, l.ExpectedQuantity, l.FoundQuantity, l.Condition,
            CAST(CASE WHEN n.ScanId IS NULL THEN 1 ELSE 0 END AS bit) AS Duplicate, n.AlreadyFoundCommitteeNo
     FROM @Scans AS s
     JOIN fa.AssetCountScan AS x ON x.ScanId = s.ScanId AND x.AssetCountId = @AssetCountId
     LEFT JOIN @New AS n ON n.ScanId = s.ScanId
-    LEFT JOIN fa.AssetCountLine AS l ON l.Id = x.AssetCountLineId
+    LEFT JOIN fa.AssetCountLine AS l ON l.Id = ISNULL(x.AssetCountLineId, x.ComponentOfLineId)
+    LEFT JOIN fa.Asset AS k ON k.Id = x.ComponentAssetId
     LEFT JOIN core.Location AS el ON el.Id = l.ExpectedLocationId
     ORDER BY x.ScannedAt, x.ScanId;
 END;

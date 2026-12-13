@@ -5,8 +5,18 @@ AS
 BEGIN
     -- Inventarul (02.15 M7 3.1; pasul M7.1; ecranul m7-01): antetul cu totalurile si avertismentul „evidenta s-a schimbat dupa instantaneu”
     -- (ChangedLines: diferentele intre liniile nescanate si instantaneul recalculat, numai in desfasurare), perimetrul, comisiile cu membrii si
-    -- locatiile lor si progresul pe locatii. Pasul 5.1: decizia atasata (Id-ul si numele fisierului).
+    -- locatiile lor si progresul pe locatii. Pasul 5.1: decizia atasata (Id-ul si numele fisierului); valoarea componentelor (fise cu parinte, la
+    -- data inventarului) intra in totaluri odata cu bunul principal (sesiunea 5, T4).
     SET NOCOUNT ON;
+
+    DECLARE @Components TABLE (LineId bigint NOT NULL PRIMARY KEY, BookValue decimal(19,2) NOT NULL);
+    INSERT INTO @Components (LineId, BookValue)
+    SELECT l.Id, SUM(k.BookValue)
+    FROM fa.AssetCountLine AS l
+    JOIN fa.AssetCount AS c ON c.Id = l.AssetCountId AND c.CompanyId = @CompanyId
+    CROSS APPLY fa.tvf_AssetComponentsAt(l.AssetId, c.CountDate) AS k
+    WHERE l.AssetCountId = @Id AND l.LineKind = 1
+    GROUP BY l.Id;
 
     DECLARE @Changed int = 0;
     IF EXISTS (SELECT 1 FROM fa.AssetCount WHERE Id = @Id AND CompanyId = @CompanyId AND Status = 2)
@@ -24,7 +34,8 @@ BEGIN
            c.DecisionReference, c.Status, c.Notes, c.StartedAt,
            (SELECT COUNT(*) FROM fa.AssetCountLine WHERE AssetCountId = c.Id) AS Lines,
            (SELECT COUNT(*) FROM fa.AssetCountLine WHERE AssetCountId = c.Id AND (ScannedAt IS NOT NULL OR FoundQuantity IS NOT NULL)) AS Checked,
-           (SELECT ISNULL(SUM(BookValue), 0) FROM fa.AssetCountLine WHERE AssetCountId = c.Id AND LineKind IN (1, 2)) AS BookValue,
+           (SELECT ISNULL(SUM(BookValue), 0) FROM fa.AssetCountLine WHERE AssetCountId = c.Id AND LineKind IN (1, 2))
+               + (SELECT ISNULL(SUM(BookValue), 0) FROM @Components) AS BookValue,
            @Changed AS ChangedLines, c.RowVersion, c.DecisionAttachmentId, da.FileName AS DecisionFileName
     FROM fa.AssetCount AS c
     JOIN core.TransactionType AS t ON t.Id = c.TransactionTypeId
@@ -65,10 +76,11 @@ BEGIN
            SUM(CASE WHEN l.LineKind = 1 THEN 1 ELSE 0 END) AS Assets, SUM(CASE WHEN l.LineKind = 2 THEN 1 ELSE 0 END) AS InUseRecords,
            SUM(CASE WHEN l.LineKind = 3 THEN 1 ELSE 0 END) AS ThirdParty,
            SUM(CASE WHEN l.CheckMode = 2 THEN 1 ELSE 0 END) AS Documentary,
-           SUM(CASE WHEN l.LineKind IN (1, 2) THEN l.BookValue ELSE 0 END) AS BookValue,
+           SUM(CASE WHEN l.LineKind IN (1, 2) THEN l.BookValue + ISNULL(k.BookValue, 0) ELSE 0 END) AS BookValue,
            (SELECT f.FinishedAt FROM fa.AssetCountLocationFinish AS f WHERE f.AssetCountId = @Id AND f.LocationId = l.ExpectedLocationId) AS FinishedAt
     FROM fa.AssetCountLine AS l
     LEFT JOIN core.Location AS loc ON loc.Id = l.ExpectedLocationId
+    LEFT JOIN @Components AS k ON k.LineId = l.Id
     WHERE l.AssetCountId = @Id AND EXISTS (SELECT 1 FROM fa.AssetCount WHERE Id = @Id AND CompanyId = @CompanyId)
     GROUP BY l.ExpectedLocationId, loc.Name
     ORDER BY CASE WHEN loc.Name IS NULL THEN 1 ELSE 0 END, loc.Name;

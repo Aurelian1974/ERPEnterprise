@@ -115,6 +115,9 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
         for (const r of results.filter((x) => !x.duplicate && x.alreadyFoundCommitteeNo !== null)) {
           notify(t('fa.scan.alreadyFound', { label: r.labelCode ?? '', no: r.alreadyFoundCommitteeNo ?? 0 }));
         }
+        for (const r of results.filter((x) => !x.duplicate && x.resultKind === 5)) {
+          notify(t('fa.scan.component', { code: r.code ?? '', label: r.labelCode ?? '', name: r.name ?? '' }));
+        }
         const extras = results.filter((r) => !r.duplicate && r.resultKind === 3);
         for (const r of extras) notify(t('fa.scan.extra', { code: r.code ?? '' }));
       }

@@ -54,6 +54,24 @@ public static class AssetCountValuation
         return line.ImpairedValue is { } fair && fair < line.BookValue ? (line.BookValue - fair, line.ImpairmentReason) : null;
     }
 
+    /// <summary>
+    /// Valoarea de inventar a unei componente: urmeaza bunul principal (sesiunea 5, T4). Principalul gasit in cantitatea scriptica = valoarea
+    /// contabila a componentei (deprecierea hotarata pe principal nu o schimba); nerezolvat sau lipsa = gol.
+    /// </summary>
+    public static decimal? ComponentInventoryValue(AssetCountLineDto line, AssetCountComponentDto component)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(component);
+        return line.FoundQuantity is { } found && found > 0m && found == line.ExpectedQuantity ? component.BookValue : null;
+    }
+
+    /// <summary>Valoarea contabila a liniei cu componentele bunului principal (totalurile listei).</summary>
+    public static decimal BookValueWithComponents(AssetCountLineDto line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.BookValue + (line.Components?.Sum(c => c.BookValue) ?? 0m);
+    }
+
     public static DateOnly ValueDate(DateOnly countDate) =>
         countDate.Day == DateTime.DaysInMonth(countDate.Year, countDate.Month) ? countDate : new DateOnly(countDate.Year, countDate.Month, 1).AddDays(-1);
 }
@@ -86,7 +104,13 @@ public sealed record AssetCountLineDto(long Id, byte LineKind, long? AssetId, lo
     string UomCode, int? ExpectedLocationId, string? ExpectedLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName, decimal ExpectedQuantity,
     decimal BookValue, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId, string? FoundLocationName, byte? Condition,
     bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber, DateOnly? ContractStart, decimal? ImpairedValue = null,
-    string? ImpairmentReason = null);
+    string? ImpairmentReason = null, IReadOnlyList<AssetCountComponentDto>? Components = null);
+
+/// <summary>
+/// O componenta (fisa cu parinte) a bunului principal de pe linie, la data inventarului (pasul 5.1, sesiunea 5 T4): afisata informativ sub linie,
+/// fara scanare si fara diferente proprii; valoarea ei intra in totaluri si urmeaza constatarea bunului principal.
+/// </summary>
+public sealed record AssetCountComponentDto(long AssetId, string? InventoryNumber, string Name, decimal BookValue);
 
 public sealed record RunningAssetCountDto(long Id, string Number, DateOnly CountDate, bool IncludeAssets, bool IncludeInUse);
 

@@ -116,9 +116,22 @@ public sealed class AssetCountPrinter : IAssetCountPrinter
                         : AssetCountValuation.Impairment(line) is { } impairment
                             ? $"{impairment.Amount.ToString("N2", Romanian)}{(impairment.Reason is null ? string.Empty : $" · {impairment.Reason}")}"
                             : string.Empty);
+                    // Componentele bunului principal (sesiunea 5, T4): informativ, sub linie, fara cantitati proprii.
+                    foreach (var component in line.Components ?? [])
+                    {
+                        Cell(table, string.Empty);
+                        Cell(table, $"   componentă a {line.LabelCode}: {component.Name}");
+                        Cell(table, component.InventoryNumber ?? "—");
+                        Cell(table, line.UomCode);
+                        Cell(table, string.Empty);
+                        Cell(table, string.Empty);
+                        Cell(table, component.BookValue.ToString("N2", Romanian), right: true);
+                        Cell(table, AssetCountValuation.ComponentInventoryValue(line, component)?.ToString("N2", Romanian) ?? string.Empty, right: true);
+                        Cell(table, string.Empty);
+                    }
                 }
             });
-            c.Item().AlignRight().Text($"Total valoare: {lines.Sum(l => l.BookValue).ToString("N2", Romanian)} lei").Bold();
+            c.Item().AlignRight().Text($"Total valoare: {lines.Sum(AssetCountValuation.BookValueWithComponents).ToString("N2", Romanian)} lei").Bold();
             var committee = count.Committees.FirstOrDefault(m => locationId is not null && m.Locations.Any(l => l.Id == locationId))
                 ?? count.Committees.FirstOrDefault(m => m.IsCentral);
             c.Item().PaddingTop(12).Table(table =>

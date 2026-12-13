@@ -28,4 +28,17 @@ public sealed class CountRulesTests
         Assert.Null(AssetCountValuation.Impairment(Line(1m, 1m, 1_800m, 2_000m)));
         Assert.Equal((600m, "Lampa uzată"), AssetCountValuation.Impairment(Line(1m, 1m, 1_800m, 1_200m, "Lampa uzată")));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A1")]
+    public void A_component_follows_its_principal_and_counts_in_the_line_total()
+    {
+        var motor = new AssetCountComponentDto(11, "MF 000402-C1", "Lampă", 300m);
+        Assert.Null(AssetCountValuation.ComponentInventoryValue(Line(1m, null, 1_800m) with { Components = [motor] }, motor));
+        Assert.Null(AssetCountValuation.ComponentInventoryValue(Line(1m, 0m, 1_800m) with { Components = [motor] }, motor));
+        // Deprecierea hotarata pe principal nu schimba componenta.
+        Assert.Equal(300m, AssetCountValuation.ComponentInventoryValue(Line(1m, 1m, 1_800m, 1_200m) with { Components = [motor] }, motor));
+        Assert.Equal(2_100m, AssetCountValuation.BookValueWithComponents(Line(1m, 1m, 1_800m) with { Components = [motor] }));
+        Assert.Equal(1_800m, AssetCountValuation.BookValueWithComponents(Line(1m, 1m, 1_800m)));
+    }
 }

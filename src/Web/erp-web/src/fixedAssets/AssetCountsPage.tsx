@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
@@ -334,7 +334,8 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
           </thead>
           <tbody>
             {shown.map((l) => (
-              <tr key={l.id}>
+              <Fragment key={l.id}>
+              <tr>
                 <td>{t(kindKey(l.lineKind))}</td>
                 <td>{l.labelCode}</td>
                 <td>{l.name}{l.isConserved && <span className="muted small">{` · ${t('fa.inv.conserved')}`}</span>}</td>
@@ -343,6 +344,18 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
                 <td className="num">{money(l.bookValue)}</td>
                 <td>{l.checkMode === 2 ? t('fa.inv.documentary') : t('fa.inv.scan')}</td>
               </tr>
+              {(l.components ?? []).map((k) => (
+                <tr key={`${l.id}-${k.assetId}`} className="muted">
+                  <td />
+                  <td>{k.inventoryNumber ?? '—'}</td>
+                  <td>{t('fa.inv.componentOf', { label: l.labelCode, name: k.name })}</td>
+                  <td />
+                  <td />
+                  <td className="num">{money(k.bookValue)}</td>
+                  <td>{t('fa.inv.withPrincipal')}</td>
+                </tr>
+              ))}
+              </Fragment>
             ))}
           </tbody>
         </table>

@@ -20384,6 +20384,15 @@ export interface components {
             contractNumber: null | string;
             /** Format: date */
             contractStart: null | string;
+            components?: null | components["schemas"]["AssetCountComponentDto"][];
+        };
+        AssetCountComponentDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            /** Format: double */
+            bookValue: number;
         };
         AssetCountListItemDto: {
             /** Format: int64 */
