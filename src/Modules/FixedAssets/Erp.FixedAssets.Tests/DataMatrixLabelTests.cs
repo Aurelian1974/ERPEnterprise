@@ -85,6 +85,14 @@ public sealed class DataMatrixLabelTests
         Assert.Equal("MF 000402", LabelPayload.ScannedCode(" MF 000402 "));
         Assert.Equal("MF 000402", LabelPayload.Encode(layout with { Symbology = LabelSymbology.Code128 }, label));
         Assert.Equal("MF 000402", LabelPayload.Encode(layout with { Symbology = LabelSymbology.Qr }, label));
+        // Plan 5.3, punctul 9: cu adresa aplicatiei, QR-ul are linkul spre fisa; scanarea citeste numarul din parametrul nr.
+        var link = LabelPayload.AssetLink("https://erp.firma.ro/", "MF 000402");
+        Assert.Equal("https://erp.firma.ro/mijloace-fixe/fise?nr=MF%20000402", link);
+        Assert.Equal(link, LabelPayload.Encode(layout with { Symbology = LabelSymbology.Qr }, label with { Link = link }));
+        Assert.Equal("MF 000402", LabelPayload.Encode(layout with { Symbology = LabelSymbology.Code128 }, label with { Link = link }));
+        Assert.Equal("MF 000402", LabelPayload.ScannedCode(link!));
+        Assert.Equal("MF 000402", LabelPayload.ScannedCode("HTTPS://erp.firma.ro/mijloace-fixe/fise?nr=MF+000402&x=1"));
+        Assert.Null(LabelPayload.AssetLink(" ", "MF 000402"));
         Assert.Contains("^FDMF 000402|Videoproiector / sedinta t^FS", ZplLabels.Render(layout, [label], 1), StringComparison.Ordinal);
         Assert.Equal(60, LabelPayload.Encode(layout, label with { Name = new string('x', 80) }).Length - "MF 000402|".Length);
     }

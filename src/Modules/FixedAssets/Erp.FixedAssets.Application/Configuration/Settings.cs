@@ -56,6 +56,11 @@ internal sealed class SaveFixedAssetSettingsValidator : AbstractValidator<SaveFi
         RuleFor(x => x.Settings.RequireApprovalKinds).NotNull().MaximumLength(100)
             .Must(v => v is null || v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(ApprovalKinds.Contains))
             .WithName("requireApprovalKinds").WithMessage("Documentele care cer aprobare nu sunt recunoscute.");
+        RuleFor(x => x.Settings.LabelLinkBaseUrl).MaximumLength(300).WithName("labelLinkBaseUrl").WithMessage("Adresa are cel mult 300 de caractere.");
+        RuleFor(x => x.Settings.LabelLinkBaseUrl)
+            .Must(v => string.IsNullOrWhiteSpace(v) || (Uri.TryCreate(v.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+                && string.IsNullOrEmpty(u.Query)))
+            .WithName("labelLinkBaseUrl").WithMessage("Treceți adresa completă a aplicației, de exemplu https://erp.firma.ro.");
         RuleFor(x => x.Settings.RevaluationPolicyText).MaximumLength(2000).WithName("revaluationPolicyText")
             .WithMessage("Textul politicii contabile are cel mult 2.000 de caractere.");
         RuleFor(x => x.Settings.RowVersion).NotEmpty().WithName("rowVersion").WithMessage("Lipsește versiunea înregistrării.");

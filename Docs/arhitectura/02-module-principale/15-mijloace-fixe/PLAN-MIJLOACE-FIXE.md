@@ -477,7 +477,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - D6 Închiderea inventarului cu toate locațiile încheiate, forțarea cu permisiune și motiv (M7.7a).
 - ~~D7 Rolul livrat „Angajat” cu `ConfirmReceipt` pe primirile proprii (M6.5).~~ Făcut (13.12.2026): rolul `ANGAJAT` (M6, Precizare D7).
 - D8 Regimul `IFRS` la activare: copierea din `BOOK` pe fișe, avertisment fără plan de conturi IFRS (M4; vezi 5.3, punctul 8).
-- D9 Adresa publică pentru linkul din QR (M2); avertismentul la `InUseTracking` = 0 și `8035` fără poziții (M6.4).
+- ~~D9 Adresa publică pentru linkul din QR (M2); avertismentul la `InUseTracking` = 0 și `8035` fără poziții (M6.4).~~ Făcut (13.12.2026): setarea `LabelLinkBaseUrl`, linkul `?nr=` în QR și la scanare, avertismentul și nota `8035` la `IMF-OB` fără evidență (M2 și M6, Precizare D9).
 
 **Teste și verificări vizuale**
 

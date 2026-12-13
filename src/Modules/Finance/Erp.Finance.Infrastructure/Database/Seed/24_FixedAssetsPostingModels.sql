@@ -425,7 +425,9 @@ FROM (VALUES
         (52, 'AssetDisposal', N'TO_OB_EXPENSE',     1, 'InventoryObjectExpense',    N'603',  4),
         (53, 'AssetDisposal', N'TO_OB_EXPENSE',     2, 'InventoryObjectStock',      N'303',  0),
         (54, 'AssetDisposal', N'TO_OB_PRIOR_YEARS', 1, 'PriorYearsErrorCorrection', N'1174', 0),
-        (55, 'AssetDisposal', N'TO_OB_PRIOR_YEARS', 2, 'InventoryObjectStock',      N'303',  0))
+        (55, 'AssetDisposal', N'TO_OB_PRIOR_YEARS', 2, 'InventoryObjectStock',      N'303',  0),
+        -- Fara evidenta de folosinta (InUseTracking = 0; plan MF 5.3, punctul 10): numai inregistrarea valorica „8035” debit, partida simpla.
+        (56, 'AssetDisposal', N'TO_OB_OFF_BALANCE', 1, 'InventoryObjectInUse',      N'8035', 0))
     AS x (LineNumber, Component, FilterType, Side, AccountKey, DefaultCode, CopyDimensions)
 JOIN fin.PostingModel AS pm ON pm.EventType = 'MijlocFixIesit' AND pm.IsSystem = 1
 JOIN fin.PostingModelVariant AS pv ON pv.ModelId = pm.Id AND pv.Priority = 90

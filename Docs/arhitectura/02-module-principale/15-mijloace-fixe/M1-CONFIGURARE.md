@@ -414,7 +414,8 @@ Un rând pe firmă. Ecranul `m1-05`.
 | `RevaluationMethod` | `tinyint` | 1 | 1 Metoda netă (eliminarea amortizării cumulate, `28xx` = `21x`, apoi reevaluarea valorii nete) · 2 Metoda brută (valoarea brută și amortizarea recalculate proporțional) |
 | `RevaluationSurplusTransfer` | `tinyint` | 1 | 1 Lunar, pe măsura amortizării (`105` = `1175` cu diferența dintre amortizarea pe valoarea reevaluată și cea pe costul istoric) · 2 Doar la ieșire |
 | `BelowThresholdPolicy` | `tinyint` | 1 | 1 Sub prag → obiect de inventar · 2 Sub prag → mijloc fix, dacă grupa o permite (`AssetGroup.AllowBelowThreshold`) · 3 Întreabă la intrare |
-| `InUseTracking` | `tinyint` | 1 | 1 Evidență pe persoană și locație (M6) · 0 Fără evidență de folosință (doar cheltuială, nerecomandat) |
+| `InUseTracking` | `tinyint` | 1 | 1 Evidență pe persoană și locație (M6) · 0 Fără evidență de folosință (doar cheltuială, nerecomandat; ecranul arată avertismentul, iar trecerea în OB păstrează nota valorică `8035`, plan 5.3 punctul 10) |
+| `LabelLinkBaseUrl` | `nvarchar(300)` | NULL | Adresa aplicației pentru linkul din QR-ul fișei (migrarea `2026.12.256`; plan 5.3, punctul 9); goală, QR-ul are doar numărul de inventar |
 | `AutoInUseFromStockIssue` | `bit` | 1 | Bonul de consum cu obiecte de inventar generează automat darea în folosință (`OBF-BC`) |
 | `InUseIndividualNumbers` | `bit` | 0 | Număr individual pe fiecare obiect în folosință (altfel pe articol și cantitate) |
 | `RequireApprovalKinds` | `nvarchar(100)` | `DISPOSAL,REVALUATION,IMPAIRMENT,RESTRUCTURE` | Ce documente trec prin „De aprobat” (aprobarea e a rolului Șef administrativ sau Director economic) |

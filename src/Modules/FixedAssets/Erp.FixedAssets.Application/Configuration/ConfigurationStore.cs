@@ -8,7 +8,8 @@ namespace Erp.FixedAssets.Application.Configuration;
 /// locatie, 2 pe punctul de lucru al locatiei; CustodyAccountAnalytics adauga segmentul gestiunii (21x/28xx/29x „.loc.gestiune”).
 /// RevaluationPolicyText (plan 5.1, E12): textul politicii contabile din procesul-verbal de reevaluare, pentru fisele cu valoarea neta zero; la salvare
 /// null = neschimbat, gol = sters. ContributionReserveTaxable (plan 5.4): rezerva din reevaluare ramasa la aportul simplu devine impozabila la aport
-/// (implicit, citirea A) sau ramane latenta (citirea B).
+/// (implicit, citirea A) sau ramane latenta (citirea B). LabelLinkBaseUrl (plan 5.3, punctul 9): adresa aplicatiei pentru linkul din QR-ul fisei; la salvare
+/// null = neschimbata, gol = stearsa.
 /// </summary>
 public sealed record FixedAssetSettingsDto(bool IfrsBookEnabled, byte IntakeFromInvoiceMode, bool AutoCommissionOnIntake, byte DepreciationRunDay,
     bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
@@ -16,7 +17,7 @@ public sealed record FixedAssetSettingsDto(bool IfrsBookEnabled, byte IntakeFrom
     string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateOnly? IfrsEnabledAt, byte[] RowVersion,
     bool CapitalizeBorrowingCostsInBook = false, byte PlacementAccountAnalytics = 0, bool CustodyAccountAnalytics = false,
     bool InUsePersonAnalytics = false, bool OpeningRequiresBalance = false, string? RevaluationPolicyText = null,
-    bool ContributionReserveTaxable = true);
+    bool ContributionReserveTaxable = true, string? LabelLinkBaseUrl = null);
 
 /// <summary>Un rand al istoricului pragului (3.7).</summary>
 public sealed record AssetThresholdDto(int Id, DateOnly ValidFrom, decimal Amount, string LegalReference);

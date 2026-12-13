@@ -225,4 +225,31 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal((byte)8, (await Send(new GetInUseIssue(issue.Id))).Status);
         Assert.Equal(0m, await Query<decimal>("SELECT ISNULL(SUM(QuantityDelta), 0) FROM fa.InUseMovement WHERE InUseRecordId = @Id", new { position.Id }));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-3.7")]
+    public async Task Without_in_use_tracking_the_inventory_object_keeps_only_the_8035_value()
+    {
+        // Plan 5.3, punctul 10: fara evidenta de folosinta nu se deschide darea OBF-MF, dar nota iesirii pastreaza „8035” debit cu valoarea bruta.
+        Allow();
+        await Execute("UPDATE fa.FixedAssetSettings SET InUseTracking = 0 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        try
+        {
+            var admin = await Admin();
+            var asset = await Asset("Scaun ergonomic", 1_800m, 0m);
+            var draft = await Approved(await Send(new CreateAssetDisposal(await Transaction("IMF-OB"), ExitDay, null, null, "Sub prag",
+                [new AssetDisposalLineInput(asset)], [new DisposalMemberInput(admin, true, "Președinte")], ContractRef: "Decizia 8/2026",
+                ToInUseCause: ToInUseCauses.NoLongerFixedAsset)));
+
+            await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+
+            var exited = await Send(new GetAssetDisposal(draft.Id));
+            Assert.Null(exited.InUseIssueId);
+            Assert.Contains(("8035", 1_800m, 0m), await Posted(nameof(MijlocFixIesit), "assetDisposalId", exited.Id, FixedAssetDocumentTypes.AssetDisposal));
+        }
+        finally
+        {
+            await Execute("UPDATE fa.FixedAssetSettings SET InUseTracking = 1 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        }
+    }
 }

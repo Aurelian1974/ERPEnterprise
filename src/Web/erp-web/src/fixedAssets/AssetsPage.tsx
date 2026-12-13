@@ -40,14 +40,18 @@ const statusPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 
 /** Suma de pe server in format romanesc; „—” cand lipseste (fara dreptul de valori). */
 const money = (value: string | null | undefined) => (value == null ? '—' : formatAmount(value));
 
-/** Mijloace fixe › Fișe (m2-01): lista paginata pe server in stanga, fisa aleasa (m2-02) in dreapta, selectata prin ?id=. */
+/**
+ * Mijloace fixe › Fișe (m2-01): lista paginata pe server in stanga, fisa aleasa (m2-02) in dreapta, selectata prin ?id=. Linkul din QR-ul etichetei
+ * (plan 5.3, punctul 9) vine cu ?nr=<numarul de inventar>: lista se filtreaza dupa el, in toate starile, si fisa gasita se deschide.
+ */
 export function AssetsPage() {
   const [params, setParams] = useSearchParams();
   const selectedId = Number(params.get('id'));
   const selected = Number.isInteger(selectedId) && selectedId > 0 ? selectedId : undefined;
   const groups = useAssetGroups();
-  const [search, setSearch] = useState('');
-  const [scope, setScope] = useState<AssetScope>(1);
+  const scanned = params.get('nr');
+  const [search, setSearch] = useState(scanned ?? '');
+  const [scope, setScope] = useState<AssetScope>(scanned == null ? 1 : 0);
   const [quick, setQuick] = useState<AssetQuick>('none');
   const [assetGroupId, setAssetGroupId] = useState<number | undefined>();
   const [locationId, setLocationId] = useState<number | undefined>();
@@ -60,6 +64,12 @@ export function AssetsPage() {
   const criteria: AssetCriteria = { search: debounced, scope, assetGroupId, locationId, responsibleEmployeeId, quick, page };
   const list = useAssets(criteria);
   const data = list.data;
+  const scannedMatch = scanned == null || selected !== undefined ? undefined : data?.items.find((i) => i.inventoryNumber === scanned);
+  useEffect(() => {
+    if (scannedMatch !== undefined) {
+      setParams({ id: String(scannedMatch.id) }, { replace: true });
+    }
+  }, [scannedMatch, setParams]);
 
   const scopes: [AssetScope, TextKey][] = [[1, 'fa.asset.scope.active'], [2, 'fa.asset.scope.closed'], [0, 'fa.asset.scope.all']];
   const quicks: [Exclude<AssetQuick, 'none'>, TextKey, number | undefined][] = [

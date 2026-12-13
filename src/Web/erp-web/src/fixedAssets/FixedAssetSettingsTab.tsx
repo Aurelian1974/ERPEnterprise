@@ -64,7 +64,8 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
     setSaving(true);
     try {
       // Textul gol se trimite gol (sters pe server); null ar insemna „neschimbat”.
-      await fixedAssetApi.saveSettings({ ...draft, depreciationRunDay: day, revaluationPolicyText: draft.revaluationPolicyText ?? '' });
+      await fixedAssetApi.saveSettings({ ...draft, depreciationRunDay: day, revaluationPolicyText: draft.revaluationPolicyText ?? '',
+        labelLinkBaseUrl: draft.labelLinkBaseUrl ?? '' });
       // Activarea IFRS se fixeaza pe server (IfrsEnabledAt): citirea noua aduce data si versiunea; datele vechi raman pe ecran pana atunci (UI-12).
       await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.settings });
       notify(t('fa.cfg.saved'));
@@ -145,10 +146,16 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
             <textarea className="cell-input" rows={3} maxLength={2000} value={draft.revaluationPolicyText ?? ''} disabled={!canSave}
               onChange={(e) => set({ revaluationPolicyText: e.target.value === '' ? null : e.target.value })} />
           </label>
+          <label className="setting-row block">
+            <span><strong>{t('fa.cfg.labelLink')}</strong><span className="muted small block">{t('fa.cfg.labelLinkHelp')}</span></span>
+            <input className="cell-input" type="url" maxLength={300} value={draft.labelLinkBaseUrl ?? ''} disabled={!canSave} placeholder="https://"
+              onChange={(e) => set({ labelLinkBaseUrl: e.target.value === '' ? null : e.target.value })} />
+          </label>
           <h3 className="sec-h">{t('fa.cfg.inventoryObjects')}</h3>
           {choice('fa.cfg.belowThreshold', 'fa.cfg.belowThresholdHelp', 'belowThresholdPolicy',
             [[1, 'fa.cfg.belowThreshold.1'], [2, 'fa.cfg.belowThreshold.2'], [3, 'fa.cfg.belowThreshold.3']])}
           {choice('fa.cfg.inUseTracking', 'fa.cfg.inUseTrackingHelp', 'inUseTracking', [[1, 'fa.cfg.inUseTracking.1'], [0, 'fa.cfg.inUseTracking.0']])}
+          {draft.inUseTracking === 0 && <div className="banner warn" role="alert">{t('fa.cfg.inUseTrackingWarning')}</div>}
           {toggle('fa.cfg.autoInUse', 'fa.cfg.autoInUseHelp', 'autoInUseFromStockIssue')}
           {toggle('fa.cfg.individualNumbers', 'fa.cfg.individualNumbersHelp', 'inUseIndividualNumbers')}
           {toggle('fa.cfg.inUsePersonAnalytics', 'fa.cfg.inUsePersonAnalyticsHelp', 'inUsePersonAnalytics')}

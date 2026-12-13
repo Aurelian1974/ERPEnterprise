@@ -65,7 +65,8 @@ internal sealed class PrintAssetLabelsValidator : AbstractValidator<PrintAssetLa
 /// <summary>Randurile de text ale etichetei, din campurile formatului (M1 3.10).</summary>
 public static class LabelText
 {
-    public static LabelContent Content(AssetLabelRow row, LabelLayout layout)
+    /// <summary>Continutul etichetei; cu adresa aplicatiei (linkBase), QR-ul fisei poarta linkul spre ea (plan 5.3, punctul 9).</summary>
+    public static LabelContent Content(AssetLabelRow row, LabelLayout layout, string? linkBase = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(layout);
@@ -87,7 +88,7 @@ public static class LabelText
             }
         }
 
-        return new LabelContent(row.InventoryNumber, lines, row.Name);
+        return new LabelContent(row.InventoryNumber, lines, row.Name, layout.Symbology == LabelSymbology.Qr ? LabelPayload.AssetLink(linkBase, row.InventoryNumber) : null);
     }
 }
 
@@ -123,7 +124,8 @@ internal sealed class PreviewLabelFormatHandler(IAssetLabelPrinter printer, ICom
     }
 }
 
-internal sealed class AssetLabelHandlers(IAssetLabelStore store, IAssetLabelPrinter printer, ICurrentContext context, TimeProvider time, IAuditScope audit)
+internal sealed class AssetLabelHandlers(IAssetLabelStore store, IAssetLabelPrinter printer, Configuration.IFixedAssetConfigurationStore configuration,
+    ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<PrintAssetLabels, ExportedFile>, IQueryHandler<GetAssetLabelHistory, IReadOnlyList<AssetLabelPrintDto>>
 {
     public async Task<ExportedFile> Handle(PrintAssetLabels request, CancellationToken cancellationToken)
@@ -138,8 +140,9 @@ internal sealed class AssetLabelHandlers(IAssetLabelStore store, IAssetLabelPrin
             throw Invalid("assetIds", $"Numărul de inventar {bad.InventoryNumber} nu se poate coda în Code 128; alegeți un format QR.");
         }
 
+        var linkBase = (await configuration.GetSettingsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false))?.LabelLinkBaseUrl;
         var groups = labels.GroupBy(l => l.LabelFormatId)
-            .Select(g => (Layout: layouts[g.Key], Labels: (IReadOnlyList<LabelContent>)[.. g.Select(l => LabelText.Content(l, layouts[g.Key]))]))
+            .Select(g => (Layout: layouts[g.Key], Labels: (IReadOnlyList<LabelContent>)[.. g.Select(l => LabelText.Content(l, layouts[g.Key], linkBase))]))
             .ToList();
         audit.Describe("FixedAssets.Asset", ids.Count == 1 ? ids[0] : null, new { AssetIds = ids, request.Output, request.Copies, Formats = layouts.Values.Select(l => l.Code) });
 

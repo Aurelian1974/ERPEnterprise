@@ -292,3 +292,5 @@ Machetele sunt în [ecrane/m6-obiecte-folosinta/](ecrane/m6-obiecte-folosinta/).
 | 10 | Fișa OB | În M6, pe persoană și pe locație, cu mijloacele fixe ale persoanei opțional | ✓ Aprobat autonom |
 
 *Precizare 5.4 (13.12.2026):* nota `8035` în partidă simplă nu intră în D406: Finanțele raportează contul de clasa 8 numai cu soldurile (`GeneralLedgerAccounts`), fără postările lui în `GeneralLedgerEntries`, iar clasa 9 deloc (întrebările frecvente SAF-T v1.2; ghidul contribuabilului D406). Nota fără linii de bilanț lipsește din fișier și din totaluri.
+
+*Precizare D9 (13.12.2026, plan 5.3 punctul 10):* fără evidența de folosință (`InUseTracking` = 0) comportamentul rămâne (`IMF-OB` nu deschide darea `OBF-MF` și nici poziții), dar nota ieșirii păstrează înregistrarea valorică „`8035`” debit cu valoarea brută a fișei (operația `TO_OB_OFF_BALANCE`, partidă simplă), inversată la stornare; scoaterea din `8035` se face prin notă contabilă. Ecranul setărilor arată avertismentul că obiectele nu se mai pot inventaria pe listă.

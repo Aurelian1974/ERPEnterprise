@@ -311,6 +311,12 @@ public static class DisposalAccounting
     public const string ToInUsePriorYears = "TO_OB_PRIOR_YEARS";
 
     /// <summary>
+    /// Trecerea in OB fara evidenta de folosinta (InUseTracking = 0; plan 5.3, punctul 10): fara pozitii, se pastreaza inregistrarea valorica „8035” debit
+    /// (cheia InventoryObjectInUse, partida simpla) cu valoarea bruta, ca darea in folosinta din evidenta; scoaterea din 8035 o face contabilul.
+    /// </summary>
+    public const string ToInUseOffBalance = "TO_OB_OFF_BALANCE";
+
+    /// <summary>
     /// Aportul (M5.5; OMFP 1802 pct. 264 si 438, functiunea conturilor 261-265): valoarea neta „26x = 21x”, apoi diferenta fata de valoarea de aport
     /// „26x = 768” (CONTRIBUTION_GAIN) sau „668 = 26x” (CONTRIBUTION_LOSS). Partea 26x este componenta AssetContribution, cu contul titlurilor ca
     /// override; partea 21x, 768 si 668 ramane pe AssetDisposal.
@@ -332,7 +338,7 @@ public static class DisposalAccounting
     public const string ChargeThirdParty = "CHARGE_THIRD_PARTY";
 
     public static IReadOnlyList<AccountingComponent> Components(IEnumerable<DisposalEffect> effects, bool reversal, string? kind = null,
-        string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeData>? charges = null, byte? toInUseCause = null)
+        string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeData>? charges = null, byte? toInUseCause = null, bool offBalanceInUse = false)
     {
         var sign = reversal ? -1m : 1m;
         var book = effects.Where(e => e.BookCode == AssetBooks.Book).ToList();
@@ -365,6 +371,11 @@ public static class DisposalAccounting
                 else
                 {
                     Add(e, Component, ToInUseExpense, e.NetValue, e.CostCenterId);
+                }
+
+                if (offBalanceInUse)
+                {
+                    Add(e, Component, ToInUseOffBalance, e.GrossValue, null);
                 }
             }
 
@@ -420,9 +431,10 @@ public static class DisposalAccounting
     }
 
     public static AccountingPayload? Build(long id, string? number, int? partnerId, DateOnly date, IEnumerable<DisposalEffect> effects, bool reversal,
-        string? kind = null, string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeData>? charges = null, byte? toInUseCause = null)
+        string? kind = null, string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeData>? charges = null, byte? toInUseCause = null,
+        bool offBalanceInUse = false)
     {
-        var components = Components(effects, reversal, kind, investmentAccount, charges, toInUseCause);
+        var components = Components(effects, reversal, kind, investmentAccount, charges, toInUseCause, offBalanceInUse);
         return components.Count == 0
             ? null
             : new AccountingPayload(FixedAssetDocumentTypes.AssetDisposal, number, date, date, "RON", 1m, [], components)
@@ -440,8 +452,12 @@ public static class DisposalAccounting
         return employees.Count == 1 ? employees[0] : null;
     }
 
-    /// <summary>MijlocFixIesit cu nota: la validare pe data documentului, la stornare pe data stornarii.</summary>
-    public static MijlocFixIesit Event(AssetDisposalData document, PostedAssetDisposal posted, DateOnly date, bool reversal, int companyId, Guid correlationId)
+    /// <summary>
+    /// MijlocFixIesit cu nota: la validare pe data documentului, la stornare pe data stornarii. OffBalanceInUse: trecerea in OB fara darea in folosinta
+    /// (evidenta oprita) poarta inregistrarea valorica 8035.
+    /// </summary>
+    public static MijlocFixIesit Event(AssetDisposalData document, PostedAssetDisposal posted, DateOnly date, bool reversal, int companyId, Guid correlationId,
+        bool offBalanceInUse = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(posted);
@@ -453,7 +469,7 @@ public static class DisposalAccounting
             IsFreeSupply = document.DisposalKind == DisposalKinds.Donation,
             Accounting = Build(document.Id, document.Number, document.PartnerId, reversal ? date : document.DocumentDate, posted.Effects, reversal,
                 document.DisposalKind, document.InvestmentAccountCode, document.DisposalKind == DisposalKinds.Shortage ? document.Charges : null,
-                document.ToInUseCause),
+                document.ToInUseCause, offBalanceInUse && document.DisposalKind == DisposalKinds.ToInventoryObject),
         };
     }
 
@@ -867,12 +883,16 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             rowVersion = await store.SetRecoveryAsync(context.CompanyId, document.Id, intake.StockDocumentId, intake.Number, cancellationToken).ConfigureAwait(false);
         }
 
+        var offBalanceInUse = false;
         if (document.DisposalKind == DisposalKinds.ToInventoryObject)
         {
-            rowVersion = await InUseFromAssetsAsync(document, number.Formatted, posted, cancellationToken).ConfigureAwait(false) ?? rowVersion;
+            var issued = await InUseFromAssetsAsync(document, number.Formatted, posted, cancellationToken).ConfigureAwait(false);
+            offBalanceInUse = issued is null;
+            rowVersion = issued ?? rowVersion;
         }
 
-        await EnqueueAsync(document with { Number = number.Formatted }, posted, document.DocumentDate, reversal: false, cancellationToken).ConfigureAwait(false);
+        await EnqueueAsync(document with { Number = number.Formatted }, posted, document.DocumentDate, reversal: false, cancellationToken, offBalanceInUse)
+            .ConfigureAwait(false);
         foreach (var charge in DisposalAccounting.Charges(document, number.Formatted, reversal: false, context.CompanyId, context.CorrelationId))
         {
             await outbox.EnqueueAsync(charge, cancellationToken).ConfigureAwait(false);
@@ -903,7 +923,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
 
         var posted = await store.ReverseAsync(context.CompanyId, context.UserId, document.Id, request.RowVersion, date, reason, fromInvoice: false,
             cancellationToken).ConfigureAwait(false);
-        await EnqueueAsync(document, posted, date, reversal: true, cancellationToken).ConfigureAwait(false);
+        await EnqueueAsync(document, posted, date, reversal: true, cancellationToken, document.InUseIssueId is null).ConfigureAwait(false);
         foreach (var charge in DisposalAccounting.Charges(document, document.Number ?? string.Empty, reversal: true, context.CompanyId, context.CorrelationId))
         {
             await outbox.EnqueueAsync(charge, cancellationToken).ConfigureAwait(false);
@@ -993,6 +1013,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         ?? throw new ErpException(ErpErrorKind.Validation, DisposalErrorCodes.RecoveryNeedsStock,
             "Materialele recuperate intră în stoc prin modulul Stocuri, care nu este disponibil; scoateți-le din casare sau activați Stocurile.");
 
-    private Task EnqueueAsync(AssetDisposalData document, PostedAssetDisposal posted, DateOnly date, bool reversal, CancellationToken ct) =>
-        outbox.EnqueueAsync(DisposalAccounting.Event(document, posted, date, reversal, context.CompanyId, context.CorrelationId), ct);
+    private Task EnqueueAsync(AssetDisposalData document, PostedAssetDisposal posted, DateOnly date, bool reversal, CancellationToken ct,
+        bool offBalanceInUse = false) =>
+        outbox.EnqueueAsync(DisposalAccounting.Event(document, posted, date, reversal, context.CompanyId, context.CorrelationId, offBalanceInUse), ct);
 }

@@ -28476,6 +28476,8 @@ export interface components {
             revaluationPolicyText?: string | null;
             /** @default true */
             contributionReserveTaxable: boolean;
+            /** @default null */
+            labelLinkBaseUrl?: string | null;
         };
         ForecastConstructionDto: {
             /** Format: int64 */

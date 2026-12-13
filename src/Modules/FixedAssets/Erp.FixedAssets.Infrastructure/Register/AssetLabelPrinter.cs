@@ -62,7 +62,7 @@ public sealed class AssetLabelPrinter : IAssetLabelPrinter
         {
             var innerWidth = widthMm - 3f;
             var innerHeight = heightMm - 3f;
-            var code = layout.Symbology == LabelSymbology.Qr ? QrSvg(label.InventoryNumber) : DataMatrixCode.Svg(LabelPayload.Encode(layout, label));
+            var code = layout.Symbology == LabelSymbology.Qr ? QrSvg(LabelPayload.Encode(layout, label)) : DataMatrixCode.Svg(LabelPayload.Encode(layout, label));
             if (innerWidth - innerHeight >= SideTextMinMm + 1.5f)
             {
                 cell.Row(row =>

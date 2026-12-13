@@ -91,24 +91,40 @@ public enum LabelSymbology
     DataMatrix = 3,
 }
 
-/// <summary>O eticheta: numarul de inventar (codat), randurile de text din campurile formatului, in ordinea lor, si denumirea bunului (in DataMatrix).</summary>
-public sealed record LabelContent(string InventoryNumber, IReadOnlyList<string> Lines, string? Name = null);
+/// <summary>
+/// O eticheta: numarul de inventar (codat), randurile de text din campurile formatului, in ordinea lor, denumirea bunului (in DataMatrix) si linkul spre
+/// fisa (in QR, cand firma are adresa aplicatiei; plan 5.3, punctul 9).
+/// </summary>
+public sealed record LabelContent(string InventoryNumber, IReadOnlyList<string> Lines, string? Name = null, string? Link = null);
 
 /// <summary>
 /// Continutul codului de pe eticheta (plan 5.1, E10; decizia responsabilului proiectului din 13.12.2026): DataMatrix = numarul de inventar, separatorul
 /// „|” si denumirea (fara diacritice, numai ASCII tiparibil, cel mult 60 de caractere); Code 128 si QR = numai numarul de inventar. La scanare se
-/// citeste numai numarul de inventar, pana la separator (terminalul-tastatura si camera trimit tot textul codului).
+/// citeste numai numarul de inventar, pana la separator (terminalul-tastatura si camera trimit tot textul codului). QR-ul cu link (adresa aplicatiei
+/// completata, plan 5.3 punctul 9) contine „{adresa}/mijloace-fixe/fise?nr={numarul}”; la scanare se citeste parametrul nr.
 /// </summary>
 public static class LabelPayload
 {
     public const char Separator = '|';
 
+    /// <summary>Calea fisei din aplicatie, cu numarul de inventar in parametrul nr.</summary>
+    public const string AssetPath = "/mijloace-fixe/fise?nr=";
+
     private const int NameMaxLength = 60;
+
+    /// <summary>Linkul spre fisa pentru QR, din adresa aplicatiei (null fara adresa).</summary>
+    public static string? AssetLink(string? baseUrl, string inventoryNumber) =>
+        string.IsNullOrWhiteSpace(baseUrl) ? null : string.Concat(baseUrl.Trim().TrimEnd('/'), AssetPath, Uri.EscapeDataString(inventoryNumber));
 
     public static string Encode(LabelLayout layout, LabelContent label)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(label);
+        if (layout.Symbology == LabelSymbology.Qr && !string.IsNullOrEmpty(label.Link))
+        {
+            return label.Link;
+        }
+
         var name = layout.Symbology == LabelSymbology.DataMatrix && label.Name is { } n ? Ascii(n) : "";
         return name.Length == 0 ? label.InventoryNumber : string.Concat(label.InventoryNumber, Separator.ToString(), name);
     }
@@ -117,6 +133,15 @@ public static class LabelPayload
     public static string ScannedCode(string scanned)
     {
         ArgumentNullException.ThrowIfNull(scanned);
+        var link = scanned.Trim();
+        if ((link.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || link.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            && link.IndexOf("?nr=", StringComparison.Ordinal) is >= 0 and var at)
+        {
+            var value = link[(at + 4)..];
+            var amp = value.IndexOf('&', StringComparison.Ordinal);
+            return Uri.UnescapeDataString((amp < 0 ? value : value[..amp]).Replace('+', ' ')).Trim();
+        }
+
         var end = scanned.IndexOf(Separator, StringComparison.Ordinal);
         return (end < 0 ? scanned : scanned[..end]).Trim();
     }
@@ -197,7 +222,7 @@ public static class ZplLabels
                 else
                 {
                     var magnification = Math.Clamp((height - 32) / 30, 2, 10);
-                    zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BQN,2,{magnification}^FDQA,{Escape(label.InventoryNumber)}^FS");
+                    zpl.Append(CultureInfo.InvariantCulture, $"^FO8,8^BQN,2,{magnification}^FDQA,{Escape(LabelPayload.Encode(layout, label))}^FS");
                 }
 
                 textX = Math.Min(height, width / 2);

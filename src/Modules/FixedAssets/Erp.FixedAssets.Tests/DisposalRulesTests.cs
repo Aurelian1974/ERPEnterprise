@@ -11,6 +11,26 @@ public sealed class DisposalRulesTests
 
     [Fact]
     [Trait("Criteriu", "02.15-M5-3.7")]
+    public void Without_in_use_tracking_the_inventory_object_keeps_the_gross_value_on_8035()
+    {
+        // Plan 5.3, punctul 10: fara pozitii (InUseTracking = 0), inregistrarea valorica „8035” debit ramane, cu valoarea bruta; stornarea o inverseaza.
+        var effects = new[] { Effect("BOOK", 2_400m, 2_000m, 0m), Effect("TAX", 2_400m, 2_400m, 0m) };
+        var tracked = DisposalAccounting.Build(40, "IMF 000040", null, new DateOnly(2026, 12, 15), effects, reversal: false, DisposalKinds.ToInventoryObject,
+            toInUseCause: ToInUseCauses.NoLongerFixedAsset)!;
+        Assert.DoesNotContain(tracked.Components, c => c.OperationTypeCode == DisposalAccounting.ToInUseOffBalance);
+
+        var untracked = DisposalAccounting.Build(40, "IMF 000040", null, new DateOnly(2026, 12, 15), effects, reversal: false, DisposalKinds.ToInventoryObject,
+            toInUseCause: ToInUseCauses.NoLongerFixedAsset, offBalanceInUse: true)!;
+        Assert.Equal(2_400m, untracked.Components.Single(c => c.OperationTypeCode == DisposalAccounting.ToInUseOffBalance).AmountRon);
+        var reversed = DisposalAccounting.Build(40, "IMF 000040", null, new DateOnly(2026, 12, 20), effects, reversal: true, DisposalKinds.ToInventoryObject,
+            toInUseCause: ToInUseCauses.NoLongerFixedAsset, offBalanceInUse: true)!;
+        Assert.Equal(-2_400m, reversed.Components.Single(c => c.OperationTypeCode == DisposalAccounting.ToInUseOffBalance).AmountRon);
+        Assert.DoesNotContain(DisposalAccounting.Build(41, "IMF 000041", null, new DateOnly(2026, 12, 15), effects, reversal: false, DisposalKinds.Scrap,
+            offBalanceInUse: true)!.Components, c => c.OperationTypeCode == DisposalAccounting.ToInUseOffBalance);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-3.7")]
     public void The_asset_turned_into_an_inventory_object_goes_through_303_to_603_or_to_1174_for_a_prior_years_error_never_6583()
     {
         // Raspunsul 2 al expertului contabil: bunul nu iese din entitate; „303 = 21x”, apoi „603 = 303” (cu centrul de cost) sau „1174 = 303”.

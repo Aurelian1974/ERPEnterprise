@@ -9,7 +9,7 @@ BEGIN
            ConservationSuspendsBook, ConservationSuspendsTax, RevaluationMethod, RevaluationSurplusTransfer, BelowThresholdPolicy, InUseTracking,
            AutoInUseFromStockIssue, InUseIndividualNumbers, RequireApprovalKinds, ComponentDefault, CountRequiresScan, IfrsEnabledAt, RowVersion,
            CapitalizeBorrowingCostsInBook, PlacementAccountAnalytics, CustodyAccountAnalytics, InUsePersonAnalytics, OpeningRequiresBalance,
-           RevaluationPolicyText, ContributionReserveTaxable
+           RevaluationPolicyText, ContributionReserveTaxable, LabelLinkBaseUrl
     FROM fa.FixedAssetSettings
     WHERE CompanyId = @CompanyId;
 END;

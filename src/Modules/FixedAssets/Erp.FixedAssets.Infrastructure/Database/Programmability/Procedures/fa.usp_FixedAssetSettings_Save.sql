@@ -25,7 +25,8 @@ CREATE OR ALTER PROCEDURE fa.usp_FixedAssetSettings_Save
     @InUsePersonAnalytics       bit = NULL,
     @OpeningRequiresBalance     bit = NULL,
     @RevaluationPolicyText      nvarchar(2000) = NULL,
-    @ContributionReserveTaxable bit = NULL
+    @ContributionReserveTaxable bit = NULL,
+    @LabelLinkBaseUrl           nvarchar(300) = NULL
 AS
 BEGIN
     -- Salvarea setarilor firmei (02.15 M1 3.11). IfrsEnabledAt se pune la prima activare a regimului IFRS si se pastreaza (4.5).
@@ -75,6 +76,8 @@ BEGIN
                                      ELSE NULLIF(TRIM(@RevaluationPolicyText), N'') END,
         -- Rezerva din reevaluare impozabila la aportul simplu (plan 5.4, citirea A); NULL = neschimbat.
         ContributionReserveTaxable = ISNULL(@ContributionReserveTaxable, ContributionReserveTaxable),
+        -- Adresa aplicatiei pentru linkul din QR (plan 5.3, punctul 9); NULL = neschimbata, gol = stearsa.
+        LabelLinkBaseUrl = CASE WHEN @LabelLinkBaseUrl IS NULL THEN LabelLinkBaseUrl ELSE NULLIF(TRIM(@LabelLinkBaseUrl), N'') END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId;
 
