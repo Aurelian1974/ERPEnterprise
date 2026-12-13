@@ -191,6 +191,21 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N1.4")]
+    public async Task Item_nc8_code_has_eight_digits_and_units_use_an_accepted_unece_code()
+    {
+        var item = await Send(await NewItem(ItemCode(), "NC8 în bază"));
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(database.ConnectionString);
+        var nc8 = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Dapper.SqlMapper.ExecuteAsync(connection,
+            "UPDATE core.Item SET CnCode = '1234' WHERE Id = @id;", new { id = item.Id }));
+        Assert.Contains("CK_Item_CnCode", nc8.Message, StringComparison.Ordinal);
+        var unece = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Dapper.SqlMapper.ExecuteAsync(connection,
+            "INSERT INTO core.UnitOfMeasure (Code, Name, UneceCode, CreatedBy) VALUES (@code, N'Fără cod UN/ECE', 'Q9Z', 1);",
+            new { code = "U" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant() }));
+        Assert.Contains("FK_UnitOfMeasure_UneceUnit", unece.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Item_groups_form_a_tree_without_cycles_and_search_includes_subgroups()
     {
         var root = await Send(new SaveItemGroup(null, ItemCode(), "Băuturi", null, 10, true, null));

@@ -1,6 +1,6 @@
 """Seed-urile nomenclatoarelor e-Factura ale Nucleului (02.03 Vanzari V5 3.8, pasul V5.5):
 
-- 48_UneceUnits.sql: codurile de unitate de masura acceptate de EN 16931 (UN/ECE Rec. 20 cu extensia Rec. 21), luate din regula BR-CL-23 a
+- 09_UneceUnits.sql (inaintea UM, pentru FK_UnitOfMeasure_UneceUnit): codurile de unitate de masura acceptate de EN 16931 (UN/ECE Rec. 20 cu extensia Rec. 21), luate din regula BR-CL-23 a
   schematronului oficial (ConnectingEurope/eInvoicing-EN16931, ubl/schematron/codelist/EN16931-UBL-codes.sch); denumirile romanesti doar pentru
   subsetul uzual (IsCommon), restul raman fara denumire.
 - 49_CpvCode_2008.sql: vocabularul comun al achizitiilor publice (Regulamentul (CE) 213/2008), din fisierul oficial cpv_2008_ver_2013.xlsx
@@ -152,6 +152,6 @@ def write_holidays(days, first, last, out):
 if __name__ == "__main__":
     sch, xlsx, first, last, folder = sys.argv[1:6]
     first, last = int(first), int(last)
-    write_units(units(sch), f"{folder}/48_UneceUnits.sql")
+    write_units(units(sch), f"{folder}/09_UneceUnits.sql")
     write_cpv(cpv(xlsx), f"{folder}/49_CpvCode_2008.sql")
     write_holidays(list(holidays(first, last)), first, last, f"{folder}/50_PublicHolidays.sql")

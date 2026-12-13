@@ -925,7 +925,7 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
   - `core.PublicHoliday`, cu sărbătorile legale 2026–2030 (seed `50_PublicHolidays.sql`): Paștele ortodox după algoritmul Meeus; 1 iunie se contopește cu a doua zi de Rusalii când coincid.
     - Portul `IWorkingCalendar` (Contracts) dă zilele libere.
     - Ecranul: Configurare › Sărbători legale (`/admin/config/sarbatori-legale`), cu `Core.Nomenclature.Manage`.
-  - `core.UneceUnit`: cele 2162 de coduri acceptate de EN 16931 (regula BR-CL-23, UN/ECE Rec. 20 cu Rec. 21), cu subsetul uzual marcat (seed `48_UneceUnits.sql`).
+  - `core.UneceUnit`: cele 2162 de coduri acceptate de EN 16931 (regula BR-CL-23, UN/ECE Rec. 20 cu Rec. 21), cu subsetul uzual marcat (seed `09_UneceUnits.sql`, înaintea UM-urilor, pentru `FK_UnitOfMeasure_UneceUnit`).
     - O UM a Nucleului cu cod UN/ECE necunoscut e refuzată (`50059`, `CORE_UNECE_UNIT_INVALID`).
   - `core.CpvCode`: vocabularul CPV 2008, 9454 de coduri în română și engleză (seed `49_CpvCode_2008.sql`, din fișierul oficial TED). `core.Item.CpvCode` îl leagă de articol.
     - API: `PUT /api/core/items/{id}/cpv-code` (`50060`).
