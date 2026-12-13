@@ -188,7 +188,7 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
         var pdf = await Send(new PrintAssetCountLists(draft.Id));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.True(pdf.Content.Length > 1_000);
-        // Etichetele locatiilor perimetrului (plan 5.1, E20) si formatul inexistent (65015).
+        // Etichetele locatiilor perimetrului (plan 5.1, E20) si formatul inexistent (FA_NOT_FOUND din handler).
         var locationLabels = await Send(new PrintAssetCountLocationLabels(draft.Id));
         Assert.Equal("application/pdf", locationLabels.ContentType);
         Assert.StartsWith("etichete-locatii-", locationLabels.FileName, StringComparison.Ordinal);

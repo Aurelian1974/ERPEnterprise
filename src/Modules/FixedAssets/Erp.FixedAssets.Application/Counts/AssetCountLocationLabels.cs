@@ -31,8 +31,9 @@ internal sealed class PrintAssetCountLocationLabelsHandler(IAssetCountStore stor
     {
         var count = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
             ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Inventarul nu există în firma curentă.");
-        var (format, locations) = await store.LocationLabelsAsync(context.CompanyId, request.Id, request.LabelFormatId, cancellationToken)
+        var (found, locations) = await store.LocationLabelsAsync(context.CompanyId, request.Id, request.LabelFormatId, cancellationToken)
             .ConfigureAwait(false);
+        var format = found ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Formatul de etichetă nu există sau este inactiv.");
         if (locations.Count == 0)
         {
             throw Invalid("Inventarul nu are locații de etichetat.");

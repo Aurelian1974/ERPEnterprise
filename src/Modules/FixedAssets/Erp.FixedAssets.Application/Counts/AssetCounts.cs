@@ -146,8 +146,8 @@ public interface IAssetCountStore
 
     Task<IReadOnlyList<RunningAssetCountDto>> RunningAsync(int companyId, IReadOnlyList<int> locationIds, CancellationToken ct);
 
-    /// <summary>Formatul si locatiile perimetrului pentru etichetele locatiilor (fa.usp_AssetCount_LocationLabels; plan 5.1, E20); 65015 formatul inexistent.</summary>
-    Task<(Register.LabelFormatRow Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id, int? labelFormatId,
+    /// <summary>Formatul si locatiile perimetrului pentru etichetele locatiilor (fa.usp_AssetCount_LocationLabels; plan 5.1, E20); Format null = inexistent.</summary>
+    Task<(Register.LabelFormatRow? Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id, int? labelFormatId,
         CancellationToken ct);
 }
 

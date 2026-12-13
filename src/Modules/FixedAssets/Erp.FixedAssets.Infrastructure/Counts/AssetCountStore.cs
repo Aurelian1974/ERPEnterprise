@@ -119,12 +119,12 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         return [.. rows.Select(r => new RunningAssetCountDto(r.Id, r.Number, DateOnly.FromDateTime(r.CountDate), r.IncludeAssets, r.IncludeInUse))];
     }
 
-    public async Task<(Application.Register.LabelFormatRow Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id,
+    public async Task<(Application.Register.LabelFormatRow? Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id,
         int? labelFormatId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_LocationLabels",
             new { CompanyId = companyId, Id = id, LabelFormatId = labelFormatId }, ct)).ConfigureAwait(false);
-        var format = await grid.ReadSingleAsync<Application.Register.LabelFormatRow>().ConfigureAwait(false);
+        var format = await grid.ReadSingleOrDefaultAsync<Application.Register.LabelFormatRow>().ConfigureAwait(false);
         var locations = (await grid.ReadAsync<RefRow>().ConfigureAwait(false)).Select(r => new AssetCountRefDto(r.Id, r.Code, r.Name)).ToList();
         return (format, locations);
     }
