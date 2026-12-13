@@ -16,7 +16,7 @@ export const REGISTER_PAGE_SIZE = 100;
 export const IN_USE_GROUPINGS = [1, 2, 3, 4, 5] as const;
 
 export const registerReportKeys = {
-  groupBalance: (from: string, to: string, book: string) => ['fixed-assets', 'reports', 'group-balance', from, to, book] as const,
+  groupBalance: (from: string, to: string, book: string, estimate: boolean) => ['fixed-assets', 'reports', 'group-balance', from, to, book, estimate] as const,
   statement: (month: string, groupId: number | null, book: string) => ['fixed-assets', 'reports', 'depreciation-statement', month, groupId, book] as const,
   numbers: (search: string, flags: string, offset: number) => ['fixed-assets', 'reports', 'number-register', search, flags, offset] as const,
   inUse: (asOf: string, groupBy: number) => ['fixed-assets', 'reports', 'in-use-grouped', asOf, groupBy] as const,
@@ -25,14 +25,14 @@ export const registerReportKeys = {
 /** Luna (prima zi) din data ISO. */
 export const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 
-export function useAssetGroupBalance(year: number, toMonth: string, bookCode: string) {
+export function useAssetGroupBalance(year: number, toMonth: string, bookCode: string, estimateFromPlan = false) {
   const fromMonth = `${String(year)}-01-01`;
   return useQuery({
-    queryKey: registerReportKeys.groupBalance(fromMonth, toMonth, bookCode),
+    queryKey: registerReportKeys.groupBalance(fromMonth, toMonth, bookCode, estimateFromPlan),
     enabled: toMonth.startsWith(String(year)),
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/group-balance', {
-      params: { query: { fromMonth, toMonth, bookCode } }, signal,
+      params: { query: { fromMonth, toMonth, bookCode, estimateFromPlan } }, signal,
     })),
   });
 }

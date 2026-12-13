@@ -579,8 +579,8 @@ public static class FixedAssetsApiRegistration
             .ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/dashboard", (DateOnly? asOf, ISender sender, CancellationToken ct) => sender.Send(new GetFixedAssetDashboard(asOf), ct))
             .WithName("GetFixedAssetDashboard").Produces<FixedAssetDashboardDto>().ProducesProblem(StatusCodes.Status403Forbidden);
-        fa.MapGet("/reports/group-balance", (DateOnly? fromMonth, DateOnly? toMonth, string? bookCode, ISender sender, CancellationToken ct) =>
-                sender.Send(new GetAssetGroupBalance(fromMonth, toMonth, bookCode ?? "BOOK"), ct))
+        fa.MapGet("/reports/group-balance", (DateOnly? fromMonth, DateOnly? toMonth, string? bookCode, bool? estimateFromPlan, ISender sender,
+                CancellationToken ct) => sender.Send(new GetAssetGroupBalance(fromMonth, toMonth, bookCode ?? "BOOK", estimateFromPlan ?? false), ct))
             .WithName("GetAssetGroupBalance").Produces<AssetGroupBalanceDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/depreciation-statement", (DateOnly periodMonth, string? bookCode, int? assetGroupId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetDepreciationStatement(periodMonth, bookCode ?? "BOOK", assetGroupId), ct))

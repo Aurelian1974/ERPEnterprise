@@ -20911,6 +20911,9 @@ export interface components {
             total: components["schemas"]["AssetGroupBalanceRowDto"];
             checks: components["schemas"]["AssetGroupBalanceCheckDto"][];
             concordant: boolean;
+            accountRows: components["schemas"]["AssetGroupBalanceRowDto"][];
+            /** Format: date */
+            estimatedFromMonth: null | string;
         };
         AssetGroupBalanceRowDto: {
             /** Format: int32 */
@@ -112954,6 +112957,7 @@ export interface operations {
                 fromMonth?: string;
                 toMonth?: string;
                 bookCode?: string;
+                estimateFromPlan?: boolean;
             };
             header?: never;
             path?: never;

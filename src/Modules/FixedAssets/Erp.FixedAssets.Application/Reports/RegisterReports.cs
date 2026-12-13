@@ -50,11 +50,18 @@ public sealed record AssetGroupBalanceRowDto(int AssetGroupId, string Code, stri
     string DepreciationIncrease, string DepreciationDecrease, string DepreciationClosing, string ImpairmentOpening, string ImpairmentIncrease,
     string ImpairmentDecrease, string ImpairmentClosing);
 
-/// <summary>Concordanta pe cont (C3): Kind 1 brut (21x), 2 amortizare (28xx), 3 depreciere (29xx); Difference = registru − balanta.</summary>
+/// <summary>
+/// Concordanta pe cont (C3): Kind 1 brut (21x), 2 amortizare (28xx), 3 depreciere (29xx); 4 coada de preluat (231.PRL), 5 obiectele in folosinta (8035);
+/// Difference = registru − balanta.
+/// </summary>
 public sealed record AssetGroupBalanceCheckDto(string AccountCode, byte Kind, string Register, string Ledger, string Difference);
 
+/// <summary>
+/// Balanta pe grupe. Concordant = numai conturile grupelor (felurile 1-3); 4 si 5 sunt informative (GroupBalanceCheckKinds). AccountRows = aceleasi sume pe
+/// conturi (Code = contul de imobilizare, Name = grupele); EstimatedFromMonth = prima luna estimata din plan (null = toate inregistrate).
+/// </summary>
 public sealed record AssetGroupBalanceDto(DateOnly FromMonth, DateOnly ToMonth, string BookCode, IReadOnlyList<AssetGroupBalanceRowDto> Rows, AssetGroupBalanceRowDto Total,
-    IReadOnlyList<AssetGroupBalanceCheckDto> Checks, bool Concordant);
+    IReadOnlyList<AssetGroupBalanceCheckDto> Checks, bool Concordant, IReadOnlyList<AssetGroupBalanceRowDto> AccountRows, DateOnly? EstimatedFromMonth);
 
 public sealed record DepreciationStatementRowDto(long AssetId, string InventoryNumber, string Name, int AssetGroupId, string AssetGroupCode,
     DateOnly? CommissioningDate, string GrossValue, string MonthAmount, string YearAmount, string Accumulated, string NetValue);
@@ -132,7 +139,8 @@ public static class InUseGroupings
 /// <summary>Balanta pe grupe pe lunile FromMonth..ToMonth (prima zi a lunii; implicit ianuarie..luna curenta), cu concordanta pe regimul contabil.</summary>
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
-public sealed record GetAssetGroupBalance(DateOnly? FromMonth = null, DateOnly? ToMonth = null, string BookCode = AssetBooks.Book) : IQuery<AssetGroupBalanceDto>;
+public sealed record GetAssetGroupBalance(DateOnly? FromMonth = null, DateOnly? ToMonth = null, string BookCode = AssetBooks.Book, bool EstimateFromPlan = false)
+    : IQuery<AssetGroupBalanceDto>;
 
 /// <summary>Situatia amortizarii la luna PeriodMonth: pe fisa si grupa, amortizarea lunii, a anului si cumulata.</summary>
 [Module(FixedAssetsModule.Code)]
@@ -266,50 +274,12 @@ internal static class RegisterReportRules
         Money(rows.Sum(r => r.ImpairmentDecrease)), Money(rows.Sum(r => r.ImpairmentClosing)));
 }
 
-internal sealed class RegisterReportHandlers(IRegisterReportStore store, IBalanceQuery balances, IAssetSheetPrinter printer, ICompanyDirectory companies,
+internal sealed class RegisterReportHandlers(IRegisterReportStore store, IAssetSheetPrinter printer, ICompanyDirectory companies,
     INumberRegisterPrinter numberPrinter, ICurrentContext context, TimeProvider time)
-    : IQueryHandler<GetAssetGroupBalance, AssetGroupBalanceDto>, IQueryHandler<GetDepreciationStatement, DepreciationStatementDto>,
+    : IQueryHandler<GetDepreciationStatement, DepreciationStatementDto>,
     IQueryHandler<GetInventoryNumberRegister, NumberRegisterDto>, IQueryHandler<GetInUseGroupedReport, InUseGroupedDto>,
     IQueryHandler<PrintAssetSheet, ExportedFile>, IQueryHandler<PrintInventoryNumberRegister, ExportedFile>
 {
-    public async Task<AssetGroupBalanceDto> Handle(GetAssetGroupBalance request, CancellationToken cancellationToken)
-    {
-        var today = BusinessDay.Today(time);
-        var to = request.ToMonth ?? new DateOnly(today.Year, today.Month, 1);
-        var from = request.FromMonth ?? new DateOnly(to.Year, 1, 1);
-        ReportChecks.Require(from.Day == 1 && to.Day == 1, "fromMonth", "Lunile se dau prin prima zi a lunii.");
-        ReportChecks.Require(from <= to, "toMonth", "Sfârșitul perioadei este înaintea începutului.");
-        ReportChecks.Require(from.Year == to.Year, "toMonth", "Perioada este într-un singur an.");
-        DepreciationReportChecks.Book(request.BookCode);
-        var rows = await store.GroupBalanceAsync(context.CompanyId, request.BookCode, from, to, cancellationToken).ConfigureAwait(false);
-
-        var checks = new List<AssetGroupBalanceCheckDto>();
-        if (request.BookCode == AssetBooks.Book)
-        {
-            // Concordanta C3 (M7-A5): soldul final al fiecarui cont al grupelor fata de balanta contabila la sfarsitul lunii ToMonth (21x debitor,
-            // 28xx si 29xx creditoare). Balanta are perioada in anul raportului.
-            var ledger = await balances.GetBalanceAsync(new BalanceRequest(context.CompanyId, null, from, to.AddMonths(1).AddDays(-1), 3, false, null, false,
-                false, false), cancellationToken).ConfigureAwait(false);
-            var parts = rows.SelectMany(r => new (string? Account, byte Kind, decimal Amount)[]
-            {
-                (r.AssetAccountCode, 1, r.GrossClosing), (r.DepreciationAccountCode, 2, r.DepreciationClosing), (r.ImpairmentAccountCode, 3, r.ImpairmentClosing),
-            }).Where(p => p.Account is not null && (p.Amount != 0m || p.Kind == 1));
-            foreach (var account in parts.GroupBy(p => (p.Account!, p.Kind)).OrderBy(g => g.Key.Kind).ThenBy(g => g.Key.Item1, StringComparer.Ordinal))
-            {
-                var register = account.Sum(p => p.Amount);
-                var amount = RegisterReportRules.Closing(ledger, account.Key.Item1, account.Key.Kind == 1);
-                checks.Add(new AssetGroupBalanceCheckDto(account.Key.Item1, account.Key.Kind, RegisterReportRules.Money(register), RegisterReportRules.Money(amount),
-                    RegisterReportRules.Money(register - amount)));
-            }
-        }
-
-        return new AssetGroupBalanceDto(from, to, request.BookCode,
-            [.. rows.Select(r => RegisterReportRules.Dto(r.AssetGroupId, r.AssetGroupCode, r.AssetGroupName, r.AssetAccountCode, r.DepreciationAccountCode,
-                r.ImpairmentAccountCode, r.Assets, [r]))],
-            RegisterReportRules.Dto(0, "Total", "Total", string.Empty, null, null, rows.Sum(r => r.Assets), rows),
-            checks, checks.All(c => c.Difference == "0.00"));
-    }
-
     public async Task<DepreciationStatementDto> Handle(GetDepreciationStatement request, CancellationToken cancellationToken)
     {
         ReportChecks.Require(request.PeriodMonth.Day == 1, "periodMonth", "Luna se dă prin prima zi a lunii.");

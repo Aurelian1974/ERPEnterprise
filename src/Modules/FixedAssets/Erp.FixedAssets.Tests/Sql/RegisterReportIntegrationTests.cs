@@ -120,6 +120,16 @@ public sealed class RegisterReportIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal(differenceBefore, Amount(check.Difference));
         Assert.Equal(Amount(check.Register) - Amount(check.Ledger), Amount(check.Difference));
 
+        // Plan 5.1 (sesiunea 6, E8): pe conturi aceleasi totaluri; 8035 si 231.PRL sunt informative; estimarea din plan nu schimba brutul si nu scade amortizarea.
+        Assert.Equal(Amount(after.Total.GrossClosing), after.AccountRows.Sum(r => Amount(r.GrossClosing)));
+        Assert.Equal(Amount(after.Total.DepreciationClosing), after.AccountRows.Sum(r => Amount(r.DepreciationClosing)));
+        Assert.Contains(after.Checks, c => c.Kind == GroupBalanceCheckKinds.InUseObjects && c.AccountCode == "8035");
+        Assert.Contains(after.Checks, c => c.Kind == GroupBalanceCheckKinds.PendingIntake && c.AccountCode == "231.PRL");
+        var estimated = await Send(new GetAssetGroupBalance(January, December, EstimateFromPlan: true));
+        Assert.Equal(Amount(after.Total.GrossClosing), Amount(estimated.Total.GrossClosing));
+        Assert.True(Amount(estimated.Total.DepreciationClosing) >= Amount(after.Total.DepreciationClosing));
+        Assert.Equal(after.Checks.Count, estimated.Checks.Count);
+
         // Fiscalul nu are concordanta (balanta contabila e a regimului contabil).
         Assert.Empty((await Send(new GetAssetGroupBalance(January, December, AssetBooks.Tax))).Checks);
         Assert.Contains("toMonth", (await Assert.ThrowsAsync<ErpValidationException>(() => Send(new GetAssetGroupBalance(December, January)))).Errors.Keys);

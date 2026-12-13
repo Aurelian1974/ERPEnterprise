@@ -27,8 +27,16 @@ export function GroupBalanceReport({ year, month, onYear, onMonth }: {
   readonly onMonth: (v: string) => void;
 }) {
   const [book, setBook] = useState('BOOK');
-  const report = useAssetGroupBalance(year, month, book);
+  // Comutatoarele m7-05 (plan 5.1, E8): pe conturi, cu deprecieri, lunile nevalidate estimate din plan.
+  const [byAccount, setByAccount] = useState(false);
+  const [withImpairment, setWithImpairment] = useState(false);
+  const [estimate, setEstimate] = useState(false);
+  const report = useAssetGroupBalance(year, month, book, estimate);
   const data = report.data;
+  const rows = data === undefined ? [] : byAccount ? data.accountRows : data.rows;
+  const chip = (on: boolean, set: (v: boolean) => void, label: TextKey) => (
+    <button type="button" className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => set(!on)}>{t(label)}</button>
+  );
   const kindKey = (kind: number) => `fa.reg.checkKind.${String(kind)}` as TextKey;
   return (
     <>
@@ -41,7 +49,15 @@ export function GroupBalanceReport({ year, month, onYear, onMonth }: {
             <option value="TAX">{t('fa.reg.book.TAX')}</option>
           </select>
         </label>
+        <div className="chips-row">
+          {chip(byAccount, setByAccount, 'fa.reg.byAccount')}
+          {chip(withImpairment, setWithImpairment, 'fa.reg.withImpairment')}
+          {chip(estimate, setEstimate, 'fa.reg.estimate')}
+        </div>
       </div>
+      {data?.estimatedFromMonth != null && (
+        <p className="muted">{t('fa.reg.estimatedNote', { from: dateText(data.estimatedFromMonth).slice(3), to: dateText(data.toMonth).slice(3) })}</p>
+      )}
       {!month.startsWith(String(year)) && <p className="muted">{t('fa.reg.monthInYear')}</p>}
       {report.isError && <LoadError message={problemMessage(report.error)} onRetry={() => void report.refetch()} />}
       {data !== undefined && (
@@ -49,23 +65,36 @@ export function GroupBalanceReport({ year, month, onYear, onMonth }: {
           <table className="simple">
             <thead>
               <tr>
-                <th>{t('fa.report.group')}</th><th>{t('fa.reg.account')}</th><th className="num">{t('fa.reg.grossOpening')}</th>
+                <th>{byAccount ? t('fa.reg.groups') : t('fa.report.group')}</th><th>{t('fa.reg.account')}</th><th className="num">{t('fa.reg.grossOpening')}</th>
                 <th className="num">{t('fa.reg.increase')}</th><th className="num">{t('fa.reg.decrease')}</th><th className="num">{t('fa.reg.grossClosing')}</th>
                 <th className="num">{t('fa.reg.depOpening')}</th><th className="num">{t('fa.reg.depIncrease')}</th>
                 <th className="num">{t('fa.reg.depDecrease')}</th><th className="num">{t('fa.reg.depClosing')}</th>
+                {withImpairment && (
+                  <>
+                    <th className="num">{t('fa.reg.impOpening')}</th><th className="num">{t('fa.reg.impIncrease')}</th>
+                    <th className="num">{t('fa.reg.impDecrease')}</th><th className="num">{t('fa.reg.impClosing')}</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((r) => (
-                <tr key={r.assetGroupId}>
-                  <td title={r.name}><span className="mono">{r.code}</span></td><td className="mono">{r.assetAccountCode}</td>
+              {rows.map((r) => (
+                <tr key={byAccount ? `${r.assetAccountCode}-${r.depreciationAccountCode ?? ''}-${r.impairmentAccountCode ?? ''}` : r.assetGroupId}>
+                  {byAccount ? <td>{r.name}</td> : <td title={r.name}><span className="mono">{r.code}</span></td>}
+                  <td className="mono">{[r.assetAccountCode, r.depreciationAccountCode].filter((a) => a != null && a !== '').join(' / ')}</td>
                   <td className="num">{money(r.grossOpening)}</td><td className="num">{money(r.grossIncrease)}</td><td className="num">{money(r.grossDecrease)}</td>
                   <td className="num">{money(r.grossClosing)}</td><td className="num">{money(r.depreciationOpening)}</td>
                   <td className="num">{money(r.depreciationIncrease)}</td><td className="num">{money(r.depreciationDecrease)}</td>
                   <td className="num">{money(r.depreciationClosing)}</td>
+                  {withImpairment && (
+                    <>
+                      <td className="num">{money(r.impairmentOpening)}</td><td className="num">{money(r.impairmentIncrease)}</td>
+                      <td className="num">{money(r.impairmentDecrease)}</td><td className="num">{money(r.impairmentClosing)}</td>
+                    </>
+                  )}
                 </tr>
               ))}
-              {data.rows.length === 0 && <tr><td colSpan={10} className="muted">{t('fa.reg.emptyBalance')}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={withImpairment ? 14 : 10} className="muted">{t('fa.reg.emptyBalance')}</td></tr>}
             </tbody>
             <tfoot>
               <tr>
@@ -74,6 +103,12 @@ export function GroupBalanceReport({ year, month, onYear, onMonth }: {
                 <th className="num">{money(data.total.grossClosing)}</th><th className="num">{money(data.total.depreciationOpening)}</th>
                 <th className="num">{money(data.total.depreciationIncrease)}</th><th className="num">{money(data.total.depreciationDecrease)}</th>
                 <th className="num">{money(data.total.depreciationClosing)}</th>
+                {withImpairment && (
+                  <>
+                    <th className="num">{money(data.total.impairmentOpening)}</th><th className="num">{money(data.total.impairmentIncrease)}</th>
+                    <th className="num">{money(data.total.impairmentDecrease)}</th><th className="num">{money(data.total.impairmentClosing)}</th>
+                  </>
+                )}
               </tr>
             </tfoot>
           </table>
