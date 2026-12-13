@@ -126,6 +126,13 @@ public sealed class DepreciationRulesTests
         Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Degressive, AssetNature.Intangible, null, IntangibleKind.Software));
         Assert.False(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Accelerated, AssetNature.Intangible, null, IntangibleKind.Software));
         Assert.False(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Degressive, AssetNature.Intangible, null));
+        // Art. 28 alin. (8^1): superacceleratul (peste 50 % in primul an) numai pe subgrupele 2.1 si 2.4.
+        Assert.True(FiscalRules.IsSuperAccelerated(DepreciationMethod.Accelerated, 65m));
+        Assert.False(FiscalRules.IsSuperAccelerated(DepreciationMethod.Accelerated, 50m));
+        Assert.True(FiscalRules.IsSuperAcceleratedClass("2.1.12.3"));
+        Assert.True(FiscalRules.IsSuperAcceleratedClass("2.4.1"));
+        Assert.False(FiscalRules.IsSuperAcceleratedClass("2.2.9"));
+        Assert.False(FiscalRules.IsSuperAcceleratedClass("2.10.1"));
         Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Linear, AssetNature.Intangible, null));
     }
 

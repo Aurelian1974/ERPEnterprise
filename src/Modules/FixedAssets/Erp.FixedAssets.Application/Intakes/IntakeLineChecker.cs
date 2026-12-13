@@ -158,7 +158,15 @@ public sealed class IntakeLineChecker(IFixedAssetConfigurationStore config, IAss
                 throw IntakeRules.Invalid(FixedAssetErrorCodes.ProfileBookNotAllowed, $"{where}: profilul {profile.Code} nu se folosește pe regimul {book.BookCode}.");
             }
 
-            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category, (IntangibleKind)group.IntangibleKind))
+            var super = FiscalRules.IsSuperAccelerated((DepreciationMethod)profile.Method, profile.AcceleratedFirstYearPct);
+            if (isTax && super && (nature != AssetNature.Tangible || !FiscalRules.IsSuperAcceleratedClass(classification?.Code)
+                || (!scope.Opening && book.PriorDepreciationMonths > 0)))
+            {
+                throw IntakeRules.Invalid(FixedAssetErrorCodes.TaxMethodNotAllowed,
+                    $"{where}: metoda superaccelerată (profilul {profile.Code}) se aplică numai activelor noi din subgrupele 2.1 sau 2.4 (Codul fiscal art. 28 alin. (8^1)).");
+            }
+
+            if (isTax && !super && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category, (IntangibleKind)group.IntangibleKind))
             {
                 throw IntakeRules.Invalid(FixedAssetErrorCodes.TaxMethodNotAllowed, $"{where}: metoda profilului {profile.Code} nu este permisă fiscal.");
             }

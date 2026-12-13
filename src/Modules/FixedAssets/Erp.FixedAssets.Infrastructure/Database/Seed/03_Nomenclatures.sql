@@ -16,13 +16,15 @@ WHEN NOT MATCHED BY TARGET THEN
     INSERT (Code, Name, IsPosted, BookMask, SortOrder) VALUES (source.Code, source.Name, source.IsPosted, source.BookMask, source.SortOrder);
 
 -- Profilurile livrate (3.6): start din luna urmatoare PIF-ului, calcul inclusiv in luna iesirii, cota lunara rotunjita cu diferenta in ultima luna.
--- Degresivul: coeficientii 1,5 / 2,0 / 2,5 pe durate de 2–5, 5–10 si peste 10 ani, cu trecerea pe liniar; acceleratul: 50 % in primul an.
+-- Degresivul: coeficientii 1,5 / 2,0 / 2,5 pe durate de 2–5, 5–10 si peste 10 ani, cu trecerea pe liniar; acceleratul: 50 % in primul an;
+-- superacceleratul (art. 28 alin. (8^1), OUG 8/2026): 65 % in primul an, numai fiscal, pentru activele noi din subgrupele 2.1 si 2.4 cu PIF in 2026.
 -- AllowedBooks: 1 BOOK, 2 TAX, 4 IFRS; pe unitati produse nu e permis pe TAX.
 MERGE fa.DepreciationProfile AS target
 USING (VALUES
     ('LIN',     N'Liniar',                              1, NULL,                        NULL,  1, 7),
     ('DEGR-RO', N'Degresiv (AD1), cu trecere pe liniar', 2, N'2-5:1.5;5-10:2.0;10-:2.5', NULL,  1, 7),
     ('ACC-RO',  N'Accelerat, 50 % în primul an',        3, NULL,                        50.00, 1, 7),
+    ('SACC-RO', N'Superaccelerat, 65 % în primul an (OUG 8/2026)', 3, NULL,             65.00, 1, 2),
     ('UNIT',    N'Pe unități produse',                  4, NULL,                        NULL,  1, 5),
     ('NONE',    N'Fără amortizare',                     5, NULL,                        NULL,  1, 7)
 ) AS source (Code, Name, Method, DegressiveCoefficients, AcceleratedFirstYearPct, StartConvention, AllowedBooks)

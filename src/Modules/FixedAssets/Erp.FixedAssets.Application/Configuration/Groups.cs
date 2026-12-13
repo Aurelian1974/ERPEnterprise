@@ -202,7 +202,9 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
             }
 
             var category = classification is null ? (FiscalCategory?)null : (FiscalCategory)classification.FiscalCategory;
-            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category, intangible))
+            var super = FiscalRules.IsSuperAccelerated((DepreciationMethod)profile.Method, profile.AcceleratedFirstYearPct);
+            if (isTax && (super ? nature != AssetNature.Tangible || !FiscalRules.IsSuperAcceleratedClass(classification?.Code)
+                    : !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category, intangible)))
             {
                 throw new ErpException(ErpErrorKind.Validation, FixedAssetErrorCodes.TaxMethodNotAllowed,
                     $"Metoda profilului {profile.Code} nu este permisă fiscal pentru {(classification is null ? "această natură" : "clasa " + classification.Code)}.");

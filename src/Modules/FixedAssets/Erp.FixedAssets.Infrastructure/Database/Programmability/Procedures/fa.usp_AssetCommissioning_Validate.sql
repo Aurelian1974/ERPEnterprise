@@ -35,6 +35,14 @@ BEGIN
     IF EXISTS (SELECT 1 FROM fa.Asset AS a JOIN @Assets AS s ON s.AssetId = a.Id WHERE a.IntakeDate > @Date)
         THROW 65117, N'Data PIF-ului nu poate fi înaintea datei de intrare a fișei.', 1;
 
+    -- Metoda superaccelerata pe regimul fiscal (profil accelerat peste 50 %; art. 28 alin. (8^1)): numai cu punerea in functiune in 2026.
+    IF YEAR(@Date) <> 2026 AND EXISTS (
+        SELECT 1 FROM fa.AssetBook AS b
+        JOIN @Assets AS s ON s.AssetId = b.AssetId
+        JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId
+        WHERE b.BookCode = 'TAX' AND p.Method = 3 AND p.AcceleratedFirstYearPct > 50)
+        THROW 65004, N'Metoda superaccelerată se aplică numai activelor puse în funcțiune în 2026 (Codul fiscal art. 28 alin. (8^1)); schimbați profilul fiscal al fișei.', 1;
+
     DECLARE @OtherCustody nvarchar(30) = (
         SELECT TOP (1) a.InventoryNumber
         FROM fa.AssetCommissioningLine AS l

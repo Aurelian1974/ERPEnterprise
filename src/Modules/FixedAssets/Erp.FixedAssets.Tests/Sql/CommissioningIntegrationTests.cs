@@ -161,4 +161,47 @@ public sealed class CommissioningIntegrationTests(FixedAssetsDatabase database) 
         await Send(new ReverseAssetIntake(intake.Id, new DateOnly(2026, 11, 15), "Aport anulat", intake.RowVersion));
         Assert.Equal((byte)3, (await Send(new GetAssetCommissioning(auto.Id))).Status);
     }
+    [Fact]
+    [Trait("Criteriu", "02.15-M1-A5")]
+    public async Task The_super_accelerated_tax_profile_needs_a_new_asset_of_subgroup_2_1_or_2_4_commissioned_in_2026()
+    {
+        // Codul fiscal art. 28 alin. (8^1) (OUG 8/2026): primul an pana la 65 %, active noi din subgrupele 2.1 / 2.4, puse in functiune in 2026.
+        Allow();
+        var emp = await Employee();
+        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'MASUR'", new { Database.CompanyId });
+        var super = await Query<int>("SELECT Id FROM fa.DepreciationProfile WHERE Code = 'SACC-RO'");
+        var linear = await Query<int>("SELECT Id FROM fa.DepreciationProfile WHERE Code = 'LIN'");
+        var (machineClass, months) = await Query<(int, short)>("""
+            SELECT TOP (1) Id, CAST(MinLifeYears * 12 AS smallint) FROM fa.AssetClassification
+            WHERE Code LIKE '2.1.%' AND IsSelectable = 1 AND ValidTo IS NULL AND MinLifeYears = ROUND(MinLifeYears, 0) ORDER BY Code
+            """);
+        AssetIntakeLineInput Line(int? classification) => new("Strung CNC", group, classification, 90_000m, LocationId: location, ResponsibleEmployeeId: emp,
+            Books: [new AssetIntakeBookInput("BOOK", linear, months), new AssetIntakeBookInput("TAX", super, months)]);
+        async Task<AssetIntakeDto> Validated(int? classification)
+        {
+            var saved = await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), Day, null, null, "Aport 4/2026", null, null, false, null,
+                [Line(classification)], null));
+            var done = await Send(new ValidateAssetIntake(saved.Id, saved.RowVersion));
+            return await Send(new GetAssetIntake(done.Id));
+        }
+
+        // Clasa grupei (2.2.10, aparate de masura) nu e in subgrupele 2.1 / 2.4: profilul e refuzat la validarea intrarii.
+        Assert.Equal("FA_TAX_METHOD_NOT_ALLOWED", await Error(() => Validated(null)));
+
+        // Strung din subgrupa 2.1, PIF in 2026: acceptat.
+        var intake = await Validated(machineClass);
+        var draft = await Generate(intake, new DateOnly(2026, 11, 28));
+        await Send(new ValidateAssetCommissioning(draft.Id, draft.RowVersion));
+
+        // Acelasi profil cu PIF in 2027 e refuzat la validarea PIF-ului (65004).
+        var later = await Validated(machineClass);
+        var next = await Generate(later, new DateOnly(2026, 11, 29));
+        Assert.Equal(65004, (await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Execute("""
+            UPDATE fa.AssetCommissioning SET CommissioningDate = '20270105' WHERE Id = @Id;
+            DECLARE @Rv binary(8) = (SELECT RowVersion FROM fa.AssetCommissioning WHERE Id = @Id);
+            BEGIN TRANSACTION;
+            EXEC fa.usp_AssetCommissioning_Validate @CompanyId = @CompanyId, @UserId = 1, @Id = @Id, @RowVersion = @Rv, @Number = N'PIF-TEST';
+            ROLLBACK;
+            """, new { next.Id, Database.CompanyId }))).Number);
+    }
 }

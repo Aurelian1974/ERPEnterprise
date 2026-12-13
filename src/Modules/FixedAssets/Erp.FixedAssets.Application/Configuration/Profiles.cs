@@ -38,9 +38,13 @@ internal sealed class SaveDepreciationProfileValidator : AbstractValidator<SaveD
         RuleFor(x => x.Profile.DegressiveCoefficients).Must(DepreciationPlanCalculator.IsValidCoefficientList)
             .When(x => x.Profile.Method == (byte)DepreciationMethod.Degressive).WithName("degressiveCoefficients")
             .WithMessage("Coeficienții au forma „2-5:1.5;5-10:2.0;10-:2.5” (durata în ani, intervale închise la stânga).");
-        RuleFor(x => x.Profile.AcceleratedFirstYearPct).NotNull().GreaterThan(0m).LessThanOrEqualTo(50m)
+        RuleFor(x => x.Profile.AcceleratedFirstYearPct).NotNull().GreaterThan(0m).LessThanOrEqualTo(FiscalRules.SuperAcceleratedFirstYearMaxPct)
             .When(x => x.Profile.Method == (byte)DepreciationMethod.Accelerated).WithName("acceleratedFirstYearPct")
-            .WithMessage("Procentul din primul an este între 0 și 50 % (maximul legal).");
+            .WithMessage("Procentul din primul an este între 0 și 50 % (maximul legal), sau până la 65 % pentru metoda superaccelerată.");
+        // Peste 50 %: metoda superaccelerata (art. 28 alin. (8^1)), numai pe regimul fiscal.
+        RuleFor(x => x.Profile.AllowedBooks).Equal((byte)2)
+            .When(x => FiscalRules.IsSuperAccelerated((DepreciationMethod)x.Profile.Method, x.Profile.AcceleratedFirstYearPct)).WithName("allowedBooks")
+            .WithMessage("Profilul cu peste 50 % în primul an (metoda superaccelerată) se folosește numai pe regimul fiscal.");
         RuleFor(x => x.Profile.UnitsBasis).NotEmpty().MaximumLength(50).When(x => x.Profile.Method == (byte)DepreciationMethod.UnitsOfProduction)
             .WithName("unitsBasis").WithMessage("Unitatea producției este obligatorie la metoda pe unități produse.");
         RuleFor(x => x.Profile.AllowedBooks).InclusiveBetween((byte)1, (byte)7).WithName("allowedBooks").WithMessage("Alegeți cel puțin un regim.");

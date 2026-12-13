@@ -458,7 +458,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
 - Inventarierea: componentele (fișe cu părinte) în listă (M7.1). Ca linii proprii ar apărea ca lipsă, deși se inventariază odată cu bunul principal; cere decizia: afișare informativă sub bunul principal, fără scanare proprie (propunere), sau linii scanabile. Restul punctului făcut la 13.12.2026 (sesiunea 4, S5): sursa liniei noi în avertisment, decizia atașată, coloanele valorii de inventar și deprecierii (M7, precizarea 5.1 la M7.1).
-- Metoda superaccelerată (art. 28 alin. (8^1)–(8^3), OUG 8/2026): activele noi din subgrupele 2.1 și 2.4 puse în funcțiune în 2026, cel mult 65 % în primul an (profilul limitează acum procentul la 50 %); de citit întâi alin. (8^2) și (8^3) (condițiile) (M1, M3).
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 
@@ -565,6 +564,7 @@ Comportament ales, fără acțiune până la o cerere.
 - Bunul terților predat succesorului își schimbă numai persoana; restituirea se face din ecranul Bunurile terților (M7.7b).
 - Factura de grup înregistrată înaintea validării `FV-MF` stă în coadă până la validarea `MFI-GRP` (M5.8).
 - Atașamentele transferului în grup se copiază cu conținut, nu prin referință (M5.4).
+- Metoda superaccelerată (`SACC-RO`): scutirea profitului reinvestit (art. 22 alin. (9)), anul fiscal modificat și investițiile în curs începute până în 2025 rămân în grija contabilului; la deschidere data punerii în funcțiune nu se verifică (M1, sesiunea 5 T2).
 - Valoarea de înlocuire a imputării la inventar o scrie comisia (M7.3).
 - Exemplul M6-A1 e acoperit cu alte valori (M6.2).
 - Ecranul „Mișcări în folosință” nu are machetă (M6.3).

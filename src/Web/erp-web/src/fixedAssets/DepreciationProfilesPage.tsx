@@ -36,7 +36,9 @@ export function profileErrors(d: ProfileDraft): Partial<Record<'code' | 'name' |
     ...(/^[A-Za-z0-9_.-]{1,20}$/.test(p.code.trim()) ? {} : { code: 'fa.prof.codeInvalid' as const }),
     ...(p.name.trim() === '' ? { name: 'fa.prof.nameRequired' as const } : {}),
     ...(p.method === 2 && !COEFFICIENTS.test((p.degressiveCoefficients ?? '').replace(/\s/g, '')) ? { coefficients: 'fa.prof.coefficientsInvalid' as const } : {}),
-    ...(p.method === 3 && !(pct > 0 && pct <= 50) ? { pct: 'fa.prof.pctInvalid' as const } : {}),
+    ...(p.method === 3 && !(pct > 0 && pct <= 65) ? { pct: 'fa.prof.pctInvalid' as const } : {}),
+    // Peste 50 %: metoda superaccelerată (Codul fiscal art. 28 alin. (8^1)), numai pe regimul fiscal.
+    ...(p.method === 3 && pct > 50 && pct <= 65 && p.allowedBooks !== 2 ? { pct: 'fa.prof.superTaxOnly' as const } : {}),
     ...(p.method === 4 && (p.unitsBasis ?? '').trim() === '' ? { units: 'fa.prof.unitsRequired' as const } : {}),
     ...(p.allowedBooks === 0 ? { books: 'fa.prof.booksRequired' as const } : {}),
     ...(p.method === 4 && (p.allowedBooks & 2) !== 0 ? { books: 'fa.prof.unitsNotTax' as const } : {}),

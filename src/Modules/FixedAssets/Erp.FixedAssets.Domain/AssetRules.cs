@@ -31,6 +31,27 @@ public static class FiscalRules
     /// <summary>Durata fiscala a programelor informatice: „pe o perioada de 3 ani” (art. 28 alin. (9)).</summary>
     public const short SoftwareTaxLifeMonths = 36;
 
+    /// <summary>Plafonul primului an la metoda accelerata (art. 28 alin. (8) lit. a)).</summary>
+    public const decimal AcceleratedFirstYearMaxPct = 50m;
+
+    /// <summary>Plafonul primului an la metoda superaccelerata (art. 28 alin. (8^1) lit. a), OUG 8/2026).</summary>
+    public const decimal SuperAcceleratedFirstYearMaxPct = 65m;
+
+    /// <summary>Anul punerii in functiune pentru care se poate aplica metoda superaccelerata (art. 28 alin. (8^1)).</summary>
+    public const int SuperAcceleratedYear = 2026;
+
+    /// <summary>Profilul accelerat cu primul an peste 50 % este metoda superaccelerata (numai regimul fiscal).</summary>
+    public static bool IsSuperAccelerated(DepreciationMethod method, decimal? firstYearPct) =>
+        method == DepreciationMethod.Accelerated && firstYearPct > AcceleratedFirstYearMaxPct;
+
+    /// <summary>
+    /// Clasa permite metoda superaccelerata: subgrupa 2.1 (echipamente tehnologice, masini, unelte, instalatii de lucru) sau 2.4 (animale si plantatii)
+    /// din catalog (art. 28 alin. (8^1)), prin exceptie de la regula categoriei din alin. (5).
+    /// </summary>
+    public static bool IsSuperAcceleratedClass(string? classificationCode) =>
+        classificationCode is { } code && (code is "2.1" or "2.4" || code.StartsWith("2.1.", StringComparison.Ordinal)
+            || code.StartsWith("2.4.", StringComparison.Ordinal));
+
     /// <summary>
     /// True daca metoda e permisa pe TAX: categoria 1 doar liniar; 2 liniar, degresiv, accelerat; 3 liniar sau degresiv; 4 fara amortizare.
     /// Necorporalele (fara clasa din catalog; art. 28 alin. (9), forma consolidata verificata la 13.12.2026): liniar; brevetele de inventie si degresiv

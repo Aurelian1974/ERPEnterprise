@@ -123,7 +123,10 @@ describe('Mijloace fixe › profilurile (m1-04)', () => {
   it('verifică parametrii metodei', () => {
     expect(profileErrors(draftOf(profile()))).toEqual({});
     expect(profileErrors(draftOf(profile({ degressiveCoefficients: '2-5=1.5' }))).coefficients).toBe('fa.prof.coefficientsInvalid');
-    expect(profileErrors({ ...draftOf(profile({ method: 3 })), pct: '60' }).pct).toBe('fa.prof.pctInvalid');
+    // Peste 50 % e metoda superaccelerată (art. 28 alin. (8^1)): până la 65 %, numai pe regimul fiscal.
+    expect(profileErrors({ ...draftOf(profile({ method: 3 })), pct: '60' }).pct).toBe('fa.prof.superTaxOnly');
+    expect(profileErrors({ ...draftOf(profile({ method: 3, allowedBooks: 2 })), pct: '65' }).pct).toBeUndefined();
+    expect(profileErrors({ ...draftOf(profile({ method: 3, allowedBooks: 2 })), pct: '70' }).pct).toBe('fa.prof.pctInvalid');
     expect(profileErrors({ ...draftOf(profile({ method: 3 })), pct: '50' }).pct).toBeUndefined();
     expect(profileErrors(draftOf(profile({ method: 4, unitsBasis: 'km', allowedBooks: 3 }))).books).toBe('fa.prof.unitsNotTax');
     expect(profileErrors(draftOf(profile({ startConvention: 3 }))).start).toBe('fa.prof.halfMonthIfrs');
