@@ -37,10 +37,10 @@ public sealed class AssetCountResolutionStore(IDbSession session) : IAssetCountR
     }
 
     public async Task<(IReadOnlyList<AssetCountResolutionToGenerate> ToGenerate, byte[] RowVersion)> ValidateAsync(int companyId, int userId, long id,
-        byte[] rowVersion, CancellationToken ct)
+        byte[] rowVersion, string? unfinishedReason, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_Validate",
-            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, UnfinishedReason = unfinishedReason }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<AssetCountResolutionToGenerate>().ConfigureAwait(false)).ToList();
         var version = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return (rows, version);

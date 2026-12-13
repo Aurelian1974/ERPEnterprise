@@ -72,7 +72,7 @@ public interface IAssetCountResolutionStore
     Task<byte[]> ResolveAsync(int companyId, int userId, long id, IReadOnlyList<AssetCountResolutionInput> resolutions, CancellationToken ct);
 
     Task<(IReadOnlyList<AssetCountResolutionToGenerate> ToGenerate, byte[] RowVersion)> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion,
-        CancellationToken ct);
+        string? unfinishedReason, CancellationToken ct);
 
     Task LinkAsync(int companyId, long id, IReadOnlyList<AssetCountDocumentLink> links, CancellationToken ct);
 
@@ -103,7 +103,14 @@ public sealed record SaveAssetCountResolutions(long Id, IReadOnlyList<AssetCount
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.CountValidate)]
 [Audited("FixedAssets.AssetCount.Validate")]
-public sealed record ValidateAssetCount(long Id, byte[] RowVersion) : ICommand<ValidatedAssetCount>;
+/// UnfinishedReason: validarea cu locatii neincheiate (plan 5.3, punctul 6), numai cu dreptul FixedAssets.Count.ForceUnfinished; motivul ramane pe inventar.
+public sealed record ValidateAssetCount(long Id, byte[] RowVersion, string? UnfinishedReason = null) : ICommand<ValidatedAssetCount>;
+
+internal sealed class ValidateAssetCountValidator : AbstractValidator<ValidateAssetCount>
+{
+    public ValidateAssetCountValidator() =>
+        RuleFor(x => x.UnfinishedReason).MaximumLength(500).WithName("unfinishedReason").WithMessage("Motivul are cel mult 500 de caractere.");
+}
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.CountValidate)]
@@ -207,8 +214,15 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
 
     public async Task<ValidatedAssetCount> Handle(ValidateAssetCount request, CancellationToken cancellationToken)
     {
+        var reason = string.IsNullOrWhiteSpace(request.UnfinishedReason) ? null : request.UnfinishedReason.Trim();
+        if (reason is not null && !context.HasPermission(FixedAssetsPermissions.CountForceUnfinished))
+        {
+            throw new ErpException(ErpErrorKind.Forbidden, "FA_COUNT_FORCE_FORBIDDEN",
+                $"Validarea cu locații neîncheiate cere dreptul {FixedAssetsPermissions.CountForceUnfinished}.");
+        }
+
         var count = await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
-        var (toGenerate, _) = await store.ValidateAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken)
+        var (toGenerate, _) = await store.ValidateAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, reason, cancellationToken)
             .ConfigureAwait(false);
         var links = await GenerateAsync(count, toGenerate, cancellationToken).ConfigureAwait(false);
         await store.LinkAsync(context.CompanyId, request.Id, links, cancellationToken).ConfigureAwait(false);
@@ -218,7 +232,7 @@ internal sealed class AssetCountDifferenceHandlers(IAssetCountStore counts, IAss
         await outbox.EnqueueAsync(new InventariereMfValidata(count.Id, count.Number, count.CountDate, differences, documents), cancellationToken)
             .ConfigureAwait(false);
         var reloaded = await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
-        audit.Describe("FixedAssets.AssetCount", request.Id, new { count.Number, Differences = differences, Documents = documents.Count });
+        audit.Describe("FixedAssets.AssetCount", request.Id, new { count.Number, Differences = differences, Documents = documents.Count, UnfinishedReason = reason });
         return new ValidatedAssetCount(reloaded.RowVersion, documents);
     }
 

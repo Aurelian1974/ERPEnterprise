@@ -2,12 +2,15 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetCount_Validate
     @CompanyId   int,
     @UserId      int,
     @Id          bigint,
-    @RowVersion  binary(8)
+    @RowVersion  binary(8),
+    @UnfinishedReason nvarchar(500) = NULL
 AS
 BEGIN
     -- Validarea inventarului (02.15 M7 2 regulile 4, 5; pasul M7.3): inventarul in desfasurare (65850), versiunea (65016), fiecare diferenta cu
     -- rezolvare (65860, cu numarul celor nerezolvate; rezolvarile ramase fara diferenta, de exemplu dupa o scanare tarzie, se sterg). Trece in
     -- starea 3 si intoarce rezolvarile care genereaza documente, cu datele bunului (locul curent al fisei pentru bonul de miscare), apoi versiunea.
+    -- Locatiile cu bunuri asteptate trebuie incheiate pe telefon (plan 5.3, punctul 6; o scanare noua redeschide locatia): altfel 65862, cu numarul lor;
+    -- cu @UnfinishedReason (dreptul de fortare il verifica aplicatia) validarea trece si motivul ramane pe inventar.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -38,7 +41,20 @@ BEGIN
         THROW 65860, @Message, 1;
     END;
 
-    UPDATE fa.AssetCount SET Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    DECLARE @Unfinished int = (
+        SELECT COUNT(DISTINCT l.ExpectedLocationId) FROM fa.AssetCountLine AS l
+        WHERE l.AssetCountId = @Id AND l.ExpectedLocationId IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM fa.AssetCountLocationFinish AS f WHERE f.AssetCountId = @Id AND f.LocationId = l.ExpectedLocationId));
+    IF @Unfinished > 0 AND NULLIF(TRIM(@UnfinishedReason), N'') IS NULL
+    BEGIN
+        DECLARE @UnfinishedMessage nvarchar(400) = CONCAT(N'Inventarul are ', @Unfinished,
+            N' locații neîncheiate; comisia le încheie pe telefon înainte de validare (sau validați cu motivul, dacă aveți dreptul).');
+        THROW 65862, @UnfinishedMessage, 1;
+    END;
+
+    UPDATE fa.AssetCount SET Status = 3, ValidatedAt = SYSUTCDATETIME(), ValidatedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId,
+        UnfinishedLocations = NULLIF(@Unfinished, 0),
+        UnfinishedLocationsReason = CASE WHEN @Unfinished > 0 THEN TRIM(@UnfinishedReason) END
     WHERE Id = @Id;
 
     -- Rezolvarile cu document: lipsa (IMF-LIP, OBC-LIP), mutarea (BMF, OBT), deprecierea (MVM-DEP), casarea (IMF-CAS, OBC-MAN), conservarea (CNS-PUN),

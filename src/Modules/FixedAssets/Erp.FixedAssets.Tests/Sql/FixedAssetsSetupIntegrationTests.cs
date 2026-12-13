@@ -191,7 +191,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
         var permissions = await QueryList<string>("SELECT Code FROM core.Permission WHERE ModuleCode = N'FixedAssets' ORDER BY Code");
         Assert.Equal(["FixedAssets.Asset.EditDescriptive", "FixedAssets.Asset.View", "FixedAssets.Asset.ViewValues", "FixedAssets.Book.Ifrs",
             "FixedAssets.Classification.Manage", "FixedAssets.Commissioning.Manage", "FixedAssets.Configuration.Manage",
-            "FixedAssets.Configuration.View", "FixedAssets.Conservation.Manage", "FixedAssets.Construction.Manage", "FixedAssets.Count.Create",
+            "FixedAssets.Configuration.View", "FixedAssets.Conservation.Manage", "FixedAssets.Construction.Manage", "FixedAssets.Count.Create", "FixedAssets.Count.ForceUnfinished",
             "FixedAssets.Count.Resolve", "FixedAssets.Count.Scan", "FixedAssets.Count.Start", "FixedAssets.Count.Validate", "FixedAssets.Count.View",
             "FixedAssets.Depreciation.Generate",
             "FixedAssets.Depreciation.Reverse", "FixedAssets.Depreciation.Validate", "FixedAssets.Depreciation.View", "FixedAssets.Disposal.Approve",
@@ -209,7 +209,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             """);
         Assert.Equal(["ADMIN_PATRIMONIU", "ANGAJAT", "CONTABIL_MF", "RESP_LOC", "SEF_ADMINISTRATIV"], roles);
         // Toate permisiunile modulului, mai putin aprobarea iesirilor (Seful administrativ, M5 8) si scanarea inventarului (comisia, M7 8).
-        Assert.Equal(50, await Query<int>("""
+        Assert.Equal(51, await Query<int>("""
             SELECT COUNT(*) FROM core.RolePermission AS rp JOIN core.Role AS r ON r.Id = rp.RoleId JOIN core.Permission AS p ON p.Id = rp.PermissionId
             WHERE r.Code = N'CONTABIL_MF' AND p.ModuleCode = N'FixedAssets'
             """));

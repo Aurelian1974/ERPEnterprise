@@ -85,8 +85,8 @@ export function useDifferences(id: number, enabled: boolean) {
 export const differencesApi = {
   resolve: async (id: number, rows: readonly ReturnType<typeof resolutionBody>[]) => unwrap(await api.POST(
     '/api/fixed-assets/asset-counts/{id}/resolutions', { params: { path: { id } }, body: { id, resolutions: [...rows] } })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
+  validate: async (id: number, rowVersion: string, unfinishedReason?: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/validate', {
+    params: { path: { id } }, body: { id, rowVersion, unfinishedReason: unfinishedReason ?? null },
   })),
   close: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/close', {
     params: { path: { id } }, body: { id, rowVersion },

@@ -59,6 +59,7 @@ USING (VALUES
     (N'FixedAssets.Count.Scan',              N'Inventarierea: scanarea și constatarea în locațiile comisiei'),
     (N'FixedAssets.Count.Resolve',           N'Inventarierea: rezolvarea diferențelor'),
     (N'FixedAssets.Count.Validate',          N'Inventarierea: validarea și închiderea, procesul-verbal'),
+    (N'FixedAssets.Count.ForceUnfinished',   N'Inventarierea: validarea cu locații neîncheiate, cu motiv (jurnalizat)'),
     (N'FixedAssets.Reports.View',            N'Rapoartele mijloacelor fixe (registre, balanțe, tablou de bord)'),
     (N'FixedAssets.Reports.Statutory',       N'Situațiile statutare: situația activelor imobilizate, D406 active')
 ) AS source (Code, Description)

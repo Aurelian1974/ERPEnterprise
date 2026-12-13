@@ -254,6 +254,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65870] = (ErpErrorKind.Validation, "FA_SUBSIDY_INVALID"),
         [65871] = (ErpErrorKind.Conflict, "FA_SUBSIDY_PERIOD_DEPRECIATED"),
         [65861] = (ErpErrorKind.Conflict, "FA_COUNT_DOCUMENTS_PENDING"),
+        [65862] = (ErpErrorKind.Conflict, "FA_COUNT_LOCATIONS_UNFINISHED"),
         [65770] = (ErpErrorKind.Validation, "FA_INUSE_COMMITTEE_REQUIRED"),
         [65780] = (ErpErrorKind.Conflict, "FA_INUSE_REVERSE_BLOCKED"),
     };

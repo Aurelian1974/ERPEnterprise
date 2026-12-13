@@ -71,6 +71,9 @@ public static class FixedAssetsPermissions
     public const string CountScan = "FixedAssets.Count.Scan";
     public const string CountResolve = "FixedAssets.Count.Resolve";
     public const string CountValidate = "FixedAssets.Count.Validate";
+
+    /// <summary>Validarea inventarului cu locatii neincheiate, cu motiv obligatoriu (plan 5.3, punctul 6).</summary>
+    public const string CountForceUnfinished = "FixedAssets.Count.ForceUnfinished";
     public const string ReportsView = "FixedAssets.Reports.View";
     public const string ReportsStatutory = "FixedAssets.Reports.Statutory";
 }

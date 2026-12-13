@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
-import { problemMessage } from '../api/problem';
+import { ApiError, problemMessage } from '../api/problem';
+import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
@@ -22,6 +23,7 @@ const resKey = (k: number) => `fa.diff.res.${String(k)}` as TextKey;
 /**
  * Diferențele inventarului (m7-03, pasul M7.3): lista cu filtrele (toate, de rezolvat, mijloace fixe, obiecte de inventar), rezolvarea fiecăreia
  * (imputarea, valoarea justă și grupa plusului, motivul), salvarea, validarea care generează ciornele, închiderea după validarea lor și procesul-verbal.
+ * Validarea cere locațiile încheiate (plan 5.3, punctul 6); cu dreptul de forțare, după refuz se poate valida cu motiv.
  */
 export function CountDifferences({ count }: { readonly count: AssetCount }) {
   const editable = count.status === 2;
@@ -34,6 +36,10 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
   const [filter, setFilter] = useState<'all' | 'open' | 'assets' | 'inUse'>('all');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [unfinished, setUnfinished] = useState(false);
+  const [unfinishedReason, setUnfinishedReason] = useState('');
+  const user = useCurrentUser();
+  const canForce = user.data?.permissions.includes('FixedAssets.Count.ForceUnfinished') ?? false;
   const employees = lookups.data?.employees ?? [];
   const groupList = useMemo(() => (groups.data ?? []).filter((g) => g.isActive), [groups.data]);
   const rows = differences.data ?? [];
@@ -50,10 +56,13 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
     setError(undefined);
     try {
       await action();
+      setUnfinished(false);
+      setUnfinishedReason('');
       setDrafts({});
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
       notify(t(done));
     } catch (e) {
+      setUnfinished(e instanceof ApiError && e.code === 'FA_COUNT_LOCATIONS_UNFINISHED');
       setError(problemMessage(e));
     } finally {
       setBusy(false);
@@ -172,6 +181,18 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
             onClick={() => void run(() => differencesApi.close(count.id, count.rowVersion), 'fa.diff.closed')}>{t('fa.diff.close')}</button>
         )}
       </div>
+      {editable && unfinished && canForce && (
+        <div className="banner warn">
+          <p className="small">{t('fa.diff.unfinishedHelp')}</p>
+          <label className="block">{t('fa.diff.unfinishedReason')}
+            <textarea className="cell-input" rows={2} maxLength={500} value={unfinishedReason} onChange={(e) => setUnfinishedReason(e.target.value)} />
+          </label>
+          <button type="button" className="btn" disabled={busy || unfinishedReason.trim() === ''}
+            onClick={() => void run(() => differencesApi.validate(count.id, count.rowVersion, unfinishedReason.trim()), 'fa.diff.validated')}>
+            {t('fa.diff.validateUnfinished')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

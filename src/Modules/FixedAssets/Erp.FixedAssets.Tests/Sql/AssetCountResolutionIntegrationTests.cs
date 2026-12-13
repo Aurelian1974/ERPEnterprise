@@ -172,6 +172,9 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         await Send(new SaveAssetCountResolutions(draft.Id, [For(Diff(AssetCountDifferenceKinds.OtherLocation, d => d.AssetId == laptop),
             AssetCountResolutionKinds.Move)]));
 
+        // Comisia incheie locatiile pe telefon (plan 5.3, punctul 6: validarea le cere incheiate).
+        await Send(new FinishAssetCountLocation(draft.Id, room));
+        await Send(new FinishAssetCountLocation(draft.Id, office));
         rowVersion = (await Send(new GetAssetCount(draft.Id))).RowVersion;
         // Fara dreptul unui fel de document generat (aici deprecierea), validarea e refuzata inainte de orice ciorna (M7.3, plan 5.1).
         Permissions.Remove(FixedAssetsPermissions.ValueChangeCreate);
@@ -247,7 +250,17 @@ public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase dat
         await Send(new RecordAssetCountScans(draft.Id, [Scan(desk, label)]));
         Assert.Empty(await Send(new GetAssetCountDifferences(draft.Id)));
 
-        var validated = await Send(new ValidateAssetCount(draft.Id, (await Send(new GetAssetCount(draft.Id))).RowVersion));
+        // Plan 5.3, punctul 6: locatia neincheiata opreste validarea (65862); fortarea cere dreptul si motivul, care ramane pe inventar.
+        var version = (await Send(new GetAssetCount(draft.Id))).RowVersion;
+        Assert.Equal("FA_COUNT_LOCATIONS_UNFINISHED",
+            (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetCount(draft.Id, version)))).Code);
+        Permissions.Remove(FixedAssetsPermissions.CountForceUnfinished);
+        Assert.Equal("FA_COUNT_FORCE_FORBIDDEN", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new ValidateAssetCount(draft.Id, version, "Recepția închisă pentru renovare")))).Code);
+        Permissions.Add(FixedAssetsPermissions.CountForceUnfinished);
+        var validated = await Send(new ValidateAssetCount(draft.Id, version, "Recepția închisă pentru renovare"));
+        Assert.Equal("Recepția închisă pentru renovare", await Query<string>("SELECT UnfinishedLocationsReason FROM fa.AssetCount WHERE Id = @Id", new { draft.Id }));
+        Assert.Equal(1, await Query<int>("SELECT UnfinishedLocations FROM fa.AssetCount WHERE Id = @Id", new { draft.Id }));
         Assert.Empty(validated.Documents);
         await Send(new CloseAssetCount(draft.Id, validated.RowVersion));
         Assert.Equal(AssetCountStatuses.Closed, (await Send(new GetAssetCount(draft.Id))).Status);

@@ -474,7 +474,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - D3 `FV-MF`: permisiunile au o singură permisiune pe comandă (`RequiresPermission`), deci nu se restrâng pe tipul de document; emit Vânzările, iar Contabil MF pregătește linia (de stabilit în pas cum, fără drepturile Vânzărilor) (M5.3).
 - D4 Creditarea `FV-MF`: creditarea valorică ajustează rezultatul cedării, cea cantitativă parțială se refuză (M5.3).
 - D5 Ecranele M4: „Adaugă ca modernizare” în coada de preluat (M4.2), importul din Excel (M4.5), filtrul pe clasă (M4.5), filtrul „Reluări” în m4-03 (M4.3).
-- D6 Închiderea inventarului cu toate locațiile încheiate, forțarea cu permisiune și motiv (M7.7a).
+- ~~D6 Închiderea inventarului cu toate locațiile încheiate, forțarea cu permisiune și motiv (M7.7a).~~ Făcut (13.12.2026): validarea cere locațiile încheiate (`65862`), forțarea cu `FixedAssets.Count.ForceUnfinished` și motiv păstrat pe inventar (M7, Precizare D6).
 - ~~D7 Rolul livrat „Angajat” cu `ConfirmReceipt` pe primirile proprii (M6.5).~~ Făcut (13.12.2026): rolul `ANGAJAT` (M6, Precizare D7).
 - D8 Regimul `IFRS` la activare: copierea din `BOOK` pe fișe, avertisment fără plan de conturi IFRS (M4; vezi 5.3, punctul 8).
 - ~~D9 Adresa publică pentru linkul din QR (M2); avertismentul la `InUseTracking` = 0 și `8035` fără poziții (M6.4).~~ Făcut (13.12.2026): setarea `LabelLinkBaseUrl`, linkul `?nr=` în QR și la scanare, avertismentul și nota `8035` la `IMF-OB` fără evidență (M2 și M6, Precizare D9).

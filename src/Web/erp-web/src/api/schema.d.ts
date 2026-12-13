@@ -46534,6 +46534,8 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+            /** @default null */
+            unfinishedReason?: string | null;
         };
         ValidateAssetDisposal: {
             /** Format: int64 */
