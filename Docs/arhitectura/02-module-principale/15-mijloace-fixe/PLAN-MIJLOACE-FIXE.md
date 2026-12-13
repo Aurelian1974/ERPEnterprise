@@ -459,7 +459,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
 - Inventarierea: componentele (fișe cu părinte) în listă (M7.1). Ca linii proprii ar apărea ca lipsă, deși se inventariază odată cu bunul principal; cere decizia: afișare informativă sub bunul principal, fără scanare proprie (propunere), sau linii scanabile. Restul punctului făcut la 13.12.2026 (sesiunea 4, S5): sursa liniei noi în avertisment, decizia atașată, coloanele valorii de inventar și deprecierii (M7, precizarea 5.1 la M7.1).
 - Bunurile terților: legătura cu contractul de achiziții (A1) (M6.7). Depinde de Achiziții: modulul nu are încă o entitate de contract cu furnizorul (nici tabel, nici contract public); se face după ce A o adaugă. Numărul de inventar din serie făcut la 13.12.2026 (sesiunea 4, S6; M6, precizarea 5.1 la M6.7).
-- Amortizarea accelerată fiscală pentru brevete și programe pe grupele necorporale: marcajul pe grupă, după regula verificată pe textul oficial al Codului fiscal (M1).
+- Amortizarea accelerată fiscală pentru brevete și programe pe grupele necorporale: marcajul pe grupă, după regula verificată pe textul oficial al Codului fiscal (M1). Blocat la 13.12.2026 (sesiunea 4): textul consolidat în vigoare al art. 28 nu a putut fi verificat (sursele găsite dau 2 sau 3 ani pentru programe, iar OUG 8/2026 pare să modifice art. 28 alin. (5), metoda accelerată); se deblochează cu textul consolidat (legislatie.just.ro, Monitorul Oficial) sau cu avizul consultantului fiscal (5.4).
 
 **Din răspunsurile contabilului (5.2, 12.12.2026)**
 
