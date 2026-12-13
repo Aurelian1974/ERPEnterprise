@@ -21,6 +21,7 @@ import {
 } from './inUseApi';
 import { operationPill, operationStatusKey } from './transfersApi';
 import { RunningCountWarning } from './RunningCountWarning';
+import { RecoveryEditor } from './RecoveryParts';
 
 type Lookups = NonNullable<ReturnType<typeof useDocumentLookups>['data']>;
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -148,6 +149,7 @@ function OperationPanel({ id, lookups, permissions }: { readonly id: number; rea
 
 function OperationLines({ document }: { readonly document: InUseOperation }) {
   return (
+    <>
     <table className="simple">
       <thead>
         <tr>
@@ -176,6 +178,33 @@ function OperationLines({ document }: { readonly document: InUseOperation }) {
         ))}
       </tbody>
     </table>
+    {document.recoveries.length > 0 && (
+      <>
+        <h3>{t('fa.imf.recoveries')}</h3>
+        <table className="simple">
+          <thead>
+            <tr>
+              <th scope="col">{t('fa.imf.material')}</th>
+              <th scope="col" className="num">{t('fa.imf.qty')}</th>
+              <th scope="col" className="num">{t('fa.imf.unitPrice')}</th>
+              <th scope="col" className="num">{t('fa.imf.amount')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {document.recoveries.map((r) => (
+              <tr key={r.lineNumber}>
+                <td><span className="mono">{r.variantCode}</span> {r.itemName}</td>
+                <td className="num">{String(r.qty).replace('.', ',')}</td>
+                <td className="num">{String(r.unitPrice).replace('.', ',')}</td>
+                <td className="num">{money(r.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {document.recoveryStockNumber != null && <p className="muted small">{t('fa.imf.recoveryDocument', { number: document.recoveryStockNumber })}</p>}
+      </>
+    )}
+    </>
   );
 }
 
@@ -191,6 +220,10 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
     dueDate: l.dueDate ?? '', decisionRef: l.decisionRef ?? '',
   })),
   members: (document?.members ?? []).map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman })),
+  warehouseId: document?.recoveryWarehouseId ?? null,
+  recoveries: (document?.recoveries ?? []).map((r) => ({
+    itemVariantId: r.itemVariantId, label: `${r.variantCode} · ${r.itemName}`, uomCode: '', qty: String(r.qty).replace('.', ','), unitPrice: String(r.unitPrice).replace('.', ','),
+  })),
 });
 
 /** Ciorna: tranzacția dă felul; pozițiile se aleg din obiectele în folosință la data documentului. */
@@ -208,7 +241,10 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
   const baseline = useMemo(() => draftOf(document), [document]);
   const [draft, setDraft] = useState(baseline);
   const [search, setSearch] = useState('');
-  const records = useInUseRecords({ atDate: draft.date, employeeId: null, locationId: null, search, skip: 0 });
+  // Căutarea pozițiilor și după persoană sau locație (M6.3; plan 5.1, E16).
+  const [byEmployee, setByEmployee] = useState<number | null>(null);
+  const [byLocation, setByLocation] = useState<number | null>(null);
+  const records = useInUseRecords({ atDate: draft.date, employeeId: byEmployee, locationId: byLocation, search, skip: 0 });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const canSave = permissions.has(IN_USE_KIND_PERMISSION[draft.kind] ?? '') || document === undefined;
@@ -282,6 +318,18 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
           <div className="cols3">
             <label className="stacked">{t('fa.inuse.search')}
               <input className="cell-input" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <label className="stacked">{t('fa.inuse.person')}
+              <select className="cell-input" value={byEmployee ?? ''} onChange={(e) => setByEmployee(idOf(e.target.value))}>
+                <option value="">{t('fa.inuse.op.anyPerson')}</option>
+                {lookups.employees.map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+              </select>
+            </label>
+            <label className="stacked">{t('fa.inuse.location')}
+              <select className="cell-input" value={byLocation ?? ''} onChange={(e) => setByLocation(idOf(e.target.value))}>
+                <option value="">{t('fa.inuse.op.anyLocation')}</option>
+                {lookups.locations.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
+              </select>
             </label>
             <label className="stacked">{t('fa.inuse.op.position')}
               <select className="cell-input" value="" onChange={(e) => addRecord(Number(e.target.value))}>
@@ -406,6 +454,10 @@ function OperationForm({ document, lookups, permissions, onSaved }: {
             ))}
           </ul>
         </fieldset>
+      )}
+      {draft.kind === 3 && (
+        <RecoveryEditor canSave={canSave} value={{ warehouseId: draft.warehouseId ?? null, recoveries: draft.recoveries ?? [] }}
+          onChange={(next) => setDraft({ ...draft, warehouseId: next.warehouseId, recoveries: next.recoveries })} />
       )}
       {canSave && (
         <>

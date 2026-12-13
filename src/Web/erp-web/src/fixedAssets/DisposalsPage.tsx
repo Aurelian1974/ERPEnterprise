@@ -15,11 +15,12 @@ import { dateText } from '../sales/salesApi';
 import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import { PdfButton } from './PdfButton';
+import { RecoveryEditor } from './RecoveryParts';
 import { useInUseItems } from './inUseApi';
 import {
-  bookOf, chargeDecisionPath, contractMismatches, DISPOSAL_DOCUMENT_TYPE, hasImputedCharge, TO_IN_USE_CAUSES, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval, searchRecoveryVariants,
-  SHORTAGE_TREATMENTS, useDisposal, useDisposals, useRecoveryWarehouses, type ChargeDraft, type Disposal, type DisposalCharge, type DisposalDraft, type DisposalMemberDraft,
-  type ManualKind, type RecoveryDraft,
+  bookOf, chargeDecisionPath, contractMismatches, DISPOSAL_DOCUMENT_TYPE, hasImputedCharge, TO_IN_USE_CAUSES, disposalApi, disposalErrors, disposalKeys, emptyCharge, hasCondition, isManualKind, MANUAL_KINDS, needsApproval,
+  SHORTAGE_TREATMENTS, useDisposal, useDisposals, type ChargeDraft, type Disposal, type DisposalCharge, type DisposalDraft, type DisposalMemberDraft,
+  type ManualKind,
 } from './disposalsApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -356,8 +357,6 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
   const baseline = useMemo(() => draftOf(kind, document), [kind, document]);
   const [draft, setDraft] = useState(baseline);
   const [search, setSearch] = useState('');
-  const [material, setMaterial] = useState('');
-  const warehouses = useRecoveryWarehouses(scrap && (canSave || draft.recoveries.length > 0));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const errors = disposalErrors(draft);
@@ -389,24 +388,8 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
     setSearch('');
   });
 
-  const addMaterial = () => guarded(async () => {
-    const found = await searchRecoveryVariants(material.trim());
-    const exact = found.find((v) => v.code.toUpperCase() === material.trim().toUpperCase()) ?? (found.length === 1 ? found[0] : undefined);
-    if (exact === undefined) {
-      setError(t(found.length === 0 ? 'fa.imf.materialNotFound' : 'fa.imf.materialAmbiguous'));
-      return;
-    }
-    if (!draft.recoveries.some((r) => r.itemVariantId === exact.id)) {
-      setDraft({ ...draft, recoveries: [...draft.recoveries, { itemVariantId: exact.id, label: `${exact.code} · ${exact.name}`, uomCode: exact.uomCode, qty: '', unitPrice: '' }] });
-    }
-    setMaterial('');
-  });
-
   const setCharge = (assetId: number, patch: Partial<ChargeDraft>) =>
     setDraft({ ...draft, assets: draft.assets.map((a) => (a.id === assetId ? { ...a, charge: { ...a.charge, ...patch } } : a)) });
-
-  const setRecovery = (index: number, patch: Partial<RecoveryDraft>) =>
-    setDraft({ ...draft, recoveries: draft.recoveries.map((r, i) => (i === index ? { ...r, ...patch } : r)) });
 
   const setMember = (index: number, patch: Partial<DisposalMemberDraft>) =>
     setDraft({ ...draft, members: draft.members.map((m, i) => (i === index ? { ...m, ...patch } : patch.isChairman === true ? { ...m, isChairman: false } : m)) });
@@ -616,62 +599,8 @@ function DisposalForm({ kind, document, options, canSave, onSaved }: {
         )}
       </fieldset>
       {scrap && (
-      <fieldset disabled={!canSave}>
-        <legend>{t('fa.imf.recoveries')}</legend>
-        <div className="cols3">
-          <label className="stacked">{t('fa.imf.warehouse')}
-            <select className="cell-input" value={draft.warehouseId ?? ''} onChange={(e) => setDraft({ ...draft, warehouseId: idOf(e.target.value) })}>
-              <option value="">—</option>
-              {(warehouses.data ?? []).map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
-            </select>
-          </label>
-          {canSave && (
-            <>
-              <label className="stacked">{t('fa.imf.materialCode')}
-                <input className="cell-input mono" value={material} maxLength={50} onChange={(e) => setMaterial(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && material.trim() !== '') { e.preventDefault(); void addMaterial(); } }} />
-              </label>
-              <div className="stacked">
-                <button type="button" className="btn ghost" disabled={busy || material.trim() === ''} onClick={() => void addMaterial()}>{t('fa.imf.addMaterial')}</button>
-              </div>
-            </>
-          )}
-        </div>
-        {draft.recoveries.length === 0 && <p className="muted small">{t('fa.imf.noRecoveries')}</p>}
-        {draft.recoveries.length > 0 && (
-          <table className="simple">
-            <thead>
-              <tr>
-                <th scope="col">{t('fa.imf.material')}</th>
-                <th scope="col">{t('fa.imf.qty')}</th>
-                <th scope="col">{t('fa.imf.unitPrice')}</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {draft.recoveries.map((r, i) => (
-                <tr key={r.itemVariantId}>
-                  <td>{r.label}</td>
-                  <td>
-                    <input className="cell-input num" inputMode="decimal" value={r.qty} aria-label={`${t('fa.imf.qty')} ${r.label}`}
-                      onChange={(e) => setRecovery(i, { qty: e.target.value })} /> {r.uomCode}
-                  </td>
-                  <td>
-                    <input className="cell-input num" inputMode="decimal" value={r.unitPrice} aria-label={`${t('fa.imf.unitPrice')} ${r.label}`}
-                      onChange={(e) => setRecovery(i, { unitPrice: e.target.value })} />
-                  </td>
-                  <td>
-                    <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, recoveries: draft.recoveries.filter((_, j) => j !== i) })}>
-                      {t('fa.bmf.remove')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <p className="muted small">{t('fa.imf.recoveriesHint')}</p>
-      </fieldset>
+        <RecoveryEditor canSave={canSave} value={draft}
+          onChange={(next) => setDraft({ ...draft, warehouseId: next.warehouseId, recoveries: next.recoveries })} />
       )}
       </>
       )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inUseOperationErrors, operationLines, type InUseOperationDraft, type InUseOperationLineDraft } from './inUseApi';
+import { inUseOperationErrors, operationLines, operationRecoveries, type InUseOperationDraft, type InUseOperationLineDraft } from './inUseApi';
 
 // Mișcările în folosință (02.15 M6 3.2-3.4; pasul M6.3): regulile ciornei de transfer, restituire, casare și lipsă.
 
@@ -40,5 +40,13 @@ describe('mișcările în folosință (M6.3)', () => {
     expect(inUseOperationErrors(draft(4, [line({ treatment: 1, chargePartner: { id: 2, name: 'T' }, chargeAmount: '0' })]))).toEqual(['fa.inuse.op.chargeRequired']);
     expect(inUseOperationErrors(draft(4, [line({ treatment: 1, chargeEmployeeId: 9, chargeAmount: '1100' })]))).toEqual([]);
     expect(inUseOperationErrors(draft(4, [line({ treatment: 2 })]))).toEqual([]);
+  });
+  it('casarea trimite materialele recuperate cu gestiunea și le verifică (plan 5.1, E16)', () => {
+    const base: InUseOperationDraft = { transactionTypeId: 5, kind: 3, date: '2026-12-13', reason: '', notes: '', lines: [], members: [{ employeeId: 1, isChairman: true }] };
+    const material = { itemVariantId: 9, label: 'FIER · Fier vechi', uomCode: 'kg', qty: '12,5', unitPrice: '1,20' };
+    expect(operationRecoveries({ ...base, warehouseId: 4, recoveries: [material] })).toEqual({ recoveryWarehouseId: 4, recoveries: [{ itemVariantId: 9, qty: 12.5, unitPrice: 1.2 }] });
+    expect(operationRecoveries({ ...base, kind: 2, warehouseId: 4, recoveries: [material] })).toEqual({ recoveryWarehouseId: null, recoveries: [] });
+    expect(inUseOperationErrors({ ...base, recoveries: [material] })).toContain('fa.imf.recoveryWarehouseRequired');
+    expect(inUseOperationErrors({ ...base, warehouseId: 4, recoveries: [{ ...material, qty: '0' }] })).toContain('fa.imf.recoveryQtyInvalid');
   });
 });

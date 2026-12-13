@@ -107,6 +107,29 @@ export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 
  * Erorile de formă ale ciornei: data, fișele, comisia (membrii aleși, un singur președinte, fără repetări); la donație și aport partenerul și contractul,
  * la aport contul titlurilor și valoarea de aport a fiecărei fișe. Președintele și aprobarea casării se cer la validare.
  */
+/** Materialele recuperate ale unei casări (mijloace fixe, M5.2; obiecte de inventar, M6.3): gestiunea NIR-REC și liniile. */
+export interface RecoveryState {
+  readonly warehouseId: number | null;
+  readonly recoveries: readonly RecoveryDraft[];
+}
+
+export type RecoveryErrorKey = 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid';
+
+/** Gestiunea e obligatorie cu materiale; cantitatea pozitivă și prețul cel puțin zero (serverul rămâne autoritatea). */
+export function recoveryErrors(state: RecoveryState): RecoveryErrorKey[] {
+  const errors: RecoveryErrorKey[] = [];
+  if (state.recoveries.length > 0 && state.warehouseId === null) errors.push('fa.imf.recoveryWarehouseRequired');
+  if (state.recoveries.some((r) => !((parseAmount(r.qty) ?? 0) > 0))) errors.push('fa.imf.recoveryQtyInvalid');
+  if (state.recoveries.some((r) => !((parseAmount(r.unitPrice) ?? -1) >= 0))) errors.push('fa.imf.recoveryPriceInvalid');
+  return errors;
+}
+
+/** Câmpurile trimise la server: fără materiale gestiunea nu se trimite. */
+export const recoveryBody = (state: RecoveryState) => ({
+  recoveryWarehouseId: state.recoveries.length === 0 ? null : state.warehouseId,
+  recoveries: state.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),
+});
+
 export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
   const errors: DisposalErrorKey[] = [];
   if (draft.date === '') errors.push('fa.mvm.dateRequired');
@@ -115,9 +138,7 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
   if (draft.members.filter((m) => m.isChairman).length > 1) errors.push('fa.pif.oneChairman');
   const ids = draft.members.map((m) => m.employeeId).filter((id) => id !== null);
   if (new Set(ids).size !== ids.length) errors.push('fa.pif.duplicateMember');
-  if (draft.recoveries.length > 0 && draft.warehouseId === null) errors.push('fa.imf.recoveryWarehouseRequired');
-  if (draft.recoveries.some((r) => !((parseAmount(r.qty) ?? 0) > 0))) errors.push('fa.imf.recoveryQtyInvalid');
-  if (draft.recoveries.some((r) => !((parseAmount(r.unitPrice) ?? -1) >= 0))) errors.push('fa.imf.recoveryPriceInvalid');
+  errors.push(...recoveryErrors(draft));
   if (draft.kind === 'SHORTAGE') {
     if (draft.assets.some((a) => a.charge.treatment === 0)) errors.push('fa.imf.treatmentRequired');
     const imputed = draft.assets.filter((a) => a.charge.treatment === 1).map((a) => a.charge);
@@ -197,8 +218,7 @@ const body = (d: DisposalDraft) => ({
     conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null,
     contractValue: d.kind === 'DONATION' ? parseAmount(a.contractValue ?? '') ?? null : null })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
-  recoveryWarehouseId: d.recoveries.length === 0 ? null : d.warehouseId,
-  recoveries: d.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),
+  ...recoveryBody(d),
   inUseItems: d.kind !== 'TO_OB' ? [] : d.assets.filter((a) => a.inUseItem !== null).map((a) => ({ assetId: a.id, itemId: a.inUseItem?.id ?? 0 })),
   charges: d.kind !== 'SHORTAGE' ? [] : d.assets.filter((a) => a.charge.treatment > 0).map((a) => {
     const imputed = a.charge.treatment === 1;

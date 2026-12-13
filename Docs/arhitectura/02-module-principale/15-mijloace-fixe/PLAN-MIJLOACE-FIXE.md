@@ -465,7 +465,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Ecrane**
 
 - m3-01: reluarea `475x` (indicatorul și tab-ul); fișa bunului: restul de reluat (M7.8).
-- Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
 - Obiectele de inventar la eticheta deteriorată: seria (pozițiile nu au câmp de serie) și coada etichetelor de reînnoit (nu există tipărirea etichetelor pentru obiectele de inventar); așteaptă decizia, întrebarea E9 din sesiunea 6 (M7.7a).
 - DataMatrix cu mai multe câmpuri: așteaptă decizia (câmpurile, separatorul și citirea la scanare), întrebarea E10 din sesiunea 6 (M7.7b).
 - Grila formularelor `cols3` pentru tot modulul (M6.7).

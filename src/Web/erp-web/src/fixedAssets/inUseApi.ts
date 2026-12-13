@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { downloadFile, fileToBase64 } from '../api/download';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { recoveryBody, recoveryErrors, type RecoveryDraft, type RecoveryErrorKey } from './disposalsApi';
 
 // Mijloace fixe › Obiecte de inventar (02.15 M6; machetele m6-01, m6-02; pasul M6.1): pozițiile în folosință și darea în folosință (OBF).
 
@@ -226,9 +227,12 @@ export interface InUseOperationDraft {
   readonly notes: string;
   readonly lines: readonly InUseOperationLineDraft[];
   readonly members: readonly { readonly employeeId: number; readonly isChairman: boolean }[];
+  /** Casarea (felul 3): gestiunea și materialele recuperate, intrate cu NIR-REC la validare (M6.3; plan 5.1, E16). */
+  readonly warehouseId?: number | null;
+  readonly recoveries?: readonly RecoveryDraft[];
 }
 
-export type InUseOperationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.inuse.quantityInvalid' | 'fa.inuse.op.quantityExceeds'
+export type InUseOperationErrorKey = RecoveryErrorKey | 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.inuse.quantityInvalid' | 'fa.inuse.op.quantityExceeds'
   | 'fa.inuse.op.receiverRequired' | 'fa.inuse.op.locationRequired' | 'fa.inuse.op.treatmentRequired' | 'fa.inuse.op.chargeRequired'
   | 'fa.inuse.op.committeeRequired' | 'fa.inuse.op.transactionRequired';
 
@@ -250,6 +254,7 @@ export function inUseOperationErrors(draft: InUseOperationDraft): InUseOperation
     errors.push('fa.inuse.op.chargeRequired');
   }
   if (draft.kind === 3 && draft.members.length === 0) errors.push('fa.inuse.op.committeeRequired');
+  if (draft.kind === 3) errors.push(...recoveryErrors({ warehouseId: draft.warehouseId ?? null, recoveries: draft.recoveries ?? [] }));
   return errors;
 }
 
@@ -290,17 +295,22 @@ export const operationLines = (d: InUseOperationDraft) => d.lines.map((l) => ({
   decisionRef: d.kind === 4 && l.treatment === 1 ? text(l.decisionRef) : null, notes: null,
 }));
 
+/** Materialele recuperate numai la casare; la celelalte feluri nimic. */
+export const operationRecoveries = (d: InUseOperationDraft) => (d.kind === 3
+  ? recoveryBody({ warehouseId: d.warehouseId ?? null, recoveries: d.recoveries ?? [] })
+  : { recoveryWarehouseId: null, recoveries: [] });
+
 const operationMembers = (d: InUseOperationDraft) => (d.kind === 3 ? d.members.map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: null })) : []);
 
 export const inUseOperationApi = {
   create: async (d: InUseOperationDraft) => unwrap(await api.POST('/api/fixed-assets/in-use/operations', {
     body: { transactionTypeId: d.transactionTypeId ?? 0, documentDate: d.date, reason: text(d.reason), notes: text(d.notes), lines: operationLines(d),
-      members: operationMembers(d), recoveryWarehouseId: null, recoveries: [] },
+      members: operationMembers(d), ...operationRecoveries(d) },
   })),
   save: async (id: number, d: InUseOperationDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/in-use/operations/{id}', {
     params: { path: { id } },
     body: { id, documentDate: d.date, reason: text(d.reason), notes: text(d.notes), lines: operationLines(d), members: operationMembers(d), rowVersion,
-      recoveryWarehouseId: null, recoveries: [] },
+      ...operationRecoveries(d) },
   })),
   validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/validate', {
     params: { path: { id } }, body: { id, rowVersion },
