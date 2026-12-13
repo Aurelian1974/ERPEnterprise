@@ -12,18 +12,18 @@ namespace Erp.FixedAssets.Application.Operations;
 // efectului si evenimentul MijlocFixRestructurat. Sursele si tintele sunt din aceeasi grupa, deci fara nota contabila.
 
 /// <summary>O fisa sursa: soldurile BOOK curente.</summary>
-public sealed record AssetRestructureSourceDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
+public sealed record AssetRestructureSourceData(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     string AssetGroupCode, decimal GrossValue, decimal AccumulatedDepreciation);
 
 /// <summary>O fisa rezultata: noua (AssetId dupa validare) sau sursa care pastreaza o parte (KeepsSource), cu procentul sau valoarea bruta.</summary>
-public sealed record AssetRestructureTargetDto(long Id, short LineNumber, bool KeepsSource, long? AssetId, string? InventoryNumber, string? Name,
+public sealed record AssetRestructureTargetData(long Id, short LineNumber, bool KeepsSource, long? AssetId, string? InventoryNumber, string? Name,
     decimal? SharePercent, decimal? GrossAmount, int? LocationId, string? LocationName, int? ResponsibleEmployeeId, int? CostCenterId,
     short? RemainingLifeMonths);
 
 /// <summary>Compunerea sau descompunerea. Kind: MERGE, SPLIT. Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat.</summary>
-public sealed record AssetRestructureDto(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number,
+public sealed record AssetRestructureData(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number,
     DateOnly DocumentDate, DateOnly EffectiveMonth, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason,
-    DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetRestructureSourceDto> Sources, IReadOnlyList<AssetRestructureTargetDto> Targets,
+    DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetRestructureSourceData> Sources, IReadOnlyList<AssetRestructureTargetData> Targets,
     IReadOnlyList<AssetValueDelta> Effects, byte[] RowVersion, long? TargetAssetId = null, string? TargetInventoryNumber = null, string? TargetName = null);
 
 public sealed record AssetRestructureListItemDto(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode,
@@ -62,7 +62,7 @@ public interface IAssetRestructureStore
 {
     Task<IReadOnlyList<AssetRestructureListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct);
 
-    Task<AssetRestructureDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<AssetRestructureData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedAssetRestructure> SaveAsync(AssetRestructureRecord record, int userId, CancellationToken ct);
 
@@ -289,7 +289,7 @@ internal sealed class AssetRestructureQueryHandlers(IAssetRestructureStore store
         store.ListAsync(context.CompanyId, request.Status, cancellationToken);
 
     public async Task<AssetRestructureDto> Handle(GetAssetRestructure request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw RestructureRules.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw RestructureRules.NotFound()).ToDto();
 }
 
 internal sealed class AssetRestructureCommandHandlers(IAssetRestructureStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
@@ -380,13 +380,13 @@ internal sealed class AssetRestructureCommandHandlers(IAssetRestructureStore sto
     /// Planul fiselor ramase active din luna efectului: sursa micsorata si fisele noi (valoarea ramasa pe durata ramasa). Sursele compuse (starea 7)
     /// si fisele stornate (starea 9) nu mai au plan; dupa stornare sursele isi refac planul.
     /// </summary>
-    private Task PlanAsync(AssetRestructureDto document, PostedAssetRestructure posted, CancellationToken ct)
+    private Task PlanAsync(AssetRestructureData document, PostedAssetRestructure posted, CancellationToken ct)
     {
         var assets = posted.Effects.Select(e => e.AssetId).Distinct().ToList();
         return plans.RebuildAsync(assets, FixedAssetDocumentTypes.AssetRestructure, document.Id, ct, effectiveMonth: document.EffectiveMonth);
     }
 
-    private Task EnqueueAsync(AssetRestructureDto document, IReadOnlyList<AssetValueDelta> effects, bool reversal, CancellationToken ct) =>
+    private Task EnqueueAsync(AssetRestructureData document, IReadOnlyList<AssetValueDelta> effects, bool reversal, CancellationToken ct) =>
         outbox.EnqueueAsync(new MijlocFixRestructurat(document.Id, document.Number ?? string.Empty, document.RestructureKind, document.DocumentDate,
             document.EffectiveMonth, reversal, effects) with { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId }, ct);
 }

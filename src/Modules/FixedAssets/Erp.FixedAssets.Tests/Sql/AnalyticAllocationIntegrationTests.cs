@@ -115,7 +115,7 @@ public sealed class AnalyticAllocationIntegrationTests(FixedAssetsDatabase datab
             new { Database.CompanyId });
         var preview = (await Send(new GetAnalyticAllocationPreview(date))).Where(l => laptops.Contains(l.AssetId)).ToList();
         Assert.Equal(2, preview.Count);
-        Assert.All(preview, l => Assert.Equal(("CJ.G31", 3_000m), (l.AccountAnalytic, l.GrossValue)));
+        Assert.All(preview, l => Assert.Equal(("CJ.G31", "3000.00"), (l.AccountAnalytic, l.GrossValue)));
 
         var saved = await Send(new CreateAnalyticAllocation(date, "Activarea analiticelor"));
         Assert.Equal(OperationErrorCodes.AllocationActive, await Error(() => Send(new CreateAnalyticAllocation(date, null))));
@@ -127,7 +127,7 @@ public sealed class AnalyticAllocationIntegrationTests(FixedAssetsDatabase datab
             """, new { saved.Id }));
 
         var listed = Assert.Single(await Send(new GetAnalyticAllocations()), a => a.Id == saved.Id);
-        Assert.Equal((AllocationAccounting.Number(saved.Id), (byte)3, 2, 6_000m), (listed.Number, listed.Status, listed.AssetCount, listed.GrossValue));
+        Assert.Equal((AllocationAccounting.Number(saved.Id), (byte)3, 2, "6000.00"), (listed.Number, listed.Status, listed.AssetCount, listed.GrossValue));
 
         // Stornarea: soldul revine pe contul sintetic; dupa ea se poate face o repartizare noua.
         await Send(new ReverseAnalyticAllocation(saved.Id, date, "Analitice greșite", listed.RowVersion));

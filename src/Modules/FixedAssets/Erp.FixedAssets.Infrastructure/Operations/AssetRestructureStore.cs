@@ -17,7 +17,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
             DateOnly.FromDateTime(r.EffectiveMonth), r.TransactionCode, r.RestructureKind, r.Status, r.SourceCount, r.TargetCount))];
     }
 
-    public async Task<AssetRestructureDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<AssetRestructureData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetRestructure_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -27,13 +27,13 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
             return null;
         }
 
-        var sources = await grid.ReadAsync<AssetRestructureSourceDto>().ConfigureAwait(false);
+        var sources = await grid.ReadAsync<AssetRestructureSourceData>().ConfigureAwait(false);
         var targets = await grid.ReadAsync<TargetRow>().ConfigureAwait(false);
         var effects = await grid.ReadAsync<EffectRow>().ConfigureAwait(false);
-        return new AssetRestructureDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.RestructureKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
+        return new AssetRestructureData(h.Id, h.TransactionTypeId, h.TransactionCode, h.RestructureKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
             DateOnly.FromDateTime(h.EffectiveMonth), h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. sources],
-            [.. targets.Select(t => new AssetRestructureTargetDto(t.Id, t.LineNumber, t.KeepsSource, t.AssetId, t.InventoryNumber, t.Name, t.SharePercent,
+            [.. targets.Select(t => new AssetRestructureTargetData(t.Id, t.LineNumber, t.KeepsSource, t.AssetId, t.InventoryNumber, t.Name, t.SharePercent,
                 t.GrossAmount, t.LocationId, t.LocationName, t.ResponsibleEmployeeId, t.CostCenterId, t.RemainingLifeMonths))],
             [.. effects.Select(Effect)], h.RowVersion, h.TargetAssetId, h.TargetInventoryNumber, h.TargetName);
     }

@@ -21,9 +21,9 @@ public interface IOperationFormPrinter
 {
     byte[] Transfer(AssetTransferDto transfer, IReadOnlyDictionary<long, decimal>? values, CompanySnapshotDto company);
 
-    byte[] Conservation(AssetConservationDto conservation, bool showValues, CompanySnapshotDto company);
+    byte[] Conservation(AssetConservationData conservation, bool showValues, CompanySnapshotDto company);
 
-    byte[] Restructure(AssetRestructureDto restructure, bool showValues, CompanySnapshotDto company);
+    byte[] Restructure(AssetRestructureData restructure, bool showValues, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de scoatere din functiune 14-2-3/aA (M5.2); warehouseName = gestiunea in care au intrat materialele recuperate.</summary>
     byte[] Disposal(Disposals.AssetDisposalData disposal, bool showValues, string? warehouseName, CompanySnapshotDto company);

@@ -19824,12 +19824,9 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             assetCount: number;
-            /** Format: double */
-            grossValue: number;
-            /** Format: double */
-            accumulatedDepreciation: number;
-            /** Format: double */
-            impairment: number;
+            grossValue: string;
+            accumulatedDepreciation: string;
+            impairment: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -19843,12 +19840,9 @@ export interface components {
             /** Format: int32 */
             costCenterId: null | number;
             accountAnalytic: null | string;
-            /** Format: double */
-            grossValue: number;
-            /** Format: double */
-            accumulatedDepreciation: number;
-            /** Format: double */
-            impairment: number;
+            grossValue: string;
+            accumulatedDepreciation: string;
+            impairment: string;
         };
         AnalyzeNomenclatureImport: {
             /** Format: int16 */
@@ -20276,8 +20270,7 @@ export interface components {
             assetName: string;
             /** Format: uint8 */
             assetStatus: number;
-            /** Format: double */
-            grossValue: number;
+            grossValue: string;
             /** Format: uint8 */
             suspendedBooks: null | number;
             /** Format: date */
@@ -21496,7 +21489,7 @@ export interface components {
             createdBy: number;
             sources: components["schemas"]["AssetRestructureSourceDto"][];
             targets: components["schemas"]["AssetRestructureTargetDto"][];
-            effects: components["schemas"]["AssetValueDelta"][];
+            effects: components["schemas"]["AssetValueDeltaDto"][];
             /** Format: byte */
             rowVersion: string;
             /** Format: int64 */
@@ -21533,10 +21526,8 @@ export interface components {
             /** Format: uint8 */
             assetStatus: number;
             assetGroupCode: string;
-            /** Format: double */
-            grossValue: number;
-            /** Format: double */
-            accumulatedDepreciation: number;
+            grossValue: string;
+            accumulatedDepreciation: string;
         };
         AssetRestructureTargetDto: {
             /** Format: int64 */
@@ -21550,8 +21541,7 @@ export interface components {
             name: null | string;
             /** Format: double */
             sharePercent: null | number;
-            /** Format: double */
-            grossAmount: null | number;
+            grossAmount: null | string;
             /** Format: int32 */
             locationId: null | number;
             locationName: null | string;
@@ -21873,20 +21863,16 @@ export interface components {
             reserveDelta: string;
             reserveRemaining: string;
         };
-        AssetValueDelta: {
+        AssetValueDeltaDto: {
             /** Format: int64 */
             assetId: number;
             inventoryNumber: string;
             bookCode: string;
             movementType: string;
-            /** Format: double */
-            grossDelta: number;
-            /** Format: double */
-            depreciationDelta: number;
-            /** Format: double */
-            impairmentDelta: number;
-            /** Format: double */
-            reserveDelta: number;
+            grossDelta: string;
+            depreciationDelta: string;
+            impairmentDelta: string;
+            reserveDelta: string;
         };
         AssetWithoutCommissioningDto: {
             /** Format: int64 */
@@ -37859,8 +37845,7 @@ export interface components {
             operation: string;
             debitAccount: null | string;
             creditAccount: null | string;
-            /** Format: double */
-            amount: number;
+            amount: string;
             /** Format: int32 */
             assets: number;
         };
@@ -37869,18 +37854,14 @@ export interface components {
             assets: number;
             /** Format: int32 */
             withoutValue: number;
-            /** Format: double */
-            netValue: number;
-            /** Format: double */
-            fairValue: number;
+            netValue: string;
+            fairValue: string;
             /** Format: int32 */
             increases: number;
-            /** Format: double */
-            increaseAmount: number;
+            increaseAmount: string;
             /** Format: int32 */
             decreases: number;
-            /** Format: double */
-            decreaseAmount: number;
+            decreaseAmount: string;
             lines: components["schemas"]["RevaluationPreviewLineDto"][];
             note: components["schemas"]["RevaluationNoteLineDto"][];
         };
@@ -37890,16 +37871,11 @@ export interface components {
             /** Format: int64 */
             assetId: number;
             inventoryNumber: string;
-            /** Format: double */
-            netValue: number;
-            /** Format: double */
-            fairValue: number;
-            /** Format: double */
-            difference: number;
-            /** Format: double */
-            reserveDelta: number;
-            /** Format: double */
-            result: number;
+            netValue: string;
+            fairValue: string;
+            difference: string;
+            reserveDelta: string;
+            result: string;
         };
         ReverseAnalyticAllocation: {
             /** Format: int64 */

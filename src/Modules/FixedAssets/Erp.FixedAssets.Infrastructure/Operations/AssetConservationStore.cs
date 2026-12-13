@@ -17,7 +17,7 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
             r.OpenCount))];
     }
 
-    public async Task<AssetConservationDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<AssetConservationData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetConservation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -28,10 +28,10 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
         }
 
         var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
-        return new AssetConservationDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.ConservationKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
+        return new AssetConservationData(h.Id, h.TransactionTypeId, h.TransactionCode, h.ConservationKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
             DateOnly.FromDateTime(h.EffectiveMonth), h.ReasonId, h.ReasonName, Date(h.ExpectedEndDate), h.SourceConservationId, h.SourceNumber, h.Status,
             h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy, h.SettingsSuspendBook, h.SettingsSuspendTax,
-            [.. lines.Select(l => new AssetConservationLineDto(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.AssetName, l.AssetStatus, l.GrossValue,
+            [.. lines.Select(l => new AssetConservationLineData(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.AssetName, l.AssetStatus, l.GrossValue,
                 l.SuspendedBooks, Date(l.SuspendedFrom), l.SuspendedMonths, l.IsOpen))],
             h.RowVersion);
     }

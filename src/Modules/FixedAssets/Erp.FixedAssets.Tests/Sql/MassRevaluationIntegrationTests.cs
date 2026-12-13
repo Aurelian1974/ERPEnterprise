@@ -145,10 +145,10 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
             Csv($"{number[sediu]};90.000,00;;", $"{number[magazie]};63000,00;;Fisuri"), draft.RowVersion));
         Assert.Equal((2, 1), (imported.ImportedRows, imported.LinesWithoutValue));
         var preview = await Send(new GetRevaluationPreview(draft.Id));
-        Assert.Equal((3, 1, 1, 10_000m, 1, 18_000m), (preview.Assets, preview.WithoutValue, preview.Increases, preview.IncreaseAmount, preview.Decreases,
+        Assert.Equal((3, 1, 1, "10000.00", 1, "18000.00"), (preview.Assets, preview.WithoutValue, preview.Increases, preview.IncreaseAmount, preview.Decreases,
             preview.DecreaseAmount));
-        Assert.Contains(preview.Note, n => n.Operation == "REV_RESERVE_DOWN" && n.Amount == 11_000m && n.DebitAccount == "105");
-        Assert.Contains(preview.Note, n => n.Operation == "REV_LOSS" && n.Amount == 7_000m && n.DebitAccount == "6813");
+        Assert.Contains(preview.Note, n => n.Operation == "REV_RESERVE_DOWN" && n.Amount == "11000.00" && n.DebitAccount == "105");
+        Assert.Contains(preview.Note, n => n.Operation == "REV_LOSS" && n.Amount == "7000.00" && n.DebitAccount == "6813");
         // Procesul-verbal al ciornei (plan 5.1, E12): efectul calculat ca la validare.
         var draftReport = await Send(new PrintRevaluationReport(draft.Id));
         Assert.StartsWith("pv-reevaluare-ciorna-", draftReport.FileName, StringComparison.Ordinal);

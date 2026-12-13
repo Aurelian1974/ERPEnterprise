@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Operations;
 
 namespace Erp.FixedAssets.Infrastructure.Operations;
@@ -9,16 +10,18 @@ namespace Erp.FixedAssets.Infrastructure.Operations;
 public sealed class AnalyticAllocationStore(IDbSession session) : IAnalyticAllocationStore
 {
     public async Task<IReadOnlyList<AnalyticAllocationPreviewLineDto>> PreviewAsync(int companyId, DateOnly date, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<AnalyticAllocationPreviewLineDto>(Command("fa.usp_AnalyticAllocation_Preview",
-            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+        [.. (await session.Connection.QueryAsync<PreviewRow>(Command("fa.usp_AnalyticAllocation_Preview",
+            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            .Select(r => new AnalyticAllocationPreviewLineDto(r.AssetId, r.InventoryNumber, r.Name, r.AssetGroupId, r.CostCenterId, r.AccountAnalytic,
+                FaAmounts.Money(r.GrossValue), FaAmounts.Money(r.AccumulatedDepreciation), FaAmounts.Money(r.Impairment)))];
 
     public async Task<IReadOnlyList<AnalyticAllocationDto>> ListAsync(int companyId, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AnalyticAllocation_List", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AnalyticAllocationDto(r.Id, AllocationAccounting.Number(r.Id), DateOnly.FromDateTime(r.AllocationDate), r.Status,
-            r.Notes, r.ReversalDate is { } d ? DateOnly.FromDateTime(d) : null, r.ReversalReason, r.CreatedAt, r.AssetCount, r.GrossValue,
-            r.AccumulatedDepreciation, r.Impairment, r.RowVersion))];
+            r.Notes, r.ReversalDate is { } d ? DateOnly.FromDateTime(d) : null, r.ReversalReason, r.CreatedAt, r.AssetCount, FaAmounts.Money(r.GrossValue),
+            FaAmounts.Money(r.AccumulatedDepreciation), FaAmounts.Money(r.Impairment), r.RowVersion))];
     }
 
     public Task<SavedAnalyticAllocation> CreateAsync(int companyId, int userId, DateOnly date, string? notes, CancellationToken ct) =>
@@ -42,4 +45,7 @@ public sealed class AnalyticAllocationStore(IDbSession session) : IAnalyticAlloc
 
     private sealed record ListRow(long Id, DateTime AllocationDate, byte Status, string? Notes, DateTime? ReversalDate, string? ReversalReason,
         DateTime CreatedAt, int AssetCount, decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment, byte[] RowVersion);
+
+    private sealed record PreviewRow(long AssetId, string? InventoryNumber, string Name, int AssetGroupId, int? CostCenterId, string? AccountAnalytic,
+        decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment);
 }

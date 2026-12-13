@@ -23,7 +23,8 @@ import {
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string | null | undefined) => (iso != null && iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
 const kindKey = (kind: string): TextKey => (kind === SPLIT ? 'fa.cdm.kind.split' : 'fa.cdm.kind.merge');
-const decimalText = (value: number | null | undefined) => (value == null ? '' : String(value).replace('.', ','));
+// Suma vine ca text de pe server (plan 5.1, E19g), procentul cotei ca numar.
+const decimalText = (value: string | number | null | undefined) => (value == null ? '' : String(value).replace('.', ','));
 
 /**
  * Mijloace fixe › Compunere și descompunere (m4-07, m4-08; pasul M4.8): compunerea închide sursele (starea 7) într-o fișă nouă care preia toate

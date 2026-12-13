@@ -38,8 +38,8 @@ public sealed class OperationFormPrinterTests
     [Trait("Criteriu", "02.15-M4-A6")]
     public void The_conservation_record_prints_for_the_start_and_the_end()
     {
-        var line = new AssetConservationLineDto(1, 1, 46, "MF 000046", "Rafturi Arad", 2, 46_200m, 2, new DateOnly(2026, 12, 1), 3, true);
-        var start = new AssetConservationDto(5, 1, "CNS-PUN", "START", "CNS 000001", new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 1), 1, "Depozit închis",
+        var line = new AssetConservationLineData(1, 1, 46, "MF 000046", "Rafturi Arad", 2, 46_200m, 2, new DateOnly(2026, 12, 1), 3, true);
+        var start = new AssetConservationData(5, 1, "CNS-PUN", "START", "CNS 000001", new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 1), 1, "Depozit închis",
             new DateOnly(2027, 4, 1), null, null, 3, "Fără activitate", null, null, null, DateTime.UtcNow, 1, false, true, [line], [1]);
 
         AssertPdf(Printer.Conservation(start, showValues: true, Company));
@@ -50,12 +50,12 @@ public sealed class OperationFormPrinterTests
     [Trait("Criteriu", "02.15-M4-A8")]
     public void The_split_record_prints_the_source_and_the_resulting_assets()
     {
-        var restructure = new AssetRestructureDto(3, 1, "CDM-DSC", "SPLIT", "CDM 000003", new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 1), 3, null, null,
+        var restructure = new AssetRestructureData(3, 1, "CDM-DSC", "SPLIT", "CDM 000003", new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 1), 3, null, null,
             null, null, DateTime.UtcNow, 1,
-            [new AssetRestructureSourceDto(1, 1, 290, "MF 000290", "Sistem rafturi paletizare", 2, "ECHIP", 50_400m, 12_600m)],
+            [new AssetRestructureSourceData(1, 1, 290, "MF 000290", "Sistem rafturi paletizare", 2, "ECHIP", 50_400m, 12_600m)],
             [
-                new AssetRestructureTargetDto(1, 1, true, 290, "MF 000290", "Sistem rafturi paletizare", 60m, null, null, null, null, null, null),
-                new AssetRestructureTargetDto(2, 2, false, 451, "MF 000451", "Rafturi Timișoara", 40m, null, 5, "PL Timișoara", null, null, null),
+                new AssetRestructureTargetData(1, 1, true, 290, "MF 000290", "Sistem rafturi paletizare", 60m, null, null, null, null, null, null),
+                new AssetRestructureTargetData(2, 2, false, 451, "MF 000451", "Rafturi Timișoara", 40m, null, 5, "PL Timișoara", null, null, null),
             ],
             [
                 new AssetValueDelta(290, "MF 000290", "BOOK", "SPLIT_OUT", -33_600m, -8_400m, 0m, 0m),

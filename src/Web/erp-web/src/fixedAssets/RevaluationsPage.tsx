@@ -181,8 +181,8 @@ function RevaluationLines({ document }: { readonly document: ValueChange }) {
   );
 }
 
-// Textul documentului (E19f) sau numarul previzualizarii reevaluarii in masa (inca numar, plan 5.1, E19g).
-const deltaText = (value: string | number) => (value === 0 || value === '0.00' ? '—' : money(value));
+// Sumele documentului si ale previzualizarii reevaluarii vin ca text (plan 5.1, E19f, E19g).
+const deltaText = (value: string) => (value === '0.00' ? '—' : money(value));
 
 /** Regimurile reevaluate: soldurile curente si efectul documentului pe valoare, amortizare, depreciere si rezerva. */
 function RevaluationBooks({ document }: { readonly document: ValueChange }) {

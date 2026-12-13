@@ -65,7 +65,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
-    public byte[] Conservation(AssetConservationDto conservation, bool showValues, CompanySnapshotDto company)
+    public byte[] Conservation(AssetConservationData conservation, bool showValues, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(conservation);
         ArgumentNullException.ThrowIfNull(company);
@@ -122,7 +122,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
-    public byte[] Restructure(AssetRestructureDto restructure, bool showValues, CompanySnapshotDto company)
+    public byte[] Restructure(AssetRestructureData restructure, bool showValues, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(restructure);
         ArgumentNullException.ThrowIfNull(company);
@@ -544,14 +544,14 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
 
     private static string BookName(string bookCode) => bookCode switch { "BOOK" => "contabil", "TAX" => "fiscal", _ => bookCode };
 
-    private static decimal? Out(AssetRestructureDto r, long assetId)
+    private static decimal? Out(AssetRestructureData r, long assetId)
     {
         var rows = r.Effects.Where(e => e.AssetId == assetId && e.BookCode == "BOOK" && e.MovementType.EndsWith("_OUT", StringComparison.Ordinal)).ToList();
         return rows.Count == 0 ? null : -rows.Sum(e => e.GrossDelta);
     }
 
     /// <summary>Brutul BOOK primit de o fisa noua; sursa care ramane: brutul ei de dupa (sursa minus ce a iesit).</summary>
-    private static string In(AssetRestructureDto r, long assetId, bool keepsSource)
+    private static string In(AssetRestructureData r, long assetId, bool keepsSource)
     {
         if (keepsSource)
         {

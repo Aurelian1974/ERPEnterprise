@@ -11,11 +11,11 @@ namespace Erp.FixedAssets.Application.Operations;
 
 /// <summary>O fisa a previzualizarii; AccountAnalytic null = lipseste un segment cerut (locul sau gestiunea), fisa nu intra in nota.</summary>
 public sealed record AnalyticAllocationPreviewLineDto(long AssetId, string? InventoryNumber, string Name, int AssetGroupId, int? CostCenterId,
-    string? AccountAnalytic, decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment);
+    string? AccountAnalytic, string GrossValue, string AccumulatedDepreciation, string Impairment);
 
 /// <summary>O repartizare. Status: 3 Validata · 8 Stornata.</summary>
 public sealed record AnalyticAllocationDto(long Id, string Number, DateOnly AllocationDate, byte Status, string? Notes, DateOnly? ReversalDate,
-    string? ReversalReason, DateTime CreatedAt, int AssetCount, decimal GrossValue, decimal AccumulatedDepreciation, decimal Impairment, byte[] RowVersion);
+    string? ReversalReason, DateTime CreatedAt, int AssetCount, string GrossValue, string AccumulatedDepreciation, string Impairment, byte[] RowVersion);
 
 public sealed record SavedAnalyticAllocation(long Id, byte[] RowVersion);
 

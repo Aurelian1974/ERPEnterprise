@@ -22,14 +22,14 @@ public sealed record RevaluationImportParse(IReadOnlyList<RevaluationImportRow> 
 public sealed record RevaluationImportResultDto(long Id, byte[] RowVersion, int ImportedRows, int LinesWithoutValue);
 
 /// <summary>Efectul pe BOOK al unei linii cu valoarea justa: diferenta fata de valoarea neta, partea pe rezerva si cea pe rezultat.</summary>
-public sealed record RevaluationPreviewLineDto(long LineId, long AssetId, string InventoryNumber, decimal NetValue, decimal FairValue, decimal Difference,
+public sealed record RevaluationPreviewLineData(long LineId, long AssetId, string InventoryNumber, decimal NetValue, decimal FairValue, decimal Difference,
     decimal ReserveDelta, decimal Result);
 
 /// <summary>Un rand al notei pe grupa: operatia, conturile grupei (orientative; nota reala o da modelul MijlocFixModificat) si suma.</summary>
-public sealed record RevaluationNoteLineDto(string AssetGroupCode, string Operation, string? DebitAccount, string? CreditAccount, decimal Amount, int Assets);
+public sealed record RevaluationNoteLineData(string AssetGroupCode, string Operation, string? DebitAccount, string? CreditAccount, decimal Amount, int Assets);
 
-public sealed record RevaluationPreviewDto(int Assets, int WithoutValue, decimal NetValue, decimal FairValue, int Increases, decimal IncreaseAmount,
-    int Decreases, decimal DecreaseAmount, IReadOnlyList<RevaluationPreviewLineDto> Lines, IReadOnlyList<RevaluationNoteLineDto> Note);
+public sealed record RevaluationPreviewData(int Assets, int WithoutValue, decimal NetValue, decimal FairValue, int Increases, decimal IncreaseAmount,
+    int Decreases, decimal DecreaseAmount, IReadOnlyList<RevaluationPreviewLineData> Lines, IReadOnlyList<RevaluationNoteLineData> Note);
 
 /// <summary>Ciorna MVM-REVM cu fisele filtrului, fara valori (vin din import sau se introduc pe linie).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -203,7 +203,7 @@ public static class RevaluationImport
 /// <summary>Previzualizarea (pura): efectele calculatorului pe BOOK, totalurile si nota pe grupa, cu conturile grupei pe fiecare operatie REV_*.</summary>
 public static class RevaluationPreview
 {
-    public static RevaluationPreviewDto Build(IReadOnlyList<RevaluationInputRow> rows, IReadOnlyList<RevaluationBookDelta> deltas, int lineCount)
+    public static RevaluationPreviewData Build(IReadOnlyList<RevaluationInputRow> rows, IReadOnlyList<RevaluationBookDelta> deltas, int lineCount)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(deltas);
@@ -213,7 +213,7 @@ public static class RevaluationPreview
         {
             var d = deltaOf[r.LineId];
             var net = r.GrossValue - r.AccumulatedDepreciation - r.Impairment;
-            return new RevaluationPreviewLineDto(r.LineId, r.AssetId, r.InventoryNumber, net, r.FairValue, r.FairValue - net, d.ReserveDelta, d.Result);
+            return new RevaluationPreviewLineData(r.LineId, r.AssetId, r.InventoryNumber, net, r.FairValue, r.FairValue - net, d.ReserveDelta, d.Result);
         }).ToList();
 
         var note = book
@@ -224,12 +224,12 @@ public static class RevaluationPreview
             .Select(g =>
             {
                 var (debit, credit) = Accounts(g.First().Row, g.Key.Operation);
-                return new RevaluationNoteLineDto(g.Key.Group, g.Key.Operation, debit, credit, g.Sum(x => x.AmountRon), g.Select(x => x.Row.LineId).Distinct().Count());
+                return new RevaluationNoteLineData(g.Key.Group, g.Key.Operation, debit, credit, g.Sum(x => x.AmountRon), g.Select(x => x.Row.LineId).Distinct().Count());
             }).ToList();
 
         var increases = lines.Where(l => l.Difference > 0m).ToList();
         var decreases = lines.Where(l => l.Difference < 0m).ToList();
-        return new RevaluationPreviewDto(lineCount, lineCount - lines.Count, lines.Sum(l => l.NetValue), lines.Sum(l => l.FairValue), increases.Count,
+        return new RevaluationPreviewData(lineCount, lineCount - lines.Count, lines.Sum(l => l.NetValue), lines.Sum(l => l.FairValue), increases.Count,
             increases.Sum(l => l.Difference), decreases.Count, -decreases.Sum(l => l.Difference), lines, note);
     }
 
@@ -343,7 +343,7 @@ internal sealed class MassRevaluationHandlers(IAssetValueChangeStore store, ITra
         var (method, rows) = await store.RevaluationInputsAsync(context.CompanyId, document.Id, cancellationToken, preview: true).ConfigureAwait(false);
         var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var deltas = rows.Select(r => RevaluationCalculator.Compute(r, method, v => precision.RoundAmount(v, info))).ToList();
-        return RevaluationPreview.Build(rows, deltas, document.Lines.Count);
+        return RevaluationPreview.Build(rows, deltas, document.Lines.Count).ToDto();
     }
 }
 

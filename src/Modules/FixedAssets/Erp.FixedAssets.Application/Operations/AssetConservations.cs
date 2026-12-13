@@ -12,14 +12,14 @@ namespace Erp.FixedAssets.Application.Operations;
 // lit. k) din Codul fiscal: valoarea ramasa se recupereaza pe durata ramasa, din luna urmatoare iesirii din conservare). Fara nota contabila.
 
 /// <summary>O fisa a conservarii: valoarea BOOK, regimurile suspendate (masca 1 BOOK, 2 TAX, 4 IFRS), luna de la care si lunile suspendate.</summary>
-public sealed record AssetConservationLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
+public sealed record AssetConservationLineData(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     decimal GrossValue, byte? SuspendedBooks, DateOnly? SuspendedFrom, short? SuspendedMonths, bool IsOpen);
 
 /// <summary>Conservarea (m4-06). Kind: START punerea, END repunerea. Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat.</summary>
-public sealed record AssetConservationDto(long Id, int TransactionTypeId, string TransactionCode, string ConservationKind, string? Number,
+public sealed record AssetConservationData(long Id, int TransactionTypeId, string TransactionCode, string ConservationKind, string? Number,
     DateOnly DocumentDate, DateOnly EffectiveMonth, int? ReasonId, string? ReasonName, DateOnly? ExpectedEndDate, long? SourceConservationId,
     string? SourceNumber, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt,
-    int CreatedBy, bool SettingsSuspendBook, bool SettingsSuspendTax, IReadOnlyList<AssetConservationLineDto> Lines, byte[] RowVersion);
+    int CreatedBy, bool SettingsSuspendBook, bool SettingsSuspendTax, IReadOnlyList<AssetConservationLineData> Lines, byte[] RowVersion);
 
 public sealed record AssetConservationListItemDto(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode,
     string ConservationKind, byte Status, string? ReasonName, DateOnly? ExpectedEndDate, int AssetCount, int OpenCount);
@@ -43,7 +43,7 @@ public interface IAssetConservationStore
 {
     Task<IReadOnlyList<AssetConservationListItemDto>> ListAsync(int companyId, byte? status, bool open, CancellationToken ct);
 
-    Task<AssetConservationDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<AssetConservationData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedAssetConservation> SaveAsync(AssetConservationRecord record, int userId, CancellationToken ct);
 
@@ -181,7 +181,7 @@ internal sealed class AssetConservationQueryHandlers(IAssetConservationStore sto
         store.ListAsync(context.CompanyId, request.Status, request.Open, cancellationToken);
 
     public async Task<AssetConservationDto> Handle(GetAssetConservation request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ConservationRules.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ConservationRules.NotFound()).ToDto();
 }
 
 internal sealed class AssetConservationCommandHandlers(IAssetConservationStore store, ITransactionTypeService transactions, INumberSeriesService numbers,
@@ -276,13 +276,13 @@ internal sealed class AssetConservationCommandHandlers(IAssetConservationStore s
     /// Planul regimurilor suspendate sau reluate, din luna efectului: suspendat = fara rate; reluat = valoarea ramasa pe lunile ramase din durata
     /// (lunile suspendate nu se numara, deci durata se prelungeste cu ele).
     /// </summary>
-    private Task PlanAsync(AssetConservationDto document, PostedAssetConservation posted, CancellationToken ct)
+    private Task PlanAsync(AssetConservationData document, PostedAssetConservation posted, CancellationToken ct)
     {
         var assets = posted.Lines.Where(l => l.SuspendedBooks != 0).Select(l => l.AssetId).Distinct().ToList();
         return plans.RebuildAsync(assets, FixedAssetDocumentTypes.AssetConservation, document.Id, ct, effectiveMonth: document.EffectiveMonth);
     }
 
-    private Task EnqueueAsync(AssetConservationDto document, PostedAssetConservation posted, bool reversal, CancellationToken ct)
+    private Task EnqueueAsync(AssetConservationData document, PostedAssetConservation posted, bool reversal, CancellationToken ct)
     {
         var assets = posted.Lines.Select(l => new ConservedAsset(l.AssetId, l.InventoryNumber, ConservationKinds.Books(l.SuspendedBooks), l.SuspendedFrom,
             l.SuspendedMonths)).ToList();
