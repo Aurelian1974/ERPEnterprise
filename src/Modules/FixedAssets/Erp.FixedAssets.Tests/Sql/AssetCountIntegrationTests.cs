@@ -123,17 +123,17 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
         var draft = await Draft([room], [new AssetCountCommitteeInput(1, "Comisia", true, [new AssetCountMemberInput(member, true)], [])], false);
         Assert.Null((await Send(new GetAssetCount(draft.Id))).DecisionAttachmentId);
 
-        await Send(new AttachAssetCountDecision(draft.Id, "decizia-1.pdf", [1, 2, 3]));
-        await Send(new AttachAssetCountDecision(draft.Id, "decizia-2.pdf", [4, 5]));
+        await Send(new AttachAssetCountDecision(draft.Id, "decizia-1.pdf", "%PDF-1"u8.ToArray()));
+        await Send(new AttachAssetCountDecision(draft.Id, "decizia-2.pdf", "%PDF-2"u8.ToArray()));
         var count = await Send(new GetAssetCount(draft.Id));
         Assert.Equal("decizia-2.pdf", count.DecisionFileName);
         var file = await Send(new DownloadAssetCountDecision(draft.Id));
         Assert.Equal("decizia-2.pdf", file.FileName);
-        Assert.Equal(new byte[] { 4, 5 }, file.Content);
+        Assert.Equal("%PDF-2"u8.ToArray(), file.Content);
 
         await Send(new CancelAssetCount(draft.Id, count.RowVersion));
         Assert.Equal("FA_OPERATION_STATUS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
-            Send(new AttachAssetCountDecision(draft.Id, "decizia-3.pdf", [6])))).Code);
+            Send(new AttachAssetCountDecision(draft.Id, "decizia-3.pdf", "%PDF-3"u8.ToArray())))).Code);
     }
 
     [Fact]
