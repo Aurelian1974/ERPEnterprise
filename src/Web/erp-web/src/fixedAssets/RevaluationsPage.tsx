@@ -13,9 +13,10 @@ import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { JustificationAttachments } from './ImpairmentsPage';
+import { PdfButton } from './PdfButton';
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import {
-  MASS_REVALUATION_BEHAVIOR, massRevaluationApi, nextMonth, REVALUATION, REVALUATION_BEHAVIOR, revaluationApi, useRevaluationPreview, revaluationErrors, VALUE_CHANGE_DOCUMENT_TYPE, valueChangeApi, valueChangeKeys,
+  MASS_REVALUATION_BEHAVIOR, massRevaluationApi, nextMonth, REVALUATION, REVALUATION_BEHAVIOR, revaluationApi, revaluationReportPath, useRevaluationPreview, revaluationErrors, VALUE_CHANGE_DOCUMENT_TYPE, valueChangeApi, valueChangeKeys,
   useValueChange, useValueChanges, type ImpairmentHeader, type MassRevaluationDraft, type RevaluationLineDraft, type ValueChange,
 } from './valueChangesApi';
 
@@ -137,6 +138,7 @@ function RevaluationPanel({ id, options, permissions }: {
           </div>
           {data.reversalReason != null && <div className="muted small">{t('fa.doc.reversedOn', { date: dateText(data.reversalDate), reason: data.reversalReason })}</div>}
         </div>
+        <PdfButton path={revaluationReportPath(data.id)} fileName='pv-reevaluare.pdf' label={t('fa.rev.printRecord')} />
       </div>
       {data.status === 1
         ? <RevaluationForm key={data.rowVersion} document={data} options={options} canSave={canCreate} allowMissing={mass} onSaved={() => undefined} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ESTIMATE, estimateErrors, estimateLineBody, RECLASS, type EstimateLineDraft, impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
+import { ESTIMATE, estimateErrors, estimateLineBody, RECLASS, type EstimateLineDraft, impairmentErrors, impairmentLineBody, revaluationErrors, revaluationLineBody, revaluationReportPath, improvementSources, nextMonth, valueChangeErrors, type ImpairmentLineDraft, type PendingIntake, type ValueChangeDraft, type ValueChangeLineDraft } from './valueChangesApi';
 import { addCandidates, applyPlaceToAll, operationPill, scannedLine, transferErrors, type TransferDraft, type TransferLine, type TransferLineDraft } from './transfersApi';
 import { conservationErrors, monthsSince, settingsMask, suspendedBooks } from './conservationsApi';
 import { emptyTarget, MERGE, newRestructureDraft, restructureErrors, restructureTargetsBody, SPLIT } from './restructuresApi';
@@ -101,6 +101,9 @@ describe('Mijloace fixe › deprecierea (M4.3)', () => {
 });
 
 describe('reevaluarea (m4-04)', () => {
+  it('tipărește procesul-verbal al reevaluării (plan 5.1, E12)', () => {
+    expect(revaluationReportPath(41)).toBe('/api/fixed-assets/value-changes/41/revaluation-report');
+  });
   const rev = (fairValue: string, remainingLife = '') => ({ assetId: 7, inventoryNumber: 'MF 000007', name: 'Clădire', fairValue, remainingLife });
 
   it('cere valoarea justă pe fiecare bun, iar durata rămasă e opțională', () => {

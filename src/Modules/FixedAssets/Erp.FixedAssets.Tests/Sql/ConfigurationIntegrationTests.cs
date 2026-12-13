@@ -225,6 +225,19 @@ public sealed class ConfigurationIntegrationTests(FixedAssetsDatabase database) 
         Assert.Equal(CoreErrorCodes.ConcurrencyConflict, await Error(() => Send(new SaveFixedAssetSettings(settings))));
         Assert.Equal(CoreErrorCodes.Validation, await Error(() => Send(new SaveFixedAssetSettings(saved with { RequireApprovalKinds = "ORICE" }))));
         await Send(new SaveFixedAssetSettings(saved with { IfrsBookEnabled = false, DepreciationRunDay = 1 }));
+
+        // Textul politicii contabile din procesul-verbal de reevaluare (plan 5.1, E12): null = neschimbat, gol = sters.
+        const string Policy = "Pentru bunurile cu valoarea netă zero se aplică metoda eliminării amortizării, cu costul de înlocuire din raport.";
+        var current = await Send(new GetFixedAssetSettings());
+        await Send(new SaveFixedAssetSettings(current with { RevaluationPolicyText = Policy }));
+        current = await Send(new GetFixedAssetSettings());
+        Assert.Equal(Policy, current.RevaluationPolicyText);
+        await Send(new SaveFixedAssetSettings(current with { RevaluationPolicyText = null }));
+        current = await Send(new GetFixedAssetSettings());
+        Assert.Equal(Policy, current.RevaluationPolicyText);
+        await Send(new SaveFixedAssetSettings(current with { RevaluationPolicyText = "  " }));
+        Assert.Null((await Send(new GetFixedAssetSettings())).RevaluationPolicyText);
+        Assert.Equal(CoreErrorCodes.Validation, await Error(() => Send(new SaveFixedAssetSettings(current with { RevaluationPolicyText = new string('x', 2001) }))));
     }
 
     [Fact]

@@ -28479,6 +28479,8 @@ export interface components {
             inUsePersonAnalytics: boolean;
             /** @default false */
             openingRequiresBalance: boolean;
+            /** @default null */
+            revaluationPolicyText?: string | null;
         };
         ForecastConstructionDto: {
             /** Format: int64 */

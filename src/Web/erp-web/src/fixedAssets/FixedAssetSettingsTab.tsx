@@ -63,7 +63,8 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
     setError(undefined);
     setSaving(true);
     try {
-      await fixedAssetApi.saveSettings({ ...draft, depreciationRunDay: day });
+      // Textul gol se trimite gol (sters pe server); null ar insemna „neschimbat”.
+      await fixedAssetApi.saveSettings({ ...draft, depreciationRunDay: day, revaluationPolicyText: draft.revaluationPolicyText ?? '' });
       // Activarea IFRS se fixeaza pe server (IfrsEnabledAt): citirea noua aduce data si versiunea; datele vechi raman pe ecran pana atunci (UI-12).
       await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.settings });
       notify(t('fa.cfg.saved'));
@@ -138,6 +139,11 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           {toggle('fa.cfg.suspendsBook', 'fa.cfg.suspendsBookHelp', 'conservationSuspendsBook')}
           {choice('fa.cfg.revaluationMethod', 'fa.cfg.revaluationMethodHelp', 'revaluationMethod', [[1, 'fa.cfg.revaluationMethod.1'], [2, 'fa.cfg.revaluationMethod.2']])}
           {choice('fa.cfg.surplus', 'fa.cfg.surplusHelp', 'revaluationSurplusTransfer', [[1, 'fa.cfg.surplus.1'], [2, 'fa.cfg.surplus.2']])}
+          <label className="setting-row block">
+            <span><strong>{t('fa.cfg.policyText')}</strong><span className="muted small block">{t('fa.cfg.policyTextHelp')}</span></span>
+            <textarea className="cell-input" rows={3} maxLength={2000} value={draft.revaluationPolicyText ?? ''} disabled={!canSave}
+              onChange={(e) => set({ revaluationPolicyText: e.target.value === '' ? null : e.target.value })} />
+          </label>
           <h3 className="sec-h">{t('fa.cfg.inventoryObjects')}</h3>
           {choice('fa.cfg.belowThreshold', 'fa.cfg.belowThresholdHelp', 'belowThresholdPolicy',
             [[1, 'fa.cfg.belowThreshold.1'], [2, 'fa.cfg.belowThreshold.2'], [3, 'fa.cfg.belowThreshold.3']])}

@@ -458,6 +458,12 @@ public static class FixedAssetsApiRegistration
         fa.MapGet("/value-changes/{id:long}/revaluation-preview", (long id, ISender sender, CancellationToken ct) =>
             sender.Send(new GetRevaluationPreview(id), ct)).WithName("GetRevaluationPreview").Produces<RevaluationPreviewDto>()
             .ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/value-changes/{id:long}/revaluation-report", async (long id, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintRevaluationReport(id), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintRevaluationReport").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static void MapCommissionings(RouteGroupBuilder fa)

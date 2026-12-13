@@ -11,7 +11,7 @@ namespace Erp.FixedAssets.Infrastructure.Operations;
 /// Formularele M4 (02.15 M4 3.1, 3.3, 3.4; pasul M4.10), cu QuestPDF. Bonul de miscare urmeaza modelul 14-2-3A din anexa 3 la OMFP 2634/2015: numarul,
 /// data, predatorul si primitorul (locurile de folosinta), textul predarii-primirii „in baza” motivului, liniile (nr. crt., denumirea si caracteristicile,
 /// numarul de inventar, bucati, valoarea de inventar) si semnaturile predatorului, primitorului si „Aprobat”. Procesele-verbale de conservare si de
-/// compunere/descompunere nu au model tipizat: firma, documentul, fisele, efectul si semnaturile comisiei.
+/// compunere/descompunere nu au model tipizat: firma, documentul, fisele, efectul si semnaturile comisiei; la fel procesul-verbal de reevaluare (E12).
 /// </summary>
 public sealed class OperationFormPrinter : IOperationFormPrinter
 {
@@ -385,6 +385,84 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
     }
 
     /// <summary>Brutul BOOK mutat de pe sursa (din efectul validarii), pozitiv.</summary>
+    public byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company)
+    {
+        ArgumentNullException.ThrowIfNull(revaluation);
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(company);
+        var month = revaluation.EffectiveMonth.ToString("MM.yyyy", CultureInfo.InvariantCulture);
+        return Page(company, "PROCES-VERBAL DE REEVALUARE", null, revaluation.Number, revaluation.DocumentDate, revaluation.Status, c =>
+        {
+            c.Item().Text($"Comisia constată valoarea justă a mijloacelor fixe de mai jos, din raportul de evaluare, și efectul reevaluării, cu efect din " +
+                $"luna {month}.{(revaluation.Status == 1 ? " Efectul este calculat pe ciornă, înainte de validare." : string.Empty)}");
+            if (revaluation.ReasonName is not null)
+            {
+                c.Item().Text(t => { t.Span("Motivul: ").Bold(); t.Span(revaluation.ReasonName); });
+            }
+
+            c.Item().Table(table =>
+            {
+                table.ColumnsDefinition(cols =>
+                {
+                    cols.ConstantColumn(26);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(4);
+                    cols.RelativeColumn(1.3f);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                    cols.RelativeColumn(2);
+                });
+                Header(table, "Nr. crt.", "Nr. de inventar", "Denumirea", "Regim", "Valoarea netă înainte", "Valoarea justă", "Modificarea brută",
+                    "Amortizarea și deprecierea", "Rezerva (105)", "Venit (+) / cheltuială (−)");
+                var i = 0;
+                foreach (var l in lines)
+                {
+                    Cell(table, (++i).ToString(CultureInfo.InvariantCulture));
+                    Cell(table, l.InventoryNumber);
+                    Cell(table, l.ReplacementCost is { } cost ? $"{l.AssetName} (cost de înlocuire {Money(cost)})" : l.AssetName);
+                    Cell(table, BookName(l.BookCode));
+                    Cell(table, Money(l.NetBefore), right: true);
+                    Cell(table, Money(l.FairValue), right: true);
+                    Cell(table, Money(l.GrossDelta), right: true);
+                    Cell(table, Money(l.DepreciationDelta + l.ImpairmentDelta), right: true);
+                    Cell(table, Money(l.ReserveDelta), right: true);
+                    Cell(table, Money(l.Result), right: true);
+                }
+            });
+
+            var book = lines.Where(l => l.BookCode == "BOOK").ToList();
+            c.Item().Text(t =>
+            {
+                t.Span("Total contabil: ").Bold();
+                t.Span($"valoarea netă înainte {Money(book.Sum(l => l.NetBefore))}, valoarea justă {Money(book.Sum(l => l.FairValue))}, rezerva " +
+                    $"{Money(book.Sum(l => l.ReserveDelta))}, rezultatul {Money(book.Sum(l => l.Result))}.");
+            });
+
+            // Raspunsul 6: la fisele cu valoarea neta zero, regula aplicata e cea din politica contabila (textul setarii firmei).
+            var zero = lines.Where(l => l.ZeroNet).Select(l => l.InventoryNumber).Distinct(StringComparer.Ordinal).ToList();
+            if (zero.Count > 0)
+            {
+                c.Item().Text(t =>
+                {
+                    t.Span("Fișe cu valoarea netă zero: ").Bold();
+                    t.Span(string.Join(", ", zero) + ".");
+                });
+                if (!string.IsNullOrWhiteSpace(policyText))
+                {
+                    c.Item().Border(0.5f).Padding(6).Text(t => { t.Span("Politica contabilă: ").Bold(); t.Span(policyText); });
+                }
+            }
+
+            Notes(c, revaluation.Notes);
+            Commission(c);
+        });
+    }
+
+    private static string BookName(string bookCode) => bookCode switch { "BOOK" => "contabil", "TAX" => "fiscal", _ => bookCode };
+
     private static decimal? Out(AssetRestructureDto r, long assetId)
     {
         var rows = r.Effects.Where(e => e.AssetId == assetId && e.BookCode == "BOOK" && e.MovementType.EndsWith("_OUT", StringComparison.Ordinal)).ToList();

@@ -30,6 +30,9 @@ public interface IOperationFormPrinter
 
     /// <summary>Procesul-verbal de scoatere din folosinta a obiectelor de inventar (M6.3): casarea sau lipsa, cu comisia si materialele recuperate.</summary>
     byte[] InUseWriteOff(InUse.InUseOperationDto operation, string? warehouseName, CompanySnapshotDto company);
+
+    /// <summary>Procesul-verbal de reevaluare (plan 5.1, E12); policyText = politica contabila tiparita la fisele cu valoarea neta zero.</summary>
+    byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company);
 }
 
 /// <summary>Bonul de miscare 14-2-3A al bonului (de regula validat; ciorna se tipareste marcata).</summary>

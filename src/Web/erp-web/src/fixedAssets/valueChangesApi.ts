@@ -239,6 +239,8 @@ export const attachmentApi = {
 
 export const REVALUATION = 'REVALUATION';
 export const REVALUATION_BEHAVIOR = 'ValueChange.Revaluation';
+/** Procesul-verbal de reevaluare tipărit (plan 5.1, E12): ciorna are efectul calculat ca la validare. */
+export const revaluationReportPath = (id: number) => `/api/fixed-assets/value-changes/${String(id)}/revaluation-report`;
 
 /** O linie a reevaluarii: valoarea justa din raport (obligatorie) si, optional, durata ramasa noua; efectul il calculeaza serverul la validare. */
 export interface RevaluationLineDraft {

@@ -149,6 +149,10 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
             preview.DecreaseAmount));
         Assert.Contains(preview.Note, n => n.Operation == "REV_RESERVE_DOWN" && n.Amount == 11_000m && n.DebitAccount == "105");
         Assert.Contains(preview.Note, n => n.Operation == "REV_LOSS" && n.Amount == 7_000m && n.DebitAccount == "6813");
+        // Procesul-verbal al ciornei (plan 5.1, E12): efectul calculat ca la validare.
+        var draftReport = await Send(new PrintRevaluationReport(draft.Id));
+        Assert.StartsWith("pv-reevaluare-ciorna-", draftReport.FileName, StringComparison.Ordinal);
+        Assert.Equal("%PDF"u8.ToArray(), draftReport.Content.Take(4).ToArray());
 
         // Documentul se valideaza doar intreg (65406); fara platforma, validarea trece.
         await Send(new AttachValueChangeDocument(draft.Id, "Raport ANEVAR clădiri 2026.pdf", "%PDF-1.4 raport"u8.ToArray()));
@@ -162,6 +166,12 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
 
         Assert.Equal((90_000m, 0m, 0m, 10_000m), await Balance(sediu));
         Assert.Equal((63_000m, 0m, 0m, 0m), await Balance(magazie));
+        // Procesul-verbal al documentului validat: valoarea neta dinainte din valoarea justa si efectul din jurnal.
+        var report = RevaluationReport.FromBooks(await Send(new GetAssetValueChange(saved.Id))).Where(l => l.BookCode == "BOOK")
+            .ToDictionary(l => l.InventoryNumber, l => (l.NetBefore, l.FairValue, l.ReserveDelta, l.Result));
+        Assert.Equal((80_000m, 90_000m, 10_000m, 0m), report[number[sediu]]);
+        Assert.Equal((81_000m, 63_000m, -11_000m, -7_000m), report[number[magazie]]);
+        Assert.Equal("%PDF"u8.ToArray(), (await Send(new PrintRevaluationReport(saved.Id))).Content.Take(4).ToArray());
         await Post<MijlocFixModificat>(nameof(MijlocFixModificat), "assetValueChangeId", saved.Id, FixedAssetDocumentTypes.AssetValueChange);
         var entries = await Entries(FixedAssetDocumentTypes.AssetValueChange, saved.Id);
         Assert.Contains(entries, e => e.Account == "105" && e.Debit == 11_000m && e.Credit == 10_000m);

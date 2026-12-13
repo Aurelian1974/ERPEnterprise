@@ -468,7 +468,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
 - Obiectele de inventar la eticheta deteriorată: seria (pozițiile nu au câmp de serie) și coada etichetelor de reînnoit (nu există tipărirea etichetelor pentru obiectele de inventar); așteaptă decizia, întrebarea E9 din sesiunea 6 (M7.7a).
 - DataMatrix cu mai multe câmpuri: așteaptă decizia (câmpurile, separatorul și citirea la scanare), întrebarea E10 din sesiunea 6 (M7.7b).
-- Raportul reevaluării (procesul-verbal tipărit) cu textul politicii contabile pentru fișele cu valoarea netă zero, dintr-o setare a firmei (M4.4; răspunsul 6).
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
 - Previzualizarea cu discount pe linie înainte de salvare (M5.3).
 - Decizia de imputare tipărită (macheta m5-04) (M5.6).
@@ -495,7 +494,7 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 | 3 | Deșeurile din casare | `3028` / `3024` implicit, fără `371` | făcut (12.12.2026): grupa articolului → rolul `RecoveredMaterialStock` → gestiunea |
 | 4 | Sponsorizarea | valoarea netă (+ TVA autofactură) | rămâne; avertismentul: făcut (12.12.2026); TVA și plafonul: 5.5 |
 | 5 | `105` = `1175` | plan-umbră la cost istoric, plafon, politică | făcut (12.12.2026): planul-umbră la metoda liniară; plafonul și politica existau |
-| 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | făcut (12.12.2026): costul de înlocuire pe linie; textul politicii: raportul reevaluării, 5.1 Ecrane |
+| 6 | Reevaluarea cu valoarea netă zero | acceptată, cu costul de înlocuire și durata obligatorie | făcut (12.12.2026): costul de înlocuire pe linie; textul politicii în procesul-verbal de reevaluare (13.12.2026, E12) |
 | 7 | Rezerva la ieșire | după deductibilitatea ieșirii | lipsurile: făcut (12.12.2026), cu indicatorul de calamitate; 5.4 (aportul simplu) |
 | 8 | Reluarea deprecierii | baza brută; planul de acum scade deprecierea | făcut cu plafonul separat la reluare (`65422`, 12.12.2026) |
 | 9 | Reclasificarea | durata rămâne; la corectarea încadrării se recalculează | făcut (cauza pe linie, 12.12.2026) |

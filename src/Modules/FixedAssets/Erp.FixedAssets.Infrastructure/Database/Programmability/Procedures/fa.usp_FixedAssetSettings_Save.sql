@@ -23,7 +23,8 @@ CREATE OR ALTER PROCEDURE fa.usp_FixedAssetSettings_Save
     @PlacementAccountAnalytics  tinyint = NULL,
     @CustodyAccountAnalytics    bit = NULL,
     @InUsePersonAnalytics       bit = NULL,
-    @OpeningRequiresBalance     bit = NULL
+    @OpeningRequiresBalance     bit = NULL,
+    @RevaluationPolicyText      nvarchar(2000) = NULL
 AS
 BEGIN
     -- Salvarea setarilor firmei (02.15 M1 3.11). IfrsEnabledAt se pune la prima activare a regimului IFRS si se pastreaza (4.5).
@@ -68,6 +69,9 @@ BEGIN
         InUsePersonAnalytics = ISNULL(@InUsePersonAnalytics, InUsePersonAnalytics),
         -- Preluarea initiala validata numai la egalitatea cu balanta de deschidere (M2 7, 65105); NULL = neschimbat.
         OpeningRequiresBalance = ISNULL(@OpeningRequiresBalance, OpeningRequiresBalance),
+        -- Textul politicii contabile din procesul-verbal de reevaluare (raspunsul 6); NULL = neschimbat, gol = sters.
+        RevaluationPolicyText = CASE WHEN @RevaluationPolicyText IS NULL THEN RevaluationPolicyText
+                                     ELSE NULLIF(TRIM(@RevaluationPolicyText), N'') END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId;
 
