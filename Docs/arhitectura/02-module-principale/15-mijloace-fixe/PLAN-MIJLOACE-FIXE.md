@@ -491,6 +491,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Verificarea vizuală: ecranele M1, capturile `test-results/fa-m4` rămase, formularele M4.10, procesul-verbal de casare (M5.1), PDF-ul fișei pe persoană (M6.5), m7-04 și m7-06, coloanele primitorilor și importul în capturi (M6.2, M6.4).
 - Teste de volum: A9 cu 1.000 de facturi `FV-MF` (M5.3); M6-A5 cu 10.000 de documente în SQL (M6.3); M3-A9 (20.000 de linii sub 10 s) a durat 11,8 s în paralel cu Finanțele, de urmărit după linia `GRANT_RELEASE` (M7.8).
 - Test de integrare pentru sursa „investiție în curs” a modernizării manuale (M4.2).
+- Verificarea vizuală a ecranelor din sesiunea 5: felul necorporalei în fișa grupei, profilul superaccelerat, „Adaugă primitor” pe bonul de consum, componentele sub bunul principal în m7-01 și în listele PDF, mesajul „componentă a MF” la scanare (M1, M6.2, M7.1).
 
 ### 5.2 Întrebări pentru contabil
 
