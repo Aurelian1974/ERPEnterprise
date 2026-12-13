@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.InUse;
 
 namespace Erp.FixedAssets.Infrastructure.InUse;
@@ -13,10 +14,10 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_EmployeeHandover_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new EmployeeHandoverListItemDto(r.Id, r.Number, r.EmployeeId, r.EmployeeName, DateOnly.FromDateTime(r.OpenedOn),
-            DateOnly.FromDateTime(r.LeaveDate), r.Status, r.ChargeTotal, r.Items, r.Resolved))];
+            DateOnly.FromDateTime(r.LeaveDate), r.Status, FaAmounts.Money(r.ChargeTotal), r.Items, r.Resolved))];
     }
 
-    public async Task<EmployeeHandoverDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<EmployeeHandoverData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_EmployeeHandover_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -26,10 +27,10 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
             return null;
         }
 
-        var items = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(i => new EmployeeHandoverItemDto(i.Id, i.Kind, i.AssetId, i.InUseRecordId,
+        var items = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(i => new EmployeeHandoverItemData(i.Id, i.Kind, i.AssetId, i.InUseRecordId,
             i.Code, i.Name, i.LocationName, i.Quantity, i.Value, i.Resolution, i.ResolutionDocumentType, i.ResolutionDocumentId, i.DocumentNumber,
             i.DocumentTransactionCode, (byte?)i.DocumentStatus, i.ThirdPartyAssetId)).ToList();
-        return new EmployeeHandoverDto(h.Id, h.Number, h.EmployeeId, h.EmployeeName, DateOnly.FromDateTime(h.OpenedOn), DateOnly.FromDateTime(h.LeaveDate),
+        return new EmployeeHandoverData(h.Id, h.Number, h.EmployeeId, h.EmployeeName, DateOnly.FromDateTime(h.OpenedOn), DateOnly.FromDateTime(h.LeaveDate),
             h.SuccessorEmployeeId, h.SuccessorName, h.Status, h.ChargeTotal, h.Notes, items, h.RowVersion);
     }
 

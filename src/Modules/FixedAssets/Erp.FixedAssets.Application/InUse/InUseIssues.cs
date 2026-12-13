@@ -13,17 +13,17 @@ namespace Erp.FixedAssets.Application.InUse;
 // miscarile ISSUE, apoi evenimentul ObiectInventarDatInFolosinta. OBF-BC (din bonul de consum, M6.2) poarta nota extrabilantiera 8035 in partida
 // simpla; OBF-INI (preluarea initiala) nu are nota: soldul 8035 vine din balanta de deschidere.
 
-public sealed record InUseIssueLineDto(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
+public sealed record InUseIssueLineData(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
     string UomCode, decimal Quantity, decimal UnitValue, decimal Amount, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
     int? CostCenterId, string? CostCenterName, string? Notes, DateOnly? PlacedOn = null);
 
 /// <summary>O pozitie creata la validare: numarul individual (cand exista), cantitatea si valoarea curenta din jurnal.</summary>
-public sealed record InUseIssueRecordDto(long Id, long IssueLineId, string? IndividualNumber, decimal Quantity, decimal Value);
+public sealed record InUseIssueRecordData(long Id, long IssueLineId, string? IndividualNumber, decimal Quantity, decimal Value);
 
 /// <summary>Darea in folosinta (m6-02). Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat. Behavior: InUse.FromStockIssue sau InUse.OpeningBalance.</summary>
-public sealed record InUseIssueDto(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateOnly DocumentDate,
+public sealed record InUseIssueData(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateOnly DocumentDate,
     long? SourceStockIssueId, string? SourceNumber, bool PostsOffBalance, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate,
-    string? ReversalReason, DateTime CreatedAt, int CreatedBy, IReadOnlyList<InUseIssueLineDto> Lines, IReadOnlyList<InUseIssueRecordDto> Records,
+    string? ReversalReason, DateTime CreatedAt, int CreatedBy, IReadOnlyList<InUseIssueLineData> Lines, IReadOnlyList<InUseIssueRecordData> Records,
     byte[] RowVersion)
 {
     public decimal Amount => Lines.Sum(l => l.Amount);
@@ -31,7 +31,7 @@ public sealed record InUseIssueDto(long Id, int TransactionTypeId, string Transa
 
 /// <summary>PendingCount: liniile fara persoana si fara locatie (lista „De dat in folosinta”).</summary>
 public sealed record InUseIssueListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Status, string? SourceNumber,
-    int LineCount, int PendingCount, decimal Amount);
+    int LineCount, int PendingCount, string Amount);
 
 /// <summary>O pozitie in folosinta la data ceruta (m6-01): cantitatea si valoarea din jurnalul miscarilor.</summary>
 public sealed record InUseRecordRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
@@ -76,7 +76,7 @@ public interface IInUseIssueStore
 {
     Task<IReadOnlyList<InUseIssueListItemDto>> ListAsync(int companyId, byte? status, bool pending, CancellationToken ct);
 
-    Task<InUseIssueDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<InUseIssueData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedInUseIssue> SaveAsync(InUseIssueRecord record, int userId, CancellationToken ct);
 
@@ -231,7 +231,7 @@ public static class InUseCalculations
     /// Bucatile liniilor la validare. Cu numere individuale, o linie de n bucati da n pozitii de cantitate 1, fiecare cu valoarea unitara rotunjita, iar
     /// ultima preia diferenta pana la valoarea liniei (suma bucatilor = valoarea liniei). Fara numere individuale, o pozitie pe linie.
     /// </summary>
-    public static IReadOnlyList<InUsePiece> Pieces(IEnumerable<InUseIssueLineDto> lines, bool individualNumbers, Func<decimal, decimal> roundAmount)
+    public static IReadOnlyList<InUsePiece> Pieces(IEnumerable<InUseIssueLineData> lines, bool individualNumbers, Func<decimal, decimal> roundAmount)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(roundAmount);
@@ -298,7 +298,7 @@ internal sealed class InUseIssueQueryHandlers(IInUseIssueStore store, ICurrentCo
         store.ListAsync(context.CompanyId, request.Status, request.Pending, cancellationToken);
 
     public async Task<InUseIssueDto> Handle(GetInUseIssue request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InUseRules.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InUseRules.NotFound()).ToDto();
 
     public Task<InUseRecordPage> Handle(GetInUseRecords request, CancellationToken cancellationToken) =>
         store.ListRecordsAsync(context.CompanyId, request.AtDate ?? BusinessDay.Today(time), request.EmployeeId, request.LocationId, request.ItemId,
@@ -407,7 +407,7 @@ internal sealed class InUseIssueCommandHandlers(IInUseIssueStore store, InUseIss
     /// Liniile unei dari din bonul de consum: articolul, valoarea unitara si cantitatea raman ale bonului. O linie a bonului (SourceLineId) se poate
     /// imparti intre primitori: cantitatile insumeaza cantitatea ei, iar valorile se rotunjesc cu ultima linie care preia diferenta pana la valoarea ei.
     /// </summary>
-    private async Task<IReadOnlyList<InUseIssueLineRecord>> FromSourceAsync(InUseIssueDto document, IReadOnlyList<InUseIssueLineInput> input,
+    private async Task<IReadOnlyList<InUseIssueLineRecord>> FromSourceAsync(InUseIssueData document, IReadOnlyList<InUseIssueLineInput> input,
         CancellationToken ct)
     {
         var sources = document.Lines.GroupBy(l => l.SourceLineId).ToDictionary(g => g.Key ?? 0, g => g.ToList());

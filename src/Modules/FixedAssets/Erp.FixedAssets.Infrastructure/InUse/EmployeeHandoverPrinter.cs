@@ -17,7 +17,7 @@ public sealed class EmployeeHandoverPrinter : IEmployeeHandoverPrinter
 
     private static readonly string[] Resolutions = ["—", "Predat succesorului", "Restituit", "Rămâne pe locație", "Lipsă", "Casat"];
 
-    public byte[] Print(EmployeeHandoverDto handover, CompanySnapshotDto company)
+    public byte[] Print(EmployeeHandoverData handover, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(handover);
         ArgumentNullException.ThrowIfNull(company);

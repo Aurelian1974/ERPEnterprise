@@ -67,7 +67,7 @@ public sealed class ThirdPartyHandoverIntegrationTests(FixedAssetsDatabase datab
         Assert.Equal(2, handover.Items.Count(i => i.Kind == "BT"));
         var drillItem = handover.Items.Single(i => i.ThirdPartyAssetId == drill.Id);
         var compressorItem = handover.Items.Single(i => i.ThirdPartyAssetId == compressor.Id);
-        Assert.Equal(12_500m, drillItem.Value);
+        Assert.Equal("12500.00", drillItem.Value);
 
         // Lipsa si documentele nu se aplica bunului tertilor.
         Assert.Equal("FA_HANDOVER_DOCUMENT_MISMATCH", (await Assert.ThrowsAnyAsync<ErpException>(() =>

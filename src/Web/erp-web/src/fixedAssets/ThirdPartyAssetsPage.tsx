@@ -28,7 +28,7 @@ const emptyDraft = (): ThirdPartyDraft => ({
 
 const fromRow = (r: ThirdPartyAsset): ThirdPartyDraft => ({
   id: r.id, kind: r.kind, inventoryNumber: r.inventoryNumber ?? '', allocateNumber: false, name: r.name, owner: { id: r.ownerPartnerId, name: r.ownerName },
-  contractNumber: r.contractNumber ?? '', contractStart: r.contractStart ?? '', contractEnd: r.contractEnd ?? '', declaredValue: r.declaredValue,
+  contractNumber: r.contractNumber ?? '', contractStart: r.contractStart ?? '', contractEnd: r.contractEnd ?? '', declaredValue: Number(r.declaredValue),
   locationId: r.locationId, employeeId: r.employeeId ?? 0, receivedOn: r.receivedOn, notes: r.notes ?? '', rowVersion: r.rowVersion,
 });
 

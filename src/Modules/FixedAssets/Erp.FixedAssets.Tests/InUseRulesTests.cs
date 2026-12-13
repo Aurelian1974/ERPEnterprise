@@ -7,7 +7,7 @@ namespace Erp.FixedAssets.Tests;
 /// <summary>Regulile pure ale darii in folosinta (02.15 M6 3.1; pasul M6.1): bucatile liniilor si nota extrabilantiera 8035.</summary>
 public sealed class InUseRulesTests
 {
-    private static InUseIssueLineDto Line(long id, decimal quantity, decimal unit, decimal amount) =>
+    private static InUseIssueLineData Line(long id, decimal quantity, decimal unit, decimal amount) =>
         new(id, (short)id, null, 5, "SC-ERG", "Scaun ergonomic", null, "BUC", quantity, unit, amount, 7, "Pop Mihai", null, null, null, null, null);
 
     private static InUsePositionValue Position(long id, int? employee, decimal value, int? costCenter = 12) =>

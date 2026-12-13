@@ -8,14 +8,14 @@ namespace Erp.FixedAssets.Infrastructure.InUse;
 /// <summary>Bunurile tertilor (fa.usp_ThirdPartyAsset_*; pasul M6.7).</summary>
 public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetStore
 {
-    public async Task<IReadOnlyList<ThirdPartyAssetDto>> ListAsync(int companyId, byte? status, int? ownerPartnerId, int? employeeId, DateOnly? expiringBy,
+    public async Task<IReadOnlyList<ThirdPartyAssetData>> ListAsync(int companyId, byte? status, int? ownerPartnerId, int? employeeId, DateOnly? expiringBy,
         long? id, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<Row>(Command("fa.usp_ThirdPartyAsset_List", new
         {
             CompanyId = companyId, Status = status, OwnerPartnerId = ownerPartnerId, EmployeeId = employeeId, ExpiringBy = Day(expiringBy), Id = id,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new ThirdPartyAssetDto(r.Id, r.Kind, r.OffBalanceAccountCode, r.InventoryNumber, r.Name, r.OwnerPartnerId, r.OwnerName,
+        return [.. rows.Select(r => new ThirdPartyAssetData(r.Id, r.Kind, r.OffBalanceAccountCode, r.InventoryNumber, r.Name, r.OwnerPartnerId, r.OwnerName,
             r.ContractNumber, Date(r.ContractStart), Date(r.ContractEnd), r.DeclaredValue, r.LocationId, r.LocationName, r.EmployeeId, r.EmployeeName,
             DateOnly.FromDateTime(r.ReceivedOn), Date(r.ReturnedOn), r.Status, r.Notes, r.RowVersion))];
     }

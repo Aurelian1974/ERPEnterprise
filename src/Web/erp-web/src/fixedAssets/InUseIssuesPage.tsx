@@ -11,6 +11,7 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
+import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
@@ -167,7 +168,7 @@ function InUseLines({ document }: { readonly document: InUseIssue }) {
             <tr key={l.id}>
               <td>{l.lineNumber}</td>
               <td><span className="mono">{l.itemCode}</span> {l.itemName}</td>
-              <td className="num">{l.quantity} {l.uomCode}</td>
+              <td className="num">{quantityText(l.quantity)} {l.uomCode}</td>
               <td className="num">{money(l.amount)}</td>
               <td>{l.employeeName ?? '—'}</td>
               <td>{l.locationName ?? '—'}{l.costCenterName == null ? '' : ` · ${l.costCenterName}`}</td>
@@ -183,8 +184,8 @@ function InUseLines({ document }: { readonly document: InUseIssue }) {
 const draftOf = (document: InUseIssue | undefined): InUseDraft => ({
   date: document?.documentDate ?? todayIso(), notes: document?.notes ?? '',
   lines: (document?.lines ?? []).map((l) => ({
-    lineNumber: l.lineNumber, sourceLineId: l.sourceLineId, itemId: l.itemId, itemLabel: `${l.itemCode} · ${l.itemName}`, quantity: String(l.quantity),
-    unitValue: String(l.unitValue), employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId, placedOn: l.placedOn ?? null,
+    lineNumber: l.lineNumber, sourceLineId: l.sourceLineId, itemId: l.itemId, itemLabel: `${l.itemCode} · ${l.itemName}`, quantity: l.quantity,
+    unitValue: l.unitValue, employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId, placedOn: l.placedOn ?? null,
   })),
 });
 

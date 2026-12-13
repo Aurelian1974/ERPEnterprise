@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Contracts;
 
@@ -14,10 +15,10 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_InUseIssue_List",
             new { CompanyId = companyId, Status = status, Pending = pending }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new InUseIssueListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Status,
-            r.SourceNumber, r.LineCount, r.PendingCount, r.Amount))];
+            r.SourceNumber, r.LineCount, r.PendingCount, FaAmounts.Money(r.Amount)))];
     }
 
-    public async Task<InUseIssueDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<InUseIssueData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseIssue_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -29,13 +30,13 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
         var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
         var records = await grid.ReadAsync<RecordRow>().ConfigureAwait(false);
-        return new InUseIssueDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Number, DateOnly.FromDateTime(h.DocumentDate),
+        return new InUseIssueData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Number, DateOnly.FromDateTime(h.DocumentDate),
             h.SourceStockIssueId, h.SourceNumber, h.PostsOffBalance, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt,
             h.CreatedBy,
-            [.. lines.Select(l => new InUseIssueLineDto(l.Id, l.LineNumber, l.SourceLineId, l.ItemId, l.ItemCode, l.ItemName, l.ItemVariantId, l.UomCode,
+            [.. lines.Select(l => new InUseIssueLineData(l.Id, l.LineNumber, l.SourceLineId, l.ItemId, l.ItemCode, l.ItemName, l.ItemVariantId, l.UomCode,
                 l.Quantity, l.UnitValue, l.Amount, l.EmployeeId, l.EmployeeName, l.LocationId, l.LocationName, l.CostCenterId, l.CostCenterName, l.Notes,
                 Date(l.PlacedOn)))],
-            [.. records.Select(r => new InUseIssueRecordDto(r.Id, r.IssueLineId, r.IndividualNumber, r.Quantity, r.Value))],
+            [.. records.Select(r => new InUseIssueRecordData(r.Id, r.IssueLineId, r.IndividualNumber, r.Quantity, r.Value))],
             h.RowVersion);
     }
 

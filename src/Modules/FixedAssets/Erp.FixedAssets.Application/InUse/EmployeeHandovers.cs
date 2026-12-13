@@ -25,16 +25,16 @@ public static class HandoverResolutions
 /// Pozitia predarii: mijlocul fix (MF), obiectul de inventar (OB) sau bunul tertilor (BT, pasul M7.7b; fara document: DocumentStatus 3 cand bunul e
 /// in starea ceruta de rezolvare, restituit sau inca activ).
 /// </summary>
-public sealed record EmployeeHandoverItemDto(long Id, string Kind, long? AssetId, long? InUseRecordId, string? Code, string Name, string? LocationName,
+public sealed record EmployeeHandoverItemData(long Id, string Kind, long? AssetId, long? InUseRecordId, string? Code, string Name, string? LocationName,
     decimal Quantity, decimal Value, byte? Resolution, string? ResolutionDocumentType, long? ResolutionDocumentId, string? DocumentNumber,
     string? DocumentTransactionCode, byte? DocumentStatus, long? ThirdPartyAssetId = null);
 
-public sealed record EmployeeHandoverDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
-    int? SuccessorEmployeeId, string? SuccessorName, byte Status, decimal? ChargeTotal, string? Notes, IReadOnlyList<EmployeeHandoverItemDto> Items,
+public sealed record EmployeeHandoverData(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
+    int? SuccessorEmployeeId, string? SuccessorName, byte Status, decimal? ChargeTotal, string? Notes, IReadOnlyList<EmployeeHandoverItemData> Items,
     byte[] RowVersion);
 
 public sealed record EmployeeHandoverListItemDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
-    byte Status, decimal? ChargeTotal, int Items, int Resolved);
+    byte Status, string? ChargeTotal, int Items, int Resolved);
 
 public sealed record SavedEmployeeHandover(long Id, byte[] RowVersion);
 
@@ -48,7 +48,7 @@ public interface IEmployeeHandoverStore
 {
     Task<IReadOnlyList<EmployeeHandoverListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct);
 
-    Task<EmployeeHandoverDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<EmployeeHandoverData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedEmployeeHandover> OpenAsync(int companyId, int userId, int employeeId, string number, DateOnly openedOn, DateOnly leaveDate,
         int? successorEmployeeId, string? notes, CancellationToken ct);
@@ -136,7 +136,7 @@ public sealed class ResolveEmployeeHandoverItemValidator : AbstractValidator<Res
 /// <summary>Formularul tiparit al predarii (QuestPDF, in Infrastructure).</summary>
 public interface IEmployeeHandoverPrinter
 {
-    byte[] Print(EmployeeHandoverDto handover, CompanySnapshotDto company);
+    byte[] Print(EmployeeHandoverData handover, CompanySnapshotDto company);
 }
 
 internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INumberSeriesService numbers, IOutbox outbox, IEmployeeHandoverPrinter printer,
@@ -150,7 +150,8 @@ internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INu
     public Task<IReadOnlyList<EmployeeHandoverListItemDto>> Handle(GetEmployeeHandovers request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.Status, cancellationToken);
 
-    public Task<EmployeeHandoverDto> Handle(GetEmployeeHandover request, CancellationToken cancellationToken) => LoadAsync(request.Id, cancellationToken);
+    public async Task<EmployeeHandoverDto> Handle(GetEmployeeHandover request, CancellationToken cancellationToken) =>
+        (await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false)).ToDto();
 
     public async Task<SavedEmployeeHandover> Handle(OpenEmployeeHandover request, CancellationToken cancellationToken)
     {
@@ -202,7 +203,7 @@ internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INu
         return new ExportedFile($"predare-la-plecare-{name}.pdf", "application/pdf", printer.Print(handover, company));
     }
 
-    private async Task<EmployeeHandoverDto> LoadAsync(long id, CancellationToken ct) =>
+    private async Task<EmployeeHandoverData> LoadAsync(long id, CancellationToken ct) =>
         await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false)
         ?? throw ErpException.NotFound(FixedAssetErrorCodes.NotFound, "Predarea la plecare nu există în firma curentă.");
 }

@@ -130,7 +130,7 @@ export const handoverApi = {
       body: {
         transactionTypeId: c.transactionId, documentDate: c.date, reason: notes, notes: null,
         lines: [{
-          lineNumber: 1, inUseRecordId: item.inUseRecordId ?? 0, quantity: item.quantity,
+          lineNumber: 1, inUseRecordId: item.inUseRecordId ?? 0, quantity: Number(item.quantity),
           toEmployeeId: resolution === 1 ? c.successorId : null, toLocationId: plan.needsLocation ? c.locationId : null,
           condition: resolution === 2 ? 1 : null, treatment: resolution === 4 ? 1 : null, chargeEmployeeId: resolution === 4 ? c.employeeId : null,
         }],

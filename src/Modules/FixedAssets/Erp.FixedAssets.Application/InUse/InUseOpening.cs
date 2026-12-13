@@ -17,14 +17,14 @@ namespace Erp.FixedAssets.Application.InUse;
 /// Evidenta in folosinta (cu ciorna, daca e data) fata de soldul contului 8035 la data. Employees: cu analiticul pe persoana, persoanele cu diferenta
 /// (EmployeeId null = fara persoana); fara analitic, null.
 /// </summary>
-public sealed record InUseOpeningCheckDto(DateOnly Date, decimal Register, decimal Ledger, decimal Difference, bool Balanced,
-    IReadOnlyList<InUseOpeningEmployeeDto>? Employees = null);
+public sealed record InUseOpeningCheckData(DateOnly Date, decimal Register, decimal Ledger, decimal Difference, bool Balanced,
+    IReadOnlyList<InUseOpeningEmployeeData>? Employees = null);
 
 /// <summary>Diferenta pe o persoana: evidenta, soldul analiticului 8035 al persoanei si diferenta.</summary>
-public sealed record InUseOpeningEmployeeDto(int? EmployeeId, decimal Register, decimal Ledger, decimal Difference);
+public sealed record InUseOpeningEmployeeData(int? EmployeeId, decimal Register, decimal Ledger, decimal Difference);
 
 /// <summary>Rezultatul importului: ciorna creata (numai fara erori), randurile, valoarea si erorile pe rand.</summary>
-public sealed record InUseOpeningImportDto(long? Id, byte[]? RowVersion, int Rows, decimal Total, IReadOnlyList<string> Errors);
+public sealed record InUseOpeningImportDto(long? Id, byte[]? RowVersion, int Rows, string Total, IReadOnlyList<string> Errors);
 
 /// <summary>Un rand al preluarii; PlacedOn = data darii (coloana optionala DataDarii, ceruta de un client; plan 5.1), null = data documentului.</summary>
 public sealed record InUseOpeningRow(int RowNumber, string ItemCode, string? EmployeeNo, string? LocationCode, string? CostCenterCode, decimal Quantity,
@@ -136,7 +136,7 @@ public static class InUseOpeningImport
 /// </summary>
 public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQuery ledger, IFixedAssetConfigurationStore configuration, ICurrentContext context)
 {
-    public async Task<InUseOpeningCheckDto> CheckAsync(DateOnly date, IReadOnlyList<(int? EmployeeId, decimal Amount)> pending, CancellationToken ct)
+    public async Task<InUseOpeningCheckData> CheckAsync(DateOnly date, IReadOnlyList<(int? EmployeeId, decimal Amount)> pending, CancellationToken ct)
     {
         var register = await store.SubledgerByEmployeeAsync(context.CompanyId, date, ct).ConfigureAwait(false);
         var balances = await ledger.GetEmployeeBalancesAsync(context.CompanyId, date, [InUseOpeningImport.LedgerRole], ct).ConfigureAwait(false);
@@ -145,14 +145,14 @@ public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQu
     }
 
     /// <summary>Totalul si, cu analiticul pe persoana, diferentele pe persoana; echilibrat numai daca totalul si fiecare persoana sunt egale.</summary>
-    public static InUseOpeningCheckDto Compare(DateOnly date, IReadOnlyList<(int? EmployeeId, decimal Amount)> register,
+    public static InUseOpeningCheckData Compare(DateOnly date, IReadOnlyList<(int? EmployeeId, decimal Amount)> register,
         IReadOnlyList<(int? EmployeeId, decimal Amount)> ledger, bool byEmployee)
     {
         ArgumentNullException.ThrowIfNull(register);
         ArgumentNullException.ThrowIfNull(ledger);
         var total = register.Sum(r => r.Amount);
         var ledgerTotal = ledger.Sum(l => l.Amount);
-        List<InUseOpeningEmployeeDto>? employees = null;
+        List<InUseOpeningEmployeeData>? employees = null;
         if (byEmployee)
         {
             employees = [.. register.Select(r => r.EmployeeId).Concat(ledger.Select(l => l.EmployeeId)).Distinct()
@@ -160,14 +160,14 @@ public sealed class InUseOpeningCheck(IInUseIssueStore store, ISubledgerLedgerQu
                     Ledger: ledger.Where(l => l.EmployeeId == e).Sum(l => l.Amount)))
                 .Where(e => e.Register != e.Ledger)
                 .OrderBy(e => e.Employee ?? 0)
-                .Select(e => new InUseOpeningEmployeeDto(e.Employee, e.Register, e.Ledger, e.Register - e.Ledger))];
+                .Select(e => new InUseOpeningEmployeeData(e.Employee, e.Register, e.Ledger, e.Register - e.Ledger))];
         }
 
-        return new InUseOpeningCheckDto(date, total, ledgerTotal, total - ledgerTotal, total == ledgerTotal && (employees is null || employees.Count == 0),
+        return new InUseOpeningCheckData(date, total, ledgerTotal, total - ledgerTotal, total == ledgerTotal && (employees is null || employees.Count == 0),
             employees);
     }
 
-    public static ErpException Mismatch(InUseOpeningCheckDto check)
+    public static ErpException Mismatch(InUseOpeningCheckData check)
     {
         ArgumentNullException.ThrowIfNull(check);
         var ro = CultureInfo.GetCultureInfo("ro-RO");
@@ -265,13 +265,13 @@ internal sealed class InUseOpeningHandlers(IInUseIssueStore store, IAssetOpening
                 errors.Add("Fișierul nu are nicio poziție.");
             }
 
-            return new InUseOpeningImportDto(null, null, parsed.Rows.Count, total, errors);
+            return new InUseOpeningImportDto(null, null, parsed.Rows.Count, FaAmounts.Money(total), errors);
         }
 
         var saved = await store.SaveAsync(new InUseIssueRecord(null, context.CompanyId, tx.Id, request.OpeningDate, null, null, PostsOffBalance: false,
             $"Import {request.FileName}", lines, null), context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.InUseIssue", saved.Id, new { Imported = request.FileName, request.OpeningDate, Lines = lines.Count, Value = total });
-        return new InUseOpeningImportDto(saved.Id, saved.RowVersion, parsed.Rows.Count, total, []);
+        return new InUseOpeningImportDto(saved.Id, saved.RowVersion, parsed.Rows.Count, FaAmounts.Money(total), []);
     }
 
     public async Task<InUseOpeningCheckDto> Handle(GetInUseOpeningCheck request, CancellationToken cancellationToken)
@@ -282,7 +282,7 @@ internal sealed class InUseOpeningHandlers(IInUseIssueStore store, IAssetOpening
             pending = [.. draft.Lines.Select(l => (l.EmployeeId, l.Amount))];
         }
 
-        return await check.CheckAsync(request.Date, pending, cancellationToken).ConfigureAwait(false);
+        return (await check.CheckAsync(request.Date, pending, cancellationToken).ConfigureAwait(false)).ToDto();
     }
 }
 

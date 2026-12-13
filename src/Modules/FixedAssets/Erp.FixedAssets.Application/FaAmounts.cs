@@ -18,4 +18,7 @@ public static class FaAmounts
 
     [return: NotNullIfNotNull(nameof(value))]
     public static string? Qty(decimal? value) => value is { } v ? Qty(v) : null;
+
+    /// <summary>Textul unui raspuns FA inapoi in decimal (exporturile care refolosesc interogarile ecranului).</summary>
+    public static decimal Parse(string value) => decimal.Parse(value, NumberStyles.Number, CultureInfo.InvariantCulture);
 }

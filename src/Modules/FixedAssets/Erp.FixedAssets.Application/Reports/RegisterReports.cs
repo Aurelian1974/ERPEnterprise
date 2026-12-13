@@ -433,9 +433,9 @@ internal static class RegisterReportTables
                 {
                     var rows = await sender.Send(new GetThirdPartyAssets(request.Status, request.PartnerId, request.EmployeeId, request.Days), ct)
                         .ConfigureAwait(false);
-                    var notes = new List<string> { $"Bunurile terților la {ReportText.Day(today)}: {rows.Count}, valoarea declarată {ReportText.Money(rows.Sum(r => r.DeclaredValue))}" };
+                    var notes = new List<string> { $"Bunurile terților la {ReportText.Day(today)}: {rows.Count}, valoarea declarată {ReportText.Money(rows.Sum(r => FaAmounts.Parse(r.DeclaredValue)))}" };
                     notes.AddRange(rows.GroupBy(r => r.OffBalanceAccountCode).OrderBy(g => g.Key, StringComparer.Ordinal)
-                        .Select(g => $"Contul {g.Key}: {ReportText.Money(g.Sum(r => r.DeclaredValue))}"));
+                        .Select(g => $"Contul {g.Key}: {ReportText.Money(g.Sum(r => FaAmounts.Parse(r.DeclaredValue)))}"));
                     return (new ReportTable("Bunurile terților", "Bunurile tertilor", [
                             new("number", "Nr. inventar"), new("name", "Denumire"), new("kind", "Felul"), new("account", "Cont"), new("owner", "Proprietar"),
                             new("contract", "Contract"), new("start", "De la"), new("end", "Până la"), new("value", "Valoare declarată", true),
@@ -444,7 +444,7 @@ internal static class RegisterReportTables
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.InventoryNumber, r.Name, r.Kind == ThirdPartyKinds.Rented ? "chirie / leasing" : "custodie",
                             r.OffBalanceAccountCode, r.OwnerName, r.ContractNumber, r.ContractStart is { } cs ? ReportText.Day(cs) : null,
                             r.ContractEnd is { } ce ? ReportText.Day(ce) : null,
-                            ReportText.Money(r.DeclaredValue), r.LocationName, r.EmployeeName, ReportText.Day(r.ReceivedOn),
+                            ReportText.Money(FaAmounts.Parse(r.DeclaredValue)), r.LocationName, r.EmployeeName, ReportText.Day(r.ReceivedOn),
                             r.Status switch { 1 => "activ", 2 => "restituit", _ => "anulat" }])],
                         notes), $"bunuri-terti-{today:yyyyMMdd}");
                 }

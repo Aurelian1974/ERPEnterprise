@@ -97,7 +97,7 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
 
         // Fara primitor: in lista „De dat in folosinta”; validarea e refuzata (65751).
         var pending = await Send(new GetInUseIssues(Pending: true));
-        Assert.Contains(pending, x => x.Id == saved.Id && x.PendingCount == 1 && x.Amount == 3_720m);
+        Assert.Contains(pending, x => x.Id == saved.Id && x.PendingCount == 1 && x.Amount == "3720.00");
         var draft = await Send(new GetInUseIssue(saved.Id));
         Assert.True(draft.PostsOffBalance);
         Assert.Equal("FA_INUSE_RECEIVER_REQUIRED", await Error(() => Send(new ValidateInUseIssue(draft.Id, draft.RowVersion))));
@@ -109,14 +109,14 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
             [new InUseIssueLineInput(1, 501, monitor, null, 1m, 0m, admin, location, null, null),
              new InUseIssueLineInput(2, 501, monitor, null, 2m, 0m, null, location, null, null)], draft.RowVersion));
         draft = await Send(new GetInUseIssue(split.Id));
-        Assert.Equal([(1m, 1_240m), (2m, 2_480m)], draft.Lines.Select(l => (l.Quantity, l.Amount)));
-        Assert.All(draft.Lines, l => Assert.Equal(1_240m, l.UnitValue));
+        Assert.Equal([("1", "1240.00"), ("2", "2480.00")], draft.Lines.Select(l => (l.Quantity, l.Amount)));
+        Assert.All(draft.Lines, l => Assert.Equal("1240", l.UnitValue));
 
         await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion));
         var issued = await Send(new GetInUseIssue(draft.Id));
         Assert.Equal((byte)3, issued.Status);
         Assert.StartsWith("OBF", issued.Number, StringComparison.Ordinal);
-        Assert.Equal([(1m, 1_240m), (2m, 2_480m)], issued.Records.Select(r => (r.Quantity, r.Value)));
+        Assert.Equal([("1", "1240.00"), ("2", "2480.00")], issued.Records.Select(r => (r.Quantity, r.Value)));
         Assert.All(issued.Records, r => Assert.Null(r.IndividualNumber));
 
         var page = await Send(new GetInUseRecords(Date, LocationId: location));
@@ -189,11 +189,11 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
                 [new InUseIssueLineInput(1, null, chair, null, 3m, 333.333333m, admin, null, null, null)]));
             var draft = await Send(new GetInUseIssue(saved.Id));
             Assert.False(draft.PostsOffBalance);
-            Assert.Equal(1_000m, draft.Amount);
+            Assert.Equal("1000.00", draft.Amount);
             // Fara balanta de deschidere in baza de test: preluarea se confirma cu motivul diferentei fata de 8035 (65790, M6.4).
             await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion, "Balanța de deschidere vine ulterior"));
             var issued = await Send(new GetInUseIssue(draft.Id));
-            Assert.Equal([333.33m, 333.33m, 333.34m], issued.Records.Select(r => r.Value));
+            Assert.Equal(["333.33", "333.33", "333.34"], issued.Records.Select(r => r.Value));
             Assert.All(issued.Records, r => Assert.Matches("^OB [0-9]{6}$", r.IndividualNumber!));
             Assert.Equal(3, issued.Records.Select(r => r.IndividualNumber).Distinct().Count());
 

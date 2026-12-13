@@ -17,7 +17,7 @@ public static class ThirdPartyKinds
     public const byte Custody = 2;
 }
 
-public sealed record ThirdPartyAssetDto(long Id, byte Kind, string OffBalanceAccountCode, string? InventoryNumber, string Name, int OwnerPartnerId,
+public sealed record ThirdPartyAssetData(long Id, byte Kind, string OffBalanceAccountCode, string? InventoryNumber, string Name, int OwnerPartnerId,
     string OwnerName, string? ContractNumber, DateOnly? ContractStart, DateOnly? ContractEnd, decimal DeclaredValue, int LocationId, string LocationName,
     int? EmployeeId, string? EmployeeName, DateOnly ReceivedOn, DateOnly? ReturnedOn, byte Status, string? Notes, byte[] RowVersion);
 
@@ -30,7 +30,7 @@ public sealed record ThirdPartyAssetRecord(long? Id, byte Kind, string? Inventor
 /// <summary>Portul bunurilor tertilor (fa.usp_ThirdPartyAsset_*).</summary>
 public interface IThirdPartyAssetStore
 {
-    Task<IReadOnlyList<ThirdPartyAssetDto>> ListAsync(int companyId, byte? status, int? ownerPartnerId, int? employeeId, DateOnly? expiringBy, long? id,
+    Task<IReadOnlyList<ThirdPartyAssetData>> ListAsync(int companyId, byte? status, int? ownerPartnerId, int? employeeId, DateOnly? expiringBy, long? id,
         CancellationToken ct);
 
     Task<(SavedThirdPartyAsset Saved, bool IsNew)> SaveAsync(int companyId, int userId, ThirdPartyAssetRecord record, CancellationToken ct);
@@ -90,10 +90,12 @@ internal sealed class ThirdPartyAssetHandlers(IThirdPartyAssetStore store, IOutb
     : IQueryHandler<GetThirdPartyAssets, IReadOnlyList<ThirdPartyAssetDto>>, ICommandHandler<SaveThirdPartyAsset, SavedThirdPartyAsset>,
     ICommandHandler<CloseThirdPartyAsset, SavedThirdPartyAsset>
 {
-    public Task<IReadOnlyList<ThirdPartyAssetDto>> Handle(GetThirdPartyAssets request, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ThirdPartyAssetDto>> Handle(GetThirdPartyAssets request, CancellationToken cancellationToken)
     {
         DateOnly? by = request.ExpiringDays is { } days ? BusinessDay.Today(time).AddDays(Math.Clamp(days, 0, 3660)) : null;
-        return store.ListAsync(context.CompanyId, request.Status, request.OwnerPartnerId, request.EmployeeId, by, null, cancellationToken);
+        var assets = await store.ListAsync(context.CompanyId, request.Status, request.OwnerPartnerId, request.EmployeeId, by, null, cancellationToken)
+            .ConfigureAwait(false);
+        return [.. assets.Select(a => a.ToDto())];
     }
 
     public async Task<SavedThirdPartyAsset> Handle(SaveThirdPartyAsset request, CancellationToken cancellationToken)
@@ -129,11 +131,11 @@ internal sealed class ThirdPartyAssetHandlers(IThirdPartyAssetStore store, IOutb
         return new SavedThirdPartyAsset(request.Id, version);
     }
 
-    private async Task<ThirdPartyAssetDto> LoadAsync(long id, CancellationToken ct) =>
+    private async Task<ThirdPartyAssetData> LoadAsync(long id, CancellationToken ct) =>
         (await store.ListAsync(context.CompanyId, null, null, null, null, id, ct).ConfigureAwait(false)).SingleOrDefault()
         ?? throw ErpException.NotFound(Configuration.FixedAssetErrorCodes.NotFound, "Bunul terțului nu există în firma curentă.");
 
-    private Task PublishAsync(ThirdPartyAssetDto asset, string movement, DateOnly date, CancellationToken ct)
+    private Task PublishAsync(ThirdPartyAssetData asset, string movement, DateOnly date, CancellationToken ct)
     {
         var reference = asset.InventoryNumber ?? $"BT-{asset.Id.ToString(CultureInfo.InvariantCulture)}";
         var evt = new BunTertMiscat(asset.Id, reference, asset.Name, asset.OwnerPartnerId, asset.Kind, movement, date, asset.DeclaredValue, asset.LocationId,

@@ -27647,8 +27647,7 @@ export interface components {
             successorName: null | string;
             /** Format: uint8 */
             status: number;
-            /** Format: double */
-            chargeTotal: null | number;
+            chargeTotal: null | string;
             notes: null | string;
             items: components["schemas"]["EmployeeHandoverItemDto"][];
             /** Format: byte */
@@ -27665,10 +27664,8 @@ export interface components {
             code: null | string;
             name: string;
             locationName: null | string;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            value: number;
+            quantity: string;
+            value: string;
             /** Format: uint8 */
             resolution: null | number;
             resolutionDocumentType: null | string;
@@ -27694,8 +27691,7 @@ export interface components {
             leaveDate: string;
             /** Format: uint8 */
             status: number;
-            /** Format: double */
-            chargeTotal: null | number;
+            chargeTotal: null | string;
             /** Format: int32 */
             items: number;
             /** Format: int32 */
@@ -29983,8 +29979,7 @@ export interface components {
             records: components["schemas"]["InUseIssueRecordDto"][];
             /** Format: byte */
             rowVersion: string;
-            /** Format: double */
-            amount?: number;
+            amount: string;
         };
         InUseIssueLineDto: {
             /** Format: int64 */
@@ -30000,12 +29995,9 @@ export interface components {
             /** Format: int32 */
             itemVariantId: null | number;
             uomCode: string;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            unitValue: number;
-            /** Format: double */
-            amount: number;
+            quantity: string;
+            unitValue: string;
+            amount: string;
             /** Format: int32 */
             employeeId: null | number;
             employeeName: null | string;
@@ -30056,8 +30048,7 @@ export interface components {
             lineCount: number;
             /** Format: int32 */
             pendingCount: number;
-            /** Format: double */
-            amount: number;
+            amount: string;
         };
         InUseIssueRecordDto: {
             /** Format: int64 */
@@ -30065,10 +30056,8 @@ export interface components {
             /** Format: int64 */
             issueLineId: number;
             individualNumber: null | string;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            value: number;
+            quantity: string;
+            value: string;
         };
         InUseItemOption: {
             /** Format: int32 */
@@ -30080,12 +30069,9 @@ export interface components {
         InUseOpeningCheckDto: {
             /** Format: date */
             date: string;
-            /** Format: double */
-            register: number;
-            /** Format: double */
-            ledger: number;
-            /** Format: double */
-            difference: number;
+            register: string;
+            ledger: string;
+            difference: string;
             balanced: boolean;
             /** @default null */
             employees: null | components["schemas"]["InUseOpeningEmployeeDto"][];
@@ -30093,12 +30079,9 @@ export interface components {
         InUseOpeningEmployeeDto: {
             /** Format: int32 */
             employeeId: null | number;
-            /** Format: double */
-            register: number;
-            /** Format: double */
-            ledger: number;
-            /** Format: double */
-            difference: number;
+            register: string;
+            ledger: string;
+            difference: string;
         };
         InUseOpeningImportDto: {
             /** Format: int64 */
@@ -30107,8 +30090,7 @@ export interface components {
             rowVersion: null | string;
             /** Format: int32 */
             rows: number;
-            /** Format: double */
-            total: number;
+            total: string;
             errors: string[];
         };
         InUseOperationDto: {
@@ -45836,8 +45818,7 @@ export interface components {
             contractStart: null | string;
             /** Format: date */
             contractEnd: null | string;
-            /** Format: double */
-            declaredValue: number;
+            declaredValue: string;
             /** Format: int32 */
             locationId: number;
             locationName: string;

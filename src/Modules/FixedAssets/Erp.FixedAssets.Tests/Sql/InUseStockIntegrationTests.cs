@@ -149,7 +149,7 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
         var issue = await Send(new GetInUseIssue(issueId.Value));
         Assert.Equal((byte)3, issue.Status);
         Assert.True(issue.PostsOffBalance);
-        Assert.Equal([(2m, 300m), (1m, 150m)], issue.Records.OrderByDescending(r => r.Quantity).Select(r => (r.Quantity, r.Value)));
+        Assert.Equal([("2", "300.00"), ("1", "150.00")], issue.Records.OrderByDescending(r => r.Quantity).Select(r => (r.Quantity, r.Value)));
         Assert.Contains((await Send(new GetInUseRecords(Today, EmployeeId: admin))).Rows, r => r.IssueId == issue.Id);
 
         // Stornarea bonului storneaza darea: miscarile REVERSAL anuleaza soldul.

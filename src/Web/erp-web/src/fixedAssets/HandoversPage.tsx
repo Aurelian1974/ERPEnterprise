@@ -10,6 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
+import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
@@ -215,7 +216,7 @@ function ItemRow({ handover, item, editable, run }: {
       <td>{item.kind}</td>
       <td>{item.code != null && <span className="mono">{item.code}</span>} {item.name}</td>
       <td>{item.locationName ?? '—'}</td>
-      <td className="num">{item.quantity}</td>
+      <td className="num">{quantityText(item.quantity)}</td>
       <td className="num">{money(item.value)}</td>
       <td>
         {editable && thirdParty ? (

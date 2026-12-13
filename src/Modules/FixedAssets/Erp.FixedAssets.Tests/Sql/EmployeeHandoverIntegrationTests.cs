@@ -116,7 +116,7 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
         Assert.Equal(0, (await Send(new RefreshEmployeeHandover(opened.Id, refreshed.RowVersion))).Added);
         handover = await Send(new GetEmployeeHandover(opened.Id));
         Assert.Equal([lamp, mouse], handover.Items.Select(i => i.InUseRecordId!.Value).Order());
-        Assert.Equal(80m, handover.Items.Single(i => i.InUseRecordId == mouse).Value);
+        Assert.Equal("80.00", handover.Items.Single(i => i.InUseRecordId == mouse).Value);
 
         // Pozitiile rezolvate cu documentul validat nu se mai adauga; apoi predarea se inchide.
         foreach (var record in new[] { lamp, mouse })
@@ -212,6 +212,6 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
         var pdf = await Send(new PrintEmployeeHandover(opened.Id));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.True(pdf.Content.Length > 1000);
-        Assert.Contains(await Send(new GetEmployeeHandovers()), h => h.Id == opened.Id && h.Resolved == 6 && h.ChargeTotal == 2_420m);
+        Assert.Contains(await Send(new GetEmployeeHandovers()), h => h.Id == opened.Id && h.Resolved == 6 && h.ChargeTotal == "2420.00");
     }
 }

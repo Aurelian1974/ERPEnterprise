@@ -113,15 +113,15 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         var good = Encoding.UTF8.GetBytes($"{InUseOpeningImport.Header}\n{monitor};{no};OB-INI;;3;\"1.240,00\";Birou 12;10.06.2025\n{chair};;OB-INI;;2;450.5\n");
         var imported = await Send(new ImportInUseOpening(transaction, Day, "preluare.csv", good));
         Assert.Empty(imported.Errors);
-        Assert.Equal(4_621m, imported.Total);
+        Assert.Equal("4621.00", imported.Total);
         var draft = await Send(new GetInUseIssue(imported.Id!.Value));
         Assert.Equal((byte)1, draft.Status);
-        Assert.Equal([3_720m, 901m], draft.Lines.Select(l => l.Amount));
+        Assert.Equal(["3720.00", "901.00"], draft.Lines.Select(l => l.Amount));
 
         // Fara nota 8035 in balanta: evidenta nu se potriveste; validarea cere motivul (65790), cu motivul trece si il pastreaza.
         var check = await Send(new GetInUseOpeningCheck(Day, draft.Id));
         Assert.False(check.Balanced);
-        Assert.Equal(check.Register - check.Ledger, check.Difference);
+        Assert.Equal(FaAmounts.Money(FaAmounts.Parse(check.Register) - FaAmounts.Parse(check.Ledger)), check.Difference);
         Assert.Equal("FA_INUSE_OPENING_MISMATCH", await Error(() => Send(new ValidateInUseIssue(draft.Id, draft.RowVersion))));
         await Send(new ValidateInUseIssue(draft.Id, draft.RowVersion, "Balanța de deschidere se încarcă ulterior"));
         Assert.Equal((byte)3, (await Send(new GetInUseIssue(draft.Id))).Status);
@@ -208,7 +208,7 @@ public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) :
         var issue = await Send(new GetInUseIssue(exited.InUseIssueId!.Value));
         Assert.Equal(("OBF-MF", (byte)3, exited.Number), (issue.TransactionCode, issue.Status, issue.SourceNumber));
         var position = Assert.Single(issue.Records);
-        Assert.Equal((1m, 2_400m), (position.Quantity, position.Value));
+        Assert.Equal(("1", "2400.00"), (position.Quantity, position.Value));
         Assert.Contains((await Send(new GetInUseRecords(ExitDay, EmployeeId: admin))).Rows, r => r.Id == position.Id && r.ItemId == item);
         Assert.Equal([("8035", 2_400m, 0m)], await Posted(nameof(ObiectInventarDatInFolosinta), "inUseIssueId", issue.Id, FixedAssetDocumentTypes.InUseIssue));
 

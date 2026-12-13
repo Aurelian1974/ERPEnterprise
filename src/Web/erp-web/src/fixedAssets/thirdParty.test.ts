@@ -3,16 +3,16 @@ import { expiresWithin, saveBody, totalsByAccount, type ThirdPartyAsset, type Th
 
 const row = (o: Partial<ThirdPartyAsset>): ThirdPartyAsset => ({
   id: 1, kind: 1, offBalanceAccountCode: '8031', inventoryNumber: null, name: 'Bun', ownerPartnerId: 5, ownerName: 'Proprietar', contractNumber: null,
-  contractStart: null, contractEnd: null, declaredValue: 0, locationId: 2, locationName: 'Loc', employeeId: null, employeeName: null,
+  contractStart: null, contractEnd: null, declaredValue: '0.00', locationId: 2, locationName: 'Loc', employeeId: null, employeeName: null,
   receivedOn: '2026-12-01', returnedOn: null, status: 1, notes: null, rowVersion: 'AA==', ...o,
 });
 
 describe('bunurile terților (M6.7, m6-05)', () => {
   it('totalizează pe 8031 și 8033 numai bunurile în evidență', () => {
     expect(totalsByAccount([
-      row({ declaredValue: 142_000 }), row({ declaredValue: 21_500.1 }), row({ offBalanceAccountCode: '8033', declaredValue: 4_800 }),
-      row({ offBalanceAccountCode: '8033', declaredValue: 999, status: 2 }),
-    ])).toEqual([{ account: '8031', total: 163_500.1 }, { account: '8033', total: 4_800 }]);
+      row({ declaredValue: '142000.00' }), row({ declaredValue: '21500.10' }), row({ offBalanceAccountCode: '8033', declaredValue: '4800.00' }),
+      row({ offBalanceAccountCode: '8033', declaredValue: '999.00', status: 2 }),
+    ])).toEqual([{ account: '8031', total: '163500.10' }, { account: '8033', total: '4800.00' }]);
   });
 
   it('contractul expiră în fereastră numai dacă bunul e activ și are sfârșit', () => {

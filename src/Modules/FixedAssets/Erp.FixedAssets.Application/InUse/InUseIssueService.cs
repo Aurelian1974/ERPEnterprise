@@ -13,7 +13,7 @@ public sealed class InUseIssueService(IInUseIssueStore store, IFixedAssetConfigu
     OperationPeriodGuard periods, IPrecisionService precision, IOutbox outbox, ICurrentContext context, IAuditScope audit)
 {
     /// <summary>Valideaza ciorna data (65751 inainte de numar), intoarce noua versiune.</summary>
-    public async Task<byte[]> ValidateAsync(InUseIssueDto document, byte[] rowVersion, CancellationToken ct)
+    public async Task<byte[]> ValidateAsync(InUseIssueData document, byte[] rowVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(document);
         var missing = document.Lines.FirstOrDefault(l => l.EmployeeId is null && l.LocationId is null);
@@ -36,7 +36,7 @@ public sealed class InUseIssueService(IInUseIssueStore store, IFixedAssetConfigu
     }
 
     /// <summary>Storneaza darea validata (65780 daca pozitiile s-au mutat), cu evenimentul de semn opus.</summary>
-    public async Task ReverseAsync(InUseIssueDto document, DateOnly date, string reason, CancellationToken ct)
+    public async Task ReverseAsync(InUseIssueData document, DateOnly date, string reason, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(document);
         await periods.EnsureOpenAsync(date, ct).ConfigureAwait(false);
@@ -47,7 +47,7 @@ public sealed class InUseIssueService(IInUseIssueStore store, IFixedAssetConfigu
         audit.Describe("FixedAssets.InUseIssue", document.Id, new { Reversed = true, ReversalDate = date, Reason = reason });
     }
 
-    private Task EnqueueAsync(InUseIssueDto document, string number, IReadOnlyList<InUsePositionValue> positions, bool reversal, bool personAnalytics,
+    private Task EnqueueAsync(InUseIssueData document, string number, IReadOnlyList<InUsePositionValue> positions, bool reversal, bool personAnalytics,
         CancellationToken ct)
     {
         var evt = new ObiectInventarDatInFolosinta(document.Id, number, document.TransactionCode, document.DocumentDate, document.SourceStockIssueId, reversal,

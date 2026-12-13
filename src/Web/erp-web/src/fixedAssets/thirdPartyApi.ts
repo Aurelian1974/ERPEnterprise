@@ -1,3 +1,4 @@
+import { sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -33,12 +34,13 @@ export interface ThirdPartyDraft {
 }
 
 /** Totalurile pe cont în afara bilanțului (8031, 8033) pentru bunurile încă în evidență. */
-export function totalsByAccount(rows: readonly ThirdPartyAsset[]): { readonly account: string; readonly total: number }[] {
-  const sums = new Map<string, number>();
+export function totalsByAccount(rows: readonly ThirdPartyAsset[]): { readonly account: string; readonly total: string }[] {
+  // Sumele vin ca text de pe server; adunate exact, fara number (UI-05; plan 5.1, E19c).
+  const values = new Map<string, string[]>();
   for (const r of rows.filter((x) => x.status === 1)) {
-    sums.set(r.offBalanceAccountCode, Math.round(((sums.get(r.offBalanceAccountCode) ?? 0) + r.declaredValue) * 100) / 100);
+    values.set(r.offBalanceAccountCode, [...(values.get(r.offBalanceAccountCode) ?? []), r.declaredValue]);
   }
-  return [...sums.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([account, total]) => ({ account, total }));
+  return [...values.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([account, list]) => ({ account, total: sumAmounts(list) }));
 }
 
 /** Contractul expiră în fereastra dată (numai bunurile în evidență cu sfârșit de contract). */
