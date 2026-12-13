@@ -70,7 +70,7 @@ Regula pentru chei primare (validată 14.11.2026, detaliată în secțiunea 05 D
 | `VatOnCollection` | `bit` | Da | TVA la încasare |
 | `TradeRegisterNo` | `nvarchar(30)` | Da | Numărul de ordine din registrul comerțului; validarea de format acceptă atât formatul clasic (J/F/C + județ + număr + an), cât și formatul nou ONRC |
 | `ShareCapital` | `decimal(19,2)` | Condiționat | Capitalul social; obligatoriu pentru societăți (SRL, SA), apare pe facturi și pe documentele firmei (Legea 31/1990) |
-| `Address`, `CountyCode`, `City`, `CountryCode` | diverse | Da | Județ și localitate din nomenclatoare |
+| `Address`, `CountyCode`, `City`, `CountryCode` | diverse | Da | Județ și localitate din nomenclatoare. În România localitatea are obligatoriu codul SIRUTA (`CitySirutaCode`), pe toate adresele: firma, adresele firmei, punctele de lucru, locațiile, partenerul și adresele lui (decizia D5 din [planul Nucleului](PLAN-NUCLEU.md), 13.12.2026); în străinătate localitatea e text |
 | `FunctionalCurrency` | `char(3)` | Da | Fix `RON` (perimetru) |
 | `DefaultPrecisionPolicyId` | `int` | Da | Politica de zecimale implicită a firmei |
 | `LogoAttachmentId` | `int` | Nu | Sigla de pe documentele tipărite și de pe ecranul de autentificare |
@@ -839,6 +839,8 @@ public abstract record IntegrationEvent
 
 Regulă de versionare: un câmp nou opțional nu schimbă versiunea; eliminarea sau schimbarea de sens a unui câmp cere `v2`, publicată în paralel cu `v1` până când toți consumatorii trec pe `v2`.
 
+**Unificarea dublurilor (decizia D6 din [planul Nucleului](PLAN-NUCLEU.md), 13.12.2026).** Nucleul mută pe înregistrarea păstrată datele lui proprii (adrese, conturi, contacte, proprietăți, coduri la partener, coduri de bare), dezactivează înregistrarea unită cu `MergedIntoId` și publică `PartenerUnificat` sau `ArticolUnificat`. Documentele validate nu se modifică. **Parteneri:** fiecare modul consumă `PartenerUnificat` și mută pe partenerul păstrat ciornele, documentele deschise și datele lui proprii (condiții, cataloage, prețuri; la conflict rămân cele ale păstratului), idempotent; soldul, fișa partenerului și rapoartele pe partener grupează pe partenerul efectiv (urmând `MergedIntoId`), iar Finanțele leagă încasările și plățile de documentele oricăruia dintre cei doi. **Articole:** unificarea e refuzată dacă articolul eliminat are stoc sau rezervări (verificarea modulelor printr-un contract de veto, ca `IMasterDataBlockCheck`); consumatorii mută ciornele, iar rapoartele grupează pe articolul efectiv. Stocul nu se mută automat: se golește întâi prin transfer sau inventar.
+
 ## 6. Contracte publice (`Erp.Core.Contracts`)
 
 Celelalte module văd Nucleul doar prin aceste interfețe și DTO-uri (P1). Implementările stau în `Erp.Core.Infrastructure` și sunt înregistrate în DI.
@@ -1195,7 +1197,7 @@ Angajații pe firmă (revizia ADM-03, 03.12.2026): lista, indicatorii, fișa, is
 
 | Cerință | Ce înseamnă pentru Nucleu |
 | --- | --- |
-| Date de identificare pe documente fiscale | Firma și partenerul au CUI, registrul comerțului, adresă completă cu județ și localitate din nomenclator; `CompanySnapshotDto` și `PartnerSnapshotDto` le copiază pe document |
+| Date de identificare pe documente fiscale | Firma și partenerul au CUI, registrul comerțului, adresă completă cu județ și localitate din nomenclator (în România cu cod SIRUTA obligatoriu, D5); `CompanySnapshotDto` și `PartnerSnapshotDto` le copiază pe document |
 | Mențiuni obligatorii ale firmei | Capitalul social, punctul de lucru și contul bancar sunt disponibile pentru antetul documentelor (Legea 31/1990) |
 | e-Factura (CIUS-RO) | UM cu cod UN/ECE, cote TVA cu categoria UBL (S, Z, E, AE, K, O), țări ISO, județe în format `RO-XX`; validate la salvarea nomenclatorului |
 | Numerotare fără goluri | Serii fiscale cu alocare tranzacțională (fluxul 4.2), opțional pe punct de lucru |
