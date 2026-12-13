@@ -15,7 +15,7 @@ import { invoiceKeys } from './invoicesApi';
 import { CustomsEditForm, InvoiceTradeForm } from './ImportForms';
 import {
   BASIS_LABEL, CHANGE_LABEL, COMPONENT_LABEL, CUSTOMS_STATUS_LABEL, CUSTOMS_STATUS_PILL, CustomsStatus, DECISION_LABEL, REVIEW_REASON_LABEL, SHIPMENT_STATUS_LABEL,
-  VAT_MODE_LABEL, batchSummary, cnText, dutyGap, importApi, importKeys, useCnCodes, useCnReview, useCustomsDeclaration, useCustomsDeclarations, useImportShipments,
+  VAT_MODE_LABEL, batchSummary, cnText, dutyGap, importApi, importKeys, useCnCodes, useCnHistory, useCnReview, useCustomsDeclaration, useCustomsDeclarations, useImportShipments,
   useInvoiceTrade, useNomenclatureBatch, useReceiptCosts, useTradeNomenclatures,
 } from './importApi';
 
@@ -372,6 +372,8 @@ export function CnCodesPage() {
   const [parent, setParent] = useState('');
   const codes = useCnCodes(query.trim(), parent);
   const review = useCnReview();
+  const [historyKey, setHistoryKey] = useState('');
+  const history = useCnHistory(historyKey);
   return (
     <div className="page wide">
       <div className="crumb">{t('menu.config')} › {t('menu.cnCodes')}</div>
@@ -389,13 +391,30 @@ export function CnCodesPage() {
               <tr key={c.key}>
                 <td className="mono">{c.hasChildren
                   ? <button type="button" className="link" onClick={() => { setQuery(''); setParent(c.key); }}>{c.code === null || c.code === undefined ? '—' : cnText(c.code)}</button>
-                  : cnText(c.code)}</td>
+                  : <button type="button" className="link" aria-label={t('nomen.cn.historyOf', { code: cnText(c.code) })} onClick={() => setHistoryKey(c.key)}>{cnText(c.code)}</button>}</td>
                 <td style={{ paddingLeft: `${(c.dashLevel ?? 0) * 12}px` }}>{c.nameRo}</td><td>{c.supplementaryUom ?? ''}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
+      {historyKey !== '' && (
+        <section className="card">
+          <h2>{t('nomen.cn.history')}</h2>
+          {history.isError && <LoadError message={problemText(history.error)} onRetry={() => void history.refetch()} />}
+          <table className="grid compact">
+            <thead><tr><th scope="col">{t('nomen.cn.validFrom')}</th><th scope="col">{t('nomen.cn.validTo')}</th><th scope="col">{t('nomen.cn.code')}</th><th scope="col">{t('nomen.cn.name')}</th><th scope="col">{t('nomen.cn.su')}</th><th scope="col">{t('nomen.cn.version')}</th></tr></thead>
+            <tbody>
+              {(history.data ?? []).map((v) => (
+                <tr key={v.validFrom}>
+                  <td>{isoToRo(v.validFrom)}</td><td>{v.validTo === null || v.validTo === undefined ? t('nomen.cn.current') : isoToRo(v.validTo)}</td>
+                  <td className="mono">{cnText(v.code)}</td><td>{v.nameRo}</td><td>{v.supplementaryUom ?? ''}</td><td>{v.sourceVersion}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
       <section className="card">
         <h2>{t('nomen.cn.review')}</h2>
         {review.isError && <LoadError message={problemText(review.error)} onRetry={() => void review.refetch()} />}

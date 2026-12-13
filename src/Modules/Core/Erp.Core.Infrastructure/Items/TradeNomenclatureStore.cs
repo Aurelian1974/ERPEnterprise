@@ -14,6 +14,11 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
             .Select(r => new CnCodeDto(r.Key, r.Code, r.Kind, r.ParentKey, r.DashLevel, r.NameRo, r.NameEn, r.SupplementaryUom,
                 DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.HasChildren))];
 
+    public async Task<IReadOnlyList<CnCodeVersionDto>> GetCnHistoryAsync(string key, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<VersionRow>(Command("core.usp_CnCode_History", new { Key = key }, ct)).ConfigureAwait(false))
+            .Select(r => new CnCodeVersionDto(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, DateOnly.FromDateTime(r.ValidFrom),
+                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.SourceVersion))];
+
     public async Task<TradeNomenclaturesDto> GetTradeNomenclaturesAsync(CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_TradeNomenclature_List", null, ct)).ConfigureAwait(false);
@@ -111,6 +116,13 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
     public Task<bool> IsValidCnCodeAsync(string code, DateOnly date, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<bool>(Command("core.usp_CnCode_IsValid", new { Code = code, Date = date.ToDateTime(TimeOnly.MinValue) }, ct));
 
+    public async Task<CnCodeAtDate?> GetCnCodeAtDateAsync(string code, DateOnly date, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<AtDateRow>(Command("core.usp_CnCode_AtDate", new { Code = code, Date = date.ToDateTime(TimeOnly.MinValue) }, ct))
+            .ConfigureAwait(false))
+            .Select(r => new CnCodeAtDate(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, DateOnly.FromDateTime(r.ValidFrom),
+                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null))
+            .FirstOrDefault();
+
     public async Task<DeliveryTermInfo?> GetDeliveryTermAsync(string code, CancellationToken ct) =>
         (await GetTradeNomenclaturesAsync(ct).ConfigureAwait(false)).DeliveryTerms.Where(t => t.Code == code)
             .Select(t => new DeliveryTermInfo(t.Code, t.MainCarriagePaidBySeller, t.InsurancePaidBySeller, t.IsActive)).FirstOrDefault();
@@ -122,6 +134,11 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
 
     private sealed record CnRow(string Key, string? Code, byte Kind, string? ParentKey, byte? DashLevel, string NameRo, string NameEn, string? SupplementaryUom,
         DateTime ValidFrom, DateTime? ValidTo, bool HasChildren);
+
+    private sealed record VersionRow(string? Code, string NameRo, string NameEn, string? SupplementaryUom, DateTime ValidFrom, DateTime? ValidTo,
+        short SourceVersion);
+
+    private sealed record AtDateRow(string Code, string NameRo, string NameEn, string? SupplementaryUom, DateTime ValidFrom, DateTime? ValidTo);
 
     private sealed record BatchRow(int Id, short Year, byte SourceKind, string FileName, string Nomenclatures, byte Status, DateTime CreatedAt);
 

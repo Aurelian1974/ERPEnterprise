@@ -66,6 +66,9 @@ public interface IItemCatalog
 public sealed record EffectiveCnCode(string? CnCode, bool IsValid, string? SupplementaryUom);
 
 /// <summary>Termenul de livrare cu marcajele ERP-ului: transportul principal si asigurarea sunt in pretul vanzatorului (02.04 A6 3.7).</summary>
+/// <summary>Un cod NC8 asa cum era in vigoare la o data (istoricul nomenclaturii, PLAN-NUCLEU N1.5).</summary>
+public sealed record CnCodeAtDate(string Code, string NameRo, string NameEn, string? SupplementaryUom, DateOnly ValidFrom, DateOnly? ValidTo);
+
 public sealed record DeliveryTermInfo(string Code, bool MainCarriagePaidBySeller, bool InsurancePaidBySeller, bool IsActive);
 
 /// <summary>
@@ -78,6 +81,9 @@ public interface ITradeNomenclatureQuery
     Task<IReadOnlyDictionary<int, EffectiveCnCode>> GetEffectiveCnCodesAsync(IReadOnlyCollection<int> variantIds, CancellationToken ct);
 
     Task<bool> IsValidCnCodeAsync(string code, DateOnly date, CancellationToken ct);
+
+    /// <summary>Denumirea si UM suplimentara a codului la data data (Intrastat); null daca nu era in vigoare.</summary>
+    Task<CnCodeAtDate?> GetCnCodeAtDateAsync(string code, DateOnly date, CancellationToken ct);
 
     Task<DeliveryTermInfo?> GetDeliveryTermAsync(string code, CancellationToken ct);
 }

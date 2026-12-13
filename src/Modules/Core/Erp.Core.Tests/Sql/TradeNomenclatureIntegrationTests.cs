@@ -91,6 +91,7 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
     [Trait("Criteriu", "02.04-A6-A15")]
     [Trait("Criteriu", "02.04-A6-A11")]
     [Trait("Criteriu", "02.04-A6-A8")]
+    [Trait("Criteriu", "02.01-N1.5")]
     public async Task Import_2026_over_2025_applies_only_accepted_proposals_and_moves_items_to_the_chosen_code()
     {
         // Seed-ul 2026 e in baza: acelasi an din XML (fara diacritice) nu propune nimic.
@@ -104,7 +105,7 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         // Baza cu nomenclatorul 2025: importul pe o baza goala propune toate randurile ca noi.
         await using (var connection = new SqlConnection(database.ConnectionString))
         {
-            await connection.ExecuteAsync("DELETE FROM core.CnCode");
+            await connection.ExecuteAsync("DELETE FROM core.CnCodeHistory; DELETE FROM core.CnCode;");
         }
 
         var y2025 = await Analyze("nomenclatoare.xls", 2025, TradeNomenclatureCodes.Cn);
@@ -142,6 +143,26 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         Assert.Equal("38011010", await ItemCn(graphite));
         Assert.Equal("85044085", await ItemCn(transformer));
         Assert.Equal("22011011", await ItemCn(untouched));
+
+        // Istoricul (N1.5): codul scos ramane valabil in 2025, cu denumirea lui; codul redenumit are doua perioade; respinsul una singura.
+        await using (var session = new Erp.Core.Infrastructure.Data.DbSession(database.ConnectionString))
+        {
+            var query = new Erp.Core.Infrastructure.Items.TradeNomenclatureStore(session);
+            Assert.True(await query.IsValidCnCodeAsync("38011000", new DateOnly(2025, 6, 30), Ct));
+            Assert.False(await query.IsValidCnCodeAsync("38011000", new DateOnly(2026, 2, 1), Ct));
+            var old = await query.GetCnCodeAtDateAsync("38011000", new DateOnly(2025, 6, 30), Ct);
+            Assert.Equal((removedGraphite.OldNameRo, new DateOnly(2025, 12, 31)), (old?.NameRo, old?.ValidTo));
+            Assert.Null(await query.GetCnCodeAtDateAsync("38011000", new DateOnly(2026, 2, 1), Ct));
+
+            var renamed = nc8.First(l => l.ChangeKind == 3 && l.OldNameRo != l.NewNameRo && l.Id != typo.Id);
+            Assert.Equal(renamed.OldNameRo, (await query.GetCnCodeAtDateAsync(renamed.Code!, new DateOnly(2025, 6, 30), Ct))?.NameRo);
+            Assert.Equal(renamed.NewNameRo, (await query.GetCnCodeAtDateAsync(renamed.Code!, new DateOnly(2026, 6, 30), Ct))?.NameRo);
+        }
+
+        var renamedHistory = await Send(new GetCnCodeHistory(nc8.First(l => l.ChangeKind == 3 && l.OldNameRo != l.NewNameRo && l.Id != typo.Id).Key));
+        Assert.Equal([new DateOnly(2026, 1, 1), new DateOnly(2025, 1, 1)], renamedHistory.Select(v => v.ValidFrom));
+        Assert.Equal(new DateOnly(2025, 12, 31), renamedHistory[1].ValidTo);
+        Assert.Single(await Send(new GetCnCodeHistory(typo.Key)));
         var review = await Send(new ListCnCodesToReview());
         var trafo = review.Single(r => r.ItemId == transformer);
         Assert.Equal((2, "85044084,85044087"), (trafo.Reason, trafo.ProposedCodes));

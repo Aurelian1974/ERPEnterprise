@@ -186,6 +186,10 @@ public static class NomenclatureComparer
 public sealed record CnCodeDto(string Key, string? Code, byte Kind, string? ParentKey, byte? DashLevel, string NameRo, string NameEn, string? SupplementaryUom,
     DateOnly ValidFrom, DateOnly? ValidTo, bool HasChildren);
 
+/// <summary>O perioada a unei chei din nomenclatura combinata (istoricul, N1.5).</summary>
+public sealed record CnCodeVersionDto(string? Code, string NameRo, string NameEn, string? SupplementaryUom, DateOnly ValidFrom, DateOnly? ValidTo,
+    short SourceVersion);
+
 public sealed record DeliveryTermDto(string Code, string NameRo, string NameEn, bool MainCarriagePaidBySeller, bool InsurancePaidBySeller, bool IsActive);
 
 public sealed record TradeCodeDto(string Code, string? ParentCode, string NameRo, string NameEn, bool IsActive);
@@ -209,6 +213,8 @@ public sealed record CnReviewRowDto(int ItemId, int? VariantId, string ItemCode,
 public interface ITradeNomenclatureStore
 {
     Task<IReadOnlyList<CnCodeDto>> SearchCnAsync(string? query, string? parentKey, bool onlyNc8, int top, CancellationToken ct);
+
+    Task<IReadOnlyList<CnCodeVersionDto>> GetCnHistoryAsync(string key, CancellationToken ct);
 
     Task<TradeNomenclaturesDto> GetTradeNomenclaturesAsync(CancellationToken ct);
 
@@ -234,6 +240,10 @@ public interface ITradeNomenclatureStore
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemView)]
 public sealed record SearchCnCodes(string? Query, string? ParentKey, bool OnlyNc8 = false, int Top = 100) : IQuery<IReadOnlyList<CnCodeDto>>;
+
+[Module("Core")]
+[RequiresPermission(CorePermissions.ItemView)]
+public sealed record GetCnCodeHistory(string Key) : IQuery<IReadOnlyList<CnCodeVersionDto>>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemView)]
@@ -286,6 +296,12 @@ internal sealed class SearchCnCodesHandler(ITradeNomenclatureStore store) : IQue
     public Task<IReadOnlyList<CnCodeDto>> Handle(SearchCnCodes request, CancellationToken cancellationToken) =>
         store.SearchCnAsync(string.IsNullOrWhiteSpace(request.Query) ? null : request.Query.Trim(), request.ParentKey, request.OnlyNc8,
             Math.Clamp(request.Top, 1, 500), cancellationToken);
+}
+
+internal sealed class GetCnCodeHistoryHandler(ITradeNomenclatureStore store) : IQueryHandler<GetCnCodeHistory, IReadOnlyList<CnCodeVersionDto>>
+{
+    public Task<IReadOnlyList<CnCodeVersionDto>> Handle(GetCnCodeHistory request, CancellationToken cancellationToken) =>
+        store.GetCnHistoryAsync(request.Key, cancellationToken);
 }
 
 internal sealed class GetTradeNomenclaturesHandler(ITradeNomenclatureStore store) : IQueryHandler<GetTradeNomenclatures, TradeNomenclaturesDto>

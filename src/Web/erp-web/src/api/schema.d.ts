@@ -1541,6 +1541,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/cn-codes/{key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCnCodeHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/cn-codes/review": {
         parameters: {
             query?: never;
@@ -23799,6 +23815,18 @@ export interface components {
             /** Format: date */
             validTo: null | string;
             hasChildren: boolean;
+        };
+        CnCodeVersionDto: {
+            code: null | string;
+            nameRo: string;
+            nameEn: string;
+            supplementaryUom: null | string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: null | string;
+            /** Format: int16 */
+            sourceVersion: number;
         };
         CnReviewRowDto: {
             /** Format: int32 */
@@ -52891,6 +52919,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CnCodeDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCnCodeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnCodeVersionDto"][];
                 };
             };
             /** @description Forbidden */

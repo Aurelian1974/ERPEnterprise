@@ -7658,6 +7658,49 @@
         }
       }
     },
+    "/api/core/cn-codes/{key}/history": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetCnCodeHistory",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CnCodeVersionDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/cn-codes/review": {
       "get": {
         "tags": [
@@ -195951,6 +195994,53 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "CnCodeVersionDto": {
+        "required": [
+          "code",
+          "nameRo",
+          "nameEn",
+          "supplementaryUom",
+          "validFrom",
+          "validTo",
+          "sourceVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameRo": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "supplementaryUom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "format": "int16"
           }
         }
       }

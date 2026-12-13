@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
@@ -85,6 +85,7 @@ export const importKeys = {
   groups: ['purchasing', 'import', 'country-groups'] as const,
   cn: (query: string, parent: string) => ['core', 'cn', query, parent] as const,
   review: ['core', 'cn', 'review'] as const,
+  cnHistory: (key: string) => ['core', 'cn', 'history', key] as const,
   nomenclatures: ['core', 'trade-nomenclatures'] as const,
   batch: (id: number) => ['core', 'nomenclature-import', id] as const,
 };
@@ -153,6 +154,16 @@ export function useCnCodes(query: string, parentKey: string) {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/cn-codes', {
       params: { query: { ...(query === '' ? {} : { Query: query }), ...(parentKey === '' ? {} : { ParentKey: parentKey }), Top: 200 } }, signal,
     })),
+  });
+}
+
+/** Perioadele unei chei din nomenclatura combinata (istoricul NC8). */
+export function useCnHistory(key: string) {
+  return useQuery({
+    queryKey: importKeys.cnHistory(key),
+    enabled: key !== '',
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/cn-codes/{key}/history', { params: { path: { key } }, signal })),
   });
 }
 

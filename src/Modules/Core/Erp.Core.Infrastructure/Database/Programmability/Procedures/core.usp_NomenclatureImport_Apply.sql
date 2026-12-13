@@ -6,7 +6,9 @@ BEGIN
     -- Aplicarea propunerilor acceptate (02.04 A6 3.7 pasul 3), intr-o singura tranzactie: codurile noi cu ValidFrom = 1 ianuarie al anului,
     -- cele eliminate cu ValidTo = 31 decembrie al anului anterior, descrierile actualizate, articolele si variantele mutate pe inlocuitorul
     -- ales. Un cod NC8 eliminat si folosit, fara inlocuitor si fara marcarea pentru revizuire, opreste aplicarea (50050). Respinsele raman
-    -- in lot. Termenii de livrare, natura si transportul nu se sterg: devin inactivi; marcajele ERP-ului nu se ating.
+    -- in lot. Termenii de livrare, natura si transportul nu se sterg: devin inactivi; marcajele ERP-ului nu se ating. Istoricul NC8
+    -- (core.CnCodeHistory, N1.5): codul eliminat isi inchide versiunea, codul nou sau readus si cel modificat deschid una de la 1 ianuarie,
+    -- iar versiunea precedenta se inchide la 31 decembrie; perioadele vechi nu se sterg.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -23,6 +25,15 @@ BEGIN
           AND l.ReplacementCode IS NULL AND l.ReviewItems = 0
           AND (EXISTS (SELECT 1 FROM core.Item AS i WHERE i.CnCode = l.Code) OR EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.CnCode = l.Code)))
         THROW 50050, N'Un cod NC8 eliminat este folosit de articole: alegeți înlocuitorul sau marcați articolele pentru revizuire.', 1;
+
+    -- Parintele unui rand acceptat exista deja sau vine in acelasi lot, acceptat (FK_CnCode_Parent).
+    IF EXISTS (
+        SELECT 1 FROM core.NomenclatureImportLine AS l
+        WHERE l.BatchId = @BatchId AND l.Nomenclature = 'CN' AND l.ChangeKind IN (1, 3) AND l.Decision = 1 AND l.ParentKey IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM core.CnCode AS c WHERE c.[Key] = l.ParentKey)
+          AND NOT EXISTS (SELECT 1 FROM core.NomenclatureImportLine AS p
+                          WHERE p.BatchId = @BatchId AND p.Nomenclature = 'CN' AND p.ChangeKind = 1 AND p.Decision = 1 AND p.[Key] = l.ParentKey))
+        THROW 50021, N'Un rând acceptat are gruparea părinte respinsă: acceptați și gruparea sau respingeți rândul.', 1;
 
     BEGIN TRANSACTION;
 
@@ -61,6 +72,27 @@ BEGIN
     FROM core.CnCode AS c
     JOIN core.NomenclatureImportLine AS l ON l.[Key] = c.[Key]
     WHERE l.BatchId = @BatchId AND l.Nomenclature = 'CN' AND l.ChangeKind = 3 AND l.Decision = 1;
+
+    -- Istoricul: versiunile deschise ale codurilor eliminate se inchid ca in core.CnCode; noile si modificatele inchid versiunea anterioara
+    -- si deschid una de la @From (o versiune care incepe chiar la @From, dintr-un lot anterior al aceluiasi an, se actualizeaza).
+    UPDATE h SET ValidTo = CASE WHEN @To < DATEADD(day, -1, h.ValidFrom) THEN DATEADD(day, -1, h.ValidFrom) ELSE @To END
+    FROM core.CnCodeHistory AS h
+    JOIN core.NomenclatureImportLine AS l ON l.[Key] = h.[Key]
+    WHERE l.BatchId = @BatchId AND l.Nomenclature = 'CN' AND l.Decision = 1 AND h.ValidTo IS NULL
+      AND (l.ChangeKind = 2 OR (l.ChangeKind IN (1, 3) AND h.ValidFrom < @From));
+
+    MERGE core.CnCodeHistory AS target
+    USING (SELECT c.[Key], c.Code, c.Kind, c.NameRo, c.NameEn, c.SupplementaryUom
+           FROM core.CnCode AS c
+           JOIN core.NomenclatureImportLine AS l ON l.[Key] = c.[Key]
+           WHERE l.BatchId = @BatchId AND l.Nomenclature = 'CN' AND l.ChangeKind IN (1, 3) AND l.Decision = 1) AS source
+    ON target.[Key] = source.[Key] AND target.ValidFrom = @From
+    WHEN MATCHED THEN
+        UPDATE SET Code = source.Code, Kind = source.Kind, NameRo = source.NameRo, NameEn = source.NameEn, SupplementaryUom = source.SupplementaryUom,
+                   ValidTo = NULL, SourceVersion = @Year
+    WHEN NOT MATCHED THEN
+        INSERT ([Key], Code, Kind, NameRo, NameEn, SupplementaryUom, ValidFrom, SourceVersion)
+        VALUES (source.[Key], source.Code, source.Kind, source.NameRo, source.NameEn, source.SupplementaryUom, @From, @Year);
 
     -- Termenii de livrare: noi fara marcaje (le pune utilizatorul), modificati doar ca denumire, eliminati inactivi.
     MERGE core.DeliveryTerm AS target

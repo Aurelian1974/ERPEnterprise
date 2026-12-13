@@ -393,6 +393,8 @@ public static class CoreApiRegistration
         // Nomenclatoarele INS de comert exterior (02.04 A6 3.6 si 3.7; ecranele a6-06, a6-08, a6-09).
         core.MapGet("/cn-codes", ([AsParameters] SearchCnCodes query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("SearchCnCodes").Produces<IReadOnlyList<CnCodeDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/cn-codes/{key}/history", (string key, ISender sender, CancellationToken ct) => sender.Send(new GetCnCodeHistory(key), ct))
+            .WithName("GetCnCodeHistory").Produces<IReadOnlyList<CnCodeVersionDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapGet("/cn-codes/review", (ISender sender, CancellationToken ct) => sender.Send(new ListCnCodesToReview(), ct))
             .WithName("ListCnCodesToReview").Produces<IReadOnlyList<CnReviewRowDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapGet("/trade-nomenclatures", (ISender sender, CancellationToken ct) => sender.Send(new GetTradeNomenclatures(), ct))
