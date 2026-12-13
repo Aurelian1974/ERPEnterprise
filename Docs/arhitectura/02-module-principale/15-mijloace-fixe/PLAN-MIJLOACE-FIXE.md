@@ -470,7 +470,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Din deciziile responsabilului proiectului (5.3, 13.12.2026)**
 
 - D1 Imputarea fără TVA: ajustarea TVA-ului dedus (`635` = `4426`) la lipsa imputată și neimputabilă (M5.6, M6.3); setarea „suma imputată include TVA-ul ajustat” (implicit nu); suma de reținut la predarea la plecare numai cu acordul atașat (plafonul de 5 salarii minime) (M6.6); decizia 6 din M6 corectată.
-- D2 Casarea antedatată: intrarea de materiale recuperate în așteptare, confirmată de gestionar la data casării (M5.2).
+- ~~D2 Casarea antedatată: intrarea de materiale recuperate în așteptare, confirmată de gestionar la data casării (M5.2).~~ Făcut (13.12.2026): peste limita de antedatare intrarea `RC` rămâne ciornă, validată de gestionar în Stocuri la data casării, cu numărul trecut pe casare (M5, Precizare D2).
 - D3 `FV-MF`: permisiunile au o singură permisiune pe comandă (`RequiresPermission`), deci nu se restrâng pe tipul de document; emit Vânzările, iar Contabil MF pregătește linia (de stabilit în pas cum, fără drepturile Vânzărilor) (M5.3).
 - ~~D4 Creditarea `FV-MF`: creditarea valorică ajustează rezultatul cedării, cea cantitativă parțială se refuză (M5.3).~~ Făcut (13.12.2026): diferența de preț pe linia fișei, pe `7583`, ajustează venitul ieșirii (`fa.AssetDisposalIncomeAdjustment`, `65660`); stornarea parțială și reducerea pe valoare refuzate (M5, Precizare D4).
 - D4b Stornarea integrală a unei facturi `FV-MF` după o diferență de preț: azi Vânzările refuză stornarea integrală a unei facturi deja creditate, deci fișa nu se mai poate reface; de stornat restul necreditat cu refacerea fișei (M5.3, V6).

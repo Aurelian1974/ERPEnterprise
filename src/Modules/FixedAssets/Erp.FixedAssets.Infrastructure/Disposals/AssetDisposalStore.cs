@@ -215,6 +215,10 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         }, ct));
     }
 
+    public Task ConfirmRecoveryAsync(int companyId, int stockDocumentId, string stockNumber, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fa.usp_Recovery_Confirm",
+            new { CompanyId = companyId, StockDocumentId = stockDocumentId, StockNumber = stockNumber }, ct));
+
     private static SqlMapper.ICustomQueryParameter RecoveryTable(IEnumerable<AssetDisposalRecoveryRecord> recoveries)
     {
         var table = new DataTable();

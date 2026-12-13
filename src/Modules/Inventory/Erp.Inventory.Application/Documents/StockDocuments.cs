@@ -303,14 +303,21 @@ internal sealed class SaveStockDocumentHandler(IStockDocumentStore store, IWareh
 
 internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, StockLedger ledger, INumberSeriesService numbers, ICurrentContext context, TimeProvider time,
     TransferService transfers, IAuditScope audit, IEnumerable<Contracts.IConstructionProjectCheck> constructions, IDocumentLinkService links,
-    IEnumerable<Contracts.IInUseIssuePort> inUse) : ICommandHandler<ValidateStockDocument, InventorySaved>, ICommandHandler<ReverseStockDocument, InventorySaved>,
+    IEnumerable<Contracts.IInUseIssuePort> inUse, IEnumerable<Contracts.IRecoveredMaterialConfirmationPort> recoveries)
+    : ICommandHandler<ValidateStockDocument, InventorySaved>, ICommandHandler<ReverseStockDocument, InventorySaved>,
     ICommandHandler<CancelStockDocument, InventorySaved>, ICommandHandler<ApproveStockDocument, InventorySaved>
 {
     public async Task<InventorySaved> Handle(ValidateStockDocument request, CancellationToken cancellationToken)
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
         var kind = DocumentAccess.Kind(document.DocumentType);
-        DocumentAccess.RefuseSystemOnly(document);
+        // Ciorna RC in asteptare (decizia D2, 02.15 M5.2) o valideaza gestionarul, la data casarii; altfel RC nu se lucreaza din Stocuri.
+        var recovery = document.DocumentType == StockDocumentTypes.RecoveredMaterial;
+        if (!recovery)
+        {
+            DocumentAccess.RefuseSystemOnly(document);
+        }
+
         if (document.DocumentType == StockDocumentTypes.TransferNote)
         {
             return await transfers.ValidateTransferAsync(document, kind, request.RowVersion, cancellationToken).ConfigureAwait(false);
@@ -323,6 +330,12 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
 
         DocumentAccess.Require(context, kind.ValidatePermission, document.WarehouseDimensions);
         await store.BeginValidationAsync(context.CompanyId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        if (recovery)
+        {
+            await RecoveredMaterialIntakePort.EnsureSeriesAsync(numbers, context.CompanyId, document.DocumentDate, context.UserId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var number = await numbers.NextAsync(context.CompanyId, kind.NumberSeriesType, document.DocumentDate, cancellationToken).ConfigureAwait(false);
         var lines = document.Lines.Select(l => new StockMovementRequest(l.Id, 1, kind.MovementTypeCode,
             kind.Direction > 0 ? l.ToDepotId ?? document.ToDepotId : l.FromDepotId ?? document.FromDepotId,
@@ -335,6 +348,14 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
             document.DocumentDate, document.AccountingDate, document.PartnerId, false, lines), document.EmployeeId, cancellationToken, construction).ConfigureAwait(false);
         var saved = await store.MarkValidatedAsync(context.CompanyId, request.Id, number.Formatted, context.UserId, cancellationToken).ConfigureAwait(false);
         await IssueInUseAsync(document, number.Formatted, cancellationToken).ConfigureAwait(false);
+        if (recovery)
+        {
+            foreach (var port in recoveries)
+            {
+                await port.ConfirmedAsync(context.CompanyId, document.Id, number.Formatted, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         audit.Describe("Inv.StockDocument", request.Id, new { Number = number.Formatted, Validated = true });
         return saved;
     }

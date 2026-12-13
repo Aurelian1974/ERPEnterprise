@@ -6,6 +6,8 @@ using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
+using Erp.Inventory.Application;
+using Erp.Inventory.Application.Documents;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Infrastructure.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +26,9 @@ public sealed class DisposalRecoveryIntegrationTests(FixedAssetsDatabase databas
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static DateOnly Today => BusinessDay.Today(TimeProvider.System);
+
+    /// <summary>Stocurile, pentru validarea ciornei RC de catre gestionar (decizia D2).</summary>
+    protected override System.Reflection.Assembly[] ModuleAssemblies => [InventoryApplication.Assembly];
 
     private void Allow()
     {
@@ -112,6 +117,56 @@ public sealed class DisposalRecoveryIntegrationTests(FixedAssetsDatabase databas
             WHERE e.SourceDocumentType = N'Inventory.RC' AND e.SourceDocumentId = @Id
             GROUP BY g.Code ORDER BY g.Code
             """, new { Id = stockDocumentId });
+    }
+
+    /// <summary>Casarea aprobata si validata la data data, cu fierul recuperat in gestiunea DEP-REC; intoarce documentul validat.</summary>
+    private async Task<AssetDisposalDto> Scrap(long asset, DateOnly date, int warehouse, int variant, decimal qty)
+    {
+        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-CAS"), date, null, null, "Uzură fizică avansată", [new AssetDisposalLineInput(asset)],
+            [new DisposalMemberInput(await Admin(), true, "Președinte")], warehouse, [new AssetDisposalRecoveryInput(variant, qty, 0.5m)]));
+        var draft = await Send(new GetAssetDisposal(saved.Id));
+        await Send(new ApproveAssetDisposal(draft.Id, true, draft.RowVersion));
+        draft = await Send(new GetAssetDisposal(draft.Id));
+        await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+        return await Send(new GetAssetDisposal(draft.Id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A4")]
+    public async Task A_backdated_scrap_leaves_the_recovery_intake_pending_until_the_storekeeper_validates_it_at_the_scrap_date()
+    {
+        Allow();
+        var (warehouse, variant) = await Stock();
+        var before = await OnHand(warehouse, variant);
+        // Decizia D2: casarea datata cu 10 zile in urma, peste limita de 5 zile, de un utilizator fara dreptul Inv.Movement.Backdate.
+        var date = Today.AddDays(-10);
+        var posted = await Scrap(await Asset("Stivuitor electric (casare antedatată)", 48_000m), date, warehouse, variant, 300m);
+        Assert.Equal((byte)3, posted.Status);
+        Assert.Null(posted.RecoveryStockNumber);
+        var document = posted.RecoveryStockDocumentId!.Value;
+        Assert.Equal(("RC", (byte)1), await Query<(string, byte)>("SELECT DocumentType, Status FROM inv.StockDocument WHERE Id = @Id", new { Id = document }));
+        Assert.Equal(before, await OnHand(warehouse, variant));
+
+        // Gestionarul, cu dreptul de antedatare, valideaza ciorna la data casarii: fierul intra in stoc, casarea primeste numarul NIR-REC.
+        Permissions.UnionWith([InventoryPermissions.DocumentView, InventoryPermissions.LoadUnloadValidate, InventoryPermissions.MovementBackdate]);
+        var stock = await Send(new GetStockDocument(document));
+        await Send(new ValidateStockDocument(document, stock.RowVersion));
+        Assert.Equal(before + 300m, await OnHand(warehouse, variant));
+        var confirmed = await Send(new GetAssetDisposal(posted.Id));
+        Assert.Equal(await Query<string>("SELECT Number FROM inv.StockDocument WHERE Id = @Id", new { Id = document }), confirmed.RecoveryStockNumber);
+        Assert.Equal(date, (await Send(new GetStockDocument(document))).DocumentDate);
+
+        // O alta casare antedatata, stornata cat ciorna asteapta: ciorna RC se anuleaza odata cu ea.
+        Permissions.Remove(InventoryPermissions.MovementBackdate);
+        var pending = await Scrap(await Asset("Compresor (casare stornată)", 9_000m), date, warehouse, variant, 50m);
+        Assert.Null(pending.RecoveryStockNumber);
+        await Send(new ReverseAssetDisposal(pending.Id, Today, "Casare greșită", pending.RowVersion));
+        Assert.Equal((byte)4, await Query<byte>("SELECT Status FROM inv.StockDocument WHERE Id = @Id", new { Id = pending.RecoveryStockDocumentId!.Value }));
+        Assert.Equal(before + 300m, await OnHand(warehouse, variant));
+
+        // Prima casare se storneaza si ea (cu intrarea validata), ca stocul gestiunii comune a clasei sa revina la cel de la inceput.
+        await Send(new ReverseAssetDisposal(confirmed.Id, Today, "Curățenie", confirmed.RowVersion));
+        Assert.Equal(before, await OnHand(warehouse, variant));
     }
 
     [Fact]

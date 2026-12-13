@@ -25,8 +25,15 @@ public sealed class RecoveredMaterialIntakePort(IStockDocumentStore store, Stock
         var lines = request.Lines.Select((l, i) => new StockDocumentLineRecord(i + 1, l.ItemVariantId, null, l.QtyBase, 1m, l.UnitPrice, null, null, null,
             null, null, null)).ToList();
         var saved = await store.SaveAsync(new StockDocumentRecord(null, request.CompanyId, kind.Code, request.DocumentDate, request.DocumentDate, null, null,
-            null, request.WarehouseId, null, null, null, null, null, $"Recuperări din casarea {request.SourceNumber}", lines, null), context.UserId, ct)
+            null, request.WarehouseId, null, null, request.CostCenterId, null, null, $"Recuperări din casarea {request.SourceNumber}", lines, null), context.UserId, ct)
             .ConfigureAwait(false);
+        if (!await ledger.IsMovementDateAllowedAsync(request.CompanyId, request.DocumentDate, ct).ConfigureAwait(false))
+        {
+            // Decizia D2: data casarii e in afara limitei de antedatare a utilizatorului; ciorna RC asteapta validarea gestionarului (cu dreptul
+            // Inv.Movement.Backdate), la aceeasi data. Separarea atributiilor: casarea nu ocoleste limita Stocurilor.
+            return new RecoveredMaterialIntake(saved.Id, null);
+        }
+
         var document = await store.GetAsync(request.CompanyId, saved.Id, ct).ConfigureAwait(false)
             ?? throw ErpException.NotFound("INV_DOCUMENT_NOT_FOUND", "Documentul de stoc nu există în firma curentă.");
         await store.BeginValidationAsync(request.CompanyId, saved.Id, saved.RowVersion, ct).ConfigureAwait(false);
@@ -46,6 +53,13 @@ public sealed class RecoveredMaterialIntakePort(IStockDocumentStore store, Stock
         if (document is null || document.DocumentType != StockDocumentTypes.RecoveredMaterial)
         {
             throw ErpException.NotFound("INV_DOCUMENT_NOT_FOUND", "Intrarea din recuperări nu există în firma curentă.");
+        }
+
+        if (document.Status == 1)
+        {
+            // Ciorna in asteptare (decizia D2) se anuleaza odata cu casarea.
+            await store.CancelAsync(companyId, stockDocumentId, document.RowVersion, context.UserId, ct).ConfigureAwait(false);
+            return;
         }
 
         if (document.Status != 2)
@@ -75,7 +89,10 @@ public sealed class RecoveredMaterialIntakePort(IStockDocumentStore store, Stock
     /// Seria NIR-REC se creeaza la prima folosire (tipul nu e fiscal), ca o casare sa nu fie oprita de o serie neconfigurata; o serie definita de firma in
     /// Configurare › Serii are prioritate.
     /// </summary>
-    private Task<bool> EnsureSeriesAsync(int companyId, DateOnly date, CancellationToken ct) =>
+    private Task<bool> EnsureSeriesAsync(int companyId, DateOnly date, CancellationToken ct) => EnsureSeriesAsync(numbers, companyId, date, context.UserId, ct);
+
+    /// <summary>Seria NIR-REC, si la validarea ciornei in asteptare din Stocuri (decizia D2).</summary>
+    internal static Task<bool> EnsureSeriesAsync(INumberSeriesService numbers, int companyId, DateOnly date, int userId, CancellationToken ct) =>
         numbers.EnsureDefaultAsync(companyId, StockDocumentTypes.Find(StockDocumentTypes.RecoveredMaterial)!.NumberSeriesType, (short)date.Year, "NIRREC", 6,
-            context.UserId, ct);
+            userId, ct);
 }

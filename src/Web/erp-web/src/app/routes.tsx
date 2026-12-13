@@ -228,7 +228,7 @@ export const routes = [
       { path: 'stocuri/depozite', element: <DepotsPage /> },
       { path: 'stocuri/note-predare', element: <StockDocumentsPage key="np" types={['NP']} title="menu.transferNotes" /> },
       { path: 'stocuri/de-primit', element: <ReceiptsPage /> },
-      { path: 'stocuri/incarcari-descarcari', element: <StockDocumentsPage key="ni" types={['NI', 'ND']} title="menu.loadUnload" /> },
+      { path: 'stocuri/incarcari-descarcari', element: <StockDocumentsPage key="ni" types={['NI', 'ND', 'RC']} title="menu.loadUnload" /> },
       { path: 'stocuri/bonuri-consum', element: <StockDocumentsPage key="bc" types={['BC']} title="menu.consumption" /> },
       { path: 'stocuri/custodie', element: <StockDocumentsPage key="cu" types={['CI', 'CE']} title="menu.custody" /> },
       { path: 'stocuri/predare-produse', element: <StockDocumentsPage key="pf" types={['PF']} title="menu.productionNotes" /> },

@@ -209,6 +209,9 @@ public interface IAssetDisposalStore
     /// <summary>Iesirea validata a unui document sursa (factura); null daca nu exista.</summary>
     Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
 
+    /// <summary>Numarul NIR-REC al intrarii din recuperari validate de gestionar, pe casare sau pe scoaterea din folosinta (fa.usp_Recovery_Confirm; D2).</summary>
+    Task ConfirmRecoveryAsync(int companyId, int stockDocumentId, string stockNumber, CancellationToken ct);
+
     /// <summary>Ajustarea venitului vanzarii validate a facturii din nota de credit valorica (fa.usp_AssetDisposal_AdjustIncome; 65660; decizia D4).</summary>
     Task AdjustIncomeAsync(int companyId, int userId, string sourceDocumentType, long salesInvoiceId, long creditNoteId, DateOnly date,
         IReadOnlyList<AssetSaleIncomeAdjustmentLine> lines, CancellationToken ct);
@@ -902,7 +905,11 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
             await outbox.EnqueueAsync(charge, cancellationToken).ConfigureAwait(false);
         }
 
-        audit.Describe("FixedAssets.AssetDisposal", document.Id, new { Validated = true, Number = number.Formatted, Assets = document.Lines.Count, Recovery = intakeNumber });
+        audit.Describe("FixedAssets.AssetDisposal", document.Id, new
+        {
+            Validated = true, Number = number.Formatted, Assets = document.Lines.Count, Recovery = intakeNumber,
+            RecoveryPending = document.Recoveries.Count > 0 && intakeNumber is null,
+        });
         return new SavedAssetDisposal(document.Id, rowVersion);
     }
 

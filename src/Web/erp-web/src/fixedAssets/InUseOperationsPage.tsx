@@ -203,6 +203,7 @@ function OperationLines({ document }: { readonly document: InUseOperation }) {
           </tbody>
         </table>
         {document.recoveryStockNumber != null && <p className="muted small">{t('fa.imf.recoveryDocument', { number: document.recoveryStockNumber })}</p>}
+        {document.recoveryStockDocumentId != null && document.recoveryStockNumber == null && <p className="banner info small">{t('fa.imf.recoveryPending')}</p>}
       </>
     )}
     </>

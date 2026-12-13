@@ -77,6 +77,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.InUse.InUseIssueService>();
         services.AddScoped<Application.InUse.InUseOpeningCheck>();
         services.AddScoped<Erp.Inventory.Contracts.IInUseIssuePort, Application.InUse.InUseStockIssuePort>();
+        services.AddScoped<Erp.Inventory.Contracts.IRecoveredMaterialConfirmationPort, Application.Disposals.RecoveredMaterialConfirmation>();
         services.AddScoped<Application.InUse.IInUseOperationStore, InUse.InUseOperationStore>();
         // Fisa pe persoana si „Bunurile mele” (M6 3.4, pasul M6.5); IInUseQuery pentru HR si M7.
         services.AddScoped<Application.InUse.IInUseSheetStore, InUse.InUseSheetStore>();

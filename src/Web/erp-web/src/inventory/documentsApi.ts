@@ -26,6 +26,8 @@ export interface DocumentTypeInfo {
   readonly custody?: boolean;
   /** Bonul de consum: obiectele de inventar au persoana sau locatia primitoare (02.15 M6.2), pentru darea in folosinta. */
   readonly receivers?: boolean;
+  /** Intrarea din recuperari (RC): creata de Mijloace fixe; in Stocuri numai validarea ciornei in asteptare (decizia D2), fara document nou. */
+  readonly systemOnly?: boolean;
 }
 
 export const documentTypes: Readonly<Record<string, DocumentTypeInfo>> = {
@@ -37,6 +39,7 @@ export const documentTypes: Readonly<Record<string, DocumentTypeInfo>> = {
   PF: { code: 'PF', label: 'inv.doc.PF', from: false, to: true, unitCost: 'required' },
   CI: { code: 'CI', label: 'inv.doc.CI', from: false, to: true, unitCost: 'required', custody: true },
   CE: { code: 'CE', label: 'inv.doc.CE', from: true, to: false, custody: true },
+  RC: { code: 'RC', label: 'inv.doc.RC', from: false, to: true, unitCost: 'required', systemOnly: true },
 };
 
 export const DocumentStatus = { Draft: 1, Validated: 2, Reversed: 3, Cancelled: 4 } as const;

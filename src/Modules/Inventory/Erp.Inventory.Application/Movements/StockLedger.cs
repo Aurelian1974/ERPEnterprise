@@ -85,6 +85,14 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
 {
     public bool IsEnabled => license.IsModuleActive(InventoryModule.Code);
 
+    /// <summary>Data miscarii e permisa utilizatorului curent (BackdatingDays si dreptul Inv.Movement.Backdate), fara verificarea lunii (decizia D2).</summary>
+    public async Task<bool> IsMovementDateAllowedAsync(int companyId, DateOnly movementDate, CancellationToken ct)
+    {
+        var settings = await store.GetBackdatingAsync(companyId, ct).ConfigureAwait(false);
+        return MovementRules.IsDateAllowed(BusinessDay.Today(time), movementDate, settings.BackdatingDays,
+            context.HasPermission(InventoryPermissions.MovementBackdate), settings.BackdatingWithRight);
+    }
+
     public async Task<StockPostingResult> PostAsync(StockPostingRequest request, CancellationToken ct) =>
         Result(await PostWithOutcomeAsync(request, null, ct).ConfigureAwait(false));
 

@@ -40,7 +40,7 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
           <h1>{t(title)}</h1>
         </div>
         <div className="actions">
-          {types.map((type) => (
+          {types.filter((type) => documentTypes[type]?.systemOnly !== true).map((type) => (
             <button key={type} type="button" className="btn primary" onClick={() => setParams({ nou: type })}>
               {t('inv.doc.new', { type: t(documentTypes[type]?.label ?? 'inv.doc.NI') })}
             </button>
@@ -123,7 +123,9 @@ function DocumentEditor({ type, document, user, onSaved }: {
 }) {
   const exclusive = useExclusive();
   const info = documentTypes[type] ?? { code: type, label: 'inv.doc.NI', from: false, to: true };
-  const draft = document === undefined || document.status === DocumentStatus.Draft;
+  // Ciorna RC (recuperarile din casare, decizia D2) nu se editeaza si nu se anuleaza: gestionarul doar o valideaza, la data documentului.
+  const pending = document === undefined || document.status === DocumentStatus.Draft;
+  const draft = pending && info.systemOnly !== true;
   const withLot = info.to && !info.from;
   const warehouses = useWarehouses('');
   const reasons = useMovementReasons();
@@ -313,15 +315,18 @@ function DocumentEditor({ type, document, user, onSaved }: {
           </div>
         )}
       </fieldset>
+      {info.systemOnly === true && <p className="banner info small">{t('inv.doc.rcHint')}</p>}
       <div className="form-footer">
         <span className="muted">{document?.totalCost == null ? '' : t('inv.doc.total', { amount: document.totalCost.replace('.', ',') })}</span>
         <div className="actions">
           {draft && <button type="button" className="btn ghost" onClick={() => void save()}>{t('common.save')}</button>}
-          {draft && document !== undefined && (
+          {pending && document !== undefined && (
             <>
-              <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.cancel(document.id, document.rowVersion))}>
-                {t('inv.doc.cancel')}
-              </button>
+              {draft && (
+                <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.cancel(document.id, document.rowVersion))}>
+                  {t('inv.doc.cancel')}
+                </button>
+              )}
               <button type="button" className="btn primary" disabled={dirty} title={dirty ? t('inv.doc.saveFirst') : undefined}
                 onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}>
                 {t('inv.doc.validate')}
@@ -341,7 +346,7 @@ function DocumentEditor({ type, document, user, onSaved }: {
               </button>
             </>
           )}
-          {document?.status === DocumentStatus.Validated && !document.isReversal && canReverse && (
+          {document?.status === DocumentStatus.Validated && !document.isReversal && canReverse && info.systemOnly !== true && (
             <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.reverse(document.id, document.rowVersion))}>
               {t('inv.doc.reverse')}
             </button>
