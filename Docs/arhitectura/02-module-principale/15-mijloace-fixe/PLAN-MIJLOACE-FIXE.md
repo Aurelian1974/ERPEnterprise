@@ -466,7 +466,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - Obiectele de inventar la eticheta deteriorată: seria (pozițiile nu au câmp de serie) și coada etichetelor de reînnoit (nu există tipărirea etichetelor pentru obiectele de inventar); așteaptă decizia, întrebarea E9 din sesiunea 6 (M7.7a).
 - DataMatrix cu mai multe câmpuri: așteaptă decizia (câmpurile, separatorul și citirea la scanare), întrebarea E10 din sesiunea 6 (M7.7b).
-- Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a).
+- Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a). Evaluat în sesiunea 6 (E19, 13.12.2026): 36 de DTO-uri cu `decimal` (rapoarte, previzualizări, tablou de bord, inventariere, configurare), multe citite direct din SQL prin Dapper; cere tipuri-rând separate în stocuri, textul formatat pe server, tipurile din `schema.d.ts` și ecranele care le citesc ca număr. Se face într-un pas propriu, pe părți (M3, M4, M5, M7).
 - Scanarea offline cu service worker (pagina de scanare deschisă și fără rețea; acum lucrul offline cere pagina deja încărcată) și poza atașată offline, trimisă la reconectare (M7.2).
 
 **Teste și verificări vizuale**
