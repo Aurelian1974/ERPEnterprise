@@ -165,6 +165,32 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N1.3")]
+    public async Task Variant_axis_slots_fill_in_order_and_item_unit_exceptions_keep_one_default_per_circuit()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var list = await Send(new SaveValueList(null, "L" + tag, "Mărimi " + tag, null, true, null));
+        var value = (await Send(new SaveValueListValue(null, list.Id, null, "M", "M", null, 1, true, null))).Id;
+        var item = await Send(await NewItem(ItemCode(), "Sloturi în ordine"));
+        var lookups = await ItemLookups();
+        var box = lookups.Units.Single(u => u.UneceCode == "XBX").Id;
+        var other = lookups.Units.First(u => u.UneceCode != "XBX" && u.UneceCode != "H87").Id;
+
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(database.ConnectionString);
+        // Slotul 2 fara slotul 1 e refuzat de baza, nu doar de proceduri.
+        var slots = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Dapper.SqlMapper.ExecuteAsync(connection,
+            "INSERT INTO core.ItemVariant (ItemId, Code, Name, Axis2ValueId, CreatedBy) VALUES (@item, @code, N'Slot sărit', @value, 1);",
+            new { item = item.Id, code = "V" + tag, value }));
+        Assert.Contains("CK_ItemVariant_Slots", slots.Message, StringComparison.Ordinal);
+
+        // Doua exceptii de UM implicite pe acelasi circuit sunt refuzate de indexul filtrat, ca pe liniile setului.
+        var defaults = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Dapper.SqlMapper.ExecuteAsync(connection,
+            "INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase, IsDefaultSales) VALUES (@item, @box, 6, 1), (@item, @other, 12, 1);",
+            new { item = item.Id, box, other }));
+        Assert.Contains("UX_ItemUom_Sales", defaults.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Item_groups_form_a_tree_without_cycles_and_search_includes_subgroups()
     {
         var root = await Send(new SaveItemGroup(null, ItemCode(), "Băuturi", null, 10, true, null));
