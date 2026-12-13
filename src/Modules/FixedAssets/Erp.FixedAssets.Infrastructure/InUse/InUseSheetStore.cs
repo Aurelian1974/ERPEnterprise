@@ -44,6 +44,14 @@ public sealed class InUseSheetStore(IDbSession session) : IInUseSheetStore
         }, ct)).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<UnconfirmedReceiptDto>> UnconfirmedAsync(int companyId, DateOnly atDate, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<UnconfirmedRow>(Command("fa.usp_InUseReceipt_Unconfirmed",
+            new { CompanyId = companyId, AtDate = atDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            .Select(r => new UnconfirmedReceiptDto(r.EmployeeId, r.EmployeeNo, r.EmployeeName, r.Positions, r.Unconfirmed,
+                r.LastConfirmedOn is { } c ? DateOnly.FromDateTime(c) : null))];
+
+    private sealed record UnconfirmedRow(int EmployeeId, string EmployeeNo, string EmployeeName, int Positions, int Unconfirmed, DateTime? LastConfirmedOn);
+
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
         new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 

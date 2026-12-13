@@ -17973,6 +17973,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/unconfirmed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUnconfirmedReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/in-use/mine": {
         parameters: {
             query?: never;
@@ -30026,6 +30042,18 @@ export interface components {
             unitPrice: number;
             /** Format: double */
             amount: number;
+        };
+        UnconfirmedReceiptDto: {
+            /** Format: int32 */
+            employeeId: number;
+            employeeNo: string;
+            employeeName: string;
+            /** Format: int32 */
+            positions: number;
+            /** Format: int32 */
+            unconfirmed: number;
+            /** Format: date */
+            lastConfirmedOn: null | string;
         };
         InUseReceiptConfirmed: {
             /** Format: int32 */
@@ -115130,6 +115158,28 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUnconfirmedReceipts: {
+        parameters: {
+            query?: {
+                date?: null | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnconfirmedReceiptDto"][];
                 };
             };
         };

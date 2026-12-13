@@ -209,6 +209,8 @@ public static class FixedAssetsApiRegistration
                     includeThirdParty ?? false), ct);
                 return Results.File(file.Content, file.ContentType, file.FileName);
             }).WithName("PrintInUseSheet").Produces(StatusCodes.Status200OK, contentType: "application/pdf").ProducesValidationProblem();
+        fa.MapGet("/in-use/unconfirmed", (DateOnly? date, ISender sender, CancellationToken ct) => sender.Send(new GetUnconfirmedReceipts(date), ct))
+            .WithName("GetUnconfirmedReceipts").Produces<IReadOnlyList<UnconfirmedReceiptDto>>();
         fa.MapGet("/in-use/mine", (ISender sender, CancellationToken ct) => sender.Send(new GetMyInUseItems(), ct))
             .WithName("GetMyInUseItems").Produces<InUseSheetDto>().ProducesProblem(StatusCodes.Status404NotFound);
         fa.MapPost("/in-use/mine/confirm", (ConfirmInUseReceipt body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

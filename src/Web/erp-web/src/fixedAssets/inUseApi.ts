@@ -358,6 +358,15 @@ export function useInUseSheet(filters: InUseSheetFilters) {
   });
 }
 
+/** Persoanele care nu au confirmat primirea în anul curent (lista rândului „De făcut” din tabloul de bord). */
+export function useUnconfirmedReceipts() {
+  return useQuery({
+    queryKey: [...inUseSheetKeys.mine, 'unconfirmed'] as const,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/unconfirmed', { signal })),
+  });
+}
+
 export function useMyInUseItems() {
   return useQuery({
     queryKey: inUseSheetKeys.mine,

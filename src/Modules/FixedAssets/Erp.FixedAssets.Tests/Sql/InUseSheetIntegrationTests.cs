@@ -89,8 +89,15 @@ public sealed class InUseSheetIntegrationTests(FixedAssetsDatabase database) : F
         var mine = await Send(new GetMyInUseItems());
         Assert.Equal([monitor], mine.Positions.Select(p => p.Id));
         Assert.Null(mine.LastConfirmedOn);
+        // Lista celor care nu au confirmat primirea in anul curent (pasul 5.1): ambele persoane, apoi numai Carmen.
+        var unconfirmed = await Send(new GetUnconfirmedReceipts());
+        Assert.Contains(unconfirmed, u => u.EmployeeId == admin && u.Unconfirmed >= 1 && u.LastConfirmedOn is null);
+        Assert.Contains(unconfirmed, u => u.EmployeeId == carmen && u.Unconfirmed == 1 && u.Positions == 1);
         Assert.Equal(1, (await Send(new ConfirmInUseReceipt(null))).Confirmed);
         Assert.Equal(0, (await Send(new ConfirmInUseReceipt([monitor]))).Confirmed);
+        unconfirmed = await Send(new GetUnconfirmedReceipts());
+        Assert.DoesNotContain(unconfirmed, u => u.EmployeeId == admin);
+        Assert.Contains(unconfirmed, u => u.EmployeeId == carmen);
         mine = await Send(new GetMyInUseItems());
         Assert.NotNull(mine.Positions.Single().LastConfirmedOn);
         Assert.Equal(mine.Positions.Single().LastConfirmedOn, mine.LastConfirmedOn);

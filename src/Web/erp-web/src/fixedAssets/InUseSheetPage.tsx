@@ -8,7 +8,7 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { useDocumentLookups } from './documentsApi';
-import { inUseSheetApi, sheetQuery, useInUseSheet, type InUseSheet, type InUseSheetFilters } from './inUseApi';
+import { inUseSheetApi, sheetQuery, useInUseSheet, useUnconfirmedReceipts, type InUseSheet, type InUseSheetFilters } from './inUseApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const money = (value: string) => formatAmount(value);
@@ -96,7 +96,40 @@ export function InUseSheetPage() {
         {sheet.isError && sheet.data === undefined && <LoadError message={sheet.error.message} onRetry={() => void sheet.refetch()} />}
       </section>
       {query !== undefined && sheet.data !== undefined && <SheetBody sheet={sheet.data} busy={sheet.isFetching} />}
+      <UnconfirmedSection onPick={(employeeId) => update({ mode: 'person', employeeId })} />
     </div>
+  );
+}
+
+/** Persoanele care nu au confirmat primirea în anul curent (pasul 5.1); alegerea persoanei îi deschide fișa. */
+function UnconfirmedSection({ onPick }: { readonly onPick: (employeeId: number) => void }) {
+  const list = useUnconfirmedReceipts();
+  return (
+    <section className="card" aria-busy={list.isFetching}>
+      <h2>{t('fa.sheet.unconfirmed', { year: todayIso().slice(0, 4) })}</h2>
+      {list.isError && list.data === undefined && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
+      {list.data?.length === 0 && <p className="muted">{t('fa.sheet.unconfirmedNone')}</p>}
+      {list.data !== undefined && list.data.length > 0 && (
+        <table className="simple">
+          <thead>
+            <tr>
+              <th scope="col">{t('fa.inuse.person')}</th><th scope="col" className="num">{t('fa.sheet.unconfirmedCount')}</th>
+              <th scope="col" className="num">{t('fa.sheet.positionsCount')}</th><th scope="col">{t('fa.sheet.lastConfirmedCol')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.map((u) => (
+              <tr key={u.employeeId}>
+                <td><button type="button" className="link" onClick={() => onPick(u.employeeId)}>{`${u.employeeName} (${u.employeeNo})`}</button></td>
+                <td className="num">{u.unconfirmed}</td>
+                <td className="num">{u.positions}</td>
+                <td>{u.lastConfirmedOn == null ? '—' : dateText(u.lastConfirmedOn)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 

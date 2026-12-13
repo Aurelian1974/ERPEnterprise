@@ -457,7 +457,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 **Funcționalitate (server)**
 
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
-- Vederea responsabilului de loc restrânsă la locațiile lui; lista celor care nu au confirmat primirea (M6.5).
 - Inventarierea: componentele (fișe cu părinte) în listă; avertismentul de mișcare ține cont de sursa unei linii noi de transfer OB; atașamentul deciziei într-un câmp propriu; coloanele „Valoarea de inventar” și deprecierea completate în listele tipărite (M7.1).
 - Bunurile terților: legătura cu contractul de achiziții (A1), numărul de inventar ales, nu text liber (M6.7).
 - Durata rămasă la transferul în grup ca opțiune pe document (M5.4).
@@ -554,6 +553,7 @@ Nu se închid în Mijloace fixe.
 - **Achiziții (A2):** marcajul de imobilizare pe linia necesarului, pentru achizițiile planificate în proiecție (M3).
 - **Stocuri:** intrarea S2 a plusului de obiecte de inventar și a bunului extra trecut la o grupă OB (M7.3); `BarcodeCamera` în inventarul stocurilor S6 (M7.2).
 - **Nucleu:** notificările pentru bunul terților negăsit și pentru confirmarea anuală (M7.3, M6.5).
+- **Nucleu:** vederea responsabilului de loc restrânsă la locațiile lui (M6 §8) cere aplicarea domeniului atribuirii de rol (`DimensionScope`, `HasPermission(..., DimensionRef)`), pe care `HttpCurrentContext` îl ignoră încă; până atunci rolul vede toată firma (M6.5; constatat la 13.12.2026).
 - **Consumatori pentru evenimente:** `InventariereMfPornita`, `InventariereMfValidata`, `InventariereMfInchisa` (M7.1, M7.3).
 - **F40 coloana 4:** dezmembrările fără casare și imobilizările financiare nu au sursă (M7.5); registrul investițiilor financiare pentru titlurile din aport (nu există modul) (M5.5).
 

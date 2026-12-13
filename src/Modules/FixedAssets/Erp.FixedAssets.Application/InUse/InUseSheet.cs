@@ -45,6 +45,9 @@ public sealed record InUseSheetMovementRow(DateOnly MovementDate, string Movemen
 public sealed record InUseSheetData(string? EmployeeName, string? LocationName, IReadOnlyList<InUseSheetPositionRow> Positions,
     IReadOnlyList<InUseSheetMovementRow> Movements);
 
+/// <summary>O persoana cu pozitii in folosinta neconfirmate in anul datei (pasul 5.1): pozitiile, cele neconfirmate si ultima ei confirmare.</summary>
+public sealed record UnconfirmedReceiptDto(int EmployeeId, string EmployeeNo, string EmployeeName, int Positions, int Unconfirmed, DateOnly? LastConfirmedOn);
+
 /// <summary>Rezultatul confirmarii: cate pozitii au fost confirmate acum (cele deja confirmate in anul datei raman).</summary>
 public sealed record InUseReceiptConfirmed(int Confirmed);
 
@@ -56,6 +59,8 @@ public interface IInUseSheetStore
     Task<int?> EmployeeOfUserAsync(int userId, CancellationToken ct);
 
     Task<int> ConfirmAsync(int companyId, int userId, DateOnly atDate, IReadOnlyCollection<long> recordIds, CancellationToken ct);
+
+    Task<IReadOnlyList<UnconfirmedReceiptDto>> UnconfirmedAsync(int companyId, DateOnly atDate, CancellationToken ct);
 }
 
 /// <summary>Fisa pe persoana (EmployeeId) sau pe locatie (LocationId) la data (implicit azi); From = inceputul miscarilor (implicit 1 ianuarie).</summary>
@@ -63,6 +68,11 @@ public interface IInUseSheetStore
 [RequiresPermission(FixedAssetsPermissions.InUseView)]
 public sealed record GetInUseSheet(int? EmployeeId, int? LocationId, DateOnly? Date = null, DateOnly? From = null, bool IncludeAssets = false,
     bool ShowValues = true, bool IncludeThirdParty = false) : IQuery<InUseSheetDto>;
+
+/// <summary>Persoanele care nu au confirmat primirea in anul datei (implicit azi): lista din spatele randului „De facut” al tabloului de bord.</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.InUseView)]
+public sealed record GetUnconfirmedReceipts(DateOnly? Date = null) : IQuery<IReadOnlyList<UnconfirmedReceiptDto>>;
 
 /// <summary>Fisa tiparita (PDF, cu randurile de semnatura).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -116,9 +126,12 @@ public interface IInUseSheetPrinter
 internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationReportStore reports, IThirdPartyAssetStore thirdParty, IInUseSheetPrinter printer,
     ICompanyDirectory companies, ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetInUseSheet, InUseSheetDto>, IQueryHandler<PrintInUseSheet, ExportedFile>, IQueryHandler<GetMyInUseItems, InUseSheetDto>,
-    ICommandHandler<ConfirmInUseReceipt, InUseReceiptConfirmed>
+    ICommandHandler<ConfirmInUseReceipt, InUseReceiptConfirmed>, IQueryHandler<GetUnconfirmedReceipts, IReadOnlyList<UnconfirmedReceiptDto>>
 {
     public const string NoEmployee = "FA_INUSE_NO_EMPLOYEE";
+
+    public Task<IReadOnlyList<UnconfirmedReceiptDto>> Handle(GetUnconfirmedReceipts request, CancellationToken cancellationToken) =>
+        store.UnconfirmedAsync(context.CompanyId, request.Date ?? BusinessDay.Today(time), cancellationToken);
 
     public Task<InUseSheetDto> Handle(GetInUseSheet request, CancellationToken cancellationToken) =>
         SheetAsync(request.EmployeeId, request.LocationId, request.Date, request.From, request.IncludeAssets, request.ShowValues, cancellationToken,
