@@ -127,7 +127,7 @@ describe('reevaluarea (m4-04)', () => {
 
 describe('estimări și reclasificări (M4.6)', () => {
   const line: EstimateLineDraft = {
-    assetId: 7, inventoryNumber: 'MF7', name: 'Mașină', bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '', groupId: null, classificationId: null,
+    assetId: 7, inventoryNumber: 'MF7', name: 'Mașină', bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '', units: '', groupId: null, classificationId: null,
     cause: null,
   };
 
@@ -135,6 +135,10 @@ describe('estimări și reclasificări (M4.6)', () => {
     expect(estimateErrors(ESTIMATE, '2026-12-10', [line])).toEqual(['fa.est.changeRequired']);
     expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, salvage: '-5' }])).toEqual(['fa.est.salvageInvalid']);
     expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, remainingLife: '12' }])).toEqual([]);
+    // Plan 5.1 (E11): unitățile totale singure sunt o schimbare; zero sau negative sunt refuzate.
+    expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, units: '120000' }])).toEqual([]);
+    expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, units: '0' }])).toEqual(['fa.est.unitsInvalid']);
+    expect(estimateLineBody(ESTIMATE, { ...line, units: '1500,5' })).toMatchObject({ newUnitsTotal: 1500.5 });
   });
 
   it('cere la reclasificare grupa nouă și cauza; durata fiscală numai la corectarea încadrării', () => {
@@ -144,7 +148,7 @@ describe('estimări și reclasificări (M4.6)', () => {
     expect(estimateLineBody(RECLASS, { ...line, groupId: 3, remainingLife: '100', cause: 2 }))
       .toEqual({ assetId: 7, asComponent: false, newAssetGroupId: 3, newClassificationId: null, reclassCause: 2, remainingLifeMonths: 100 });
     expect(estimateLineBody(ESTIMATE, { ...line, bookCode: 'TAX', remainingLife: '60', salvage: '2.400,00' })).toEqual({
-      assetId: 7, asComponent: false, bookCode: 'TAX', remainingLifeMonths: 60, newDepreciationProfileId: null, newSalvageValue: 2400,
+      assetId: 7, asComponent: false, bookCode: 'TAX', remainingLifeMonths: 60, newDepreciationProfileId: null, newSalvageValue: 2400, newUnitsTotal: null,
     });
   });
 });

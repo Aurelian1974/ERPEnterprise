@@ -353,6 +353,8 @@ export interface EstimateLineDraft {
   readonly remainingLife: string;
   readonly profileId: number | null;
   readonly salvage: string;
+  /** Unitățile totale noi (metoda pe unități de producție; plan 5.1, E11); gol = neschimbate. */
+  readonly units: string;
   readonly groupId: number | null;
   readonly classificationId: number | null;
   /** Cauza reclasificării: 1 reclasificare (durata rămâne), 2 corectarea încadrării (durata fiscală rămasă nouă, opțională). */
@@ -363,7 +365,7 @@ export const RECLASS_CAUSE_RECLASS = 1;
 export const RECLASS_CAUSE_CORRECTION = 2;
 
 export type EstimateErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.lifeInvalid' | 'fa.est.changeRequired' | 'fa.est.salvageInvalid'
-  | 'fa.est.groupRequired' | 'fa.est.causeRequired';
+  | 'fa.est.groupRequired' | 'fa.est.causeRequired' | 'fa.est.unitsInvalid';
 
 export function estimateErrors(kind: string, date: string, lines: readonly EstimateLineDraft[]): EstimateErrorKey[] {
   const errors: EstimateErrorKey[] = [];
@@ -377,7 +379,8 @@ export function estimateErrors(kind: string, date: string, lines: readonly Estim
   }
   if (lines.some((l) => !lifeOk(l.remainingLife))) errors.push('fa.mvm.lifeInvalid');
   if (lines.some((l) => l.salvage.trim() !== '' && (parseAmount(l.salvage) ?? -1) < 0)) errors.push('fa.est.salvageInvalid');
-  if (lines.some((l) => l.remainingLife.trim() === '' && l.profileId === null && l.salvage.trim() === '')) errors.push('fa.est.changeRequired');
+  if (lines.some((l) => l.units.trim() !== '' && (parseAmount(l.units) ?? 0) <= 0)) errors.push('fa.est.unitsInvalid');
+  if (lines.some((l) => l.remainingLife.trim() === '' && l.profileId === null && l.salvage.trim() === '' && l.units.trim() === '')) errors.push('fa.est.changeRequired');
   return errors;
 }
 
@@ -391,6 +394,7 @@ export const estimateLineBody = (kind: string, l: EstimateLineDraft) => (kind ==
     remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
     newDepreciationProfileId: l.profileId,
     newSalvageValue: l.salvage.trim() === '' ? null : (parseAmount(l.salvage) ?? null),
+    newUnitsTotal: l.units.trim() === '' ? null : (parseAmount(l.units) ?? null),
   });
 
 export const estimateApi = {

@@ -440,3 +440,5 @@ Machetele sunt în [ecrane/m4-operatii/](ecrane/m4-operatii/).
 | 12 | Corecția operațiilor | Stornare doar pe ultima operație; altfel operație inversă | ✓ Aprobat autonom |
 
 *Precizare 5.1 (13.12.2026, sesiunea 6, E2):* tab-ul „Istoric” al fișei arată felul mișcării cu eticheta din resurse (`fa.mov.<COD>`; codul tehnic rămâne în indicația câmpului, iar un cod nou fără etichetă se afișează ca atare); listele Locație și Centru de cost din liniile compunerii și descompunerii (m4-07, m4-08) au lățimea minimă de 220 px, ca denumirea să se vadă întreagă.
+
+*Precizare 5.1 (13.12.2026, sesiunea 6, E11):* ecranul „Estimări și reclasificări” (fără machetă) are coloana „Unități totale” (`NewUnitsTotal`, numai pentru metoda pe unități de producție): în formular și în vizualizarea documentului validat. Unitățile singure sunt o schimbare a estimării; zero sau negativ sunt refuzate în formular (`fa.est.unitsInvalid`), iar serverul le verifică deja.

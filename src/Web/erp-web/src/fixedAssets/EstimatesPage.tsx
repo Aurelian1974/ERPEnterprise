@@ -160,7 +160,8 @@ function EstimateLines({ document, options }: { readonly document: ValueChange; 
               <th scope="col">{t('fa.est.cause')}</th><th scope="col" className="num">{t('fa.mvm.remainingLife')}</th>
               <th scope="col" className="num">{t('fa.est.taxPriorYears')}</th></>)
             : (<><th scope="col">{t('fa.mvm.book')}</th><th scope="col" className="num">{t('fa.mvm.remainingLife')}</th>
-              <th scope="col">{t('fa.est.profile')}</th><th scope="col" className="num">{t('fa.est.salvage')}</th></>)}
+              <th scope="col">{t('fa.est.profile')}</th><th scope="col" className="num">{t('fa.est.salvage')}</th>
+              <th scope="col" className="num">{t('fa.est.units')}</th></>)}
         </tr>
       </thead>
       <tbody>
@@ -181,6 +182,7 @@ function EstimateLines({ document, options }: { readonly document: ValueChange; 
                 <td className="num">{l.remainingLifeMonths ?? '—'}</td>
                 <td>{l.newDepreciationProfileId == null ? '—' : nameOf(options.profiles, l.newDepreciationProfileId)}</td>
                 <td className="num">{l.newSalvageValue == null ? '—' : money(l.newSalvageValue)}</td>
+                <td className="num">{l.newUnitsTotal == null ? '—' : String(l.newUnitsTotal).replace('.', ',')}</td>
               </>)}
           </tr>
         ))}
@@ -229,7 +231,7 @@ function EstimateBooks({ document }: { readonly document: ValueChange }) {
 const linesOf = (document: ValueChange | undefined): EstimateLineDraft[] => (document?.lines ?? []).map((l) => ({
   assetId: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, bookCode: l.bookCode ?? 'BOOK',
   remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths), profileId: l.newDepreciationProfileId ?? null,
-  salvage: l.newSalvageValue == null ? '' : String(l.newSalvageValue), groupId: l.newAssetGroupId ?? null, classificationId: l.newClassificationId ?? null,
+  salvage: l.newSalvageValue == null ? '' : String(l.newSalvageValue), units: l.newUnitsTotal == null ? '' : String(l.newUnitsTotal), groupId: l.newAssetGroupId ?? null, classificationId: l.newClassificationId ?? null,
   cause: l.reclassCause ?? null,
 }));
 
@@ -288,7 +290,7 @@ function EstimateForm({ document, options, canSave, onSaved }: {
     setDraft({
       ...draft,
       lines: [...draft.lines, {
-        assetId: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '',
+        assetId: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, bookCode: 'BOOK', remainingLife: '', profileId: null, salvage: '', units: '',
         groupId: null, classificationId: null, cause: draft.kind === RECLASS ? RECLASS_CAUSE_RECLASS : null,
       }],
     });
@@ -361,7 +363,7 @@ function EstimateForm({ document, options, canSave, onSaved }: {
                   ? (<><th scope="col">{t('fa.est.newGroup')}</th><th scope="col">{t('fa.est.classification')}</th><th scope="col">{t('fa.est.cause')}</th>
                     <th scope="col">{t('fa.est.taxRemainingLife')}</th></>)
                   : (<><th scope="col">{t('fa.mvm.book')}</th><th scope="col">{t('fa.mvm.remainingLife')}</th><th scope="col">{t('fa.est.profile')}</th>
-                    <th scope="col">{t('fa.est.salvage')}</th></>)}
+                    <th scope="col">{t('fa.est.salvage')}</th><th scope="col">{t('fa.est.units')}</th></>)}
                 <th scope="col"><span className="sr-only">{t('fa.bmf.remove')}</span></th>
               </tr>
             </thead>
@@ -418,6 +420,10 @@ function EstimateForm({ document, options, canSave, onSaved }: {
                       <td>
                         <input className="cell-input num" inputMode="decimal" value={l.salvage} disabled={l.bookCode === 'TAX'} placeholder={t('fa.est.unchanged')}
                           aria-label={t('fa.est.salvage')} onChange={(e) => setLine(i, { salvage: e.target.value })} />
+                      </td>
+                      <td>
+                        <input className="cell-input num" inputMode="decimal" value={l.units} placeholder={t('fa.est.unchanged')}
+                          aria-label={t('fa.est.units')} title={t('fa.est.unitsHint')} onChange={(e) => setLine(i, { units: e.target.value })} />
                       </td>
                     </>)}
                   <td>
