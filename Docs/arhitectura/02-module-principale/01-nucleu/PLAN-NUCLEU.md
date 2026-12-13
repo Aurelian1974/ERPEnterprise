@@ -19,7 +19,7 @@ Lista din §5 se citește și se actualizează la fiecare pas (decizia din 10.12
 
 ## 2. Decizii de pornire
 
-Nu sunt decizii luate la întocmire. Ce cere decizia responsabilului proiectului e în §5.2; pașii afectați nu încep până la răspuns.
+Nu sunt decizii luate la întocmire. Ce cere decizia responsabilului proiectului e în §5.3; punctele care depind de ea sunt scoase din pași în §5.2 și nu încep până la răspuns. Restul pașilor se fac autonom (§5.1).
 
 ## 3. Pașii
 
@@ -29,8 +29,8 @@ Nu sunt decizii luate la întocmire. Ce cere decizia responsabilului proiectului
 | N2 | **Retenția (§4.9).** Joburi în Worker, cu durate în setări (spec: „tehnice configurabile”): outbox procesat după 30 de zile (`usp_Outbox_Purge`), `InboxProcessed` pe aceeași fereastră, `IdempotencyKey` după 24 de ore (și `usp_IdempotencyKey_Claim` ignoră cheia mai veche de 24 de ore), `LoginEvent` după un an, atașamentele trimise de programările de rapoarte (rămas din A4.3). Ștergere în loturi, fără blocarea tabelelor | §4.9, §4.1 | De făcut |
 | N3 | **Monitorul de integrări (§4.5, §10, §11.1).** Lista outbox-ului cu filtre (stare, tip, perioadă), detaliul mesajului, `usp_Outbox_Retry` pentru cele `Failed` (cu audit), contorul de eșuate pe tabul „Integrări” din Configurare › Sistem, permisiunea `Core.Integration.Monitor` (acum livrată, dar nefolosită). Health-check-ul ceasului serverului față de SQL (alertă peste 2 minute, §4.6) | — | De făcut |
 | N4 | **Licența în Worker și consumatori (§4.4 p.3).** `OutboxDispatcher` sare peste consumatorii modulelor nelicențiate (mesajul rămâne, se livrează după activare), joburile Hangfire ale modulelor nelicențiate nu rulează (verificare la execuție, licența se reîncarcă la 5 minute). Evenimentul `LicentaActualizata` la încărcarea licenței. Testul de pornire cu licență parțială (endpoint-uri, meniu, joburi) | A6, A7 | De făcut |
-| N5 | **Evenimente (§5).** `ArticolModificat` primește `ItemFamilyId` și se publică și din `SetItemFamily` și `SaveItemModel`. `CodNcArticolModificat` la schimbarea NC8 pe articol, familie sau variantă (importul anual publică acum `NomenclatorFiscalModificat` cu `Kind = CnCode`, nedocumentat). Consumatorii `PartenerUnificat` / `ArticolUnificat` se stabilesc în §5.2 D6. `VariantaArticolModificata` **nu** se publică (decizia din 08.12.2026, RAMAS-DE-FACUT-GENERAL) | — | De făcut |
-| N6 | **Contracte publice (§6).** `IItemVariantService` complet: `FindByBarcodeAsync` (cu `usp_ItemVariant_FindByBarcode` publică: variantă + UM + factor), `GetAsync`, `GetGridAsync`, `SnapshotAsync` / `ItemVariantSnapshotDto`. `MarkUsedAsync` pe listă (TVP) și apelat la validarea oricărui document cu variante, nu doar din registrul de stoc (acum facturile de servicii nu blochează varianta, modelul și familia). `CompanySnapshotDto` cu punctul de lucru (`branchId`) și contul bancar implicit (antetul documentelor, §9 „Mențiuni obligatorii”). `BnrRatesJob` scrie prin `IExchangeRateWriter`, nu prin SQL și anvelopă copiate. După N6, procedurile celorlalte module care fac join pe `core.ItemBarcode` trec pe procedura publică (vezi §5.2 D1) | A27 | De făcut |
+| N5 | **Evenimente (§5).** `ArticolModificat` primește `ItemFamilyId` și se publică și din `SetItemFamily` și `SaveItemModel`. `CodNcArticolModificat` la schimbarea NC8 pe articol, familie sau variantă (importul anual publică acum `NomenclatorFiscalModificat` cu `Kind = CnCode`, nedocumentat). Consumatorii `PartenerUnificat` / `ArticolUnificat` se stabilesc în §5.3 D6 (§5.2). `VariantaArticolModificata` **nu** se publică (decizia din 08.12.2026, RAMAS-DE-FACUT-GENERAL) | — | De făcut |
+| N6 | **Contracte publice (§6).** `IItemVariantService` complet: `FindByBarcodeAsync` (cu `usp_ItemVariant_FindByBarcode` publică: variantă + UM + factor), `GetAsync`, `GetGridAsync`, `SnapshotAsync` / `ItemVariantSnapshotDto`. `MarkUsedAsync` pe listă (TVP) și apelat la validarea oricărui document cu variante, nu doar din registrul de stoc (acum facturile de servicii nu blochează varianta, modelul și familia). `CompanySnapshotDto` cu punctul de lucru (`branchId`) și contul bancar implicit (antetul documentelor, §9 „Mențiuni obligatorii”). `BnrRatesJob` scrie prin `IExchangeRateWriter`, nu prin SQL și anvelopă copiate. După N6, procedurile celorlalte module care fac join pe `core.ItemBarcode` trec pe procedura publică (§5.3 D1, scos în §5.2) | A27 | De făcut |
 | N7 | **Domeniul rolului pe dimensiuni (§3.4, §4.1).** `HasPermission(permission, DimensionRef? scope)` aplică `DimensionScope` din atribuire (acum `HttpCurrentContext` și `OutboxDispatcher` ignoră `scope`), filtrul pe listele care declară dimensiunea. Primul consumator: responsabilul de loc din Mijloace fixe (M6 §8, PLAN-MIJLOACE-FIXE §5.5) | — | De făcut |
 | N8 | **GDPR (§9).** „Anonimizează persoana” pe partenerul persoană fizică (`Core.Partner.Anonymize` există doar ca permisiune): datele personale din nomenclator, contacte și adrese înlocuite, documentele fiscale neschimbate, audit. Exportul datelor unei persoane (art. 15/20) | A19 | De făcut |
 | N9 | **Profilul meu (§11.2, macheta 08).** Ruta și meniul din antet; limba, firma implicită, preferințele de notificare (există în bază), sesiunile proprii cu închidere (acum doar administratorul, `/users/{id}/sessions`) | — | De făcut |
@@ -49,17 +49,34 @@ Se completează la livrarea fiecărui pas.
 
 ### 5.1 Lucru care se poate face autonom
 
-Pașii N1–N15 din §3, cu excepția părților care așteaptă §5.2. Puncte mici, fără pas propriu (intră în pasul indicat):
+Nu depinde de nicio decizie din §5.3 și nu așteaptă alt modul. Pașii întregi: N2, N3, N4, N7, N8, N9, N10, N11, N12, N13. Pașii N1, N5, N6, N14 și N15 se fac autonom, fără părțile scoase în §5.2.
+
+Puncte mici, fără pas propriu (intră în pasul indicat):
 
 - `Item.CnCode` `nvarchar(10)` fără CHECK, față de `varchar(8)` cu CHECK pe familie și variantă (N1).
 - Seria anului nou se creează automat doar din anul imediat anterior cu `AutoRollover = 1`; după un an lipsă, prima validare dă `50001` (N1, cu mesaj care spune ce serie să adauge).
 - `usp_Partner_Save` aruncă `50018` generic pentru codul duplicat; cod propriu `CORE_PARTNER_DUPLICATE_CODE` (N1).
-- `50028` (procedură publică apelată fără tranzacție) nu e mapat și dă 500; e intenționat (eroare de programare), de documentat (N15).
 - Rolul AUDITOR din Nucleu are lista de permisiuni fixă; Vânzările și Mijloacele fixe folosesc `LIKE N'%.View'` (N1, în seed).
+- `50028` (procedură publică apelată fără tranzacție) nu e mapat și dă 500; e intenționat (eroare de programare), de documentat (N15).
 - `CnCode` fără `RowVersion` / `CreatedAt` / `CreatedBy`; copiii rescriși integral (`UomSetLine`, `ItemUom`, `ItemAttribute`, `ItemAllowedValue`, `ItemFamily*`) fără audit propriu: de documentat ca abatere sau de completat (N15).
 - `/account/forgot` e o pagină statică fără flux; de verificat față de 08 §8 (N12).
 
-### 5.2 Decizii pentru responsabilul proiectului
+### 5.2 Lucru care așteaptă o decizie
+
+Se scoate din pas și nu se începe până la răspunsul din §5.3. După răspuns, punctul intră în pasul indicat.
+
+| Punct | Pasul | Decizia |
+| --- | --- | --- |
+| Vederile publice `core.v_*` și trecerea procedurilor celorlalte module pe ele (inclusiv join-urile pe `core.ItemBarcode` după `usp_ItemVariant_FindByBarcode`), sau excepția documentată în §7 | N6, N15 | D1 |
+| Precizia `DocumentLink.Amount` / `AmountRon` (migrare dacă devine `decimal(19,2)`, altfel corectarea regulii în spec) | N15 | D2 |
+| Rolurile SQL pe modul (`role_sales`, `role_fin` …): create sau scoase din §7 | N15 | D3 |
+| `core.CnCode` cu versiuni (`UNIQUE (Code, ValidFrom)`, FK pe `ParentKey`, index `(Kind, Code)`, `Key varchar(20)`) | N1 | D4 |
+| Localitatea obligatoriu din SIRUTA pe firmă, sediu, locație și partener (migrare de completare a `CitySirutaCode`, apoi obligatoriu) | N1 | D5 |
+| Consumatorii `PartenerUnificat` / `ArticolUnificat` în Vânzări, Achiziții, Finanțe | N5 | D6 |
+| Rularea testelor de volum (A18) la kitul de test | N14 | D7 |
+| Autentificarea Windows (`/account/windows`, `UserExternalLogin`) | — (pas nou, dacă se aprobă) | D8 |
+
+### 5.3 Decizii pentru responsabilul proiectului
 
 | # | Întrebare | Situația | Pași afectați |
 | --- | --- | --- | --- |
@@ -72,7 +89,7 @@ Pașii N1–N15 din §3, cu excepția părților care așteaptă §5.2. Puncte m
 | D7 | Testele de volum (A18, `Category=Volume`) rulează la kitul de test? | Acum rulează numai cu `-AllSql`; §12 cere ca toate criteriile să treacă pentru poarta fazei 0 | N14 |
 | D8 | Autentificarea Windows (`/account/windows`, `UserExternalLogin`), opțională în §9: se face? | Nu există | — |
 
-### 5.3 Dependențe de alte module
+### 5.4 Dependențe de alte module
 
 - **BI** (neimplementat): `ReportSchedule.ReportPackId`, `WaitForEvent`, `ParamsJson`; `IHomeWidgetProvider`; setarea `ReportingConnection`; cheile de dispozitiv „Ecran”.
 - **CRM** (neimplementat): rolul de partener `Prospect`; cheile API „Formular web” (după N12).
@@ -81,7 +98,7 @@ Pașii N1–N15 din §3, cu excepția părților care așteaptă §5.2. Puncte m
 - **Mijloace fixe**: notificările pentru bunul terților negăsit și confirmarea anuală (M7.3, M6.5); vederea responsabilului de loc (N7).
 - **Vânzări**: șabloanele PDF configurabile pe document (`PrintTemplateId`, V5.6) și legătura factură → notă de credit (V7.1) nu există în Nucleu; de reconfirmat cu Vânzările înainte de a intra într-un pas.
 
-### 5.4 Limitări acceptate
+### 5.5 Limitări acceptate
 
 - Ecranele pentru țări, județe și localități nu există; §3.5 le cere doar livrate cu kitul și actualizabile.
 - `IX_ItemVariant_NameSearch` lipsește intenționat (căutarea variantelor e pe fragment, migrarea `2026.12.182`).
