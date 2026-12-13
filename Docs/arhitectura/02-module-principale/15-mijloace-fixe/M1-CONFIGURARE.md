@@ -403,7 +403,7 @@ Un rând pe firmă. Ecranul `m1-05`.
 
 | Setare | Tip | Implicit | Ce face |
 | --- | --- | --- | --- |
-| `IfrsBookEnabled` | `bit` | 0 | Activează regimul `IFRS` (cere un plan alternativ C1 de tip IFRS) |
+| `IfrsBookEnabled` | `bit` | 0 | Activează regimul `IFRS` (planul alternativ C1 de tip IFRS nu se cere încă, doar avertisment; Precizare D8, 4.5) |
 | `IntakeFromInvoiceMode` | `tinyint` | 1 | 1 Coada „Imobilizări de preluat” (contabilul generează fișele) · 2 Fișe create automat la validarea facturii, ca ciorne · 3 Fișe create și validate automat (doar dacă grupa și clasa sunt complete pe articol) |
 | `AutoCommissionOnIntake` | `bit` | 0 | PIF-ul se generează și se validează odată cu intrarea, la aceeași dată (pentru bunurile puse imediat în funcțiune) |
 | `DepreciationRunDay` | `tinyint` | 1 | Ziua din luna următoare în care jobul calculează amortizarea lunii trecute, ca ciornă (0 = doar manual) |
@@ -460,7 +460,7 @@ Ca la Achiziții A1 §4.1: Configurare › Documente › Tranzacții › Mijloac
 | Grupă cu cont neactiv sau neterminal în planul firmei | Salvarea grupei e refuzată (`65003`); la o schimbare ulterioară de plan (C1), grupele afectate apar în verificarea C1 „Conturi folosite de module” |
 | Clasă din catalog abrogată după ce a fost folosită | Fișele existente o păstrează (marcată „abrogată” în fișă și rapoarte); pe fișe noi nu se mai poate alege (`65002`) |
 | Profil livrat modificat de client | Refuzat (`65008`); se copiază ca profil propriu |
-| Regimul `IFRS` activat după ce există fișe | Fișele existente primesc rândul `IFRS` cu valorile din `BOOK` la data activării (copiere de deschidere, documentată în audit); diferențele se ajustează manual prin documente M4 pe regimul `IFRS` |
+| Regimul `IFRS` activat după ce există fișe | Fișele existente primesc rândul `IFRS` cu valorile din `BOOK` la data activării (copiere de deschidere, documentată în audit); diferențele se ajustează manual prin documente M4 pe regimul `IFRS`. *Precizare D8 (13.12.2026; plan 5.3, punctul 8, varianta implicită b):* `fa.usp_FixedAssetSettings_Save`, la trecerea din inactiv în activ, copiază pe fișele intrate, în funcțiune, conservate sau amortizate integral, fără rând `IFRS`: rândul `fa.AssetBook` (profil, durată, preluare, suspendare), planul curent de amortizare și jurnalul valorilor (aceleași documente). Planul de conturi IFRS (C1) nu se cere la activare: `IFRS` nu se contează, ecranul doar avertizează. Planul C1 obligatoriu (varianta a) rămâne în plan, 5.5 |
 | Regimul `IFRS` dezactivat | Permis doar dacă nu există documente cu efect doar pe `IFRS`; altfel rămâne activ, ascuns din formulare noi (`65009`) |
 | Reevaluarea pe regimul fiscal | Nu există ca operație: reevaluarea contabilă nu schimbă valoarea fiscală (Codul fiscal: rezerva din reevaluare se impozitează pe măsura deducerii amortizării sau la ieșire, raportat în D101 din diferențe) |
 | Pragul schimbat cu dată în trecut, peste o lună închisă | Refuzat (`65006` blocant) dacă data e într-o perioadă închisă (C3) |

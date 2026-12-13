@@ -109,6 +109,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           <legend>{t('fa.cfg.books')}</legend>
           {/* IFRS se activeaza o singura data: dupa activare ramane bifat (decizia 6, M1 3.11). */}
           {toggle('fa.cfg.ifrs', 'fa.cfg.ifrsHelp', 'ifrsBookEnabled', initial.ifrsEnabledAt != null)}
+          {initial.ifrsEnabledAt == null && draft.ifrsBookEnabled && <p className="banner warn small">{t('fa.cfg.ifrsCopyWarn')}</p>}
           {initial.ifrsEnabledAt != null && (
             <p className="muted small">{t('fa.cfg.ifrsSince', { date: formatDate(new Date(`${initial.ifrsEnabledAt}T12:00:00`)) })}</p>
           )}

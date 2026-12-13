@@ -85,12 +85,28 @@ public sealed class OperationReportsIntegrationTests(FixedAssetsDatabase databas
 
     [Fact]
     [Trait("Criteriu", "02.15-M1-65009")]
+    [Trait("Criteriu", "02.15-M1-D8")]
     public async Task Ifrs_cannot_be_disabled_while_a_document_has_an_ifrs_only_effect()
     {
         Allow();
         var asset = await Asset("Server IFRS", 12_000m);
         var settings = await Send(new GetFixedAssetSettings());
         await Send(new SaveFixedAssetSettings(settings with { IfrsBookEnabled = true }));
+
+        // Plan 5.3, punctul 8 (D8): fisa existenta primeste la activare regimul IFRS copiat din BOOK (randul cu acelasi profil si aceeasi durata, planul
+        // curent si jurnalul valorilor).
+        Assert.Equal("1|1|12000.00|12000.00|0", await Query<string>("""
+            SELECT CONCAT(
+                (SELECT COUNT(*) FROM fa.AssetBook WHERE AssetId = @Id AND BookCode = 'IFRS'), '|',
+                (SELECT COUNT(*) FROM fa.AssetBook AS i JOIN fa.AssetBook AS b ON b.AssetId = i.AssetId AND b.BookCode = 'BOOK'
+                 WHERE i.AssetId = @Id AND i.BookCode = 'IFRS' AND i.DepreciationProfileId = b.DepreciationProfileId AND i.UsefulLifeMonths = b.UsefulLifeMonths), '|',
+                (SELECT CAST(SUM(GrossDelta) AS decimal(19,2)) FROM fa.AssetLedger WHERE AssetId = @Id AND BookCode = 'IFRS'), '|',
+                (SELECT CAST(SUM(GrossDelta) AS decimal(19,2)) FROM fa.AssetLedger WHERE AssetId = @Id AND BookCode = 'BOOK'), '|',
+                (SELECT COUNT(*) FROM fa.DepreciationSchedule AS s JOIN fa.AssetBook AS b ON b.Id = s.AssetBookId
+                 WHERE b.AssetId = @Id AND s.IsCurrent = 1 AND b.BookCode = 'BOOK')
+                - (SELECT COUNT(*) FROM fa.DepreciationSchedule AS s JOIN fa.AssetBook AS b ON b.Id = s.AssetBookId
+                 WHERE b.AssetId = @Id AND s.IsCurrent = 1 AND b.BookCode = 'IFRS'));
+            """, new { Id = asset }));
         await Query<int>("""
             INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, ImpairmentDelta, DocumentType, DocumentId, CreatedBy)
             VALUES (@Id, 'IFRS', '2026-12-01', 'IMPAIRMENT', 500, 'FixedAssets.AssetValueChange', 987654, 1);

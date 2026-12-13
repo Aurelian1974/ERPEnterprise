@@ -53,6 +53,8 @@ BEGIN
                    HAVING SUM(g.GrossDelta) <> 0 OR SUM(g.DepreciationDelta) <> 0 OR SUM(g.ImpairmentDelta) <> 0 OR SUM(g.ReserveDelta) <> 0)
         THROW 65009, N'Regimul IFRS are documente cu efect numai pe IFRS; nu se mai dezactivează (rămâne activ, ascuns din formularele noi).', 1;
 
+    DECLARE @WasIfrs bit = (SELECT IfrsBookEnabled FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId);
+
 
     UPDATE fa.FixedAssetSettings
     SET IfrsBookEnabled = @IfrsBookEnabled,
@@ -80,6 +82,48 @@ BEGIN
         LabelLinkBaseUrl = CASE WHEN @LabelLinkBaseUrl IS NULL THEN LabelLinkBaseUrl ELSE NULLIF(TRIM(@LabelLinkBaseUrl), N'') END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId;
+
+    -- Activarea regimului IFRS (M1 4.5; plan 5.3, punctul 8, D8): fisele existente (intrate, in functiune, conservate, amortizate integral), fara rand
+    -- IFRS, primesc regimul IFRS copiat din BOOK: randul fa.AssetBook, planul curent de amortizare si jurnalul valorilor (copiere de deschidere, aceleasi
+    -- documente). Diferentele IFRS se ajusteaza apoi prin documentele M4 pe regimul IFRS. Planul de conturi IFRS (C1) nu e cerut: IFRS nu se conteaza.
+    IF @IfrsBookEnabled = 1 AND @WasIfrs = 0
+    BEGIN
+        DECLARE @Copied TABLE (BookId bigint NOT NULL PRIMARY KEY, IfrsBookId bigint NOT NULL, AssetId bigint NOT NULL);
+
+        MERGE fa.AssetBook AS t
+        USING (SELECT b.Id, b.AssetId, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId, b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation,
+                      b.DepreciationStart, b.DepreciationEnd, b.UnitsTotal, b.SalvageValue, b.IsSuspended, b.OpeningGrossValue, b.OpeningImpairment,
+                      b.OpeningRevaluationReserve, b.SuspendedFrom
+               FROM fa.AssetBook AS b
+               JOIN fa.Asset AS a ON a.Id = b.AssetId AND a.CompanyId = @CompanyId
+               WHERE b.BookCode = 'BOOK' AND a.Status IN (1, 2, 3, 4)
+                 AND NOT EXISTS (SELECT 1 FROM fa.AssetBook AS i WHERE i.AssetId = b.AssetId AND i.BookCode = 'IFRS')) AS s
+        ON 1 = 0
+        WHEN NOT MATCHED THEN
+            INSERT (AssetId, BookCode, DepreciationProfileId, UsefulLifeMonths, LifeReasonId, PriorDepreciationMonths, PriorAccumulatedDepreciation,
+                    DepreciationStart, DepreciationEnd, UnitsTotal, SalvageValue, IsSuspended, OpeningGrossValue, OpeningImpairment, OpeningRevaluationReserve,
+                    SuspendedFrom, CreatedBy)
+            VALUES (s.AssetId, 'IFRS', s.DepreciationProfileId, s.UsefulLifeMonths, s.LifeReasonId, s.PriorDepreciationMonths, s.PriorAccumulatedDepreciation,
+                    s.DepreciationStart, s.DepreciationEnd, s.UnitsTotal, s.SalvageValue, s.IsSuspended, s.OpeningGrossValue, s.OpeningImpairment,
+                    s.OpeningRevaluationReserve, s.SuspendedFrom, @UserId)
+        OUTPUT s.Id, inserted.Id, s.AssetId INTO @Copied (BookId, IfrsBookId, AssetId);
+
+        INSERT INTO fa.DepreciationSchedule (AssetBookId, PeriodMonth, MonthNo, PlanVersion, IsCurrent, OpeningNet, Amount, ClosingNet, MethodPhase, IsSuspended,
+                                             Units, SourceDocumentType, SourceDocumentId, CreatedBy)
+        SELECT c.IfrsBookId, d.PeriodMonth, d.MonthNo, d.PlanVersion, d.IsCurrent, d.OpeningNet, d.Amount, d.ClosingNet, d.MethodPhase, d.IsSuspended,
+               d.Units, d.SourceDocumentType, d.SourceDocumentId, @UserId
+        FROM fa.DepreciationSchedule AS d
+        JOIN @Copied AS c ON c.BookId = d.AssetBookId
+        WHERE d.IsCurrent = 1;
+
+        INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DepreciationDelta, ImpairmentDelta, ReserveDelta, UnitsDelta,
+                                    MonthsDelta, DocumentType, DocumentId, DocumentLineId, CreatedBy)
+        SELECT g.AssetId, 'IFRS', g.PeriodDate, g.MovementType, g.GrossDelta, g.DepreciationDelta, g.ImpairmentDelta, g.ReserveDelta, g.UnitsDelta,
+               g.MonthsDelta, g.DocumentType, g.DocumentId, g.DocumentLineId, @UserId
+        FROM fa.AssetLedger AS g
+        JOIN @Copied AS c ON c.AssetId = g.AssetId
+        WHERE g.BookCode = 'BOOK';
+    END;
 
     SELECT RowVersion FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId;
 END;
