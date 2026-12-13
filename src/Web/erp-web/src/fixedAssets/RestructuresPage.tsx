@@ -382,13 +382,13 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
                   </td>
                 )}
                 <td>
-                  <select className="cell-input" value={x.locationId ?? ''} aria-label={t('fa.cdm.location')} disabled={draft.existing !== null} onChange={(e) => setTarget(i, { locationId: idOf(e.target.value) })}>
+                  <select className="cell-input wide-select" value={x.locationId ?? ''} aria-label={t('fa.cdm.location')} disabled={draft.existing !== null} onChange={(e) => setTarget(i, { locationId: idOf(e.target.value) })}>
                     <option value="">{t('fa.cdm.sameAsSource')}</option>
                     {options.lookups.locations.map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
                   </select>
                 </td>
                 <td>
-                  <select className="cell-input" value={x.costCenterId ?? ''} aria-label={t('fa.cdm.costCenter')} disabled={draft.existing !== null}
+                  <select className="cell-input wide-select" value={x.costCenterId ?? ''} aria-label={t('fa.cdm.costCenter')} disabled={draft.existing !== null}
                     onChange={(e) => setTarget(i, { costCenterId: idOf(e.target.value) })}>
                     <option value="">{t('fa.cdm.sameAsSource')}</option>
                     {costCenters.map((c) => <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>)}

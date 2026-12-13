@@ -2017,6 +2017,11 @@ a.btn {
   min-width: 150px;
 }
 
+/* Listele cu cod si denumire in tabelele de linii (Locatie, Centru de cost in m4-07/m4-08): denumirea se vede intreaga. */
+select.cell-input.wide-select {
+  min-width: 220px;
+}
+
 td.date {
   min-width: 150px;
 }

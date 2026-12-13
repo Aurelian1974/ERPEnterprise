@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { menuGroups, visibleGroups } from '../shell/menu';
 import { draftOfGroup, groupBody, groupErrors, proposedLife, type GroupDraft } from './AssetGroupsPage';
+import { movementLabel } from './AssetsPage';
 import { visibleNodes } from './ClassificationCatalogPage';
 import { copyOf, draftOf, profileErrors } from './DepreciationProfilesPage';
 import { approvalSet, approvalText } from './FixedAssetSettingsTab';
@@ -182,5 +183,13 @@ describe('Mijloace fixe › registrul (M2.7a)', () => {
     expect(descriptiveErrors(draft, false)).toEqual({});
     expect(descriptiveErrors(draft, true)).toEqual({ serialNumber: 'fa.asset.serialRequired' });
     expect(descriptiveErrors({ ...draft, name: ' ', manufactureYear: '20' }, false)).toEqual({ name: 'fa.asset.nameRequired', manufactureYear: 'fa.asset.yearInvalid' });
+  });
+});
+
+describe('istoricul fișei (M4.9)', () => {
+  it('felul mișcării are etichetă, iar un cod necunoscut rămâne ca atare', () => {
+    expect(movementLabel('SPLIT_IN')).toBe('Descompunere (țintă)');
+    expect(movementLabel('CONSERVATION_START')).toBe('Intrare în conservare');
+    expect(movementLabel('NOU_COD')).toBe('NOU_COD');
   });
 });

@@ -12,4 +12,9 @@ export function moduleName(code: string): string {
   return key in ro ? t(key as TextKey) : code;
 }
 
+/** Cheia exista in resurse (etichetele construite din coduri tehnice). */
+export function isTextKey(key: string): key is TextKey {
+  return Object.hasOwn(ro, key);
+}
+
 export type { TextKey };

@@ -10,7 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { tabKeyTarget } from '../components/tabs';
 import { formatAmount } from '../finance/cashApi';
-import { t, type TextKey } from '../i18n';
+import { isTextKey, t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
 import { TechnicalDataTab } from './TechnicalDataTab';
@@ -510,7 +510,7 @@ function HistoryTab({ asset }: { readonly asset: AssetDetail }) {
             <tr key={`${h.documentType}-${h.documentId}-${h.movementType}-${h.periodDate}`}>
               <td>{h.transactionCode ?? ''} <span className="mono">{h.number ?? '—'}</span></td>
               <td>{dateText(h.documentDate ?? h.periodDate)}</td>
-              <td className="mono small">{h.movementType}</td>
+              <td title={h.movementType}>{movementLabel(h.movementType)}</td>
               {asset.valuesVisible && <td className="num">{money(h.bookGrossDelta)}</td>}
               {asset.valuesVisible && <td className="num">{money(h.taxGrossDelta)}</td>}
             </tr>
@@ -528,4 +528,10 @@ function HistoryTab({ asset }: { readonly asset: AssetDetail }) {
       )}
     </>
   );
+}
+
+/** Felul miscarii din istoricul fisei, cu eticheta din resurse; un cod nou, fara eticheta, ramane afisat ca atare. */
+export function movementLabel(code: string): string {
+  const key = `fa.mov.${code}`;
+  return isTextKey(key) ? t(key) : code;
 }
