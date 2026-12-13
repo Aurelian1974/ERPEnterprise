@@ -151,8 +151,12 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         var total = await grid.ReadSingleAsync<TotalRow>().ConfigureAwait(false);
         return new InUseRecordPage([.. rows.Select(r => new InUseRecordRow(r.Id, r.ItemId, r.ItemCode, r.ItemName, r.UomCode, r.IndividualNumber,
             r.Quantity, r.UnitValue, r.Value, DateOnly.FromDateTime(r.IssuedOn), DateOnly.FromDateTime(r.PlacedOn), r.EmployeeId, r.EmployeeName,
-            r.LocationId, r.LocationName, r.CostCenterId, r.CostCenterName, r.IssueId, r.IssueNumber, r.TransactionCode))], total.Total, total.Value);
+            r.LocationId, r.LocationName, r.CostCenterId, r.CostCenterName, r.IssueId, r.IssueNumber, r.TransactionCode) { SerialNumber = r.SerialNumber })],
+            total.Total, total.Value);
     }
+
+    public Task SetSerialNumberAsync(int companyId, long id, string? serialNumber, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(Command("fa.usp_InUseRecord_SetSerial", new { CompanyId = companyId, Id = id, SerialNumber = serialNumber }, ct));
 
     public async Task<IReadOnlyList<InUseItemOption>> SearchItemsAsync(string? search, int take, CancellationToken ct)
     {
@@ -186,7 +190,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
     private sealed record RecordListRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
         decimal UnitValue, decimal Value, DateTime IssuedOn, DateTime PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-        int? CostCenterId, string? CostCenterName, long IssueId, string? IssueNumber, string TransactionCode);
+        int? CostCenterId, string? CostCenterName, long IssueId, string? IssueNumber, string TransactionCode, string? SerialNumber);
 
     private sealed record TotalRow(int Total, decimal Value);
 

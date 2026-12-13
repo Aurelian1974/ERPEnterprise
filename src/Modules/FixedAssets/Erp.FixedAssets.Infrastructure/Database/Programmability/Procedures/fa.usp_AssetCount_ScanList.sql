@@ -30,10 +30,11 @@ BEGIN
     FROM core.Location AS loc WHERE loc.Id = @LocationId;
 
     SELECT l.Id, l.LineKind, l.LabelCode, l.Name, l.ExpectedLocationId, el.Name AS ExpectedLocationName, l.ExpectedQuantity, l.CheckMode, l.IsConserved,
-           l.FoundQuantity, l.FoundLocationId, l.Condition, l.ScannedAt, a.SerialNumber, l.LabelRenewal
+           l.FoundQuantity, l.FoundLocationId, l.Condition, l.ScannedAt, COALESCE(a.SerialNumber, r.SerialNumber) AS SerialNumber, l.LabelRenewal
     FROM fa.AssetCountLine AS l
     LEFT JOIN core.Location AS el ON el.Id = l.ExpectedLocationId
     LEFT JOIN fa.Asset AS a ON a.Id = l.AssetId
+    LEFT JOIN fa.InUseRecord AS r ON r.Id = l.InUseRecordId
     WHERE l.AssetCountId = @AssetCountId AND (l.ExpectedLocationId = @LocationId OR l.FoundLocationId = @LocationId)
     ORDER BY CASE WHEN l.ExpectedLocationId = @LocationId THEN 0 ELSE 1 END, l.LineKind, l.LabelCodeKey;
 

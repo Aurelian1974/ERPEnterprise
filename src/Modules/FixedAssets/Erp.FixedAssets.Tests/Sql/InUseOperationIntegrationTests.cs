@@ -179,6 +179,8 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
             await Validated(await Operation("OBT-MAN", new InUseOperationLineInput(1, record, 4m, ToEmployeeId: mihnea)))));
 
         // Un monitor la Mihnea Pavel in sala: pozitia sursa ramane cu 2 si 666,67, cea noua are 1 si 333,33.
+        // Plan 5.1 (E9): seria trece pe pozitia noua.
+        await Send(new SetInUseSerialNumber(record, "SN-MON-01"));
         var transfer = await Validated(await Operation("OBT-MAN", new InUseOperationLineInput(1, record, 1m, ToEmployeeId: mihnea, ToLocationId: office)));
         Assert.Equal((byte)3, transfer.Status);
         Assert.StartsWith("OBT", transfer.Number, StringComparison.Ordinal);
@@ -186,7 +188,8 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal(333.33m, moved.Value);
         Assert.Equal((2m, 666.67m), await Balance(record));
         Assert.Equal((1m, 333.33m), await Balance(moved.NewRecordId!.Value));
-        Assert.Contains((await Send(new GetInUseRecords(Date, EmployeeId: mihnea))).Rows, r => r.Id == moved.NewRecordId && r.IssueId == issueId);
+        Assert.Contains((await Send(new GetInUseRecords(Date, EmployeeId: mihnea))).Rows,
+            r => r.Id == moved.NewRecordId && r.IssueId == issueId && r.SerialNumber == "SN-MON-01");
         Assert.Equal(before, await provider());
 
         // Darea nu se mai storneaza dupa transfer (65780; serviciul apelat direct, fara maparea erorilor din pipeline).

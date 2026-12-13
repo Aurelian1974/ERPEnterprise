@@ -92,15 +92,16 @@ BEGIN
         DECLARE @Map TABLE (LineId bigint NOT NULL PRIMARY KEY, RecordId bigint NOT NULL);
         MERGE fa.InUseRecord AS target
         USING (SELECT l.Id AS LineId, r.ItemId, r.ItemVariantId, l.ToEmployeeId, l.ToLocationId, ISNULL(l.ToCostCenterId, r.CostCenterId) AS CostCenterId,
-                      r.IssueId, r.IssueLineId, r.Id AS ParentRecordId, r.IndividualNumber, r.UnitValue, r.IssuedOn
+                      r.IssueId, r.IssueLineId, r.Id AS ParentRecordId, r.IndividualNumber, r.UnitValue, r.IssuedOn,
+                      r.SerialNumber
                FROM fa.InUseOperationLine AS l JOIN fa.InUseRecord AS r ON r.Id = l.InUseRecordId
                WHERE l.OperationId = @Id) AS s
         ON 1 = 0
         WHEN NOT MATCHED THEN
             INSERT (CompanyId, ItemId, ItemVariantId, EmployeeId, LocationId, CostCenterId, IssueId, IssueLineId, ParentRecordId, IndividualNumber, UnitValue,
-                IssuedOn, PlacedOn, CreatedBy)
+                IssuedOn, PlacedOn, CreatedBy, SerialNumber)
             VALUES (@CompanyId, s.ItemId, s.ItemVariantId, s.ToEmployeeId, s.ToLocationId, s.CostCenterId, s.IssueId, s.IssueLineId, s.ParentRecordId,
-                s.IndividualNumber, s.UnitValue, s.IssuedOn, @Date, @UserId)
+                s.IndividualNumber, s.UnitValue, s.IssuedOn, @Date, @UserId, s.SerialNumber)
         OUTPUT s.LineId, inserted.Id INTO @Map (LineId, RecordId);
 
         UPDATE l SET NewRecordId = m.RecordId FROM fa.InUseOperationLine AS l JOIN @Map AS m ON m.LineId = l.Id;

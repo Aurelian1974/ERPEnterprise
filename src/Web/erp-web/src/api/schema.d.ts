@@ -17973,6 +17973,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/records/{id}/serial-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetInUseSerialNumber"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/in-use/issues/{id}/cancel": {
         parameters: {
             query?: never;
@@ -22843,6 +22859,16 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        SetInUseSerialNumber: {
+            /** Format: int64 */
+            id: number;
+            serialNumber: null | string;
+        };
+        SavedInUseSerialNumber: {
+            /** Format: int64 */
+            id: number;
+            serialNumber: null | string;
         };
         CancelInUseOperation: {
             /** Format: int64 */
@@ -30308,6 +30334,7 @@ export interface components {
             issueId: number;
             issueNumber: null | string;
             transactionCode: string;
+            serialNumber?: null | string;
         };
         InUseSheetAssetDto: {
             /** Format: int64 */
@@ -115333,6 +115360,41 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetInUseSerialNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInUseSerialNumber"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInUseSerialNumber"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

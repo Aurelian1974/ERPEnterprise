@@ -123,6 +123,15 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
         Assert.Equal(1, (await Send(new GetInUseRecords(Date, EmployeeId: admin))).Rows.Count(r => r.IssueId == issued.Id));
         Assert.DoesNotContain((await Send(new GetInUseRecords(Date.AddDays(-1), LocationId: location))).Rows, r => r.IssueId == issued.Id);
 
+        // Plan 5.1 (E9): seria pozitiei, cautata dupa prefix fara majuscule; golul o sterge; pozitia inexistenta (65015).
+        var serialized = page.Rows.First(r => r.IssueId == issued.Id).Id;
+        Assert.Equal("SN-OB-4471", (await Send(new SetInUseSerialNumber(serialized, "  SN-OB-4471 "))).SerialNumber);
+        Assert.Equal([serialized], (await Send(new GetInUseRecords(Date, Search: "sn-ob-44"))).Rows.Select(r => r.Id));
+        Assert.Equal("SN-OB-4471", (await Send(new GetInUseRecords(Date, LocationId: location))).Rows.Single(r => r.Id == serialized).SerialNumber);
+        Assert.Null((await Send(new SetInUseSerialNumber(serialized, " "))).SerialNumber);
+        Assert.Empty((await Send(new GetInUseRecords(Date, Search: "SN-OB-44"))).Rows);
+        Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SetInUseSerialNumber(long.MaxValue, "X")))).Code);
+
         // Nota 8035 numai pe debit (partida simpla); Finantele o accepta desi nu e echilibrata.
         await Post(issued.Id);
         Assert.Equal([("8035", 3_720m, 0m)], await Entries(issued.Id));

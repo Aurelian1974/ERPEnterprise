@@ -114,6 +114,9 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal("Comisia sălii", list.Header.CommitteeName);
 
         // Plan 5.1 (E9): eticheta deteriorata se cauta in tot inventarul, si in afara salii: dupa denumire (fara diacritice), eticheta, obiectele de inventar.
+        // Plan 5.1 (E9): si dupa seria obiectului de inventar.
+        await Send(new SetInUseSerialNumber(chairs, "SCN-2026-77"));
+        Assert.Contains(await Send(new SearchAssetCountLines(draft.Id, "scn-2026")), h => h.LabelCode == chairsLabel && h.SerialNumber == "SCN-2026-77");
         var hit = Assert.Single(await Send(new SearchAssetCountLines(draft.Id, "laptop dell")));
         Assert.Equal((laptopLabel, (int?)office, false), (hit.LabelCode, hit.ExpectedLocationId, hit.Scanned));
         Assert.Contains(await Send(new SearchAssetCountLines(draft.Id, chairsLabel.ToLowerInvariant())), h => h.LineKind == 2 && h.LabelCode == chairsLabel);

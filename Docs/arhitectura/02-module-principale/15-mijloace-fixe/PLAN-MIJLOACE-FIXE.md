@@ -464,7 +464,7 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 **Ecrane**
 
-- Obiectele de inventar la eticheta deteriorată (M7.7a), decizia responsabilului proiectului din 13.12.2026 (întrebarea E9): câmp de serie pe poziția în folosință, căutarea după serie și tipărirea etichetelor obiectelor de inventar în același format ca la mijloacele fixe, cu coada etichetelor de reînnoit.
+- Obiectele de inventar la eticheta deteriorată (M7.7a), decizia responsabilului proiectului din 13.12.2026 (întrebarea E9): tipărirea etichetelor obiectelor de inventar în același format ca la mijloacele fixe, cu coada etichetelor de reînnoit (seria și căutarea după serie: E9a, sesiunea 6).
 - Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a). Evaluat în sesiunea 6 (E19, 13.12.2026): 36 de DTO-uri cu `decimal` (rapoarte, previzualizări, tablou de bord, inventariere, configurare), multe citite direct din SQL prin Dapper; cere tipuri-rând separate în stocuri, textul formatat pe server, tipurile din `schema.d.ts` și ecranele care le citesc ca număr. Se face într-un pas propriu, pe părți (M3, M4, M5, M7).
 - Scanarea offline cu service worker (pagina de scanare deschisă și fără rețea; acum lucrul offline cere pagina deja încărcată) și poza atașată offline, trimisă la reconectare (M7.2).
 

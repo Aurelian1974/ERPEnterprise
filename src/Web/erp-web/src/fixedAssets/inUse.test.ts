@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inUseErrors, pendingLines, splitLine, type InUseLineDraft } from './inUseApi';
+import { inUseErrors, pendingLines, serialNumberOf, splitLine, type InUseLineDraft } from './inUseApi';
 
 // Darea în folosință (02.15 M6 3.1; pasul M6.1): regulile ciornei din ecranul m6-02.
 
@@ -25,5 +25,12 @@ describe('darea în folosință (M6.1)', () => {
     expect(split.map((l) => [l.lineNumber, l.sourceLineId, l.quantity, l.employeeId])).toEqual([[1, 10, '1', 7], [2, 10, '2', null]]);
     expect(splitLine([line({ quantity: '1' })], 1)).toHaveLength(1);
     expect(splitLine([line({ quantity: '2.5' })], 1)).toHaveLength(1);
+  });
+});
+
+describe('seria obiectului de inventar (plan 5.1, E9)', () => {
+  it('trimite seria fără spațiile de la capete, iar textul gol o șterge', () => {
+    expect(serialNumberOf('  SN-1 ')).toBe('SN-1');
+    expect(serialNumberOf('   ')).toBeNull();
   });
 });

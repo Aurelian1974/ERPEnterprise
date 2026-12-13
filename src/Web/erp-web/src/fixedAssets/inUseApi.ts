@@ -146,7 +146,14 @@ const lines = (d: InUseDraft) => d.lines.map((l) => ({
   placedOn: l.placedOn ?? null,
 }));
 
+/** Seria trimisă serverului (plan 5.1, E9): fără spațiile de la capete; textul gol înseamnă fără serie. */
+export const serialNumberOf = (value: string): string | null => (value.trim() === '' ? null : value.trim());
+
 export const inUseApi = {
+  /** Seria pozitiei (plan 5.1, E9); textul gol o șterge. */
+  setSerialNumber: async (id: number, serialNumber: string) => unwrap(await api.POST('/api/fixed-assets/in-use/records/{id}/serial-number', {
+    params: { path: { id } }, body: { id, serialNumber: serialNumberOf(serialNumber) },
+  })),
   create: async (transactionTypeId: number, d: InUseDraft) => unwrap(await api.POST('/api/fixed-assets/in-use/issues', {
     body: { transactionTypeId, documentDate: d.date, notes: text(d.notes), lines: lines(d) },
   })),

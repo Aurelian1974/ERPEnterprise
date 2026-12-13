@@ -36,7 +36,11 @@ public sealed record InUseIssueListItemDto(long Id, string? Number, DateOnly Doc
 /// <summary>O pozitie in folosinta la data ceruta (m6-01): cantitatea si valoarea din jurnalul miscarilor.</summary>
 public sealed record InUseRecordRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
     decimal UnitValue, decimal Value, DateOnly IssuedOn, DateOnly PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-    int? CostCenterId, string? CostCenterName, long IssueId, string? IssueNumber, string TransactionCode);
+    int? CostCenterId, string? CostCenterName, long IssueId, string? IssueNumber, string TransactionCode)
+{
+    /// <summary>Seria pozitiei (plan 5.1, E9), pentru cautarea etichetei deteriorate.</summary>
+    public string? SerialNumber { get; init; }
+}
 
 /// <summary>Pagina obiectelor in folosinta; Value = valoarea tuturor pozitiilor filtrate (soldul 8035 al evidentei la data).</summary>
 public sealed record InUseRecordPage(IReadOnlyList<InUseRecordRow> Rows, int Total, decimal Value);
@@ -99,6 +103,9 @@ public interface IInUseIssueStore
 
     /// <summary>Motivul diferentei preluarii initiale fata de 8035, pe darea validata (fa.usp_InUseIssue_SetOpeningReason); intoarce RowVersion.</summary>
     Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct);
+
+    /// <summary>Seria unei pozitii (fa.usp_InUseRecord_SetSerial; plan 5.1, E9); 65015 pozitia inexistenta.</summary>
+    Task SetSerialNumberAsync(int companyId, long id, string? serialNumber, CancellationToken ct);
 }
 
 public static class InUseBehaviors

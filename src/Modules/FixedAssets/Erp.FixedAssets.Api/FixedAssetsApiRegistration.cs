@@ -191,6 +191,9 @@ public static class FixedAssetsApiRegistration
         fa.MapGet("/in-use/records", (DateOnly? atDate, int? employeeId, int? locationId, int? itemId, string? search, int? skip, int? take, ISender sender,
             CancellationToken ct) => sender.Send(new GetInUseRecords(atDate, employeeId, locationId, itemId, search, skip ?? 0, take ?? 100), ct))
             .WithName("GetInUseRecords").Produces<InUseRecordPage>().ProducesProblem(StatusCodes.Status403Forbidden);
+        // Seria pozitiei in folosinta (plan 5.1, E9).
+        fa.MapPost("/in-use/records/{id:long}/serial-number", (long id, SetInUseSerialNumber body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("SetInUseSerialNumber").Saves<SavedInUseSerialNumber>();
         fa.MapGet("/in-use/items", (string? search, ISender sender, CancellationToken ct) => sender.Send(new SearchInUseItems(search), ct))
             .WithName("SearchInUseItems").Produces<IReadOnlyList<InUseItemOption>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/in-use/issues", (byte? status, bool? pending, ISender sender, CancellationToken ct) =>

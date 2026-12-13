@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { problemMessage } from '../api/problem';
+import { useNotifier } from '../components/Notifier';
 import { Link } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -8,7 +11,7 @@ import { t } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
-import { IN_USE_PAGE_SIZE, useInUseRecords, type InUseFilters } from './inUseApi';
+import { IN_USE_PAGE_SIZE, inUseApi, inUseKeys, useInUseRecords, type InUseFilters, type InUseRecordRow } from './inUseApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 
@@ -70,6 +73,7 @@ export function InUsePage() {
               <tr>
                 <th scope="col">{t('fa.inuse.col.number')}</th>
                 <th scope="col">{t('fa.inuse.col.item')}</th>
+                <th scope="col">{t('fa.inuse.col.serial')}</th>
                 <th scope="col">{t('fa.inuse.person')}</th>
                 <th scope="col">{t('fa.inuse.location')}</th>
                 <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
@@ -84,6 +88,7 @@ export function InUsePage() {
                 <tr key={r.id}>
                   <td className="mono">{r.individualNumber ?? '—'}</td>
                   <td><span className="mono">{r.itemCode}</span> {r.itemName}</td>
+                  <td><SerialCell row={r} canEdit={canIssue} /></td>
                   <td>{r.employeeName ?? '—'}</td>
                   <td>{r.locationName ?? '—'}{r.costCenterName == null ? '' : ` · ${r.costCenterName}`}</td>
                   <td className="num">{r.quantity} {r.uomCode}</td>
@@ -110,5 +115,47 @@ export function InUsePage() {
         <p className="muted small">{t('fa.inuse.offBalanceNote')}</p>
       </section>
     </div>
+  );
+}
+
+/** Seria pozitiei (plan 5.1, E9): afișată; cu dreptul de dare în folosință se modifică pe loc. */
+function SerialCell({ row, canEdit }: { readonly row: InUseRecordRow; readonly canEdit: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(row.serialNumber ?? '');
+  const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await inUseApi.setSerialNumber(row.id, value);
+      notify(t('fa.inuse.serialSaved'));
+      setEditing(false);
+      await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
+    } catch (e) {
+      notify(problemMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <>
+        <span className="mono">{row.serialNumber ?? '—'}</span>
+        {canEdit && (
+          <button type="button" className="link small" onClick={() => { setValue(row.serialNumber ?? ''); setEditing(true); }}>{t('fa.inuse.serialEdit')}</button>
+        )}
+      </>
+    );
+  }
+  return (
+    <span className="toolbar-row">
+      <input className="cell-input" value={value} maxLength={100} aria-label={t('fa.inuse.col.serial')} autoFocus
+        onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(false); }} />
+      <button type="button" className="btn small" disabled={busy} onClick={() => void save()}>{t('fa.inuse.serialSave')}</button>
+      <button type="button" className="btn ghost small" disabled={busy} onClick={() => setEditing(false)}>{t('fa.inuse.serialCancel')}</button>
+    </span>
   );
 }
