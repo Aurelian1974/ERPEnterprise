@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
+import { printInUseLabels } from './labelsApi';
 import { IN_USE_PAGE_SIZE, inUseApi, inUseKeys, useInUseRecords, type InUseFilters, type InUseRecordRow } from './inUseApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -22,6 +23,29 @@ const idOf = (value: string) => (value === '' ? null : Number(value));
 export function InUsePage() {
   const user = useCurrentUser();
   const canIssue = (user.data?.permissions ?? []).includes('FixedAssets.InUse.Issue');
+  const canPrint = (user.data?.permissions ?? []).includes('FixedAssets.Label.Print');
+  // Pozițiile alese pentru etichete (plan 5.1, E9b): rămân alese la reîncărcare și la schimbarea paginii.
+  const [selected, setSelected] = useState<ReadonlyMap<number, string>>(new Map());
+  const [printing, setPrinting] = useState(false);
+  const { notify } = useNotifier();
+  const toggle = (r: InUseRecordRow) => {
+    const next = new Map(selected);
+    if (next.has(r.id)) next.delete(r.id);
+    else next.set(r.id, r.individualNumber ?? r.itemCode);
+    setSelected(next);
+  };
+  const printSelected = async () => {
+    setPrinting(true);
+    try {
+      await printInUseLabels([...selected.keys()], [...selected.values()], 1, 1);
+      notify(t('fa.inuse.labelsPrinted'));
+      setSelected(new Map());
+    } catch (e) {
+      notify(problemMessage(e), 'error');
+    } finally {
+      setPrinting(false);
+    }
+  };
   const lookups = useDocumentLookups();
   const [filters, setFilters] = useState<InUseFilters>({ atDate: todayIso(), employeeId: null, locationId: null, search: '', skip: 0 });
   const records = useInUseRecords(filters);
@@ -36,7 +60,14 @@ export function InUsePage() {
           <h1>{t('menu.faInUse')}</h1>
           <div className="sub2">{t('fa.inuse.subtitle')}</div>
         </div>
-        {canIssue && <div className="actions"><Link className="btn primary" to="/mijloace-fixe/dare-folosinta?nou=1">{t('fa.inuse.new')}</Link></div>}
+        <div className="actions">
+          {canPrint && (
+            <button type="button" className="btn" disabled={selected.size === 0 || printing} onClick={() => void printSelected()}>
+              {t('fa.inuse.printLabels', { count: selected.size })}
+            </button>
+          )}
+          {canIssue && <Link className="btn primary" to="/mijloace-fixe/dare-folosinta?nou=1">{t('fa.inuse.new')}</Link>}
+        </div>
       </div>
       {data !== undefined && (
         <div className="kpi-row">
@@ -71,6 +102,7 @@ export function InUsePage() {
           <table className="simple" aria-busy={records.isFetching}>
             <thead>
               <tr>
+                {canPrint && <th scope="col"><span className="sr-only">{t('fa.inuse.col.select')}</span></th>}
                 <th scope="col">{t('fa.inuse.col.number')}</th>
                 <th scope="col">{t('fa.inuse.col.item')}</th>
                 <th scope="col">{t('fa.inuse.col.serial')}</th>
@@ -86,6 +118,12 @@ export function InUsePage() {
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.id}>
+                  {canPrint && (
+                    <td>
+                      <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r)}
+                        aria-label={t('fa.inuse.selectRow', { code: r.individualNumber ?? r.itemCode })} />
+                    </td>
+                  )}
                   <td className="mono">{r.individualNumber ?? '—'}</td>
                   <td><span className="mono">{r.itemCode}</span> {r.itemName}</td>
                   <td><SerialCell row={r} canEdit={canIssue} /></td>

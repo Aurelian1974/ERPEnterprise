@@ -4,6 +4,7 @@ using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Counts;
 using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Application.Intakes;
+using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Contracts;
 
 namespace Erp.FixedAssets.Tests.Sql;
@@ -165,6 +166,17 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal(13m, (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.InUseRecordId == chairs).FoundQuantity);
         await Send(new RecordAssetCountScans(draft.Id, [Scan(room, chairsLabel, quantity: 12m, minute: 8)]));
         Assert.Equal(12m, (await Send(new GetAssetCountLines(draft.Id))).Single(l => l.InUseRecordId == chairs).FoundQuantity);
+
+        // Plan 5.1 (E9b): eticheta de reinnoit si pe obiectul de inventar (numaratoarea data ramane), in coada; eticheta tiparita a pozitiei il scoate.
+        await Send(new RecordAssetCountScans(draft.Id, [Scan(room, chairsLabel, quantity: 12m, minute: 9) with { LabelRenewal = true }]));
+        var renewal = Assert.Single(await Send(new GetAssetLabelRenewals(draft.Id)), r => r.InUseRecordId == chairs);
+        Assert.Equal((chairsLabel, (long?)null), (renewal.InventoryNumber, renewal.AssetId));
+        Erp.Pdf.PdfSetup.Configure(null);
+        var chairLabels = await Send(new PrintInUseLabels([chairs]));
+        Assert.Equal("application/pdf", chairLabels.ContentType);
+        Assert.True(chairLabels.Content.Length > 1_000);
+        Assert.DoesNotContain(await Send(new GetAssetLabelRenewals(draft.Id)), r => r.InUseRecordId == chairs);
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fa.InUseLabelPrint WHERE InUseRecordId = @Id", new { Id = chairs }));
 
         // Lista telefonului: laptopul gasit aici, cele doua extra, poza pe bunul fara eticheta.
         var photo = await Send(new AttachAssetCountScanPhoto(draft.Id, batch[5].ScanId, "tabla.png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]));

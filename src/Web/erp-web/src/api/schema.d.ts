@@ -17061,6 +17061,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrintInUseLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/assets/labels": {
         parameters: {
             query?: never;
@@ -21397,12 +21413,14 @@ export interface components {
             /** Format: int64 */
             lineId: number;
             /** Format: int64 */
-            assetId: number;
+            assetId: null | number;
             inventoryNumber: string;
             name: string;
             locationName: null | string;
             /** Format: date-time */
             scannedAt: string;
+            /** Format: int64 */
+            inUseRecordId?: null | number;
         };
         AssetListItemDto: {
             /** Format: int64 */
@@ -34870,6 +34888,17 @@ export interface components {
             vatPercent: null | number;
         };
         PriceTargetKind: number;
+        PrintInUseLabels: {
+            recordIds: number[];
+            output?: components["schemas"]["LabelOutput"];
+            /**
+             * Format: int16
+             * @default 1
+             */
+            copies: number;
+            /** Format: int32 */
+            labelFormatId?: null | number;
+        };
         PrintAssetLabels: {
             assetIds: number[];
             output?: components["schemas"]["LabelOutput"];
@@ -112284,6 +112313,28 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    PrintInUseLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintInUseLabels"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

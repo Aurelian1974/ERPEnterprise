@@ -352,7 +352,8 @@ function ScanRow({ line, locationId, open, onToggle, onRecord, onPhoto }: {
               </button>
             ))}
           </div>
-          {line.lineKind === 1 && (
+          {/* Plan 5.1 (E9b): și obiectul de inventar pe bucată (poziția cu un singur exemplar). */}
+          {(line.lineKind === 1 || (line.lineKind === 2 && Number(line.expectedQuantity) === 1)) && (
             <button type="button" className="btn small" disabled={line.labelRenewal === true}
               onClick={() => onRecord({ code: line.labelCode, labelRenewal: true })}>{t('fa.scan.labelRenewal')}</button>
           )}

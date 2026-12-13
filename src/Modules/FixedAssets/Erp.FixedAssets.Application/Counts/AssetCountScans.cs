@@ -42,9 +42,15 @@ public sealed record AssetCountScanInput(Guid ScanId, int LocationId, string? Co
     bool LabelRenewal = false);
 
 /// <summary>Locatia incheiata de comisie (pasul M7.7a): liniile asteptate, gasite si ramase lipsa la incheiere.</summary>
-/// <summary>Un mijloc fix din coada etichetelor de reinnoit (M7 4.3; pasul M7.7a): marcat la inventar si netiparit dupa scanare.</summary>
-public sealed record AssetLabelRenewalDto(long AssetCountId, string CountNumber, long LineId, long AssetId, string InventoryNumber, string Name,
-    string? LocationName, DateTime ScannedAt);
+/// <summary>
+/// Un bun din coada etichetelor de reinnoit (M7 4.3; pasul M7.7a): marcat la inventar si netiparit dupa scanare. Mijlocul fix are AssetId; obiectul de
+/// inventar (plan 5.1, E9b) are InUseRecordId, iar InventoryNumber e codul pozitiei din lista.
+/// </summary>
+public sealed record AssetLabelRenewalDto(long AssetCountId, string CountNumber, long LineId, long? AssetId, string InventoryNumber, string Name,
+    string? LocationName, DateTime ScannedAt)
+{
+    public long? InUseRecordId { get; init; }
+}
 
 public sealed record AssetCountLocationFinishDto(long AssetCountId, int LocationId, int Expected, int Found, int Missing, DateTime FinishedAt);
 

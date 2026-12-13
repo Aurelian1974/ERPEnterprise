@@ -2,6 +2,7 @@ using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.InUse;
+using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Infrastructure.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,6 +132,12 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
         Assert.Null((await Send(new SetInUseSerialNumber(serialized, " "))).SerialNumber);
         Assert.Empty((await Send(new GetInUseRecords(Date, Search: "SN-OB-44"))).Rows);
         Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SetInUseSerialNumber(long.MaxValue, "X")))).Code);
+
+        // Plan 5.1 (E9b): etichetele pozitiilor in formatul mijloacelor fixe (codul articolului, pozitia nu are numar individual), ZPL; pozitia straina (65015).
+        var zpl = await Send(new PrintInUseLabels([serialized], LabelOutput.Zpl, 2));
+        Assert.Equal("text/plain; charset=utf-8", zpl.ContentType);
+        Assert.Contains("^XA", System.Text.Encoding.UTF8.GetString(zpl.Content), StringComparison.Ordinal);
+        Assert.Equal("FA_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new PrintInUseLabels([serialized, long.MaxValue])))).Code);
 
         // Nota 8035 numai pe debit (partida simpla); Finantele o accepta desi nu e echilibrata.
         await Post(issued.Id);

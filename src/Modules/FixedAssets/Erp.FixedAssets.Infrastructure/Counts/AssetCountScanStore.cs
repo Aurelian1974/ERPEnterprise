@@ -67,7 +67,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
         var rows = await session.Connection.QueryAsync<RenewalRow>(Command("fa.usp_AssetLabel_Renewals", new { CompanyId = companyId, AssetCountId = id }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetLabelRenewalDto(r.AssetCountId, r.CountNumber, r.LineId, r.AssetId, r.InventoryNumber, r.Name, r.LocationName,
-            DateTime.SpecifyKind(r.ScannedAt, DateTimeKind.Utc)))];
+            DateTime.SpecifyKind(r.ScannedAt, DateTimeKind.Utc)) { InUseRecordId = r.InUseRecordId })];
     }
 
     public async Task<IReadOnlyList<AssetCountScanSearchDto>> SearchAsync(int companyId, long id, int userId, string text, CancellationToken ct) =>
@@ -90,8 +90,8 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
     private sealed record ScopeRow(long AssetCountId, string Number, DateTime CountDate, int LocationId, string LocationCode, string LocationName,
         short CommitteeNo, string CommitteeName, int Expected, int Found, DateTime? FinishedAt);
 
-    private sealed record RenewalRow(long AssetCountId, string CountNumber, long LineId, long AssetId, string InventoryNumber, string Name,
-        string? LocationName, DateTime ScannedAt);
+    private sealed record RenewalRow(long AssetCountId, string CountNumber, long LineId, long? AssetId, string InventoryNumber, string Name,
+        string? LocationName, DateTime ScannedAt, long? InUseRecordId);
 
     private sealed record FinishRow(long AssetCountId, int LocationId, int Expected, int? Found, int? Missing, DateTime FinishedAt);
 

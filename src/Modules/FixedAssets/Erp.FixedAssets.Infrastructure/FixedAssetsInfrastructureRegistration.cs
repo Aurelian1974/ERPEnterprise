@@ -30,6 +30,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Reports.IAssetReportStore, Reports.AssetReportStore>();
         services.AddScoped<Application.Reports.IDepreciationReportStore, Reports.DepreciationReportStore>();
         services.AddScoped<Application.Register.IAssetLabelStore, Register.AssetLabelStore>();
+        services.AddScoped<Application.Register.IInUseLabelStore, Register.InUseLabelStore>();
         services.AddScoped<Application.Register.IAssetSubsidyStore, Register.AssetSubsidyStore>();
         services.AddSingleton<Application.Register.IAssetLabelPrinter, Register.AssetLabelPrinter>();
         services.AddScoped<Application.Register.IDocumentLookupsStore, Register.DocumentLookupsStore>();

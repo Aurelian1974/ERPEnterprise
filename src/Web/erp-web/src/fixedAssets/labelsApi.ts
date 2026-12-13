@@ -40,6 +40,15 @@ export function useLabelHistory(assetId: number) {
   });
 }
 
+/** Etichetele obiectelor de inventar (plan 5.1, E9b), în același format ca la mijloacele fixe; codul e codul poziției din lista de inventar. */
+export async function printInUseLabels(recordIds: readonly number[], codes: readonly string[], output: LabelOutput, copies: number) {
+  const blob = unwrap(await api.POST('/api/fixed-assets/in-use/labels', {
+    body: { recordIds: [...recordIds], output, copies, labelFormatId: null },
+    parseAs: 'blob',
+  }));
+  saveBlob(blob, labelFileName(codes, output));
+}
+
 export async function printLabels(assetIds: readonly number[], inventoryNumbers: readonly string[], output: LabelOutput, copies: number) {
   const blob = unwrap(await api.POST('/api/fixed-assets/assets/labels', {
     body: { assetIds: [...assetIds], output, copies, labelFormatId: null },

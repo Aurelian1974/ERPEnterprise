@@ -6,10 +6,10 @@ import { useCurrentUser } from '../api/session';
 import { useNotifier } from '../components/Notifier';
 import { formatDateTime } from '../format/date';
 import { t } from '../i18n';
-import { printLabels } from './labelsApi';
+import { printInUseLabels, printLabels } from './labelsApi';
 
-// Coada etichetelor de reînnoit a unui inventar (M7 4.3, pasul M7.7a): mijloacele fixe găsite cu eticheta deteriorată (marcate pe telefon), până la
-// tipărirea etichetei; tipărirea din coadă (PDF, cu dreptul de etichetare) le scoate din ea.
+// Coada etichetelor de reînnoit a unui inventar (M7 4.3, pasul M7.7a): mijloacele fixe și obiectele de inventar (plan 5.1, E9b) găsite cu eticheta
+// deteriorată (marcate pe telefon), până la tipărirea etichetei; tipărirea din coadă (PDF, cu dreptul de etichetare) le scoate din ea.
 
 export const renewalKeys = { of: (countId: number) => ['fixed-assets', 'asset-counts', 'label-renewals', countId] as const };
 
@@ -33,7 +33,10 @@ export function LabelRenewals({ countId }: { readonly countId: number }) {
   const print = async () => {
     setBusy(true);
     try {
-      await printLabels(rows.map((r) => r.assetId), rows.map((r) => r.inventoryNumber), 1, 1);
+      const assets = rows.flatMap((r) => (r.assetId == null ? [] : [{ id: r.assetId, code: r.inventoryNumber }]));
+      const records = rows.flatMap((r) => (r.inUseRecordId == null ? [] : [{ id: r.inUseRecordId, code: r.inventoryNumber }]));
+      if (assets.length > 0) await printLabels(assets.map((a) => a.id), assets.map((a) => a.code), 1, 1);
+      if (records.length > 0) await printInUseLabels(records.map((r) => r.id), records.map((r) => r.code), 1, 1);
       notify(t('fa.inv.renewalsPrinted'));
       await queryClient.invalidateQueries({ queryKey: renewalKeys.of(countId) });
     } catch (e) {

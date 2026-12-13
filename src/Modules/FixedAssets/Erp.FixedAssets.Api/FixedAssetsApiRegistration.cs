@@ -563,6 +563,14 @@ public static class FixedAssetsApiRegistration
             })
             .WithName("PrintAssetLabels").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        // Etichetele obiectelor de inventar in folosinta, acelasi format (plan 5.1, E9b).
+        fa.MapPost("/in-use/labels", async (PrintInUseLabels body, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(body, ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintInUseLabels").Produces(StatusCodes.Status200OK).ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         fa.MapGet("/assets/{id:long}/labels", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAssetLabelHistory(id), ct))
             .WithName("GetAssetLabelHistory").Produces<IReadOnlyList<AssetLabelPrintDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapPut("/assets/{id:long}/technical-data", (long id, SaveAssetTechnicalData body, ISender sender, CancellationToken ct) =>
