@@ -22,9 +22,9 @@ public sealed record SaveDepreciationProfile(DepreciationProfileDto Profile) : I
 public sealed record PreviewDepreciationPlan(int ProfileId, decimal Value, short LifeMonths) : IQuery<DepreciationPreviewDto>;
 
 /// <summary>Planul previzualizat: totalurile pe ani de functionare, lunile si luna trecerii pe liniar (null daca nu exista).</summary>
-public sealed record DepreciationPreviewDto(IReadOnlyList<decimal> YearTotals, IReadOnlyList<DepreciationPreviewMonthDto> Months, int? SwitchMonth);
+public sealed record DepreciationPreviewDto(IReadOnlyList<string> YearTotals, IReadOnlyList<DepreciationPreviewMonthDto> Months, int? SwitchMonth);
 
-public sealed record DepreciationPreviewMonthDto(int MonthNo, int OperatingYear, decimal OpeningNet, decimal Amount, decimal ClosingNet, byte Phase);
+public sealed record DepreciationPreviewMonthDto(int MonthNo, int OperatingYear, string OpeningNet, string Amount, string ClosingNet, byte Phase);
 
 internal sealed class SaveDepreciationProfileValidator : AbstractValidator<SaveDepreciationProfile>
 {
@@ -119,8 +119,9 @@ internal sealed class PreviewDepreciationPlanHandler(IFixedAssetConfigurationSto
             profile.DegressiveCoefficients, profile.AcceleratedFirstYearPct, profile.SwitchToLinear, profile.RoundingMode),
             v => precision.RoundAmount(v, info));
         var switchMonth = method == DepreciationMethod.Degressive ? plan.FirstOrDefault(m => m.Phase == DepreciationPhase.Linear)?.MonthNo : null;
-        return new DepreciationPreviewDto(DepreciationPlanCalculator.YearTotals(plan),
-            [.. plan.Select(m => new DepreciationPreviewMonthDto(m.MonthNo, m.OperatingYear, m.OpeningNet, m.Amount, m.ClosingNet, (byte)m.Phase))],
+        return new DepreciationPreviewDto([.. DepreciationPlanCalculator.YearTotals(plan).Select(FaAmounts.Money)],
+            [.. plan.Select(m => new DepreciationPreviewMonthDto(m.MonthNo, m.OperatingYear, FaAmounts.Money(m.OpeningNet), FaAmounts.Money(m.Amount),
+                FaAmounts.Money(m.ClosingNet), (byte)m.Phase))],
             switchMonth);
     }
 }

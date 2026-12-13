@@ -196,7 +196,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal(186_500m, await ConstructionBalance(project));
 
         ramp = await Send(new GetConstruction(rampId));
-        Assert.Equal((186_500m, 0m, 186_500m, false), (ramp.AccumulatedAmount, ramp.SettledAmount, ramp.RemainingAmount, ramp.BudgetExceeded));
+        Assert.Equal(("186500.00", "0.00", "186500.00", false), (ramp.AccumulatedAmount, ramp.SettledAmount, ramp.RemainingAmount, ramp.BudgetExceeded));
 
         // Decontarea valorică: MF „Rampă de încărcare” (CLAD) 155.000,00 și „Nivelator hidraulic” (ECHIP) 31.500,00, cu PIF-ul pe 30.11.2026.
         var (location, employee) = await Place();
@@ -220,7 +220,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal(0m, await ConstructionBalance(project));
 
         ramp = await Send(new GetConstruction(rampId));
-        Assert.Equal(((byte)ConstructionStatus.Settled, 186_500m, 0m), (ramp.Status, ramp.SettledAmount, ramp.RemainingAmount));
+        Assert.Equal(((byte)ConstructionStatus.Settled, "186500.00", "0.00"), (ramp.Status, ramp.SettledAmount, ramp.RemainingAmount));
         intake = await Send(new GetAssetIntake(intake.Id));
         Assert.All(intake.Lines, l => Assert.Equal((byte)AssetStatus.InService, l.AssetStatus));
 
@@ -251,7 +251,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal(["30000.00", "20000.00"], intake.Lines.Select(l => l.IntakeValue));
         await Send(new ValidateAssetIntake(intake.Id, intake.RowVersion));
         var hall = await Send(new GetConstruction(rampId));
-        Assert.Equal(((byte)ConstructionStatus.PartiallySettled, 50_000m, 50_000m), (hall.Status, hall.SettledAmount, hall.RemainingAmount));
+        Assert.Equal(((byte)ConstructionStatus.PartiallySettled, "50000.00", "50000.00"), (hall.Status, hall.SettledAmount, hall.RemainingAmount));
 
         // Costul decontat parțial nu se poate storna (rămân doar 50.000,00 nedecontați din 100.000,00).
         Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new ReverseConstructionCost(hall.Costs.Single().Id, Day, "Factura greșită"))));
@@ -259,10 +259,10 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         // Stornarea decontării readuce investiția activă, iar costul se poate storna: linia facturii revine în coadă.
         await Send(new ReverseAssetIntake(intake.Id, Day, "Decontare greșită", (await Send(new GetAssetIntake(intake.Id))).RowVersion));
         hall = await Send(new GetConstruction(rampId));
-        Assert.Equal(((byte)ConstructionStatus.Active, 0m), (hall.Status, hall.SettledAmount));
+        Assert.Equal(((byte)ConstructionStatus.Active, "0.00"), (hall.Status, hall.SettledAmount));
         await Send(new ReverseConstructionCost(hall.Costs.Single().Id, Day, "Factura greșită"));
         hall = await Send(new GetConstruction(rampId));
-        Assert.Equal((0m, (byte)3), (hall.AccumulatedAmount, hall.Costs.Single().Status));
+        Assert.Equal(("0.00", (byte)3), (hall.AccumulatedAmount, hall.Costs.Single().Status));
         Assert.Contains(await Send(new GetPendingAssetIntakes(2)), q => q.LineId == lineId);
 
         // Fără costuri, investiția se anulează.
@@ -337,7 +337,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
 
         // Coada investiției: numai linia de pe proiectul ei, cu tot costul.
         var queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
-        Assert.Equal((lineIds[0], 10m, 8_240m), (queue.LineId, queue.RemainingQty, queue.RemainingAmount));
+        Assert.Equal((lineIds[0], "10", "8240.00"), (queue.LineId, queue.RemainingQty, queue.RemainingAmount));
 
         // Linia de pe alt proiect e refuzată; tranzacția facturilor (INC-FF) nu primește bonuri (pipeline-ul Nucleului).
         Assert.Equal(ConstructionErrorCodes.Invalid, await Error(() => Send(new AddStockIssuesToConstruction(rampId, tx,
@@ -350,13 +350,13 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         var before = await LastOutbox();
         var first = await Send(new AddStockIssuesToConstruction(rampId, tx, [new ConstructionStockIssuePick(voucher, lineIds[0], 4m)]));
         queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
-        Assert.Equal((6m, 4_944m), (queue.RemainingQty, queue.RemainingAmount));
+        Assert.Equal(("6", "4944.00"), (queue.RemainingQty, queue.RemainingAmount));
         var rest = await Send(new AddStockIssuesToConstruction(rampId, tx, [new ConstructionStockIssuePick(voucher, lineIds[0], 6m)]));
         Assert.Empty(await Send(new GetConstructionStockIssues(rampId)));
         await PostEvents(before);
         Assert.Empty(await Entries(FixedAssetDocumentTypes.ConstructionCost, first.CostIds.Single()));
         var ramp = await Send(new GetConstruction(rampId));
-        Assert.Equal(8_240m, ramp.AccumulatedAmount);
+        Assert.Equal("8240.00", ramp.AccumulatedAmount);
         Assert.Equal([3_296m, 4_944m], (await QueryList<decimal>("SELECT Amount FROM fa.ConstructionCost WHERE ConstructionId = @Id ORDER BY Id", new { Id = rampId })));
 
         // Cantitatea peste disponibil e refuzată de pipeline (50045).
@@ -366,8 +366,8 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         // Stornarea costului eliberează linia: revine în coadă cu partea ei.
         await Send(new ReverseConstructionCost(rest.CostIds.Single(), null, "Material returnat în depozit"));
         queue = Assert.Single(await Send(new GetConstructionStockIssues(rampId)));
-        Assert.Equal((6m, 4_944m), (queue.RemainingQty, queue.RemainingAmount));
-        Assert.Equal(3_296m, (await Send(new GetConstruction(rampId))).AccumulatedAmount);
+        Assert.Equal(("6", "4944.00"), (queue.RemainingQty, queue.RemainingAmount));
+        Assert.Equal("3296.00", (await Send(new GetConstruction(rampId))).AccumulatedAmount);
     }
     /// <summary>Politica dobânzii (M2.5b) pe durata testului: regimul IFRS și capitalizarea în BOOK, apoi setările de la început.</summary>
     private async Task<FixedAssetSettingsDto> Policy(bool ifrs, bool inBook)
@@ -423,7 +423,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
             await PostEvents(before);
             Assert.Empty(await Entries(FixedAssetDocumentTypes.ConstructionCost, interest.CostIds.Single()));
             var hall = await Send(new GetConstruction(hallId));
-            Assert.Equal((100_000m, 3_000m, true), (hall.AccumulatedAmount, hall.IfrsOnlyAmount, hall.Costs.Single(c => c.Id == interest.CostIds.Single()).IfrsOnly));
+            Assert.Equal(("100000.00", "3000.00", true), (hall.AccumulatedAmount, hall.IfrsOnlyAmount, hall.Costs.Single(c => c.Id == interest.CostIds.Single()).IfrsOnly));
 
             // Decontarea a 40% din BOOK ia 40% din dobândă (1.200,00) pe valoarea IFRS a fișei; nota rămâne „21x = 231.INV” pe 40.000,00.
             var (location, employee) = await Place();
@@ -436,7 +436,7 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
             Assert.Equal([("BOOK", 40_000m), ("IFRS", 41_200m)], await IntakeGross(intake.Id));
             Assert.Equal(40_000m, (await Entries(FixedAssetDocumentTypes.AssetIntake, intake.Id)).Single(e => e.Account == "231.INV").Credit);
             hall = await Send(new GetConstruction(hallId));
-            Assert.Equal((1_200m, 1_800m), (hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
+            Assert.Equal(("1200.00", "1800.00"), (hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
 
             // Dobânda decontată în parte nu se mai stornează; ultima decontare ia restul exact (1.800,00), împărțit pe fișe după valoare.
             Assert.Equal(ConstructionErrorCodes.Oversettled, await Error(() => Send(new ReverseConstructionCost(interest.CostIds.Single(), Day, "Greșeală"))));
@@ -451,12 +451,12 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
             Assert.Equal([1_350m, 450m], await QueryList<decimal>("SELECT IfrsExtraValue FROM fa.AssetIntakeLine WHERE AssetIntakeId = @Id ORDER BY LineNumber",
                 new { intake.Id }));
             hall = await Send(new GetConstruction(hallId));
-            Assert.Equal(((byte)ConstructionStatus.Settled, 3_000m, 0m), (hall.Status, hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
+            Assert.Equal(((byte)ConstructionStatus.Settled, "3000.00", "0.00"), (hall.Status, hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
 
             // Stornarea ultimei decontări eliberează și partea ei de dobândă IFRS.
             await Send(new ReverseAssetIntake(intake.Id, Day, "Decontare greșită", (await Send(new GetAssetIntake(intake.Id))).RowVersion));
             hall = await Send(new GetConstruction(hallId));
-            Assert.Equal((1_200m, 1_800m), (hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
+            Assert.Equal(("1200.00", "1800.00"), (hall.IfrsOnlySettled, hall.IfrsOnlyRemaining));
         }
         finally
         {
@@ -482,13 +482,13 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
             Assert.Equal([("231.INV", 2_000m, 0m), ("722", 0m, 2_000m)], await Entries(FixedAssetDocumentTypes.ConstructionCost, interest.CostIds.Single()));
             Assert.Equal(2_000m, await ConstructionBalance(project));
             var hall = await Send(new GetConstruction(hallId));
-            Assert.Equal((2_000m, 0m, false), (hall.AccumulatedAmount, hall.IfrsOnlyAmount, hall.Costs.Single().IfrsOnly));
+            Assert.Equal(("2000.00", "0.00", false), (hall.AccumulatedAmount, hall.IfrsOnlyAmount, hall.Costs.Single().IfrsOnly));
 
             before = await LastOutbox();
             await Send(new ReverseConstructionCost(interest.CostIds.Single(), Day, "Dobândă calculată greșit"));
             await PostEvents(before);
             Assert.Equal(0m, await ConstructionBalance(project));
-            Assert.Equal(0m, (await Send(new GetConstruction(hallId))).AccumulatedAmount);
+            Assert.Equal("0.00", (await Send(new GetConstruction(hallId))).AccumulatedAmount);
         }
         finally
         {

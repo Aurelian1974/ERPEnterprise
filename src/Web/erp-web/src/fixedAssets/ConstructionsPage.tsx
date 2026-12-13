@@ -10,7 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
-import { requestNumber } from '../format/money';
+import { decimalText, quantityText, requestNumber } from '../format/money';
 import { dateText } from '../sales/salesApi';
 import { AssetLineFields, emptyLine, lineErrors, lineFields, money, ReversePanel, useDocumentOptions, type AssetLineDraft, type DocumentOptions } from './DocumentParts';
 import { faDocumentApi, faDocumentKeys, useConstruction, useConstructions, useConstructionStockIssues, usePendingIntakes, type Construction } from './documentsApi';
@@ -119,7 +119,7 @@ function ConstructionPanel({ id, options, canManage }: { readonly id: number; re
             <span className="chip static">{t('fa.inc.accumulated')}: {money(data.accumulatedAmount)}</span>
             <span className="chip static">{t('fa.inc.settled')}: {money(data.settledAmount)}</span>
             <span className="chip static">{t('fa.inc.remaining')}: {money(data.remainingAmount)}</span>
-            {(data.ifrsOnlyAmount ?? 0) > 0 && (
+            {data.ifrsOnlyAmount !== '0.00' && (
               <span className="chip static">{t('fa.inc.ifrsInterest', { amount: money(data.ifrsOnlyAmount), settled: money(data.ifrsOnlySettled) })}</span>
             )}
             {data.budgetExceeded && <span className="pill warn">{t('fa.inc.overBudget')}</span>}
@@ -134,7 +134,7 @@ function ConstructionPanel({ id, options, canManage }: { readonly id: number; re
           <InterestForm construction={data} options={options} />
           <InvoicesForm construction={data} options={options} />
           <StockIssuesForm construction={data} options={options} />
-          {(data.remainingAmount ?? 0) > 0 && <SettleForm construction={data} options={options} />}
+          {data.remainingAmount !== '0.00' && <SettleForm construction={data} options={options} />}
         </>
       )}
       {canManage && data.status === 1 && data.costs.every((c) => c.status !== 2) && <CancelConstruction construction={data} />}
@@ -166,7 +166,7 @@ function ConstructionForm({ construction, options, canSave, onSaved }: {
     assetGroupId: construction?.assetGroupId ?? options.groups.find((g) => g.nature === 4 && g.isActive)?.id ?? null,
     projectId: construction?.projectId ?? null,
     targetAssetGroupId: construction?.targetAssetGroupId ?? null,
-    budget: construction?.budget == null ? '' : construction.budget.toLocaleString('ro-RO', { minimumFractionDigits: 2, useGrouping: false }),
+    budget: construction?.budget == null ? '' : decimalText(construction.budget),
     notes: construction?.notes ?? '',
   }), [construction, options.groups]);
   const [draft, setDraft] = useState(baseline);
@@ -504,7 +504,7 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
                   onChange={(e) => {
                     const next = new Map(picked);
                     if (e.target.checked) {
-                      next.set(l.lineId, String(l.remainingQty));
+                      next.set(l.lineId, decimalText(l.remainingQty));
                     } else {
                       next.delete(l.lineId);
                     }
@@ -513,7 +513,7 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
               </td>
               <td>{l.number}<div className="muted small">{dateText(l.documentDate)}{l.warehouseCode ? ` · ${l.warehouseCode}` : ''}</div></td>
               <td>{l.variantCode} · {l.itemName}</td>
-              <td className="num">{String(l.remainingQty)}</td>
+              <td className="num">{quantityText(l.remainingQty)}</td>
               <td className="num">{money(l.remainingAmount)}</td>
               <td className="num">
                 {picked.has(l.lineId) && (

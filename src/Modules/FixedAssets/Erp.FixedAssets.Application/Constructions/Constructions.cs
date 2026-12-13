@@ -11,15 +11,15 @@ namespace Erp.FixedAssets.Application.Constructions;
 // investitiei, contate de Stocuri „231.INV = 3xx”; adaugarea nu are nota.
 
 /// <summary>Un cost al investitiei. CostKind: 1 factura · 2 bon de consum · 3 manopera proprie · 4 dobanda. Status: 2 Activ · 3 Stornat.</summary>
-public sealed record ConstructionCostDto(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateOnly CostDate, decimal Amount, decimal? Qty,
+public sealed record ConstructionCostData(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateOnly CostDate, decimal Amount, decimal? Qty,
     string? Description, int? PartnerId, string? PartnerName, int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
     string? SourceDocumentRef, byte Status, DateOnly? ReversalDate, string? ReversalReason, bool IfrsOnly = false);
 
 /// <summary>Investitia in curs (m2-05). Status: 1 Activa · 2 Decontata partial · 3 Decontata · 9 Anulata. Ramasul = acumulat − decontat.</summary>
-public sealed record ConstructionDto(long Id, int TransactionTypeId, string TransactionCode, string Number, string Name, DateOnly StartDate, int AssetGroupId,
+public sealed record ConstructionData(long Id, int TransactionTypeId, string TransactionCode, string Number, string Name, DateOnly StartDate, int AssetGroupId,
     string AssetGroupCode, int ProjectId, string ProjectCode, string ProjectName, int? TargetAssetGroupId, string? TargetAssetGroupCode, int? TargetClassificationId,
     string? TargetClassificationCode, decimal? Budget, decimal AccumulatedAmount, decimal SettledAmount, byte Status, string? Notes, DateTime CreatedAt, int CreatedBy,
-    IReadOnlyList<ConstructionCostDto> Costs, byte[] RowVersion, decimal IfrsOnlyAmount = 0m, decimal IfrsOnlySettled = 0m)
+    IReadOnlyList<ConstructionCostData> Costs, byte[] RowVersion, decimal IfrsOnlyAmount = 0m, decimal IfrsOnlySettled = 0m)
 {
     public decimal RemainingAmount => AccumulatedAmount - SettledAmount;
 
@@ -31,8 +31,8 @@ public sealed record ConstructionDto(long Id, int TransactionTypeId, string Tran
 }
 
 /// <summary>O investitie in lista (raportul „Investitii in curs”, M2 10): bugetul, acumulatul, decontatul, ramasul.</summary>
-public sealed record ConstructionListItemDto(long Id, string Number, string Name, DateOnly StartDate, string AssetGroupCode, string ProjectCode, decimal? Budget,
-    decimal AccumulatedAmount, decimal SettledAmount, decimal RemainingAmount, byte Status);
+public sealed record ConstructionListItemDto(long Id, string Number, string Name, DateOnly StartDate, string AssetGroupCode, string ProjectCode, string? Budget,
+    string AccumulatedAmount, string SettledAmount, string RemainingAmount, byte Status);
 
 public sealed record SavedConstruction(long Id, byte[] RowVersion);
 
@@ -58,7 +58,7 @@ public interface IConstructionStore
 {
     Task<IReadOnlyList<ConstructionListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct);
 
-    Task<ConstructionDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<ConstructionData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedConstruction> SaveAsync(ConstructionRecord construction, int userId, CancellationToken ct);
 
@@ -100,7 +100,7 @@ public sealed record ConstructionStockIssuePick(int DocumentId, long LineId, dec
 /// O linie de bon de consum pe proiectul investitiei, de adaugat (M2.5b): cantitatea si costul liniei, ramasul (cantitatea nelegata pe CIP_IN si valoarea ei).
 /// </summary>
 public sealed record ConstructionStockIssueDto(int DocumentId, string Number, DateOnly DocumentDate, long LineId, int LineNumber, string VariantCode, string ItemName,
-    string? WarehouseCode, decimal QtyBase, decimal CostAmount, decimal RemainingQty, decimal RemainingAmount);
+    string? WarehouseCode, string QtyBase, string CostAmount, string RemainingQty, string RemainingAmount);
 
 /// <summary>
 /// O fisa noua din decontare: denumirea, grupa (lipsind, grupa propusa a investitiei), clasa (lipsind, cea propusa), partea (procent, valoare sau ponderea cheii, dupa

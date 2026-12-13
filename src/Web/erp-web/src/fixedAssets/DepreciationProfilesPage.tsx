@@ -7,7 +7,8 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { amountText, fixedAssetApi, fixedAssetKeys, useDepreciationPreview, useDepreciationProfiles, type DepreciationProfile } from './fixedAssetsApi';
+import { money } from './DocumentParts';
+import { fixedAssetApi, fixedAssetKeys, useDepreciationPreview, useDepreciationProfiles, type DepreciationProfile } from './fixedAssetsApi';
 
 const METHODS = [1, 2, 3, 4, 5] as const;
 const BOOKS = [[1, 'fa.book.BOOK'], [2, 'fa.book.TAX'], [4, 'fa.book.IFRS']] as const;
@@ -263,7 +264,7 @@ function Preview({ profile }: { readonly profile: DepreciationProfile }) {
               {plan.yearTotals.map((amount, i) => (
                 <tr key={i} className={switchYear === i + 1 ? 'highlight' : undefined}>
                   <td>{t('fa.prof.yearN', { n: i + 1 })}{switchYear === i + 1 && <span className="pill">{t('fa.prof.switchHere')}</span>}</td>
-                  <td className="num">{amountText(amount)}</td>
+                  <td className="num">{money(amount)}</td>
                 </tr>
               ))}
             </tbody>

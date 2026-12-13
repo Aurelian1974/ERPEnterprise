@@ -39,7 +39,7 @@ public static class ConstructionWorkflow
 
     public static DocumentRef CostRef(long costId) => new(FixedAssetDocumentTypes.Module, FixedAssetDocumentTypes.ConstructionCost, costId);
 
-    public static bool IsOpen(ConstructionDto construction) =>
+    public static bool IsOpen(ConstructionData construction) =>
         construction.Status is (byte)ConstructionStatus.Active or (byte)ConstructionStatus.PartiallySettled;
 
     /// <summary>Investitiile decontate de o intrare MFI-INC (sursa liniilor ei).</summary>
@@ -58,7 +58,7 @@ public static class ConstructionWorkflow
     }
 
     /// <summary>Nota manoperei proprii (InvestitieCostAdaugat / InvestitieCostStornat): ConstructionCost cu grupa investitiei, proiectul si centrul de cost.</summary>
-    public static AccountingPayload LaborAccounting(ConstructionDto construction, long costId, decimal amount, int? costCenterId, DateOnly date, bool reversal)
+    public static AccountingPayload LaborAccounting(ConstructionData construction, long costId, decimal amount, int? costCenterId, DateOnly date, bool reversal)
     {
         ArgumentNullException.ThrowIfNull(construction);
         var signed = reversal ? -amount : amount;
@@ -91,20 +91,22 @@ internal sealed class GetConstructionsHandler(IConstructionStore store, Erp.Inve
 
         var available = await links.GetAvailableAsync([.. lines.Select(ConstructionWorkflow.StockIssueKey)], cancellationToken).ConfigureAwait(false);
         var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
-        return [.. lines.Select(l =>
-        {
-            var remaining = available.FirstOrDefault(a => a.Line.LineId == l.LineId)?.Available ?? 0m;
-            var amount = remaining >= l.QtyBase || l.QtyBase == 0m ? l.CostAmount : precision.RoundAmount(l.CostAmount * remaining / l.QtyBase, info);
-            return new ConstructionStockIssueDto(l.DocumentId, l.Number, l.DocumentDate, l.LineId, l.LineNumber, l.VariantCode, l.ItemName, l.WarehouseCode, l.QtyBase,
-                l.CostAmount, remaining, amount);
-        }).Where(l => l.RemainingQty > 0m)];
+        return [.. lines.Select(l => (Line: l, Remaining: available.FirstOrDefault(a => a.Line.LineId == l.LineId)?.Available ?? 0m))
+            .Where(x => x.Remaining > 0m)
+            .Select(x =>
+            {
+                var (l, remaining) = x;
+                var amount = remaining >= l.QtyBase || l.QtyBase == 0m ? l.CostAmount : precision.RoundAmount(l.CostAmount * remaining / l.QtyBase, info);
+                return new ConstructionStockIssueDto(l.DocumentId, l.Number, l.DocumentDate, l.LineId, l.LineNumber, l.VariantCode, l.ItemName, l.WarehouseCode,
+                    FaAmounts.Qty(l.QtyBase), FaAmounts.Money(l.CostAmount), FaAmounts.Qty(remaining), FaAmounts.Money(amount));
+            })];
     }
 
     public Task<IReadOnlyList<ConstructionListItemDto>> Handle(GetConstructions request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.Status, cancellationToken);
 
     public async Task<ConstructionDto> Handle(GetConstruction request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ConstructionWorkflow.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ConstructionWorkflow.NotFound()).ToDto();
 }
 
 internal sealed class SaveConstructionHandler(IConstructionStore store, ITransactionTypeService transactions, INumberSeriesService numbers, ICurrentContext context,
@@ -309,7 +311,7 @@ internal sealed class AddConstructionCostHandler(IConstructionStore store, IAsse
         return new ConstructionCostsAdded(ids, ConstructionRules.IsOverBudget(last!.Budget, last.AccumulatedAmount), last.RowVersion);
     }
 
-    private async Task<ConstructionDto> OpenAsync(long id, CancellationToken ct)
+    private async Task<ConstructionData> OpenAsync(long id, CancellationToken ct)
     {
         var construction = await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw ConstructionWorkflow.NotFound();
         return ConstructionWorkflow.IsOpen(construction)

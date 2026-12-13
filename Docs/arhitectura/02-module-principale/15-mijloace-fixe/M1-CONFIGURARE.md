@@ -704,3 +704,5 @@ Criteriile M1-A4, M1-A5 și M1-A10 sunt critice: calculatorul de plan e folosit 
 | 12 | Crearea fișelor din facturi | Implicit coada „Imobilizări de preluat” (contabilul generează fișele, una pe bucată); opțional ciorne automate sau validare automată când articolul are grupa și clasa | 3.11 | ✓ Aprobat autonom (27.11.2026) |
 | 13 | Licențierea | Pachet separat „Active” (Mijloace fixe și obiecte de inventar), care cere doar pachetul Bază; verificarea `DEPRECIATION` din C3 apare doar când pachetul e activ | MODULE_PRINCIPALE (Licențiere) | ✓ Aprobat autonom (27.11.2026) |
 | 14 | Plaja de erori și rolurile | `65000–65999` (64000 e a schemei `ids`), împărțită pe părți ca în 7; rolurile noi Contabil mijloace fixe, Administrator patrimoniu, Șef administrativ, Responsabil de loc, plus Membru comisie extins | 7, 8 | ✓ Aprobat autonom (27.11.2026) |
+
+*Precizare 5.1 (13.12.2026, sesiunea 7, E19j):* previzualizarea planului de amortizare din profil (totalurile pe ani și lunile: valoarea netă la început, amortizarea, valoarea netă la sfârșit) pleacă spre ecran ca text (UI-05). Profilurile rămân cu numere, fiind citite și salvate pe același tip.

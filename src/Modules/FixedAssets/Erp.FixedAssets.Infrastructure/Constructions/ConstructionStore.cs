@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Constructions;
 using Erp.FixedAssets.Contracts;
 
@@ -14,11 +15,11 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
     {
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_Construction_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new ConstructionListItemDto(r.Id, r.Number, r.Name, DateOnly.FromDateTime(r.StartDate), r.AssetGroupCode, r.ProjectCode, r.Budget,
-            r.AccumulatedAmount, r.SettledAmount, r.RemainingAmount, r.Status))];
+        return [.. rows.Select(r => new ConstructionListItemDto(r.Id, r.Number, r.Name, DateOnly.FromDateTime(r.StartDate), r.AssetGroupCode, r.ProjectCode,
+            FaAmounts.Money(r.Budget), FaAmounts.Money(r.AccumulatedAmount), FaAmounts.Money(r.SettledAmount), FaAmounts.Money(r.RemainingAmount), r.Status))];
     }
 
-    public async Task<ConstructionDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<ConstructionData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_Construction_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -29,10 +30,10 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
         }
 
         var costs = await grid.ReadAsync<CostRow>().ConfigureAwait(false);
-        return new ConstructionDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.Name, DateOnly.FromDateTime(h.StartDate), h.AssetGroupId,
+        return new ConstructionData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.Name, DateOnly.FromDateTime(h.StartDate), h.AssetGroupId,
             h.AssetGroupCode, h.ProjectId, h.ProjectCode, h.ProjectName, h.TargetAssetGroupId, h.TargetAssetGroupCode, h.TargetClassificationId,
             h.TargetClassificationCode, h.Budget, h.AccumulatedAmount, h.SettledAmount, h.Status, h.Notes, h.CreatedAt, h.CreatedBy,
-            [.. costs.Select(c => new ConstructionCostDto(c.Id, c.TransactionTypeId, c.TransactionCode, c.CostKind, DateOnly.FromDateTime(c.CostDate), c.Amount, c.Qty,
+            [.. costs.Select(c => new ConstructionCostData(c.Id, c.TransactionTypeId, c.TransactionCode, c.CostKind, DateOnly.FromDateTime(c.CostDate), c.Amount, c.Qty,
                 c.Description, c.PartnerId, c.PartnerName, c.CostCenterId, c.SourceDocumentType, c.SourceDocumentId, c.SourceLineId, c.SourceDocumentRef, c.Status,
                 c.ReversalDate is { } r ? DateOnly.FromDateTime(r) : null, c.ReversalReason, c.IfrsOnly))],
             h.RowVersion, h.IfrsOnlyAmount, h.IfrsOnlySettled);

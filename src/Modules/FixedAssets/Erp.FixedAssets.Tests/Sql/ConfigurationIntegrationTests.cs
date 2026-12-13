@@ -164,7 +164,7 @@ public sealed class ConfigurationIntegrationTests(FixedAssetsDatabase database) 
 
         // Previzualizarea profilului livrat pe stivuitorul din 3.6.
         var preview = await Send(new PreviewDepreciationPlan(shipped.Id!.Value, 98_400m, 96));
-        Assert.Equal([24_600.00m, 18_450.00m, 13_837.50m, 10_378.13m, 7_783.59m, 7_783.59m, 7_783.59m, 7_783.60m], preview.YearTotals);
+        Assert.Equal(["24600.00", "18450.00", "13837.50", "10378.13", "7783.59", "7783.59", "7783.59", "7783.60"], preview.YearTotals);
         Assert.Equal(49, preview.SwitchMonth);
     }
 

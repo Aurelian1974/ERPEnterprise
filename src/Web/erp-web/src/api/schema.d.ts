@@ -24409,10 +24409,8 @@ export interface components {
             costKind: number;
             /** Format: date */
             costDate: string;
-            /** Format: double */
-            amount: number;
-            /** Format: double */
-            qty: null | number;
+            amount: string;
+            qty: null | string;
             description: null | string;
             /** Format: int32 */
             partnerId: null | number;
@@ -24462,12 +24460,9 @@ export interface components {
             /** Format: int32 */
             targetClassificationId: null | number;
             targetClassificationCode: null | string;
-            /** Format: double */
-            budget: null | number;
-            /** Format: double */
-            accumulatedAmount: number;
-            /** Format: double */
-            settledAmount: number;
+            budget: null | string;
+            accumulatedAmount: string;
+            settledAmount: string;
             /** Format: uint8 */
             status: number;
             notes: null | string;
@@ -24478,21 +24473,11 @@ export interface components {
             costs: components["schemas"]["ConstructionCostDto"][];
             /** Format: byte */
             rowVersion: string;
-            /**
-             * Format: double
-             * @default 0
-             */
-            ifrsOnlyAmount: number;
-            /**
-             * Format: double
-             * @default 0
-             */
-            ifrsOnlySettled: number;
-            /** Format: double */
-            remainingAmount?: number;
-            /** Format: double */
-            ifrsOnlyRemaining?: number;
-            budgetExceeded?: boolean;
+            ifrsOnlyAmount: string;
+            ifrsOnlySettled: string;
+            remainingAmount: string;
+            ifrsOnlyRemaining: string;
+            budgetExceeded: boolean;
         };
         ConstructionInvoicePick: {
             /** Format: int64 */
@@ -24511,14 +24496,10 @@ export interface components {
             startDate: string;
             assetGroupCode: string;
             projectCode: string;
-            /** Format: double */
-            budget: null | number;
-            /** Format: double */
-            accumulatedAmount: number;
-            /** Format: double */
-            settledAmount: number;
-            /** Format: double */
-            remainingAmount: number;
+            budget: null | string;
+            accumulatedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
             /** Format: uint8 */
             status: number;
         };
@@ -24561,14 +24542,10 @@ export interface components {
             variantCode: string;
             itemName: string;
             warehouseCode: null | string;
-            /** Format: double */
-            qtyBase: number;
-            /** Format: double */
-            costAmount: number;
-            /** Format: double */
-            remainingQty: number;
-            /** Format: double */
-            remainingAmount: number;
+            qtyBase: string;
+            costAmount: string;
+            remainingQty: string;
+            remainingAmount: string;
         };
         ConstructionStockIssuePick: {
             /** Format: int32 */
@@ -26693,7 +26670,7 @@ export interface components {
             amount: null | string;
         };
         DepreciationPreviewDto: {
-            yearTotals: number[];
+            yearTotals: string[];
             months: components["schemas"]["DepreciationPreviewMonthDto"][];
             /** Format: int32 */
             switchMonth: null | number;
@@ -26703,12 +26680,9 @@ export interface components {
             monthNo: number;
             /** Format: int32 */
             operatingYear: number;
-            /** Format: double */
-            openingNet: number;
-            /** Format: double */
-            amount: number;
-            /** Format: double */
-            closingNet: number;
+            openingNet: string;
+            amount: string;
+            closingNet: string;
             /** Format: uint8 */
             phase: number;
         };
