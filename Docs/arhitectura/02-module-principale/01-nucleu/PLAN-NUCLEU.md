@@ -126,9 +126,10 @@ Toate deciziile din §5.3 sunt luate (13.12.2026), iar niciun sub-pas nu așteap
 
 ### 5.2 Lucru care așteaptă o decizie
 
-Se scoate din pas și nu se începe până la răspunsul din §5.3. După răspuns, punctul intră în pasul indicat.
+Se completează pe măsura rezolvării pașilor: un punct care cere o decizie se scoate din sub-pasul lui, se trece aici și nu se începe până la răspunsul din §5.3; după răspuns intră în sub-pasul indicat și se scoate de aici.
 
-Nu mai e niciun punct (13.12.2026): toate deciziile D1–D8 au fost luate și trecute în pași (§2).
+| Punct | Sub-pasul | Decizia |
+| --- | --- | --- |
 
 ### 5.3 Decizii pentru responsabilul proiectului
 
