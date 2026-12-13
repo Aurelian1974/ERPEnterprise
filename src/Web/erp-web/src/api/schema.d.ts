@@ -18437,6 +18437,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/asset-counts/{id}/scan-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchAssetCountLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/asset-counts/{id}/scans": {
         parameters: {
             query?: never;
@@ -20556,6 +20572,19 @@ export interface components {
             serialNumber?: null | string;
             /** @default false */
             labelRenewal: boolean;
+        };
+        AssetCountScanSearchDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: uint8 */
+            lineKind: number;
+            labelCode: string;
+            name: string;
+            serialNumber: null | string;
+            /** Format: int32 */
+            expectedLocationId: null | number;
+            expectedLocationName: null | string;
+            scanned: boolean;
         };
         AssetCountScanListDto: {
             header: components["schemas"]["AssetCountScanHeaderDto"];
@@ -116574,6 +116603,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetCountScopeDto"][];
+                };
+            };
+        };
+    };
+    SearchAssetCountLines: {
+        parameters: {
+            query: {
+                text: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountScanSearchDto"][];
                 };
             };
         };

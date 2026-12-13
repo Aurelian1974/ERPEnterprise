@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { problemMessage } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -24,6 +25,9 @@ export function InUseSheetPage() {
     mode: 'person', employeeId: null, locationId: null, date: today, from: `${today.slice(0, 4)}-01-01`, includeAssets: true, includeThirdParty: false, showValues: true,
   });
   const sheet = useInUseSheet(filters);
+  // Din tabloul de bord (plan 5.1, E9): ?neconfirmate=1 pune lista persoanelor neconfirmate deasupra fișei.
+  const [params] = useSearchParams();
+  const unconfirmedFirst = params.get('neconfirmate') === '1';
   const [error, setError] = useState<string | undefined>();
   const [printing, setPrinting] = useState(false);
   const update = (patch: Partial<InUseSheetFilters>) => setFilters({ ...filters, ...patch });
@@ -53,6 +57,7 @@ export function InUseSheetPage() {
           <button type="button" className="btn primary" disabled={query === undefined || printing} onClick={() => void print()}>{t('fa.sheet.print')}</button>
         </div>
       </div>
+      {unconfirmedFirst && <UnconfirmedSection onPick={(employeeId) => update({ mode: 'person', employeeId })} />}
       <section className="card">
         <div className="chips-row" role="tablist" aria-label={t('fa.sheet.mode')}>
           {(['person', 'location'] as const).map((m) => (
@@ -96,7 +101,7 @@ export function InUseSheetPage() {
         {sheet.isError && sheet.data === undefined && <LoadError message={sheet.error.message} onRetry={() => void sheet.refetch()} />}
       </section>
       {query !== undefined && sheet.data !== undefined && <SheetBody sheet={sheet.data} busy={sheet.isFetching} />}
-      <UnconfirmedSection onPick={(employeeId) => update({ mode: 'person', employeeId })} />
+      {!unconfirmedFirst && <UnconfirmedSection onPick={(employeeId) => update({ mode: 'person', employeeId })} />}
     </div>
   );
 }

@@ -113,6 +113,13 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal(2, list.Lines.Count);
         Assert.Equal("Comisia sălii", list.Header.CommitteeName);
 
+        // Plan 5.1 (E9): eticheta deteriorata se cauta in tot inventarul, si in afara salii: dupa denumire (fara diacritice), eticheta, obiectele de inventar.
+        var hit = Assert.Single(await Send(new SearchAssetCountLines(draft.Id, "laptop dell")));
+        Assert.Equal((laptopLabel, (int?)office, false), (hit.LabelCode, hit.ExpectedLocationId, hit.Scanned));
+        Assert.Contains(await Send(new SearchAssetCountLines(draft.Id, chairsLabel.ToLowerInvariant())), h => h.LineKind == 2 && h.LabelCode == chairsLabel);
+        Assert.Contains("text", (await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SearchAssetCountLines(draft.Id, " x ")))).Errors.Keys,
+            StringComparer.OrdinalIgnoreCase);
+
         AssetCountScanInput[] batch = [
             Scan(room, projectorLabel.ToLowerInvariant(), condition: 2, minute: 1),
             Scan(room, laptopLabel, minute: 2),
@@ -170,6 +177,7 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         await Send(new CancelAssetCount(draft.Id, (await Send(new GetAssetCount(draft.Id))).RowVersion));
         Assert.Equal("FA_COUNT_NOT_RUNNING",
             (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new RecordAssetCountScans(draft.Id, [Scan(room, projectorLabel)])))).Code);
+        Assert.Equal(65852, (await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Send(new SearchAssetCountLines(draft.Id, "laptop")))).Number);
     }
 
     [Fact]

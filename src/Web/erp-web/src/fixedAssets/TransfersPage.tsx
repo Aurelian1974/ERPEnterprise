@@ -38,7 +38,7 @@ export function TransfersPage() {
   const selected = Number(params.get('id')) || undefined;
   const creating = params.get('nou') === '1';
   const [status, setStatus] = useState<number | undefined>(undefined);
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(() => params.get('neconfirmate') === '1');
   const list = useTransfers(status, unconfirmed);
   const options = useDocumentOptions();
   const user = useCurrentUser();

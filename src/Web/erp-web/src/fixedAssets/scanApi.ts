@@ -117,6 +117,10 @@ export const scanApi = {
   list: async (countId: number, locationId: number) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/scan-list', {
     params: { path: { id: countId }, query: { locationId } },
   })),
+  /** Căutarea etichetei deteriorate în tot inventarul (plan 5.1, E9), numai online. */
+  search: async (countId: number, text: string) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/scan-search', {
+    params: { path: { id: countId }, query: { text: text.trim() } },
+  })),
   /** Trimite scanările; o eroare de rețea aruncă (coada rămâne), o eroare a serverului întoarce problema. */
   send: async (countId: number, scans: readonly QueuedScan[]) => api.POST('/api/fixed-assets/asset-counts/{id}/scans', {
     params: { path: { id: countId } },

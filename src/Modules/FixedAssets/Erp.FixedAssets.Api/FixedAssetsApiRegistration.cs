@@ -296,6 +296,10 @@ public static class FixedAssetsApiRegistration
         fa.MapGet("/asset-counts/{id:long}/scan-list", (long id, int locationId, ISender sender, CancellationToken ct) =>
             sender.Send(new GetAssetCountScanList(id, locationId), ct)).WithName("GetAssetCountScanList").Produces<AssetCountScanListDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        fa.MapGet("/asset-counts/{id:long}/scan-search", (long id, string text, ISender sender, CancellationToken ct) =>
+            sender.Send(new SearchAssetCountLines(id, text), ct)).WithName("SearchAssetCountLines").Produces<IReadOnlyList<AssetCountScanSearchDto>>()
+            .ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         fa.MapPost("/asset-counts/{id:long}/scans", (long id, RecordAssetCountScans body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("RecordAssetCountScans").Saves<IReadOnlyList<AssetCountScanResultDto>>()
             .ProducesProblem(StatusCodes.Status403Forbidden);

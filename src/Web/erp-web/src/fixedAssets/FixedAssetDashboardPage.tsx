@@ -30,17 +30,17 @@ export function useFixedAssetDashboard(asOf: string) {
 const percent = (value: number | null | undefined) =>
   value == null ? '—' : `${value.toLocaleString('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
-/** Rândurile listei „De făcut”, în ordinea machetei; cele cu zero nu apar. */
+/** Rândurile listei „De făcut”, în ordinea machetei; cele cu zero nu apar. Legăturile deschid ecranul filtrat exact pe rândurile numărate (plan 5.1, E9). */
 export function todoItems(todo: FixedAssetDashboard['todo']): { key: TextKey; count: number; to: string }[] {
   const items: { key: TextKey; count: number | null | undefined; to: string }[] = [
     { key: 'fa.dash.todo.pendingIntakes', count: todo.pendingIntakes, to: '/mijloace-fixe/de-preluat' },
-    { key: 'fa.dash.todo.awaitingCommissioning', count: todo.awaitingCommissioning, to: '/mijloace-fixe/rapoarte?raport=without-commissioning' },
-    { key: 'fa.dash.todo.unconfirmedTransfers', count: todo.unconfirmedTransfers, to: '/mijloace-fixe/bonuri-miscare' },
-    { key: 'fa.dash.todo.unconfirmedInUse', count: todo.unconfirmedInUse, to: '/mijloace-fixe/fisa-folosinta' },
-    { key: 'fa.dash.todo.openHandovers', count: todo.openHandovers, to: '/mijloace-fixe/predari-plecare' },
-    { key: 'fa.dash.todo.warranties', count: todo.warrantiesExpiring, to: '/mijloace-fixe/rapoarte?raport=warranty-expiring' },
+    { key: 'fa.dash.todo.awaitingCommissioning', count: todo.awaitingCommissioning, to: '/mijloace-fixe/rapoarte?raport=without-commissioning&vechime=30' },
+    { key: 'fa.dash.todo.unconfirmedTransfers', count: todo.unconfirmedTransfers, to: '/mijloace-fixe/bonuri-miscare?neconfirmate=1' },
+    { key: 'fa.dash.todo.unconfirmedInUse', count: todo.unconfirmedInUse, to: '/mijloace-fixe/fisa-folosinta?neconfirmate=1' },
+    { key: 'fa.dash.todo.openHandovers', count: todo.openHandovers, to: '/mijloace-fixe/predari-plecare?deschise=1' },
+    { key: 'fa.dash.todo.warranties', count: todo.warrantiesExpiring, to: '/mijloace-fixe/rapoarte?raport=warranty-expiring&zile=90' },
     { key: 'fa.dash.todo.fullyDepreciated', count: todo.fullyDepreciated, to: '/mijloace-fixe/rapoarte?raport=fully-depreciated' },
-    { key: 'fa.dash.todo.contracts', count: todo.contractsExpiring, to: '/mijloace-fixe/bunuri-terti' },
+    { key: 'fa.dash.todo.contracts', count: todo.contractsExpiring, to: '/mijloace-fixe/bunuri-terti?expira=1' },
   ];
   return items.filter((i): i is { key: TextKey; count: number; to: string } => i.count != null && i.count > 0);
 }

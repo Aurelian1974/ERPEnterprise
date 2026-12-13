@@ -70,6 +70,10 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
             DateTime.SpecifyKind(r.ScannedAt, DateTimeKind.Utc)))];
     }
 
+    public async Task<IReadOnlyList<AssetCountScanSearchDto>> SearchAsync(int companyId, long id, int userId, string text, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<AssetCountScanSearchDto>(Command("fa.usp_AssetCount_ScanSearch",
+            new { CompanyId = companyId, AssetCountId = id, UserId = userId, Text = text }, ct)).ConfigureAwait(false)];
+
     public async Task<AssetCountLocationFinishDto> FinishLocationAsync(int companyId, long id, int userId, int locationId, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<FinishRow>(Command("fa.usp_AssetCount_FinishLocation",

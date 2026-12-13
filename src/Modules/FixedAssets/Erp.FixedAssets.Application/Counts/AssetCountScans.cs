@@ -63,6 +63,8 @@ public interface IAssetCountScanStore
 
     Task<IReadOnlyList<AssetLabelRenewalDto>> LabelRenewalsAsync(int companyId, long? id, CancellationToken ct);
 
+    Task<IReadOnlyList<AssetCountScanSearchDto>> SearchAsync(int companyId, long id, int userId, string text, CancellationToken ct);
+
     Task<AssetCountLocationFinishDto> FinishLocationAsync(int companyId, long id, int userId, int locationId, CancellationToken ct);
 }
 
@@ -73,6 +75,21 @@ public sealed record GetAssetCountScanScope : IQuery<IReadOnlyList<AssetCountSco
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.CountScan)]
 public sealed record GetAssetCountScanList(long Id, int LocationId) : IQuery<AssetCountScanListDto>;
+
+/// <summary>O linie gasita de cautarea in tot inventarul (eticheta deteriorata, plan 5.1 E9): felul, eticheta, denumirea, seria, locatia asteptata.</summary>
+public sealed record AssetCountScanSearchDto(long LineId, byte LineKind, string LabelCode, string Name, string? SerialNumber, int? ExpectedLocationId,
+    string? ExpectedLocationName, bool Scanned);
+
+/// <summary>Cautarea bunului cu eticheta deteriorata in tot inventarul, nu numai in locatia deschisa (prefixul etichetei, denumirii sau seriei).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.CountScan)]
+public sealed record SearchAssetCountLines(long Id, string Text) : IQuery<IReadOnlyList<AssetCountScanSearchDto>>;
+
+public sealed class SearchAssetCountLinesValidator : AbstractValidator<SearchAssetCountLines>
+{
+    public SearchAssetCountLinesValidator() =>
+        RuleFor(x => x.Text).NotEmpty().Must(t => t.Trim().Length is >= 2 and <= 100).WithMessage("Scrieți între 2 și 100 de caractere.");
+}
 
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.CountScan)]
@@ -136,8 +153,12 @@ public sealed class AttachAssetCountScanPhotoValidator : AbstractValidator<Attac
 internal sealed class AssetCountScanHandlers(IAssetCountScanStore store, IAttachmentStore attachments, ICurrentContext context, IAuditScope audit)
     : IQueryHandler<GetAssetCountScanScope, IReadOnlyList<AssetCountScopeDto>>, IQueryHandler<GetAssetCountScanList, AssetCountScanListDto>,
     ICommandHandler<RecordAssetCountScans, IReadOnlyList<AssetCountScanResultDto>>, ICommandHandler<AttachAssetCountScanPhoto, int>,
-    ICommandHandler<FinishAssetCountLocation, AssetCountLocationFinishDto>, IQueryHandler<GetAssetLabelRenewals, IReadOnlyList<AssetLabelRenewalDto>>
+    ICommandHandler<FinishAssetCountLocation, AssetCountLocationFinishDto>, IQueryHandler<GetAssetLabelRenewals, IReadOnlyList<AssetLabelRenewalDto>>,
+    IQueryHandler<SearchAssetCountLines, IReadOnlyList<AssetCountScanSearchDto>>
 {
+    public Task<IReadOnlyList<AssetCountScanSearchDto>> Handle(SearchAssetCountLines request, CancellationToken cancellationToken) =>
+        store.SearchAsync(context.CompanyId, request.Id, context.UserId, request.Text.Trim(), cancellationToken);
+
     public Task<IReadOnlyList<AssetLabelRenewalDto>> Handle(GetAssetLabelRenewals request, CancellationToken cancellationToken) =>
         store.LabelRenewalsAsync(context.CompanyId, request.AssetCountId, cancellationToken);
 

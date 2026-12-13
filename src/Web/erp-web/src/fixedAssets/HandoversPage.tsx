@@ -25,7 +25,9 @@ const statusKey = (status: number) => `fa.plp.status.${String(status)}` as TextK
 export function HandoversPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
-  const list = useHandovers(undefined);
+  // Din tabloul de bord (plan 5.1, E9): ?deschise=1 arată numai predările deschise.
+  const openOnly = params.get('deschise') === '1';
+  const list = useHandovers(openOnly ? 1 : undefined);
   const lookups = useDocumentLookups();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -55,7 +57,12 @@ export function HandoversPage() {
           <h1>{t('menu.faHandovers')}</h1>
           <div className="sub2">{t('fa.plp.subtitle')}</div>
         </div>
-        <div className="actions"><button type="button" className="btn primary" onClick={() => setOpening(true)}>{t('fa.plp.new')}</button></div>
+        <div className="actions">
+          <button type="button" className={openOnly ? 'chip on' : 'chip'} aria-pressed={openOnly} onClick={() => setParams(openOnly ? {} : { deschise: '1' })}>
+            {t('fa.plp.openOnly')}
+          </button>
+          <button type="button" className="btn primary" onClick={() => setOpening(true)}>{t('fa.plp.new')}</button>
+        </div>
       </div>
       {opening && (
         <section className="card">

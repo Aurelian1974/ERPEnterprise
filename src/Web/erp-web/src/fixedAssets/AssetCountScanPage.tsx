@@ -78,6 +78,9 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const [extra, setExtra] = useState(false);
   const [loadError, setLoadError] = useState<string | undefined>();
   const [search, setSearch] = useState('');
+  // Căutarea în tot inventarul (plan 5.1, E9): bunul cu eticheta deteriorată poate fi așteptat în altă locație.
+  const [remote, setRemote] = useState<{ text: string; rows: Awaited<ReturnType<typeof scanApi.search>> } | undefined>();
+  const [searching, setSearching] = useState(false);
   const [finishedAt, setFinishedAt] = useState(place.finishedAt ?? null);
   const [finishing, setFinishing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -165,6 +168,18 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     return scan;
   }, [countId, locationId, list, keep, notify, flush]);
 
+  const searchAll = async () => {
+    const text = search.trim();
+    setSearching(true);
+    try {
+      setRemote({ text, rows: await scanApi.search(countId, text) });
+    } catch (e) {
+      notify(problemMessage(e), 'error');
+    } finally {
+      setSearching(false);
+    }
+  };
+
   const scanCode = useCallback((value: string) => { if (value.trim() !== '') record({ code: value }); }, [record]);
 
   const submit = () => {
@@ -232,6 +247,29 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
           onChange={(e) => setSearch(e.target.value)} />
       )}
       {list !== undefined && search.trim() !== '' && visible.length === 0 && <p className="muted">{t('fa.scan.noMatch')}</p>}
+      {list !== undefined && search.trim().length >= 2 && (
+        <div className="scan-actions">
+          <button type="button" className="btn ghost" disabled={searching} onClick={() => void searchAll()}>{t('fa.scan.searchAll')}</button>
+        </div>
+      )}
+      {remote !== undefined && remote.text === search.trim() && (
+        <ul className="scan-list" aria-label={t('fa.scan.searchAllResults')}>
+          {remote.rows.length === 0 && <li className="muted">{t('fa.scan.noMatch')}</li>}
+          {remote.rows.map((r) => (
+            <li key={r.lineId} className="scan-row">
+              <div className="scan-text">
+                <b>{r.labelCode}</b>
+                <div className="muted">{[r.name, r.serialNumber, r.expectedLocationName].filter((v) => v != null && v !== '').join(' · ')}</div>
+              </div>
+              <button type="button" className="btn small" onClick={() => {
+                record({ code: r.labelCode, labelRenewal: true });
+                setRemote(undefined);
+                void flush().then(load);
+              }}>{t('fa.scan.labelRenewalHere')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
       {list !== undefined && (
         <ul className="scan-list" aria-label={t('fa.scan.listLabel')}>
           {visible.map((l) => (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 import { problemMessage } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -38,7 +39,8 @@ const fromRow = (r: ThirdPartyAsset): ThirdPartyDraft => ({
 export function ThirdPartyAssetsPage() {
   const [status, setStatus] = useState<number | undefined>(1);
   const [owner, setOwner] = useState<{ id: number; name: string } | undefined>();
-  const [expiring, setExpiring] = useState(false);
+  const [params] = useSearchParams();
+  const [expiring, setExpiring] = useState(() => params.get('expira') === '1');
   const list = useThirdPartyAssets({ status, ownerPartnerId: owner?.id, expiringDays: expiring ? 90 : undefined });
   // Exportul ia aceleasi filtre ca lista (plan 5.1, sesiunea 6 E6): starea, proprietarul, expirarea in 90 de zile.
   const exportQuery = {

@@ -34,8 +34,9 @@ export function FixedAssetReportsPage() {
   const report = reportFrom(params.get('raport'), canViewValues, canViewDepreciation, canViewInUse);
   const reports = visibleReports(canViewValues, canViewDepreciation, canViewInUse);
   const today = todayIso();
-  const [minAgeDays, setMinAgeDays] = useState(0);
-  const [days, setDays] = useState(60);
+  // Parametrii din tabloul de bord (plan 5.1, E9): vechimea fișelor fără PIF și fereastra garanțiilor.
+  const [minAgeDays, setMinAgeDays] = useState(() => (params.get('vechime') === String(STALE_DAYS) ? STALE_DAYS : 0));
+  const [days, setDays] = useState(() => ([30, 60, 90, 180].includes(Number(params.get('zile'))) ? Number(params.get('zile')) : 60));
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const [month, setMonth] = useState(() => previousMonth(today));
