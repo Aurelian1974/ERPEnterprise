@@ -51,6 +51,13 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
         await invoices.ValidateAsync(companyId, h.Id, allocated, [], eStatus, deadline, rowVersion, context.UserId, ct).ConfigureAwait(false);
         var (version, reopened) = await store.ValidateAsync(companyId, h.Id, context.UserId, ct).ConfigureAwait(false);
         var warnings = new List<string>();
+        IReadOnlyDictionary<long, int?>? assetCostCenters = null;
+        if (h.CreditKind == SalesCreditKind.PriceDifference && note.Lines.Any(l => l.AssetId is not null))
+        {
+            // Diferenta de pret pe factura FV-MF (decizia D4, 02.15 M5): venitul iesirii IMF-VZ scade, fisa ramane iesita.
+            assetCostCenters = await assets.AdjustIncomeAsync(note, ct).ConfigureAwait(false);
+        }
+
         if (h.CreditKind == SalesCreditKind.FullReversal && h.ReversedInvoiceId is { } reversedId)
         {
             // Legaturile facturii stornate se elibereaza: avizele si liniile de comanda redevin de facturat (V6 3.4).
@@ -72,7 +79,8 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
         }
 
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
-        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, new Dictionary<long, InvoiceDeliverySource>(), rateCodes, companyId, context.CorrelationId), ct)
+        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, new Dictionary<long, InvoiceDeliverySource>(), rateCodes, companyId, context.CorrelationId,
+            assetCostCenters), ct)
             .ConfigureAwait(false);
         var emailed = await sender.SendOnValidationAsync(h.Id, ct).ConfigureAwait(false);
         audit.Describe("Sales.Invoice", h.Id, new

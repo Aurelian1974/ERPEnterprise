@@ -147,6 +147,29 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
             ? await port.ReverseAsync(context.CompanyId, invoiceId, date, ct).ConfigureAwait(false)
             : null;
 
+    /// <summary>Diferenta de pret pe liniile cu fisa ale notei de credit (decizia D4): ajusteaza venitul vanzarii fiecarei facturi creditate; intoarce
+    /// centrul de cost al fiecarei fise pentru 7583.</summary>
+    public async Task<IReadOnlyDictionary<long, int?>> AdjustIncomeAsync(SalesInvoiceDetail note, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        var port = Port();
+        var lines = note.Lines.Where(l => l.AssetId is not null).ToList();
+        if (lines.Any(l => l.OriginalInvoiceId is null))
+        {
+            throw SalesErrors.InvalidReference("Linia cu fișă a notei de credit nu are factura creditată.");
+        }
+
+        foreach (var invoice in lines.GroupBy(l => l.OriginalInvoiceId!.Value))
+        {
+            await port.AdjustSaleIncomeAsync(new AssetSaleIncomeAdjustment(context.CompanyId, invoice.Key, note.Header.Id, note.Header.DocDate,
+                [.. invoice.Select(l => new AssetSaleIncomeAdjustmentLine(l.Id, l.AssetId!.Value, InvoiceCalculator.Money(l.NetAmountRon)))]), ct)
+                .ConfigureAwait(false);
+        }
+
+        var assets = await port.GetAsync(context.CompanyId, [.. lines.Select(l => l.AssetId!.Value).Distinct()], note.Header.DocDate, ct).ConfigureAwait(false);
+        return assets.ToDictionary(a => a.AssetId, a => a.CostCenterId);
+    }
+
     public async Task<IReadOnlyList<InvoiceAssetDto>> SearchAsync(string? search, long? invoiceId, CancellationToken ct) =>
         ports.FirstOrDefault() is { } port
             ? [.. (await port.SearchAsync(context.CompanyId, search, invoiceId, ct).ConfigureAwait(false))

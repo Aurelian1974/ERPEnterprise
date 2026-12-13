@@ -31,6 +31,17 @@ public static class InvoiceEvents
             var code = rateCodes.GetValueOrDefault(line.VatRateId);
             var net = line.NetAmount;
             var netRon = line.NetAmountRon;
+            if (h.CreditKind is SalesCreditKind.PriceDifference && line.AssetId is { } credited)
+            {
+                // Diferenta de pret pe linia unei facturi FV-MF (decizia D4, 02.15 M5): venitul vanzarii scade pe 7583 (cu minus), cu centrul de cost al fisei.
+                components.Add(new AccountingComponent("AssetSale", net, netRon)
+                {
+                    CostCenterId = assetCostCenters?.GetValueOrDefault(credited) ?? h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference,
+                    VatRateCode = code, VatCategory = line.VatCategoryCode,
+                });
+                continue;
+            }
+
             if (h.CreditKind is SalesCreditKind.PriceDifference or SalesCreditKind.Rebate or SalesCreditKind.ValueDiscount)
             {
                 // Reducerea acordata dupa facturare (V6 3.5, 3.9): pe 709, cu minus; intra in baza registrului de TVA pe cota ei.

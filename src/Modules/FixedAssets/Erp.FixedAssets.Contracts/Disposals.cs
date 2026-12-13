@@ -26,7 +26,19 @@ public interface IAssetDisposalPort
     /// <summary>Stornarea iesirii facturii (nota de credit integrala, V6); nimic daca factura nu are iesire. Cu luna iesirii inchisa fisa revine in luna
     /// stornarii cu valorile de la iesire (M5 4.5) si intoarce avertismentul de aratat utilizatorului; altfel null.</summary>
     Task<string?> ReverseAsync(int companyId, long salesInvoiceId, DateOnly reversalDate, CancellationToken ct);
+
+    /// <summary>
+    /// Nota de credit pentru diferenta de pret pe liniile unei facturi FV-MF validate (decizia D4, 13.12.2026): ajusteaza venitul iesirii IMF-VZ, deci
+    /// rezultatul cedarii, fara a atinge fisa (ramane iesita). 65660 daca factura nu are o vanzare validata, e un transfer in grup sau venitul ar deveni negativ.
+    /// </summary>
+    Task AdjustSaleIncomeAsync(AssetSaleIncomeAdjustment request, CancellationToken ct);
 }
+
+/// <summary>Ajustarea venitului vanzarii din nota de credit: factura creditata, nota, data ei si suma in lei pe fiecare linie (negativa la o reducere).</summary>
+public sealed record AssetSaleIncomeAdjustment(int CompanyId, long SalesInvoiceId, long CreditNoteId, DateOnly Date,
+    IReadOnlyList<AssetSaleIncomeAdjustmentLine> Lines);
+
+public sealed record AssetSaleIncomeAdjustmentLine(long CreditNoteLineId, long AssetId, decimal AmountRon);
 
 /// <summary>O fisa vandabila: numarul, denumirea, centrul de cost (pentru venitul 7583) si starea.</summary>
 public sealed record SaleableAssetDto(long AssetId, string InventoryNumber, string Name, int? CostCenterId, byte Status);

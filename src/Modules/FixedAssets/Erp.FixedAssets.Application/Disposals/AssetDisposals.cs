@@ -208,6 +208,10 @@ public interface IAssetDisposalStore
 
     /// <summary>Iesirea validata a unui document sursa (factura); null daca nu exista.</summary>
     Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
+
+    /// <summary>Ajustarea venitului vanzarii validate a facturii din nota de credit valorica (fa.usp_AssetDisposal_AdjustIncome; 65660; decizia D4).</summary>
+    Task AdjustIncomeAsync(int companyId, int userId, string sourceDocumentType, long salesInvoiceId, long creditNoteId, DateOnly date,
+        IReadOnlyList<AssetSaleIncomeAdjustmentLine> lines, CancellationToken ct);
 }
 
 public sealed record GroupTransferIntake(long Id, int CompanyId, byte Status, string? Number, byte[] RowVersion);

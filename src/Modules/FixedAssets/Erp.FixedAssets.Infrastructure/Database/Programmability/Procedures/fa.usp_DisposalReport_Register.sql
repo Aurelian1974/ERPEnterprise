@@ -8,13 +8,14 @@ AS
 BEGIN
     -- Registrul iesirilor (02.15 M5 10, macheta m5-05; pasul M5.7): iesirile validate (nestornate) din perioada, pe fisa (si componentele ei), cu
     -- valorile la iesire BOOK, valoarea fiscala ramasa (TAX) si venitul liniei (pretul facturii, valoarea de aport). Rezultatul il calculeaza C#.
-    -- Filtrele: tranzactia si grupa fisei la iesire. Baza si pentru „Rezultatul din cedari”.
+    -- Filtrele: tranzactia si grupa fisei la iesire. Baza si pentru „Rezultatul din cedari”. Venitul cuprinde notele de credit valorice (decizia D4).
     SET NOCOUNT ON;
 
     SELECT d.Id AS DisposalId, d.Number, d.DocumentDate, tt.Code AS TransactionCode, d.DisposalKind, l.AssetId, a.InventoryNumber, a.Name,
            g.Code AS AssetGroupCode, CAST(CASE WHEN l.ParentLineId IS NULL THEN 0 ELSE 1 END AS bit) AS IsComponent, p.Name AS PartnerName,
            ISNULL(b.GrossValue, 0) AS GrossValue, ISNULL(b.AccumulatedDepreciation, 0) AS AccumulatedDepreciation, ISNULL(b.Impairment, 0) AS Impairment,
-           ISNULL(b.NetValue, 0) AS NetValue, ISNULL(x.NetValue, 0) AS TaxNetValue, l.IncomeAmount
+           ISNULL(b.NetValue, 0) AS NetValue, ISNULL(x.NetValue, 0) AS TaxNetValue,
+           l.IncomeAmount + (SELECT ISNULL(SUM(j.Amount), 0) FROM fa.AssetDisposalIncomeAdjustment AS j WHERE j.AssetDisposalLineId = l.Id) AS IncomeAmount
     FROM fa.AssetDisposal AS d
     JOIN core.TransactionType AS tt ON tt.Id = d.TransactionTypeId
     JOIN fa.AssetDisposalLine AS l ON l.AssetDisposalId = d.Id

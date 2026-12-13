@@ -9,7 +9,7 @@ namespace Erp.Sales.Application.Credits;
 internal sealed record CreditLineDraft(SalesInvoiceLineSource SourceKind, CreditSourceLine? Original, long? OriginalInvoiceId, long? ReturnLineId,
     int? ItemVariantId, string? ServiceText, int UomId, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, string VatCategoryCode, int? VatExemptionReasonId, decimal NetAmount, decimal ExchangeRate, decimal? UnitCostRon, decimal? CostAmountRon,
-    string? CustomerItemCode, string? CnCode);
+    string? CustomerItemCode, string? CnCode, long? AssetId = null, string? AssetInventoryNumber = null);
 
 /// <summary>
 /// Compunerea notelor de credit (V6 3.3–3.5): liniile copiaza pretul, discountul, cota si categoria de TVA ale facturii initiale (regula 4), valorile au semn
@@ -25,6 +25,12 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         var sources = await SourcesAsync(request.InvoiceId, ct).ConfigureAwait(false);
         var first = sources[0];
         var full = request.Lines is not { Count: > 0 };
+        if (!full && (await AssetLinesAsync(request.InvoiceId, ct).ConfigureAwait(false)).Count > 0)
+        {
+            // Decizia D4 (02.15 M5): numai stornarea integrala reface fisa; o cantitate partiala pe linia fisei nu are sens.
+            throw CreditErrors.AssetPartial();
+        }
+
         var lines = new List<CreditLineDraft>();
         if (full)
         {
@@ -162,15 +168,27 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
 
     private const string DepositVatCategory = "O";
 
+    /// <summary>Liniile cu fisa ale facturii (FV-MF): linia -> fisa si numarul de inventar; gol pentru celelalte facturi.</summary>
+    private async Task<Dictionary<long, (long? AssetId, string? InventoryNumber)>> AssetLinesAsync(long invoiceId, CancellationToken ct)
+    {
+        var invoice = await invoices.GetAsync(context.CompanyId, invoiceId, context.UserId, SalesDays.Today(time), ct).ConfigureAwait(false);
+        return invoice is null
+            ? []
+            : invoice.Lines.Where(l => l.AssetId is not null).ToDictionary(l => l.Id, l => (l.AssetId, l.AssetInventoryNumber));
+    }
+
     public async Task<InvoiceWritten> PriceDifferenceAsync(CreatePriceDifferenceCredit request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         var sources = await SourcesAsync(request.InvoiceId, ct).ConfigureAwait(false);
+        // Pe factura FV-MF linia notei pastreaza fisa (decizia D4): diferenta de pret scade venitul 7583 si rezultatul cedarii, nu merge pe 709.
+        var assets = await AssetLinesAsync(request.InvoiceId, ct).ConfigureAwait(false);
         var lines = new List<CreditLineDraft>();
         foreach (var input in request.Lines)
         {
             var s = sources.FirstOrDefault(x => x.LineId == input.InvoiceLineId)
                 ?? throw SalesErrors.InvalidReference("O linie creditată nu este a facturii.");
+            var asset = assets.GetValueOrDefault(s.LineId);
             var qty = input.QtyBase ?? s.QtyBase;
             var net = InvoiceCalculator.Money(qty * input.PriceDifference);
             if (qty <= 0m || qty > s.QtyBase || net > s.OpenNet)
@@ -180,7 +198,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
 
             lines.Add(new CreditLineDraft(SalesInvoiceLineSource.CreditedInvoiceLine, s, s.InvoiceId, null, s.ItemVariantId, s.ServiceText, s.UomId,
                 -Share(s.Qty, qty, s.QtyBase), -qty, null, input.PriceDifference, 0m, s.VatRateId, s.VatPercent, s.VatCategoryCode, s.VatExemptionReasonId, -net,
-                s.ExchangeRate, null, null, s.CustomerItemCode, s.CnCode));
+                s.ExchangeRate, null, null, s.CustomerItemCode, s.CnCode, asset.AssetId, asset.InventoryNumber));
         }
 
         return await SaveAsync(CreditErrors.DiscountBehavior, SalesCreditKind.PriceDifference, sources[0], lines, request.ReasonId, request.ReasonNote,
@@ -201,6 +219,15 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         if (request.InvoiceIds is { Count: > 0 } invoiceIds)
         {
             // Pe facturi: repartizat pe (factura, cota) dupa valoarea ramasa necreditata a liniilor.
+            foreach (var invoiceId in invoiceIds.Distinct())
+            {
+                if ((await AssetLinesAsync(invoiceId, ct).ConfigureAwait(false)).Count > 0)
+                {
+                    // Decizia D4: reducerea pe factura FV-MF se face pe linia fisei (diferenta de pret), ca sa ajusteze venitul vanzarii.
+                    throw CreditErrors.AssetValue();
+                }
+            }
+
             var sources = await store.GetSourcesAsync(companyId, [.. invoiceIds.Distinct()], null, ct).ConfigureAwait(false);
             if (sources.Count == 0 || await invoices.GetAsync(companyId, sources[0].InvoiceId, context.UserId, today, ct).ConfigureAwait(false) is null)
             {
@@ -353,7 +380,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
                 d.DiscountPct, d.VatRateId, d.VatPercent, d.VatCategoryCode.Trim(), d.VatExemptionReasonId, d.NetAmount, vat,
                 ron ? d.NetAmount : InvoiceCalculator.Money(d.NetAmount * d.ExchangeRate), ron ? vat : InvoiceCalculator.Money(vat * d.ExchangeRate),
                 d.CustomerItemCode, d.CnCode, null, null, d.UnitCostRon, d.CostAmountRon, OriginalInvoiceLineId: d.Original?.LineId,
-                OriginalInvoiceId: d.OriginalInvoiceId, ReturnLineId: d.ReturnLineId));
+                OriginalInvoiceId: d.OriginalInvoiceId, ReturnLineId: d.ReturnLineId, AssetId: d.AssetId, AssetInventoryNumber: d.AssetInventoryNumber));
         }
 
         var exemptions = ctx.Exemptions.ToDictionary(e => e.Id);

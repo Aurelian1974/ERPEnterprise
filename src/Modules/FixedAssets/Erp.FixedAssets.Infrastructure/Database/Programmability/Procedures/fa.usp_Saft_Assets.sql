@@ -83,7 +83,9 @@ BEGIN
            CASE WHEN m.MovementType IN ('INTAKE', 'IMPROVEMENT') THEN m.GrossDelta ELSE 0 END AS AcquisitionCost,
            m.BookValueDelta AS BookValue,
            CASE WHEN m.MovementType = 'REVALUATION' THEN m.RevaluationDelta
+                -- Venitul cu notele de credit valorice pana la sfarsitul perioadei (decizia D4).
                 WHEN m.MovementType = 'DISPOSAL' AND dsp.DisposalKind = 'SALE' THEN ISNULL(dl.IncomeAmount, 0) + m.BookValueDelta
+                    + (SELECT ISNULL(SUM(j.Amount), 0) FROM fa.AssetDisposalIncomeAdjustment AS j WHERE j.AssetDisposalLineId = dl.Id AND j.AdjustmentDate <= EOMONTH(@ToMonth))
                 ELSE 0 END AS Amount
     FROM moves AS m
     OUTER APPLY (

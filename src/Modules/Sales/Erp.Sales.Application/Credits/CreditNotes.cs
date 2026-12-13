@@ -71,7 +71,8 @@ public sealed record CreateCreditFromReturn(long ReturnId, DateOnly? DocDate = n
 /// <summary>Diferenta de pret pe o linie: cantitatea (lipsa = toata linia) si cu cat scade pretul unitar.</summary>
 public sealed record PriceDifferenceInput(long InvoiceLineId, decimal PriceDifference, decimal? QtyBase = null);
 
-/// <summary>Nota de credit pentru diferenta de pret (FS-RED, V6 3.5): cantitatea × diferenta, cu cota liniei initiale; conteaza pe 709.</summary>
+/// <summary>Nota de credit pentru diferenta de pret (FS-RED, V6 3.5): cantitatea × diferenta, cu cota liniei initiale; conteaza pe 709 (pe linia unei
+/// facturi FV-MF pe 7583, cu fisa, si ajusteaza venitul vanzarii; decizia D4).</summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.CreditNoteEdit)]
 [Audited("Sales.CreditNote.PriceDifference")]
@@ -213,4 +214,11 @@ internal static class CreditErrors
     public static ErpException OverInvoiced(string message) => new(ErpErrorKind.Conflict, "SALES_CREDIT_OVER_INVOICED", message);
 
     public static ErpException Mixed(string message) => new(ErpErrorKind.Validation, "SALES_CREDIT_MIXED_CUSTOMERS", message);
+
+    /// <summary>Decizia D4 (02.15 M5): factura FV-MF se storneaza numai integral; reducerea de pret se face cu diferenta de pret pe linia fisei.</summary>
+    public static ErpException AssetPartial() => new(ErpErrorKind.Validation, "SALES_CREDIT_ASSET_PARTIAL",
+        "Factura de vânzare a mijloacelor fixe se stornează numai integral (fișa revine în evidență); pentru o reducere de preț folosiți nota de credit pentru diferența de preț.");
+
+    public static ErpException AssetValue() => new(ErpErrorKind.Validation, "SALES_CREDIT_ASSET_VALUE",
+        "Reducerea pe o factură de vânzare a mijloacelor fixe se face ca diferență de preț pe linia fișei, ca să ajusteze rezultatul vânzării.");
 }

@@ -8,6 +8,7 @@ using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Application.Register;
+using Erp.FixedAssets.Application.Reports;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 using Erp.Sales.Application;
@@ -210,6 +211,52 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         var again = await AssetDraft(buyer, car, 17_500m);
         await Send(new DeleteInvoice(again.Id, again.RowVersion));
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetSaleReservation WHERE AssetId = @Id", new { Id = car }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A1")]
+    public async Task A_price_difference_credit_lowers_the_sale_income_on_7583_while_a_partial_reversal_or_a_value_credit_is_refused()
+    {
+        await Allow();
+        var (car, costCenter) = await Asset("Autoturism (credit valoric)", 30_000m);
+        var buyer = await Customer();
+        var saved = await AssetDraft(buyer, car, 12_000m);
+        await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
+        var disposalId = await SaleOf(saved.Id) ?? throw new InvalidOperationException("Factura validata nu are iesire.");
+        var line = Assert.Single((await Send(new GetInvoice(saved.Id))).Lines);
+        var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = N'PRETGRESIT'");
+
+        // Decizia D4: stornarea partiala a liniei fisei si reducerea pe valoare a facturii FV-MF se refuza.
+        Assert.Equal("SALES_CREDIT_ASSET_PARTIAL", await Code(() => Send(new CreateInvoiceReversal(saved.Id, reason, "Parțial",
+            [new CreditLineInput(line.Id, 0.5m)]))));
+        Assert.Equal("SALES_CREDIT_ASSET_VALUE", await Code(() => Send(new CreateValueCredit(buyer, 1_000m, reason, null, [saved.Id]))));
+
+        // Diferenta de pret de 1.500: linia notei pastreaza fisa, venitul vanzarii scade la 10.500, fisa ramane iesita.
+        var credit = await Send(new CreatePriceDifferenceCredit(saved.Id, reason, "Defect ascuns", [new PriceDifferenceInput(line.Id, 1_500m)]));
+        var draft = await Send(new GetInvoice(credit.Id));
+        var creditLine = Assert.Single(draft.Lines);
+        Assert.Equal((car, -1_500m), (creditLine.AssetId!.Value, creditLine.NetAmount));
+        await Send(new ValidateInvoice(credit.Id, draft.Header.RowVersion));
+        Assert.Equal((byte)8, await AssetStatus(car));
+        Assert.Equal((byte)3, (await Send(new GetAssetDisposal(disposalId))).Status);
+        Assert.Equal(-1_500m, await Query<decimal>("SELECT SUM(Amount) FROM fa.AssetDisposalIncomeAdjustment WHERE CreditNoteId = @Id", new { Id = credit.Id }));
+        var result = (await Send(new GetDisposalResults(Today.Year))).Rows.Single(r => r.DisposalId == disposalId);
+        Assert.Equal("10500.00", result.Income);
+
+        // Nota de credit: venitul 7583 scade (cu centrul de cost al fisei), nu se duce pe 709.
+        var payload = await Query<string>("""
+            SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.FacturaEmisa' AND Payload LIKE @Id ORDER BY Id DESC
+            """, new { Id = $"%\"invoiceId\":{credit.Id},%" });
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<PostEvents>(sp).HandleAsync(JsonSerializer.Deserialize<FacturaEmisa>(payload, Json)!, Ct));
+        var entries = await QueryList<(string Account, decimal Debit, decimal Credit, int? CostCenter)>("""
+            SELECT g.Code, l.DebitRon, l.CreditRon, l.CostCenterId
+            FROM fin.JournalLine AS l
+            JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            JOIN fin.GlAccount AS g ON g.Id = l.AccountId
+            WHERE e.SourceDocumentType = 'Sales.Invoice' AND e.SourceDocumentId = @Id
+            """, new { Id = credit.Id });
+        Assert.Contains(entries, e => e.Account == "7583" && e.Debit + -e.Credit == 1_500m && e.CostCenter == costCenter);
+        Assert.DoesNotContain(entries, e => e.Account.StartsWith("709", StringComparison.Ordinal));
     }
 
     [Fact]

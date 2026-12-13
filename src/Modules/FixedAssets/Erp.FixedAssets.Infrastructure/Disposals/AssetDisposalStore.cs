@@ -196,6 +196,25 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         session.Connection.QuerySingleOrDefaultAsync<long?>(Command("fa.usp_AssetDisposal_FindBySource",
             new { CompanyId = companyId, SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId }, ct));
 
+    public Task AdjustIncomeAsync(int companyId, int userId, string sourceDocumentType, long salesInvoiceId, long creditNoteId, DateOnly date,
+        IReadOnlyList<AssetSaleIncomeAdjustmentLine> lines, CancellationToken ct)
+    {
+        var table = new DataTable();
+        table.Columns.Add("CreditNoteLineId", typeof(long));
+        table.Columns.Add("AssetId", typeof(long));
+        table.Columns.Add("Amount", typeof(decimal));
+        foreach (var l in lines)
+        {
+            table.Rows.Add(l.CreditNoteLineId, l.AssetId, l.AmountRon);
+        }
+
+        return session.Connection.ExecuteAsync(Command("fa.usp_AssetDisposal_AdjustIncome", new
+        {
+            CompanyId = companyId, SourceDocumentType = sourceDocumentType, SalesInvoiceId = salesInvoiceId, CreditNoteId = creditNoteId,
+            AdjustmentDate = date.ToDateTime(TimeOnly.MinValue), Lines = table.AsTableValuedParameter("fa.AssetSaleIncomeAdjustmentList"), UserId = userId,
+        }, ct));
+    }
+
     private static SqlMapper.ICustomQueryParameter RecoveryTable(IEnumerable<AssetDisposalRecoveryRecord> recoveries)
     {
         var table = new DataTable();

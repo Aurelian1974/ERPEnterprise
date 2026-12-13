@@ -227,6 +227,7 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65631] = (ErpErrorKind.Validation, "FA_CHARGE_BELOW_NET"),
         [65650] = (ErpErrorKind.Validation, "FA_GROUP_PARTNER_NOT_COMPANY"),
         [65651] = (ErpErrorKind.Conflict, "FA_GROUP_TARGET_NOT_READY"),
+        [65660] = (ErpErrorKind.Conflict, "FA_SALE_CREDIT_INVALID"),
         [65690] = (ErpErrorKind.Conflict, "FA_EXIT_REVERSE_BLOCKED"),
 
         // M6 Obiectele de inventar in folosinta (65750–65849, M6 7; pasul M6.1).

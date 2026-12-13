@@ -117,6 +117,14 @@ public sealed class AssetDisposalPort(IAssetDisposalStore store, INumberSeriesSe
         return posted.IsLate ? SaleReversal.Warning(document, reversalDate) : null;
     }
 
+    public async Task AdjustSaleIncomeAsync(AssetSaleIncomeAdjustment request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        EnsureActive();
+        await store.AdjustIncomeAsync(request.CompanyId, context.UserId, SalesInvoice, request.SalesInvoiceId, request.CreditNoteId, request.Date,
+            request.Lines, ct).ConfigureAwait(false);
+    }
+
     private bool Active => license.IsModuleActive(FixedAssetsModule.Code);
 
     private static DocumentRef Ref(long id) => new(FixedAssetsModule.Code, FixedAssetDocumentTypes.AssetDisposal, id);
