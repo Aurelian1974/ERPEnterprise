@@ -20779,20 +20779,14 @@ export interface components {
             /** Format: int64 */
             lineId: number;
             bookCode: string;
-            /** Format: double */
-            grossValue: number;
-            /** Format: double */
-            accumulatedDepreciation: number;
-            /** Format: double */
-            exitDepreciation: number;
+            grossValue: string;
+            accumulatedDepreciation: string;
+            exitDepreciation: string;
             /** Format: int16 */
             exitMonths: number;
-            /** Format: double */
-            impairment: number;
-            /** Format: double */
-            revaluationReserve: number;
-            /** Format: double */
-            netValue: number;
+            impairment: string;
+            revaluationReserve: string;
+            netValue: string;
         };
         AssetDisposalChargeDto: {
             /** Format: int64 */
@@ -20805,8 +20799,7 @@ export interface components {
             /** Format: int32 */
             partnerId: null | number;
             partnerName: null | string;
-            /** Format: double */
-            amount: null | number;
+            amount: null | string;
             /** Format: date */
             dueDate: null | string;
             decisionRef: null | string;
@@ -20885,8 +20878,7 @@ export interface components {
             /** Format: int64 */
             inUseIssueId?: null | number;
             inUseIssueNumber?: null | string;
-            /** Format: double */
-            bookNetValue?: number;
+            bookNetValue: string;
         };
         AssetDisposalInUseItemDto: {
             /** Format: int64 */
@@ -20915,14 +20907,12 @@ export interface components {
             parentInventoryNumber: null | string;
             /** Format: int64 */
             sourceLineId: null | number;
-            /** Format: double */
-            incomeAmount: null | number;
+            incomeAmount: null | string;
             /** Format: uint8 */
             priorAssetStatus: null | number;
             isPosted: boolean;
             conditionNote?: null | string;
-            /** Format: double */
-            contractValue?: null | number;
+            contractValue?: null | string;
         };
         AssetDisposalLineInput: {
             /** Format: int64 */
@@ -20951,10 +20941,8 @@ export interface components {
             approvedAt: null | string;
             /** Format: int32 */
             assetCount: number;
-            /** Format: double */
-            grossValue: null | number;
-            /** Format: double */
-            netValue: null | number;
+            grossValue: null | string;
+            netValue: null | string;
         };
         AssetDisposalMemberDto: {
             /** Format: int32 */
@@ -20973,12 +20961,9 @@ export interface components {
             variantCode: string;
             variantName: string;
             uomCode: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: number;
-            /** Format: double */
-            amount: number;
+            qty: string;
+            unitPrice: string;
+            amount: string;
         };
         AssetDisposalRecoveryInput: {
             /** Format: int32 */

@@ -182,7 +182,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
-    public byte[] Disposal(Application.Disposals.AssetDisposalDto disposal, bool showValues, string? warehouseName, CompanySnapshotDto company)
+    public byte[] Disposal(Application.Disposals.AssetDisposalData disposal, bool showValues, string? warehouseName, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(disposal);
         ArgumentNullException.ThrowIfNull(company);
@@ -385,7 +385,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
     }
 
     /// <summary>Brutul BOOK mutat de pe sursa (din efectul validarii), pozitiv.</summary>
-    public byte[] ChargeDecision(Application.Disposals.AssetDisposalDto disposal, CompanySnapshotDto company)
+    public byte[] ChargeDecision(Application.Disposals.AssetDisposalData disposal, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(disposal);
         ArgumentNullException.ThrowIfNull(company);

@@ -127,7 +127,7 @@ public sealed class DisposalRecoveryIntegrationTests(FixedAssetsDatabase databas
             [new AssetDisposalRecoveryInput(variant, 1_700m, 0.5m)]));
         var draft = await Send(new GetAssetDisposal(saved.Id));
         var recovery = Assert.Single(draft.Recoveries);
-        Assert.Equal((1_700m, 0.5m, 850m), (recovery.Qty, recovery.UnitPrice, recovery.Amount));
+        Assert.Equal(("1700", "0.5", "850.00"), (recovery.Qty, recovery.UnitPrice, recovery.Amount));
         Assert.Equal(warehouse, draft.RecoveryWarehouseId);
         Assert.Equal("Motor fisurat, șasiu corodat", Assert.Single(draft.Lines).ConditionNote); // starea bunului pe fișă (plan 5.1, M5.1)
 

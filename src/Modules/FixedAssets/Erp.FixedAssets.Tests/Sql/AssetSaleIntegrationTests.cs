@@ -174,9 +174,9 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         var disposal = await Send(new GetAssetDisposal(disposalId));
         Assert.Equal(("IMF-VZ", DisposalKinds.Sale, (byte)3, (int?)buyer), (disposal.TransactionCode, disposal.DisposalKind, disposal.Status, disposal.PartnerId));
         var sold = Assert.Single(disposal.Lines);
-        Assert.Equal((car, 18_000m, line.Id), (sold.AssetId, sold.IncomeAmount!.Value, sold.SourceLineId!.Value));
+        Assert.Equal((car, 18_000m, line.Id), (sold.AssetId, FaAmounts.Parse(sold.IncomeAmount!), sold.SourceLineId!.Value));
         Assert.Equal((byte)8, await AssetStatus(car));
-        Assert.Equal(preview.NetBook, disposal.Books.Single(b => b.BookCode == AssetBooks.Book).NetValue);
+        Assert.Equal(FaAmounts.Money(preview.NetBook), disposal.Books.Single(b => b.BookCode == AssetBooks.Book).NetValue);
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fa.AssetSaleReservation WHERE SalesInvoiceId = @Id", new { Id = saved.Id }));
         Assert.Empty(await Send(new GetAssetSalesCheck(Today.AddDays(-1), Today)));
 
@@ -223,7 +223,10 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
         var disposalId = await SaleOf(saved.Id) ?? throw new InvalidOperationException("Factura validata nu are iesire.");
         var exit = (await Send(new GetAssetDisposal(disposalId))).Books.Single(b => b.BookCode == AssetBooks.Book);
-        Assert.True(exit.ExitDepreciation > 0m);
+        // Sumele raspunsului vin ca text (plan 5.1, E19e).
+        var exitDepreciation = FaAmounts.Parse(exit.ExitDepreciation);
+        var exitAccumulated = FaAmounts.Parse(exit.AccumulatedDepreciation);
+        Assert.True(exitDepreciation > 0m);
         var month = new DateOnly(Today.Year, Today.Month, 1);
         var next = month.AddMonths(1);
 
@@ -244,17 +247,17 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             SELECT MovementType, PeriodDate, GrossDelta, DepreciationDelta FROM fa.AssetLedger
             WHERE DocumentType = 'FixedAssets.AssetDisposal' AND DocumentId = @Id AND BookCode = 'BOOK'
             """, new { Id = disposalId });
-        Assert.Equal(exit.ExitDepreciation, rows.Where(r => r.Movement == "DEPRECIATION").Sum(r => r.Depreciation));
+        Assert.Equal(exitDepreciation, rows.Where(r => r.Movement == "DEPRECIATION").Sum(r => r.Depreciation));
         Assert.Contains(rows, r => r.Movement == "DISPOSAL" && DateOnly.FromDateTime(r.Period) == next && r.Gross == 40_000m
-            && r.Depreciation == exit.AccumulatedDepreciation);
+            && r.Depreciation == exitAccumulated);
         var balance = await Query<(decimal Gross, decimal Depreciation)>(
             "SELECT GrossValue, AccumulatedDepreciation FROM fa.vw_AssetBookBalance WHERE AssetId = @Id AND BookCode = 'BOOK'", new { Id = car });
-        Assert.Equal((40_000m, exit.AccumulatedDepreciation), balance);
+        Assert.Equal((40_000m, exitAccumulated), balance);
 
         // Nota de stornare nu mai anuleaza „6811 = 28xx” din luna inchisa.
         var components = DisposalAccounting.Components(SaleReversal.KeepExitDepreciation(posted).Effects, true, DisposalKinds.Sale);
         Assert.DoesNotContain(components, c => c.OperationTypeCode == DisposalAccounting.ExitDepreciation);
-        Assert.Contains(components, c => c.OperationTypeCode == DisposalAccounting.Depreciation && c.Amount == -exit.AccumulatedDepreciation);
+        Assert.Contains(components, c => c.OperationTypeCode == DisposalAccounting.Depreciation && c.Amount == -exitAccumulated);
     }
 
     [Fact]

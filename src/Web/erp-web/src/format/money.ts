@@ -21,3 +21,6 @@ export function sumAmounts(values: readonly (string | null | undefined)[]): stri
 
 /** Cantitatea ca text invariant („2.5”) afisata romaneste („2,5”), fara number. */
 export const quantityText = (value: string | null | undefined): string => (value == null ? '—' : value.replace('.', ','));
+
+/** Textul de pe server pus intr-un camp de editare cu virgula zecimala („1234.5” -> „1234,5”). */
+export const decimalText = (value: string): string => value.replace('.', ',');

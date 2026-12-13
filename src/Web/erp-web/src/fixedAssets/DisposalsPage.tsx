@@ -9,6 +9,7 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate, todayIso } from '../format/date';
+import { decimalText, quantityText } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { dateText } from '../sales/salesApi';
@@ -272,8 +273,6 @@ function Committee({ document }: { readonly document: Disposal }) {
   );
 }
 
-const plain = new Intl.NumberFormat('ro-RO', { useGrouping: false, maximumFractionDigits: 6 });
-const quantity = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 6 });
 
 /** Materialele recuperate ale unei casări validate sau stornate, cu intrarea NIR-REC. */
 function Recoveries({ document }: { readonly document: Disposal }) {
@@ -296,8 +295,8 @@ function Recoveries({ document }: { readonly document: Disposal }) {
           {document.recoveries.map((r) => (
             <tr key={r.id}>
               <td><span className="mono">{r.variantCode}</span> {r.variantName}</td>
-              <td className="num">{quantity.format(r.qty)} {r.uomCode}</td>
-              <td className="num">{quantity.format(r.unitPrice)}</td>
+              <td className="num">{quantityText(r.qty)} {r.uomCode}</td>
+              <td className="num">{quantityText(r.unitPrice)}</td>
               <td className="num">{money(r.amount)}</td>
             </tr>
           ))}
@@ -310,7 +309,7 @@ function Recoveries({ document }: { readonly document: Disposal }) {
 
 const chargeOf = (c: DisposalCharge | undefined): ChargeDraft => (c === undefined ? emptyCharge : {
   treatment: c.treatment, employeeId: c.employeeId ?? null, partner: c.partnerId == null ? null : { id: c.partnerId, name: c.partnerName ?? '' },
-  amount: c.amount == null ? '' : plain.format(c.amount), dueDate: c.dueDate ?? '', decisionRef: c.decisionRef ?? '',
+  amount: c.amount == null ? '' : decimalText(c.amount), dueDate: c.dueDate ?? '', decisionRef: c.decisionRef ?? '',
   isCalamity: c.isCalamity ?? false,
 });
 
@@ -322,16 +321,16 @@ const draftOf = (kind: ManualKind, document: Disposal | undefined): DisposalDraf
   toInUseCause: document?.toInUseCause ?? null,
   assets: (document?.lines ?? []).filter((l) => l.parentLineId == null)
     .map((l) => ({
-      id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, incomeAmount: l.incomeAmount == null ? '' : plain.format(l.incomeAmount),
+      id: l.assetId, inventoryNumber: l.inventoryNumber, name: l.assetName, incomeAmount: l.incomeAmount == null ? '' : decimalText(l.incomeAmount),
       conditionNote: l.conditionNote ?? '',
-      contractValue: l.contractValue == null ? '' : plain.format(l.contractValue),
+      contractValue: l.contractValue == null ? '' : decimalText(l.contractValue),
       charge: chargeOf(document?.charges?.find((c) => c.assetId === l.assetId)),
       inUseItem: ((x) => (x === undefined ? null : { id: x.itemId, label: `${x.itemCode} · ${x.itemName}` }))(document?.inUseItems?.find((i) => i.assetId === l.assetId)),
     })),
   members: (document?.members ?? []).map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: m.role ?? '' })),
   warehouseId: document?.recoveryWarehouseId ?? null,
   recoveries: (document?.recoveries ?? []).map((r) => ({
-    itemVariantId: r.itemVariantId, label: `${r.variantCode} · ${r.variantName}`, uomCode: r.uomCode, qty: plain.format(r.qty), unitPrice: plain.format(r.unitPrice),
+    itemVariantId: r.itemVariantId, label: `${r.variantCode} · ${r.variantName}`, uomCode: r.uomCode, qty: decimalText(r.qty), unitPrice: decimalText(r.unitPrice),
   })),
 });
 

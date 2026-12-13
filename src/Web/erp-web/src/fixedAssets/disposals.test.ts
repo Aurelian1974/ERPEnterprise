@@ -67,15 +67,15 @@ describe('ciorna ieșirii', () => {
   });
 
   it('găsește valorile liniei pe regim și cere aprobarea numai la casare și trecerea în OB', () => {
-    const books = [{ lineId: 1, bookCode: 'BOOK', grossValue: 64300, accumulatedDepreciation: 64300, exitDepreciation: 0, exitMonths: 0, impairment: 0,
-      revaluationReserve: 0, netValue: 0 }];
-    expect(bookOf(books, 1, 'BOOK')?.grossValue).toBe(64300);
+    const books = [{ lineId: 1, bookCode: 'BOOK', grossValue: '64300.00', accumulatedDepreciation: '64300.00', exitDepreciation: '0.00', exitMonths: 0, impairment: '0.00',
+      revaluationReserve: '0.00', netValue: '0.00' }];
+    expect(bookOf(books, 1, 'BOOK')?.grossValue).toBe('64300.00');
     expect(bookOf(books, 1, 'TAX')).toBeUndefined();
     expect([needsApproval('SCRAP'), needsApproval('TO_OB'), needsApproval('SALE')]).toEqual([true, true, false]);
   });
 
   it('tipărește decizia de imputare numai cu o fișă imputată cu sumă (plan 5.1, E15)', () => {
-    const charge = { assetId: 7, treatment: 1, employeeId: 3, employeeName: 'Mihnea Pavel', partnerId: null, partnerName: null, amount: 2100, dueDate: null, decisionRef: null };
+    const charge = { assetId: 7, treatment: 1, employeeId: 3, employeeName: 'Mihnea Pavel', partnerId: null, partnerName: null, amount: '2100.00', dueDate: null, decisionRef: null };
     expect(hasImputedCharge({ charges: [charge] })).toBe(true);
     expect(hasImputedCharge({ charges: [{ ...charge, treatment: 2, amount: null }] })).toBe(false);
     expect(hasImputedCharge({ charges: [] })).toBe(false);
@@ -83,10 +83,10 @@ describe('ciorna ieșirii', () => {
   });
 
   it('la donație semnalează valoarea din contract diferită de valoarea netă și refuză o valoare negativă (răspunsul 4)', () => {
-    const books = [{ lineId: 1, bookCode: 'BOOK', grossValue: 30000, accumulatedDepreciation: 18000, exitDepreciation: 0, exitMonths: 0, impairment: 0,
-      revaluationReserve: 0, netValue: 12000 }, { lineId: 2, bookCode: 'BOOK', grossValue: 5000, accumulatedDepreciation: 1000, exitDepreciation: 0,
-      exitMonths: 0, impairment: 0, revaluationReserve: 0, netValue: 4000 }];
-    expect(contractMismatches([{ id: 1, inventoryNumber: 'MF 1', contractValue: 15000 }, { id: 2, inventoryNumber: 'MF 2', contractValue: 4000 },
+    const books = [{ lineId: 1, bookCode: 'BOOK', grossValue: '30000.00', accumulatedDepreciation: '18000.00', exitDepreciation: '0.00', exitMonths: 0, impairment: '0.00',
+      revaluationReserve: '0.00', netValue: '12000.00' }, { lineId: 2, bookCode: 'BOOK', grossValue: '5000.00', accumulatedDepreciation: '1000.00', exitDepreciation: '0.00',
+      exitMonths: 0, impairment: '0.00', revaluationReserve: '0.00', netValue: '4000.00' }];
+    expect(contractMismatches([{ id: 1, inventoryNumber: 'MF 1', contractValue: '15000.00' }, { id: 2, inventoryNumber: 'MF 2', contractValue: '4000.00' },
       { id: 3, inventoryNumber: 'MF 3', contractValue: null }], books)).toEqual(['MF 1']);
     const donation = (contractValue: string) => draft({ kind: 'DONATION', members: [], partner: { id: 9, name: 'Asociația Exemplu' }, contractRef: 'C-14',
       assets: [{ id: 118, inventoryNumber: 'MF 000118', name: 'Presă', incomeAmount: '', charge: emptyCharge, inUseItem: null, contractValue }] });

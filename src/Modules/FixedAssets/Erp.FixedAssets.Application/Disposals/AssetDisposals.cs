@@ -18,18 +18,18 @@ namespace Erp.FixedAssets.Application.Disposals;
 // casarea, numai daca sunt inca in gestiune.
 
 /// <summary>O fisa a iesirii: componenta are linia parintelui; venitul (pretul facturii, valoarea de aport) cand exista; starea bunului constatata de comisie.</summary>
-public sealed record AssetDisposalLineDto(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
+public sealed record AssetDisposalLineData(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus,
     int AssetGroupId, string AssetGroupCode, long? ParentLineId, string? ParentInventoryNumber, long? SourceLineId, decimal? IncomeAmount,
     byte? PriorAssetStatus, bool IsPosted, string? ConditionNote = null, decimal? ContractValue = null);
 
 /// <summary>Valorile la iesire ale unei linii pe un regim: la ciorna estimate la data documentului, dupa validare cele fixate.</summary>
-public sealed record AssetDisposalBookDto(long LineId, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation, decimal ExitDepreciation,
+public sealed record AssetDisposalBookData(long LineId, string BookCode, decimal GrossValue, decimal AccumulatedDepreciation, decimal ExitDepreciation,
     short ExitMonths, decimal Impairment, decimal RevaluationReserve, decimal NetValue);
 
 public sealed record AssetDisposalMemberDto(int EmployeeId, string EmployeeName, bool IsChairman, string? Role);
 
 /// <summary>Un material recuperat la casare: varianta, cantitatea in UM de baza, pretul de valorificare si valoarea.</summary>
-public sealed record AssetDisposalRecoveryDto(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, string UomCode,
+public sealed record AssetDisposalRecoveryData(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, string UomCode,
     decimal Qty, decimal UnitPrice, decimal Amount);
 
 /// <summary>Materialul recuperat din ciorna: valoarea o calculeaza serverul (cantitatea × pretul, rotunjita la valoare).</summary>
@@ -45,12 +45,12 @@ public sealed record RecoveryVariantDto(int Id, string Code, string Name, string
 public sealed record RecoveryWarehouseDto(int Id, string Code, string Name);
 
 /// <summary>Iesirea (m5-03). Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat. Books e gol fara dreptul de valori.</summary>
-public sealed record AssetDisposalDto(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
+public sealed record AssetDisposalData(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
     DateOnly DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
     DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason,
-    DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetDisposalLineDto> Lines, IReadOnlyList<AssetDisposalBookDto> Books,
+    DateTime CreatedAt, int CreatedBy, IReadOnlyList<AssetDisposalLineData> Lines, IReadOnlyList<AssetDisposalBookData> Books,
     IReadOnlyList<AssetDisposalMemberDto> Members, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber,
-    IReadOnlyList<AssetDisposalRecoveryDto> Recoveries, byte[] RowVersion)
+    IReadOnlyList<AssetDisposalRecoveryData> Recoveries, byte[] RowVersion)
 {
     /// <summary>Contractul de donatie sau sponsorizare ori actul aportului (M5.5).</summary>
     public string? ContractRef { get; init; }
@@ -64,7 +64,7 @@ public sealed record AssetDisposalDto(long Id, int TransactionTypeId, string Tra
     public byte? ToInUseCause { get; init; }
 
     /// <summary>Tratamentul fiselor lipsa (M5.6): imputata, neimputabila sau acoperita de asigurare.</summary>
-    public IReadOnlyList<AssetDisposalChargeDto> Charges { get; init; } = [];
+    public IReadOnlyList<AssetDisposalChargeData> Charges { get; init; } = [];
 
     /// <summary>Articolul obiect de inventar ales pentru fiecare fisa principala a trecerii in OB (M5 3.7; pasul M6.4).</summary>
     public IReadOnlyList<AssetDisposalInUseItemDto> InUseItems { get; init; } = [];
@@ -91,11 +91,11 @@ public static class ShortageTreatments
 public sealed record AssetDisposalChargeInput(long AssetId, byte Treatment, int? EmployeeId = null, int? PartnerId = null, decimal? Amount = null,
     DateOnly? DueDate = null, string? DecisionRef = null, bool IsCalamity = false);
 
-public sealed record AssetDisposalChargeDto(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName,
+public sealed record AssetDisposalChargeData(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName,
     decimal? Amount, DateOnly? DueDate, string? DecisionRef, bool IsCalamity = false);
 
 public sealed record AssetDisposalListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string DisposalKind, byte Status,
-    string? ReasonName, string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
+    string? ReasonName, string? PartnerName, DateTime? ApprovedAt, int AssetCount, string? GrossValue, string? NetValue);
 
 public sealed record SavedAssetDisposal(long Id, byte[] RowVersion);
 
@@ -152,7 +152,7 @@ public interface IAssetDisposalStore
 {
     Task<IReadOnlyList<AssetDisposalListItemDto>> ListAsync(int companyId, byte? status, string? kind, CancellationToken ct);
 
-    Task<AssetDisposalDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<AssetDisposalData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedAssetDisposal> SaveAsync(AssetDisposalRecord record, int userId, CancellationToken ct);
 
@@ -332,7 +332,7 @@ public static class DisposalAccounting
     public const string ChargeThirdParty = "CHARGE_THIRD_PARTY";
 
     public static IReadOnlyList<AccountingComponent> Components(IEnumerable<DisposalEffect> effects, bool reversal, string? kind = null,
-        string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeDto>? charges = null, byte? toInUseCause = null)
+        string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeData>? charges = null, byte? toInUseCause = null)
     {
         var sign = reversal ? -1m : 1m;
         var book = effects.Where(e => e.BookCode == AssetBooks.Book).ToList();
@@ -420,7 +420,7 @@ public static class DisposalAccounting
     }
 
     public static AccountingPayload? Build(long id, string? number, int? partnerId, DateOnly date, IEnumerable<DisposalEffect> effects, bool reversal,
-        string? kind = null, string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeDto>? charges = null, byte? toInUseCause = null)
+        string? kind = null, string? investmentAccount = null, IReadOnlyList<AssetDisposalChargeData>? charges = null, byte? toInUseCause = null)
     {
         var components = Components(effects, reversal, kind, investmentAccount, charges, toInUseCause);
         return components.Count == 0
@@ -433,7 +433,7 @@ public static class DisposalAccounting
             };
     }
 
-    private static int? ChargedEmployee(IReadOnlyList<AssetDisposalChargeDto>? charges)
+    private static int? ChargedEmployee(IReadOnlyList<AssetDisposalChargeData>? charges)
     {
         var employees = (charges ?? []).Where(c => c.Treatment == ShortageTreatments.Imputed && c.EmployeeId is not null).Select(c => c.EmployeeId)
             .Distinct().ToList();
@@ -441,7 +441,7 @@ public static class DisposalAccounting
     }
 
     /// <summary>MijlocFixIesit cu nota: la validare pe data documentului, la stornare pe data stornarii.</summary>
-    public static MijlocFixIesit Event(AssetDisposalDto document, PostedAssetDisposal posted, DateOnly date, bool reversal, int companyId, Guid correlationId)
+    public static MijlocFixIesit Event(AssetDisposalData document, PostedAssetDisposal posted, DateOnly date, bool reversal, int companyId, Guid correlationId)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(posted);
@@ -462,7 +462,7 @@ public static class DisposalAccounting
     /// nedeductibila; imputata sau neimputabila = ajustarea TVA dedus (acoperita de asigurare: fara marcaje, C4 decide pe baza dovezilor).
     /// </summary>
     public static IReadOnlyList<DisposedAssetValue> Values(IEnumerable<DisposalEffect> effects, bool reversal,
-        IReadOnlyList<AssetDisposalChargeDto>? charges = null)
+        IReadOnlyList<AssetDisposalChargeData>? charges = null)
     {
         var sign = reversal ? -1m : 1m;
         var list = effects.ToList();
@@ -484,7 +484,7 @@ public static class DisposalAccounting
     }
 
     /// <summary>Imputarile lipsei (M5.6), la validare sau stornare.</summary>
-    public static IReadOnlyList<ImputareInregistrata> Charges(AssetDisposalDto document, string number, bool reversal, int companyId, Guid correlationId)
+    public static IReadOnlyList<ImputareInregistrata> Charges(AssetDisposalData document, string number, bool reversal, int companyId, Guid correlationId)
     {
         ArgumentNullException.ThrowIfNull(document);
         var sign = reversal ? -1m : 1m;
@@ -732,9 +732,9 @@ internal sealed class AssetDisposalQueryHandlers(IAssetDisposalStore store, IEnu
     public async Task<AssetDisposalDto> Handle(GetAssetDisposal request, CancellationToken cancellationToken)
     {
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DisposalRules.NotFound();
-        return context.HasPermission(FixedAssetsPermissions.AssetViewValues)
+        return (context.HasPermission(FixedAssetsPermissions.AssetViewValues)
             ? document
-            : document with { Books = [], Lines = [.. document.Lines.Select(l => l with { IncomeAmount = null })] };
+            : document with { Books = [], Lines = [.. document.Lines.Select(l => l with { IncomeAmount = null })] }).ToDto();
     }
 }
 
@@ -937,7 +937,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
     /// pornita, fiecare fisa principala devine o pozitie OBF-MF (articolul ales, cantitatea 1, valoarea de intrare BOOK a fisei cu componentele ei,
     /// persoana, locul si centrul de cost de pe fisa), validata imediat cu nota 8035. Intoarce noua versiune a iesirii sau null fara evidenta.
     /// </summary>
-    private async Task<byte[]?> InUseFromAssetsAsync(AssetDisposalDto document, string number, PostedAssetDisposal posted, CancellationToken ct)
+    private async Task<byte[]?> InUseFromAssetsAsync(AssetDisposalData document, string number, PostedAssetDisposal posted, CancellationToken ct)
     {
         // Ciornele salvate inainte de motiv (migrarea 2026.12.240) il primesc la o noua salvare; nota depinde de el (603 sau 1174).
         if (document.ToInUseCause is null)
@@ -993,6 +993,6 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
         ?? throw new ErpException(ErpErrorKind.Validation, DisposalErrorCodes.RecoveryNeedsStock,
             "Materialele recuperate intră în stoc prin modulul Stocuri, care nu este disponibil; scoateți-le din casare sau activați Stocurile.");
 
-    private Task EnqueueAsync(AssetDisposalDto document, PostedAssetDisposal posted, DateOnly date, bool reversal, CancellationToken ct) =>
+    private Task EnqueueAsync(AssetDisposalData document, PostedAssetDisposal posted, DateOnly date, bool reversal, CancellationToken ct) =>
         outbox.EnqueueAsync(DisposalAccounting.Event(document, posted, date, reversal, context.CompanyId, context.CorrelationId), ct);
 }

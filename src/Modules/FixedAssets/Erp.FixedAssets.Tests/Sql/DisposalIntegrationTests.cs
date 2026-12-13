@@ -143,7 +143,7 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
 
         // Fara aprobare, casarea nu se valideaza (65620).
         var draft = await Scrap(forklift);
-        Assert.Equal(rate, draft.Books.Single(b => b.BookCode == "BOOK").ExitDepreciation);
+        Assert.Equal(FaAmounts.Money(rate), draft.Books.Single(b => b.BookCode == "BOOK").ExitDepreciation);
         Assert.Equal(DisposalErrorCodes.CommitteeRequired, await Error(() => Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion))));
         var approved = await Approve(draft);
         Assert.NotNull(approved.ApprovedAt);
@@ -152,10 +152,10 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         var done = await Send(new GetAssetDisposal(approved.Id));
         Assert.Equal((byte)3, done.Status);
         var book = done.Books.Single(b => b.BookCode == "BOOK");
-        Assert.Equal(64_300m, book.GrossValue);
-        Assert.Equal(rate, book.ExitDepreciation);
-        Assert.Equal(3_000m + rate, book.AccumulatedDepreciation);
-        Assert.Equal(64_300m - 3_000m - rate, book.NetValue);
+        Assert.Equal("64300.00", book.GrossValue);
+        Assert.Equal(FaAmounts.Money(rate), book.ExitDepreciation);
+        Assert.Equal(FaAmounts.Money(3_000m + rate), book.AccumulatedDepreciation);
+        Assert.Equal(FaAmounts.Money(64_300m - 3_000m - rate), book.NetValue);
         Assert.Equal((byte)8, await Status(forklift));
         Assert.Equal((0m, 0m), await Balance(forklift));
         Assert.Equal(0, await Query<int>("""
@@ -205,7 +205,7 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
             [new AssetDisposalLineInput(laptop, ContractValue: 9_000m)], null, ContractRef: "Contract sponsorizare 14/2026", IsSponsorship: true));
         var draft = await Send(new GetAssetDisposal(saved.Id));
         Assert.Equal(("Contract sponsorizare 14/2026", true, (string?)null), (draft.ContractRef, draft.IsSponsorship, draft.InvestmentAccountCode));
-        Assert.Equal(9_000m, Assert.Single(draft.Lines).ContractValue);
+        Assert.Equal("9000.00", Assert.Single(draft.Lines).ContractValue);
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
 
         var payload = await Query<string>("SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.MijlocFixIesit' AND Payload LIKE @Id ORDER BY Id",
@@ -292,7 +292,7 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         draft = await Send(new GetAssetDisposal(saved.Id));
         await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
         Assert.Equal((byte)8, await Status(projector));
-        Assert.Equal(net + 900m - 300m - screenRate, (await Send(new GetAssetDisposal(draft.Id))).BookNetValue);
+        Assert.Equal(FaAmounts.Money(net + 900m - 300m - screenRate), (await Send(new GetAssetDisposal(draft.Id))).BookNetValue);
         // Decizia de imputare tiparita (macheta m5-04; plan 5.1, E15).
         var decision = await Send(new PrintChargeDecision(draft.Id));
         Assert.StartsWith("decizie-imputare-", decision.FileName, StringComparison.Ordinal);

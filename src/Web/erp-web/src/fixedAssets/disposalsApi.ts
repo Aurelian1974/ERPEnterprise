@@ -165,7 +165,7 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
  * Fișele donației cu valoarea din contract diferită de valoarea netă contabilă (răspunsul 4 al expertului contabil): cheltuiala și baza creditului fiscal
  * rămân valoarea netă, deci diferența se semnalează. Numai comparație, fără calcule.
  */
-export function contractMismatches(lines: readonly { readonly id: number; readonly inventoryNumber: string; readonly contractValue?: number | null }[],
+export function contractMismatches(lines: readonly { readonly id: number; readonly inventoryNumber: string; readonly contractValue?: string | null }[],
   books: readonly DisposalBook[]): string[] {
   return lines.filter((l) => {
     const net = bookOf(books, l.id, 'BOOK')?.netValue;

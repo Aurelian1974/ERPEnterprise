@@ -211,6 +211,8 @@ Procedurile: `fa.usp_AssetDisposal_Validate` (în tranzacția apelantului când 
 
 *Precizare 5.1 (13.12.2026, sesiunea 6, E15):* decizia de imputare (macheta m5-04) se tipărește din ieșirea `IMF-LIP` (butonul „Decizie de imputare”, cu dreptul de valori; `GET /api/fixed-assets/disposals/{id}/charge-decision`), din ciornă sau după validare: o pagină pe persoana imputată (angajat sau terț), cu fișele imputate, valoarea netă, suma imputată (fără TVA), scadența și semnăturile. Fără nicio fișă imputată cu sumă, cererea e respinsă cu eroarea de validare a operațiilor.
 
+*Precizare 5.1 (13.12.2026, sesiunea 7, E19e):* documentul de ieșire (venitul și valoarea din contract pe linie, valorile la ieșire pe regim, materialele recuperate, sumele imputate, valoarea netă BOOK a documentului) și lista ieșirilor pleacă spre ecran ca text (UI-05). Validarea, notele, evenimentele `MijlocFixIesit`/`ImputareInregistrata` și formularele tipărite lucrează pe tipurile interne cu `decimal`; previzualizarea vânzării din Contracts (`AssetDisposalPreviewDto`, folosită de Vânzări) rămâne cu `decimal`. Cererile rămân deocamdată cu numere.
+
 
 ## 8. Permisiuni și roluri
 

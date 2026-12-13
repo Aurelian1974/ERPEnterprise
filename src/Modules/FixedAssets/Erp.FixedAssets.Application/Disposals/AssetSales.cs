@@ -146,7 +146,7 @@ public static class SaleReversal
             : posted;
     }
 
-    public static string Warning(AssetDisposalDto document, DateOnly reversalDate)
+    public static string Warning(AssetDisposalData document, DateOnly reversalDate)
     {
         ArgumentNullException.ThrowIfNull(document);
         var assets = string.Join(", ", document.Lines.Select(l => l.InventoryNumber));

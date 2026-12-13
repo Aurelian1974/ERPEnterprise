@@ -26,13 +26,13 @@ public interface IOperationFormPrinter
     byte[] Restructure(AssetRestructureDto restructure, bool showValues, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de scoatere din functiune 14-2-3/aA (M5.2); warehouseName = gestiunea in care au intrat materialele recuperate.</summary>
-    byte[] Disposal(Disposals.AssetDisposalDto disposal, bool showValues, string? warehouseName, CompanySnapshotDto company);
+    byte[] Disposal(Disposals.AssetDisposalData disposal, bool showValues, string? warehouseName, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de scoatere din folosinta a obiectelor de inventar (M6.3): casarea sau lipsa, cu comisia si materialele recuperate.</summary>
     byte[] InUseWriteOff(InUse.InUseOperationData operation, string? warehouseName, CompanySnapshotDto company);
 
     /// <summary>Decizia de imputare a lipsei (macheta m5-04; plan 5.1, E15): o pagina pe persoana imputata.</summary>
-    byte[] ChargeDecision(Disposals.AssetDisposalDto disposal, CompanySnapshotDto company);
+    byte[] ChargeDecision(Disposals.AssetDisposalData disposal, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de reevaluare (plan 5.1, E12); policyText = politica contabila tiparita la fisele cu valoarea neta zero.</summary>
     byte[] Revaluation(AssetValueChangeDto revaluation, IReadOnlyList<RevaluationReportLine> lines, string? policyText, CompanySnapshotDto company);

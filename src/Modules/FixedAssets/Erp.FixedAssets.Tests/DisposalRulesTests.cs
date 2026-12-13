@@ -146,8 +146,8 @@ public sealed class DisposalRulesTests
             Effect("BOOK", 3_000m, 3_000m, 0m) with { LineId = 9, AssetId = 403, InventoryNumber = "MF 000403" } };
         var charges = new[]
         {
-            new AssetDisposalChargeDto(402, ShortageTreatments.Imputed, 17, "Pavel Mihnea", null, null, 2_100m, new DateOnly(2026, 12, 31), "Decizia 21/2026"),
-            new AssetDisposalChargeDto(403, ShortageTreatments.Imputed, null, null, 44, "Transport Exemplu SRL", 300m, null, null),
+            new AssetDisposalChargeData(402, ShortageTreatments.Imputed, 17, "Pavel Mihnea", null, null, 2_100m, new DateOnly(2026, 12, 31), "Decizia 21/2026"),
+            new AssetDisposalChargeData(403, ShortageTreatments.Imputed, null, null, 44, "Transport Exemplu SRL", 300m, null, null),
         };
 
         var payload = DisposalAccounting.Build(34, "IMF 000034", null, new DateOnly(2026, 12, 31), effects, reversal: false, DisposalKinds.Shortage,
@@ -178,8 +178,8 @@ public sealed class DisposalRulesTests
 
         var values = DisposalAccounting.Values([parent, child, insured], reversal: false,
         [
-            new AssetDisposalChargeDto(402, ShortageTreatments.NonImputable, null, null, null, null, null, null, null),
-            new AssetDisposalChargeDto(405, ShortageTreatments.Insured, null, null, null, null, null, null, null),
+            new AssetDisposalChargeData(402, ShortageTreatments.NonImputable, null, null, null, null, null, null, null),
+            new AssetDisposalChargeData(405, ShortageTreatments.Insured, null, null, null, null, null, null, null),
         ]);
 
         Assert.Equal([(true, true), (true, true), (false, false)], values.Select(v => (v.IsNonDeductible, v.RequiresVatAdjustment)));
@@ -187,7 +187,7 @@ public sealed class DisposalRulesTests
 
         // Raspunsul 7: lipsa neimputabila din calamitate sau forta majora e deductibila (si componentele ei); ajustarea TVA ramane marcata.
         var calamity = DisposalAccounting.Values([parent, child], reversal: false,
-            [new AssetDisposalChargeDto(402, ShortageTreatments.NonImputable, null, null, null, null, null, null, null, IsCalamity: true)]);
+            [new AssetDisposalChargeData(402, ShortageTreatments.NonImputable, null, null, null, null, null, null, null, IsCalamity: true)]);
         Assert.Equal([(false, true), (false, true)], calamity.Select(v => (v.IsNonDeductible, v.RequiresVatAdjustment)));
     }
 
@@ -195,11 +195,11 @@ public sealed class DisposalRulesTests
     [Trait("Criteriu", "02.15-M5-A5")]
     public void The_charge_event_carries_the_person_the_amount_and_is_negative_on_reversal()
     {
-        var document = new AssetDisposalDto(34, 5, "IMF-LIP", "Lipsă", DisposalKinds.Shortage, "IMF 000034", new DateOnly(2026, 12, 31), null, null, null, null,
+        var document = new AssetDisposalData(34, 5, "IMF-LIP", "Lipsă", DisposalKinds.Shortage, "IMF 000034", new DateOnly(2026, 12, 31), null, null, null, null,
             null, null, null, null, 3, null, null, null, null, DateTime.UtcNow, 1,
-            [new AssetDisposalLineDto(7, 1, 402, "MF 000402", "Videoproiector", 8, 3, "IT", null, null, null, null, 2, true)], [], [], null, null, null, [], [1])
+            [new AssetDisposalLineData(7, 1, 402, "MF 000402", "Videoproiector", 8, 3, "IT", null, null, null, null, 2, true)], [], [], null, null, null, [], [1])
         {
-            Charges = [new AssetDisposalChargeDto(402, ShortageTreatments.Imputed, 17, "Pavel Mihnea", null, null, 2_100m, new DateOnly(2026, 12, 31), "D 21")],
+            Charges = [new AssetDisposalChargeData(402, ShortageTreatments.Imputed, 17, "Pavel Mihnea", null, null, 2_100m, new DateOnly(2026, 12, 31), "D 21")],
         };
 
         var charge = Assert.Single(DisposalAccounting.Charges(document, "IMF 000034", reversal: true, 1, Guid.Empty));

@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Contracts;
 
@@ -15,10 +16,10 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetDisposal_List",
             new { CompanyId = companyId, Status = status, Kind = kind }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetDisposalListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.DisposalKind,
-            r.Status, r.ReasonName, r.PartnerName, r.ApprovedAt, r.AssetCount, r.GrossValue, r.NetValue))];
+            r.Status, r.ReasonName, r.PartnerName, r.ApprovedAt, r.AssetCount, FaAmounts.Money(r.GrossValue), FaAmounts.Money(r.NetValue)))];
     }
 
-    public async Task<AssetDisposalDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<AssetDisposalData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -28,11 +29,11 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             return null;
         }
 
-        var lines = await grid.ReadAsync<AssetDisposalLineDto>().ConfigureAwait(false);
-        var books = await grid.ReadAsync<AssetDisposalBookDto>().ConfigureAwait(false);
+        var lines = await grid.ReadAsync<AssetDisposalLineData>().ConfigureAwait(false);
+        var books = await grid.ReadAsync<AssetDisposalBookData>().ConfigureAwait(false);
         var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
-        var recoveries = await grid.ReadAsync<AssetDisposalRecoveryDto>().ConfigureAwait(false);
-        var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeDto(c.AssetId, c.Treatment, c.EmployeeId,
+        var recoveries = await grid.ReadAsync<AssetDisposalRecoveryData>().ConfigureAwait(false);
+        var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeData(c.AssetId, c.Treatment, c.EmployeeId,
             c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, Date(c.DueDate), c.DecisionRef, c.IsCalamity)).ToList();
         IReadOnlyList<AssetDisposalInUseItemDto> items = [];
         InUseLinkRow? link = null;
@@ -44,7 +45,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             link = await extra.ReadSingleOrDefaultAsync<InUseLinkRow>().ConfigureAwait(false);
         }
 
-        return new AssetDisposalDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
+        return new AssetDisposalData(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
             h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion)
