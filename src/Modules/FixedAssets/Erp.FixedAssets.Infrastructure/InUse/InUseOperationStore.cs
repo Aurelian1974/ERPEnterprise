@@ -16,10 +16,10 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
         var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_InUseOperation_List",
             new { CompanyId = companyId, Kind = kind, Status = status }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new InUseOperationListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Kind, r.Status,
-            r.Reason, r.LineCount, r.Quantity, r.Value))];
+            r.Reason, r.LineCount, FaAmounts.Qty(r.Quantity), FaAmounts.Money(r.Value)))];
     }
 
-    public async Task<InUseOperationDto?> GetAsync(int companyId, long id, CancellationToken ct)
+    public async Task<InUseOperationData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseOperation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
@@ -31,11 +31,11 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 
         var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
         var members = await grid.ReadAsync<InUseOperationMemberDto>().ConfigureAwait(false);
-        var recoveries = await grid.ReadAsync<InUseOperationRecoveryDto>().ConfigureAwait(false);
-        return new InUseOperationDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Kind, h.Number,
+        var recoveries = await grid.ReadAsync<InUseOperationRecoveryData>().ConfigureAwait(false);
+        return new InUseOperationData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Kind, h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.Status, h.Reason, h.Notes, h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber,
             h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
-            [.. lines.Select(l => new InUseOperationLineDto(l.Id, l.LineNumber, l.InUseRecordId, l.ItemId, l.ItemCode, l.ItemName, l.UomCode,
+            [.. lines.Select(l => new InUseOperationLineData(l.Id, l.LineNumber, l.InUseRecordId, l.ItemId, l.ItemCode, l.ItemName, l.UomCode,
                 l.IndividualNumber, l.FromEmployeeId, l.FromEmployeeName, l.FromLocationId, l.FromLocationName, l.FromCostCenterId, l.RecordQuantity,
                 l.RecordValue, l.Quantity, l.Value, l.ToEmployeeId, l.ToEmployeeName, l.ToLocationId, l.ToLocationName, l.ToCostCenterId, l.ToCostCenterName,
                 l.Condition, l.NewRecordId, l.Treatment, l.ChargeEmployeeId, l.ChargeEmployeeName, l.ChargePartnerId, l.ChargePartnerName, l.ChargeAmount,

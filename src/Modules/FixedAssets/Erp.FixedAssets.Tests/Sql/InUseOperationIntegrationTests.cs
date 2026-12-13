@@ -185,7 +185,7 @@ public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal((byte)3, transfer.Status);
         Assert.StartsWith("OBT", transfer.Number, StringComparison.Ordinal);
         var moved = transfer.Lines.Single();
-        Assert.Equal(333.33m, moved.Value);
+        Assert.Equal("333.33", moved.Value);
         Assert.Equal((2m, 666.67m), await Balance(record));
         Assert.Equal((1m, 333.33m), await Balance(moved.NewRecordId!.Value));
         Assert.Contains((await Send(new GetInUseRecords(Date, EmployeeId: mihnea))).Rows,

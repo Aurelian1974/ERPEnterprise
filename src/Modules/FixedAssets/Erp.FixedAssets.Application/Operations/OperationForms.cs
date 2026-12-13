@@ -29,7 +29,7 @@ public interface IOperationFormPrinter
     byte[] Disposal(Disposals.AssetDisposalDto disposal, bool showValues, string? warehouseName, CompanySnapshotDto company);
 
     /// <summary>Procesul-verbal de scoatere din folosinta a obiectelor de inventar (M6.3): casarea sau lipsa, cu comisia si materialele recuperate.</summary>
-    byte[] InUseWriteOff(InUse.InUseOperationDto operation, string? warehouseName, CompanySnapshotDto company);
+    byte[] InUseWriteOff(InUse.InUseOperationData operation, string? warehouseName, CompanySnapshotDto company);
 
     /// <summary>Decizia de imputare a lipsei (macheta m5-04; plan 5.1, E15): o pagina pe persoana imputata.</summary>
     byte[] ChargeDecision(Disposals.AssetDisposalDto disposal, CompanySnapshotDto company);

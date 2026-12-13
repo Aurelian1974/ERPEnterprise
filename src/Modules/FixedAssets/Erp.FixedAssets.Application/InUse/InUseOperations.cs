@@ -56,7 +56,7 @@ public static class InUseOperationKinds
     };
 }
 
-public sealed record InUseOperationLineDto(long Id, short LineNumber, long InUseRecordId, int ItemId, string ItemCode, string ItemName, string UomCode,
+public sealed record InUseOperationLineData(long Id, short LineNumber, long InUseRecordId, int ItemId, string ItemCode, string ItemName, string UomCode,
     string? IndividualNumber, int? FromEmployeeId, string? FromEmployeeName, int? FromLocationId, string? FromLocationName, int? FromCostCenterId,
     decimal RecordQuantity, decimal RecordValue, decimal Quantity, decimal? Value, int? ToEmployeeId, string? ToEmployeeName, int? ToLocationId,
     string? ToLocationName, int? ToCostCenterId, string? ToCostCenterName, byte? Condition, long? NewRecordId, byte? Treatment, int? ChargeEmployeeId,
@@ -65,20 +65,20 @@ public sealed record InUseOperationLineDto(long Id, short LineNumber, long InUse
 
 public sealed record InUseOperationMemberDto(int EmployeeId, string EmployeeName, bool IsChairman, string? Role);
 
-public sealed record InUseOperationRecoveryDto(short LineNumber, int ItemVariantId, string VariantCode, string ItemName, decimal Qty, decimal UnitPrice,
+public sealed record InUseOperationRecoveryData(short LineNumber, int ItemVariantId, string VariantCode, string ItemName, decimal Qty, decimal UnitPrice,
     decimal Amount);
 
 /// <summary>Kind: 1 transfer · 2 restituire · 3 casare · 4 lipsa. Status: 1 Ciorna · 3 Validat · 8 Stornat · 9 Anulat.</summary>
-public sealed record InUseOperationDto(long Id, int TransactionTypeId, string TransactionCode, string Behavior, byte Kind, string? Number,
+public sealed record InUseOperationData(long Id, int TransactionTypeId, string TransactionCode, string Behavior, byte Kind, string? Number,
     DateOnly DocumentDate, byte Status, string? Reason, string? Notes, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber,
-    DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, IReadOnlyList<InUseOperationLineDto> Lines,
-    IReadOnlyList<InUseOperationMemberDto> Members, IReadOnlyList<InUseOperationRecoveryDto> Recoveries, byte[] RowVersion)
+    DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, IReadOnlyList<InUseOperationLineData> Lines,
+    IReadOnlyList<InUseOperationMemberDto> Members, IReadOnlyList<InUseOperationRecoveryData> Recoveries, byte[] RowVersion)
 {
     public decimal Value => Lines.Sum(l => l.Value ?? 0m);
 }
 
 public sealed record InUseOperationListItemDto(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Kind, byte Status,
-    string? Reason, int LineCount, decimal Quantity, decimal Value);
+    string? Reason, int LineCount, string Quantity, string Value);
 
 public sealed record SavedInUseOperation(long Id, byte[] RowVersion);
 
@@ -111,7 +111,7 @@ public interface IInUseOperationStore
 {
     Task<IReadOnlyList<InUseOperationListItemDto>> ListAsync(int companyId, byte? kind, byte? status, CancellationToken ct);
 
-    Task<InUseOperationDto?> GetAsync(int companyId, long id, CancellationToken ct);
+    Task<InUseOperationData?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<SavedInUseOperation> SaveAsync(InUseOperationRecord record, int userId, CancellationToken ct);
 
@@ -344,7 +344,7 @@ internal sealed class InUseOperationQueryHandlers(IInUseOperationStore store, IC
         store.ListAsync(context.CompanyId, request.Kind, request.Status, cancellationToken);
 
     public async Task<InUseOperationDto> Handle(GetInUseOperation request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InUseOperationRules.NotFound();
+        (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InUseOperationRules.NotFound()).ToDto();
 }
 
 internal sealed class InUseOperationCommandHandlers(IInUseOperationStore store, IFixedAssetConfigurationStore configuration,
@@ -438,7 +438,7 @@ internal sealed class InUseOperationCommandHandlers(IInUseOperationStore store, 
         return new SavedInUseOperation(document.Id, version);
     }
 
-    private async Task<InUseOperationDto> LoadAsync(long id, CancellationToken ct)
+    private async Task<InUseOperationData> LoadAsync(long id, CancellationToken ct)
     {
         var document = await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw InUseOperationRules.NotFound();
         Allow(document.Kind);
@@ -473,7 +473,7 @@ internal sealed class InUseOperationCommandHandlers(IInUseOperationStore store, 
             "Materialele recuperate intră în stoc prin modulul Stocuri, care nu este disponibil; scoateți-le din casare sau activați Stocurile.");
 
     /// <summary>Evenimentele: ObiectInventarMutat (transfer, restituire) sau ObiectInventarScosDinFolosinta cu nota si imputarile (casare, lipsa).</summary>
-    private async Task EnqueueAsync(InUseOperationDto document, string number, DateOnly date, IReadOnlyList<InUseOperationPosition> positions,
+    private async Task EnqueueAsync(InUseOperationData document, string number, DateOnly date, IReadOnlyList<InUseOperationPosition> positions,
         bool reversal, CancellationToken ct)
     {
         var kind = InUseOperationKinds.Code(document.Kind);

@@ -30128,8 +30128,7 @@ export interface components {
             recoveries: components["schemas"]["InUseOperationRecoveryDto"][];
             /** Format: byte */
             rowVersion: string;
-            /** Format: double */
-            value?: number;
+            value: string;
         };
         InUseOperationLineDto: {
             /** Format: int64 */
@@ -30152,14 +30151,10 @@ export interface components {
             fromLocationName: null | string;
             /** Format: int32 */
             fromCostCenterId: null | number;
-            /** Format: double */
-            recordQuantity: number;
-            /** Format: double */
-            recordValue: number;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            value: null | number;
+            recordQuantity: string;
+            recordValue: string;
+            quantity: string;
+            value: null | string;
             /** Format: int32 */
             toEmployeeId: null | number;
             toEmployeeName: null | string;
@@ -30181,8 +30176,7 @@ export interface components {
             /** Format: int32 */
             chargePartnerId: null | number;
             chargePartnerName: null | string;
-            /** Format: double */
-            chargeAmount: null | number;
+            chargeAmount: null | string;
             /** Format: date */
             dueDate: null | string;
             decisionRef: null | string;
@@ -30230,10 +30224,8 @@ export interface components {
             reason: null | string;
             /** Format: int32 */
             lineCount: number;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            value: number;
+            quantity: string;
+            value: string;
         };
         InUseOperationMemberDto: {
             /** Format: int32 */
@@ -30249,12 +30241,9 @@ export interface components {
             itemVariantId: number;
             variantCode: string;
             itemName: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: number;
-            /** Format: double */
-            amount: number;
+            qty: string;
+            unitPrice: string;
+            amount: string;
         };
         UnconfirmedReceiptDto: {
             /** Format: int32 */

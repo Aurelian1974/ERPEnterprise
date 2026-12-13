@@ -12,6 +12,7 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { dateText } from '../sales/salesApi';
+import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
@@ -167,7 +168,7 @@ function OperationLines({ document }: { readonly document: InUseOperation }) {
             <td>{l.lineNumber}</td>
             <td><span className="mono">{l.itemCode}</span> {l.itemName}{l.individualNumber == null ? '' : ` (${l.individualNumber})`}</td>
             <td>{[l.fromEmployeeName, l.fromLocationName].filter((s) => s != null).join(' · ') || '—'}</td>
-            <td className="num">{l.quantity} {l.uomCode}</td>
+            <td className="num">{quantityText(l.quantity)} {l.uomCode}</td>
             <td className="num">{l.value == null ? '—' : money(l.value)}</td>
             <td>
               {document.kind <= 2

@@ -288,7 +288,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
         });
     }
 
-    public byte[] InUseWriteOff(Application.InUse.InUseOperationDto operation, string? warehouseName, CompanySnapshotDto company)
+    public byte[] InUseWriteOff(Application.InUse.InUseOperationData operation, string? warehouseName, CompanySnapshotDto company)
     {
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(company);
@@ -374,7 +374,7 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
             Signatures(c, names.Count > 0 ? names : ["Președinte", "Membru", "Membru"]);
         });
 
-        static string Treatment(Application.InUse.InUseOperationLineDto l) => l.Treatment switch
+        static string Treatment(Application.InUse.InUseOperationLineData l) => l.Treatment switch
         {
             1 => $"Imputată: {Or(l.ChargeEmployeeName ?? l.ChargePartnerName)}, {(l.ChargeAmount is { } a ? Money(a) : string.Empty)} lei"
                 + (l.DecisionRef is null ? string.Empty : $" ({l.DecisionRef})"),
