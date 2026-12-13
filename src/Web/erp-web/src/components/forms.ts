@@ -11,6 +11,11 @@ export function applyServerErrors<T extends FieldValues>(error: unknown, setErro
   if (!(error instanceof ApiError)) {
     return t('app.loadError');
   }
+  // Localitatea din Romania negasita in SIRUTA (D5, N1.9): mesajul sta pe campul localitate al formularului de adresa.
+  if (error.code === 'CORE_CITY_REQUIRED' && fields.includes('city')) {
+    setError('city' as Path<T>, { type: 'server', message: error.message });
+    return undefined;
+  }
   // Erorile fara camp in formular (ex. „lines[0].factorToBase”) ajung in banner cu textul lor, nu doar titlul generic.
   const unmatched: string[] = [];
   for (const [field, messages] of Object.entries(error.fieldErrors)) {

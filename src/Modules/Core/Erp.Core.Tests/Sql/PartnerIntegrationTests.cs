@@ -132,8 +132,13 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
     [Trait("Criteriu", "02.01-N1.8")]
     public async Task A_romanian_address_without_a_siruta_city_is_listed_with_proposals_and_resolved_in_place()
     {
-        // O adresa veche, cu localitatea scrisa gresit, ramane fara cod (inainte de N1.9 se putea salva asa).
-        var saved = await Send(Legal(null, "Adresă veche SRL", NewFiscalCode()) with { City = "Suceva" });
+        // O adresa veche, cu localitatea scrisa gresit, ramane fara cod (inainte de N1.9 se putea salva asa): direct in tabel.
+        var saved = await Send(Legal(null, "Adresă veche SRL", NewFiscalCode()));
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            await connection.ExecuteAsync("UPDATE core.Partner SET City = N'Suceva', CitySirutaCode = NULL WHERE Id = @id;", new { id = saved.Id });
+        }
+
         var unresolved = await Send(new ListUnresolvedPartnerAddresses());
         var row = Assert.Single(unresolved, r => r.Kind == AddressCityKind.Partner && r.Id == saved.Id);
         var suceava = (await Send(new SearchCities("SV", "Suceava"))).First(c => c.Name == "Suceava");
@@ -148,6 +153,28 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
         var partner = await Send(new GetPartner(saved.Id));
         Assert.Equal(("Suceava", suceava.SirutaCode), (partner.City, partner.CitySirutaCode));
         Assert.DoesNotContain(await Send(new ListUnresolvedPartnerAddresses()), r => r.Kind == AddressCityKind.Partner && r.Id == saved.Id);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-N1.9")]
+    public async Task Romanian_address_with_a_city_missing_from_siruta_is_refused_and_an_old_unresolved_one_must_be_chosen_on_edit()
+    {
+        var unknown = await Assert.ThrowsAsync<ErpException>(() => Send(Legal(null, "Localitate necunoscută SRL", NewFiscalCode()) with { City = "Suceva" }));
+        Assert.Equal("CORE_CITY_REQUIRED", unknown.Code);
+
+        // Adresa veche nerezolvata: orice salvare a partenerului cere alegerea localitatii; cu localitatea aleasa trece.
+        var saved = await Send(Legal(null, "Adresă veche de editat SRL", NewFiscalCode()));
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            await connection.ExecuteAsync("UPDATE core.Partner SET City = N'Suceva', CitySirutaCode = NULL WHERE Id = @id;", new { id = saved.Id });
+        }
+
+        var detail = await Send(new GetPartner(saved.Id));
+        var edit = Legal(detail.Code, "Adresă veche editată SRL", detail.FiscalCode!) with { Id = saved.Id, RowVersion = detail.RowVersion, City = detail.City! };
+        Assert.Equal("CORE_CITY_REQUIRED", (await Assert.ThrowsAsync<ErpException>(() => Send(edit))).Code);
+        var suceava = (await Send(new SearchCities("SV", "Suceava"))).First(c => c.Name == "Suceava");
+        await Send(edit with { CitySirutaCode = suceava.SirutaCode });
+        Assert.Equal(suceava.SirutaCode, (await Send(new GetPartner(saved.Id))).CitySirutaCode);
     }
 
 

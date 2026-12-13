@@ -101,7 +101,7 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
 
     private async Task<SavedEntity> CreateCompanyAsync(string code, int? groupId = null) =>
         await Send(new SaveCompany(null, groupId, code, "Firma " + code, NewFiscalCode(), true, false, "J40/1234/2015", "200.00",
-            "Str. Exemplului 10", "București", "B", "RO", "010101", await PolicyId(), true, true, null));
+            "Str. Exemplului 10", "Sectorul 1", "B", "RO", "010101", await PolicyId(), true, true, null));
 
     private static string Code() => "C" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
@@ -158,7 +158,7 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
     public async Task Invalid_fiscal_code_iban_and_trade_register_are_field_errors()
     {
         var invalid = await Assert.ThrowsAsync<ErpValidationException>(async () => await Send(new SaveCompany(null, null, Code(), "Firma", "RO12345679",
-            true, false, "J40-1234-2015", "abc", "Str. 1", "București", "B", "RO", null, await PolicyId(), true, true, null)));
+            true, false, "J40-1234-2015", "abc", "Str. 1", "Sectorul 1", "B", "RO", null, await PolicyId(), true, true, null)));
         Assert.Contains("fiscalCode", invalid.Errors.Keys);
         Assert.Contains("tradeRegisterNo", invalid.Errors.Keys);
         Assert.Contains("shareCapital", invalid.Errors.Keys);
@@ -258,7 +258,7 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
         await Send(new SaveCompanyGroup(group.Id, groupCode, "Grup", null, company.Id, true, group.RowVersion));
 
         async Task<SavedEntity> MoveAsync(int? groupId, byte[] rowVersion) => await Send(new SaveCompany(company.Id, groupId, detail.Code, detail.Name,
-            detail.FiscalCode, true, false, "J40/1234/2015", "200.00", "Str. Exemplului 10", "București", "B", "RO", "010101", await PolicyId(), true, true,
+            detail.FiscalCode, true, false, "J40/1234/2015", "200.00", "Str. Exemplului 10", "Sectorul 1", "B", "RO", "010101", await PolicyId(), true, true,
             rowVersion), company.Id);
 
         var moved = await MoveAsync(subgroup.Id, company.RowVersion);

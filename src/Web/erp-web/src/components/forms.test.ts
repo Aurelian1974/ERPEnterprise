@@ -23,6 +23,15 @@ describe('formulare', () => {
     expect(banner).toBe('Codul firmei există deja.');
   });
 
+  it('localitatea negăsită în SIRUTA ajunge pe câmpul localitate (N1.9)', () => {
+    const setError = vi.fn();
+    const error = new ApiError(400, { title: 'Alegeți localitatea din nomenclatorul SIRUTA al județului.', code: 'CORE_CITY_REQUIRED' });
+
+    expect(applyServerErrors(error, setError, ['city', 'countyCode'])).toBeUndefined();
+    expect(setError).toHaveBeenCalledWith('city', { type: 'server', message: 'Alegeți localitatea din nomenclatorul SIRUTA al județului.' });
+    expect(applyServerErrors(error, vi.fn(), ['code'])).toBe('Alegeți localitatea din nomenclatorul SIRUTA al județului.');
+  });
+
   it('suma în format românesc pleacă la API ca șir zecimal invariant', () => {
     expect(money.parse('200,50')).toBe('200.50');
     expect(money.parse('')).toBeNull();

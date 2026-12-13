@@ -1142,6 +1142,7 @@ Coduri de eroare: Nucleul folosește plaja SQL `50000–50999` (`SP-04`), iar î
 | 50050 | `CORE_NOMENCLATURE_REPLACEMENT_REQUIRED` | 409 | Aplicarea unui import care elimină un cod NC8 folosit, fără înlocuitor ales și fără marcarea articolelor pentru revizuire |
 | 50051 | `CORE_CN_CODE_INVALID` | 409 | Cod NC8 care nu e de 8 cifre sau nu e valabil în anul curent, pus pe familie, articol sau variantă |
 | 50088 | `CORE_PARTNER_DUPLICATE_CODE` | 409 | Codul partenerului există deja (UI: mesajul pe câmpul cod); tot el când seria „Cod partener” produce doar coduri folosite |
+| 50089 | `CORE_CITY_REQUIRED` | 400 | Adresă din România fără localitate din nomenclatorul SIRUTA (numele nu există sau nu e unic în județ); UI: mesajul pe câmpul localitate |
 
 Conformitate: schema și procedurile respectă [Bune practici (SQL și cod)](../../bune-practici/BUNE_PRACTICI.md), regulile `SQL-01`–`SQL-25`, `SP-01`–`SP-21` și `MIG-01`–`MIG-07`, cu două abateri:
 
