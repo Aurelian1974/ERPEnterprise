@@ -150,7 +150,7 @@ Zece principii, fiecare cu regula concretă, motivul și felul în care o verifi
 
 | # | Principiu | Regula concretă | De ce | Cum se verifică |
 | --- | --- | --- | --- | --- |
-| P1 | Modulele își dețin datele | Un modul scrie doar în schema lui SQL; citește alt modul doar prin `.Contracts` sau evenimente | Schimbările rămân locale; un modul se poate rescrie sau extrage | NetArchTest în CI + permisiuni SQL pe schemă per modul |
+| P1 | Modulele își dețin datele | Un modul scrie doar în schema lui SQL; citește alt modul doar prin `.Contracts` sau evenimente. Excepție (decizia D1, 13.12.2026): în SQL, modulele citesc direct tabelele Nucleului din lista închisă din [Nucleu §7](../02-module-principale/01-nucleu/NUCLEU.md); seed-urile lor își înregistrează catalogul (permisiuni, roluri, tipuri de documente, tranzacții) | Schimbările rămân locale; un modul se poate rescrie sau extrage | NetArchTest în CI + testul dependențelor SQL (Nucleu §7, decizia D3) |
 | P2 | Contabilitatea e sursa de adevăr financiar | Niciun modul nu scrie note contabile direct; contabilitatea le generează din evenimente prin reguli de contare | Un singur loc pentru logica fiscală; reguli configurabile per firmă | Test de arhitectură + reconciliere automată document ↔ notă |
 | P3 | Documentele validate sunt imutabile | După validare nu se mai modifică nimic; corecția = document de stornare + document nou | Cerință legală și de audit | Trigger SQL care blochează UPDATE pe documente validate |
 | P4 | Perioadele închise sunt închise | Nicio scriere cu dată contabilă într-o perioadă închisă, indiferent de modul | Rapoartele și declarațiile depuse nu se schimbă retroactiv | Verificare centrală în pipeline-ul MediatR + constrângere SQL |
