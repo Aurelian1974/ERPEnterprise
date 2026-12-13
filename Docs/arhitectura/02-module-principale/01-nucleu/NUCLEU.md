@@ -1022,7 +1022,8 @@ Lista închisă (tabele `core`, 13.12.2026): `AddressType`, `ApproverSubstitute`
 | `core.ValueListGroupAncestor` | `(GroupId, AncestorGroupId)` | FK `GroupId`, `AncestorGroupId` | `AncestorGroupId` |
 | `core.ValueListValue` | `Id int` | FK `ValueListId`, `GroupId`; UX `(ValueListId, CodeKey)` | `GroupId`; `NameSearch` |
 | `core.ItemGroup` | `Id int` | FK `ParentId` (arbore) | `ParentId` |
-| `core.CnCode` | `Key varchar(20)` | UX `(Code, ValidFrom) WHERE Code <> ''`; FK `ParentKey` (arbore) | `(Kind, Code)`, `ParentKey` |
+| `core.CnCode` | `Key varchar(16)` | Un rând pe cod (decizia D4 din [planul Nucleului](PLAN-NUCLEU.md), 13.12.2026; nota A6.1 din [A6](../04-achizitii/A6-IMPORT-COSTURI.md)): UX `(Code) WHERE Code IS NOT NULL`, `ValidFrom` / `ValidTo` ale perioadei curente; FK `ParentKey` (arbore) | `(ParentKey, SortOrder)` |
+| `core.CnCodeHistory` | `Id int` | Istoricul versiunilor (D4): `Key`, `Code`, `ValidFrom`, `ValidTo`, `NameRo`, `NameEn`, `SupplementaryUom`, `SourceVersion`, scris de importul anual la fiecare cod nou, eliminat, modificat sau readus; UX `(Key, ValidFrom)`; FK `Key` | `(Code, ValidFrom)` |
 | `core.DeliveryTerm`, `core.TransportMode`, `core.TransactionNature` | `Code` (cod INS) | `TransactionNature` FK `ParentCode` | — |
 | `core.NomenclatureImportBatch`, `core.NomenclatureImportLine` | `Id bigint` | FK `BatchId`; UQ `(BatchId, Nomenclature, Key)` | `(BatchId, ChangeKind)` |
 | `core.Currency` | `Code char(3)` | — | — |
