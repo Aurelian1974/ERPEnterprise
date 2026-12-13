@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
+import { fileToBase64, saveBlob } from '../api/download';
 import type { components } from '../api/schema';
 
 // Predarea la plecare (02.15 M6 3.5; pasul M6.6; ecranul m6-04): lista, fișa, deschiderea, rezolvarea pozițiilor cu documentul generat, închiderea.
@@ -9,6 +10,11 @@ type S = components['schemas'];
 export type Handover = S['EmployeeHandoverDto'];
 export type HandoverItem = S['EmployeeHandoverItemDto'];
 export type HandoverListItem = S['EmployeeHandoverListItemDto'];
+export type HandoverAttachment = S['HandoverAttachmentDto'];
+export type MinimumWage = S['MinimumGrossWageDto'];
+
+/** Temeiul reținerii din salariu (plan 5.3, punctul 1, D1): 1 acordul scris (plafon 5 salarii minime), 2 titlul executoriu, 3 fără reținere. */
+export const WITHHOLDING_BASES = [1, 2, 3] as const;
 
 export const RESOLUTIONS = [1, 2, 3, 4, 5] as const;
 export type Resolution = (typeof RESOLUTIONS)[number];
@@ -60,6 +66,8 @@ export const handoverKeys = {
   all: ['fixed-assets', 'handovers'] as const,
   list: (status: number | undefined) => ['fixed-assets', 'handovers', 'list', status ?? 0] as const,
   one: (id: number) => ['fixed-assets', 'handovers', 'one', id] as const,
+  attachments: (id: number) => ['fixed-assets', 'handovers', 'one', id, 'attachments'] as const,
+  wages: ['fixed-assets', 'minimum-wages'] as const,
 };
 
 export function useHandovers(status: number | undefined) {
@@ -81,6 +89,20 @@ export function useHandover(id: number | undefined) {
   });
 }
 
+export function useHandoverAttachments(id: number) {
+  return useQuery({
+    queryKey: handoverKeys.attachments(id),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/handovers/{id}/attachments', { params: { path: { id } }, signal })),
+  });
+}
+
+export function useMinimumWages() {
+  return useQuery({
+    queryKey: handoverKeys.wages,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/minimum-wages', { signal })),
+  });
+}
+
 export interface GenerateContext {
   readonly transactionId: number;
   readonly date: string;
@@ -98,8 +120,20 @@ export const handoverApi = {
     unwrap(await api.POST('/api/fixed-assets/handovers/{id}/resolve', {
       params: { path: { id } }, body: { id, itemId, resolution, documentType, documentId, rowVersion },
     })),
-  close: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/close', {
-    params: { path: { id } }, body: { id, rowVersion },
+  close: async (id: number, rowVersion: string, withholdingBasis: number | null) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/close', {
+    params: { path: { id } }, body: { id, rowVersion, withholdingBasis },
+  })),
+  attach: async (id: number, file: File) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/attachments', {
+    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file) },
+  })),
+  download: async (id: number, attachment: HandoverAttachment) => {
+    const blob = unwrap(await api.GET('/api/fixed-assets/handovers/{id}/attachments/{attachmentId}', {
+      params: { path: { id, attachmentId: attachment.id } }, parseAs: 'blob',
+    }));
+    saveBlob(blob, attachment.fileName);
+  },
+  addWage: async (validFrom: string, amount: number, legalReference: string) => unwrap(await api.POST('/api/fixed-assets/minimum-wages', {
+    body: { validFrom, amount, legalReference: legalReference.trim() },
   })),
   /** Adaugă bunurile primite de persoană după deschidere (o dare ulterioară), fără anularea predării; întoarce numărul pozițiilor adăugate. */
   refresh: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/refresh', {

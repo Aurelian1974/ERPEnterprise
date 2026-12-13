@@ -20,7 +20,7 @@ public sealed record EmployeeHandoverItemDto(long Id, string Kind, long? AssetId
 
 public sealed record EmployeeHandoverDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
     int? SuccessorEmployeeId, string? SuccessorName, byte Status, string? ChargeTotal, string? Notes, IReadOnlyList<EmployeeHandoverItemDto> Items,
-    byte[] RowVersion);
+    byte[] RowVersion, byte? WithholdingBasis = null, string? WithholdingAmount = null);
 
 public sealed record ThirdPartyAssetDto(long Id, byte Kind, string OffBalanceAccountCode, string? InventoryNumber, string Name, int OwnerPartnerId,
     string OwnerName, string? ContractNumber, DateOnly? ContractStart, DateOnly? ContractEnd, string DeclaredValue, int LocationId, string LocationName,
@@ -77,7 +77,7 @@ internal static class InUseResponses
         [.. h.Items.Select(i => new EmployeeHandoverItemDto(i.Id, i.Kind, i.AssetId, i.InUseRecordId, i.Code, i.Name, i.LocationName,
             FaAmounts.Qty(i.Quantity), FaAmounts.Money(i.Value), i.Resolution, i.ResolutionDocumentType, i.ResolutionDocumentId, i.DocumentNumber,
             i.DocumentTransactionCode, i.DocumentStatus, i.ThirdPartyAssetId))],
-        h.RowVersion);
+        h.RowVersion, h.WithholdingBasis, FaAmounts.Money(h.WithholdingAmount));
 
     public static ThirdPartyAssetDto ToDto(this ThirdPartyAssetData a) => new(a.Id, a.Kind, a.OffBalanceAccountCode, a.InventoryNumber, a.Name,
         a.OwnerPartnerId, a.OwnerName, a.ContractNumber, a.ContractStart, a.ContractEnd, FaAmounts.Money(a.DeclaredValue), a.LocationId, a.LocationName,

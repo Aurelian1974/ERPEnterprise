@@ -14,7 +14,8 @@ import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
-  documentLink, isThirdParty, locationsFor, resolutionsFor, documentPlan, handoverApi, handoverKeys, useHandover, useHandovers, type Handover, type HandoverItem, type Resolution,
+  documentLink, isThirdParty, locationsFor, resolutionsFor, documentPlan, handoverApi, handoverKeys, useHandover, useHandoverAttachments, useHandovers, WITHHOLDING_BASES,
+  type Handover, type HandoverItem, type Resolution,
 } from './handoverApi';
 
 const statusKey = (status: number) => `fa.plp.status.${String(status)}` as TextKey;
@@ -132,6 +133,8 @@ function HandoverPanel({ id }: { readonly id: number }) {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [basis, setBasis] = useState<number | null>(null);
+  const attachments = useHandoverAttachments(id);
   const run = async (action: () => Promise<unknown>, done: TextKey | ((result: unknown) => string)) => {
     setBusy(true);
     setError(undefined);
@@ -158,6 +161,8 @@ function HandoverPanel({ id }: { readonly id: number }) {
         {h.successorName != null && ` · ${t('fa.plp.successor')}: ${h.successorName}`}
         {' · '}{t(statusKey(h.status))}
         {h.chargeTotal != null && ` · ${t('fa.plp.chargeTotal', { value: money(h.chargeTotal) })}`}
+        {h.withholdingAmount != null && h.withholdingBasis != null
+          && ` · ${t('fa.plp.withheld', { value: money(h.withholdingAmount), basis: t(`fa.plp.basis.${String(h.withholdingBasis)}` as TextKey) })}`}
       </p>
       <ErrorBanner message={error} />
       <table className="simple">
@@ -172,12 +177,38 @@ function HandoverPanel({ id }: { readonly id: number }) {
           {h.items.map((item) => <ItemRow key={item.id} handover={h} item={item} editable={editable && !busy} run={run} />)}
         </tbody>
       </table>
+      <fieldset className="stacked">
+        <legend>{t('fa.plp.withholding')}</legend>
+        <p className="muted small">{t('fa.plp.withholdingHelp')}</p>
+        {editable && (
+          <label>{t('fa.plp.basis')}
+            <select className="cell-input" value={basis ?? ''} onChange={(e) => setBasis(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">—</option>
+              {WITHHOLDING_BASES.map((b) => <option key={b} value={b}>{t(`fa.plp.basis.${String(b)}` as TextKey)}</option>)}
+            </select>
+          </label>
+        )}
+        <ul className="plain">
+          {(attachments.data ?? []).map((a) => (
+            <li key={a.id}><button type="button" className="btn ghost small" onClick={() => void handoverApi.download(h.id, a)}>{a.fileName}</button></li>
+          ))}
+        </ul>
+        {editable && (
+          <label className="btn small">{t('fa.plp.attach')}
+            <input type="file" hidden accept=".pdf,.jpg,.jpeg,.png" disabled={busy} onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file !== undefined) void run(() => handoverApi.attach(h.id, file), 'fa.plp.attached');
+            }} />
+          </label>
+        )}
+      </fieldset>
       <div className="actions">
         <button type="button" className="btn ghost" onClick={() => void downloadFile(`/api/fixed-assets/handovers/${String(h.id)}/print`, {}, 'predare.pdf')}>
           {t('fa.plp.print')}</button>
         {editable && (
           <>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion), 'fa.plp.closed')}>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed')}>
               {t('fa.plp.close')}</button>
             <button type="button" className="btn ghost" disabled={busy}
               onClick={() => void run(() => handoverApi.refresh(h.id, h.rowVersion), (r) => t('fa.plp.refreshed', { count: String((r as { added: number }).added) }))}>

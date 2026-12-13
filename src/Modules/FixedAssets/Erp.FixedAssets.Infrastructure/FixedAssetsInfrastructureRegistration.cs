@@ -85,6 +85,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Contracts.IInUseQuery, Application.InUse.InUseQuery>();
         // Predarea la plecare (M6 3.5, pasul M6.6).
         services.AddScoped<Application.InUse.IEmployeeHandoverStore, InUse.EmployeeHandoverStore>();
+        services.AddScoped<Application.InUse.IMinimumGrossWageStore, InUse.MinimumGrossWageStore>();
         services.AddSingleton<Application.InUse.IEmployeeHandoverPrinter, InUse.EmployeeHandoverPrinter>();
         // Bunurile tertilor (M6 3.6, pasul M6.7).
         services.AddScoped<Application.InUse.IThirdPartyAssetStore, InUse.ThirdPartyAssetStore>();
@@ -246,6 +247,9 @@ public sealed class FixedAssetsSqlErrors : ISqlErrorMap
         [65763] = (ErpErrorKind.Conflict, "FA_HANDOVER_STATUS"),
         [65764] = (ErpErrorKind.Conflict, "FA_THIRD_PARTY_STATUS"),
         [65765] = (ErpErrorKind.Conflict, "FA_HANDOVER_NEW_ITEMS"),
+        [65766] = (ErpErrorKind.Validation, "FA_HANDOVER_WITHHOLDING_BASIS"),
+        [65768] = (ErpErrorKind.Conflict, "FA_MINIMUM_WAGE_MISSING"),
+        [65769] = (ErpErrorKind.Conflict, "FA_MINIMUM_WAGE_DATE_CONFLICT"),
         // M7 Inventarierea (M7 7; pasul M7.1).
         [65850] = (ErpErrorKind.Conflict, "FA_COUNT_STATUS"),
         [65851] = (ErpErrorKind.Conflict, "FA_COUNT_OVERLAP"),

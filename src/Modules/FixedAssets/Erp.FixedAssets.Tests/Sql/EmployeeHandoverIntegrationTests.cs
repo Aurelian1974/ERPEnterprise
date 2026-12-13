@@ -198,14 +198,32 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
 
         handover = await Send(new GetEmployeeHandover(opened.Id));
         Assert.All(handover.Items, i => Assert.Equal((byte)3, i.DocumentStatus));
-        var closed = await Send(new CloseEmployeeHandover(opened.Id, handover.RowVersion));
-        Assert.Equal(2_420m, closed.ChargeTotal);
+        // Plan 5.3, punctul 1 (D1): cu sume imputate, temeiul retinerii e obligatoriu; acordul scris se ataseaza; plafonul e de 5 salarii minime brute
+        // de la data plecarii (aici 5 x 400,00 = 2.000,00 sub suma imputata de 2.420,00).
+        Assert.Equal("FA_HANDOVER_WITHHOLDING_BASIS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new CloseEmployeeHandover(opened.Id, handover.RowVersion)))).Code);
+        Assert.Equal("FA_HANDOVER_AGREEMENT_MISSING", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new CloseEmployeeHandover(opened.Id, handover.RowVersion, HandoverWithholdingBases.Agreement)))).Code);
+        await Send(new AttachHandoverDocument(opened.Id, "acord-retinere.pdf", "%PDF-1.4 acord"u8.ToArray()));
+        Assert.Equal("acord-retinere.pdf", (await Send(new GetHandoverAttachments(opened.Id))).Single().FileName);
+        handover = await Send(new GetEmployeeHandover(opened.Id));
+        Assert.Equal("FA_MINIMUM_WAGE_MISSING", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new CloseEmployeeHandover(opened.Id, handover.RowVersion, HandoverWithholdingBases.Agreement)))).Code);
+        Permissions.UnionWith([FixedAssetsPermissions.ConfigurationView, FixedAssetsPermissions.ConfigurationManage]);
+        await Send(new AddMinimumGrossWage(new DateOnly(2026, 1, 1), 400m, "Valoare de test"));
+        Assert.Equal("FA_MINIMUM_WAGE_DATE_CONFLICT", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new AddMinimumGrossWage(new DateOnly(2026, 1, 1), 500m, "Valoare de test")))).Code);
+        Assert.Equal("400.00", (await Send(new GetMinimumGrossWages())).Single().Amount);
+        var closed = await Send(new CloseEmployeeHandover(opened.Id, handover.RowVersion, HandoverWithholdingBases.Agreement));
+        Assert.Equal((2_420m, (decimal?)2_000m), (closed.ChargeTotal, closed.WithholdingAmount));
+        var closedView = await Send(new GetEmployeeHandover(opened.Id));
+        Assert.Equal(((byte?)1, "2000.00"), (closedView.WithholdingBasis, closedView.WithholdingAmount));
         Assert.Equal((byte)3, (await Send(new GetEmployeeHandover(opened.Id))).Status);
 
         var evt = JsonSerializer.Deserialize<PredareLaPlecareInchisa>(await Query<string>(
             "SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.PredareLaPlecareInchisa' AND Payload LIKE @Id ORDER BY Id",
             new { Id = $"%\"employeeHandoverId\":{opened.Id},%" }), Json)!;
-        Assert.Equal((mihnea, 2_420m, 6), (evt.EmployeeId, evt.ChargeTotal, evt.Positions.Count));
+        Assert.Equal((mihnea, 2_420m, 6, (decimal?)2_000m, (byte?)1), (evt.EmployeeId, evt.ChargeTotal, evt.Positions.Count, evt.WithholdingAmount, evt.WithholdingBasis));
 
         // Dupa inchidere se poate deschide o predare noua; fisa tiparita.
         Erp.Pdf.PdfSetup.Configure(null);

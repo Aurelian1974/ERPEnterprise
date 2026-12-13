@@ -88,7 +88,7 @@ public sealed record PredareLaPlecarePozitie(string Kind, long? AssetId, long? I
 /// de lipsa ale pozitiilor, fara TVA, ca la M5.6). Consumatori: 02.11 HR (lichidarea, viitor), Finante (creanta, la factura de imputare V5).
 /// </summary>
 public sealed record PredareLaPlecareInchisa(long EmployeeHandoverId, string Number, int EmployeeId, DateOnly LeaveDate, decimal ChargeTotal,
-    IReadOnlyList<PredareLaPlecarePozitie> Positions) : IntegrationEvent;
+    IReadOnlyList<PredareLaPlecarePozitie> Positions, decimal? WithholdingAmount = null, byte? WithholdingBasis = null) : IntegrationEvent;
 
 /// <summary>
 /// Un bun al tertilor intrat in evidenta, restituit sau anulat (02.15 M6 3.6; pasul M6.7). Kind: 1 chirie sau leasing operational (8031), 2 pastrare,

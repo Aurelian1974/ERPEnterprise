@@ -10,7 +10,7 @@ BEGIN
 
     SELECT h.Id, h.Number, h.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, h.OpenedOn, h.LeaveDate, h.SuccessorEmployeeId,
            CASE WHEN s.Id IS NULL THEN NULL ELSE CONCAT(s.LastName, N' ', s.FirstName) END AS SuccessorName, h.Status, h.ChargeTotal, h.Notes,
-           h.ClosedAt, h.RowVersion
+           h.ClosedAt, h.RowVersion, h.WithholdingBasis, h.WithholdingAmount
     FROM fa.EmployeeHandover AS h
     JOIN core.Employee AS e ON e.Id = h.EmployeeId
     LEFT JOIN core.Employee AS s ON s.Id = h.SuccessorEmployeeId

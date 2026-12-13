@@ -241,6 +241,22 @@ public static class FixedAssetsApiRegistration
             sender.Send(body with { Id = id }, ct)).WithName("ResolveEmployeeHandoverItem").Saves<SavedEmployeeHandover>();
         fa.MapPost("/handovers/{id:long}/close", (long id, CloseEmployeeHandover body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("CloseEmployeeHandover").Saves<ClosedEmployeeHandover>();
+        // Acordul scris sau titlul executoriu al retinerii (plan 5.3, punctul 1, D1).
+        fa.MapGet("/handovers/{id:long}/attachments", (long id, ISender sender, CancellationToken ct) =>
+            sender.Send(new GetHandoverAttachments(id), ct)).WithName("GetHandoverAttachments")
+            .Produces<IReadOnlyList<HandoverAttachmentDto>>().ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapPost("/handovers/{id:long}/attachments", (long id, AttachHandoverDocument body, ISender sender, CancellationToken ct) =>
+            sender.Send(body with { Id = id }, ct)).WithName("AttachHandoverDocument").Saves<int>();
+        fa.MapGet("/handovers/{id:long}/attachments/{attachmentId:int}", async (long id, int attachmentId, ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new DownloadHandoverAttachment(id, attachmentId), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("DownloadHandoverAttachment").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
+        fa.MapGet("/minimum-wages", (ISender sender, CancellationToken ct) => sender.Send(new GetMinimumGrossWages(), ct))
+            .WithName("GetMinimumGrossWages").Produces<IReadOnlyList<MinimumGrossWageDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapPost("/minimum-wages", (AddMinimumGrossWage body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("AddMinimumGrossWage").Saves<int>();
         fa.MapPost("/handovers/{id:long}/refresh", (long id, RefreshEmployeeHandover body, ISender sender, CancellationToken ct) =>
             sender.Send(body with { Id = id }, ct)).WithName("RefreshEmployeeHandover").Saves<RefreshedEmployeeHandover>();
         fa.MapPost("/handovers/{id:long}/cancel", (long id, CancelEmployeeHandover body, ISender sender, CancellationToken ct) =>

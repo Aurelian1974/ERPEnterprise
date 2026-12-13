@@ -31,14 +31,27 @@ public sealed record EmployeeHandoverItemData(long Id, string Kind, long? AssetI
 
 public sealed record EmployeeHandoverData(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
     int? SuccessorEmployeeId, string? SuccessorName, byte Status, decimal? ChargeTotal, string? Notes, IReadOnlyList<EmployeeHandoverItemData> Items,
-    byte[] RowVersion);
+    byte[] RowVersion, byte? WithholdingBasis = null, decimal? WithholdingAmount = null);
+
+/// <summary>Temeiul retinerii din salariu la predarea cu sume imputate (plan 5.3, punctul 1, D1).</summary>
+public static class HandoverWithholdingBases
+{
+    /// <summary>Acordul scris al angajatului, atasat; suma plafonata la 5 salarii minime brute (Codul muncii art. 254 alin. (4)).</summary>
+    public const byte Agreement = 1;
+
+    /// <summary>Titlul executoriu (hotararea), atasat; toata suma (art. 169 alin. (2)).</summary>
+    public const byte EnforceableTitle = 2;
+
+    /// <summary>Fara retinere din salariu: suma se recupereaza pe alta cale.</summary>
+    public const byte None = 3;
+}
 
 public sealed record EmployeeHandoverListItemDto(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
     byte Status, string? ChargeTotal, int Items, int Resolved);
 
 public sealed record SavedEmployeeHandover(long Id, byte[] RowVersion);
 
-public sealed record ClosedEmployeeHandover(long Id, byte[] RowVersion, decimal ChargeTotal);
+public sealed record ClosedEmployeeHandover(long Id, byte[] RowVersion, decimal ChargeTotal, decimal? WithholdingAmount = null);
 
 /// <summary>Added: pozitiile adaugate (bunurile primite dupa deschidere).</summary>
 public sealed record RefreshedEmployeeHandover(long Id, byte[] RowVersion, int Added);
@@ -56,7 +69,7 @@ public interface IEmployeeHandoverStore
     Task<byte[]> ResolveAsync(int companyId, int userId, long id, long itemId, byte? resolution, string? documentType, long? documentId, byte[] rowVersion,
         CancellationToken ct);
 
-    Task<ClosedEmployeeHandover> CloseAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
+    Task<ClosedEmployeeHandover> CloseAsync(int companyId, int userId, long id, byte[] rowVersion, byte? withholdingBasis, CancellationToken ct);
 
     Task<RefreshedEmployeeHandover> RefreshAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct);
 
@@ -87,7 +100,16 @@ public sealed record ResolveEmployeeHandoverItem(long Id, long ItemId, byte? Res
 [Module(FixedAssetsModule.Code)]
 [RequiresPermission(FixedAssetsPermissions.HandoverManage)]
 [Audited("FixedAssets.EmployeeHandover.Close")]
-public sealed record CloseEmployeeHandover(long Id, byte[] RowVersion) : ICommand<ClosedEmployeeHandover>;
+public sealed record CloseEmployeeHandover(long Id, byte[] RowVersion, byte? WithholdingBasis = null) : ICommand<ClosedEmployeeHandover>;
+
+internal sealed class CloseEmployeeHandoverValidator : AbstractValidator<CloseEmployeeHandover>
+{
+    public CloseEmployeeHandoverValidator()
+    {
+        RuleFor(x => x.WithholdingBasis).Must(b => b is null or (>= 1 and <= 3)).WithName("withholdingBasis")
+            .WithMessage("Temeiul reținerii este acordul scris, titlul executoriu sau fără reținere.");
+    }
+}
 
 /// <summary>Adauga bunurile primite de persoana dupa deschidere (o dare ulterioara), fara anularea si redeschiderea predarii (pasul 5.1).</summary>
 [Module(FixedAssetsModule.Code)]
@@ -140,7 +162,7 @@ public interface IEmployeeHandoverPrinter
 }
 
 internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INumberSeriesService numbers, IOutbox outbox, IEmployeeHandoverPrinter printer,
-    ICompanyDirectory companies, ICurrentContext context, IAuditScope audit, TimeProvider time)
+    ICompanyDirectory companies, IAttachmentStore attachments, ICurrentContext context, IAuditScope audit, TimeProvider time)
     : IQueryHandler<GetEmployeeHandovers, IReadOnlyList<EmployeeHandoverListItemDto>>, IQueryHandler<GetEmployeeHandover, EmployeeHandoverDto>,
     ICommandHandler<OpenEmployeeHandover, SavedEmployeeHandover>, ICommandHandler<ResolveEmployeeHandoverItem, SavedEmployeeHandover>,
     ICommandHandler<CloseEmployeeHandover, ClosedEmployeeHandover>, ICommandHandler<CancelEmployeeHandover, SavedEmployeeHandover>,
@@ -173,12 +195,22 @@ internal sealed class EmployeeHandoverHandlers(IEmployeeHandoverStore store, INu
 
     public async Task<ClosedEmployeeHandover> Handle(CloseEmployeeHandover request, CancellationToken cancellationToken)
     {
-        var closed = await store.CloseAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
+        // Acordul scris sau titlul executoriu se ataseaza pe predare inainte de inchidere (plan 5.3, punctul 1, D1).
+        if (request.WithholdingBasis is HandoverWithholdingBases.Agreement or HandoverWithholdingBases.EnforceableTitle
+            && (await attachments.ListAsync(FixedAssetDocumentTypes.EmployeeHandover, request.Id, cancellationToken).ConfigureAwait(false)).Count == 0)
+        {
+            throw ErpException.Conflict("FA_HANDOVER_AGREEMENT_MISSING",
+                "Atașați pe predare acordul scris al angajatului sau titlul executoriu înainte de închidere.");
+        }
+
+        var closed = await store.CloseAsync(context.CompanyId, context.UserId, request.Id, request.RowVersion, request.WithholdingBasis, cancellationToken)
+            .ConfigureAwait(false);
         var handover = await LoadAsync(request.Id, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new PredareLaPlecareInchisa(handover.Id, handover.Number, handover.EmployeeId, handover.LeaveDate, closed.ChargeTotal,
             [.. handover.Items.Select(i => new PredareLaPlecarePozitie(i.Kind, i.AssetId, i.InUseRecordId, i.Name, i.Quantity, i.Value, i.Resolution ?? 0,
-                i.ResolutionDocumentType ?? string.Empty, i.ResolutionDocumentId ?? 0))]), cancellationToken).ConfigureAwait(false);
-        audit.Describe("FixedAssets.EmployeeHandover", request.Id, new { closed.ChargeTotal });
+                i.ResolutionDocumentType ?? string.Empty, i.ResolutionDocumentId ?? 0))], closed.WithholdingAmount, closed.WithholdingAmount is null ? null : request.WithholdingBasis),
+            cancellationToken).ConfigureAwait(false);
+        audit.Describe("FixedAssets.EmployeeHandover", request.Id, new { closed.ChargeTotal, request.WithholdingBasis, closed.WithholdingAmount });
         return closed;
     }
 

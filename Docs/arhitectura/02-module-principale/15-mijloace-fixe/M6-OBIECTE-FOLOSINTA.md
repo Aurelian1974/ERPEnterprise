@@ -84,6 +84,8 @@ La închidere, documentul are toate pozițiile rezolvate și documentele validat
 
 *Precizare 5.1 (13.12.2026):* un bun dat persoanei după deschiderea predării se adaugă pe predarea deschisă (acțiunea „Adaugă bunurile primite”, `fa.usp_EmployeeHandover_Refresh`), fără anulare și redeschidere: mijlocul fix fără poziție în curs, diferența de cantitate și de valoare la obiectul de inventar, bunul terților fără poziție. O poziție e în curs cât timp nu are document validat. Închiderea refuză predarea cu bunuri neadăugate (`65765`). La restituire, ecranul oferă numai locațiile de depozitare a bunurilor folosite (`IsInUseStorage`), la mijloacele fixe și la obiectele de inventar (și în „Mișcări în folosință”).
 
+*Precizare D1 (13.12.2026; decizia responsabilului proiectului, plan 5.3, punctul 1), reținerea din salariu la plecare:* suma imputată rămâne fără TVA. Când predarea are sume imputate persoanei, închiderea cere temeiul reținerii (`WithholdingBasis`, `65766`): 1 acordul scris al angajatului, atașat pe predare; suma de reținut e plafonată la echivalentul a 5 salarii minime brute pe țară de la data plecării (Codul muncii art. 254 alin. (4)); 2 titlul executoriu (art. 169 alin. (2)), atașat, toată suma; 3 fără reținere din salariu (recuperarea pe altă cale), zero. Documentul se atașează din ecran (`/handovers/{id}/attachments`, `core.Attachment`); fără el închiderea e refuzată (`FA_HANDOVER_AGREEMENT_MISSING`). Salariul minim brut e versionat pe dată, pe firmă, cu actul normativ, ca pragul de capitalizare (`fa.MinimumGrossWage`, migrarea `2026.12.259`, Configurare › Mijloace fixe), până la modulul 02.11; lipsa lui la data plecării refuză închiderea cu acord (`65768`). `PredareLaPlecareInchisa` poartă și suma de reținut și temeiul (`WithholdingAmount`, `WithholdingBasis`, câmpuri opționale ale v1). Ajustarea TVA-ului dedus la lipsă (`635` = `4426`) și setarea „suma imputată include TVA-ul ajustat” rămân în plan (5.1, D1b).
+
 ### 3.6 Bunurile terților (`fa.ThirdPartyAsset`)
 
 Evidență fără valoare în bilanț, pentru bunuri care nu sunt ale firmei dar stau la ea: luate cu chirie sau în leasing operațional (`8031`), primite în custodie sau comodat (`8033`), echipamente de la furnizori (de exemplu automat de cafea, frigider de la distribuitor). Câmpuri: proprietarul (partener), contractul (număr, perioadă, link spre contractul de achiziții A1 dacă există), valoarea declarată, contul extrabilanțier, locul și persoana, numărul de inventar opțional (seria `InUseRecordNumber`). Intrarea și ieșirea publică evenimente extrabilanțiere; apar la inventariere (M7) în liste separate și în predarea la plecare.
@@ -182,6 +184,10 @@ public sealed record InUsePositionDto(long InUseRecordId, string? IndividualNumb
 | 65763 | `FA_HANDOVER_STATUS` | 409 | Predarea nu mai este deschisă (pasul M6.6) |
 | 65764 | `FA_THIRD_PARTY_STATUS` | 409 | Bunul terțului nu mai este în evidență: restituit sau anulat (pasul M6.7) |
 | 65765 | `FA_HANDOVER_NEW_ITEMS` | 409 | Persoana a primit bunuri după deschiderea predării; se adaugă înainte de închidere (pasul 5.1, 13.12.2026) |
+| 65766 | `FA_HANDOVER_WITHHOLDING_BASIS` | 400 | Predarea cu sume imputate se închide numai cu temeiul reținerii (Precizare D1) |
+| — | `FA_HANDOVER_AGREEMENT_MISSING` | 409 | Temeiul „acord scris” sau „titlu executoriu” fără documentul atașat pe predare (verificat în aplicație, Precizare D1) |
+| 65768 | `FA_MINIMUM_WAGE_MISSING` | 409 | Salariul minim brut la data plecării nu e configurat (Precizare D1) |
+| 65769 | `FA_MINIMUM_WAGE_DATE_CONFLICT` | 409 | Există deja un salariu minim de la aceeași dată (Precizare D1) |
 | 65770 | `FA_INUSE_COMMITTEE_REQUIRED` | 400 | Casare fără comisie |
 | 65780 | `FA_INUSE_REVERSE_BLOCKED` | 409 | Stornarea dării după mișcări ulterioare ale pozițiilor |
 | 65790 | `FA_INUSE_OPENING_MISMATCH` | 400 | Preluarea inițială nu se potrivește cu soldul `8035` din balanța de deschidere (avertisment blocant, confirmabil cu motiv) |

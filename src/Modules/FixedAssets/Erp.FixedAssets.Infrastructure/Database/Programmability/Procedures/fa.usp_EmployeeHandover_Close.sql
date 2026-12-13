@@ -2,7 +2,8 @@ CREATE OR ALTER PROCEDURE fa.usp_EmployeeHandover_Close
     @CompanyId   int,
     @UserId      int,
     @Id          bigint,
-    @RowVersion  binary(8)
+    @RowVersion  binary(8),
+    @WithholdingBasis tinyint = NULL
 AS
 BEGIN
     -- Inchiderea predarii la plecare (02.15 M6 3.5, M6-A4; pasul M6.6): toate pozitiile rezolvate cu documentul validat (65760); suma de retinut este
@@ -10,11 +11,14 @@ BEGIN
     -- 65763 predarea nu e deschisa, 65016 versiunea. Intoarce RowVersion si suma; al doilea set: pozitiile cu rezolvarea, pentru eveniment.
     -- Pasul M7.7b: bunul tertilor cere rezolvarea, iar restituirea cere bunul restituit (din ecranul bunurilor tertilor, cu nota lui); la inchidere
     -- bunul predat succesorului trece la acesta, iar cel ramas pe locatie ramane fara persoana.
+    -- Plan 5.3, punctul 1 (D1): cu suma imputata, temeiul retinerii e obligatoriu (65766): 1 acordul scris (atasat, verificat de aplicatie), suma
+    -- de retinut plafonata la 5 salarii minime brute de la data plecarii (Codul muncii art. 254 alin. (4); salariul lipsa: 65768); 2 titlul
+    -- executoriu (atasat), toata suma; 3 fara retinere din salariu (recuperarea pe alta cale), zero.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @Current binary(8), @EmployeeId int, @SuccessorId int;
-    SELECT @Status = Status, @Current = RowVersion, @EmployeeId = EmployeeId, @SuccessorId = SuccessorEmployeeId
+    DECLARE @Status tinyint, @Current binary(8), @EmployeeId int, @SuccessorId int, @LeaveDate date;
+    SELECT @Status = Status, @Current = RowVersion, @EmployeeId = EmployeeId, @SuccessorId = SuccessorEmployeeId, @LeaveDate = LeaveDate
     FROM fa.EmployeeHandover WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 65015, N'Predarea la plecare nu există în firma curentă.', 1;
@@ -58,14 +62,32 @@ BEGIN
                 WHERE i.EmployeeHandoverId = @Id AND i.ResolutionDocumentType = 'FixedAssets.AssetDisposal' AND c.Treatment = 1
                   AND c.EmployeeId = @EmployeeId), 0);
 
+    DECLARE @Withholding decimal(19,2) = NULL;
+    IF @Charge > 0
+    BEGIN
+        IF @WithholdingBasis IS NULL
+            THROW 65766, N'Predarea are sume imputate: alegeți temeiul reținerii (acordul scris al angajatului, titlul executoriu sau fără reținere din salariu).', 1;
+        IF @WithholdingBasis = 1
+        BEGIN
+            DECLARE @Wage decimal(19,2) = (SELECT TOP (1) Amount FROM fa.MinimumGrossWage
+                                           WHERE CompanyId = @CompanyId AND ValidFrom <= @LeaveDate ORDER BY ValidFrom DESC);
+            IF @Wage IS NULL
+                THROW 65768, N'Salariul minim brut pe țară la data plecării nu este configurat (Configurare › Mijloace fixe).', 1;
+            SET @Withholding = CASE WHEN @Charge < 5 * @Wage THEN @Charge ELSE 5 * @Wage END;
+        END
+        ELSE
+            SET @Withholding = CASE @WithholdingBasis WHEN 2 THEN @Charge ELSE 0 END;
+    END;
+
     UPDATE b SET EmployeeId = CASE i.Resolution WHEN 1 THEN @SuccessorId ELSE NULL END, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.ThirdPartyAsset AS b
     JOIN fa.EmployeeHandoverItem AS i ON i.ThirdPartyAssetId = b.Id
     WHERE i.EmployeeHandoverId = @Id AND i.Resolution IN (1, 3);
 
     UPDATE fa.EmployeeHandover
-    SET Status = 3, ChargeTotal = @Charge, ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    SET Status = 3, ChargeTotal = @Charge, WithholdingBasis = CASE WHEN @Charge > 0 THEN @WithholdingBasis END, WithholdingAmount = @Withholding,
+        ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;
 
-    SELECT RowVersion, ChargeTotal FROM fa.EmployeeHandover WHERE Id = @Id;
+    SELECT RowVersion, ChargeTotal, WithholdingAmount FROM fa.EmployeeHandover WHERE Id = @Id;
 END;

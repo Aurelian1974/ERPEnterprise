@@ -13,6 +13,8 @@ import {
   amountText, fixedAssetApi, fixedAssetKeys, parseAmount, useAssetThresholds, useFixedAssetSettings, type FixedAssetSettings,
 } from './fixedAssetsApi';
 import { AnalyticAllocationSection } from './AnalyticAllocationSection';
+import { handoverApi, handoverKeys, useMinimumWages } from './handoverApi';
+import { money } from './DocumentParts';
 
 /** Documentele care pot trece prin „De aprobat” (M1 3.11 RequireApprovalKinds), in ordinea ecranului. */
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
@@ -40,6 +42,7 @@ export function FixedAssetSettingsTab({ user }: { readonly user: CurrentUser }) 
     <>
       <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />
       <ThresholdsSection canSave={canSave} />
+      <MinimumWagesSection canSave={canSave} />
       {(settings.data.placementAccountAnalytics > 0 || settings.data.custodyAccountAnalytics) && <AnalyticAllocationSection canSave={canSave} />}
     </>
   );
@@ -189,6 +192,62 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
 }
 
 /** Pragul de capitalizare (M1 3.4): istoric pe date, un rand nou la schimbarea legii; randurile existente nu se modifica. */
+/** Salariul minim brut pe tara, versionat (plan 5.3, punctul 1, D1): plafonul retinerii din salariu cu acordul angajatului la predarea la plecare. */
+function MinimumWagesSection({ canSave }: { readonly canSave: boolean }) {
+  const wages = useMinimumWages();
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const [validFrom, setValidFrom] = useState('');
+  const [amount, setAmount] = useState('');
+  const [reference, setReference] = useState('');
+  const [error, setError] = useState<string | undefined>();
+  const [saving, setSaving] = useState(false);
+  const value = parseAmount(amount);
+  const invalid = validFrom === '' || value === undefined || value <= 0 || reference.trim() === '';
+  const add = async () => {
+    setError(undefined);
+    setSaving(true);
+    try {
+      await handoverApi.addWage(validFrom, value ?? 0, reference);
+      await queryClient.invalidateQueries({ queryKey: handoverKeys.wages });
+      setValidFrom('');
+      setAmount('');
+      setReference('');
+      notify(t('fa.cfg.wageAdded'));
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="card">
+      <h2>{t('fa.cfg.wages')}</h2>
+      <p className="muted small">{t('fa.cfg.wagesHelp')}</p>
+      {wages.isError && <LoadError message={wages.error.message} onRetry={() => void wages.refetch()} />}
+      <table className="simple">
+        <thead>
+          <tr><th scope="col">{t('fa.threshold.validFrom')}</th><th scope="col" className="num">{t('fa.threshold.amount')}</th><th scope="col">{t('fa.threshold.reference')}</th></tr>
+        </thead>
+        <tbody>
+          {(wages.data ?? []).map((r) => (
+            <tr key={r.id}><td>{formatDate(new Date(`${r.validFrom}T12:00:00`))}</td><td className="num">{money(r.amount)}</td><td>{r.legalReference}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {canSave && (
+        <div className="form-grid">
+          <label>{t('fa.threshold.validFrom')}<DateInput value={validFrom} onChange={setValidFrom} aria-label={t('fa.threshold.validFrom')} /></label>
+          <label>{t('fa.threshold.amount')}<input className="cell-input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label>{t('fa.threshold.reference')}<input className="cell-input" maxLength={200} value={reference} onChange={(e) => setReference(e.target.value)} /></label>
+          <button type="button" className="btn" disabled={saving || invalid} onClick={() => void add()}>{t('fa.cfg.wageAdd')}</button>
+        </div>
+      )}
+      <ErrorBanner message={error} />
+    </section>
+  );
+}
+
 function ThresholdsSection({ canSave }: { readonly canSave: boolean }) {
   const thresholds = useAssetThresholds();
   const queryClient = useQueryClient();
