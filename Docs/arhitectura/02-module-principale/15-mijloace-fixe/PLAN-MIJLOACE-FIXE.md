@@ -458,7 +458,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - Bonul de consum: listele primitorilor pentru un gestionar fără drepturile Nucleului; mai mulți primitori pe o linie la darea automată (M6.2).
 - Inventarierea: componentele (fișe cu părinte) în listă (M7.1). Ca linii proprii ar apărea ca lipsă, deși se inventariază odată cu bunul principal; cere decizia: afișare informativă sub bunul principal, fără scanare proprie (propunere), sau linii scanabile. Restul punctului făcut la 13.12.2026 (sesiunea 4, S5): sursa liniei noi în avertisment, decizia atașată, coloanele valorii de inventar și deprecierii (M7, precizarea 5.1 la M7.1).
-- Bunurile terților: legătura cu contractul de achiziții (A1) (M6.7). Depinde de Achiziții: modulul nu are încă o entitate de contract cu furnizorul (nici tabel, nici contract public); se face după ce A o adaugă. Numărul de inventar din serie făcut la 13.12.2026 (sesiunea 4, S6; M6, precizarea 5.1 la M6.7).
 - Metodele fiscale pe grupele necorporale (M1), regula verificată la 13.12.2026 pe textul consolidat al art. 28 alin. (9) (M1, precizarea 5.1 la 3.6): marcajul pe grupă „brevet de invenție” / „program informatic”; brevetele: liniară, degresivă sau accelerată; programele: liniară sau degresivă, pe 3 ani, fără accelerată; celelalte necorporale: liniară. Deblocat (sesiunea 4 îl marcase blocat până la verificarea textului).
 - Metoda superaccelerată (art. 28 alin. (8^1)–(8^3), OUG 8/2026): activele noi din subgrupele 2.1 și 2.4 puse în funcțiune în 2026, cel mult 65 % în primul an (profilul limitează acum procentul la 50 %); de citit întâi alin. (8^2) și (8^3) (condițiile) (M1, M3).
 
@@ -552,6 +551,7 @@ Nu se închid în Mijloace fixe.
 - **02.13:** trimiterea lunară pe e-mail a rapoartelor (M7.4).
 - **02.08:** citirile utilajelor (`CitireUtilajInregistrata`) (M3).
 - **Achiziții (A2):** marcajul de imobilizare pe linia necesarului, pentru achizițiile planificate în proiecție (M3).
+- **Achiziții (A1):** legătura bunului terților cu contractul de achiziții (M6.7). Modulul nu are încă o entitate de contract cu furnizorul (nici tabel, nici contract public); până atunci contractul rămâne numărul și perioada pe bun. Numărul de inventar din serie s-a făcut la 13.12.2026 (sesiunea 4, S6). Mutat din 5.1 la 13.12.2026.
 - **Stocuri:** intrarea S2 a plusului de obiecte de inventar și a bunului extra trecut la o grupă OB (M7.3); `BarcodeCamera` în inventarul stocurilor S6 (M7.2).
 - **Nucleu:** notificările pentru bunul terților negăsit și pentru confirmarea anuală (M7.3, M6.5).
 - **Nucleu:** vederea responsabilului de loc restrânsă la locațiile lui (M6 §8) cere aplicarea domeniului atribuirii de rol (`DimensionScope`, `HasPermission(..., DimensionRef)`), pe care `HttpCurrentContext` îl ignoră încă; până atunci rolul vede toată firma (M6.5; constatat la 13.12.2026).
