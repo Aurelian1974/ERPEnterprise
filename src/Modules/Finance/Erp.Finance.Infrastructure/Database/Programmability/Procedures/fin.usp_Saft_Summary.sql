@@ -8,12 +8,15 @@ BEGIN
     -- (notele si registrul), comparata la generare (51944) si la reinchiderea lunii.
     SET NOCOUNT ON;
     DECLARE @Entries int, @Lines int, @Debit decimal(19,2), @Credit decimal(19,2), @Partners int, @Invoices int, @Hash int;
-    SELECT @Entries = COUNT(*), @Debit = ISNULL(SUM(TotalDebit), 0), @Credit = ISNULL(SUM(TotalCredit), 0),
-        @Hash = ISNULL(CHECKSUM_AGG(CHECKSUM(Id, Number, TotalDebit, TotalCredit, Status, JournalId)), 0)
+    SELECT @Hash = ISNULL(CHECKSUM_AGG(CHECKSUM(Id, Number, TotalDebit, TotalCredit, Status, JournalId)), 0)
     FROM fin.JournalEntry WHERE CompanyId = @CompanyId AND Status >= 2 AND AccountingDate BETWEEN @From AND @To;
-    SELECT @Lines = COUNT(*), @Partners = COUNT(DISTINCT l.PartnerId)
-    FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
-    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @From AND @To;
+    -- Notele, liniile si rulajele raportate: fara postarile in partida simpla din clasa 8 si fara clasa 9 (ca fin.usp_Saft_Segments).
+    SELECT @Entries = COUNT(DISTINCT l.EntryId), @Lines = COUNT(*), @Partners = COUNT(DISTINCT l.PartnerId),
+        @Debit = ISNULL(SUM(CASE WHEN l.Side = 1 THEN l.AmountRon END), 0), @Credit = ISNULL(SUM(CASE WHEN l.Side = 2 THEN l.AmountRon END), 0)
+    FROM fin.JournalLine AS l
+    JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+    JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @From AND @To AND a.IsOffBalance = 0 AND a.IsManagement = 0;
     SELECT @Invoices = COUNT(DISTINCT CONCAT(SourceDocumentType, '|', SourceDocumentId)),
         @Hash = @Hash ^ ISNULL(CHECKSUM_AGG(CHECKSUM(Id, BaseRon, VatRon, OperationTypeCode)), 0)
     FROM fin.VatEntry WHERE CompanyId = @CompanyId AND DocumentDate BETWEEN @From AND @To;

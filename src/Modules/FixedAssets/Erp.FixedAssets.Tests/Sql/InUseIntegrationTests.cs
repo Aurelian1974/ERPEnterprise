@@ -144,6 +144,23 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
         await Post(issued.Id);
         Assert.Equal([("8035", 3_720m, 0m)], await Entries(issued.Id));
 
+        // D406 (plan 5.4, 13.12.2026): postarile in partida simpla din clasa 8 nu intra in registrul notelor nici in totaluri; contul 8035 ramane in
+        // nomenclatorul conturilor, cu soldurile.
+        var (entry, journal) = await Query<(long, int)>("SELECT Id, JournalId FROM fin.JournalEntry WHERE SourceDocumentType = N'FixedAssets.InUseIssue' AND SourceDocumentId = @Id",
+            new { Id = issued.Id });
+        await InTransaction(async sp =>
+        {
+            var saft = sp.GetRequiredService<Erp.Finance.Application.Declarations.ISaftStore>();
+            var month = new DateOnly(Date.Year, Date.Month, 1);
+            var end = month.AddMonths(1).AddDays(-1);
+            Assert.DoesNotContain(await saft.LedgerPageAsync(Database.CompanyId, journal, month, end, 0, 0, int.MaxValue, Ct), l => l.EntryId == entry);
+            var parts = await saft.SegmentsAsync(Database.CompanyId, month, end, int.MaxValue, Ct);
+            Assert.All(parts, p => Assert.Equal(p.TotalDebit, p.TotalCredit));
+            var summary = await saft.SummaryAsync(Database.CompanyId, month, end, Ct);
+            Assert.Equal((parts.Sum(p => p.Entries), summary.TotalDebit), (summary.Entries, summary.TotalCredit));
+            Assert.Contains((await saft.MasterDataAsync(Database.CompanyId, month, end, Ct)).Accounts, a => a.Code == "8035");
+        });
+
         // Darea validata nu se mai anuleaza (65750).
         Assert.Equal("FA_INUSE_STATUS", await Error(() => Send(new CancelInUseIssue(issued.Id, issued.RowVersion))));
     }

@@ -511,19 +511,19 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 
 ### 5.4 Verificări externe
 
-Cer un instrument sau un consultant din afara proiectului.
+Cer un instrument sau un consultant din afara proiectului. Răspunsurile din 13.12.2026 sunt în documentul de lucru [Puncte fiscale deschise](Puncte-fiscale-deschise-D406-aport-reevaluare-micro.md) (versiunea 2, cu sursele; nu e opinia unui consultant fiscal autorizat); ce s-a aplicat e mai jos.
 
-- D406 active și D101 validate cu DUKIntegrator (acum numai cu XSD; `d406t` față de `d406`, antetul și spațiul de nume; D101 cu `P8`) (M7.6, M4.4; Finanțe 4.3, C4).
-- Codurile de tranzacție D406 10 (modernizare) și 130 (predarea în OB, gruparea), cu un consultant fiscal (M7.6).
-- Clasa 8 în SAF-T: o tranzacție cu `8035` are debit ≠ credit în fișier; de stabilit dacă se raportează în D406 (M6.1).
-- Formulele F40 la fiecare versiune a formularului (M7.5).
-- Cu un consultant fiscal, punctele marcate „confirmare fiscală” de expertul contabil (12.12.2026): regimul fiscal al aportului (transfer de active, art. 32–33, sau aport simplu), valoarea fiscală a titlurilor și impozitarea rezervei la aportul simplu (răspunsurile 1 și 7); recuperarea fiscală a surplusului la reevaluarea fișei cu valoarea netă zero (6); `7584` în baza microîntreprinderii în 2027 (11).
+- **Deschis:** D406 active și D101 validate cu DUKIntegrator (M7.6, M4.4; Finanțe 4.3, C4). XSD-ul nu ajunge (DUK aplică și regulile de business). Schema publicată (`Ro_SAFT_Schema_v249_2025.xsd`) are spațiul de nume `mfp:anaf:dgti:d406t:declaratie:v1`, iar `d406t` e tipul de test (ANAF nu păstrează datele); aplicația scrie `d406`, de confirmat cu DUK. D101 se validează pe versiunea pentru 2026, încă nepublicată (proiectul ANAF după OUG 8/2026). DUKIntegrator cere Java, care nu e în mediul proiectului (13.12.2026): verificarea o face cine are instrumentul.
+- **Închis (13.12.2026):** codurile D406 active: modernizarea pe 130 (nomenclatorul nu are cod propriu; varianta defensivă, aleasă de responsabilul proiectului în documentul de lucru), predarea în OB pe 130 (era deja), gruparea și divizarea fișelor (restructurarea) pe 40, numărate și la transferurile fișei (`fa.usp_Saft_Assets`, M7, Precizare 5.4).
+- **Închis (13.12.2026):** clasa 8 în SAF-T: conturile se raportează cu soldurile, postările în partidă simplă nu; clasa 9 deloc (întrebările frecvente SAF-T v1.2, ghidul D406). Făcut în Finanțe: procedurile D406 scot liniile pe conturi `IsOffBalance` și `IsManagement` din registrul notelor, din segmente și din totaluri (M6, Precizare 5.4; C4 nota C4.5d).
+- **Închis (13.12.2026), regulă de proces:** formulele F40 se țin pe an de raportare și se reverifică la fiecare ordin anual de închidere (5.6).
+- **Închis (13.12.2026):** punctele „confirmare fiscală” ale expertului contabil. Aportul (1): `IMF-APT` e aport simplu (fișe izolate; art. 32 cere o ramură de activitate cu activele și pasivele ei, care nu e operație a modulului); titlurile au valoarea fiscală egală cu valoarea de aport, deci nu cer a doua valoare; `668` rămâne; venitul din `768` e impozabil la aport, pe regula generală (C4). Rezerva la aportul simplu (7): citirea A (impozabilă la aport) implicită, cu setarea firmei „Rezerva din reevaluare impozabilă la aport” pentru citirea B (M5, Precizare 5.4). Surplusul la fișa cu valoarea netă zero (6): valoarea fiscală include surplusul, amortizarea lui e deductibilă, iar rezerva se impozitează concomitent (art. 26 alin. (6)); efectul net e zero și programul face deja așa (transferul lunar pe regimul TAX), fără testul vechi pe valoarea fiscală rămasă (M4, Precizare 5.4). `7584` la micro (11): nu intră în bază și nici în plafon (art. 53 alin. (1) lit. d)); rămâne la Finanțe (5.5, C4).
 
 ### 5.5 Dependențe de alte module
 
 Nu se închid în Mijloace fixe.
 
-- **Finanțe (C4), din răspunsurile contabilului (12.12.2026):** `7584` impozabil la profit și scos din baza micro, amortizarea fiscală a bunurilor donate sau găsite plus deductibilă (11); TVA-ul autofacturii în baza creditului de sponsorizare și plafonul de 3‰ cumulat pe an (4); rândul 8 din D101 după deductibilitatea ieșirii (7).
+- **Finanțe (C4), din răspunsurile contabilului (12.12.2026):** `7584` impozabil la profit și scos din baza micro și din plafonul de venituri (confirmat la 13.12.2026, art. 53 alin. (1) lit. d); de reverificat forma codului la 1 ianuarie 2027), amortizarea fiscală a bunurilor donate sau găsite plus deductibilă (11); TVA-ul autofacturii în baza creditului de sponsorizare și plafonul de 3‰ cumulat pe an (4); rândul 8 din D101 după deductibilitatea ieșirii (7).
 - **Vânzări:** regimul TVA pe `FV-MF` (normal, scutit art. 292, taxare inversă art. 331, scutit cu opțiune), mențiunea pe factură, verificarea codului de TVA al clientului la data livrării, literele i)–l) cu dată de valabilitate (răspunsul 13).
 - **Finanțe (C4):** valorile fiscale `DisposedTaxNetValue`, `ShortageNonDeductible`, `SponsorshipValue` în D101; TVA-ul donației (autofactura pe valoarea netă) și plafonul de 3‰ al sponsorizării; ajustarea TVA dedus la lipsuri, nedeductibilitatea și dovezile „acoperită de asigurare” (M5.5, M5.6, M5.7).
 - **Finanțe:** `IAssetCountResultQuery` în registrul-inventar 14-1-2 (M7.3); șabloanele de note recurente cer echilibrul pe toate liniile, deci nu acceptă clasa 8 (M6.1); încasarea imputărilor (M5.7).
@@ -552,3 +552,4 @@ Comportament ales, fără acțiune până la o cerere.
 - Ecranul „Mișcări în folosință” nu are machetă (M6.3).
 - Procesul-verbal cu comisia se semnează pe hârtie și nu se atașează automat (decis la 12.12.2026) (M4.10).
 - Planul-umbră al transferului `105` = `1175` e refăcut lunar numai la metoda liniară; la degresiv și accelerat rămâne cota istorică a primei reevaluări (M4.4; răspunsul 5).
+- Formulele F40 se reverifică manual la fiecare ordin anual de închidere, care schimbă rândurile și corelațiile; se țin pe an de raportare (M7.5; închis din 5.4 la 13.12.2026).

@@ -11549,6 +11549,8 @@ export const ro = {
   'fa.cfg.revaluationMethod.2': 'Brută (recalculare proporțională)',
   'fa.cfg.surplus': 'Transferul rezervei din reevaluare',
   'fa.cfg.surplusHelp': 'Când trece surplusul din reevaluare în rezultatul reportat (105 = 1175).',
+  'fa.cfg.contributionReserve': 'Rezerva din reevaluare impozabilă la aport',
+  'fa.cfg.contributionReserveHelp': 'La aportul simplu, rezerva rămasă pe fișă intră în rezultatul fiscal al perioadei aportului (rândul 8 din D101). Debifat, rezerva nu se impozitează la aport. Notați poziția aleasă în politica fiscală.',
   'fa.cfg.policyText': 'Politica contabilă pentru fișele cu valoarea netă zero',
   'fa.cfg.policyTextHelp': 'Textul tipărit în procesul-verbal de reevaluare când o fișă reevaluată avea valoarea netă zero (de exemplu regula aplicată pentru costul de înlocuire).',
   'fa.cfg.surplus.1': 'Lunar, pe măsura amortizării',

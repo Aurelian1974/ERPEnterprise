@@ -274,3 +274,13 @@ Implementare: două ramuri, comutate pe regimul fiscal al perioadei. De reverifi
 - [SoftOne, manual D406 (nomenclator mișcări active)](https://wikiromania.softone.ro/home/efactura-etransport-saft/saft/d406-saf-t-2/)
 - [Keez, glosar D406](https://www.keez.ro/glosar/declaratia-informativa-d406)
 - [StartupCafe, proiect modificare D101](https://startupcafe.ro/proiect-anaf-pentru-modificarea-declaratiei-privind-impozitul-pe-profit-formular-101-si-101-grup-fiscal-111569)
+
+## Aplicarea în ERP (13.12.2026)
+
+- Punctul 2: varianta defensivă. Modernizarea pe 130, predarea în OB pe 130, gruparea și divizarea fișelor pe 40.
+- Punctul 3: făcut în Finanțe. Conturile de clasa 8 apar cu soldurile, postările lor nu; clasa 9 nu apare.
+- Punctele 5a–5d: `IMF-APT` rămâne aport simplu, cu o singură valoare fiscală pe titlu (valoarea de aport); `668` rămâne; `768` intră în rezultatul fiscal pe regula generală.
+- Punctul 6: programul aplică deja regula (transferul lunar al rezervei pe regimul TAX); nu se adaugă testul pe valoarea fiscală rămasă.
+- Punctul 7: citirea A implicită, cu setarea firmei „Rezerva din reevaluare impozabilă la aport” pentru citirea B.
+- Punctul 11: rămâne la Finanțe (C4), în dependențele planului (5.5).
+- Punctele 1 și 4: verificarea cu DUKIntegrator rămâne externă (cere Java, care nu e în mediul proiectului); formulele F40 se reverifică la fiecare ordin anual.

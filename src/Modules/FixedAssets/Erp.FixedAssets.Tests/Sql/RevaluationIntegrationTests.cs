@@ -237,4 +237,50 @@ public sealed class RevaluationIntegrationTests(FixedAssetsDatabase database) : 
         Assert.True(left > 0m);
         Assert.Equal(left, await Taxable() - before);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A4")]
+    public async Task The_tax_reserve_left_at_a_simple_contribution_is_taxable_by_default_and_latent_with_the_setting_off()
+    {
+        // Plan 5.4 (13.12.2026), citirea A: aportul simplu e scadere din gestiune, rezerva TAX ramasa devine impozabila la aport; cu
+        // ContributionReserveTaxable = 0 (citirea B) nu intra in RevaluationReserveTaxable.
+        Allow();
+        var building = await Building("Hală aport Dej", 400_000m, 80_000m, 48);
+        await Revalue(building, 360_000m);
+        Assert.Equal(40_000m, (await Balance(building, "TAX")).Reserve);
+
+        async Task<decimal> Taxable()
+        {
+            FiscalDepreciationSummaryDto? summary = null;
+            await InTransaction(async sp => summary = await sp.GetRequiredService<IFiscalDepreciationQuery>().GetSummaryAsync(Database.CompanyId, 2026, 12, Ct));
+            return summary!.RevaluationReserveTaxable;
+        }
+
+        var partner = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Asociat Aport SRL', 1, @Fiscal, 1, 0, 1, N'Str. Exemplu 5', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = "P" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Fiscal = Random.Shared.Next(1000000, 9999999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        var before = await Taxable();
+        var saved = await Send(new CreateAssetDisposal(await Transaction("IMF-APT"), new DateOnly(2026, 12, 28), null, partner, null,
+            [new AssetDisposalLineInput(building, 350_000m)], null, ContractRef: "Hotărârea AGA 9/2026", InvestmentAccountCode: "261"));
+        var draft = await Send(new GetAssetDisposal(saved.Id));
+        await Send(new ValidateAssetDisposal(draft.Id, draft.RowVersion));
+        var left = await Query<decimal>("""
+            SELECT k.RevaluationReserve FROM fa.AssetDisposalLine AS l JOIN fa.AssetDisposalLineBook AS k ON k.AssetDisposalLineId = l.Id AND k.BookCode = 'TAX'
+            WHERE l.AssetDisposalId = @Id AND l.AssetId = @Asset
+            """, new { draft.Id, Asset = building });
+        Assert.True(left > 0m);
+        Assert.Equal(left, await Taxable() - before);
+
+        await Execute("UPDATE fa.FixedAssetSettings SET ContributionReserveTaxable = 0 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        try
+        {
+            Assert.Equal(before, await Taxable());
+        }
+        finally
+        {
+            await Execute("UPDATE fa.FixedAssetSettings SET ContributionReserveTaxable = 1 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        }
+    }
 }

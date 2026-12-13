@@ -28474,6 +28474,8 @@ export interface components {
             openingRequiresBalance: boolean;
             /** @default null */
             revaluationPolicyText?: string | null;
+            /** @default true */
+            contributionReserveTaxable: boolean;
         };
         ForecastConstructionDto: {
             /** Format: int64 */

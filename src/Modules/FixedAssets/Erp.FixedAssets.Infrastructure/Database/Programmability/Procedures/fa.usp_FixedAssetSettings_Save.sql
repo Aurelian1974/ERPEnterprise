@@ -24,7 +24,8 @@ CREATE OR ALTER PROCEDURE fa.usp_FixedAssetSettings_Save
     @CustodyAccountAnalytics    bit = NULL,
     @InUsePersonAnalytics       bit = NULL,
     @OpeningRequiresBalance     bit = NULL,
-    @RevaluationPolicyText      nvarchar(2000) = NULL
+    @RevaluationPolicyText      nvarchar(2000) = NULL,
+    @ContributionReserveTaxable bit = NULL
 AS
 BEGIN
     -- Salvarea setarilor firmei (02.15 M1 3.11). IfrsEnabledAt se pune la prima activare a regimului IFRS si se pastreaza (4.5).
@@ -72,6 +73,8 @@ BEGIN
         -- Textul politicii contabile din procesul-verbal de reevaluare (raspunsul 6); NULL = neschimbat, gol = sters.
         RevaluationPolicyText = CASE WHEN @RevaluationPolicyText IS NULL THEN RevaluationPolicyText
                                      ELSE NULLIF(TRIM(@RevaluationPolicyText), N'') END,
+        -- Rezerva din reevaluare impozabila la aportul simplu (plan 5.4, citirea A); NULL = neschimbat.
+        ContributionReserveTaxable = ISNULL(@ContributionReserveTaxable, ContributionReserveTaxable),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE CompanyId = @CompanyId;
 

@@ -72,6 +72,15 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
             FixedAssetsPermissions.DisposalValidate, FixedAssetsPermissions.DisposalApprove]);
         var van = await Asset("Autoutilitară (D406 active)", 60_000m);
         await Scrap(van);
+        // Plan 5.4 (13.12.2026): modernizarea pe 130 (varianta defensivă), gruparea fișelor pe 40, numărată la transferuri. Mișcări cu efect net zero
+        // pe o fișă proprie, ca registrul celorlalte teste să rămână neatins.
+        var press = await Asset("Presă (D406 coduri)", 10_000m);
+        var pressNumber = await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = press });
+        await Execute("""
+            INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, GrossDelta, DocumentType, DocumentId, CreatedBy)
+            VALUES (@Id, 'BOOK', '20261101', 'IMPROVEMENT', 500, 'FixedAssets.AssetValueChange', -1, 1),
+                   (@Id, 'BOOK', '20261101', 'MERGE_OUT', -500, 'FixedAssets.AssetRestructure', -1, 1);
+            """, new { Id = press });
         var number = await Query<string>("SELECT InventoryNumber FROM fa.Asset WHERE Id = @Id", new { Id = van });
         var fiscal = Random.Shared.Next(1000000, 9999999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         await Execute("""
@@ -89,6 +98,9 @@ public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Equal(0m, asset.BookValueEnd);
         Assert.Equal("liniara", asset.DepreciationMethod);
         Assert.Equal(new SaftAssetSupplierDto("Auto Distribuție SRL", fiscal, "Str. Fabricii 3", "Cluj-Napoca", "RO"), asset.Supplier);
+        Assert.Equal(new HashSet<string> { "10", "30", "130", "40" }, data.Transactions.Where(t => t.InventoryNumber == pressNumber).Select(t => t.TypeCode).ToHashSet());
+        var pressed = data.Assets.Single(a => a.InventoryNumber == pressNumber);
+        Assert.Equal((10_500m, -500m, 10_000m), (pressed.Additions, pressed.Transfers, pressed.GrossEnd));
         var types = data.Transactions.Where(t => t.InventoryNumber == number).Select(t => t.TypeCode).ToHashSet();
         Assert.Superset(new HashSet<string> { "10", "30", "50" }, types);
         var scrap = data.Transactions.Single(t => t.InventoryNumber == number && t.TypeCode == "50");

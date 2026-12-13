@@ -706,3 +706,5 @@ Criteriile M1-A4, M1-A5 și M1-A10 sunt critice: calculatorul de plan e folosit 
 | 14 | Plaja de erori și rolurile | `65000–65999` (64000 e a schemei `ids`), împărțită pe părți ca în 7; rolurile noi Contabil mijloace fixe, Administrator patrimoniu, Șef administrativ, Responsabil de loc, plus Membru comisie extins | 7, 8 | ✓ Aprobat autonom (27.11.2026) |
 
 *Precizare 5.1 (13.12.2026, sesiunea 7, E19j):* previzualizarea planului de amortizare din profil (totalurile pe ani și lunile: valoarea netă la început, amortizarea, valoarea netă la sfârșit) pleacă spre ecran ca text (UI-05). Profilurile rămân cu numere, fiind citite și salvate pe același tip.
+
+*Precizare 5.4 (13.12.2026):* setarea „Rezerva din reevaluare impozabilă la aport” (`ContributionReserveTaxable`, implicit bifată) alege cum se tratează fiscal rezerva rămasă la aportul simplu (M5, Precizare 5.4).

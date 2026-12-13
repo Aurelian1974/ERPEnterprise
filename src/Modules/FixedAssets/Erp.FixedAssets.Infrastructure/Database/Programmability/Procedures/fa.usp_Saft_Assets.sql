@@ -18,7 +18,8 @@ BEGIN
            SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.GrossDelta ELSE 0 END) AS GrossBegin,
            SUM(l.GrossDelta) AS GrossEnd,
            SUM(CASE WHEN l.PeriodDate >= @FromMonth AND l.MovementType IN ('INTAKE', 'IMPROVEMENT') THEN l.GrossDelta ELSE 0 END) AS Additions,
-           SUM(CASE WHEN l.PeriodDate >= @FromMonth AND l.MovementType IN ('RECLASS', 'TRANSFER') THEN l.GrossDelta ELSE 0 END) AS Transfers,
+           SUM(CASE WHEN l.PeriodDate >= @FromMonth AND l.MovementType IN ('RECLASS', 'TRANSFER', 'COMPOSE', 'MERGE_OUT', 'MERGE_IN', 'SPLIT_OUT', 'SPLIT_IN')
+                    THEN l.GrossDelta ELSE 0 END) AS Transfers,
            SUM(CASE WHEN l.PeriodDate >= @FromMonth AND l.MovementType = 'DISPOSAL' THEN -l.GrossDelta ELSE 0 END) AS Disposals,
            SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.GrossDelta - l.DepreciationDelta - l.ImpairmentDelta ELSE 0 END) AS BookValueBegin,
            SUM(CASE WHEN l.PeriodDate >= @FromMonth AND l.MovementType = 'DEPRECIATION' THEN l.DepreciationDelta ELSE 0 END) AS DepreciationForPeriod,
@@ -59,10 +60,17 @@ BEGIN
     SELECT m.FirstId AS Id, m.AssetId, m.InventoryNumber, m.MovementType,
            CASE m.MovementType
                WHEN 'INTAKE' THEN CASE WHEN t.Behavior = 'Intake.CountSurplus' THEN '80' ELSE '10' END
-               WHEN 'IMPROVEMENT' THEN '10'
+               -- Plan 5.4 (13.12.2026, varianta defensiva aleasa de responsabilul proiectului): modernizarea pe 130 („Alte tranzactii”), nomenclatorul
+               -- neavand cod propriu; gruparea si divizarea fiselor (restructurarea) pe 40, valoarea trecand intre fise fara sa iasa din registru.
+               WHEN 'IMPROVEMENT' THEN '130'
                WHEN 'DEPRECIATION' THEN '30'
                WHEN 'RECLASS' THEN '40'
                WHEN 'TRANSFER' THEN '40'
+               WHEN 'COMPOSE' THEN '40'
+               WHEN 'MERGE_OUT' THEN '40'
+               WHEN 'MERGE_IN' THEN '40'
+               WHEN 'SPLIT_OUT' THEN '40'
+               WHEN 'SPLIT_IN' THEN '40'
                WHEN 'DISPOSAL' THEN CASE dsp.DisposalKind WHEN 'SALE' THEN '20' WHEN 'SCRAP' THEN '50' WHEN 'SHORTAGE' THEN '90' WHEN 'DONATION' THEN '120'
                                     ELSE '130' END
                WHEN 'IMPAIRMENT' THEN CASE WHEN m.ImpairmentDelta >= 0 THEN '100' ELSE '110' END

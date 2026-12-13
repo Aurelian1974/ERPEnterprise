@@ -288,3 +288,5 @@ Machetele sunt în [ecrane/m6-obiecte-folosinta/](ecrane/m6-obiecte-folosinta/).
 | 8 | Confirmarea primirii | În aplicație, de către persoană („Bunurile mele”), o dată la dare și anual la inventariere | ✓ Aprobat autonom |
 | 9 | Bunurile terților | Evidență în M6 (`8031`, `8033`), inventariate separat | ✓ Aprobat autonom |
 | 10 | Fișa OB | În M6, pe persoană și pe locație, cu mijloacele fixe ale persoanei opțional | ✓ Aprobat autonom |
+
+*Precizare 5.4 (13.12.2026):* nota `8035` în partidă simplă nu intră în D406: Finanțele raportează contul de clasa 8 numai cu soldurile (`GeneralLedgerAccounts`), fără postările lui în `GeneralLedgerEntries`, iar clasa 9 deloc (întrebările frecvente SAF-T v1.2; ghidul contribuabilului D406). Nota fără linii de bilanț lipsește din fișier și din totaluri.

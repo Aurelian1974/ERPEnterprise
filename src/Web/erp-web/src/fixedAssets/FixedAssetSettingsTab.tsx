@@ -19,7 +19,7 @@ export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT'
 
 type ToggleKey = 'ifrsBookEnabled' | 'autoCommissionOnIntake' | 'depreciationByCostCenter' | 'conservationSuspendsBook' | 'conservationSuspendsTax'
   | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook' | 'custodyAccountAnalytics'
-  | 'inUsePersonAnalytics' | 'openingRequiresBalance';
+  | 'inUsePersonAnalytics' | 'openingRequiresBalance' | 'contributionReserveTaxable';
 type ChoiceKey = 'intakeFromInvoiceMode' | 'depreciationPostingDetail' | 'revaluationMethod' | 'revaluationSurplusTransfer' | 'belowThresholdPolicy'
   | 'inUseTracking' | 'componentDefault' | 'placementAccountAnalytics';
 
@@ -139,6 +139,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           {toggle('fa.cfg.suspendsBook', 'fa.cfg.suspendsBookHelp', 'conservationSuspendsBook')}
           {choice('fa.cfg.revaluationMethod', 'fa.cfg.revaluationMethodHelp', 'revaluationMethod', [[1, 'fa.cfg.revaluationMethod.1'], [2, 'fa.cfg.revaluationMethod.2']])}
           {choice('fa.cfg.surplus', 'fa.cfg.surplusHelp', 'revaluationSurplusTransfer', [[1, 'fa.cfg.surplus.1'], [2, 'fa.cfg.surplus.2']])}
+          {toggle('fa.cfg.contributionReserve', 'fa.cfg.contributionReserveHelp', 'contributionReserveTaxable')}
           <label className="setting-row block">
             <span><strong>{t('fa.cfg.policyText')}</strong><span className="muted small block">{t('fa.cfg.policyTextHelp')}</span></span>
             <textarea className="cell-input" rows={3} maxLength={2000} value={draft.revaluationPolicyText ?? ''} disabled={!canSave}

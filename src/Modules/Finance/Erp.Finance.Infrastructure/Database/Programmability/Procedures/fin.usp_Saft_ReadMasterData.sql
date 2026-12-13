@@ -10,7 +10,8 @@ BEGIN
     SELECT a.Code, a.Name, s.SaftAccountCode
     FROM fin.GlAccount AS a JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId AND c.Kind = 1
     OUTER APPLY fin.ufn_SaftAccountCode(a.Id) AS s
-    WHERE a.IsPostable = 1 AND (a.CompanyId IS NULL OR a.CompanyId = @CompanyId);
+    -- Clasa 9 (gestiune) nu se raporteaza; clasa 8 da, cu soldurile (plan MF 5.4, 13.12.2026; intrebarile frecvente SAF-T v1.2).
+    WHERE a.IsPostable = 1 AND a.IsManagement = 0 AND (a.CompanyId IS NULL OR a.CompanyId = @CompanyId);
 
     SELECT p.Id, p.Code, p.Name, p.FiscalCode, p.PartnerType, p.CountryCode, p.City, p.Address, p.IsCustomer, p.IsSupplier
     FROM core.Partner AS p
