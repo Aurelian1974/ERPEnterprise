@@ -32564,6 +32564,10 @@ export interface components {
             /** Format: int64 */
             intakeId: null | number;
             intakeDocument: null | string;
+            /** Format: date */
+            allocatedOn: string;
+            classificationCode: null | string;
+            locationName: null | string;
         };
         NumberSeriesDto: {
             /** Format: int32 */

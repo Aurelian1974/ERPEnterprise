@@ -103,6 +103,7 @@ public static class FixedAssetsInfrastructureRegistration
         services.AddScoped<Application.Reports.IRegisterReportStore, Reports.RegisterReportStore>();
         services.AddScoped<Application.Reports.IFixedAssetDashboardStore, Reports.FixedAssetDashboardStore>();
         services.AddSingleton<Application.Reports.IAssetSheetPrinter, Reports.AssetSheetPrinter>();
+        services.AddSingleton<Application.Reports.INumberRegisterPrinter, Reports.NumberRegisterPrinter>();
         services.AddScoped<Application.Reports.IDisposalReportStore, Reports.DisposalReportStore>();
         services.AddScoped<Application.Operations.IOperationFormStore, Operations.OperationFormStore>();
         services.AddSingleton<Application.Operations.IOperationFormPrinter, Operations.OperationFormPrinter>();

@@ -17,7 +17,7 @@ export const IN_USE_GROUPINGS = [1, 2, 3, 4, 5] as const;
 
 export const registerReportKeys = {
   groupBalance: (from: string, to: string, book: string) => ['fixed-assets', 'reports', 'group-balance', from, to, book] as const,
-  statement: (month: string, groupId: number | null) => ['fixed-assets', 'reports', 'depreciation-statement', month, groupId] as const,
+  statement: (month: string, groupId: number | null, book: string) => ['fixed-assets', 'reports', 'depreciation-statement', month, groupId, book] as const,
   numbers: (search: string, flags: string, offset: number) => ['fixed-assets', 'reports', 'number-register', search, flags, offset] as const,
   inUse: (asOf: string, groupBy: number) => ['fixed-assets', 'reports', 'in-use-grouped', asOf, groupBy] as const,
 };
@@ -37,15 +37,29 @@ export function useAssetGroupBalance(year: number, toMonth: string, bookCode: st
   });
 }
 
-export function useDepreciationStatement(periodMonth: string, assetGroupId: number | null) {
+export function useDepreciationStatement(periodMonth: string, assetGroupId: number | null, bookCode = 'BOOK') {
   return useQuery({
-    queryKey: registerReportKeys.statement(periodMonth, assetGroupId),
+    queryKey: registerReportKeys.statement(periodMonth, assetGroupId, bookCode),
     enabled: periodMonth !== '',
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/depreciation-statement', {
-      params: { query: assetGroupId === null ? { periodMonth } : { periodMonth, assetGroupId } }, signal,
+      params: { query: assetGroupId === null ? { periodMonth, bookCode } : { periodMonth, bookCode, assetGroupId } }, signal,
     })),
   });
+}
+
+/** Regimurile situatiei amortizarii (plan 5.1, E7): contabil, fiscal, IFRS. */
+export const STATEMENT_BOOKS = ['BOOK', 'TAX', 'IFRS'] as const;
+
+/** Calea formularului 14-2-1 cu filtrele registrului. */
+export function numberRegisterPrintPath(f: NumberFilters): string {
+  const query = new URLSearchParams({
+    includeDisposed: String(f.includeDisposed), includeCancelled: String(f.includeCancelled), includeComponents: String(f.includeComponents),
+  });
+  if (f.search.trim() !== '') {
+    query.set('search', f.search.trim());
+  }
+  return `/api/fixed-assets/reports/number-register/print?${query.toString()}`;
 }
 
 export interface NumberFilters {

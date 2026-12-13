@@ -589,6 +589,14 @@ public static class FixedAssetsApiRegistration
                 ISender sender, CancellationToken ct) => sender.Send(new GetInventoryNumberRegister(search, includeDisposed ?? true, includeCancelled ?? true,
                     includeComponents ?? true, offset ?? 0, take ?? 100), ct))
             .WithName("GetInventoryNumberRegister").Produces<NumberRegisterDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        fa.MapGet("/reports/number-register/print", async (string? search, bool? includeDisposed, bool? includeCancelled, bool? includeComponents,
+                ISender sender, CancellationToken ct) =>
+            {
+                var file = await sender.Send(new PrintInventoryNumberRegister(search, includeDisposed ?? true, includeCancelled ?? true,
+                    includeComponents ?? true), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("PrintInventoryNumberRegister").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status403Forbidden);
         fa.MapGet("/reports/in-use-grouped", (DateOnly? asOf, byte? groupBy, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetInUseGroupedReport(asOf, groupBy ?? InUseGroupings.ItemGroup), ct))
             .WithName("GetInUseGroupedReport").Produces<InUseGroupedDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exportQuery, reportFrom, reportSections, visibleReports } from './reportsApi';
+import { numberRegisterPrintPath } from './registerReportsApi';
 
 describe('Mijloace fixe › rapoartele (M2.7f)', () => {
   it('intrările în perioadă cer dreptul de valori', () => {
@@ -86,6 +87,9 @@ describe('Mijloace fixe › registrele (M7.4)', () => {
     expect(exportQuery('group-balance', filters, 'Excel')).toEqual({ from: '2026-01-01', to: '2026-11-01', format: 'Excel' });
     expect(exportQuery('depreciation-statement', { ...filters, assetGroupId: 7 }, 'Pdf')).toEqual({ periodMonth: '2026-11-01', assetGroupId: 7, format: 'Pdf' });
     expect(exportQuery('number-register', filters, 'Csv')).toEqual({ format: 'Csv' });
+    expect(exportQuery('depreciation-statement', { ...filters, bookCode: 'TAX' }, 'Excel')).toEqual({ periodMonth: '2026-11-01', bookCode: 'TAX', format: 'Excel' });
+    expect(numberRegisterPrintPath({ search: ' MF ', includeDisposed: true, includeCancelled: false, includeComponents: true }))
+      .toBe('/api/fixed-assets/reports/number-register/print?includeDisposed=true&includeCancelled=false&includeComponents=true&search=MF');
     expect(exportQuery('in-use-grouped', filters, 'Excel')).toEqual({ to: '2026-12-31', days: 2, format: 'Excel' });
   });
 });

@@ -7,8 +7,9 @@ import { formatAmount } from '../finance/cashApi';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { useAssetGroups } from './fixedAssetsApi';
+import { PdfButton } from './PdfButton';
 import {
-  IN_USE_GROUPINGS, REGISTER_PAGE_SIZE, numberStatusKey, useAssetGroupBalance, useDepreciationStatement, useInUseGrouped, useNumberRegister,
+  IN_USE_GROUPINGS, REGISTER_PAGE_SIZE, STATEMENT_BOOKS, numberRegisterPrintPath, numberStatusKey, useAssetGroupBalance, useDepreciationStatement, useInUseGrouped, useNumberRegister,
   type NumberFilters,
 } from './registerReportsApi';
 
@@ -96,14 +97,16 @@ export function GroupBalanceReport({ year, month, onYear, onMonth }: {
   );
 }
 
-export function DepreciationStatementReport({ month, groupId, onMonth, onGroup }: {
+export function DepreciationStatementReport({ month, groupId, bookCode, onMonth, onGroup, onBook }: {
   readonly month: string;
   readonly groupId: number | null;
+  readonly bookCode: string;
   readonly onMonth: (v: string) => void;
   readonly onGroup: (v: number | null) => void;
+  readonly onBook: (v: string) => void;
 }) {
   const groups = useAssetGroups();
-  const report = useDepreciationStatement(month, groupId);
+  const report = useDepreciationStatement(month, groupId, bookCode);
   const data = report.data;
   return (
     <>
@@ -113,6 +116,11 @@ export function DepreciationStatementReport({ month, groupId, onMonth, onGroup }
           <select value={groupId ?? ''} onChange={(e) => onGroup(idOf(e.target.value))}>
             <option value="">{t('fa.reg.allGroups')}</option>
             {(groups.data ?? []).filter((g) => g.nature !== 5).map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>)}
+          </select>
+        </label>
+        <label>{t('fa.forecast.book')}{' '}
+          <select value={bookCode} onChange={(e) => onBook(e.target.value)}>
+            {STATEMENT_BOOKS.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
         </label>
       </div>
@@ -174,6 +182,7 @@ export function NumberRegisterReport() {
           {toggle('includeCancelled', 'fa.reg.includeCancelled')}
           {toggle('includeComponents', 'fa.reg.includeComponents')}
         </div>
+        <PdfButton path={numberRegisterPrintPath(filters)} fileName="registru-numere.pdf" label={t('fa.reg.printForm')} />
       </div>
       {report.isError && <LoadError message={problemMessage(report.error)} onRetry={() => void report.refetch()} />}
       {data !== undefined && (
@@ -188,7 +197,7 @@ export function NumberRegisterReport() {
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.assetId}>
-                  <td><Link to={`/mijloace-fixe/fise?id=${r.assetId}`} className="mono">{r.inventoryNumber}</Link></td><td>{dateText(r.intakeDate)}</td>
+                  <td><Link to={`/mijloace-fixe/fise?id=${r.assetId}`} className="mono">{r.inventoryNumber}</Link></td><td title={`${t('fa.reg.intakeDate')} ${dateText(r.intakeDate)}`}>{dateText(r.allocatedOn)}</td>
                   <td>{r.name}{r.parentInventoryNumber != null && <span className="muted small">{` · ${t('fa.asset.componentOf', { number: r.parentInventoryNumber })}`}</span>}</td>
                   <td>{r.intakeDocument ?? '—'}</td><td className="mono">{r.assetGroupCode}</td>
                   <td>{t(numberStatusKey(r.status))}{r.disposalDate != null && ` · ${dateText(r.disposalDate)}`}</td>

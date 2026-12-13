@@ -81,14 +81,16 @@ export const STALE_DAYS = 30;
 export function exportQuery(code: FaReport,
   filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string;
     readonly employeeId?: number | null; readonly atDate?: string; readonly year?: number; readonly assetGroupId?: number | null;
-    readonly groupBy?: number; readonly transactionTypeId?: number | null },
+    readonly groupBy?: number; readonly transactionTypeId?: number | null; readonly bookCode?: string },
   format: string): Record<string, string | number> {
   if (code === 'group-balance') {
     return { from: `${String(filters.year ?? 0)}-01-01`, to: filters.month ?? '', format };
   }
   if (code === 'depreciation-statement') {
-    return filters.assetGroupId == null ? { periodMonth: filters.month ?? '', format }
-      : { periodMonth: filters.month ?? '', assetGroupId: filters.assetGroupId, format };
+    // Regimul (plan 5.1, E7) trece in export numai cand nu e cel contabil, implicit pe server.
+    const book = filters.bookCode !== undefined && filters.bookCode !== 'BOOK' ? { bookCode: filters.bookCode } : {};
+    return filters.assetGroupId == null ? { periodMonth: filters.month ?? '', ...book, format }
+      : { periodMonth: filters.month ?? '', assetGroupId: filters.assetGroupId, ...book, format };
   }
   if (code === 'number-register') {
     return { format };

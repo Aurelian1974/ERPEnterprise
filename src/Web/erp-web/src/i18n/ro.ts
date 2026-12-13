@@ -10893,6 +10893,8 @@ export const ro = {
   'fa.reg.includeComponents': 'Componente',
   'fa.reg.number': 'Nr. inventar',
   'fa.reg.allocated': 'Data alocării',
+  'fa.reg.intakeDate': 'Data intrării',
+  'fa.reg.printForm': 'Registrul (formular tipizat)',
   'fa.reg.name': 'Denumire',
   'fa.reg.document': 'Document',
   'fa.reg.status': 'Situație',

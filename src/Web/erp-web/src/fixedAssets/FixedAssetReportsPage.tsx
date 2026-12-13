@@ -44,6 +44,7 @@ export function FixedAssetReportsPage() {
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [assetGroupId, setAssetGroupId] = useState<number | null>(null);
   const [transactionTypeId, setTransactionTypeId] = useState<number | null>(null);
+  const [bookCode, setBookCode] = useState('BOOK');
   const [groupBy, setGroupBy] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -61,7 +62,7 @@ export function FixedAssetReportsPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId, groupBy, transactionTypeId }, format));
+      await downloadFile(`/api/fixed-assets/reports/${report}/export`, exportQuery(report, { minAgeDays, days, from, to, month, employeeId, atDate, year, assetGroupId, groupBy, transactionTypeId, bookCode }, format));
       notify(t('fa.report.downloaded'));
     } catch (e) {
       setError(problemMessage(e));
@@ -121,7 +122,8 @@ export function FixedAssetReportsPage() {
         {report === 'recovered-materials' && <RecoveredMaterialsReport from={from} to={to} onFrom={setFrom} onTo={setTo} />}
         {report === 'number-register' && <NumberRegisterReport />}
         {report === 'group-balance' && <GroupBalanceReport year={year} month={month} onYear={setYear} onMonth={setMonth} />}
-        {report === 'depreciation-statement' && <DepreciationStatementReport month={month} groupId={assetGroupId} onMonth={setMonth} onGroup={setAssetGroupId} />}
+        {report === 'depreciation-statement' && <DepreciationStatementReport month={month} groupId={assetGroupId} bookCode={bookCode} onMonth={setMonth} onGroup={setAssetGroupId}
+          onBook={setBookCode} />}
         {report === 'in-use-grouped' && <InUseGroupedReport atDate={atDate} groupBy={groupBy} onDate={setAtDate} onGroupBy={setGroupBy} />}
       </section>
     </div>

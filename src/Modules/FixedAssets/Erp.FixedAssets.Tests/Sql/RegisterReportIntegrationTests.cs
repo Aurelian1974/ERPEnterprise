@@ -142,12 +142,17 @@ public sealed class RegisterReportIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal(1, (await Send(new GetInventoryNumberRegister("Stivuitor rap"))).TotalCount);
         Assert.Equal(2, (await Send(new GetInventoryNumberRegister(Take: 2))).Rows.Count);
 
+        // Plan 5.1 (sesiunea 6, E7): numarul se da la validare, deci data alocarii e ziua de azi; formularul 14-2-1 se tipareste.
+        Assert.Equal(Erp.FixedAssets.Domain.BusinessDay.Today(TimeProvider.System), row.AllocatedOn);
+        Assert.NotEmpty((await Send(new PrintInventoryNumberRegister(number))).Content);
+
         // Situatia amortizarii: fisa noua are valoarea bruta si nicio amortizare.
         var statement = await Send(new GetDepreciationStatement(December));
         var line = statement.Rows.Single(r => r.AssetId == assetId);
         Assert.Equal(98_400m, Amount(line.GrossValue));
         Assert.Equal(0m, Amount(line.Accumulated));
         Assert.Equal(98_400m, Amount(line.NetValue));
+        Assert.Contains((await Send(new GetDepreciationStatement(December, AssetBooks.Tax))).Rows, r => r.AssetId == assetId);
 
         // Obiectele de inventar in folosinta pe locatie: pozitia data in folosinta apare cu valoarea ei.
         var issue = await Send(new CreateInUseIssue(await Transaction("OBF-INI"), new DateOnly(2026, 12, 1), null,

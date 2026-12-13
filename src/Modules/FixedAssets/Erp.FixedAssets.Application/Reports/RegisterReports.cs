@@ -24,7 +24,7 @@ public sealed record DepreciationStatementRow(long AssetId, string InventoryNumb
 
 public sealed record NumberRegisterRow(long AssetId, string InventoryNumber, string Name, DateOnly IntakeDate, byte Status, DateOnly? DisposalDate,
     long? ParentAssetId, string? ParentInventoryNumber, string AssetGroupCode, long? IntakeId, string? IntakeNumber, string? IntakeTransactionCode,
-    int TotalCount);
+    int TotalCount, DateOnly AllocatedOn, string? ClassificationCode, string? LocationName, string? SerialNumber);
 
 public sealed record NumberRegisterSummary(string? LastNumber, int Numbers, int DisposedThisYear, int Cancelled);
 
@@ -66,7 +66,8 @@ public sealed record DepreciationStatementDto(DateOnly PeriodMonth, string BookC
     IReadOnlyList<DepreciationStatementGroupDto> Groups, string MonthAmount, string YearAmount, string Accumulated);
 
 public sealed record NumberRegisterRowDto(long AssetId, string InventoryNumber, string Name, DateOnly IntakeDate, byte Status, DateOnly? DisposalDate,
-    string? ParentInventoryNumber, string AssetGroupCode, long? IntakeId, string? IntakeDocument);
+    string? ParentInventoryNumber, string AssetGroupCode, long? IntakeId, string? IntakeDocument, DateOnly AllocatedOn, string? ClassificationCode,
+    string? LocationName);
 
 public sealed record NumberRegisterDto(IReadOnlyList<NumberRegisterRowDto> Rows, int TotalCount, string? LastNumber, int Numbers, int DisposedThisYear,
     int Cancelled);
@@ -89,6 +90,15 @@ public interface IRegisterReportStore
     Task<IReadOnlyList<InUseGroupedRow>> InUseGroupedAsync(int companyId, DateOnly asOf, byte groupBy, CancellationToken ct);
 
     Task<AssetSheetData?> SheetAsync(int companyId, long assetId, string bookCode, CancellationToken ct);
+}
+
+/// <summary>Randul registrului numerelor tiparit (formularul 14-2-1): coloanele 1-5.</summary>
+public sealed record NumberRegisterFormLine(string InventoryNumber, string? ClassificationCode, string Description, string? LocationName, string Remarks);
+
+/// <summary>Tiparirea registrului numerelor de inventar (QuestPDF, Infrastructure).</summary>
+public interface INumberRegisterPrinter
+{
+    byte[] Print(IReadOnlyList<NumberRegisterFormLine> lines, CompanySnapshotDto company);
 }
 
 /// <summary>Tiparirea fisei mijlocului fix (QuestPDF, Infrastructure).</summary>
@@ -146,6 +156,12 @@ public sealed record GetInUseGroupedReport(DateOnly? AsOf = null, byte GroupBy =
 [RequiresPermission(FixedAssetsPermissions.AssetViewValues)]
 public sealed record PrintAssetSheet(long AssetId, string BookCode = AssetBooks.Book) : IQuery<ExportedFile>;
 
+/// <summary>Registrul numerelor de inventar tiparit (formularul 14-2-1, PDF), cu filtrele ecranului; toate numerele, nu o pagina (plan 5.1, E7).</summary>
+[Module(FixedAssetsModule.Code)]
+[RequiresPermission(FixedAssetsPermissions.AssetView)]
+public sealed record PrintInventoryNumberRegister(string? Search = null, bool IncludeDisposed = true, bool IncludeCancelled = true,
+    bool IncludeComponents = true) : IQuery<ExportedFile>;
+
 internal static class RegisterReportRules
 {
     private static readonly Dictionary<string, string> Operations = new(StringComparer.Ordinal)
@@ -158,6 +174,25 @@ internal static class RegisterReportRules
     };
 
     public static string Money(decimal value) => RegisterMoney.Text(value, true)!;
+
+    /// <summary>Randul formularului 14-2-1: denumirea cu seria; in „Alte mentiuni” data alocarii, documentul de intrare, componenta si situatia.</summary>
+    public static NumberRegisterFormLine FormLine(NumberRegisterRow r)
+    {
+        var remarks = new List<string> { $"alocat {ReportText.Day(r.AllocatedOn)}" };
+        if (r.IntakeTransactionCode is not null)
+        {
+            remarks.Add(r.IntakeNumber is null ? r.IntakeTransactionCode : $"{r.IntakeTransactionCode} {r.IntakeNumber}");
+        }
+
+        if (r.ParentInventoryNumber is not null)
+        {
+            remarks.Add($"componentă a {r.ParentInventoryNumber}");
+        }
+
+        remarks.Add(r.DisposalDate is { } d ? $"{RegisterReportTables.Status(r.Status)} {ReportText.Day(d)}" : RegisterReportTables.Status(r.Status));
+        return new NumberRegisterFormLine(r.InventoryNumber, r.ClassificationCode, r.SerialNumber is null ? r.Name : $"{r.Name}, seria {r.SerialNumber}",
+            r.LocationName, string.Join(" · ", remarks));
+    }
 
     /// <summary>
     /// Randurile fisei tipizate: o operatie pe document, in ordinea jurnalului; amortizarea lunara se aduna pe an („Amortizare 2026 (9 luni)”), datata la
@@ -232,10 +267,10 @@ internal static class RegisterReportRules
 }
 
 internal sealed class RegisterReportHandlers(IRegisterReportStore store, IBalanceQuery balances, IAssetSheetPrinter printer, ICompanyDirectory companies,
-    ICurrentContext context, TimeProvider time)
+    INumberRegisterPrinter numberPrinter, ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetAssetGroupBalance, AssetGroupBalanceDto>, IQueryHandler<GetDepreciationStatement, DepreciationStatementDto>,
     IQueryHandler<GetInventoryNumberRegister, NumberRegisterDto>, IQueryHandler<GetInUseGroupedReport, InUseGroupedDto>,
-    IQueryHandler<PrintAssetSheet, ExportedFile>
+    IQueryHandler<PrintAssetSheet, ExportedFile>, IQueryHandler<PrintInventoryNumberRegister, ExportedFile>
 {
     public async Task<AssetGroupBalanceDto> Handle(GetAssetGroupBalance request, CancellationToken cancellationToken)
     {
@@ -300,7 +335,8 @@ internal sealed class RegisterReportHandlers(IRegisterReportStore store, IBalanc
             request.IncludeComponents, request.Offset, request.Take, BusinessDay.Today(time).Year, cancellationToken).ConfigureAwait(false);
         return new NumberRegisterDto(
             [.. rows.Select(r => new NumberRegisterRowDto(r.AssetId, r.InventoryNumber, r.Name, r.IntakeDate, r.Status, r.DisposalDate, r.ParentInventoryNumber,
-                r.AssetGroupCode, r.IntakeId, r.IntakeNumber is null ? r.IntakeTransactionCode : $"{r.IntakeTransactionCode} {r.IntakeNumber}"))],
+                r.AssetGroupCode, r.IntakeId, r.IntakeNumber is null ? r.IntakeTransactionCode : $"{r.IntakeTransactionCode} {r.IntakeNumber}",
+                r.AllocatedOn, r.ClassificationCode, r.LocationName))],
             rows.Count == 0 ? 0 : rows[0].TotalCount, summary.LastNumber, summary.Numbers, summary.DisposedThisYear, summary.Cancelled);
     }
 
@@ -313,6 +349,26 @@ internal sealed class RegisterReportHandlers(IRegisterReportStore store, IBalanc
             [.. rows.Select(r => new InUseGroupedRowDto(r.KeyId, r.KeyCode, r.KeyName, r.Positions, r.Quantity.ToString("0.######", CultureInfo.InvariantCulture),
                 RegisterReportRules.Money(r.Value), r.AverageAgeDays))],
             rows.Sum(r => r.Positions), RegisterReportRules.Money(rows.Sum(r => r.Value)));
+    }
+
+    public async Task<ExportedFile> Handle(PrintInventoryNumberRegister request, CancellationToken cancellationToken)
+    {
+        var today = BusinessDay.Today(time);
+        var rows = new List<NumberRegisterRow>();
+        while (true)
+        {
+            var (page, _) = await store.NumberRegisterAsync(context.CompanyId, request.Search, request.IncludeDisposed, request.IncludeCancelled,
+                request.IncludeComponents, rows.Count, 500, today.Year, cancellationToken).ConfigureAwait(false);
+            rows.AddRange(page);
+            if (page.Count < 500 || rows.Count >= page[0].TotalCount)
+            {
+                break;
+            }
+        }
+
+        var company = await companies.GetAtAsync(context.CompanyId, today, cancellationToken).ConfigureAwait(false);
+        var content = numberPrinter.Print([.. rows.Select(RegisterReportRules.FormLine)], company);
+        return new ExportedFile($"registru-numere-{today:yyyyMMdd}.pdf", "application/pdf", content);
     }
 
     public async Task<ExportedFile> Handle(PrintAssetSheet request, CancellationToken cancellationToken)
@@ -393,11 +449,12 @@ internal static class RegisterReportTables
                     while (page.Rows.Count == 500 && rows.Count < page.TotalCount);
 
                     return (new ReportTable("Registrul numerelor de inventar", "Registru numere", [
-                            new("number", "Nr. inventar"), new("date", "Data alocării"), new("name", "Denumire"), new("document", "Document"),
-                            new("group", "Grupa"), new("status", "Situație"), new("disposal", "Data ieșirii"),
+                            new("number", "Nr. inventar"), new("date", "Data alocării"), new("intake", "Data intrării"), new("name", "Denumire"),
+                            new("classification", "Cod de clasificare"), new("document", "Document"), new("group", "Grupa"), new("location", "Locul"),
+                            new("status", "Situație"), new("disposal", "Data ieșirii"),
                         ],
-                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.InventoryNumber, ReportText.Day(r.IntakeDate), r.Name, r.IntakeDocument, r.AssetGroupCode,
-                            Status(r.Status), r.DisposalDate is { } d ? ReportText.Day(d) : null])],
+                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.InventoryNumber, ReportText.Day(r.AllocatedOn), ReportText.Day(r.IntakeDate), r.Name,
+                            r.ClassificationCode, r.IntakeDocument, r.AssetGroupCode, r.LocationName, Status(r.Status), r.DisposalDate is { } d ? ReportText.Day(d) : null])],
                         [$"Ultimul număr alocat {page.LastNumber}; {page.Numbers} numere; ieșite în {today.Year}: {page.DisposedThisYear}; anulate: {page.Cancelled}"]),
                         $"registru-numere-{today:yyyyMMdd}");
                 }

@@ -2,6 +2,7 @@ using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Reports;
+using Erp.FixedAssets.Domain;
 
 namespace Erp.FixedAssets.Infrastructure.Reports;
 
@@ -31,7 +32,9 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<NumberRow>().ConfigureAwait(false)).Select(r => new NumberRegisterRow(r.AssetId, r.InventoryNumber, r.Name,
             DateOnly.FromDateTime(r.IntakeDate), r.Status, Day(r.DisposalDate), r.ParentAssetId, r.ParentInventoryNumber, r.AssetGroupCode, r.IntakeId,
-            r.IntakeNumber, r.IntakeTransactionCode, r.TotalCount)).ToList();
+            r.IntakeNumber, r.IntakeTransactionCode, r.TotalCount, r.AllocatedAt is { } at
+                ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), BusinessDay.Zone))
+                : DateOnly.FromDateTime(r.IntakeDate), r.ClassificationCode, r.LocationName, r.SerialNumber)).ToList();
         var summary = await grid.ReadSingleAsync<SummaryRow>().ConfigureAwait(false);
         return (rows, new NumberRegisterSummary(summary.LastNumber, summary.Numbers ?? 0, summary.DisposedThisYear ?? 0, summary.Cancelled ?? 0));
     }
@@ -72,7 +75,7 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
 
     private sealed record NumberRow(long AssetId, string InventoryNumber, string Name, DateTime IntakeDate, byte Status, DateTime? DisposalDate,
         long? ParentAssetId, string? ParentInventoryNumber, string AssetGroupCode, long? IntakeId, string? IntakeNumber, string? IntakeTransactionCode,
-        int TotalCount);
+        int TotalCount, DateTime? AllocatedAt, string? ClassificationCode, string? LocationName, string? SerialNumber);
 
     private sealed record SummaryRow(string? LastNumber, int? Numbers, int? DisposedThisYear, int? Cancelled);
 

@@ -68,7 +68,7 @@ BEGIN
     JOIN fa.InventoryNumberSeries AS s ON s.Id = p.SeriesId;
 
     UPDATE a
-    SET InventoryNumber = p.Number, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    SET InventoryNumber = p.Number, InventoryNumberAllocatedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a
     JOIN @Pending AS p ON p.AssetId = a.Id
     WHERE p.Number IS NOT NULL;
@@ -83,7 +83,7 @@ BEGIN
     JOIN fa.Asset AS parent ON parent.Id = p.ParentAssetId;
 
     UPDATE a
-    SET InventoryNumber = p.Number, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+    SET InventoryNumber = p.Number, InventoryNumberAllocatedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fa.Asset AS a
     JOIN @Pending AS p ON p.AssetId = a.Id
     WHERE p.ParentAssetId IS NOT NULL;
