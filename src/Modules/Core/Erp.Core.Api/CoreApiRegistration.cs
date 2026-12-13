@@ -96,6 +96,16 @@ public static class CoreApiRegistration
     {
         core.MapGet("/cities", ([AsParameters] SearchCities query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("SearchCities").Produces<IReadOnlyList<CityOptionDto>>();
+        core.MapGet("/addresses/unresolved/organization", (ISender sender, CancellationToken ct) => sender.Send(new ListUnresolvedOrganizationAddresses(), ct))
+            .WithName("ListUnresolvedOrganizationAddresses").Produces<IReadOnlyList<UnresolvedAddressDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/addresses/unresolved/partners", (ISender sender, CancellationToken ct) => sender.Send(new ListUnresolvedPartnerAddresses(), ct))
+            .WithName("ListUnresolvedPartnerAddresses").Produces<IReadOnlyList<UnresolvedAddressDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/addresses/organization-city", (SetOrganizationAddressCity body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SetOrganizationAddressCity").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPut("/addresses/partner-city", (SetPartnerAddressCity body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SetPartnerAddressCity").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         core.MapGet("/org/tree", (ISender sender, CancellationToken ct) => sender.Send(new GetOrgTree(), ct))
             .WithName("GetOrgTree").Produces<OrgTreeDto>();
         core.MapGet("/org/lookups", (ISender sender, CancellationToken ct) => sender.Send(new GetOrgLookups(), ct))

@@ -58,6 +58,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'cn-codes', label: 'menu.cnCodes', path: '/configurare/nomenclatoare/nc8', module: 'Core', permission: 'Core.Item.View' },
       { id: 'trade-nomenclatures', label: 'menu.tradeNomenclatures', path: '/configurare/nomenclatoare/comert-exterior', module: 'Core', permission: 'Core.Item.View' },
       { id: 'ins-import', label: 'menu.insImport', path: '/configurare/nomenclatoare/import-ins', module: 'Core', permission: 'Core.CnNomenclature.Manage' },
+      { id: 'address-city', label: 'menu.addressCity', path: '/configurare/adrese-siruta', module: 'Core', permission: ['Core.Company.Manage', 'Core.Partner.Manage'] },
     ],
   },
   // Finanțe (F1-F5) si Contabilitate (C1-C5) sunt acelasi modul licentiat, dar meniuri separate:

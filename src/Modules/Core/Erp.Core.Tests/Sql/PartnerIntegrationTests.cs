@@ -128,6 +128,29 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
 
     private async Task<PartnerLookupsDto> Lookups() => await Send(new GetPartnerLookups());
 
+    [Fact]
+    [Trait("Criteriu", "02.01-N1.8")]
+    public async Task A_romanian_address_without_a_siruta_city_is_listed_with_proposals_and_resolved_in_place()
+    {
+        // O adresa veche, cu localitatea scrisa gresit, ramane fara cod (inainte de N1.9 se putea salva asa).
+        var saved = await Send(Legal(null, "Adresă veche SRL", NewFiscalCode()) with { City = "Suceva" });
+        var unresolved = await Send(new ListUnresolvedPartnerAddresses());
+        var row = Assert.Single(unresolved, r => r.Kind == AddressCityKind.Partner && r.Id == saved.Id);
+        var suceava = (await Send(new SearchCities("SV", "Suceava"))).First(c => c.Name == "Suceava");
+        Assert.Contains(row.Proposals, p => p.SirutaCode == suceava.SirutaCode);
+
+        // O localitate din alt judet e refuzata; cea aleasa din judet devine localitatea adresei, cu numele oficial.
+        var cluj = (await Send(new SearchCities("CJ", "Cluj-Napoca"))).First();
+        var wrong = await Assert.ThrowsAsync<ErpException>(() => Send(new SetPartnerAddressCity(saved.Id, null, cluj.SirutaCode)));
+        Assert.Equal("CORE_INVALID_ADDRESS", wrong.Code);
+        await Send(new SetPartnerAddressCity(saved.Id, null, suceava.SirutaCode));
+
+        var partner = await Send(new GetPartner(saved.Id));
+        Assert.Equal(("Suceava", suceava.SirutaCode), (partner.City, partner.CitySirutaCode));
+        Assert.DoesNotContain(await Send(new ListUnresolvedPartnerAddresses()), r => r.Kind == AddressCityKind.Partner && r.Id == saved.Id);
+    }
+
+
     private async Task<int> PropertyId(string code) => (await Lookups()).Properties.Single(p => p.Code == code).Id;
 
     private async Task<IReadOnlyList<PartnerPropertyValue>> Segment(string option = "RETAIL")

@@ -78,6 +78,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Precision.IPrecisionStore, Precision.PrecisionStore>();
         services.AddScoped<Application.Audit.IAuditLogStore, Audit.AuditLogStore>();
         services.AddScoped<Application.Organization.ICityStore, Organization.CityStore>();
+        services.AddScoped<Application.Organization.IAddressCityStore, Organization.AddressCityStore>();
         services.AddScoped<Application.Partners.IMasterDataBlockStore, Partners.MasterDataBlockStore>();
         services.AddScoped<IMasterDataBlockCheck, Application.Partners.MasterDataBlockCheck>();
         services.AddScoped<Application.Items.IItemCatalogStore, Items.ItemCatalogStore>();

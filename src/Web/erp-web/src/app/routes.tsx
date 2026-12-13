@@ -139,6 +139,7 @@ import {
   DocumentTracePage, ExceptionLogPage, PurchaseAnalysisPage, PurchaseReportsPage, PurchasingDashboardPage, SupplierEvaluationPage, SupplierEvaluationsPage,
   SupplierPerformancePage, SupplierRankingPage,
 } from '../purchasing/ReportsPages';
+import { AddressCityPage } from '../org/AddressCityPage';
 import { CnCodesPage, CustomsDeclarationPage, CustomsDeclarationsPage, ImportShipmentsPage, LandedCostPage, NomenclatureImportPage, TradeNomenclaturesPage } from '../purchasing/ImportPages';
 import { CustomsTariffPage, ImportShipmentPage } from '../purchasing/ImportForms';
 import { NewManualNotePage, NewManualReceiptPage } from '../purchasing/ManualDocPages';
@@ -365,6 +366,7 @@ export const routes = [
       { path: 'achizitii/importuri/:id', element: <ImportShipmentPage /> },
       { path: 'achizitii/rate-vamale', element: <CustomsTariffPage /> },
       { path: 'configurare/nomenclatoare/nc8', element: <CnCodesPage /> },
+      { path: 'configurare/adrese-siruta', element: <AddressCityPage /> },
       { path: 'configurare/nomenclatoare/import-ins', element: <NomenclatureImportPage /> },
       { path: 'configurare/nomenclatoare/comert-exterior', element: <TradeNomenclaturesPage /> },
       { path: 'achizitii/retururi/:id', element: <ReturnPage /> },

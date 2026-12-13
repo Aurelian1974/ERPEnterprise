@@ -106,6 +106,38 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
     private static string Code() => "C" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
     [Fact]
+    [Trait("Criteriu", "02.01-N1.8")]
+    public async Task Company_seat_without_a_siruta_city_is_listed_and_resolved_together_with_its_versions()
+    {
+        var company = await CreateCompanyAsync(Code());
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            await connection.ExecuteAsync("""
+                UPDATE core.CompanyVersion SET City = N'Bucuresti', CitySirutaCode = NULL WHERE CompanyId = @id;
+                UPDATE core.Company SET City = N'Bucuresti', CitySirutaCode = NULL WHERE Id = @id;
+                """, new { id = company.Id });
+        }
+
+        var listed = await Send(new ListUnresolvedOrganizationAddresses(), company.Id);
+        Assert.Contains(listed, r => r.Kind == AddressCityKind.Company && r.Id == company.Id);
+        var sector = (await Send(new SearchCities("B", "Sectorul 1"))).First();
+        var foreign = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SetOrganizationAddressCity(AddressCityKind.Partner, 1, sector.SirutaCode), company.Id));
+        Assert.Equal(CoreErrorCodes.Validation, foreign.Code);
+
+        await Send(new SetOrganizationAddressCity(AddressCityKind.Company, company.Id, sector.SirutaCode), company.Id);
+
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            var codes = await connection.QueryAsync<int?>("""
+                SELECT CitySirutaCode FROM core.Company WHERE Id = @id UNION ALL SELECT CitySirutaCode FROM core.CompanyVersion WHERE CompanyId = @id;
+                """, new { id = company.Id });
+            Assert.All(codes, c => Assert.Equal(sector.SirutaCode, c));
+        }
+
+        Assert.DoesNotContain(await Send(new ListUnresolvedOrganizationAddresses(), company.Id), r => r.Kind == AddressCityKind.Company && r.Id == company.Id);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-A21")]
     public async Task Company_codes_are_unique_without_regard_to_case_and_fiscal_codes_are_unique()
     {
