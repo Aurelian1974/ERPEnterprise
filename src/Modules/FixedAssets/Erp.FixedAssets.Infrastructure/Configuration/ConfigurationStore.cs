@@ -80,7 +80,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
             [.. books.OrderBy(b => b.BookCode, StringComparer.Ordinal).Select(b => new AssetGroupBookDto(b.BookCode, b.DepreciationProfileId,
                 b.DefaultLifeMonths, b.StartConvention,
                 [.. allowed.Where(a => a.BookCode == b.BookCode).Select(a => a.DepreciationProfileId).Order()]))],
-            g.RowVersion);
+            g.RowVersion, g.IntangibleKind);
     }
 
     public Task<SavedItem> SaveGroupAsync(int companyId, AssetGroupEditDto g, int userId, CancellationToken ct)
@@ -110,7 +110,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
             g.RequireLocation, g.LabelFormatId, g.InventoryNumberSeriesId, g.IsActive,
             Books = books.AsTableValuedParameter("fa.AssetGroupBookList"),
             AllowedProfiles = allowed.AsTableValuedParameter("fa.AssetGroupAllowedProfileList"),
-            g.RowVersion, UserId = userId,
+            g.RowVersion, UserId = userId, g.IntangibleKind,
         }, ct));
     }
 
@@ -162,7 +162,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
         string? DepreciationAccountCode, string? DepreciationExpenseAccountCode, string? ImpairmentAccountCode, string? RevaluationReserveAccountCode,
         bool RevaluationAffectsTax, decimal? NonDeductibleShare, decimal? FiscalDepreciationCap, decimal? MinCapitalizationAmount, bool AllowBelowThreshold,
         byte ComponentPolicy, bool TrackSerialNumber, bool RequireResponsible, bool RequireLocation, int? LabelFormatId, int? InventoryNumberSeriesId,
-        bool IsActive, byte[] RowVersion);
+        bool IsActive, byte[] RowVersion, byte IntangibleKind = 0);
 
     private sealed record BookRow(string BookCode, int DepreciationProfileId, short? DefaultLifeMonths, byte? StartConvention);
 

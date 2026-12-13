@@ -31,7 +31,7 @@ public sealed record AssetGroupEditDto(int? Id, string Code, string Name, byte N
     string? DepreciationAccountCode, string? DepreciationExpenseAccountCode, string? ImpairmentAccountCode, string? RevaluationReserveAccountCode,
     bool RevaluationAffectsTax, decimal? NonDeductibleShare, decimal? FiscalDepreciationCap, decimal? MinCapitalizationAmount, bool AllowBelowThreshold,
     byte ComponentPolicy, bool TrackSerialNumber, bool RequireResponsible, bool RequireLocation, int? LabelFormatId, int? InventoryNumberSeriesId,
-    bool IsActive, IReadOnlyList<AssetGroupBookDto> Books, byte[]? RowVersion);
+    bool IsActive, IReadOnlyList<AssetGroupBookDto> Books, byte[]? RowVersion, byte IntangibleKind = 0);
 
 /// <summary>Randul din lista grupelor (m1-03).</summary>
 public sealed record AssetGroupListItemDto(int Id, string Code, string Name, byte Nature, string AssetAccountCode, string? DepreciationAccountCode,

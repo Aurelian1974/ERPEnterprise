@@ -9,7 +9,7 @@ BEGIN
     SELECT g.Id, g.Code, g.Name, g.Nature, g.DefaultClassificationId, g.AssetAccountCode, g.DepreciationAccountCode, g.DepreciationExpenseAccountCode,
            g.ImpairmentAccountCode, g.RevaluationReserveAccountCode, g.RevaluationAffectsTax, g.NonDeductibleShare, g.FiscalDepreciationCap,
            g.MinCapitalizationAmount, g.AllowBelowThreshold, g.ComponentPolicy, g.TrackSerialNumber, g.RequireResponsible, g.RequireLocation,
-           g.LabelFormatId, g.InventoryNumberSeriesId, g.IsActive, g.RowVersion
+           g.LabelFormatId, g.InventoryNumberSeriesId, g.IsActive, g.RowVersion, g.IntangibleKind
     FROM fa.AssetGroup AS g
     WHERE g.Id = @Id AND g.CompanyId = @CompanyId;
 

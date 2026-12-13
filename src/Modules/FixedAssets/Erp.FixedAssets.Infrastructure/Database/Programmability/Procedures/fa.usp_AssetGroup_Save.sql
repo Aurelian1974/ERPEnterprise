@@ -25,7 +25,8 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetGroup_Save
     @Books                           fa.AssetGroupBookList READONLY,
     @AllowedProfiles                 fa.AssetGroupAllowedProfileList READONLY,
     @RowVersion                      binary(8) = NULL,
-    @UserId                          int
+    @UserId                          int,
+    @IntangibleKind                  tinyint = 0
 AS
 BEGIN
     -- Grupa noua sau modificata, cu regimurile ei (02.15 M1 3.5). Conturile si restrictiile fiscale sunt verificate de aplicatie (Finante C1, 3.6);
@@ -56,11 +57,11 @@ BEGIN
         INSERT INTO fa.AssetGroup (CompanyId, Code, Name, Nature, DefaultClassificationId, AssetAccountCode, DepreciationAccountCode,
             DepreciationExpenseAccountCode, ImpairmentAccountCode, RevaluationReserveAccountCode, RevaluationAffectsTax, NonDeductibleShare,
             FiscalDepreciationCap, MinCapitalizationAmount, AllowBelowThreshold, ComponentPolicy, TrackSerialNumber, RequireResponsible, RequireLocation,
-            LabelFormatId, InventoryNumberSeriesId, IsActive, CreatedBy)
+            LabelFormatId, InventoryNumberSeriesId, IsActive, IntangibleKind, CreatedBy)
         VALUES (@CompanyId, @Code, @Name, @Nature, @DefaultClassificationId, @AssetAccountCode, @DepreciationAccountCode,
             @DepreciationExpenseAccountCode, @ImpairmentAccountCode, @RevaluationReserveAccountCode, @RevaluationAffectsTax, @NonDeductibleShare,
             @FiscalDepreciationCap, @MinCapitalizationAmount, @AllowBelowThreshold, @ComponentPolicy, @TrackSerialNumber, @RequireResponsible,
-            @RequireLocation, @LabelFormatId, @InventoryNumberSeriesId, @IsActive, @UserId);
+            @RequireLocation, @LabelFormatId, @InventoryNumberSeriesId, @IsActive, @IntangibleKind, @UserId);
         SET @Id = CAST(SCOPE_IDENTITY() AS int);
     END
     ELSE
@@ -79,7 +80,7 @@ BEGIN
             RevaluationAffectsTax = @RevaluationAffectsTax, NonDeductibleShare = @NonDeductibleShare, FiscalDepreciationCap = @FiscalDepreciationCap,
             MinCapitalizationAmount = @MinCapitalizationAmount, AllowBelowThreshold = @AllowBelowThreshold, ComponentPolicy = @ComponentPolicy,
             TrackSerialNumber = @TrackSerialNumber, RequireResponsible = @RequireResponsible, RequireLocation = @RequireLocation,
-            LabelFormatId = @LabelFormatId, InventoryNumberSeriesId = @InventoryNumberSeriesId, IsActive = @IsActive,
+            LabelFormatId = @LabelFormatId, InventoryNumberSeriesId = @InventoryNumberSeriesId, IsActive = @IsActive, IntangibleKind = @IntangibleKind,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @Id;
     END;

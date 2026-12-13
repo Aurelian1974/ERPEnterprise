@@ -27,7 +27,7 @@ const group = (over: Partial<AssetGroupEdit> = {}): AssetGroupEdit => ({
   id: null, code: 'IT', name: 'Calculatoare și echipamente IT', nature: 1, defaultClassificationId: 3, assetAccountCode: '2141', depreciationAccountCode: '2814',
   depreciationExpenseAccountCode: '6811', impairmentAccountCode: null, revaluationReserveAccountCode: null, revaluationAffectsTax: false, nonDeductibleShare: null,
   fiscalDepreciationCap: null, minCapitalizationAmount: null, allowBelowThreshold: false, componentPolicy: 0, trackSerialNumber: true, requireResponsible: true,
-  requireLocation: true, labelFormatId: null, inventoryNumberSeriesId: null, isActive: true, rowVersion: null,
+  requireLocation: true, labelFormatId: null, inventoryNumberSeriesId: null, isActive: true, rowVersion: null, intangibleKind: 0,
   books: [
     { bookCode: 'BOOK', depreciationProfileId: 1, defaultLifeMonths: 36, startConvention: null, allowedProfileIds: [] },
     { bookCode: 'TAX', depreciationProfileId: 3, defaultLifeMonths: 48, startConvention: null, allowedProfileIds: [] },
@@ -108,6 +108,9 @@ describe('Mijloace fixe › grupa (m1-03)', () => {
     const inventory = draft({ nature: 5, depreciationAccountCode: null, depreciationExpenseAccountCode: null, books: [] });
     expect(groupErrors(inventory, catalog)).toEqual({});
     expect(groupBody(draft({ nature: 4, books: group().books }), catalog).books).toEqual([]);
+    // Felul necorporalei (art. 28 alin. (9)) se trimite numai pe grupa necorporală.
+    expect(groupBody(draft({ nature: 2, intangibleKind: 2 }), catalog).intangibleKind).toBe(2);
+    expect(groupBody(draft({ nature: 1, intangibleKind: 2 }), catalog).intangibleKind).toBe(0);
   });
 });
 

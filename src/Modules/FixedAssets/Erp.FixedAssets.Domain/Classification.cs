@@ -20,6 +20,14 @@ public enum FiscalCategory : byte
 }
 
 /// <summary>Natura grupei de mijloace fixe (02.15 M1 3.5).</summary>
+/// <summary>Felul necorporalei pe grupa (Codul fiscal art. 28 alin. (9)): regula fiscala a metodelor si, la programe, durata de 3 ani.</summary>
+public enum IntangibleKind : byte
+{
+    Other = 0,
+    Patent = 1,
+    Software = 2,
+}
+
 public enum AssetNature : byte
 {
     Tangible = 1,

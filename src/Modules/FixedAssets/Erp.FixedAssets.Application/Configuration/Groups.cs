@@ -48,6 +48,10 @@ internal sealed class SaveAssetGroupValidator : AbstractValidator<SaveAssetGroup
             .WithName("fiscalDepreciationCap").WithMessage("Plafonul fiscal este pozitiv.");
         RuleFor(x => x.Group.MinCapitalizationAmount).GreaterThanOrEqualTo(0m).When(x => x.Group.MinCapitalizationAmount is not null)
             .WithName("minCapitalizationAmount").WithMessage("Pragul propriu nu poate fi negativ.");
+        RuleFor(x => x.Group.IntangibleKind).LessThanOrEqualTo((byte)2).WithName("intangibleKind")
+            .WithMessage("Felul necorporalei este 0 (altele), 1 (brevet de invenție) sau 2 (program informatic).");
+        RuleFor(x => x.Group.IntangibleKind).Equal((byte)0).When(x => x.Group.Nature != (byte)AssetNature.Intangible).WithName("intangibleKind")
+            .WithMessage("Felul necorporalei se alege numai pe o grupă de imobilizări necorporale.");
         RuleFor(x => x.Group.ComponentPolicy).LessThanOrEqualTo((byte)2).WithName("componentPolicy").WithMessage("Politica componentelor este 0, 1 sau 2.");
         RuleFor(x => x.Group.Books).NotNull();
         RuleForEach(x => x.Group.Books).ChildRules(b =>
@@ -120,7 +124,7 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
             .ToDictionary(p => p.Id!.Value);
         foreach (var book in g.Books)
         {
-            CheckBook(book, nature, classification, profiles);
+            CheckBook(book, nature, (IntangibleKind)g.IntangibleKind, classification, profiles);
         }
 
         var saved = await store.SaveGroupAsync(context.CompanyId, g, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -179,7 +183,8 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
         }
     }
 
-    private void CheckBook(AssetGroupBookDto book, AssetNature nature, ClassificationDto? classification, Dictionary<int, DepreciationProfileDto> profiles)
+    private void CheckBook(AssetGroupBookDto book, AssetNature nature, IntangibleKind intangible, ClassificationDto? classification,
+        Dictionary<int, DepreciationProfileDto> profiles)
     {
         var isTax = book.BookCode == AssetBooks.Tax;
         var mask = book.BookCode switch { AssetBooks.Book => 1, AssetBooks.Tax => 2, _ => 4 };
@@ -197,7 +202,7 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
             }
 
             var category = classification is null ? (FiscalCategory?)null : (FiscalCategory)classification.FiscalCategory;
-            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category))
+            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category, intangible))
             {
                 throw new ErpException(ErpErrorKind.Validation, FixedAssetErrorCodes.TaxMethodNotAllowed,
                     $"Metoda profilului {profile.Code} nu este permisă fiscal pentru {(classification is null ? "această natură" : "clasa " + classification.Code)}.");
@@ -207,6 +212,12 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
         if (book.DefaultLifeMonths is not { } life)
         {
             return;
+        }
+
+        if (isTax && intangible == IntangibleKind.Software && life != FiscalRules.SoftwareTaxLifeMonths)
+        {
+            throw new ErpException(ErpErrorKind.Validation, FixedAssetErrorCodes.TaxLifeOutOfRange,
+                $"Pe regimul fiscal programele informatice se amortizează pe {FiscalRules.SoftwareTaxLifeMonths} de luni (Codul fiscal art. 28 alin. (9)).");
         }
 
         var main = profiles[book.DepreciationProfileId];

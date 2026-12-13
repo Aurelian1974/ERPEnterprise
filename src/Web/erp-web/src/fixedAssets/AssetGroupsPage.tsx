@@ -79,6 +79,7 @@ export function groupBody(d: GroupDraft, classifications: readonly Classificatio
     defaultClassificationId: classifications.find((c) => c.code === d.classificationCode.trim())?.id ?? null,
     nonDeductibleShare: optional(d.nonDeductible), fiscalDepreciationCap: optional(d.cap), minCapitalizationAmount: optional(d.minCapitalization),
     books: hasBooks(g.nature) ? g.books : [],
+    intangibleKind: g.nature === 2 ? g.intangibleKind : 0,
   };
 }
 
@@ -87,7 +88,7 @@ const newGroup = (): AssetGroupEdit => ({
   depreciationExpenseAccountCode: null, impairmentAccountCode: null, revaluationReserveAccountCode: null, revaluationAffectsTax: false,
   nonDeductibleShare: null, fiscalDepreciationCap: null, minCapitalizationAmount: null, allowBelowThreshold: false, componentPolicy: 0,
   trackSerialNumber: false, requireResponsible: true, requireLocation: true, labelFormatId: null, inventoryNumberSeriesId: null, isActive: true,
-  books: [], rowVersion: null,
+  books: [], rowVersion: null, intangibleKind: 0,
 });
 
 /** Mijloace fixe › Clasificare › Grupe (02.15 M1 3.5; macheta m1-03): lista grupelor firmei si fisa grupei cu conturile si regimurile. */
@@ -239,6 +240,13 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
               {NATURES.map((n) => <option key={n} value={n}>{t(`fa.nature.${n}` as TextKey)}</option>)}
             </select>
           </label>
+          {g.nature === 2 && (
+            <label className="stacked">{t('fa.grp.intangibleKind')}
+              <select className="cell-input" value={g.intangibleKind} onChange={(e) => set({ intangibleKind: Number(e.target.value) })}>
+                {[0, 1, 2].map((k) => <option key={k} value={k}>{t(`fa.grp.intangibleKind.${String(k)}` as TextKey)}</option>)}
+              </select>
+            </label>
+          )}
           {g.nature === 1 && (
             <label className="stacked">{t('fa.grp.classification')}
               <input className="cell-input mono" list="fa-classes" value={draft.classificationCode} aria-invalid={errors.classification !== undefined}

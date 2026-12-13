@@ -120,7 +120,12 @@ public sealed class DepreciationRulesTests
         Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.None, AssetNature.Land, FiscalCategory.NonDepreciable));
         Assert.False(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Linear, AssetNature.Land, FiscalCategory.NonDepreciable));
         Assert.False(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Accelerated, AssetNature.Intangible, null));
-        Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Accelerated, AssetNature.Intangible, null, patentOrSoftware: true));
+        // Art. 28 alin. (9): brevetele si degresiv sau accelerat; programele liniar sau degresiv, fara accelerat; celelalte doar liniar.
+        Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Accelerated, AssetNature.Intangible, null, IntangibleKind.Patent));
+        Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Degressive, AssetNature.Intangible, null, IntangibleKind.Patent));
+        Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Degressive, AssetNature.Intangible, null, IntangibleKind.Software));
+        Assert.False(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Accelerated, AssetNature.Intangible, null, IntangibleKind.Software));
+        Assert.False(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Degressive, AssetNature.Intangible, null));
         Assert.True(FiscalRules.IsTaxMethodAllowed(DepreciationMethod.Linear, AssetNature.Intangible, null));
     }
 

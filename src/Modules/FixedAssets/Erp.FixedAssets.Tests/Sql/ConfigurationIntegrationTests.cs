@@ -52,6 +52,31 @@ public sealed class ConfigurationIntegrationTests(FixedAssetsDatabase database) 
 
     [Fact]
     [Trait("Criteriu", "02.15-M1-A5")]
+    public async Task Intangible_tax_methods_follow_the_patent_or_software_kind_of_the_group()
+    {
+        // Codul fiscal art. 28 alin. (9): fara fel doar liniar; programele liniar sau degresiv pe 36 de luni; brevetele si degresiv sau accelerat.
+        var softId = (await Send(new GetAssetGroups())).Single(g => g.Code == "SOFT").Id;
+        var original = await Send(new GetAssetGroup(softId));
+        var degressive = await ProfileId("DEGR-RO");
+        var accelerated = await ProfileId("ACC-RO");
+        AssetGroupEditDto Tax(AssetGroupEditDto g, int profile, short life, byte kind) =>
+            WithBook(g, "TAX", b => b with { DepreciationProfileId = profile, DefaultLifeMonths = life, AllowedProfileIds = [] }) with { IntangibleKind = kind };
+
+        Assert.Equal((byte)0, original.IntangibleKind);
+        Assert.Equal("FA_TAX_METHOD_NOT_ALLOWED", await Error(() => Send(new SaveAssetGroup(Tax(original, degressive, 36, 0)))));
+        var saved = await Send(new SaveAssetGroup(Tax(original, degressive, 36, 2)));
+        var soft = await Send(new GetAssetGroup(saved.Id));
+        Assert.Equal(((byte)2, degressive), (soft.IntangibleKind, soft.Books.Single(b => b.BookCode == "TAX").DepreciationProfileId));
+        Assert.Equal("FA_TAX_METHOD_NOT_ALLOWED", await Error(() => Send(new SaveAssetGroup(Tax(soft, accelerated, 36, 2)))));
+        Assert.Equal("FA_TAX_LIFE_OUT_OF_RANGE", await Error(() => Send(new SaveAssetGroup(Tax(soft, degressive, 48, 2)))));
+        saved = await Send(new SaveAssetGroup(Tax(soft, accelerated, 60, 1)));
+
+        soft = await Send(new GetAssetGroup(saved.Id));
+        await Send(new SaveAssetGroup(original with { RowVersion = soft.RowVersion }));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M1-A5")]
     public async Task Tax_profiles_follow_the_fiscal_category_of_the_class()
     {
         var clad = await Send(new GetAssetGroup((await Send(new GetAssetGroups())).Single(g => g.Code == "CLAD").Id));

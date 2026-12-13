@@ -28,15 +28,22 @@ public static class FiscalRules
         return (deductible, taxAmount - deductible);
     }
 
+    /// <summary>Durata fiscala a programelor informatice: „pe o perioada de 3 ani” (art. 28 alin. (9)).</summary>
+    public const short SoftwareTaxLifeMonths = 36;
+
     /// <summary>
     /// True daca metoda e permisa pe TAX: categoria 1 doar liniar; 2 liniar, degresiv, accelerat; 3 liniar sau degresiv; 4 fara amortizare.
-    /// Necorporalele (fara clasa din catalog) doar liniar; brevetele si programele informatice si accelerat.
+    /// Necorporalele (fara clasa din catalog; art. 28 alin. (9), forma consolidata verificata la 13.12.2026): liniar; brevetele de inventie si degresiv
+    /// sau accelerat; programele informatice liniar sau degresiv (fara accelerat).
     /// </summary>
-    public static bool IsTaxMethodAllowed(DepreciationMethod method, AssetNature nature, FiscalCategory? category, bool patentOrSoftware = false)
+    public static bool IsTaxMethodAllowed(DepreciationMethod method, AssetNature nature, FiscalCategory? category,
+        IntangibleKind intangible = IntangibleKind.Other)
     {
         if (nature == AssetNature.Intangible)
         {
-            return method == DepreciationMethod.Linear || (patentOrSoftware && method == DepreciationMethod.Accelerated);
+            return method == DepreciationMethod.Linear
+                || (intangible == IntangibleKind.Patent && method is DepreciationMethod.Degressive or DepreciationMethod.Accelerated)
+                || (intangible == IntangibleKind.Software && method == DepreciationMethod.Degressive);
         }
 
         if (nature == AssetNature.Land)

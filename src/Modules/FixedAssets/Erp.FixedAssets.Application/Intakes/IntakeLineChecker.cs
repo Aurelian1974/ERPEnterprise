@@ -158,7 +158,7 @@ public sealed class IntakeLineChecker(IFixedAssetConfigurationStore config, IAss
                 throw IntakeRules.Invalid(FixedAssetErrorCodes.ProfileBookNotAllowed, $"{where}: profilul {profile.Code} nu se folosește pe regimul {book.BookCode}.");
             }
 
-            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category))
+            if (isTax && !FiscalRules.IsTaxMethodAllowed((DepreciationMethod)profile.Method, nature, category, (IntangibleKind)group.IntangibleKind))
             {
                 throw IntakeRules.Invalid(FixedAssetErrorCodes.TaxMethodNotAllowed, $"{where}: metoda profilului {profile.Code} nu este permisă fiscal.");
             }
@@ -168,6 +168,12 @@ public sealed class IntakeLineChecker(IFixedAssetConfigurationStore config, IAss
             {
                 throw IntakeRules.Invalid(FixedAssetErrorCodes.DegressiveLifeUnsupported,
                     $"{where}: profilul {profile.Code} nu are coeficient pentru o durată de {book.UsefulLifeMonths} luni.");
+            }
+
+            if (isTax && !scope.Opening && (IntangibleKind)group.IntangibleKind == IntangibleKind.Software && book.UsefulLifeMonths != FiscalRules.SoftwareTaxLifeMonths)
+            {
+                throw IntakeRules.Invalid(FixedAssetErrorCodes.TaxLifeOutOfRange,
+                    $"{where}: pe regimul fiscal programele informatice se amortizează pe {FiscalRules.SoftwareTaxLifeMonths} de luni (Codul fiscal art. 28 alin. (9)).");
             }
 
             switch (FiscalRules.CheckLife(isTax, book.UsefulLifeMonths, classification?.MinLifeYears, classification?.MaxLifeYears,

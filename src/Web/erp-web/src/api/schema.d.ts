@@ -20936,6 +20936,11 @@ export interface components {
             books: components["schemas"]["AssetGroupBookDto"][];
             /** Format: byte */
             rowVersion: null | string;
+            /**
+             * Format: uint8
+             * @default 0
+             */
+            intangibleKind: number;
         };
         AssetGroupListItemDto: {
             /** Format: int32 */
