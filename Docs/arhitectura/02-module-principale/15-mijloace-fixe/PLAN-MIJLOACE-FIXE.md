@@ -473,7 +473,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Fișa pe persoană cu mișcările bunurilor terților; DataMatrix cu mai multe câmpuri; previzualizarea formatului de etichetă (M7.7b).
 - Ecranul „Estimări și reclasificări” cu câmpul unităților totale (fără machetă) (M4.6).
 - Raportul reevaluării (procesul-verbal tipărit) cu textul politicii contabile pentru fișele cu valoarea netă zero, dintr-o setare a firmei (M4.4; răspunsul 6).
-- „Istoric”: etichete pentru felul mișcării în locul codurilor tehnice; lățimea listelor Locație și Centru de cost în m4-07/m4-08 (M4.9).
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).
 - Filtrul pe tranzacție al registrului ieșirilor în ecran (M5.7); filtrele de dată pe `DateInput` (`zz.ll.aaaa`); fișa mijlocului fix nu mai iese din pagină (M5.7).
 - Previzualizarea cu discount pe linie înainte de salvare (M5.3).
