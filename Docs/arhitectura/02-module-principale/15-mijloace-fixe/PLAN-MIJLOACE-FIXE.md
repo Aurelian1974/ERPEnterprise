@@ -472,7 +472,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Tabloul de bord: liste proprii pentru rândurile „De făcut”; căutarea etichetei deteriorate și în afara locației deschise, cu seria și la obiectele de inventar; coada etichetelor de reînnoit și pentru obiectele de inventar (M7.7a).
 - Fișa pe persoană cu mișcările bunurilor terților; DataMatrix cu mai multe câmpuri; previzualizarea formatului de etichetă (M7.7b).
 - Ecranul „Estimări și reclasificări” cu câmpul unităților totale (fără machetă) (M4.6).
-- Atașarea și descărcarea deciziei de inventariere în fișa inventarului (m7-01; API-ul `/asset-counts/{id}/decision` există din 13.12.2026) (M7.1).
 - Raportul reevaluării (procesul-verbal tipărit) cu textul politicii contabile pentru fișele cu valoarea netă zero, dintr-o setare a firmei (M4.4; răspunsul 6).
 - „Istoric”: etichete pentru felul mișcării în locul codurilor tehnice; lățimea listelor Locație și Centru de cost în m4-07/m4-08 (M4.9).
 - Legăturile transferului în grup: intrarea arată fișa vânzătorului (M5.4); factura și coada arată `MFI-GRP`, iar partea unei linii deja preluate apare în ecran, nu numai în jurnal (M5.8).

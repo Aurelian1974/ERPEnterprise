@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
+import { fileToBase64 } from '../api/download';
 import type { components } from '../api/schema';
 
 // Inventarierea (02.15 M7 3.1, 3.4; pasul M7.1; ecranul m7-01): lista, documentul, liniile, ciorna cu perimetrul și comisiile, pornirea cu
@@ -137,5 +138,9 @@ export const countApi = {
   })),
   cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/cancel', {
     params: { path: { id } }, body: { id, rowVersion },
+  })),
+  /** Decizia de inventariere semnata (pasul 5.1): o decizie noua o inlocuieste pe cea veche; refuzata la inventarul inchis sau anulat (65405). */
+  attachDecision: async (id: number, file: File) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/decision', {
+    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file) },
   })),
 };

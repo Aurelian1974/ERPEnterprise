@@ -284,6 +284,22 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
             {t('fa.inv.printLists')}
           </button>
         )}
+        {c.decisionAttachmentId != null && (
+          <button type="button" className="btn ghost"
+            onClick={() => void downloadFile(`/api/fixed-assets/asset-counts/${String(c.id)}/decision`, {}, c.decisionFileName ?? 'decizie.pdf')}>
+            {t('fa.inv.decisionDownload', { name: c.decisionFileName ?? '' })}
+          </button>
+        )}
+        {c.status !== 4 && c.status !== 9 && (
+          <label className="btn ghost">
+            {t(c.decisionAttachmentId == null ? 'fa.inv.decisionAttach' : 'fa.inv.decisionReplace')}
+            <input type="file" accept=".pdf,image/*" hidden disabled={busy} onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file !== undefined) void run(() => countApi.attachDecision(c.id, file), 'fa.inv.decisionAttached');
+            }} />
+          </label>
+        )}
         {(c.status === 1 || c.status === 2) && (
           <button type="button" className="btn danger" disabled={busy} onClick={() => void run(() => countApi.cancel(c.id, c.rowVersion), 'fa.inv.cancelled')}>
             {t('fa.inv.cancel')}
