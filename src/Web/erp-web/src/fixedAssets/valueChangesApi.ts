@@ -316,13 +316,14 @@ export interface MassRevaluationDraft {
   readonly assetGroupId: number | null;
   readonly locationId: number | null;
   readonly custodyId: number | null;
+  readonly classificationCode: string;
 }
 
 export const massRevaluationApi = {
   create: async (d: MassRevaluationDraft) => unwrap(await api.POST('/api/fixed-assets/value-changes/mass-revaluation', {
     body: {
       transactionTypeId: d.transactionTypeId, documentDate: d.date, effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth, reasonId: d.reasonId,
-      notes: text(d.notes), assetGroupId: d.assetGroupId, locationId: d.locationId, custodyId: d.custodyId,
+      notes: text(d.notes), assetGroupId: d.assetGroupId, locationId: d.locationId, custodyId: d.custodyId, classificationCode: text(d.classificationCode),
     },
   })),
   importReport: async (id: number, file: File, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/revaluation-import', {

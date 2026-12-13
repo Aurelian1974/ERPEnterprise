@@ -32,8 +32,9 @@ export function ImpairmentsPage() {
   const selected = Number(params.get('id')) || undefined;
   const creating = params.get('nou') === '1';
   const [status, setStatus] = useState<number | undefined>(undefined);
+  const [kind, setKind] = useState<string | undefined>(undefined);
   const list = useValueChanges(status);
-  const rows = useMemo(() => (list.data ?? []).filter((x) => isImpairment(x.changeKind)), [list.data]);
+  const rows = useMemo(() => (list.data ?? []).filter((x) => isImpairment(x.changeKind) && (kind === undefined || x.changeKind === kind)), [list.data, kind]);
   const options = useDocumentOptions();
   const user = useCurrentUser();
   const permissions = user.data?.permissions ?? [];
@@ -55,6 +56,13 @@ export function ImpairmentsPage() {
             {[undefined, ...OPERATION_STATUSES].map((s) => (
               <button key={s ?? 0} type="button" className={status === s ? 'chip on' : 'chip'} aria-pressed={status === s} onClick={() => setStatus(s)}>
                 {s === undefined ? t('fa.asset.scope.all') : t(operationStatusKey(s))}
+              </button>
+            ))}
+          </div>
+          <div className="chips-row" role="group" aria-label={t('fa.dep.filter.kind')}>
+            {[undefined, IMPAIRMENT, IMPAIRMENT_REVERSAL].map((k) => (
+              <button key={k ?? ''} type="button" className={kind === k ? 'chip on' : 'chip'} aria-pressed={kind === k} onClick={() => setKind(k)}>
+                {k === undefined ? t('fa.asset.scope.all') : t(k === IMPAIRMENT ? 'fa.dep.filter.impairments' : 'fa.dep.filter.reversals')}
               </button>
             ))}
           </div>

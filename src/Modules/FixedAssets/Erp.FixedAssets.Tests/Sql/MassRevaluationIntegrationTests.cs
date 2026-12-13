@@ -113,7 +113,55 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
             FROM fa.AssetLedger WHERE AssetId = @Id AND BookCode = @Book
             """, new { Id = assetId, Book = book });
 
+    /// <summary>Raportul in Excel (D5): numarul de inventar ca text, valoarea justa numerica, nota optionala.</summary>
+    private static byte[] Xlsx(params (string Number, double FairValue, string? Notes)[] rows)
+    {
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        var sheet = workbook.AddWorksheet("Raport");
+        sheet.Cell(1, 1).Value = "NrInventar";
+        sheet.Cell(1, 2).Value = "ValoareJusta";
+        sheet.Cell(1, 3).Value = "DurataRamasa";
+        sheet.Cell(1, 4).Value = "Nota";
+        for (var i = 0; i < rows.Length; i++)
+        {
+            sheet.Cell(i + 2, 1).Value = rows[i].Number;
+            sheet.Cell(i + 2, 2).Value = rows[i].FairValue;
+            sheet.Cell(i + 2, 4).Value = rows[i].Notes;
+        }
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
     private static byte[] Csv(params string[] rows) => System.Text.Encoding.UTF8.GetBytes(string.Join("\r\n", ["NrInventar;ValoareJusta;DurataRamasa;Nota", .. rows]));
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A5")]
+    public async Task The_mass_revaluation_filter_by_class_takes_the_class_and_its_subclasses()
+    {
+        Allow();
+        var inClass = await Building("Hală Timișoara (clasa)", 100_000m, 10_000m);
+        var inChild = await Building("Anexă Timișoara (subclasa)", 50_000m, 5_000m);
+        var outside = await Building("Depozit Timișoara (alta clasa)", 80_000m, 8_000m);
+        // Clasa 1.1.1 din catalogul HG 2139/2004, subclasa ei 1.1.1.2 si clasa vecina 1.1.2; fisele trec intr-un loc propriu, ca filtrul celuilalt test
+        // (grupa CLAD si locul TM-REV, aceeasi baza) sa nu le vada.
+        await Execute("""
+            INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'TM-CLS', N'Clădiri pe clasă', 1, 1);
+            UPDATE fa.AssetPlacement SET LocationId = SCOPE_IDENTITY() WHERE AssetId IN (@A, @B, @C);
+            UPDATE fa.Asset SET ClassificationId = (SELECT TOP (1) Id FROM fa.AssetClassification WHERE Code = '1.1.1') WHERE Id = @A;
+            UPDATE fa.Asset SET ClassificationId = (SELECT TOP (1) Id FROM fa.AssetClassification WHERE Code = '1.1.1.2') WHERE Id = @B;
+            UPDATE fa.Asset SET ClassificationId = (SELECT TOP (1) Id FROM fa.AssetClassification WHERE Code = '1.1.2') WHERE Id = @C;
+            """, new { Database.CompanyId, A = inClass, B = inChild, C = outside });
+
+        var created = await Send(new CreateMassRevaluation(await Transaction("MVM-REVM"), new DateOnly(2026, 11, 30), January, null, "Pe clasă",
+            null, null, null, " 1.1.1 "));
+        var draft = await Send(new GetAssetValueChange(created.Id));
+        Assert.Equal(new[] { inClass, inChild }.Order(), draft.Lines.Select(l => l.AssetId).Order());
+        var revm = await Transaction("MVM-REVM");
+        Assert.Equal(OperationErrorCodes.Invalid, await Error(() => Send(new CreateMassRevaluation(revm, new DateOnly(2026, 11, 30),
+            January, null, null, null, null, null, "NU-EXISTA"))));
+    }
 
     [Fact]
     [Trait("Criteriu", "02.15-M4-A5")]
@@ -140,9 +188,9 @@ public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database
             Csv($"{number[sediu]};90000,00;;", "MF 999999;1000,00;;"), draft.RowVersion))));
         Assert.All((await Send(new GetAssetValueChange(draft.Id))).Lines, l => Assert.Null(l.RecoverableValue));
 
-        // Importul completeaza sediul (+10.000 in rezerva) si magazia (-18.000: 11.000 din rezerva, 7.000 pe 6813); platforma ramane fara valoare.
-        var imported = await Send(new ImportRevaluationReport(draft.Id, "raport.csv",
-            Csv($"{number[sediu]};90.000,00;;", $"{number[magazie]};63000,00;;Fisuri"), draft.RowVersion));
+        // Importul (din Excel, D5) completeaza sediul (+10.000 in rezerva) si magazia (-18.000: 11.000 din rezerva, 7.000 pe 6813); platforma ramane fara valoare.
+        var imported = await Send(new ImportRevaluationReport(draft.Id, "raport.xlsx",
+            Xlsx((number[sediu], 90_000, null), (number[magazie], 63_000, "Fisuri")), draft.RowVersion));
         Assert.Equal((2, 1), (imported.ImportedRows, imported.LinesWithoutValue));
         var preview = await Send(new GetRevaluationPreview(draft.Id));
         Assert.Equal((3, 1, 1, "10000.00", 1, "18000.00"), (preview.Assets, preview.WithoutValue, preview.Increases, preview.IncreaseAmount, preview.Decreases,

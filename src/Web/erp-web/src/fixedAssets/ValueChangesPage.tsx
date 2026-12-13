@@ -28,6 +28,7 @@ export function ValueChangesPage() {
   const [params, setParams] = useSearchParams();
   const selected = Number(params.get('id')) || undefined;
   const creating = params.get('nou') === '1';
+  const presetSource = Number(params.get('sursa')) || undefined;
   const [status, setStatus] = useState<number | undefined>(undefined);
   const list = useValueChanges(status, 'IMPROVEMENT');
   const options = useDocumentOptions();
@@ -93,7 +94,7 @@ export function ValueChangesPage() {
           {options.data === undefined
             ? (options.isError ? <LoadError message={t('app.loadError')} onRetry={options.refetch} /> : <p className="muted" role="status">{t('app.loading')}</p>)
             : creating && canCreate
-              ? <ValueChangeForm key="new" options={options.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
+              ? <ValueChangeForm key="new" options={options.data} canSave presetSourceLineId={presetSource} onSaved={(id) => setParams({ id: String(id) })} />
               : selected === undefined
                 ? <p className="muted empty-detail">{t('fa.mvm.select')}</p>
                 : <ValueChangePanel key={selected} id={selected} options={options.data} permissions={permissions} />}
@@ -208,8 +209,10 @@ function ValueChangeBooks({ document }: { readonly document: ValueChange }) {
   );
 }
 
-function ValueChangeForm({ document, options, canSave, onSaved }: {
+function ValueChangeForm({ document, options, canSave, presetSourceLineId, onSaved }: {
   readonly document?: ValueChange;
+  /** Linia facturii aleasa in coada de preluat („Adaugă ca modernizare”, D5): tranzactia din factura si sursa pusa pe prima fisa adaugata. */
+  readonly presetSourceLineId?: number | undefined;
   readonly options: DocumentOptions;
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
@@ -224,7 +227,10 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
     [options, document]);
   const sources = useMemo(() => improvementSources(pending.data ?? []), [pending.data]);
   const baseline = useMemo<ValueChangeDraft>(() => (document === undefined
-    ? { transactionTypeId: transactions[0]?.id ?? null, date: todayIso(), effectiveMonth: '', reasonId: null, constructionId: null, notes: '', lines: [] }
+    ? {
+      transactionTypeId: (presetSourceLineId === undefined ? undefined : transactions.find((x) => x.behavior === IMPROVEMENT_FROM_INVOICE)?.id) ?? transactions[0]?.id ?? null,
+      date: todayIso(), effectiveMonth: '', reasonId: null, constructionId: null, notes: '', lines: [],
+    }
     : {
       transactionTypeId: document.transactionTypeId, date: document.documentDate, effectiveMonth: document.effectiveMonth, reasonId: document.reasonId ?? null,
       constructionId: document.constructionId ?? null, notes: document.notes ?? '',
@@ -233,7 +239,7 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
         remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths), asComponent: l.asComponent, componentName: l.componentName ?? '',
         invoiceId: l.sourceDocumentId ?? null, invoiceLineId: l.sourceLineId ?? null, source: l.sourceLineId == null ? '' : money(l.amount),
       })),
-    }), [document, transactions]);
+    }), [document, transactions, presetSourceLineId]);
   const [draft, setDraft] = useState(baseline);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -241,6 +247,9 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
   const behavior = transactions.find((x) => x.id === draft.transactionTypeId)?.behavior;
   const fromInvoice = behavior === IMPROVEMENT_FROM_INVOICE;
   const errors = valueChangeErrors(draft, fromInvoice);
+  const preset = fromInvoice && presetSourceLineId !== undefined && !draft.lines.some((l) => l.invoiceLineId === presetSourceLineId)
+    ? sources.find((s) => s.lineId === presetSourceLineId)
+    : undefined;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const { markClean } = useUnsavedChanges(dirty && canSave);
   const setLine = (index: number, patch: Partial<ValueChangeLineDraft>) =>
@@ -269,7 +278,7 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
       ...draft,
       lines: [...draft.lines, {
         assetId: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name, amount: '', remainingLife: '', asComponent: false, componentName: '',
-        invoiceId: null, invoiceLineId: null, source: '',
+        invoiceId: preset?.invoiceId ?? null, invoiceLineId: preset?.lineId ?? null, source: preset === undefined ? '' : sourceText(preset),
       }],
     });
     setSearch('');
@@ -330,6 +339,7 @@ function ValueChangeForm({ document, options, canSave, onSaved }: {
       </fieldset>
       <fieldset disabled={!canSave}>
         <legend>{t('fa.mvm.lines')}</legend>
+        {preset !== undefined && <p className="banner info">{t('fa.mvm.presetSource', { source: sourceText(preset) })}</p>}
         {canSave && (
           <div className="cols3">
             <label className="stacked">{t('fa.bmf.byNumber')}

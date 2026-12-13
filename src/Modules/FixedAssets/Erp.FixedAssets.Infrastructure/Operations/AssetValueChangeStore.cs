@@ -116,9 +116,13 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
     }
 
     public async Task<IReadOnlyList<RevaluationCandidate>> RevaluationCandidatesAsync(int companyId, int? assetGroupId, int? locationId, int? custodyId,
-        CancellationToken ct) =>
+        string? classificationCode, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<RevaluationCandidate>(Command("fa.usp_AssetValueChange_RevaluationCandidates",
-            new { CompanyId = companyId, AssetGroupId = assetGroupId, LocationId = locationId, CustodyId = custodyId }, ct)).ConfigureAwait(false)];
+            new
+            {
+                CompanyId = companyId, AssetGroupId = assetGroupId, LocationId = locationId, CustodyId = custodyId,
+                ClassificationCode = new DbString { Value = classificationCode, IsAnsi = true, Length = 20 },
+            }, ct)).ConfigureAwait(false)];
 
     public Task<PostedValueChange> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason,
         CancellationToken ct) =>

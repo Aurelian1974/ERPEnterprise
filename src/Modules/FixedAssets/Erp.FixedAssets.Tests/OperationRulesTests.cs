@@ -192,6 +192,36 @@ public sealed class OperationRulesTests
 
     [Fact]
     [Trait("Criteriu", "02.15-M4-A5")]
+    public void The_excel_report_keeps_the_inventory_number_format_and_reads_numeric_cells_independent_of_the_culture()
+    {
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        var sheet = workbook.AddWorksheet("Raport");
+        sheet.Cell(1, 1).Value = "NrInventar";
+        sheet.Cell(1, 2).Value = "ValoareJusta";
+        sheet.Cell(2, 1).Value = 412;
+        sheet.Cell(2, 1).Style.NumberFormat.Format = "000000";
+        sheet.Cell(2, 2).Value = 904_000.5;
+        sheet.Cell(2, 3).Value = 240;
+        sheet.Cell(2, 4).Value = "Raport 2026";
+        sheet.Cell(4, 1).Value = "MF 000014";
+        sheet.Cell(4, 2).Value = "498.000,00";
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        var content = stream.ToArray();
+
+        Assert.True(RevaluationImport.IsXlsx(content));
+        Assert.False(RevaluationImport.IsXlsx("NrInventar;ValoareJusta"u8.ToArray()));
+        var rows = new Erp.FixedAssets.Infrastructure.Operations.RevaluationSpreadsheet().Read(content)!;
+        var parsed = RevaluationImport.ParseRows(rows);
+
+        Assert.Empty(parsed.Errors);
+        Assert.Equal([(2, "000412", 904_000.5m, (short?)240, "Raport 2026"), (4, "MF 000014", 498_000m, (short?)null, (string?)null)],
+            parsed.Rows.Select(r => (r.RowNumber, r.InventoryNumber, r.FairValue, r.RemainingLifeMonths, r.Notes)));
+        Assert.Null(new Erp.FixedAssets.Infrastructure.Operations.RevaluationSpreadsheet().Read([0x50, 0x4B, 0x03, 0x04, 1, 2, 3]));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A5")]
     public void The_preview_splits_a_decrease_over_the_reserve_between_105_and_6813_in_the_group_note()
     {
         RevaluationInputRow Row(long line, decimal fair, decimal gross, decimal depreciation, decimal reserve) =>

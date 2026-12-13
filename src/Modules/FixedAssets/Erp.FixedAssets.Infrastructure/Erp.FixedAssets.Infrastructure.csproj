@@ -2,6 +2,7 @@
 
   <!-- Accesul la date al Mijloacelor fixe (Dapper + proceduri stocate). Database\ = scripturile schemei fa din kit. -->
   <ItemGroup>
+    <PackageReference Include="ClosedXML" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="QRCoder" />

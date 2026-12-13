@@ -126,6 +126,7 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
   - Producția proprie (`722`) ia centrul de cost din locul bunului: contul cere dimensiunea `COST_CENTER`.
   - Sursa „investiție în curs” (`MVM-MODM` cu investiția aleasă) decontează din grupul `SETTLE_CIP` cu nota `21x` = `231.INV`. Testele de integrare nu o acoperă încă; intră în E2E-ul M4.9.
   - Evenimentul `LinieImobilizarePreluata` nu se publică: coada M2 citește starea din legăturile documentelor (`ASSET_IN`).
+  - *Precizare D5 (13.12.2026; decizia responsabilului proiectului, plan 5.3, punctul 5):* în coada „Imobilizări de preluat” (m2-03), liniile facturilor au butonul „Adaugă ca modernizare” (dreptul `FixedAssets.ValueChange.Create`): deschide ciorna nouă din „Modernizări” cu tranzacția din factură aleasă, iar linia facturii se pune pe prima fișă adăugată (fișa modernizată se alege în ecran; coada nu are o propunere de fișă). Liniile NIR-urilor nu au butonul.
 
 **Deprecierea și reluarea ei**, precizări de implementare (M4.3, 10.12.2026; propuneri aprobate autonom, de confirmat cu contabilul):
 
@@ -134,7 +135,7 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 - Reluarea (`MVM-DEPR`) se creează din deprecierea validată („Reluare depreciere”, `ImpairmentId` pe comandă). Fiecare linie se leagă de linia aceleiasi fișe din depreciere (`SourceDocumentType`/`SourceLineId`), fără legături în Nucleu. Limita `65421` e cel mult ce a rămas din deprecierea sursă după reluările validate și cel mult deprecierea curentă a fișei. Pe `IFRS`, reluarea e în limita deprecierii `IFRS`.
 - Justificarea (`65430`): cel puțin un atașament pe document (`core.Attachment`, tipul `FixedAssets.AssetValueChange`), cerut la depreciere și la reluare. Tranzacția o oprește numai cu `"requireJustification": false` în `DefaultsJson`. Atașamentele se adaugă cât timp documentul e ciornă și nu se șterg.
 - Nota: componenta `AssetImpairment`, cu operația `IMPAIRMENT` („`6813` = `29xx`”, `6813` cu centrul de cost al locului) sau `IMPAIRMENT_REVERSAL` („`29xx` = `7813`”). Contul `29xx` e al grupei, cu analiticul de loc și gestiune dacă e activ. Stornarea vine cu sumele de semn opus.
-- Ecranul m4-03 („Deprecieri”) e separat de „Modernizări”; tabul „Reluări” din machetă nu e făcut: reluările apar în aceeași listă.
+- Ecranul m4-03 („Deprecieri”) e separat de „Modernizări”; tabul „Reluări” din machetă e un filtru al listei (*Precizare D5*, 13.12.2026): Toate, Deprecieri, Reluări.
 
 **Reevaluarea**, reguli:
 
@@ -154,8 +155,8 @@ Un singur tip de document pentru toate operațiile de valoare și estimare, cu f
 
 **Reevaluarea în masă**, precizări de implementare (M4.5, 10.12.2026; propuneri aprobate autonom):
 
-- Filtrul (grupa, locul, gestiunea din amplasarea curentă; fără filtru, toate) dă liniile ciornei, fără valori; documentul are cel mult 1000 de fișe.
-- Importul CSV completează liniile documentului: „în afara filtrului” înseamnă o fișă care nu e linie a documentului (`65431`). Un rând greșit oprește tot importul; mesajul listează rândurile greșite. Un import nou suprascrie valorile fișelor din fișier și le păstrează pe celelalte.
+- Filtrul (grupa, locul, gestiunea din amplasarea curentă; fără filtru, toate) dă liniile ciornei, fără valori; documentul are cel mult 1000 de fișe. *Precizare D5 (13.12.2026):* filtrul are și clasa din catalog (codul, fără majuscule), cu toate subclasele ei (`fa.usp_AssetValueChange_RevaluationCandidates`, `@ClassificationCode`); fișele fără clasă nu intră. Păstrarea filtrului pe document și reclasificarea unei grupe întregi sunt amânate (plan 5.6).
+- Importul (CSV sau, din 13.12.2026, *Precizare D5*, prima foaie a unui fișier Excel `.xlsx` cu aceleași coloane A–D, de la rândul 1; numărul de inventar cu formatul celulei, sumele numerice independente de limba calculatorului) completează liniile documentului: „în afara filtrului” înseamnă o fișă care nu e linie a documentului (`65431`). Un rând greșit oprește tot importul; mesajul listează rândurile greșite. Un import nou suprascrie valorile fișelor din fișier și le păstrează pe celelalte.
 - Liniile fără valoare justă rămân în ciornă (avertisment în previzualizare); validarea cere documentul întreg (`65406`), deci se completează sau se scot.
 - Nota pe grupă din previzualizare e orientativă (conturile grupei); nota reală e cea a reevaluării (M4.4), pe fișă.
 

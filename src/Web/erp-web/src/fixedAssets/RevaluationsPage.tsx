@@ -419,7 +419,7 @@ function RevaluationImport({ document }: { readonly document: ValueChange }) {
       <p className="muted small">{t('fa.rev.importFormat')} <span className="mono">NrInventar;ValoareJusta;DurataRamasa;Nota</span></p>
       <label className="btn ghost">
         {t('fa.rev.importFile')}
-        <input ref={input} type="file" hidden disabled={busy} accept=".csv,.txt"
+        <input ref={input} type="file" hidden disabled={busy} accept=".csv,.txt,.xlsx"
           onChange={(e) => { const file = e.target.files?.[0]; if (file !== undefined) void send(file); }} />
       </label>
     </fieldset>
@@ -518,6 +518,7 @@ function MassRevaluationForm({ options, onCreated }: { readonly options: Documen
   const custodies = useMemo(() => options.reasons.filter((r) => r.kind === 'CUSTODY' && r.isActive), [options]);
   const [draft, setDraft] = useState<MassRevaluationDraft>({
     transactionTypeId: transaction?.id ?? 0, date: todayIso(), effectiveMonth: '', reasonId: null, notes: '', assetGroupId: null, locationId: null, custodyId: null,
+    classificationCode: '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -573,6 +574,10 @@ function MassRevaluationForm({ options, onCreated }: { readonly options: Documen
               <option value="">{t('fa.rev.all')}</option>
               {custodies.map((c) => <option key={c.id} value={c.id ?? ''}>{`${c.code} · ${c.name}`}</option>)}
             </select>
+          </label>
+          <label className="stacked">{t('fa.doc.classification')}
+            <input className="cell-input mono" maxLength={20} value={draft.classificationCode} placeholder={t('fa.rev.all')}
+              onChange={(e) => setDraft({ ...draft, classificationCode: e.target.value })} />
           </label>
         </div>
         <p className="muted small">{t('fa.rev.filterHint')}</p>

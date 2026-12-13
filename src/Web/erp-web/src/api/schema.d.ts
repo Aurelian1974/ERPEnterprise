@@ -24962,6 +24962,7 @@ export interface components {
             locationId: null | number;
             /** Format: int32 */
             custodyId: null | number;
+            classificationCode?: null | string;
         };
         CreatePaymentOrderFromStatementLine: {
             /** Format: int64 */

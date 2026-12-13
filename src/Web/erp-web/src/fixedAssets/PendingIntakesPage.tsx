@@ -58,6 +58,7 @@ export function PendingIntakesPage() {
   const options = useDocumentOptions();
   const user = useCurrentUser();
   const canCreate = user.data?.permissions.includes('FixedAssets.Intake.Create') ?? false;
+  const canModernize = user.data?.permissions.includes('FixedAssets.ValueChange.Create') ?? false;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useNotifier();
@@ -166,7 +167,7 @@ export function PendingIntakesPage() {
                 <th scope="col" className="num">{t('fa.pending.unitValue')}</th>
                 <th scope="col">{t('fa.doc.group')}</th>
                 <th scope="col" className="num">{t('fa.pending.age')}</th>
-                {canCreate && <th scope="col"><span className="sr-only">{t('fa.pending.actions')}</span></th>}
+                {(canCreate || canModernize) && <th scope="col"><span className="sr-only">{t('fa.pending.actions')}</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -203,9 +204,16 @@ export function PendingIntakesPage() {
                         )}
                     </td>
                     <td className="num">{t('fa.pending.days', { days: line.ageDays })}</td>
-                    {canCreate && (
+                    {(canCreate || canModernize) && (
                       <td>
-                        <button type="button" className="btn ghost" onClick={() => { setReleasing(line); setReason(''); }}>{t('fa.pending.release')}</button>
+                        {canModernize && line.sourceDocumentType === 'Purchasing.SupplierInvoice' && (
+                          <button type="button" className="btn ghost" onClick={() => void navigate(`/mijloace-fixe/modernizari?nou=1&sursa=${line.lineId}`)}>
+                            {t('fa.pending.asImprovement')}
+                          </button>
+                        )}
+                        {canCreate && (
+                          <button type="button" className="btn ghost" onClick={() => { setReleasing(line); setReason(''); }}>{t('fa.pending.release')}</button>
+                        )}
                       </td>
                     )}
                   </tr>

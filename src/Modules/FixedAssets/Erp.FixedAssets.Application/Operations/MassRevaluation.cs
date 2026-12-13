@@ -7,7 +7,7 @@ using FluentValidation;
 namespace Erp.FixedAssets.Application.Operations;
 
 // Reevaluarea in masa (02.15 M4 3.2, 4.5; MVM-REVM; macheta m4-05; pasul M4.5): ciorna cu fisele unui filtru (grupa, loc, gestiune), importul CSV din
-// raportul evaluatorului (NrInventar;ValoareJusta;DurataRamasa;Nota) care completeaza liniile, previzualizarea efectului si a notei pe grupa, apoi
+// raportul evaluatorului (NrInventar;ValoareJusta;DurataRamasa;Nota; sau aceleasi coloane in prima foaie a unui .xlsx, D5) care completeaza liniile, previzualizarea efectului si a notei pe grupa, apoi
 // validarea obisnuita a reevaluarii (M4.4), numai cu documentul intreg.
 
 /// <summary>O fisa a filtrului (fa.usp_AssetValueChange_RevaluationCandidates).</summary>
@@ -18,6 +18,12 @@ public sealed record RevaluationImportRow(int RowNumber, string InventoryNumber,
 
 /// <summary>Randurile citite si erorile, pe rand (numerotarea fisierului, cu antetul).</summary>
 public sealed record RevaluationImportParse(IReadOnlyList<RevaluationImportRow> Rows, IReadOnlyList<string> Errors);
+
+/// <summary>Citirea primei foi a unui fisier .xlsx ca randuri de texte, de la randul 1 (Infrastructure, ClosedXML); null daca fisierul nu se poate citi.</summary>
+public interface IRevaluationSpreadsheet
+{
+    IReadOnlyList<IReadOnlyList<string>>? Read(byte[] content);
+}
 
 public sealed record RevaluationImportResultDto(long Id, byte[] RowVersion, int ImportedRows, int LinesWithoutValue);
 
@@ -36,7 +42,7 @@ public sealed record RevaluationPreviewData(int Assets, int WithoutValue, decima
 [RequiresPermission(FixedAssetsPermissions.ValueChangeCreate)]
 [Audited("FixedAssets.AssetValueChange.Create")]
 public sealed record CreateMassRevaluation(int TransactionTypeId, DateOnly DocumentDate, DateOnly? EffectiveMonth, int? ReasonId, string? Notes,
-    int? AssetGroupId, int? LocationId, int? CustodyId) : ICommand<SavedAssetValueChange>;
+    int? AssetGroupId, int? LocationId, int? CustodyId, string? ClassificationCode = null) : ICommand<SavedAssetValueChange>;
 
 /// <summary>
 /// Importa raportul evaluatorului in ciorna MVM-REVM: fiecare rand completeaza linia fisei lui; un numar de inventar care nu e in document (inexistent sau
@@ -54,8 +60,11 @@ public sealed record GetRevaluationPreview(long Id) : IQuery<RevaluationPreviewD
 
 internal sealed class CreateMassRevaluationValidator : AbstractValidator<CreateMassRevaluation>
 {
-    public CreateMassRevaluationValidator() =>
+    public CreateMassRevaluationValidator()
+    {
         RuleFor(x => x.Notes).MaximumLength(1000).WithName("notes").WithMessage("Observațiile au cel mult 1000 de caractere.");
+        RuleFor(x => x.ClassificationCode).MaximumLength(20).WithName("classificationCode").WithMessage("Codul clasei are cel mult 20 de caractere.");
+    }
 }
 
 internal sealed class ImportRevaluationReportValidator : AbstractValidator<ImportRevaluationReport>
@@ -68,7 +77,10 @@ internal sealed class ImportRevaluationReportValidator : AbstractValidator<Impor
     }
 }
 
-/// <summary>Citirea fisierului CSV al raportului (pur): separatorul ';' (sau ',' / tab, dupa antet), sumele in format romanesc sau cu punct zecimal.</summary>
+/// <summary>
+/// Citirea raportului (pur): CSV cu separatorul ';' (sau ',' / tab, dupa antet) ori randurile foii Excel, cu aceleasi coloane; sumele in format romanesc
+/// sau cu punct zecimal.
+/// </summary>
 public static class RevaluationImport
 {
     public const int MaxBytes = 2 * 1024 * 1024;
@@ -85,17 +97,28 @@ public static class RevaluationImport
         var separator = lines.FirstOrDefault(l => l.Trim().Length > 0) is { } first
             ? (first.Contains(';', StringComparison.Ordinal) ? ';' : first.Contains('\t', StringComparison.Ordinal) ? '\t' : ',')
             : ';';
+        return ParseRows(lines.Select(l => (IReadOnlyList<string>)Split(l, separator)).ToList());
+    }
+
+    /// <summary>Un fisier .xlsx (arhiva zip: semnatura „PK\x03\x04”).</summary>
+    public static bool IsXlsx(byte[] content) =>
+        content is { Length: >= 4 } && content[0] == 0x50 && content[1] == 0x4B && content[2] == 0x03 && content[3] == 0x04;
+
+    /// <summary>Randurile deja impartite pe celule (indicele + 1 = numarul randului din fisier); randurile goale se sar.</summary>
+    public static RevaluationImportParse ParseRows(IReadOnlyList<IReadOnlyList<string>> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
         var rows = new List<RevaluationImportRow>();
         var errors = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < lines.Count; i++)
         {
-            if (lines[i].Trim().Length == 0)
+            var cells = lines[i];
+            if (cells.All(c => c.Trim().Length == 0))
             {
                 continue;
             }
 
-            var cells = Split(lines[i], separator);
             var number = cells[0].Trim();
             var row = i + 1;
             if (rows.Count == 0 && errors.Count == 0 && number.Equals("NrInventar", StringComparison.OrdinalIgnoreCase))
@@ -251,7 +274,7 @@ public static class RevaluationPreview
 }
 
 internal sealed class MassRevaluationHandlers(IAssetValueChangeStore store, ITransactionTypeService transactions, IPrecisionService precision,
-    ICurrentContext context, IAuditScope audit)
+    ICurrentContext context, IAuditScope audit, IRevaluationSpreadsheet spreadsheet)
     : ICommandHandler<CreateMassRevaluation, SavedAssetValueChange>, ICommandHandler<ImportRevaluationReport, RevaluationImportResultDto>,
     IQueryHandler<GetRevaluationPreview, RevaluationPreviewDto>
 {
@@ -265,7 +288,8 @@ internal sealed class MassRevaluationHandlers(IAssetValueChangeStore store, ITra
             throw ValueChangeRules.Invalid($"Tranzacția {tx.Code} nu este o reevaluare în masă.");
         }
 
-        var candidates = await store.RevaluationCandidatesAsync(context.CompanyId, request.AssetGroupId, request.LocationId, request.CustodyId,
+        var classification = string.IsNullOrWhiteSpace(request.ClassificationCode) ? null : request.ClassificationCode.Trim();
+        var candidates = await store.RevaluationCandidatesAsync(context.CompanyId, request.AssetGroupId, request.LocationId, request.CustodyId, classification,
             cancellationToken).ConfigureAwait(false);
         if (candidates.Count == 0)
         {
@@ -284,7 +308,7 @@ internal sealed class MassRevaluationHandlers(IAssetValueChangeStore store, ITra
             context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("FixedAssets.AssetValueChange", saved.Id, new
         {
-            tx.Code, request.DocumentDate, request.AssetGroupId, request.LocationId, request.CustodyId, Assets = lines.Count,
+            tx.Code, request.DocumentDate, request.AssetGroupId, request.LocationId, request.CustodyId, ClassificationCode = classification, Assets = lines.Count,
         });
         return saved;
     }
@@ -302,7 +326,9 @@ internal sealed class MassRevaluationHandlers(IAssetValueChangeStore store, ITra
             throw new ErpException(ErpErrorKind.Conflict, OperationErrorCodes.Status, "Importul se face numai pe ciornă.");
         }
 
-        var parsed = RevaluationImport.Parse(request.Content);
+        var parsed = RevaluationImport.IsXlsx(request.Content)
+            ? RevaluationImport.ParseRows(spreadsheet.Read(request.Content) ?? throw ValueChangeRules.Invalid("Fișierul Excel nu se poate citi."))
+            : RevaluationImport.Parse(request.Content);
         var byNumber = document.Lines.ToDictionary(l => l.InventoryNumber, StringComparer.OrdinalIgnoreCase);
         var unknown = parsed.Rows.Where(r => !byNumber.ContainsKey(r.InventoryNumber))
             .Select(r => $"Rândul {r.RowNumber}: fișa {r.InventoryNumber} nu există sau nu e în filtrul documentului.").ToList();
@@ -315,7 +341,7 @@ internal sealed class MassRevaluationHandlers(IAssetValueChangeStore store, ITra
 
         if (parsed.Rows.Count == 0)
         {
-            throw ValueChangeRules.Invalid($"Fișierul nu are rânduri. Formatul: {RevaluationImport.Header}.");
+            throw ValueChangeRules.Invalid($"Fișierul nu are rânduri. Formatul (CSV sau prima foaie Excel): {RevaluationImport.Header}.");
         }
 
         var imported = parsed.Rows.ToDictionary(r => r.InventoryNumber, StringComparer.OrdinalIgnoreCase);

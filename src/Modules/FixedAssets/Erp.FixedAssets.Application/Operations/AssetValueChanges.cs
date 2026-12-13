@@ -156,7 +156,8 @@ public interface IAssetValueChangeStore
     Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct, bool preview = false);
 
     /// <summary>Fisele filtrului reevaluarii in masa (M4.5): grupa, locul si gestiunea din amplasarea curenta.</summary>
-    Task<IReadOnlyList<RevaluationCandidate>> RevaluationCandidatesAsync(int companyId, int? assetGroupId, int? locationId, int? custodyId, CancellationToken ct);
+    Task<IReadOnlyList<RevaluationCandidate>> RevaluationCandidatesAsync(int companyId, int? assetGroupId, int? locationId, int? custodyId,
+        string? classificationCode, CancellationToken ct);
 
     Task<PostedValueChange> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason, CancellationToken ct);
 
