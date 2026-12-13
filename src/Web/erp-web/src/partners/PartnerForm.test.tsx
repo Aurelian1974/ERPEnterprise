@@ -23,13 +23,17 @@ vi.mock('./partnerApi', async (original) => ({
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 // Ca in OrgForms.test.tsx: campurile Syncfusion devin echivalente HTML legate prin acelasi Controller.
-// Lista SIRUTA (Syncfusion, cautare pe server) devine aici campul text al localitatii, ca celelalte campuri.
+// Lista SIRUTA (Syncfusion, cautare pe server) devine aici campul text al localitatii; textul scris tine loc de alegerea din lista
+// (pune si un cod SIRUTA, ca selectia reala), iar golirea lui sterge codul.
 vi.mock('../org/CityField', async () => {
   const { Controller } = await import('react-hook-form');
   return {
-    CityField: ({ form, label }: { form: { control: never }; label: string }) => (
+    CityField: ({ form, label }: { form: { control: never; setValue: (name: string, value: unknown) => void }; label: string }) => (
       <Controller control={form.control} name="city" render={({ field, fieldState }) => (
-        <label>{label}<input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} />
+        <label>{label}<input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => {
+          field.onChange(e.target.value);
+          form.setValue('citySirutaCode', e.target.value === '' ? null : 146272);
+        }} />
           {fieldState.error === undefined ? null : <span role="alert">{fieldState.error.message}</span>}</label>
       )} />
     ),
@@ -84,7 +88,7 @@ const lookups: PartnerLookups = {
 const partner = (changes: Partial<PartnerDetail> = {}): PartnerDetail => ({
   id: 5, code: 'AGN', name: 'Agro Nord Distribuție SRL', partnerType: 1, fiscalCode: '33445566', hasPersonalId: false, isCustomer: true, isSupplier: false,
   partnerGroupId: null, vatPayer: true, vatOnCollection: false, anafInactive: false, anafCheckedAt: null, tradeRegisterNo: 'J33/567/2012',
-  address: 'Str. Gării nr. 21', city: 'Suceava', citySirutaCode: null, documentLanguage: null, countyCode: 'SV', countryCode: 'RO', postalCode: '720004', phone: null, email: null,
+  address: 'Str. Gării nr. 21', city: 'Suceava', citySirutaCode: 146272, documentLanguage: null, countyCode: 'SV', countryCode: 'RO', postalCode: '720004', phone: null, email: null,
   intraGroupCompanyId: null, isActive: true, createdAt: '2025-02-03T08:00:00Z', modifiedByName: 'Ana Ionescu', lastChangedAt: '2026-11-10T09:12:00Z',
   rowVersion: 'AAAAAAAAB9E=', addresses: [], bankAccounts: [], contacts: [], properties: [{ propertyDefinitionId: 10, valueOptionId: 101 }],
   ownerLevel: 0, ownerNodeId: null, ownerName: null,
@@ -181,7 +185,8 @@ describe('fișa partenerului', () => {
     lookupAnaf.mockResolvedValue({
       fiscalCode: '33445566', name: 'AGRO NORD DISTRIBUȚIE SRL', tradeRegisterNo: 'J33/567/2012', vatPayer: true, vatOnCollection: true,
       anafInactive: false, splitVat: false, eInvoiceRegistered: true, registrationState: 'INREGISTRAT din data 03.02.2012',
-      address: 'Str. Gării nr. 21', city: 'Mun. Suceava', countyCode: 'SV', postalCode: '720004', phone: null, checkedAt: '2026-11-20T08:30:00Z',
+      address: 'Str. Gării nr. 21', city: 'Suceava', countyCode: 'SV', postalCode: '720004', phone: null, checkedAt: '2026-11-20T08:30:00Z',
+      citySirutaCode: 146272,
     });
     renderForm(partner({ vatOnCollection: false, address: 'Veche', city: 'Veche' }));
 
@@ -196,8 +201,24 @@ describe('fișa partenerului', () => {
     submit();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).toMatchObject({
-      name: 'AGRO NORD DISTRIBUȚIE SRL', vatOnCollection: true, address: 'Str. Gării nr. 21', city: 'Mun. Suceava', countyCode: 'SV',
+      name: 'AGRO NORD DISTRIBUȚIE SRL', vatOnCollection: true, address: 'Str. Gării nr. 21', city: 'Suceava', citySirutaCode: 146272, countyCode: 'SV',
       anafCheckedAt: '2026-11-20T08:30:00Z',
     });
+  });
+
+  it('localitatea ANAF negăsită sau ambiguă în județ rămâne de ales din listă înainte de salvare (N1.10, N1.11)', async () => {
+    lookupAnaf.mockResolvedValue({
+      fiscalCode: '33445566', name: 'AGRO NORD DISTRIBUȚIE SRL', tradeRegisterNo: null, vatPayer: true, vatOnCollection: false,
+      anafInactive: false, splitVat: false, eInvoiceRegistered: false, registrationState: null,
+      address: 'Str. Mare 1', city: 'Avrămești', countyCode: 'SV', postalCode: null, phone: null, checkedAt: '2026-11-20T08:30:00Z', citySirutaCode: null,
+    });
+    renderForm(partner());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preia de la ANAF' }));
+
+    expect(await screen.findByText(/Localitatea de la ANAF \(„Avrămești”\)/)).toBeInTheDocument();
+    submit();
+    expect(await screen.findByText('Alegeți localitatea din lista județului.')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
   });
 });

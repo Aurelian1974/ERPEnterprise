@@ -9,7 +9,7 @@ import { ErrorBanner, FieldIdPrefix, SelectField, SwitchField, TextField, type O
 import { useNotifier } from '../components/Notifier';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, requireCountyForRomania, ROMANIA } from '../components/forms';
+import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { t } from '../i18n';
 import { api } from '../api/client';
 import { forCompany, unwrap } from '../api/problem';
@@ -139,7 +139,7 @@ export const addressSchema = z
     isDefault: z.boolean(),
     isActive: z.boolean(),
   })
-  .superRefine(requireCountyForRomania);
+  .superRefine(requireRomanianAddress);
 type AddressInput = z.input<typeof addressSchema>;
 type AddressValues = z.output<typeof addressSchema>;
 

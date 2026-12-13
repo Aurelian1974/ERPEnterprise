@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, code, money, moneyForInput, optionalEmail, optionalPhone, optionalText, required, requireCountyForRomania, ROMANIA } from '../components/forms';
+import { applyServerErrors, code, money, moneyForInput, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { CityField } from './CityField';
@@ -208,7 +208,7 @@ export const companySchema = z
     includeInConsolidation: z.boolean(),
     isActive: z.boolean(),
   })
-  .superRefine(requireCountyForRomania);
+  .superRefine(requireRomanianAddress);
 type CompanyInput = z.input<typeof companySchema>;
 type CompanyValues = z.output<typeof companySchema>;
 
@@ -343,7 +343,7 @@ export const branchSchema = z
     employeeCount: z.number().int().min(0),
     isDesignatedSeat: z.boolean(),
   })
-  .superRefine(requireCountyForRomania)
+  .superRefine(requireRomanianAddress)
   .superRefine((v, ctx) => {
     // Sucursala se inmatriculeaza separat la ORC si are CUI propriu (02.01, 3.1.1); serverul verifica la fel.
     if (v.branchKind === 1 && v.fiscalCode === null) {
@@ -463,7 +463,7 @@ export const locationSchema = z
     isInUseStorage: z.boolean(),
   })
   // Adresa locatiei e optionala; daca s-a ales Romania, judetul se cere ca la firma si la punctul de lucru.
-  .superRefine(requireCountyForRomania);
+  .superRefine(requireRomanianAddress);
 type LocationInput = z.input<typeof locationSchema>;
 type LocationValues = z.output<typeof locationSchema>;
 

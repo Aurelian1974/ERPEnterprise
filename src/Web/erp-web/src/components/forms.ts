@@ -52,11 +52,19 @@ export const moneyForInput = (value: string | null) => (value === null ? '' : va
 export const ROMANIA = 'RO';
 
 /**
- * Regula judetului din adresa (A3): pentru Romania se cere pe camp, inainte de trimitere, nu ca eroare generica de pe
- * server („Tara sau judetul nu exista in nomenclator”), care nu spune ce camp lipseste.
+ * Regula adresei din Romania, pe campuri, inainte de trimitere (A3; D5, N1.11): judetul, apoi localitatea aleasa din nomenclatorul
+ * SIRUTA al judetului (codul), nu doar scrisa; serverul refuza oricum (CORE_CITY_REQUIRED, usp_City_Resolve).
  */
-export function requireCountyForRomania(values: { countryCode: string | null; countyCode: string | null }, ctx: z.RefinementCtx): void {
-  if (values.countryCode === ROMANIA && (values.countyCode === null || values.countyCode === '')) {
+export function requireRomanianAddress(
+  values: { countryCode: string | null; countyCode: string | null; citySirutaCode?: number | null | undefined },
+  ctx: z.RefinementCtx,
+): void {
+  if (values.countryCode !== ROMANIA) {
+    return;
+  }
+  if (values.countyCode === null || values.countyCode === '') {
     ctx.addIssue({ code: 'custom', path: ['countyCode'], message: t('validation.countyRequired') });
+  } else if (values.citySirutaCode === null || values.citySirutaCode === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['city'], message: t('validation.cityRequired') });
   }
 }

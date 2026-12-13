@@ -108,6 +108,7 @@ export const ro = {
   'contact.empty': 'Firma nu are persoane de contact.',
   'contact.edit': 'Persoană de contact',
   'validation.countyRequired': 'Alegeți județul.',
+  'validation.cityRequired': 'Alegeți localitatea din lista județului.',
   'menu.admin': 'Administrare',
   'menu.companies': 'Firme și structură',
   'menu.config': 'Configurare',

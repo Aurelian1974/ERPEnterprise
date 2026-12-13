@@ -84,7 +84,7 @@ const company = (changes: Partial<CompanyDetail> = {}): CompanyDetail => ({
   tradeRegisterNo: 'J40/1234/2015',
   shareCapital: '200.00',
   address: 'Str. Exemplului nr. 10',
-  city: 'București', citySirutaCode: null,
+  city: 'Sectorul 1', citySirutaCode: 179132,
   countyCode: 'B',
   countryCode: 'RO',
   postalCode: '010101',
@@ -166,7 +166,7 @@ describe('formularul firmei', () => {
 describe('regulile adresei', () => {
   const companyValues = {
     code: 'EXD', name: 'Exemplu', fiscalCode: 'RO12345674', tradeRegisterNo: 'J40/1234/2015', shareCapital: '200,00', groupId: null,
-    vatPayer: true, vatOnCollection: false, address: 'Str. X 1', city: 'București', postalCode: null, phone: null, email: null, defaultPrecisionPolicyId: 1,
+    vatPayer: true, vatOnCollection: false, address: 'Str. X 1', city: 'Sectorul 1', citySirutaCode: 179132, postalCode: null, phone: null, email: null, defaultPrecisionPolicyId: 1,
     includeInConsolidation: true, isActive: true,
   };
 
@@ -174,8 +174,12 @@ describe('regulile adresei', () => {
     expect(companySchema.safeParse({ ...companyValues, countryCode: 'RO', countyCode: null }).success).toBe(false);
     expect(companySchema.safeParse({ ...companyValues, countryCode: 'RO', countyCode: 'B' }).success).toBe(true);
     expect(companySchema.safeParse({ ...companyValues, countryCode: 'DE', countyCode: null }).success).toBe(true);
+    // D5 (N1.11): in Romania localitatea se alege din SIRUTA (codul), nu doar se scrie; in strainatate ramane text.
+    const unlinked = companySchema.safeParse({ ...companyValues, countryCode: 'RO', countyCode: 'B', citySirutaCode: null });
+    expect(unlinked.error?.issues.map((i) => i.path[0])).toEqual(['city']);
+    expect(companySchema.safeParse({ ...companyValues, countryCode: 'DE', countyCode: null, citySirutaCode: null }).success).toBe(true);
 
-    const branch = { code: 'PL-CJ', name: 'Cluj', address: 'Str. Y 2', city: 'Cluj-Napoca',     postalCode: null, phone: null, email: null, isActive: true,
+    const branch = { code: 'PL-CJ', name: 'Cluj', address: 'Str. Y 2', city: 'Cluj-Napoca', citySirutaCode: 54984, postalCode: null, phone: null, email: null, isActive: true,
       branchKind: 2, parentBranchId: null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 3, isDesignatedSeat: false };
     const missing = branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: null });
     expect(missing.success).toBe(false);
@@ -192,7 +196,8 @@ describe('regulile adresei', () => {
     const location = { code: 'DEP-1', name: 'Depozit', branchId: null, locationType: 2, address: null,     city: null, postalCode: null, phone: null, email: null, isActive: true, isInUseStorage: false };
     expect(locationSchema.safeParse({ ...location, countryCode: null, countyCode: null }).success).toBe(true);
     expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: null }).success).toBe(false);
-    expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: 'CJ' }).success).toBe(true);
+    expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: 'CJ' }).success).toBe(false);
+    expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: 'CJ', city: 'Cluj-Napoca', citySirutaCode: 54984 }).success).toBe(true);
   });
 
   it('telefonul și e-mailul sunt opționale, dar validate când sunt date', () => {

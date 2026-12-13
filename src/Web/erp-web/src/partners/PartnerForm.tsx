@@ -10,7 +10,7 @@ import { ApiError } from '../api/problem';
 import { DateField, ErrorBanner, MultiSelectField, type Option, SelectField, SwitchField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, ROMANIA } from '../components/forms';
+import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { CityField } from '../org/CityField';
@@ -67,9 +67,7 @@ function partnerSchema(definitions: readonly PropertyDefinition[], isNew: boolea
       if (v.partnerType === PartnerType.Individual && v.changePersonalId && v.personalId !== null && !/^\d{13}$/.test(v.personalId.replace(/ /g, ''))) {
         ctx.addIssue({ code: 'custom', path: ['personalId'], message: t('validation.personalId') });
       }
-      if (v.countryCode === ROMANIA && v.countyCode === null) {
-        ctx.addIssue({ code: 'custom', path: ['countyCode'], message: t('validation.countyRequired') });
-      }
+      requireRomanianAddress(v, ctx);
       for (const definition of definitions) {
         const message = propError(definition, v.props[propKey(definition.id)], applies(definition, v.isCustomer, v.isSupplier));
         if (message !== undefined) {
