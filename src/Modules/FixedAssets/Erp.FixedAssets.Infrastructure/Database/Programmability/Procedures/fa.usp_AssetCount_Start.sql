@@ -7,7 +7,8 @@ AS
 BEGIN
     -- Pornirea inventarului (02.15 M7 2, regulile 1 si 2; pasul M7.1, M7-A1, M7-A4): instantaneul evidentei la data inventarului devine liniile
     -- (fa.tvf_AssetCountSnapshot), iar inventarul trece „In desfasurare”. Un alt inventar in desfasurare cu perimetru comun (o categorie comuna si
-    -- locatii comune; perimetrul complet se suprapune cu orice) il refuza (65851). 65850 nu e ciorna, 65016 versiunea.
+    -- locatii comune; perimetrul complet se suprapune cu orice) il refuza (65851). 65850 nu e ciorna, 65016 versiunea. Pasul 5.1 (sesiunea 6, E5):
+    -- mijloacele fixe se suprapun numai daca si grupele au ceva comun (fara grupe = toate).
     -- Intoarce RowVersion si numarul liniilor pe fel.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -27,7 +28,12 @@ BEGIN
         FROM fa.AssetCount AS o WITH (UPDLOCK, HOLDLOCK)
         JOIN fa.AssetCount AS c ON c.Id = @Id
         WHERE o.CompanyId = @CompanyId AND o.Status = 2 AND o.Id <> @Id
-          AND ((o.IncludeAssets = 1 AND c.IncludeAssets = 1) OR (o.IncludeInUse = 1 AND c.IncludeInUse = 1)
+          AND ((o.IncludeAssets = 1 AND c.IncludeAssets = 1
+                AND (NOT EXISTS (SELECT 1 FROM fa.AssetCountGroup WHERE AssetCountId = o.Id)
+                     OR NOT EXISTS (SELECT 1 FROM fa.AssetCountGroup WHERE AssetCountId = c.Id)
+                     OR EXISTS (SELECT 1 FROM fa.AssetCountGroup AS ga JOIN fa.AssetCountGroup AS gb ON gb.AssetGroupId = ga.AssetGroupId
+                                WHERE ga.AssetCountId = o.Id AND gb.AssetCountId = c.Id)))
+               OR (o.IncludeInUse = 1 AND c.IncludeInUse = 1)
                OR (o.IncludeThirdParty = 1 AND c.IncludeThirdParty = 1))
           AND (NOT EXISTS (SELECT 1 FROM fa.AssetCountLocation WHERE AssetCountId = o.Id)
                OR NOT EXISTS (SELECT 1 FROM fa.AssetCountLocation WHERE AssetCountId = c.Id)

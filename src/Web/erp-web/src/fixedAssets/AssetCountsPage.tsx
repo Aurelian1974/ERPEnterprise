@@ -14,6 +14,7 @@ import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
+import { useAssetGroups } from './fixedAssetsApi';
 import {
   committeeProblems, countApi, countKeys, draftFromCount, progressPercent, useAssetCount, useAssetCountLines, useAssetCounts, type AssetCount,
   type CommitteeDraft, type CountDraft,
@@ -37,7 +38,7 @@ export function AssetCountsPage() {
 
   const newDraft = (): CountDraft => ({
     id: null, transactionTypeId: transactions[0]?.id ?? 0, countDate: todayIso(), dueDate: '', includeAssets: true, includeInUse: true,
-    includeThirdParty: true, decisionReference: '', notes: '', locationIds: [],
+    includeThirdParty: true, decisionReference: '', notes: '', locationIds: [], groupIds: [],
     committees: [{ committeeNo: 1, name: t('fa.inv.centralName'), isCentral: true, members: [], locationIds: [] }], rowVersion: null,
   });
 
@@ -96,6 +97,7 @@ function CountForm({ draft, onChange, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const transactions = (lookups.data?.transactions ?? []).filter((x) => x.documentType === 'FixedAssets.AssetCount');
   const locations = lookups.data?.locations ?? [];
+  const groups = useAssetGroups();
   const employees = lookups.data?.employees ?? [];
   const problems = committeeProblems(draft.committees, draft.locationIds);
   const toggle = (ids: readonly number[], id: number) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
@@ -156,6 +158,18 @@ function CountForm({ draft, onChange, onClose, onSaved }: {
           </label>
         ))}
       </fieldset>
+      {draft.includeAssets && (
+        <fieldset className="plain">
+          <legend>{t('fa.inv.groups')}</legend>
+          <p className="muted small">{t('fa.inv.groupsHint')}</p>
+          {(groups.data ?? []).filter((g) => g.nature !== 5 && g.isActive).map((g) => (
+            <label key={g.id} className="check">
+              <input type="checkbox" checked={draft.groupIds.includes(g.id)} onChange={() => onChange({ ...draft, groupIds: toggle(draft.groupIds, g.id) })} />
+              {`${g.code} · ${g.name}`}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <h3>{t('fa.inv.committees')}</h3>
       {draft.committees.map((c) => (
         <fieldset key={c.committeeNo} className="plain">
@@ -260,7 +274,8 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
         <div className="kpi"><div className="kpi-label">{t('fa.inv.checked')}</div><div className="kpi-value">{`${String(progressPercent(c.checked, c.lines))}%`}</div></div>
         <div className="kpi"><div className="kpi-label">{t('fa.inv.bookValue')}</div><div className="kpi-value">{money(c.bookValue)}</div></div>
       </div>
-      <p>{`${t('fa.inv.scope')}: ${kinds.join(', ')} · ${c.locations.length === 0 ? t('fa.inv.allLocations') : c.locations.map((l) => l.name).join(', ')}`}</p>
+      <p>{`${t('fa.inv.scope')}: ${kinds.join(', ')} · ${c.locations.length === 0 ? t('fa.inv.allLocations') : c.locations.map((l) => l.name).join(', ')}`}
+        {c.groups.length > 0 && ` · ${t('fa.inv.groups')}: ${c.groups.map((g) => g.code).join(', ')}`}</p>
       {central !== undefined && (
         <p>{`${t('fa.inv.central')}: ${central.members.map((m) => (m.isChair ? `${m.employeeName} (${t('fa.inv.chair')})` : m.employeeName)).join(', ')}`}</p>
       )}

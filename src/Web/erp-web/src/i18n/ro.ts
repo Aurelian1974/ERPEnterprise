@@ -10277,6 +10277,8 @@ export const ro = {
   'fa.inv.start': 'Pornește inventarul',
   'fa.inv.started': 'Inventarul a pornit: instantaneul evidenței a fost luat.',
   'fa.inv.printLists': 'Liste de inventariere (PDF)',
+  'fa.inv.groups': 'Grupe',
+  'fa.inv.groupsHint': 'Restrâng numai mijloacele fixe; fără bife = toate grupele. Două inventare cu grupe diferite pot rula în aceeași locație dacă nu au în comun obiectele în folosință sau bunurile terților.',
   'fa.inv.decisionAttach': 'Atașează decizia semnată',
   'fa.inv.decisionReplace': 'Înlocuiește decizia',
   'fa.inv.decisionDownload': 'Decizia: {name}',

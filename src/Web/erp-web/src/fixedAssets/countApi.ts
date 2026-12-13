@@ -32,6 +32,8 @@ export interface CountDraft {
   readonly decisionReference: string;
   readonly notes: string;
   readonly locationIds: readonly number[];
+  /** Grupele perimetrului (numai mijloacele fixe); goala = toate. */
+  readonly groupIds: readonly number[];
   readonly committees: readonly CommitteeDraft[];
   readonly rowVersion: string | null;
 }
@@ -53,6 +55,7 @@ export function draftFromCount(c: AssetCount): CountDraft {
     id: c.id, transactionTypeId: c.transactionTypeId, countDate: c.countDate, dueDate: c.dueDate ?? '', includeAssets: c.includeAssets,
     includeInUse: c.includeInUse, includeThirdParty: c.includeThirdParty, decisionReference: c.decisionReference ?? '', notes: c.notes ?? '',
     locationIds: c.locations.map((l) => l.id),
+    groupIds: c.groups.map((g) => g.id),
     committees: c.committees.map((m) => ({
       committeeNo: m.committeeNo, name: m.name, isCentral: m.isCentral,
       members: m.members.map((x) => ({ employeeId: x.employeeId, isChair: x.isChair })), locationIds: m.locations.map((l) => l.id),
@@ -66,7 +69,7 @@ export function saveBody(d: CountDraft) {
   return {
     id: d.id, transactionTypeId: d.transactionTypeId, countDate: d.countDate, dueDate: trim(d.dueDate), includeAssets: d.includeAssets,
     includeInUse: d.includeInUse, includeThirdParty: d.includeThirdParty, decisionReference: trim(d.decisionReference), notes: trim(d.notes),
-    locationIds: [...d.locationIds], groupIds: [],
+    locationIds: [...d.locationIds], groupIds: d.includeAssets ? [...d.groupIds] : [],
     committees: d.committees.map((c) => ({
       committeeNo: c.committeeNo, name: c.name.trim(), isCentral: c.isCentral, members: c.members.map((m) => ({ ...m })), locationIds: [...c.locationIds],
     })),

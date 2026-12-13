@@ -273,3 +273,5 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 | 10 | Tabloul de bord | În modul, pentru contabil și administrator; analizele avansate în 02.13 | ✓ Aprobat autonom |
 
 *Precizare 5.1 (13.12.2026, sesiunea 6, E4):* banda filelor din „Mijloace fixe › Rapoarte” e așezată pe secțiuni, ca meniul din m7-05: Registru (fișele fără PIF, garanțiile, intrările, registrul numerelor, balanța pe grupe), Amortizare, Operații, Ieșiri, Obiecte în folosință; secțiunile fără rapoarte vizibile (drepturi) nu apar, iar săgețile trec de la o secțiune la următoarea.
+
+*Precizare 5.1 (13.12.2026, sesiunea 6, E5):* ciorna inventarului are selectorul grupelor de perimetru (numai cu mijloacele fixe bifate; grupele de obiecte de inventar nu apar), iar salvarea din ecran păstrează grupele (înainte le trimitea goale). La pornire, mijloacele fixe a două inventare se suprapun (`65851`) numai dacă și grupele au ceva comun (fără grupe = toate); obiectele în folosință și bunurile terților se compară ca înainte, pe locații.

@@ -197,6 +197,35 @@ public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : F
 
     [Fact]
     [Trait("Criteriu", "02.15-M7-A4")]
+    public async Task Asset_counts_on_different_groups_of_the_same_location_run_together_and_a_common_group_overlaps()
+    {
+        Grant();
+        var mihai = await Employee("inv.mihai", "Mihai", "Stan");
+        var hall = await Location("INV-GRP", "Hala grupelor");
+        var committee = new AssetCountCommitteeInput(1, "Comisia centrală", true, [new AssetCountMemberInput(mihai, true)], []);
+        Task<int> Group(string code) => Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = @Code", new { Database.CompanyId, Code = code });
+        var auto = await Group("AUTO");
+        var it = await Group("IT");
+        async Task<SavedAssetCount> AssetsOnly(IReadOnlyList<int> groups) => await Send(new SaveAssetCount(null, await Transaction("INV-ANUAL"), CountDate,
+            new DateOnly(2026, 12, 31), true, false, false, null, null, [hall], groups, [committee], null));
+
+        var cars = await AssetsOnly([auto]);
+        await Send(new StartAssetCount(cars.Id, cars.RowVersion));
+        Assert.Equal([auto], (await Send(new GetAssetCount(cars.Id))).Groups.Select(g => g.Id));
+        var computers = await AssetsOnly([it]);
+        await Send(new StartAssetCount(computers.Id, computers.RowVersion));
+        var common = await AssetsOnly([it, auto]);
+        Assert.Equal("FA_COUNT_OVERLAP", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new StartAssetCount(common.Id, common.RowVersion)))).Code);
+        var allGroups = await AssetsOnly([]);
+        Assert.Equal("FA_COUNT_OVERLAP", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new StartAssetCount(allGroups.Id, allGroups.RowVersion)))).Code);
+        foreach (var id in new[] { cars.Id, computers.Id })
+        {
+            await Send(new CancelAssetCount(id, (await Send(new GetAssetCount(id))).RowVersion));
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A4")]
     public async Task Two_overlapping_counts_cannot_run_together()
     {
         Grant();

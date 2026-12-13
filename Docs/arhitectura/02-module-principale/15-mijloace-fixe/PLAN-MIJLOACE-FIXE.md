@@ -466,7 +466,6 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 
 - m3-01: reluarea `475x` (indicatorul și tab-ul); fișa bunului: restul de reluat (M7.8).
 - Materialele recuperate la casarea obiectelor de inventar din ecranul „Mișcări în folosință”; căutarea pozițiilor după persoană sau locație în ciornă (M6.3).
-- Selectorul grupelor de perimetru la inventar și comparația de suprapunere pe grupe (M7.1).
 - Balanța pe grupe: comutatoarele „Pe conturi” și „Cu deprecieri”, concordanțele `231.PRL` și `8035`, „decembrie estimat din plan”, deprecierea finală în ecran (M7.4).
 - Situația amortizării în ecran și pe regimul fiscal (API-ul primește `TAX`); registrul numerelor cu data alocării și formularul tipizat (M7.4).
 - Tabloul de bord: liste proprii pentru rândurile „De făcut”; căutarea etichetei deteriorate și în afara locației deschise, cu seria și la obiectele de inventar; coada etichetelor de reînnoit și pentru obiectele de inventar (M7.7a).
