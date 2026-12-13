@@ -467,6 +467,18 @@ Nu cere lămuriri. Se poate planifica în pași noi, în ordinea de mai jos.
 - Sumele din DTO-urile FA trimise ca text, nu ca `number` (M5.7a). Evaluat în sesiunea 6 (E19, 13.12.2026): 36 de DTO-uri cu `decimal` (rapoarte, previzualizări, tablou de bord, inventariere, configurare), multe citite direct din SQL prin Dapper; cere tipuri-rând separate în stocuri, textul formatat pe server, tipurile din `schema.d.ts` și ecranele care le citesc ca număr. Se face într-un pas propriu, pe părți (M3, M4, M5, M7). Sesiunea 7 (13.12.2026): numai răspunsurile (cererile rămân cu numere, ca în tot proiectul); helperul comun `FaAmounts` („0.00” pentru sume, „0.######” pentru cantități și prețuri), iar în UI `money()` primește și text. Făcut: E19a (tabloul de bord), E19b (inventarierea: tipurile interne `*Data` cu `decimal` pentru reguli și tipărire, răspunsurile `*Dto` cu text; în UI `sumAmounts`/`quantityText` din `format/money.ts`). E19c (obiectele în folosință: dările, predările la plecare, preluarea soldurilor, bunurile terților; tipurile `*Data` cu `decimal` pentru validare, note și tipărire, iar exporturile care refolosesc interogarea ecranului citesc textul cu `FaAmounts.Parse`). E19d (mișcările obiectelor în folosință: transfer, restituire, casare, lipsă, cu materialele recuperate). E19e (ieșirile: documentul cu liniile, valorile pe regim, materialele recuperate, imputările și lista; în UI `decimalText` pune textul în câmpurile de editare). E19f (modificările de valoare: documentul, valorile pe regim, lista). E19g (previzualizarea reevaluării în masă, restructurarea cu efectele ei, conservarea, repartizarea analitică). E19h (recepția: documentul, liniile, regimurile, cursul și lista; valorile retrimise la resalvare trec prin `requestNumber` cât timp cererile primesc numere), E19i (coada de preluat, verificarea preluării soldurilor și potrivirea facturilor de grup; bucățile întregi și cantitatea trimisă investiției se citesc din text). E19j (investițiile în curs: fișa, costurile, lista și liniile bonurilor de consum; previzualizarea planului de amortizare din profil). **Închis (decizia responsabilului proiectului, 13.12.2026):** răspunsurile trimit textul; rămân cu numere, fără alt pas: cererile (ecranul retrimite textul primit prin `requestNumber`), DTO-urile scanării, configurarea (grupele, pragurile, profilurile, citite și salvate pe același tip), procentele, anii și dimensiunile etichetelor.
 - Scanarea offline cu service worker și poza atașată offline (M7.2): **închis în modul (decizia responsabilului proiectului, 13.12.2026)**, mutat în [Rămase generale, G1](../../RAMASE-GENERALE.md), până la decizie.
 
+**Din deciziile responsabilului proiectului (5.3, 13.12.2026)**
+
+- D1 Imputarea fără TVA: ajustarea TVA-ului dedus (`635` = `4426`) la lipsa imputată și neimputabilă (M5.6, M6.3); setarea „suma imputată include TVA-ul ajustat” (implicit nu); suma de reținut la predarea la plecare numai cu acordul atașat (plafonul de 5 salarii minime) (M6.6); decizia 6 din M6 corectată.
+- D2 Casarea antedatată: intrarea de materiale recuperate în așteptare, confirmată de gestionar la data casării (M5.2).
+- D3 `FV-MF`: permisiunile au o singură permisiune pe comandă (`RequiresPermission`), deci nu se restrâng pe tipul de document; emit Vânzările, iar Contabil MF pregătește linia (de stabilit în pas cum, fără drepturile Vânzărilor) (M5.3).
+- D4 Creditarea `FV-MF`: creditarea valorică ajustează rezultatul cedării, cea cantitativă parțială se refuză (M5.3).
+- D5 Ecranele M4: „Adaugă ca modernizare” în coada de preluat (M4.2), importul din Excel (M4.5), filtrul pe clasă (M4.5), filtrul „Reluări” în m4-03 (M4.3).
+- D6 Închiderea inventarului cu toate locațiile încheiate, forțarea cu permisiune și motiv (M7.7a).
+- D7 Rolul livrat „Angajat” cu `ConfirmReceipt` pe primirile proprii (M6.5).
+- D8 Regimul `IFRS` la activare: copierea din `BOOK` pe fișe, avertisment fără plan de conturi IFRS (M4; vezi 5.3, punctul 8).
+- D9 Adresa publică pentru linkul din QR (M2); avertismentul la `InUseTracking` = 0 și `8035` fără poziții (M6.4).
+
 **Teste și verificări vizuale**
 
 - E2E pentru fluxurile cu documente: casarea, vânzarea, transferul în grup cu factura primitorului, donația și aportul, lipsa imputată, darea din bon, transferul și predarea la plecare, diferențele inventarului cu documente generate (M5, M6, M7.3; cer în baza E2E stoc și mijloace fixe puse în funcțiune).
@@ -498,16 +510,20 @@ Toate cele 14 întrebări au primit răspuns la 12.12.2026 (fișierul „Raspuns
 
 ### 5.3 Decizii pentru responsabilul proiectului
 
-1. **Imputarea fără TVA.** Lipsurile imputate se înregistrează fără TVA colectat (normele art. 270 pct. 7 alin. (5) și art. 305 pct. 79 alin. (10)), contrar deciziei 6 din M6. Rămâne așa? Suma de reținut în predarea la plecare urmează aceeași regulă (2.420,00, nu 2.928,20) (M5.6, M6.3, M6.6).
-2. **Casarea cu materiale recuperate la o dată mai veche.** Cere dreptul `Inv.Movement.Backdate`, pe care rolul Contabil MF nu îl are. Se adaugă dreptul la rol sau rămâne la gestionar? (M5.2)
-3. **Factura `FV-MF`.** Cine o emite: Contabil MF are numai `Sales.Invoice.AssetLine`, emiterea cere și drepturile Vânzărilor. Se dau drepturile la rol sau emite Vânzările? (M5.3)
-4. **Creditarea parțială a unei linii cu fișă din `FV-MF`.** Acum nu atinge ieșirea (fișa rămâne ieșită). Se refuză creditarea parțială sau se tratează ca reducere de preț? (M5.3)
-5. **Ecranele M4 față de machete.** Rămân sau se fac: tabul „Reluări” separat (M4.3); butonul „Adaugă ca modernizare” din coada „Imobilizări de preluat” (M4.2); importul direct din Excel, nu numai CSV (M4.5); filtrul pe clasă și păstrarea filtrului pe document (M4.5); reclasificarea unei grupe întregi (M4.6).
-6. **„Încheie locația” la inventar.** E acum informativ. Închiderea inventarului cere toate locațiile încheiate? (M7.7a)
-7. **Confirmarea primirii de către orice angajat.** Nu există un rol livrat „Angajat”; permisiunea `FixedAssets.InUse.ConfirmReceipt` se dă manual (responsabilul de loc o are). Se livrează un rol? (M6.5)
-8. **Planul alternativ IFRS (C1) la activarea regimului IFRS.** Se cere la activare sau rămâne opțional? (M4)
-9. **Linkul spre fișă în codul QR.** Cere adresa publică a instalării, care nu există în configurare. Se adaugă setarea? (M2)
-10. **Fără evidența de folosință (`InUseTracking` = 0).** `IMF-OB` scoate fișa fără să deschidă poziția de obiect în folosință. Confirmați comportamentul? (M6.4)
+Toate cele 10 decizii au primit răspuns la 13.12.2026. Ce schimbă programul a intrat în 5.1 („Din deciziile responsabilului proiectului”, pașii D1–D9), ce se amână în 5.6.
+
+| # | Întrebarea | Decizia (13.12.2026) | Unde |
+| --- | --- | --- | --- |
+| 1 | Imputarea fără TVA | Rămâne fără TVA colectat; decizia 6 din M6 se corectează. Lipsa nu e livrare: TVA-ul dedus se ajustează (art. 304–306, normele pct. 78–80), cu nota `635` = `4426`; suma imputată rămâne în afara sferei TVA. Opțiune de configurare „suma imputată include TVA-ul ajustat” (2.420,00 + TVA ajustat, nu 2.928,20), implicit fără. Suma de reținut din salariu la plecare cere acordul scris al angajatului atașat (Codul muncii art. 254, cel mult 5 salarii minime brute) sau titlu executoriu (art. 169 alin. (2)) | D1 |
+| 2 | Casarea antedatată | Dreptul `Inv.Movement.Backdate` rămâne la gestionar: casarea creează intrarea de materiale recuperate în așteptare, pe care gestionarul o confirmă la data veche (separarea atribuțiilor) | D2 |
+| 3 | Emiterea `FV-MF` | Un drept îngust pentru Contabil MF, dacă permisiunile se pot restrânge pe tipul de document; altfel emit Vânzările din linia pregătită de Contabil MF. Fără drepturile complete de vânzare | D3 |
+| 4 | Creditarea parțială `FV-MF` | Reducere de preț: creditarea valorică ajustează rezultatul cedării, fără să atingă fișa; creditarea cantitativă parțială se refuză (cantitatea 1); numai stornarea totală readuce fișa | D4 |
+| 5 | Ecranele M4 | Se fac: „Adaugă ca modernizare” în coada de preluat, importul din Excel, filtrul pe clasă; „Reluări” devine filtru, fiindcă reluările nu au acțiuni proprii în listă (se creează din depreciere). Se amână: păstrarea filtrului pe document, reclasificarea unei grupe întregi (5.6) | D5 |
+| 6 | „Încheie locația” | Închiderea inventarului cere toate locațiile încheiate; forțarea cu o permisiune nouă și motiv obligatoriu, jurnalizată | D6 |
+| 7 | Rolul „Angajat” | Se livrează, numai cu `ConfirmReceipt`, restrâns la primirile proprii | D7 |
+| 8 | Planul IFRS (C1) | Obligatoriu la activare, cu „copiază din planul de bază” dintr-un clic. De lămurit (întrebare din 13.12.2026): C1 e planul de conturi alternativ din Finanțe, nu planul de amortizare; implicit, până la răspuns, regimul `IFRS` copiat din `BOOK` pe fișe la activare, iar planul de conturi IFRS doar avertisment | D8 |
+| 9 | Linkul din QR | Setarea adresei publice; goală, QR-ul are doar numărul de inventar; linkul cere autentificare | D9 |
+| 10 | `InUseTracking` = 0 | Comportamentul rămâne, cu avertisment la setare; înregistrarea valorică în `8035` se păstrează și fără poziții, ca să existe pe ce inventaria | D9 |
 
 ### 5.4 Verificări externe
 
@@ -553,4 +569,5 @@ Comportament ales, fără acțiune până la o cerere.
 - Ecranul „Mișcări în folosință” nu are machetă (M6.3).
 - Procesul-verbal cu comisia se semnează pe hârtie și nu se atașează automat (decis la 12.12.2026) (M4.10).
 - Planul-umbră al transferului `105` = `1175` e refăcut lunar numai la metoda liniară; la degresiv și accelerat rămâne cota istorică a primei reevaluări (M4.4; răspunsul 5).
+- Păstrarea filtrului pe document și reclasificarea unei grupe întregi în M4 se amână (decizia responsabilului proiectului, 13.12.2026; reclasificarea se poate face prin import) (M4.5, M4.6).
 - Formulele F40 se reverifică manual la fiecare ordin anual de închidere, care schimbă rândurile și corelațiile; se țin pe an de raportare (M7.5; închis din 5.4 la 13.12.2026).

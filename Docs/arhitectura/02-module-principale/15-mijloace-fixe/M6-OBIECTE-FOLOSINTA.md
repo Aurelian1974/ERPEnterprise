@@ -283,7 +283,7 @@ Machetele sunt în [ecrane/m6-obiecte-folosinta/](ecrane/m6-obiecte-folosinta/).
 | 3 | Evidența pe bucată sau pe cantitate | Pe cantitate implicit, pe bucată cu număr individual opțional | ✓ Aprobat autonom |
 | 4 | Restituirea | În evidență, la o locație de depozitare a obiectelor folosite, nu înapoi în stoc | ✓ Aprobat autonom |
 | 5 | Contarea `8035` | Doar la dare (debit) și la casare sau lipsă (credit); transferurile nu schimbă soldul | ✓ Aprobat autonom |
-| 6 | Lipsa obiectelor de inventar | Imputată cu TVA sau neimputabilă, fără cheltuială nouă | ✓ Aprobat autonom |
+| 6 | Lipsa obiectelor de inventar | Imputată sau neimputabilă, fără cheltuială nouă. **Corectată (responsabilul proiectului, 13.12.2026):** imputarea fără TVA colectat (lipsa nu e livrare), cu ajustarea TVA-ului dedus; plan 5.3, punctul 1 | ✓ Aprobat autonom; corectat 13.12.2026 |
 | 7 | Predarea la plecare | Un document care adună mijloacele fixe și obiectele de inventar ale persoanei, cu rezolvare obligatorie pe fiecare poziție | ✓ Aprobat autonom |
 | 8 | Confirmarea primirii | În aplicație, de către persoană („Bunurile mele”), o dată la dare și anual la inventariere | ✓ Aprobat autonom |
 | 9 | Bunurile terților | Evidență în M6 (`8031`, `8033`), inventariate separat | ✓ Aprobat autonom |
