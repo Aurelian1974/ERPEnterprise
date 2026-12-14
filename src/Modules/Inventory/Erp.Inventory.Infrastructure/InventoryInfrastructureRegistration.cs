@@ -24,6 +24,8 @@ public static class InventoryInfrastructureRegistration
         services.AddScoped<IWarehouseKeeperStore, WarehouseKeeperStore>();
         services.AddScoped<IDepotStore, DepotStore>();
         services.AddScoped<Contracts.IWarehouseLookup, WarehouseLookup>();
+        // Unificarea articolelor (02.01, 5, D6; N5.3): refuzata cu stoc sau rezervari.
+        services.AddScoped<Erp.Core.Contracts.IMergeCheck, Items.ItemMergeCheck>();
         services.AddScoped<Contracts.IRetailPriceReader, RetailPriceReader>();
         services.AddScoped<Contracts.IStockCostReader, StockCostReader>();
         services.AddScoped<Application.Movements.IStockMovementStore, Movements.StockMovementStore>();

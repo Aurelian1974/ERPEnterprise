@@ -24,6 +24,27 @@ public sealed record BlockCheckResult(BlockLevel Level, string? Code, string? Me
     public static readonly BlockCheckResult Ok = new(BlockLevel.None, null, null);
 }
 
+/// <summary>Ce se unifica (02.01, 3.6 punctul 7): partenerii sau articolele.</summary>
+public enum MergeEntity : byte
+{
+    Partner = 1,
+    Item = 2,
+}
+
+/// <summary>Refuzul unificarii de catre un modul: codul stabil al modulului si mesajul pentru utilizator (ce trebuie facut intai).</summary>
+public sealed record MergeRefusal(string Code, string Message);
+
+/// <summary>
+/// Dreptul de veto al modulelor la unificarea dublurilor (02.01, 5, decizia D6; N5.3): Nucleul le intreaba pe toate inainte de orice scriere,
+/// in tranzactia comenzii, si refuza unificarea daca unul raspunde. De exemplu, Stocurile refuza articolul eliminat care are stoc sau rezervari.
+/// Modulele le descopera prin IEnumerable (NET-05).
+/// </summary>
+public interface IMergeCheck
+{
+    /// <returns>null daca modulul nu are nimic impotriva.</returns>
+    Task<MergeRefusal?> CheckAsync(MergeEntity entity, int keepId, int removeId, CancellationToken ct);
+}
+
 /// <summary>
 /// Verificarea blocarilor si a limitei de credit, apelata de module la adaugarea partenerului sau articolului pe un document si
 /// la validare (02.01, 6). Blocarea partenerului e comuna tuturor firmelor; limita de credit e a firmei.

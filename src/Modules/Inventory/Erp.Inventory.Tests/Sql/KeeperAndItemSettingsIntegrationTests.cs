@@ -170,4 +170,27 @@ public sealed class KeeperAndItemSettingsIntegrationTests(InventoryDatabase data
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM inv.ItemStockSettings WHERE ItemId = @Item AND CompanyId = @Company",
             new { Item = item, Company = Database.CompanyId }));
     }
+
+    [Fact]
+    public async Task An_item_with_stock_is_not_merged_and_the_message_names_the_warehouses_to_empty_first()
+    {
+        Permissions.Add(Erp.Core.Application.CorePermissions.ItemManage);
+        var warehouse = await NewDepot("MG-");
+        var warehouseCode = await Query<string>("SELECT Code FROM inv.Warehouse WHERE Id = @warehouse", new { warehouse });
+        var (keep, _) = await NewItem(Unique("PASTRAT"), true, "A");
+        var (remove, variants) = await NewItem(Unique("UNIT"), true, "A");
+        await Execute("INSERT INTO inv.Stock (CompanyId, WarehouseId, ItemVariantId, QtyOnHand) VALUES (@Company, @warehouse, @Variant, 5);",
+            new { Company = Database.CompanyId, warehouse, Variant = variants[0] });
+
+        // Veto-ul Stocurilor (02.01, 5, D6; N5.3): nimic nu se scrie, iar mesajul spune ce gestiune trebuie golita.
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new Erp.Core.Application.Partners.MergeItems(keep, remove), companyId: 0));
+        Assert.Equal("INV_ITEM_MERGE_HAS_STOCK", refused.Code);
+        Assert.Contains(warehouseCode, refused.Message, StringComparison.Ordinal);
+        Assert.Equal(1, await Query<int>("SELECT CAST(IsActive AS int) FROM core.Item WHERE Id = @remove", new { remove }));
+
+        // Golita (transfer sau inventar), unificarea trece.
+        await Execute("UPDATE inv.Stock SET QtyOnHand = 0 WHERE ItemVariantId = @Variant;", new { Variant = variants[0] });
+        await Send(new Erp.Core.Application.Partners.MergeItems(keep, remove), companyId: 0);
+        Assert.Equal(keep, await Query<int>("SELECT MergedIntoId FROM core.Item WHERE Id = @remove", new { remove }));
+    }
 }

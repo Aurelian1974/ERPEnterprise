@@ -87,7 +87,8 @@ internal sealed class FindDuplicatesHandler(IDuplicateStore store, ICurrentConte
     }
 }
 
-internal sealed class DuplicateActions(IDuplicateStore store, ICurrentContext context, IOwnerAccess owners, IOutbox outbox, IAuditScope audit)
+internal sealed class DuplicateActions(IDuplicateStore store, ICurrentContext context, IOwnerAccess owners, IOutbox outbox, IAuditScope audit,
+    IEnumerable<IMergeCheck> checks)
 {
     public async Task<int> IgnoreAsync(byte entityType, int firstId, int secondId, CancellationToken ct)
     {
@@ -102,6 +103,22 @@ internal sealed class DuplicateActions(IDuplicateStore store, ICurrentContext co
             ? (OwnedEntities.Item, CorePermissions.ItemManage, "Core.Item") : (OwnedEntities.Partner, CorePermissions.PartnerManage, "Core.Partner");
         await owners.EnsureManageAsync(entity, keepId, null, permission, ct).ConfigureAwait(false);
         await owners.EnsureManageAsync(entity, removeId, null, permission, ct).ConfigureAwait(false);
+
+        // Veto-ul modulelor (N5.3), inainte de orice scriere: toate refuzurile intr-un singur mesaj, cu codul primului.
+        var refusals = new List<MergeRefusal>();
+        foreach (var check in checks)
+        {
+            if (await check.CheckAsync(entityType == DuplicateEntity.Item ? MergeEntity.Item : MergeEntity.Partner, keepId, removeId, ct).ConfigureAwait(false)
+                is { } refusal)
+            {
+                refusals.Add(refusal);
+            }
+        }
+
+        if (refusals.Count > 0)
+        {
+            throw ErpException.Conflict(refusals[0].Code, string.Join(" ", refusals.Select(r => r.Message)));
+        }
 
         var saved = await store.MergeAsync(entityType, keepId, removeId, context.UserId, ct).ConfigureAwait(false);
         IntegrationEvent evt = entityType == DuplicateEntity.Item
