@@ -7,12 +7,19 @@ AS
 BEGIN
     -- Istoricul pretului unei variante (02.04 A7 3.7): pretul facturat (lei pe UM de baza) si costul complet la receptie, pe furnizori si date, plus pretul din
     -- lista activa si ultima oferta (al doilea set).
+    -- Pe furnizorul si varianta efective (N5.7): istoricul include si varianta implicita a articolelor unite in @ItemVariantId (core.v_ItemVariantEffective).
     SET NOCOUNT ON;
 
+    WITH F AS (
+        SELECT f.CompanyId, f.FactType, f.FactDate, f.ValueRon, f.QtyBase, f.FullCostRon, f.DocType, f.DocId,
+               COALESCE(pe.EffectivePartnerId, f.PartnerId) AS PartnerId, COALESCE(ve.EffectiveItemVariantId, f.ItemVariantId) AS ItemVariantId
+        FROM purch.vw_PurchaseFact AS f
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = f.PartnerId
+        LEFT JOIN core.v_ItemVariantEffective AS ve ON ve.ItemVariantId = f.ItemVariantId)
     SELECT f.FactDate, f.FactType, f.PartnerId, p.Name AS PartnerName, f.DocType, f.DocId, f.QtyBase,
            CONVERT(decimal(19,6), CASE WHEN f.QtyBase = 0 THEN 0 ELSE f.ValueRon / f.QtyBase END) AS UnitPriceRon,
            CONVERT(decimal(19,6), CASE WHEN f.QtyBase = 0 OR f.FullCostRon IS NULL THEN NULL ELSE f.FullCostRon / f.QtyBase END) AS UnitCostRon
-    FROM purch.vw_PurchaseFact AS f JOIN core.Partner AS p ON p.Id = f.PartnerId
+    FROM F AS f JOIN core.Partner AS p ON p.Id = f.PartnerId
     WHERE f.CompanyId = @CompanyId AND f.ItemVariantId = @ItemVariantId AND f.FactType IN (2, 3) AND f.FactDate BETWEEN @From AND @To AND f.QtyBase > 0
     ORDER BY f.FactDate, f.FactType;
 

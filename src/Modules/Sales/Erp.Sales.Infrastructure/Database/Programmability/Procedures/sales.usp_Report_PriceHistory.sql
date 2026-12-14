@@ -13,6 +13,7 @@ BEGIN
     -- Istoricul preturilor pe client (02.03, V7 10): liniile de articol ale facturilor validate (fara stornari si avansuri) dintre @From si @To, cu pretul
     -- facturat in moneda facturii si pretul net in lei pe UM de baza, fata de pretul de baza curent din lista clientului (@PriceListId, varianta inaintea
     -- modelului, linia temporara inaintea celei permanente). @AgentId restrange la facturile agentului, cu @Team si la ale echipei lui.
+    -- Pe partenerul si varianta efective (N5.7): si facturile celor unite in @PartnerId, si liniile variantei implicite a articolelor unite in @ItemVariantId.
     SET NOCOUNT ON;
 
     SELECT i.DocDate, i.Id AS InvoiceId, i.Number, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, l.QtyBase, i.CurrencyCode, l.UnitPrice,
@@ -27,7 +28,8 @@ BEGIN
           AND pl.ValidFrom <= @Today AND (pl.ValidTo IS NULL OR pl.ValidTo >= @Today)
         ORDER BY CASE WHEN pl.ItemVariantId IS NULL THEN 1 ELSE 0 END, pl.IsTemporary DESC, pl.ValidFrom DESC, pl.MinQty DESC
     ) AS lp
-    WHERE i.CompanyId = @CompanyId AND i.PartnerId = @PartnerId AND i.[Status] IN (3, 4, 8) AND i.IsReversal = 0 AND i.InvoiceKind <> 2
-      AND i.DocDate BETWEEN @From AND @To AND l.QtyBase > 0 AND (@ItemVariantId IS NULL OR l.ItemVariantId = @ItemVariantId) AND (@AgentId IS NULL OR i.SalesAgentId = @AgentId OR (@Team = 1 AND i.SalesAgentId IN (SELECT ta.Id FROM sales.SalesAgent AS ta WHERE ta.ManagerAgentId = @AgentId)))
+    WHERE i.CompanyId = @CompanyId AND i.PartnerId IN (SELECT PartnerId FROM core.fn_PartnerMembers(@PartnerId)) AND i.[Status] IN (3, 4, 8) AND i.IsReversal = 0 AND i.InvoiceKind <> 2
+      AND i.DocDate BETWEEN @From AND @To AND l.QtyBase > 0 AND (@ItemVariantId IS NULL OR l.ItemVariantId = @ItemVariantId
+           OR l.ItemVariantId IN (SELECT ItemVariantId FROM core.v_ItemVariantEffective WHERE EffectiveItemVariantId = @ItemVariantId)) AND (@AgentId IS NULL OR i.SalesAgentId = @AgentId OR (@Team = 1 AND i.SalesAgentId IN (SELECT ta.Id FROM sales.SalesAgent AS ta WHERE ta.ManagerAgentId = @AgentId)))
     ORDER BY v.Code, i.DocDate, i.Id, l.Id;
 END;

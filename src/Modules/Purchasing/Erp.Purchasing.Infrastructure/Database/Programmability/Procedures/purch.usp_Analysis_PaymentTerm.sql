@@ -9,11 +9,13 @@ BEGIN
     -- ContractualDays = zilele pana la scadente (media ponderata cu sumele scadentelor), apoi ponderata cu valoarea facturii in lei; ActualDays = zilele pana la
     -- achitare (PaidAt, din FacturaAchitata), ponderate cu valoarea, doar pe facturile achitate. TermsDays = termenul din conditiile furnizorului (A1).
     -- @BuyerId: doar furnizorii atribuiti achizitorului (BuyerDataScope).
+    -- Pe furnizorul efectiv (N5.7): facturile celor unite se aduna la furnizorul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
 
     WITH inv AS (
-        SELECT i.PartnerId, i.DocumentDate, i.TotalAmountRon, i.PaidAt, dd.DueDays
+        SELECT COALESCE(pe.EffectivePartnerId, i.PartnerId) AS PartnerId, i.DocumentDate, i.TotalAmountRon, i.PaidAt, dd.DueDays
         FROM purch.SupplierInvoice AS i
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = i.PartnerId
         OUTER APPLY (SELECT SUM(CONVERT(decimal(19,4), d.Days) * d.Amount) / NULLIF(SUM(d.Amount), 0) AS DueDays
                      FROM (SELECT DATEDIFF(day, i.DocumentDate, s.DueDate) AS Days, s.Amount FROM purch.SupplierInvoiceSchedule AS s WHERE s.InvoiceId = i.Id) AS d) AS dd
         WHERE i.CompanyId = @CompanyId AND i.DocKind IN (1, 2) AND i.[Status] = 3 AND i.IsInternalReversal = 0 AND i.TotalAmountRon > 0

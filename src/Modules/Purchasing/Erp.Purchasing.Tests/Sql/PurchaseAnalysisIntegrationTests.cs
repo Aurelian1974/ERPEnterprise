@@ -143,4 +143,25 @@ public sealed class PurchaseAnalysisIntegrationTests(PurchasingDatabase database
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.Contains(await Send(new ListPurchaseReports()), r => r.Code == "exceptions" && r.Exportable);
     }
+
+    [Fact]
+    [Trait("Criteriu", "N5.7")]
+    public async Task Spend_of_a_merged_supplier_is_reported_under_the_kept_one()
+    {
+        var warehouse = await NewWarehouse();
+        var (kept, merged) = (await NewSupplier(), await NewSupplier());
+        var (variant, uom) = await NewStockItem();
+        await Invoiced(kept, warehouse, variant, uom, 10m, 5m);
+        await Invoiced(merged, warehouse, variant, uom, 20m, 5m);
+        await Execute("UPDATE core.Partner SET IsActive = 0, MergedIntoId = @Kept WHERE Id = @Merged;", new { Kept = kept, Merged = merged });
+
+        // Cheltuiala partenerului unificat apare la cel pastrat; dependenta il vede ca furnizor unic.
+        var spend = await Send(new GetSpendAnalysis());
+        Assert.Equal(150m, spend.Single(r => r.Key == kept).SpendRon);
+        Assert.DoesNotContain(spend, r => r.Key == merged);
+        var item = Assert.Single(await Send(new GetSpendAnalysis(GroupBy: 2)), r => r.Key == variant);
+        Assert.Equal((150m, 1), (item.SpendRon, item.Suppliers));
+        var dependency = Assert.Single(await Send(new GetSupplierDependency()), d => d.ItemVariantId == variant);
+        Assert.Equal((kept, 100.00m), (dependency.PartnerId, dependency.SharePct));
+    }
 }

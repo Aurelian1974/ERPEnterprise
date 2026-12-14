@@ -590,4 +590,30 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal((10m, 1), (trail.QtyBase, trail.Customers));
         Assert.Empty((await Send(new GetSalesLotTrace(lot.ToLowerInvariant() + "X"))).Rows);
     }
+
+    [Fact]
+    [Trait("Criteriu", "N5.7")]
+    public async Task The_customer_history_of_the_kept_partner_includes_the_sales_of_the_merged_one()
+    {
+        await Ensure();
+        var kept = await Delivered(2m, 100m, 60m);
+        var merged = await Delivered(3m, 100m, 60m);
+        await Invoiced(kept, 2m);
+        await Invoiced(merged, 3m);
+        await Query<int>("UPDATE core.Partner SET IsActive = 0, MergedIntoId = @Kept WHERE Id = @Merged; SELECT 1;",
+            new { Kept = kept.Partner, Merged = merged.Partner });
+
+        // Istoricul citit de CRM/portal (V7 6) si clasele ABC aduna vanzarile partenerului unit la cel pastrat (N5.7).
+        await InTransaction(async services =>
+        {
+            var summary = await services.GetRequiredService<ICustomerSalesQueries>().GetSummaryAsync(kept.Partner, Today, Today, Ct);
+            Assert.Equal((500m, 5m, 2), (summary.NetAmountRon, summary.QtyBase, summary.Invoices));
+        });
+        var abc = await Query<decimal>("""
+            CREATE TABLE #R (PartnerId int, PartnerName nvarchar(400), NetAmountRon decimal(19,2), CostAmountRon decimal(19,2));
+            INSERT #R EXEC sales.usp_Report_CustomerSales @CompanyId = @CompanyId, @From = @Day, @To = @Day, @AgentId = NULL, @Team = 0;
+            SELECT ISNULL(SUM(CASE WHEN PartnerId = @Kept THEN NetAmountRon END), 0) + 1000 * COUNT(CASE WHEN PartnerId = @Merged THEN 1 END) FROM #R;
+            """, new { Database.CompanyId, Day = Today.ToDateTime(TimeOnly.MinValue), Kept = kept.Partner, Merged = merged.Partner });
+        Assert.Equal(500m, abc); // un rand al partenerului unit ar adauga 1000
+    }
 }

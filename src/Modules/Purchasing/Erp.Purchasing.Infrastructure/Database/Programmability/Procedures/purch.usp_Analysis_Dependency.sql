@@ -6,13 +6,19 @@ AS
 BEGIN
     -- Dependenta de furnizor (02.04 A7 3.7): variantele la care un singur furnizor are peste SingleSourceSharePct din cheltuiala perioadei, cu alternativele din
     -- catalogul furnizorilor (A1).
+    -- Pe furnizorul si varianta efective (N5.7): ale celor unite se aduna la cele pastrate (core.v_PartnerEffective, core.v_ItemVariantEffective).
     SET NOCOUNT ON;
 
     DECLARE @Share decimal(9,4) = ISNULL((SELECT SingleSourceSharePct FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId), 80);
 
-    WITH S AS (
+    WITH F AS (
+        SELECT f.CompanyId, f.FactType, f.FactDate, f.ValueRon, f.QtyBase, f.FullCostRon, f.DocType, f.DocId,
+               COALESCE(pe.EffectivePartnerId, f.PartnerId) AS PartnerId, COALESCE(ve.EffectiveItemVariantId, f.ItemVariantId) AS ItemVariantId
+        FROM purch.vw_PurchaseFact AS f
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = f.PartnerId
+        LEFT JOIN core.v_ItemVariantEffective AS ve ON ve.ItemVariantId = f.ItemVariantId), S AS (
         SELECT ItemVariantId, PartnerId, SUM(CASE WHEN FactType = 3 THEN ValueRon ELSE -ValueRon END) AS Spend
-        FROM purch.vw_PurchaseFact
+        FROM F
         WHERE CompanyId = @CompanyId AND FactType IN (3, 5) AND FactDate BETWEEN @From AND @To AND ItemVariantId IS NOT NULL
         GROUP BY ItemVariantId, PartnerId
     ), T AS (
