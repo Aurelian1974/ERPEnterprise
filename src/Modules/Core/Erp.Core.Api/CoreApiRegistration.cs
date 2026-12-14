@@ -216,6 +216,11 @@ public static class CoreApiRegistration
             .WithName("SaveSmtpSettings").Produces<SmtpSettingsDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         core.MapPost("/settings/smtp/test", (SendTestEmail body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("SendTestEmail").Produces<SmtpTestResultDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        // Retentia datelor tehnice (02.01, 4.9): duratele folosite de jobul zilnic din Worker.
+        core.MapGet("/settings/retention", (ISender sender, CancellationToken ct) => sender.Send(new GetRetentionSettings(), ct))
+            .WithName("GetRetentionSettings").Produces<RetentionSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapPut("/settings/retention", (SaveRetentionSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SaveRetentionSettings").Produces<RetentionSettingsDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         core.MapGet("/settings", (ISender sender, CancellationToken ct) => sender.Send(new GetInstallationSettings(), ct))
             .WithName("GetInstallationSettings").Produces<InstallationSettingsDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapPut("/settings", (SaveInstallationSettings body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

@@ -1237,6 +1237,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/settings/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRetentionSettings"];
+        put: operations["SaveRetentionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/settings/smtp": {
         parameters: {
             query?: never;
@@ -37974,6 +37990,33 @@ export interface components {
             itemVariantId: number;
             newPrice: string;
         };
+        RetentionDefaultsDto: {
+            /** Format: int32 */
+            outboxDays: number;
+            /** Format: int32 */
+            idempotencyHours: number;
+            /** Format: int32 */
+            loginEventDays: number;
+            /** Format: int32 */
+            readNotificationDays: number;
+            /** Format: int32 */
+            reportAttachmentDays: number;
+        };
+        RetentionSettingsDto: {
+            /** Format: int32 */
+            outboxDays: number;
+            /** Format: int32 */
+            idempotencyHours: number;
+            /** Format: int32 */
+            loginEventDays: number;
+            /** Format: int32 */
+            readNotificationDays: number;
+            /** Format: int32 */
+            reportAttachmentDays: number;
+            defaults: components["schemas"]["RetentionDefaultsDto"];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
         RetryPostingQueue: {
             /** Format: int64 */
             id?: null | number;
@@ -42798,6 +42841,20 @@ export interface components {
             documentDate: string;
             notes: null | string;
             lines: components["schemas"]["RetailPriceChangeLineInput"][];
+            /** Format: byte */
+            rowVersion: null | string;
+        };
+        SaveRetentionSettings: {
+            /** Format: int32 */
+            outboxDays: number;
+            /** Format: int32 */
+            idempotencyHours: number;
+            /** Format: int32 */
+            loginEventDays: number;
+            /** Format: int32 */
+            readNotificationDays: number;
+            /** Format: int32 */
+            reportAttachmentDays: number;
             /** Format: byte */
             rowVersion: null | string;
         };
@@ -51996,6 +52053,35 @@ export interface operations {
             };
         };
     };
+    GetRetentionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetSmtpSettings: {
         parameters: {
             query?: never;
@@ -52016,6 +52102,48 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveRetentionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRetentionSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

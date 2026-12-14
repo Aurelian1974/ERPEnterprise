@@ -6177,6 +6177,84 @@
         }
       }
     },
+    "/api/core/settings/retention": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetRetentionSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveRetentionSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRetentionSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/settings/smtp": {
       "get": {
         "tags": [
@@ -160955,6 +161033,82 @@
           }
         }
       },
+      "RetentionDefaultsDto": {
+        "required": [
+          "outboxDays",
+          "idempotencyHours",
+          "loginEventDays",
+          "readNotificationDays",
+          "reportAttachmentDays"
+        ],
+        "type": "object",
+        "properties": {
+          "outboxDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idempotencyHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loginEventDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "readNotificationDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reportAttachmentDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RetentionSettingsDto": {
+        "required": [
+          "outboxDays",
+          "idempotencyHours",
+          "loginEventDays",
+          "readNotificationDays",
+          "reportAttachmentDays",
+          "defaults",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "outboxDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idempotencyHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loginEventDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "readNotificationDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reportAttachmentDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/RetentionDefaultsDto"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "RetryPostingQueue": {
         "type": "object",
         "properties": {
@@ -178848,6 +179002,46 @@
             "items": {
               "$ref": "#/components/schemas/RetailPriceChangeLineInput"
             }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
+      "SaveRetentionSettings": {
+        "required": [
+          "outboxDays",
+          "idempotencyHours",
+          "loginEventDays",
+          "readNotificationDays",
+          "reportAttachmentDays",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "outboxDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idempotencyHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loginEventDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "readNotificationDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reportAttachmentDays": {
+            "type": "integer",
+            "format": "int32"
           },
           "rowVersion": {
             "type": [

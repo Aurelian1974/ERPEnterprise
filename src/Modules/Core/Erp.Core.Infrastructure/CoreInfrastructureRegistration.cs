@@ -29,6 +29,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Reports.IReportScheduleStore, Reports.ReportScheduleStore>();
         services.AddTransient<Reports.ReportScheduleRunner>();
         services.AddScoped<Notifications.CoreNotificationRunner>();
+        services.AddTransient<Retention.RetentionRunner>();
         services.TryAddSingleton<Application.Settings.IEmailTransport, Data.MailKitTransport>();
         services.TryAddSingleton<Application.Settings.ISecretProtector, Data.SecretProtector>();
         services.TryAddSingleton<IViesClient, Anaf.ViesRestClient>();

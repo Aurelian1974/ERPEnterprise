@@ -64,6 +64,7 @@ builder.Services.AddSingleton<Func<SqlConnection>>(() => new SqlConnection(conne
 builder.Services.AddTransient<UserAccessExpirationJob>();
 builder.Services.AddTransient<CoreNotificationsJob>();
 builder.Services.AddTransient<ReportSchedulesJob>();
+builder.Services.AddTransient<CoreRetentionJob>();
 // Pipeline-ul comenzilor, ca in Erp.Host, pentru joburile care trimit comenzi in numele utilizatorului de sistem (de exemplu importul
 // extraselor din folder): licenta, validare, tranzactie, audit, outbox. Contextul e cel de sistem (AddOutboxDispatcher, mai jos).
 builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
@@ -227,6 +228,9 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.01, 3.5 (A4.3): rapoartele programate pe email, la fiecare 15 minute.
         jobs.AddOrUpdate<ReportSchedulesJob>(ReportSchedulesJob.JobId, job => job.RunAsync(CancellationToken.None), ReportSchedulesJob.Schedule);
+        // Retentia datelor tehnice (02.01, 4.9): pasii sunt in RetentionRunner.
+        jobs.AddOrUpdate<CoreRetentionJob>(CoreRetentionJob.Id, job => job.RunAsync(CancellationToken.None), CoreRetentionJob.Schedule,
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<CoreNotificationsJob>(CoreNotificationsJob.HourlyId, job => job.RunHourlyAsync(CancellationToken.None), "15 * * * *",
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         jobs.AddOrUpdate<CompanyVersionJob>(CompanyVersionJob.Id, job => job.RunAsync(CancellationToken.None), "2 0 * * *",

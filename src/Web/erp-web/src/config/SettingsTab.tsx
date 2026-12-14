@@ -13,6 +13,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
+import { RetentionSettings } from './RetentionSettings';
 
 const settingsKey = ['core', 'settings'] as const;
 
@@ -27,12 +28,13 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-/** Configurare › Setari (macheta 07f, familia Sistem): adresa serviciului web ANAF si emailul SMTP; celelalte setari vin cu etapele lor. */
+/** Configurare › Setari (macheta 07f, familia Sistem): adresa serviciului web ANAF, emailul SMTP si pastrarea datelor tehnice; celelalte setari vin cu etapele lor. */
 export function SettingsTab() {
   return (
     <>
       <AnafSettings />
       <SmtpSettings />
+      <RetentionSettings />
     </>
   );
 }

@@ -20,13 +20,13 @@ public static class CoreNotificationLinks
 /// (IUnitOfWork): licenta care expira, accesul extern care expira, mesajele outbox esuate definitiv, rezumatul zilnic pe email si stergerea
 /// notificarilor citite. Fiecare notificare are cheie de deduplicare, deci reluarea unui job nu o dubleaza.
 /// </summary>
-public sealed class CoreNotificationRunner(IDbSession session, INotificationService notifications, IEmailOutbox emails, ILicenseInfo license, TimeProvider clock)
+public sealed class CoreNotificationRunner(IDbSession session, INotificationService notifications, IEmailOutbox emails, ILicenseInfo license, TimeProvider clock,
+    Application.Settings.ISettingsStore settings)
 {
     /// <summary>Zilele ramase pana la expirarea licentei la care se trimite notificarea (02.01, 4.7: „expira in 30 de zile”, apoi mai des).</summary>
     public static readonly IReadOnlyList<int> LicenseWarningDays = [30, 14, 7, 3, 2, 1, 0];
 
     public const int ExternalAccessWarningDays = 14;
-    public const int ReadRetentionDays = 90;
     public const string AdminRole = "ADMIN";
     public const string DigestEntityType = "NotificationDigest";
 
@@ -121,10 +121,14 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     }
 
     /// <summary>Stergerea notificarilor citite de mai mult de 90 de zile (02.01, 5). Intoarce cate s-au sters.</summary>
-    public Task<int> PurgeReadAsync(CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Notification_Purge",
-            new { ReadBefore = clock.GetUtcNow().UtcDateTime.AddDays(-ReadRetentionDays) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct));
+    /// <summary>Sterge notificarile citite mai vechi decat durata din setarile de retentie (02.01, 4.9: implicit 90 de zile).</summary>
+    public async Task<int> PurgeReadAsync(CancellationToken ct)
+    {
+        var days = (await Application.Settings.RetentionPolicy.LoadAsync(settings, ct).ConfigureAwait(false)).ReadNotificationDays;
+        return await session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Notification_Purge",
+            new { ReadBefore = clock.GetUtcNow().UtcDateTime.AddDays(-days) }, session.Transaction, commandType: CommandType.StoredProcedure,
+            cancellationToken: ct)).ConfigureAwait(false);
+    }
 
     private sealed record ExpiringAccess(int UserId, string UserName, string DisplayName, int SponsorUserId, DateTime ValidUntil);
 
