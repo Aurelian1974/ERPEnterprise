@@ -26,8 +26,9 @@ Lista din §5 se citește și se actualizează la fiecare pas (decizia din 10.12
 5. **D5 (13.12.2026, Aurelian, varianta A): localitatea din SIRUTA.** În România, localitatea are obligatoriu codul SIRUTA pe toate cele șase adrese (firma, adresele firmei, punctele de lucru, locațiile, partenerul și adresele lui); în străinătate rămâne text. Se acceptă costul: completarea datelor existente, alegerea manuală a adreselor nerezolvate, rândurile de import fără potrivire refuzate. Sub-pașii N1.8–N1.11; NUCLEU §3.1 și §9 au fost precizate la decizie.
 6. **D6 (13.12.2026, Aurelian, varianta C): unificarea dublurilor.** Partenerii: consumatori ai lui `PartenerUnificat` în Vânzări, Achiziții, Finanțe, Stocuri și Mijloace fixe mută ciornele, documentele deschise și datele proprii pe păstrat; validatele rămân; soldul, fișa și rapoartele grupează pe partenerul efectiv; Finanțele leagă încasările de documentele celui unit. Articolele: unificarea refuzată cu stoc sau rezervări, ciornele mutate, rapoartele pe articolul efectiv; fără documente de stoc generate automat. Sub-pașii N5.3–N5.7; regula e în NUCLEU §5.
 7. **D7 (13.12.2026, Aurelian): testele de volum la kit.** Testele `Category=Volume` (A18, C1-A10, F3-A13) rulează la orice kit (`-Kit`, inclusiv kitul de test), cu `-AllSql` și cu `-FullSql`; nu la livrarea obișnuită. Înlocuiește decizia din 09.12.2026 (doar kitul clientului). Aplicat la decizie în `build/eod.ps1`, `GIT-04`, `TESTE.md` și `CLAUDE.md`.
+8. **D9 (14.12.2026, Aurelian): fișierele rapoartelor programate.** Atașamentele trimise de programările de rapoarte se păstrează 30 de zile (valoarea implicită din N2.4), configurabil din Configurare › Setări.
 
-Deciziile D1–D8 au fost luate pe 13.12.2026 (D8, autentificarea Windows, a fost mutată în RAMAS-DE-FACUT-GENERAL); tabelul lor e în §5.3. D9 (durata fișierelor rapoartelor programate, 14.12.2026) e doar o confirmare: valoarea implicită e aplicată și se poate schimba din setări, deci nu oprește niciun pas. O decizie nouă se adaugă aici și în §5.3, iar punctele care depind de ea se scot în §5.2.
+Deciziile D1–D8 au fost luate pe 13.12.2026 (D8, autentificarea Windows, a fost mutată în RAMAS-DE-FACUT-GENERAL); tabelul lor e în §5.3. O decizie nouă se adaugă aici și în §5.3, iar punctele care depind de ea se scot în §5.2.
 
 ## 3. Pașii
 
@@ -148,13 +149,13 @@ Se completează la livrarea fiecărui pas.
 
 **N2.3 (14.12.2026).** Pasul „jurnalul autentificărilor” al jobului de retenție (`usp_LoginEvent_Purge`, pe `IX_LoginEvent_OccurredAt`), cu durata `loginEventDays` (365–3.650, implicit un an: se poate doar prelungi). Test: `Login_events_older_than_a_year_are_deleted_and_newer_ones_stay`.
 
-**N2.4 (14.12.2026).** Pasul „fișierele rapoartelor programate” (`usp_Attachment_PurgeReportSchedule`): atașamentele `ReportSchedule` mai vechi decât `reportAttachmentDays` (7–3.650, implicit 30 de zile), fără cele ale unui email încă netrimis; legătura cu emailul se șterge întâi, emailul rămâne în istoric. Durata implicită de 30 de zile e o alegere tehnică (§4.9 nu are rândul; aceeași fereastră ca outbox-ul), notată ca propunere în NUCLEU §4.9. Test: `Report_schedule_files_older_than_the_window_are_deleted_the_email_stays_and_a_file_of_an_unsent_email_stays`.
+**N2.4 (14.12.2026).** Pasul „fișierele rapoartelor programate” (`usp_Attachment_PurgeReportSchedule`): atașamentele `ReportSchedule` mai vechi decât `reportAttachmentDays` (7–3.650, implicit 30 de zile), fără cele ale unui email încă netrimis; legătura cu emailul se șterge întâi, emailul rămâne în istoric. Durata implicită de 30 de zile a fost confirmată prin D9 (14.12.2026) și adăugată în tabelul NUCLEU §4.9. Test: `Report_schedule_files_older_than_the_window_are_deleted_the_email_stays_and_a_file_of_an_unsent_email_stays`.
 
 ## 5. Rămase de făcut (verificat la 14.12.2026)
 
 ### 5.1 Lucru care se poate face autonom
 
-Toate deciziile din §5.3 sunt luate (13.12.2026), în afară de confirmarea D9, care nu oprește niciun pas; iar niciun sub-pas nu așteaptă alt modul: toți sub-pașii din §3 se fac autonom. Constatările mărunte din comparația inițială au fost trecute ca sub-pași (N1.4, N1.7, N12.3, N15.2, N15.4).
+Toate deciziile din §5.3 sunt luate (13.12.2026; D9 pe 14.12.2026), iar niciun sub-pas nu așteaptă alt modul: toți sub-pașii din §3 se fac autonom. Constatările mărunte din comparația inițială au fost trecute ca sub-pași (N1.4, N1.7, N12.3, N15.2, N15.4).
 
 ### 5.2 Lucru care așteaptă o decizie
 
@@ -175,7 +176,7 @@ Se completează pe măsura rezolvării pașilor: un punct care cere o decizie se
 | D6 | ~~Cine consumă `PartenerUnificat` / `ArticolUnificat`?~~ | **Hotărât 13.12.2026: varianta C** (§2): consumatori pentru parteneri în cinci module, articolele refuzate cu stoc | N5.3–N5.7 |
 | D7 | ~~Testele de volum (A18) rulează la kitul de test?~~ | **Hotărât 13.12.2026: da, la orice kit** (§2); aplicat în `build/eod.ps1` | — |
 | D8 | ~~Autentificarea Windows (`/account/windows`, `UserExternalLogin`), opțională în §9: se face?~~ | **Hotărât 13.12.2026:** mutată în [RAMAS-DE-FACUT-GENERAL](../RAMAS-DE-FACUT-GENERAL.md) §3 și §12.1 (A7), în afara planului Nucleului | — |
-| D9 | Fișierele trimise de programările de rapoarte se păstrează 30 de zile? | **De confirmat:** §4.9 nu are rândul; N2.4 a aplicat 30 de zile ca valoare implicită, modificabilă din Configurare › Setări (7–3.650) | N2.4 (doar valoarea implicită) |
+| D9 | ~~Fișierele trimise de programările de rapoarte se păstrează 30 de zile?~~ | **Hotărât 14.12.2026: da** (§2): 30 de zile implicit, configurabil din Configurare › Setări (7–3.650) | N2.4 |
 
 ### 5.4 Dependențe de alte module
 
