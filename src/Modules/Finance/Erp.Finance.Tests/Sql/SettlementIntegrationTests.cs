@@ -253,6 +253,36 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.6")]
+    public async Task A_payment_of_the_kept_partner_settles_the_invoice_of_the_merged_one_and_the_balance_is_on_the_effective_partner()
+    {
+        var kept = await NewPartner();
+        var merged = await NewPartner();
+        var chained = await NewPartner();
+        var invoice = await Register(Sale(merged, 300m, Day, Day.AddDays(10)));
+        var older = await Register(Sale(chained, 200m, Day, Day.AddDays(5)));
+        // Lantul de unificari: chained -> merged -> kept.
+        await Query<int>("""
+            UPDATE core.Partner SET IsActive = 0, MergedIntoId = @Merged WHERE Id = @Chained;
+            UPDATE core.Partner SET IsActive = 0, MergedIntoId = @Kept WHERE Id = @Merged;
+            SELECT 1;
+            """, new { Kept = kept, Merged = merged, Chained = chained });
+
+        var before = Assert.Single(await Send(new GetPartnerBalance(kept, PartnerRole.Customer, Day.AddDays(1))));
+        Assert.Equal(500m, before.Balance);
+        var rows = (await Send(new GetPartnerBalances(Day.AddDays(1), PartnerRole.Customer, Search: await Query<string>("SELECT Code FROM core.Partner WHERE Id = @Id",
+            new { Id = kept })))).Rows;
+        Assert.Equal("500.00", Assert.Single(rows, r => r.PartnerId == kept).BalanceRon);
+
+        // Incasarea pe pastrat inchide factura celui unit (indicata) si, FIFO, pe a celui unit prin lant.
+        var paid = await Pay(kept, PartnerRole.Customer, 500m, Day.AddDays(2), false, new SettlementTarget(invoice, null));
+        Assert.Equal((500m, 0m), (paid.AllocatedAmount, paid.UnallocatedAmount));
+        Assert.Equal((300m, 0m), await Item(invoice));
+        Assert.Equal((200m, 0m), await Item(older));
+        Assert.Empty(await Send(new GetPartnerBalance(kept, PartnerRole.Customer, Day.AddDays(3))));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     public async Task Merging_partners_moves_the_missing_finance_profile_and_keeps_the_payment_block_of_the_merged_partner()
     {

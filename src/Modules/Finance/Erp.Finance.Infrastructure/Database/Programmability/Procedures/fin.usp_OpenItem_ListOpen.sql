@@ -10,6 +10,7 @@ BEGIN
     -- Partidele unui partener (02.02, F3 6, IPartnerBalanceQueries.GetOpenItemsAsync; ecranele f3-02, f3-03), in ordinea FIFO: doar cele
     -- deschise (implicit) sau toate documentele dintr-un interval (tab-ul „Toate documentele”). VatNonExigibleRon: TVA-ul la incasare inca
     -- neexigibil al facturii (F3 3.7).
+    -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
 
     SELECT o.Id AS OpenItemId, o.Role, o.Kind, o.SourceDocumentType, o.SourceDocumentId, o.DocumentNo, o.DocumentDate, o.DueDate, o.CurrencyCode,
@@ -19,7 +20,7 @@ BEGIN
             AS VatNonExigibleRon,
         o.ClosedAt, o.RowVersion
     FROM fin.OpenItem AS o
-    WHERE o.CompanyId = @CompanyId AND o.PartnerId = @PartnerId AND (@Role IS NULL OR o.Role = @Role)
+    WHERE o.CompanyId = @CompanyId AND o.PartnerId IN (SELECT PartnerId FROM core.fn_PartnerMembers(@PartnerId)) AND (@Role IS NULL OR o.Role = @Role)
       AND (@OnlyOpen = 0 OR o.OpenAmount <> 0)
       AND (@From IS NULL OR o.DocumentDate >= @From) AND (@To IS NULL OR o.DocumentDate <= @To)
     ORDER BY o.Role, CASE WHEN @OnlyOpen = 1 THEN o.DueDate END, o.DocumentDate, o.Id;

@@ -14,6 +14,7 @@ BEGIN
     -- scadenta trecuta), vechimea pe intervale (in termen, 1–30, 31–60, peste 60 de zile), intarzierea maxima, platile nealocate. Intoarce
     -- 1) primele 500 de randuri (dupa sold, filtrate); 2) totalurile firmei (nefiltrate): creante, restante, datorii, nealocate, TVA neexigibil.
     -- @PartnerIds (JSON cu Id-uri, utilizatorul restrictionat, F3 8): doar acesti parteneri pe rolul de client, si in randuri, si in totaluri.
+    -- Pe partenerul efectiv (N5.6): partidele celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
 
     DECLARE @Visible TABLE (PartnerId int PRIMARY KEY);
@@ -22,16 +23,17 @@ BEGIN
 
     DECLARE @Items TABLE (Id bigint PRIMARY KEY, PartnerId int, Role tinyint, Kind tinyint, DueDate date, OpenRon decimal(19,2), Natural bit);
     INSERT INTO @Items (Id, PartnerId, Role, Kind, DueDate, OpenRon, Natural)
-    SELECT o.Id, o.PartnerId, o.Role, o.Kind, o.DueDate, x.OpenRon,
+    SELECT o.Id, COALESCE(e.EffectivePartnerId, o.PartnerId), o.Role, o.Kind, o.DueDate, x.OpenRon,
         CASE WHEN (o.Role = 1 AND x.OpenRon > 0) OR (o.Role = 2 AND x.OpenRon < 0) THEN 1 ELSE 0 END
     FROM fin.OpenItem AS o
+    LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     OUTER APPLY (SELECT SUM(a.DebitAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
     OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
     CROSS APPLY (SELECT ROUND((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) * o.ExchangeRate, 2) AS OpenRon) AS x
     WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND x.OpenRon <> 0
-      AND (@PartnerIds IS NULL OR (o.Role = 1 AND o.PartnerId IN (SELECT PartnerId FROM @Visible)));
+      AND (@PartnerIds IS NULL OR (o.Role = 1 AND COALESCE(e.EffectivePartnerId, o.PartnerId) IN (SELECT PartnerId FROM @Visible)));
 
     DECLARE @Rows TABLE (PartnerId int, Role tinyint, BalanceRon decimal(19,2), OverdueRon decimal(19,2), CurrentRon decimal(19,2), Days30Ron decimal(19,2),
                          Days60Ron decimal(19,2), Over60Ron decimal(19,2), MaxOverdueDays int, UnallocatedRon decimal(19,2), UnallocatedCount int,

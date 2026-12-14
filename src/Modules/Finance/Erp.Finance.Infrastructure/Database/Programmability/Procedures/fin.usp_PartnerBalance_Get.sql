@@ -9,6 +9,7 @@ BEGIN
     -- cu data documentului pana la @AsOf, refacute din alocarile de pana la acea data (cele desfacute dupa @AsOf inca numara). Pe rol si
     -- moneda: soldul, in lei (la cursul partidei), restanta (partidele de sensul rolului cu scadenta trecuta: debit la client, credit la
     -- furnizor), vechimea maxima in zile si platile nealocate (incasari, plati, plati prin angajat).
+    -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
 
     WITH Items AS (
@@ -19,7 +20,7 @@ BEGIN
                      WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
         OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                      WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
-        WHERE o.CompanyId = @CompanyId AND o.PartnerId = @PartnerId AND (@Role IS NULL OR o.Role = @Role) AND o.DocumentDate <= @AsOf)
+        WHERE o.CompanyId = @CompanyId AND o.PartnerId IN (SELECT PartnerId FROM core.fn_PartnerMembers(@PartnerId)) AND (@Role IS NULL OR o.Role = @Role) AND o.DocumentDate <= @AsOf)
     SELECT @CompanyId AS CompanyId, @PartnerId AS PartnerId, i.Role, i.CurrencyCode,
         SUM(i.OpenAsOf) AS Balance,
         SUM(ROUND(i.OpenAsOf * i.ExchangeRate, 2)) AS BalanceRon,

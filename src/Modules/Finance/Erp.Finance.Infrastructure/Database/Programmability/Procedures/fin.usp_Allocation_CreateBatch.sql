@@ -14,16 +14,18 @@ BEGIN
     -- alocarilor de storno: proportional, iar la alocarea care inchide factura, restul, ca suma sa dea exact TVA-ul facturii (P7).
     -- Corectiile F4 4.6 (alocare cu data intr-o luna deja reevaluata) se scriu in asteptare, pentru rularea urmatoare.
     -- Intoarce: 1) alocarile; 2) partidele inchise; 3) randurile de TVA la incasare; 4) diferentele de curs.
+    -- Partidele unui partener unit se aloca si cu ale partenerului pastrat (N5.6): partenerul se compara pe cel efectiv (core.v_PartnerEffective).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Items TABLE (Id bigint PRIMARY KEY, CompanyId int, PartnerId int, Role tinyint, Kind tinyint, CurrencyCode char(3), ExchangeRate decimal(19,6),
+    DECLARE @Items TABLE (Id bigint PRIMARY KEY, CompanyId int, PartnerId int, EffectivePartnerId int, Role tinyint, Kind tinyint, CurrencyCode char(3), ExchangeRate decimal(19,6),
                           Amount decimal(19,2), AmountRon decimal(19,2), OpenAmount decimal(19,2), DocumentDate date, VatAmountRon decimal(19,2),
                           IsVatOnCollection bit);
     INSERT INTO @Items
-    SELECT o.Id, o.CompanyId, o.PartnerId, o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.Amount, o.AmountRon, o.OpenAmount, o.DocumentDate,
-        o.VatAmountRon, o.IsVatOnCollection
+    SELECT o.Id, o.CompanyId, o.PartnerId, COALESCE(e.EffectivePartnerId, o.PartnerId), o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.Amount, o.AmountRon,
+        o.OpenAmount, o.DocumentDate, o.VatAmountRon, o.IsVatOnCollection
     FROM fin.OpenItem AS o WITH (UPDLOCK, ROWLOCK)
+    LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     WHERE o.Id IN (SELECT DebitOpenItemId FROM @Allocations UNION SELECT CreditOpenItemId FROM @Allocations)
     ORDER BY o.Id;
 
@@ -42,7 +44,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Allocations AS a
                JOIN @Items AS d ON d.Id = a.DebitOpenItemId
                JOIN @Items AS c ON c.Id = a.CreditOpenItemId
-               WHERE a.Source <> 3 AND (d.PartnerId <> c.PartnerId OR d.Role <> c.Role))
+               WHERE a.Source <> 3 AND (d.EffectivePartnerId <> c.EffectivePartnerId OR d.Role <> c.Role))
         THROW 51402, N'Partidele aparțin altor parteneri sau roluri.', 1;
     IF EXISTS (SELECT 1 FROM @Allocations AS a
                JOIN @Items AS d ON d.Id = a.DebitOpenItemId
