@@ -1128,6 +1128,7 @@ export const ro = {
   'notification.type.Core.LicenseExpiring': 'Licența expiră în curând',
   'notification.type.Core.OutboxFailed': 'Mesaje de integrare eșuate definitiv',
   'notification.type.Core.ImportCompleted': 'Importuri încheiate',
+  'notification.type.Core.ClockSkew': 'Ceasul serverului diferă de serverul SQL',
   'user.tab.sessions': 'Sesiuni',
   'user.tab.history': 'Istoric',
   'user.tab.substitutes': 'Înlocuitori',

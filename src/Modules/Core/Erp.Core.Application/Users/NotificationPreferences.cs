@@ -35,6 +35,7 @@ public static class NotificationTypes
     public const string LicenseExpiring = "Core.LicenseExpiring";
     public const string OutboxFailed = "Core.OutboxFailed";
     public const string ImportCompleted = "Core.ImportCompleted";
+    public const string ClockSkew = "Core.ClockSkew";
 
     // Tipurile modulelor (A1.3): fiecare modul isi adauga aici tipurile odata cu notificarile lui; codul modulului e primul segment.
     public const string PostingFailed = "Fin.PostingFailed";
@@ -63,6 +64,7 @@ public static class NotificationTypes
         Critical(LicenseExpiring),
         Critical(OutboxFailed),
         Normal(ImportCompleted),
+        Critical(ClockSkew),
         Normal(PostingFailed, "Finance"),
         Normal(CashFlowAlert, "Finance"),
         Normal(CashDayLeftOpen, "Finance"),

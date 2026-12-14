@@ -253,6 +253,23 @@ public sealed class NotificationIntegrationTests(NotificationDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-4.6")]
+    public async Task A_server_clock_more_than_two_minutes_off_sql_alerts_administrators_once_a_day()
+    {
+        // Ceasul testelor e fixat pe 06.12.2026, iar serverul SQL are ora reala: diferenta e de zile, deci alerta pleaca o singura data pe zi.
+        var (skew, created) = await Runner(r => r.CheckClockAsync(Ct));
+        Assert.True(skew.Duration() > TimeSpan.FromMinutes(2));
+        Assert.Equal(1, created);
+        Assert.Equal(0, (await Runner(r => r.CheckClockAsync(Ct))).Created);
+        var alert = Assert.Single((await List(database.Admin)).Items, i => i.TypeCode == "Core.ClockSkew");
+        Assert.Contains("NTP", alert.Body, StringComparison.Ordinal);
+
+        var sql = new DateTime(2026, 12, 14, 10, 0, 0, DateTimeKind.Utc);
+        Assert.False(Erp.Core.Infrastructure.Notifications.CoreNotificationRunner.IsClockSkewed(sql.AddSeconds(119), sql));
+        Assert.True(Erp.Core.Infrastructure.Notifications.CoreNotificationRunner.IsClockSkewed(sql.AddMinutes(-3), sql));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-4.7")]
     public async Task A_message_that_failed_for_good_is_reported_once_and_an_old_failure_is_not()
     {

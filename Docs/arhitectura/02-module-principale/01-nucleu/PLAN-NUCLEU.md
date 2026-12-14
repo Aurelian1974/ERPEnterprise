@@ -56,7 +56,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | **N3** | **Monitorul de integrări (§4.5, §10, §11.1)** | | |
 | N3.1 | API-ul outbox-ului: lista cu filtre (stare, tip, perioadă), detaliul mesajului, `usp_Outbox_Retry` pentru cele `Failed` (cu audit), cu permisiunea `Core.Integration.Monitor` (acum livrată, dar nefolosită) | — | ✓ Făcut (14.12.2026) |
 | N3.2 | Tabul „Integrări” din Configurare › Sistem, cu contorul de eșuate | — | ✓ Făcut (14.12.2026) |
-| N3.3 | Health-check-ul ceasului serverului față de SQL (alertă peste 2 minute, §4.6) | — | De făcut |
+| N3.3 | Health-check-ul ceasului serverului față de SQL (alertă peste 2 minute, §4.6) | — | ✓ Făcut (14.12.2026), fără comparația cu ANAF (mutată în N13.2) |
 | **N4** | **Licența în Worker și consumatori (§4.4 p.3)** | | |
 | N4.1 | `OutboxDispatcher` sare peste consumatorii modulelor nelicențiate (mesajul rămâne și se livrează după activare) | A6 | De făcut |
 | N4.2 | Joburile Hangfire ale modulelor nelicențiate nu rulează (verificare la execuție; licența se reîncarcă la 5 minute) | A6 | De făcut |
@@ -102,6 +102,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | N12.3 | `/account/forgot`: acum pagină statică fără flux; fluxul cerut de 08 §8 sau pagina scoasă | — | De făcut |
 | **N13** | **ANAF periodic (§9)** | | |
 | N13.1 | Job de reîmprospătare `VatOnCollection` și `AnafInactive` pe partenerii activi, în loturi, cu notificare la schimbare (acum doar la căutare manuală și import) | — | De făcut |
+| N13.2 | Ceasul serverului față de ANAF (§4.6, rămas din N3.3): la sincronizarea cu ANAF, ora din răspuns (antetul `Date`) comparată cu ora serverului; peste 2 minute, aceeași alertă `Core.ClockSkew` | — | De făcut |
 | **N14** | **Testele criteriilor (§12)** | | |
 | N14.1 | A15: căutarea pe 100.000 de parteneri și articole, p95 sub 500 ms | A15 | De făcut |
 | N14.2 | A23 (`CORE_FISCAL_CODE_NOT_LICENSED` pe câmpul CUI, grupul cu un CUI lipsă), A25 (20 de validări concurente pe aceeași combinație), A27 (după N6.1) | A23, A25, A27 | De făcut |
@@ -154,6 +155,8 @@ Se completează la livrarea fiecărui pas.
 **N3.1 (14.12.2026).** Procedurile `usp_Outbox_Summary`, `usp_Outbox_Search`, `usp_Outbox_Get`, `usp_Outbox_Retry` (`core.BigIdList`; `50090` = `CORE_OUTBOX_NOT_FAILED` când nu reia nimic), cu vizibilitatea pe firme prin `fn_UserCompanies(…, 'Core.Integration.Monitor')`, ca la Audit. Comenzile `GetOutboxSummary`, `SearchOutbox`, `GetOutboxMessage`, `RetryOutboxMessages` (auditată; cel mult 1.000 de Id-uri) și endpoint-urile `/api/core/outbox*`. Lista e la nivel de mesaj, nu de consumator: macheta arată și destinatarul („→ e-Factura”), dar outbox-ul are un rând pe eveniment, iar detaliul arată consumatorii care l-au procesat. Teste: `OutboxMonitorIntegrationTests` (contoare, filtre, detaliu, reluare cu audit, a doua reluare 409, „toate eșuatele”; utilizatorul fără drept în bază nu vede nimic, fără permisiune 403).
 
 **N3.2 (14.12.2026).** Tab-ul Configurare › Sistem › Integrări (`OutboxTab.tsx`, `outboxApi.ts`): contoarele, lista paginată cu filtre, detaliul și reluarea; actualizare automată la 10 secunde. Contorul eșuatelor în meniul Configurare, prin câmpul nou `Badge` al registrului de tab-uri. Teste Vitest: `OutboxTab.test.tsx` (contoarele și detaliul, reluarea unui mesaj și a tuturor, contorul din meniu).
+
+**N3.3 (14.12.2026).** Pasul orar „ceasul serverului” din `CoreNotificationsJob`: `CheckClockAsync` compară ora aplicației (`TimeProvider`) cu `SYSUTCDATETIME()`; peste 2 minute, notificarea critică nouă `Core.ClockSkew` către ADMIN (cheia de deduplicare pe zi) și avertisment în jurnal. Nu e în `/health/ready` (contractul fix cu installer-ul, 08 §5.14). În același pas, notificarea `Core.OutboxFailed` duce acum la tab-ul Integrări. Comparația cu ora ANAF a devenit N13.2. Test: `A_server_clock_more_than_two_minutes_off_sql_alerts_administrators_once_a_day`.
 
 ## 5. Rămase de făcut (verificat la 14.12.2026)
 

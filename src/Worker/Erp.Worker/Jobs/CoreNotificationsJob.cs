@@ -6,7 +6,8 @@ namespace Erp.Worker.Jobs;
 
 /// <summary>
 /// Joburile de notificari ale Nucleului (02.01, 4.7 si 5): zilnic, la 07:00 ora Romaniei, licenta si accesul extern care expira, rezumatul
-/// zilnic pe email si stergerea notificarilor citite de peste 90 de zile; din ora in ora, mesajele outbox esuate definitiv. Fiecare pas ruleaza
+/// zilnic pe email si stergerea notificarilor citite (durata din setarile de retentie); din ora in ora, mesajele outbox esuate definitiv si
+/// ceasul serverului fata de SQL (alerta peste 2 minute, 4.6). Fiecare pas ruleaza
 /// in scope-ul si tranzactia lui, cu contextul utilizatorului de sistem, deci o eroare la unul nu le opreste pe celelalte.
 /// </summary>
 public sealed class CoreNotificationsJob(IServiceScopeFactory scopes, ILogger<CoreNotificationsJob> log)
@@ -25,8 +26,20 @@ public sealed class CoreNotificationsJob(IServiceScopeFactory scopes, ILogger<Co
         await StepAsync("ștergere notificări citite", (runner, token) => runner.PurgeReadAsync(token), ct);
     }
 
-    public Task RunHourlyAsync(CancellationToken ct) =>
-        StepAsync("outbox eșuat", (runner, token) => runner.NotifyFailedOutboxAsync(FailedOutboxDays, token), ct);
+    public async Task RunHourlyAsync(CancellationToken ct)
+    {
+        await StepAsync("outbox eșuat", (runner, token) => runner.NotifyFailedOutboxAsync(FailedOutboxDays, token), ct);
+        await StepAsync("ceasul serverului", async (runner, token) =>
+        {
+            var (skew, created) = await runner.CheckClockAsync(token);
+            if (skew.Duration() > CoreNotificationRunner.ClockSkewLimit)
+            {
+                log.LogWarning("Ceasul serverului aplicației diferă de serverul SQL cu {Seconds:0} secunde (02.01, 4.6).", skew.TotalSeconds);
+            }
+
+            return created;
+        }, ct);
+    }
 
     private async Task StepAsync(string name, Func<CoreNotificationRunner, CancellationToken, Task<int>> step, CancellationToken ct)
     {

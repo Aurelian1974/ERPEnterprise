@@ -753,6 +753,8 @@ Perioada de grație și modul doar-citire sunt o propunere de politică comercia
 | Modificarea zecimalelor unui articol | Afectează doar documentele noi; cele existente păstrează precizia de la creare |
 | Ceasul serverului greșit | Health-check-ul compară ora cu serverul SQL și cu ANAF la sincronizare; diferență peste 2 minute = alertă |
 
+**Notă de implementare N3.3 (14.12.2026)**: comparația cu serverul SQL rulează din oră în oră în jobul de notificări din Worker (`CoreNotificationRunner.CheckClockAsync`): peste 2 minute, administratorii primesc notificarea critică `Core.ClockSkew` (cel mult una pe zi, cu email), iar jurnalul primește un avertisment. Nu e o verificare din `/health/ready`, pentru că acel răspuns e un contract fix cu installer-ul (08, §5.14), iar o verificare în plus, nesănătoasă, ar opri instalarea în loc să dea o alertă. Comparația cu ora ANAF la sincronizare e în planul Nucleului, N13.2.
+
 ### 4.7 Notificări și email
 
 1. Modulele trimit notificări prin `INotificationService` (către utilizatori anume sau către un rol dintr-o firmă), în aceeași tranzacție cu operația: se scriu în `core.Notification` și în outbox.

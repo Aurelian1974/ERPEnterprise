@@ -13,6 +13,7 @@ public static class CoreNotificationLinks
 {
     public const string Users = "/admin/utilizatori";
     public const string License = "/admin/config/licenta";
+    public const string Integrations = "/admin/config/integrari";
 }
 
 /// <summary>
@@ -83,11 +84,39 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
         foreach (var row in rows)
         {
             created += await notifications.NotifyRoleAsync(0, AdminRole, new NotificationDto(NotificationTypeCodes.OutboxFailed, "Un mesaj intern nu a putut fi livrat",
-                $"Mesajul {row.EventType} a eșuat după {row.Attempts} încercări. Verificați jurnalul serverului.", null,
+                $"Mesajul {row.EventType} a eșuat după {row.Attempts} încercări. Verificați eroarea și reîncercați din Configurare › Integrări.", CoreNotificationLinks.Integrations,
                 "Outbox", row.Id, $"outbox-failed:{row.Id}"), ct).ConfigureAwait(false);
         }
 
         return created;
+    }
+
+    /// <summary>Diferenta peste care ceasul serverului aplicatiei e considerat gresit (02.01, 4.6: „diferență peste 2 minute = alertă”).</summary>
+    public static readonly TimeSpan ClockSkewLimit = TimeSpan.FromMinutes(2);
+
+    public static bool IsClockSkewed(DateTime applicationUtc, DateTime sqlUtc) => (applicationUtc - sqlUtc).Duration() > ClockSkewLimit;
+
+    /// <summary>
+    /// Ceasul serverului aplicatiei fata de serverul SQL (02.01, 4.6): peste <see cref="ClockSkewLimit"/>, administratorii primesc o alerta,
+    /// cel mult una pe zi. Intoarce diferenta masurata (aplicatie - SQL) si notificarile create.
+    /// </summary>
+    public async Task<(TimeSpan Skew, int Created)> CheckClockAsync(CancellationToken ct)
+    {
+        var sqlNow = DateTime.SpecifyKind(await session.Connection.ExecuteScalarAsync<DateTime>(new CommandDefinition("SELECT SYSUTCDATETIME();",
+            transaction: session.Transaction, cancellationToken: ct)).ConfigureAwait(false), DateTimeKind.Utc);
+        var appNow = clock.GetUtcNow().UtcDateTime;
+        var skew = appNow - sqlNow;
+        if (!IsClockSkewed(appNow, sqlNow))
+        {
+            return (skew, 0);
+        }
+
+        var minutes = Math.Round(skew.Duration().TotalMinutes, 1).ToString("0.#", CultureInfo.GetCultureInfo("ro-RO"));
+        var created = await notifications.NotifyRoleAsync(0, AdminRole, new NotificationDto(NotificationTypeCodes.ClockSkew, "Ceasul serverului este greșit",
+            $"Ora serverului aplicației diferă cu {minutes} minute de ora serverului SQL ({(skew > TimeSpan.Zero ? "înainte" : "în urmă")}). "
+            + "Sincronizați ora (NTP) pe ambele servere: termenele, documentele și licența depind de ea.", null,
+            DedupKey: $"clock-skew:{DateOnly.FromDateTime(sqlNow):yyyyMMdd}"), ct).ConfigureAwait(false);
+        return (skew, created);
     }
 
     /// <summary>Rezumatul zilnic (4.7 pasul 3): un email pe utilizator cu notificarile in asteptare; ele trec in „trimis” in aceeasi tranzactie. Intoarce emailurile puse in outbox.</summary>
@@ -144,6 +173,7 @@ public static class NotificationTypeCodes
     public const string ExternalAccessExpiring = Application.Users.NotificationTypes.ExternalAccessExpiring;
     public const string OutboxFailed = Application.Users.NotificationTypes.OutboxFailed;
     public const string AccountLocked = Application.Users.NotificationTypes.AccountLocked;
+    public const string ClockSkew = Application.Users.NotificationTypes.ClockSkew;
     public const string ImportCompleted = Application.Users.NotificationTypes.ImportCompleted;
 }
 
