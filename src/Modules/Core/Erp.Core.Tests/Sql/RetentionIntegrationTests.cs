@@ -173,4 +173,41 @@ public sealed class RetentionIntegrationTests(NotificationDatabase database) : I
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = @user", new { user }));
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = @user AND Success = 1", new { user }));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-4.9")]
+    public async Task Report_schedule_files_older_than_the_window_are_deleted_the_email_stays_and_a_file_of_an_unsent_email_stays()
+    {
+        await SetPolicy("""{"reportAttachmentDays":30}""");
+        var marker = "ret-" + Guid.NewGuid().ToString("N")[..10];
+        // Trei fisiere ale unei programari: vechi si trimis (se sterge), vechi dar cu emailul inca netrimis (ramane), recent (ramane);
+        // plus un fisier vechi al altei entitati (nu e atins).
+        await Query<int>("""
+            DECLARE @files TABLE (Id int, Name nvarchar(255));
+            INSERT INTO core.Attachment (CompanyId, EntityType, EntityId, FileName, ContentType, Size, Sha256, StorageKind, Content, CreatedAt, CreatedBy)
+            OUTPUT inserted.Id, inserted.FileName INTO @files
+            VALUES (@company, 'ReportSchedule', 1, @marker + N'-old.csv', 'text/csv', 1, HASHBYTES('SHA2_256', 0x01), 1, 0x01, DATEADD(day, -31, @now), 1),
+                   (@company, 'ReportSchedule', 1, @marker + N'-unsent.csv', 'text/csv', 1, HASHBYTES('SHA2_256', 0x01), 1, 0x01, DATEADD(day, -31, @now), 1),
+                   (@company, 'ReportSchedule', 1, @marker + N'-recent.csv', 'text/csv', 1, HASHBYTES('SHA2_256', 0x01), 1, 0x01, DATEADD(day, -29, @now), 1),
+                   (@company, 'Invoice', 1, @marker + N'-invoice.pdf', 'application/pdf', 1, HASHBYTES('SHA2_256', 0x01), 1, 0x01, DATEADD(day, -31, @now), 1);
+            INSERT INTO core.EmailMessage (CompanyId, ToAddress, Subject, Body, EntityType, EntityId, Status, CreatedBy)
+            VALUES (@company, N'ana@exemplu.ro', @marker + N'-sent', N'.', 'ReportSchedule', 1, 2, 1),
+                   (@company, N'ana@exemplu.ro', @marker + N'-pending', N'.', 'ReportSchedule', 1, 1, 1);
+            INSERT INTO core.EmailMessageAttachment (EmailMessageId, AttachmentId)
+            SELECT m.Id, f.Id FROM core.EmailMessage AS m JOIN @files AS f
+                ON (m.Subject = @marker + N'-sent' AND f.Name = @marker + N'-old.csv') OR (m.Subject = @marker + N'-pending' AND f.Name = @marker + N'-unsent.csv');
+            SELECT 1;
+            """, new { company = database.CompanyId, marker, now = Now.UtcDateTime });
+
+        var results = await Run();
+
+        Assert.True(results.Single(r => r.Step == "fișierele rapoartelor programate").Deleted >= 1);
+        Assert.Equal(3, await Query<int>("SELECT COUNT(*) FROM core.Attachment WHERE FileName LIKE @marker", new { marker = marker + "-%" }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Attachment WHERE FileName = @name", new { name = marker + "-old.csv" }));
+        Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM core.EmailMessage WHERE Subject LIKE @marker", new { marker = marker + "-%" }));
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.EmailMessageAttachment AS ea JOIN core.EmailMessage AS m ON m.Id = ea.EmailMessageId
+            WHERE m.Subject = @subject
+            """, new { subject = marker + "-pending" }));
+    }
 }
