@@ -76,6 +76,7 @@ public sealed class CoreSqlErrors : ISqlErrorMap
         [50087] = (ErpErrorKind.Validation, "CORE_ROLE_EXCLUSIVE"),
         [50088] = (ErpErrorKind.Conflict, "CORE_PARTNER_DUPLICATE_CODE"),
         [50089] = (ErpErrorKind.Validation, "CORE_CITY_REQUIRED"),
+        [50090] = (ErpErrorKind.Conflict, "CORE_OUTBOX_NOT_FAILED"),
         [50030] = (ErpErrorKind.Validation, "CORE_ADDRESS_TYPE_PROTECTED"),
         [50031] = (ErpErrorKind.Conflict, "CORE_USER_DUPLICATE_USERNAME"),
         [50032] = (ErpErrorKind.Conflict, "CORE_USER_LICENSE_LIMIT"),

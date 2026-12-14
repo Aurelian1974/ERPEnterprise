@@ -54,7 +54,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | N2.3 | `LoginEvent` după un an | §4.9 | ✓ Făcut (14.12.2026) |
 | N2.4 | Atașamentele trimise de programările de rapoarte (rămas din A4.3) | §4.9 | ✓ Făcut (14.12.2026) |
 | **N3** | **Monitorul de integrări (§4.5, §10, §11.1)** | | |
-| N3.1 | API-ul outbox-ului: lista cu filtre (stare, tip, perioadă), detaliul mesajului, `usp_Outbox_Retry` pentru cele `Failed` (cu audit), cu permisiunea `Core.Integration.Monitor` (acum livrată, dar nefolosită) | — | De făcut |
+| N3.1 | API-ul outbox-ului: lista cu filtre (stare, tip, perioadă), detaliul mesajului, `usp_Outbox_Retry` pentru cele `Failed` (cu audit), cu permisiunea `Core.Integration.Monitor` (acum livrată, dar nefolosită) | — | ✓ Făcut (14.12.2026) |
 | N3.2 | Tabul „Integrări” din Configurare › Sistem, cu contorul de eșuate | — | De făcut |
 | N3.3 | Health-check-ul ceasului serverului față de SQL (alertă peste 2 minute, §4.6) | — | De făcut |
 | **N4** | **Licența în Worker și consumatori (§4.4 p.3)** | | |
@@ -150,6 +150,8 @@ Se completează la livrarea fiecărui pas.
 **N2.3 (14.12.2026).** Pasul „jurnalul autentificărilor” al jobului de retenție (`usp_LoginEvent_Purge`, pe `IX_LoginEvent_OccurredAt`), cu durata `loginEventDays` (365–3.650, implicit un an: se poate doar prelungi). Test: `Login_events_older_than_a_year_are_deleted_and_newer_ones_stay`.
 
 **N2.4 (14.12.2026).** Pasul „fișierele rapoartelor programate” (`usp_Attachment_PurgeReportSchedule`): atașamentele `ReportSchedule` mai vechi decât `reportAttachmentDays` (7–3.650, implicit 30 de zile), fără cele ale unui email încă netrimis; legătura cu emailul se șterge întâi, emailul rămâne în istoric. Durata implicită de 30 de zile a fost confirmată prin D9 (14.12.2026) și adăugată în tabelul NUCLEU §4.9. Test: `Report_schedule_files_older_than_the_window_are_deleted_the_email_stays_and_a_file_of_an_unsent_email_stays`.
+
+**N3.1 (14.12.2026).** Procedurile `usp_Outbox_Summary`, `usp_Outbox_Search`, `usp_Outbox_Get`, `usp_Outbox_Retry` (`core.BigIdList`; `50090` = `CORE_OUTBOX_NOT_FAILED` când nu reia nimic), cu vizibilitatea pe firme prin `fn_UserCompanies(…, 'Core.Integration.Monitor')`, ca la Audit. Comenzile `GetOutboxSummary`, `SearchOutbox`, `GetOutboxMessage`, `RetryOutboxMessages` (auditată; cel mult 1.000 de Id-uri) și endpoint-urile `/api/core/outbox*`. Lista e la nivel de mesaj, nu de consumator: macheta arată și destinatarul („→ e-Factura”), dar outbox-ul are un rând pe eveniment, iar detaliul arată consumatorii care l-au procesat. Teste: `OutboxMonitorIntegrationTests` (contoare, filtre, detaliu, reluare cu audit, a doua reluare 409, „toate eșuatele”; utilizatorul fără drept în bază nu vede nimic, fără permisiune 403).
 
 ## 5. Rămase de făcut (verificat la 14.12.2026)
 

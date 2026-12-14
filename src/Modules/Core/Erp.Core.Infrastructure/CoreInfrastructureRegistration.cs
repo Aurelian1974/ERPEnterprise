@@ -78,6 +78,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IDimensionLookup, Dimensions.DimensionLookup>();
         services.AddScoped<Application.Precision.IPrecisionStore, Precision.PrecisionStore>();
         services.AddScoped<Application.Audit.IAuditLogStore, Audit.AuditLogStore>();
+        services.AddScoped<Application.Integration.IOutboxMonitorStore, Data.OutboxMonitorStore>();
         services.AddScoped<Application.Organization.ICityStore, Organization.CityStore>();
         services.AddScoped<Application.Organization.IAddressCityStore, Organization.AddressCityStore>();
         services.AddScoped<Application.Partners.IMasterDataBlockStore, Partners.MasterDataBlockStore>();

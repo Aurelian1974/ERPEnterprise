@@ -338,6 +338,7 @@ public static class FakePartnerServices
         services.AddSingleton<IDimensionLookup>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Precision.IPrecisionStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Audit.IAuditLogStore>(_ => throw new NotSupportedException());
+        services.AddSingleton<Erp.Core.Application.Integration.IOutboxMonitorStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Organization.ICityStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Organization.IAddressCityStore>(_ => throw new NotSupportedException());
         services.AddSingleton<Erp.Core.Application.Partners.IMasterDataBlockStore>(_ => throw new NotSupportedException());

@@ -13,6 +13,7 @@ using Erp.Core.Application.Precision;
 using Erp.Core.Application.Anaf;
 using Erp.Core.Application.Settings;
 using Erp.Core.Application.Properties;
+using Erp.Core.Application.Integration;
 using Erp.Core.Application.Items;
 using Erp.Core.Application.Users;
 using Erp.Core.Application.Employees;
@@ -560,6 +561,15 @@ public static class CoreApiRegistration
     // Configurare › Audit (02.01, 11; macheta 07h): jurnalul de audit si de autentificari, doar citire; Istoricul fisei firmei.
     private static void MapAudit(RouteGroupBuilder core)
     {
+        // Monitorul de integrari (02.01, 4.5; macheta 07i): contoarele, lista mesajelor outbox, detaliul si reluarea celor esuate.
+        core.MapGet("/outbox/summary", (ISender sender, CancellationToken ct) => sender.Send(new GetOutboxSummary(), ct))
+            .WithName("GetOutboxSummary").Produces<OutboxSummaryDto>().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/outbox", ([AsParameters] SearchOutbox query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchOutbox").Produces<OutboxPageDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/outbox/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetOutboxMessage(id), ct))
+            .WithName("GetOutboxMessage").Produces<OutboxMessageDetailDto>().ProducesProblem(StatusCodes.Status404NotFound);
+        core.MapPost("/outbox/retry", (RetryOutboxMessages body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("RetryOutboxMessages").Produces<OutboxRetryResultDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         core.MapGet("/audit", ([AsParameters] SearchAudit query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("SearchAudit").Produces<AuditPageDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapGet("/audit/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetAuditEntry(id), ct))
