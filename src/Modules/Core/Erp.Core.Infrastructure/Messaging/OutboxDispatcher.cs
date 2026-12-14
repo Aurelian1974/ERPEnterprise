@@ -3,7 +3,6 @@ using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Core.Infrastructure.Data;
-using Erp.Licensing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,18 +25,8 @@ public sealed record IntegrationEventRegistration(Type EventType, Type HandlerTy
         where THandler : class, IIntegrationEventHandler<TEvent> =>
         new(typeof(TEvent), typeof(THandler), (handler, evt, ct) => ((THandler)handler).HandleAsync((TEvent)evt, ct), module ?? ModuleOf(typeof(THandler)));
 
-    /// <summary>
-    /// Modulul de licenta al unui tip, din numele ansamblului lui (<c>Erp.Finance.Infrastructure</c> → <c>Finance</c>); ansamblurile care nu
-    /// numesc un modul cunoscut tin de Core, mereu activ.
-    /// </summary>
-    public static string ModuleOf(Type type)
-    {
-        ArgumentNullException.ThrowIfNull(type);
-        var parts = (type.Assembly.GetName().Name ?? string.Empty).Split('.');
-        return parts.Length >= 2 && string.Equals(parts[0], "Erp", StringComparison.Ordinal) && LicenseModules.Known.Contains(parts[1])
-            ? parts[1]
-            : LicenseModules.Core;
-    }
+    /// <summary>Modulul de licenta al unui tip (<see cref="Licensing.LicensedModule.Of"/>).</summary>
+    public static string ModuleOf(Type type) => Licensing.LicensedModule.Of(type);
 }
 
 /// <summary>

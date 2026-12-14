@@ -729,6 +729,8 @@ Caz limită: două validări simultane pe aceeași serie se serializează pe râ
 
 Perioada de grație și modul doar-citire sunt o propunere de politică comercială, de confirmat.
 
+**Notă de implementare N4.1–N4.2 (14.12.2026)**: pasul 3 se aplică și în Worker, la execuție, cu licența reîncărcată la 5 minute: consumatorii outbox-ului modulelor nelicențiate așteaptă activarea (§4.5), iar joburile lor programate se încheie fără efect. Modulul consumatorului sau al jobului este cel din numele ansamblului (`Erp.<Modul>.*`); codul Nucleului și al Worker-ului ține de Core, mereu activ.
+
 ### 4.5 Procesarea outbox-ului
 
 1. Serviciul Windows rulează `OutboxProcessor` la fiecare 2 secunde (configurabil).

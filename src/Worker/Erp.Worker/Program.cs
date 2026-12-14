@@ -65,6 +65,7 @@ builder.Services.AddTransient<UserAccessExpirationJob>();
 builder.Services.AddTransient<CoreNotificationsJob>();
 builder.Services.AddTransient<ReportSchedulesJob>();
 builder.Services.AddTransient<CoreRetentionJob>();
+builder.Services.AddSingleton<LicensedJobFilter>();
 // Pipeline-ul comenzilor, ca in Erp.Host, pentru joburile care trimit comenzi in numele utilizatorului de sistem (de exemplu importul
 // extraselor din folder): licenta, validare, tranzactie, audit, outbox. Contextul e cel de sistem (AddOutboxDispatcher, mai jos).
 builder.Services.AddErpMediator(Erp.Finance.Application.FinanceApplication.Assembly, Erp.Inventory.Application.InventoryApplication.Assembly,
@@ -211,7 +212,10 @@ builder.Services.AddHostedService(sp => new BackgroundProcessingLifecycle(
     sp.GetRequiredService<ILogger<BackgroundProcessingLifecycle>>(),
     TimeProvider.System));
 
-builder.Build().Run();
+var host = builder.Build();
+// Joburile modulelor nelicentiate nu ruleaza (02.01, 4.4 pasul 3): filtrul verifica licenta la fiecare executie.
+GlobalJobFilters.Filters.Add(host.Services.GetRequiredService<LicensedJobFilter>());
+host.Run();
 
 internal sealed class HangfireProcessingFactory(JobStorage storage, string instance, IServiceScopeFactory scopes, OutboxProcessorLoop outbox)
     : IBackgroundProcessingFactory
