@@ -45,6 +45,16 @@ public sealed class SecondConsumer(Deliveries deliveries) : IIntegrationEventHan
     }
 }
 
+/// <summary>Consumatorul de test al unui alt modul (Finance), ca sa se vada ca nu ruleaza cat modulul e nelicentiat.</summary>
+public sealed class FinanceConsumer(Deliveries deliveries) : IIntegrationEventHandler<EvenimentTest>
+{
+    public Task HandleAsync(EvenimentTest evt, CancellationToken ct)
+    {
+        deliveries.Calls.Add((nameof(FinanceConsumer), evt.Text, 0));
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>
 /// Procesatorul outbox-ului pe SQL Server real (02.01, 4.5; criteriul 02.01-A8): fiecare consumator primeste evenimentul o singura data,
 /// si dupa o oprire intre livrare si marcarea mesajului; esecurile se reiau dupa 1 min, 5 min, 30 min, 2 h, apoi mesajul ramane Failed;
@@ -59,14 +69,20 @@ public sealed class OutboxDispatcherIntegrationTests(CoreDatabase database) : IC
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private OutboxDispatcher Dispatcher()
+    private OutboxDispatcher Dispatcher(FakeLicense? license = null, bool financeConsumer = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(deliveries);
+        services.AddSingleton<ILicenseInfo>(license ?? new FakeLicense());
         services.AddOutboxDispatcher(database.ConnectionString);
         services.AddIntegrationEventHandler<EvenimentTest, FirstConsumer>();
         services.AddIntegrationEventHandler<EvenimentTest, SecondConsumer>();
+        if (financeConsumer)
+        {
+            services.AddIntegrationEventHandler<EvenimentTest, FinanceConsumer>("Finance");
+        }
+
         return services.BuildServiceProvider().GetRequiredService<OutboxDispatcher>();
     }
 
@@ -220,9 +236,63 @@ public sealed class OutboxDispatcherIntegrationTests(CoreDatabase database) : IC
             SELECT CAST(SCOPE_IDENTITY() AS bigint);
             """);
 
-        await new ServiceCollection().AddLogging().AddOutboxDispatcher(database.ConnectionString).BuildServiceProvider()
-            .GetRequiredService<OutboxDispatcher>().RunOnceAsync(Ct);
+        await new ServiceCollection().AddLogging().AddSingleton<ILicenseInfo>(new FakeLicense()).AddOutboxDispatcher(database.ConnectionString)
+            .BuildServiceProvider().GetRequiredService<OutboxDispatcher>().RunOnceAsync(Ct);
 
         Assert.Equal((byte)1, (await State(id)).Status);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A6")]
+    public async Task The_consumer_of_an_unlicensed_module_waits_and_receives_the_message_after_activation()
+    {
+        var text = Guid.NewGuid().ToString("N");
+        var (id, _) = await Enqueue(text);
+        var license = new FakeLicense();
+        var dispatcher = Dispatcher(license, financeConsumer: true);
+
+        var before = DateTime.UtcNow;
+        var first = await dispatcher.RunOnceAsync(Ct);
+
+        // Consumatorii din Core au primit mesajul; cel din Finance asteapta, fara incercari consumate.
+        Assert.True(first.Deferred >= 1);
+        Assert.Equal(1, deliveries.Count(nameof(FirstConsumer), text));
+        Assert.Equal(1, deliveries.Count(nameof(SecondConsumer), text));
+        Assert.Equal(0, deliveries.Count(nameof(FinanceConsumer), text));
+        var state = await State(id);
+        Assert.Equal(((byte)0, 0), (state.Status, state.Attempts));
+        Assert.Null(state.ProcessedAt);
+        Assert.InRange(state.NextAttemptAt!.Value, before.AddMinutes(4), before.AddMinutes(6));
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            Assert.Equal("Așteaptă licența modulelor: Finance.",
+                await connection.ExecuteScalarAsync<string>("SELECT LastError FROM core.Outbox WHERE Id = @Id", new { Id = id }));
+        }
+
+        // Inca nelicentiat: la reluare asteapta din nou, fara sa repete consumatorii din Core.
+        await MakeDue(id);
+        await dispatcher.RunOnceAsync(Ct);
+        Assert.Equal(1, deliveries.Count(nameof(FirstConsumer), text));
+        Assert.Equal(((byte)0, 0), ((await State(id)).Status, (await State(id)).Attempts));
+
+        // Dupa activarea modulului, mesajul ajunge si la consumatorul lui, o singura data, si e marcat procesat.
+        license.Modules.Add("Finance");
+        await MakeDue(id);
+        await dispatcher.RunOnceAsync(Ct);
+
+        Assert.Equal(1, deliveries.Count(nameof(FinanceConsumer), text));
+        Assert.Equal(1, deliveries.Count(nameof(FirstConsumer), text));
+        Assert.Equal(1, deliveries.Count(nameof(SecondConsumer), text));
+        state = await State(id);
+        Assert.Equal((byte)1, state.Status);
+        Assert.NotNull(state.ProcessedAt);
+    }
+
+    [Fact]
+    public void The_module_of_a_consumer_comes_from_its_assembly()
+    {
+        Assert.Equal("Core", IntegrationEventRegistration.ModuleOf(typeof(FirstConsumer)));
+        Assert.Equal("Core", IntegrationEventRegistration.ModuleOf(typeof(Erp.Licensing.LicenseModules)));
+        Assert.Equal("Finance", IntegrationEventRegistration.For<EvenimentTest, FinanceConsumer>("Finance").Module);
     }
 }

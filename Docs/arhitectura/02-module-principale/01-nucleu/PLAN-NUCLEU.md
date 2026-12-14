@@ -58,7 +58,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | N3.2 | Tabul „Integrări” din Configurare › Sistem, cu contorul de eșuate | — | ✓ Făcut (14.12.2026) |
 | N3.3 | Health-check-ul ceasului serverului față de SQL (alertă peste 2 minute, §4.6) | — | ✓ Făcut (14.12.2026), fără comparația cu ANAF (mutată în N13.2) |
 | **N4** | **Licența în Worker și consumatori (§4.4 p.3)** | | |
-| N4.1 | `OutboxDispatcher` sare peste consumatorii modulelor nelicențiate (mesajul rămâne și se livrează după activare) | A6 | De făcut |
+| N4.1 | `OutboxDispatcher` sare peste consumatorii modulelor nelicențiate (mesajul rămâne și se livrează după activare) | A6 | ✓ Făcut (14.12.2026) |
 | N4.2 | Joburile Hangfire ale modulelor nelicențiate nu rulează (verificare la execuție; licența se reîncarcă la 5 minute) | A6 | De făcut |
 | N4.3 | Evenimentul `LicentaActualizata` la încărcarea licenței | — | De făcut |
 | N4.4 | Testul de pornire cu licență parțială (endpoint-uri, meniu, joburi) și refuzul la pornire cu mesaj clar | A6, A7 | De făcut |
@@ -157,6 +157,8 @@ Se completează la livrarea fiecărui pas.
 **N3.2 (14.12.2026).** Tab-ul Configurare › Sistem › Integrări (`OutboxTab.tsx`, `outboxApi.ts`): contoarele, lista paginată cu filtre, detaliul și reluarea; actualizare automată la 10 secunde. Contorul eșuatelor în meniul Configurare, prin câmpul nou `Badge` al registrului de tab-uri. Teste Vitest: `OutboxTab.test.tsx` (contoarele și detaliul, reluarea unui mesaj și a tuturor, contorul din meniu).
 
 **N3.3 (14.12.2026).** Pasul orar „ceasul serverului” din `CoreNotificationsJob`: `CheckClockAsync` compară ora aplicației (`TimeProvider`) cu `SYSUTCDATETIME()`; peste 2 minute, notificarea critică nouă `Core.ClockSkew` către ADMIN (cheia de deduplicare pe zi) și avertisment în jurnal. Nu e în `/health/ready` (contractul fix cu installer-ul, 08 §5.14). În același pas, notificarea `Core.OutboxFailed` duce acum la tab-ul Integrări. Comparația cu ora ANAF a devenit N13.2. Test: `A_server_clock_more_than_two_minutes_off_sql_alerts_administrators_once_a_day`.
+
+**N4.1 (14.12.2026).** Fiecare consumator are modulul de licență (`IntegrationEventRegistration.Module`, din numele ansamblului handler-ului: `Erp.Finance.Infrastructure` → `Finance`; ansamblurile fără modul cunoscut țin de Core). `OutboxDispatcher` livrează numai consumatorilor modulelor active (`ILicenseInfo.IsModuleActive`, licența reîncărcată la 5 minute și în Worker); dacă mai rămân consumatori nelicențiați, mesajul rămâne neprocesat, fără încercări consumate, cu motivul „Așteaptă licența modulelor: …” în `LastError` și reluat după 5 minute (`core.usp_Outbox_Defer`). După activare îl primesc doar consumatorii care nu l-au notat în `core.InboxProcessed`. Mesajele unui modul care nu se activează niciodată rămân în așteptare (se văd în monitor, retenția nu le șterge). Test: `The_consumer_of_an_unlicensed_module_waits_and_receives_the_message_after_activation`.
 
 ## 5. Rămase de făcut (verificat la 14.12.2026)
 

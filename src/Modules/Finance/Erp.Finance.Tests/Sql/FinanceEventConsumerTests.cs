@@ -45,7 +45,7 @@ public sealed class FinanceEventConsumerTests : FinanceTestBase, IClassFixture<F
                 Payload = JsonSerializer.Serialize(evt, new JsonSerializerOptions(JsonSerializerDefaults.Web)) });
         }
 
-        var services = new ServiceCollection().AddLogging().AddOutboxDispatcher(Database.ConnectionString);
+        var services = new ServiceCollection().AddLogging().AddSingleton<ILicenseInfo>(new FakeLicense()).AddOutboxDispatcher(Database.ConnectionString);
         services.AddIntegrationEventHandler<UtilizatorDezactivat, CloseCashierAssignments>();
         var dispatcher = services.BuildServiceProvider().GetRequiredService<OutboxDispatcher>();
         await dispatcher.RunOnceAsync(Ct);

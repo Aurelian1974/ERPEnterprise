@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Core.Infrastructure.Data;
+using Erp.Licensing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -10,16 +11,33 @@ using Microsoft.Extensions.Logging;
 
 namespace Erp.Core.Infrastructure.Messaging;
 
-/// <summary>Un consumator inregistrat: tipul evenimentului (numele lui complet e EventType din outbox) si tipul handler-ului.</summary>
-public sealed record IntegrationEventRegistration(Type EventType, Type HandlerType, Func<object, IntegrationEvent, CancellationToken, Task> Invoke)
+/// <summary>
+/// Un consumator inregistrat: tipul evenimentului (numele lui complet e EventType din outbox), tipul handler-ului si modulul de licenta
+/// caruia ii apartine (02.01, 4.4 pasul 3: consumatorii modulelor nelicentiate nu ruleaza).
+/// </summary>
+public sealed record IntegrationEventRegistration(Type EventType, Type HandlerType, Func<object, IntegrationEvent, CancellationToken, Task> Invoke,
+    string Module)
 {
     /// <summary>Numele consumatorului in core.InboxProcessed: handler-ul, stabil intre versiuni cat timp clasa nu se redenumeste.</summary>
     public string Consumer => HandlerType.FullName ?? HandlerType.Name;
 
-    public static IntegrationEventRegistration For<TEvent, THandler>()
+    public static IntegrationEventRegistration For<TEvent, THandler>(string? module = null)
         where TEvent : IntegrationEvent
         where THandler : class, IIntegrationEventHandler<TEvent> =>
-        new(typeof(TEvent), typeof(THandler), (handler, evt, ct) => ((THandler)handler).HandleAsync((TEvent)evt, ct));
+        new(typeof(TEvent), typeof(THandler), (handler, evt, ct) => ((THandler)handler).HandleAsync((TEvent)evt, ct), module ?? ModuleOf(typeof(THandler)));
+
+    /// <summary>
+    /// Modulul de licenta al unui tip, din numele ansamblului lui (<c>Erp.Finance.Infrastructure</c> → <c>Finance</c>); ansamblurile care nu
+    /// numesc un modul cunoscut tin de Core, mereu activ.
+    /// </summary>
+    public static string ModuleOf(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var parts = (type.Assembly.GetName().Name ?? string.Empty).Split('.');
+        return parts.Length >= 2 && string.Equals(parts[0], "Erp", StringComparison.Ordinal) && LicenseModules.Known.Contains(parts[1])
+            ? parts[1]
+            : LicenseModules.Core;
+    }
 }
 
 /// <summary>
@@ -73,8 +91,8 @@ public sealed class SystemEventContext : ICurrentContext, ISystemContextScope
 /// <summary>Sirul de conexiune al procesatorului (citirea si marcarea lotului, in afara tranzactiilor consumatorilor).</summary>
 public sealed record OutboxConnection(string ConnectionString);
 
-/// <summary>Rezultatul unei treceri a procesatorului.</summary>
-public sealed record OutboxRunResult(int Fetched, int Delivered, int Retried, int Failed);
+/// <summary>Rezultatul unei treceri a procesatorului; Deferred = mesajele care asteapta licenta unui modul (N4.1).</summary>
+public sealed record OutboxRunResult(int Fetched, int Delivered, int Retried, int Failed, int Deferred = 0);
 
 public static class OutboxRegistration
 {
@@ -97,12 +115,13 @@ public static class OutboxRegistration
     }
 
     /// <summary>Inregistreaza un consumator de eveniment (02.01, 4.5), rezolvat in scope-ul fiecarei livrari.</summary>
-    public static IServiceCollection AddIntegrationEventHandler<TEvent, THandler>(this IServiceCollection services)
+    /// <param name="module">Modulul de licenta; implicit cel din numele ansamblului handler-ului (<see cref="IntegrationEventRegistration.ModuleOf"/>).</param>
+    public static IServiceCollection AddIntegrationEventHandler<TEvent, THandler>(this IServiceCollection services, string? module = null)
         where TEvent : IntegrationEvent
         where THandler : class, IIntegrationEventHandler<TEvent>
     {
         services.AddScoped<THandler>();
-        services.AddSingleton(IntegrationEventRegistration.For<TEvent, THandler>());
+        services.AddSingleton(IntegrationEventRegistration.For<TEvent, THandler>(module));
         return services;
     }
 }
@@ -112,10 +131,15 @@ public static class OutboxRegistration
 /// fiecarui consumator inregistrat, fiecare in scope-ul si tranzactia lui, impreuna cu nota din core.InboxProcessed (o singura data, si dupa
 /// o oprire fortata intre livrare si marcarea mesajului). Mesajul fara consumatori se marcheaza procesat. La eroare: reincercare dupa 1 min,
 /// 5 min, 30 min, 2 h, apoi starea Failed (monitorul de integrari; notificarea Core.OutboxFailed vine cu notificarile).
+/// Consumatorii modulelor nelicentiate nu ruleaza (02.01, 4.4 pasul 3): mesajul livrat celorlalti ramane neprocesat, fara sa consume incercari,
+/// si se reia la <see cref="LicenseWait"/> (cat reincarcarea licentei), ca dupa activarea modulului sa ajunga si la consumatorii lui.
 /// </summary>
 public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<IntegrationEventRegistration> registrations, OutboxConnection connection,
-    TimeProvider clock, ILogger<OutboxDispatcher> log)
+    ILicenseInfo license, TimeProvider clock, ILogger<OutboxDispatcher> log)
 {
+    /// <summary>Dupa cat timp se reia un mesaj care asteapta licenta unui modul (licenta se reincarca la 5 minute).</summary>
+    public static readonly TimeSpan LicenseWait = TimeSpan.FromMinutes(5);
+
     public const int DefaultBatchSize = 100;
 
     /// <summary>Cat timp un mesaj luat nu e vazut de alt procesor (livrarea unui lot trebuie sa se incheie in acest timp).</summary>
@@ -137,11 +161,21 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<In
                 .ToList();
         }
 
-        int delivered = 0, retried = 0, failed = 0;
+        int delivered = 0, retried = 0, failed = 0, deferred = 0;
         foreach (var message in batch)
         {
-            var error = await DeliverAsync(message, ct).ConfigureAwait(false);
+            var (error, waiting) = await DeliverAsync(message, ct).ConfigureAwait(false);
             await using var sql = new SqlConnection(connection.ConnectionString);
+            if (error is null && waiting.Count > 0)
+            {
+                await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Defer", new
+                {
+                    message.Id, Reason = $"Așteaptă licența modulelor: {string.Join(", ", waiting)}.", NextAttemptAt = clock.GetUtcNow().UtcDateTime + LicenseWait,
+                }, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+                deferred++;
+                continue;
+            }
+
             if (error is null)
             {
                 await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Complete", new { message.Id, Now = clock.GetUtcNow().UtcDateTime },
@@ -168,15 +202,25 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<In
             }
         }
 
-        return new OutboxRunResult(batch.Count, delivered, retried, failed);
+        return new OutboxRunResult(batch.Count, delivered, retried, failed, deferred);
     }
 
-    /// <summary>Livreaza mesajul tuturor consumatorilor; intoarce null la succes sau prima eroare (ceilalti consumatori raman notati).</summary>
-    private async Task<string?> DeliverAsync(Message message, CancellationToken ct)
+    /// <summary>
+    /// Livreaza mesajul consumatorilor modulelor active; intoarce prima eroare (null la succes; ceilalti consumatori raman notati) si modulele
+    /// nelicentiate ai caror consumatori asteapta.
+    /// </summary>
+    private async Task<(string? Error, IReadOnlyCollection<string> Waiting)> DeliverAsync(Message message, CancellationToken ct)
     {
         string? firstError = null;
+        SortedSet<string>? waiting = null;
         foreach (var registration in consumers[message.EventType])
         {
+            if (!license.IsModuleActive(registration.Module))
+            {
+                (waiting ??= new SortedSet<string>(StringComparer.Ordinal)).Add(registration.Module);
+                continue;
+            }
+
             try
             {
                 await DeliverToAsync(message, registration, ct).ConfigureAwait(false);
@@ -187,7 +231,7 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<In
             }
         }
 
-        return firstError;
+        return (firstError, (IReadOnlyCollection<string>?)waiting ?? []);
     }
 
     private async Task DeliverToAsync(Message message, IntegrationEventRegistration registration, CancellationToken ct)

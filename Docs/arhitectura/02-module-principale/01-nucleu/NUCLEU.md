@@ -738,6 +738,8 @@ Perioada de grație și modul doar-citire sunt o propunere de politică comercia
 
 **Notă de implementare N3.1 (14.12.2026)**: API-ul monitorului, cu permisiunea `Core.Integration.Monitor`: `GET /api/core/outbox/summary` (în așteptare și cel mai vechi, eșuate, procesate în ultimele 24 de ore și timpul lor mediu de procesare), `GET /api/core/outbox` (filtre: stare, tip, interval pe data scrierii, căutare în conținut, în tip și după Id-ul mesajului, al evenimentului sau al corelării; paginat, cele mai noi întâi), `GET /api/core/outbox/{id}` (conținutul, ultima eroare, consumatorii care l-au procesat deja) și `POST /api/core/outbox/retry` (mesajele alese sau, fără listă, toate eșuatele; cu audit `Core.Outbox.Retry`). Reluarea pune mesajul înapoi în coadă cu încercările de la zero și același `EventId`, deci consumatorii care l-au procesat deja nu rulează din nou. Vizibilitatea e ca la Audit: mesajele firmelor pe care utilizatorul are permisiunea, iar cele fără firmă numai cu dreptul pe toate firmele.
 
+**Notă de implementare N4.1 (14.12.2026)**: consumatorii modulelor nelicențiate nu rulează (§4.4 p.3). Mesajul se livrează consumatorilor modulelor active și rămâne în așteptare pentru ceilalți, fără să consume încercări, cu motivul în ultima eroare („Așteaptă licența modulelor: …”), reluat la 5 minute; după activarea modulului îl primesc numai consumatorii care nu l-au procesat deja.
+
 ### 4.6 Cazuri limită
 
 | Situație | Comportament |
