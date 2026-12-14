@@ -53,6 +53,46 @@ public sealed class ReservationAllocationIntegrationTests(InventoryDatabase data
 
     private Task<int> LotId(int variant, string code) => Query<int>("SELECT Id FROM inv.Lot WHERE ItemVariantId = @V AND LotCode = @C", new { V = variant, C = code });
 
+    private Task<int> NewPartner() =>
+        Query<int>("""
+            DECLARE @Code nvarchar(20) = LEFT(REPLACE(CAST(NEWID() AS nvarchar(40)), N'-', N''), 12);
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, @Code, 1, @Code, 1, 1, 1, N'Str. Test 1', N'Ploiești', N'PH', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """);
+
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_partners_moves_the_open_reservation_and_the_missing_rules_and_keeps_the_rules_of_the_kept_partner()
+    {
+        var kept = await NewPartner();
+        var merged = await NewPartner();
+        var warehouse = await NewDepot();
+        var (_, variant) = await TrackedItem();
+        var open = await Reserve(warehouse, variant, 10m, partner: merged);
+        await Execute("""
+            INSERT INTO inv.PartnerReservationRule (CompanyId, PartnerId, ExpiryDays, Priority, CreatedBy) VALUES (@C, @K, 5, 2, 1), (@C, @M, 9, 7, 1);
+            INSERT INTO inv.PartnerShelfLifeRule (CompanyId, PartnerId, MinRemainingDays, CreatedBy) VALUES (@C, @M, 30, 1);
+            """, new { C = Database.CompanyId, K = kept, M = merged });
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(async sp =>
+            {
+                await ActivatorUtilities.CreateInstance<Erp.Inventory.Infrastructure.Events.MergePartnerInventory>(sp)
+                    .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct);
+                return 0;
+            });
+        }
+
+        Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM inv.Reservation WHERE Id = @Id", new { Id = open.ReservationId }));
+        Assert.Equal((short)5, await Query<short>("SELECT ExpiryDays FROM inv.PartnerReservationRule WHERE CompanyId = @C AND PartnerId = @K",
+            new { C = Database.CompanyId, K = kept }));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM inv.PartnerReservationRule WHERE PartnerId = @M", new { M = merged }));
+        Assert.Equal(30, await Query<int>("SELECT MinRemainingDays FROM inv.PartnerShelfLifeRule WHERE CompanyId = @C AND PartnerId = @K",
+            new { C = Database.CompanyId, K = kept }));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.05-S5-A4")]
     public async Task Releasing_the_quarantined_lot_covers_the_order_waiting_for_240_pieces()

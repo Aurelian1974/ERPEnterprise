@@ -58,6 +58,26 @@ public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_partners_moves_the_owner_of_the_assets_still_held()
+    {
+        Permissions.UnionWith([FixedAssetsPermissions.InUseView, FixedAssetsPermissions.ThirdPartyManage]);
+        var kept = await Owner();
+        var merged = await Owner();
+        var hall = await Location();
+        var held = await Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Custody, null, "Rafturi distribuitor", merged, null, null, null, 1_200m, hall, null,
+            Received, null, null));
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<MergePartnerFixedAssets>(sp)
+                .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+        }
+
+        Assert.Equal(kept, await Query<int>("SELECT OwnerPartnerId FROM fa.ThirdPartyAsset WHERE Id = @Id", new { held.Id }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M6-3.6")]
     public async Task Rented_and_custody_assets_post_8031_and_8033_and_closed_records_are_read_only()
     {
