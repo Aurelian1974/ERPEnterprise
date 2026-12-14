@@ -253,6 +253,35 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_partners_moves_the_missing_finance_profile_and_keeps_the_payment_block_of_the_merged_partner()
+    {
+        var kept = await NewPartner();
+        var merged = await NewPartner();
+        await Send(new SavePartnerFinanceProfile(kept, PartnerRole.Customer, AutoAllocationMode.IndicatedOnly, "0", 0, false, false, false, null, null, null));
+        await Send(new SavePartnerFinanceProfile(merged, PartnerRole.Customer, AutoAllocationMode.None, "0", 0, false, false, true, "Litigiu deschis",
+            null, null));
+        await Send(new SavePartnerFinanceProfile(merged, PartnerRole.Supplier, AutoAllocationMode.None, "0", 0, false, false, false, null, null, null));
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(async sp =>
+            {
+                await ActivatorUtilities.CreateInstance<MergePartnerFinance>(sp)
+                    .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct);
+                return 0;
+            });
+        }
+
+        var profiles = await QueryList<(int PartnerId, byte Role, byte Mode, bool Blocked, string? Reason)>("""
+            SELECT PartnerId, Role, AutoAllocationMode AS Mode, IsPaymentBlocked AS Blocked, BlockReason AS Reason
+            FROM fin.PartnerFinanceProfile WHERE CompanyId = @CompanyId AND PartnerId IN (@Kept, @Merged) ORDER BY PartnerId, Role
+            """, new { Database.CompanyId, Kept = kept, Merged = merged });
+        Assert.Equal([(kept, (byte)1, (byte)1, true, "Litigiu deschis"), (kept, (byte)2, (byte)3, false, null), (merged, (byte)1, (byte)3, true, "Litigiu deschis")],
+            profiles);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F3-A4")]
     public async Task Two_simultaneous_payments_cannot_settle_an_invoice_beyond_its_value()
     {
