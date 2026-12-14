@@ -1,6 +1,8 @@
+using Dapper;
 using Erp.Core.Application;
 using Erp.Core.Application.Partners;
 using Erp.Core.Contracts;
+using Microsoft.Data.SqlClient;
 
 namespace Erp.Core.Tests.Sql;
 
@@ -35,6 +37,15 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal(("Ion Pop", "RO49AAAA1B31007593840000"), (Assert.Single(kept.Contacts).Name, Assert.Single(kept.BankAccounts).Iban));
         var merged = await Send(new GetPartner(remove.Id));
         Assert.False(merged.IsActive);
+        // Evenimentul poarta utilizatorul unificarii (ModifiedBy la consumatori, N5.4); fara el, consumatorii ar scrie pe utilizatorul de sistem.
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            Assert.Equal(database.AdminId, await connection.QuerySingleAsync<int>("""
+                SELECT CAST(JSON_VALUE(Payload, '$.mergedBy') AS int) FROM core.Outbox
+                WHERE EventType = N'Erp.Core.Contracts.PartenerUnificat' AND JSON_VALUE(Payload, '$.mergedPartnerId') = CAST(@Id AS nvarchar(20))
+                """, new { remove.Id }));
+        }
+
         Assert.DoesNotContain(await Send(new FindDuplicates(DuplicateEntity.Partner)), p => p.SecondId == remove.Id || p.FirstId == remove.Id);
         var again = await Assert.ThrowsAsync<ErpException>(() => Send(new MergePartners(keep.Id, remove.Id)));
         Assert.Equal("CORE_INVALID_REFERENCE", again.Code);

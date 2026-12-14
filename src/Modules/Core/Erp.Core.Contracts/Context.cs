@@ -32,3 +32,13 @@ public interface IDbSession
 
     DbTransaction? Transaction { get; }
 }
+
+public static class DbSessionExtensions
+{
+    /// <summary>
+    /// Tranzactia curenta, obligatorie pentru scrierile care trebuie sa fie atomice cu apelantul (consumatorii: efectul si inbox-ul in aceeasi
+    /// tranzactie, 02.01, 4.5; SP-03). Fara tranzactie, o eroare la jumatate ar lasa scrierea partiala.
+    /// </summary>
+    public static DbTransaction RequireTransaction(this IDbSession session) =>
+        session.Transaction ?? throw new InvalidOperationException("Operația cere tranzacția apelantului (consumatorul rulează în tranzacția inbox-ului).");
+}

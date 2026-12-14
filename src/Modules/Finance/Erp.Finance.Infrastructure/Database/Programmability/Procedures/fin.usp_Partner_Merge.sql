@@ -12,6 +12,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Coloanele de partener filtrate aici au indecsi (cei lipsa, in migrarea 2026.12.267).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
 
     -- Ciornele.

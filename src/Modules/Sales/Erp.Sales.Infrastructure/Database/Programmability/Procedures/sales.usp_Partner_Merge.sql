@@ -10,21 +10,23 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Filtrul pe firme (core.Company, cateva randuri) lasa cautarea pe indecsii (CompanyId, PartnerId, ...); coloanele fara asemenea index au
+    -- indecsi filtrati pe partener (migrarea 2026.12.267).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
 
     -- Documentele: ciorne si deschise (oferta pana la acceptare, comanda pana la inchidere, proforma emisa neplatita, returul neprimit).
-    UPDATE sales.SalesQuote SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2, 5, 6, 7);
-    UPDATE sales.SalesOrder SET PartnerId = @K, PayerPartnerId = NULLIF(PayerPartnerId, @K) WHERE PartnerId = @M AND [Status] IN (1, 2, 3);
+    UPDATE sales.SalesQuote SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 2, 5, 6, 7);
+    UPDATE sales.SalesOrder SET PartnerId = @K, PayerPartnerId = NULLIF(PayerPartnerId, @K) WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 2, 3);
     UPDATE sales.SalesOrder SET PayerPartnerId = CASE WHEN PartnerId = @K THEN NULL ELSE @K END WHERE PayerPartnerId = @M AND [Status] IN (1, 2, 3);
-    UPDATE sales.SalesProforma SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 3);
+    UPDATE sales.SalesProforma SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 3);
     UPDATE sales.SalesDeliveryNote SET PartnerId = @K, PayerPartnerId = NULLIF(PayerPartnerId, @K) WHERE PartnerId = @M AND [Status] = 1;
     UPDATE sales.SalesDeliveryNote SET PayerPartnerId = CASE WHEN PartnerId = @K THEN NULL ELSE @K END WHERE PayerPartnerId = @M AND [Status] = 1;
     UPDATE sales.SalesDeliveryNote SET CarrierPartnerId = @K WHERE CarrierPartnerId = @M AND [Status] = 1;
-    UPDATE sales.SalesInvoice SET PartnerId = @K, PayerPartnerId = NULLIF(PayerPartnerId, @K) WHERE PartnerId = @M AND [Status] = 1;
+    UPDATE sales.SalesInvoice SET PartnerId = @K, PayerPartnerId = NULLIF(PayerPartnerId, @K) WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] = 1;
     UPDATE sales.SalesInvoice SET PayerPartnerId = CASE WHEN PartnerId = @K THEN NULL ELSE @K END WHERE PayerPartnerId = @M AND [Status] = 1;
-    UPDATE sales.CustomerReturn SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2);
-    UPDATE sales.ConsignmentReport SET PartnerId = @K WHERE PartnerId = @M AND [Status] = 1;
-    UPDATE sales.BillingPlan SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 3, 5);
+    UPDATE sales.CustomerReturn SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 2);
+    UPDATE sales.ConsignmentReport SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] = 1;
+    UPDATE sales.BillingPlan SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 3, 5);
     UPDATE l SET PartnerId = @K
     FROM sales.DeliveryOrderLine AS l
     JOIN sales.DeliveryOrder AS o ON o.Id = l.DeliveryOrderId
@@ -38,9 +40,9 @@ BEGIN
     -- Conditiile clientului: ale celui unit trec numai in firmele in care pastratul nu are; platitorul care devine clientul insusi se scoate.
     UPDATE t SET PartnerId = @K, PayerPartnerId = NULLIF(t.PayerPartnerId, @K), ModifiedAt = @Now, ModifiedBy = @UserId
     FROM sales.CustomerTerms AS t
-    WHERE t.PartnerId = @M AND NOT EXISTS (SELECT 1 FROM sales.CustomerTerms AS k WHERE k.CompanyId = t.CompanyId AND k.PartnerId = @K);
+    WHERE t.CompanyId IN (SELECT Id FROM core.Company) AND t.PartnerId = @M AND NOT EXISTS (SELECT 1 FROM sales.CustomerTerms AS k WHERE k.CompanyId = t.CompanyId AND k.PartnerId = @K);
     UPDATE sales.CustomerTerms SET PayerPartnerId = CASE WHEN PartnerId = @K THEN NULL ELSE @K END, ModifiedAt = @Now, ModifiedBy = @UserId
-    WHERE PayerPartnerId = @M;
+    WHERE CompanyId IN (SELECT Id FROM core.Company) AND PayerPartnerId = @M;
 
     -- Punctele de livrare (adresele sunt deja ale pastratului); implicitul pastratului ramane.
     UPDATE p SET PartnerId = @K,
@@ -48,7 +50,7 @@ BEGIN
                          THEN 0 ELSE p.IsDefault END,
         ModifiedAt = @Now, ModifiedBy = @UserId
     FROM sales.CustomerDeliveryPoint AS p
-    WHERE p.PartnerId = @M;
+    WHERE p.CompanyId IN (SELECT Id FROM core.Company) AND p.PartnerId = @M;
 
     -- Codurile clientului pentru articole: fara cele pe care pastratul le are deja active.
     UPDATE c SET PartnerId = @K
@@ -62,14 +64,14 @@ BEGIN
     -- Listele de preturi ale clientului: lista activa a celui unit trece daca pastratul nu are una activa in aceeasi moneda.
     UPDATE l SET PartnerId = @K
     FROM sales.PriceList AS l
-    WHERE l.PartnerId = @M
+    WHERE l.CompanyId IN (SELECT Id FROM core.Company) AND l.PartnerId = @M
       AND NOT (l.IsActive = 1 AND EXISTS (SELECT 1 FROM sales.PriceList AS k
                                          WHERE k.CompanyId = l.CompanyId AND k.PartnerId = @K AND k.CurrencyCode = l.CurrencyCode AND k.IsActive = 1));
 
     -- Portofoliul agentilor: agentul principal al pastratului ramane; celelalte atribuiri trec.
     UPDATE a SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM sales.AgentPortfolio AS a
-    WHERE a.PartnerId = @M
+    WHERE a.CompanyId IN (SELECT Id FROM core.Company) AND a.PartnerId = @M
       AND NOT (a.IsPrimary = 1 AND a.ValidTo IS NULL AND EXISTS (
           SELECT 1 FROM sales.AgentPortfolio AS k WHERE k.CompanyId = a.CompanyId AND k.PartnerId = @K AND k.IsPrimary = 1 AND k.ValidTo IS NULL));
 

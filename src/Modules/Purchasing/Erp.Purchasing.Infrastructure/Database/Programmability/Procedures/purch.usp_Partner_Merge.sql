@@ -11,13 +11,15 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Filtrul pe firme (core.Company, cateva randuri) lasa cautarea pe indecsii (CompanyId, PartnerId, ...); coloanele fara asemenea index au
+    -- indecsi filtrati pe partener (migrarea 2026.12.267).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
 
     -- Documentele: ciorne si deschise.
     UPDATE purch.PurchaseOrder SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2, 3, 5, 6);
     UPDATE n SET PartnerId = @K
     FROM purch.SupplierDeliveryNote AS n
-    WHERE n.PartnerId = @M AND n.[Status] IN (1, 2)
+    WHERE n.CompanyId IN (SELECT Id FROM core.Company) AND n.PartnerId = @M AND n.[Status] IN (1, 2)
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierDeliveryNote AS k
                       WHERE k.CompanyId = n.CompanyId AND k.PartnerId = @K AND k.SupplierDocKey = n.SupplierDocKey
                         AND k.SupplierDocYear = n.SupplierDocYear AND k.[Status] <> 9);
@@ -28,7 +30,11 @@ BEGIN
     UPDATE purch.ImportCustomsDeclaration SET PartnerId = @K WHERE PartnerId = @M AND [Status] = 1;
     UPDATE purch.ImportCustomsDeclaration SET BrokerPartnerId = @K WHERE BrokerPartnerId = @M AND [Status] = 1;
     UPDATE purch.ImportShipment SET PartnerId = @K WHERE PartnerId = @M AND [Status] < 6;
-    UPDATE purch.SupplierQuotation SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 3);
+    UPDATE q SET PartnerId = @K
+    FROM purch.SupplierQuotation AS q
+    WHERE q.CompanyId IN (SELECT Id FROM core.Company) AND q.PartnerId = @M AND q.[Status] IN (1, 3)
+      AND NOT (q.RfqId IS NOT NULL AND EXISTS (SELECT 1 FROM purch.SupplierQuotation AS k
+                                              WHERE k.RfqId = q.RfqId AND k.PartnerId = @K AND k.[Status] IN (1, 3, 5)));
     UPDATE s SET PartnerId = @K
     FROM purch.RfqSupplier AS s
     JOIN purch.Rfq AS r ON r.Id = s.RfqId
@@ -46,7 +52,7 @@ BEGIN
     -- Conditiile furnizorului: ale celui unit trec numai in firmele in care pastratul nu are.
     UPDATE t SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.SupplierTerms AS t
-    WHERE t.PartnerId = @M AND NOT EXISTS (SELECT 1 FROM purch.SupplierTerms AS k WHERE k.CompanyId = t.CompanyId AND k.PartnerId = @K);
+    WHERE t.CompanyId IN (SELECT Id FROM core.Company) AND t.PartnerId = @M AND NOT EXISTS (SELECT 1 FROM purch.SupplierTerms AS k WHERE k.CompanyId = t.CompanyId AND k.PartnerId = @K);
 
     -- Catalogul furnizorului: fara codurile pe care pastratul le are deja active.
     UPDATE c SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
@@ -56,7 +62,7 @@ BEGIN
           SELECT 1 FROM purch.SupplierItem AS k
           WHERE k.PartnerId = @K AND k.IsActive = 1 AND k.SupplierCode IS NOT NULL AND k.CompanyKey = c.CompanyKey
             AND k.SupplierCodeKey = c.SupplierCodeKey AND k.PurchaseUomId = c.PurchaseUomId));
-    UPDATE purch.SupplierItemMatchRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE PartnerId = @M;
+    UPDATE purch.SupplierItemMatchRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M;
     UPDATE m SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.SupplierUomMap AS m
     WHERE m.PartnerId = @M
@@ -65,13 +71,13 @@ BEGIN
     -- Listele de preturi: fara cele cu acelasi cod la pastrat in aceeasi firma.
     UPDATE l SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.SupplierPriceList AS l
-    WHERE l.PartnerId = @M
+    WHERE l.CompanyId IN (SELECT Id FROM core.Company) AND l.PartnerId = @M
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierPriceList AS k WHERE k.CompanyId = l.CompanyId AND k.PartnerId = @K AND k.CodeKey = l.CodeKey);
 
     -- Achizitorii: achizitorul principal al pastratului ramane; celelalte atribuiri trec.
     UPDATE a SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.BuyerAssignment AS a
-    WHERE a.PartnerId = @M
+    WHERE a.CompanyId IN (SELECT Id FROM core.Company) AND a.PartnerId = @M
       AND NOT (a.IsPrimary = 1 AND EXISTS (SELECT 1 FROM purch.BuyerAssignment AS k WHERE k.CompanyId = a.CompanyId AND k.PartnerId = @K AND k.IsPrimary = 1));
 
     UPDATE purch.CostSplitTemplate SET PartnerId = @K WHERE PartnerId = @M;
