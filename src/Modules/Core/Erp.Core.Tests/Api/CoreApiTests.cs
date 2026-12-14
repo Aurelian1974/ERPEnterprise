@@ -27,7 +27,7 @@ public sealed class CoreApiTests
     private static readonly Guid Subject = Guid.Parse("8f0d2a5c-0000-4000-8000-000000000001");
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static async Task<(HttpClient Client, FakeUsers Users)> StartAsync()
+    private static async Task<(HttpClient Client, FakeUsers Users)> StartAsync(FakeLicense? license = null)
     {
         var users = new FakeUsers();
         var builder = WebApplication.CreateBuilder();
@@ -39,7 +39,7 @@ public sealed class CoreApiTests
         // Conexiunea nu se deschide: cererile testate se opresc inainte de tranzactie.
         builder.Services.AddCoreInfrastructure("Server=nefolosit;Database=nefolosit", new LicenseOptions(Development: true, LoadFromDatabase: false));
         builder.Services.AddSingleton<IUserContextLoader>(users);
-        builder.Services.AddSingleton<ILicenseInfo>(new FakeLicense());
+        builder.Services.AddSingleton<ILicenseInfo>(license ?? new FakeLicense());
         builder.Services.AddSingleton<Erp.Core.Application.Organization.IOrganizationStore>(new FakeOrganizationStore());
         builder.Services.AddScoped<HandlerCalls>();
         var app = builder.Build();
@@ -47,6 +47,8 @@ public sealed class CoreApiTests
         app.UseErpApi();
         app.MapCoreApi();
         app.MapPost("/test/ping", (PingCommand command, ISender sender, CancellationToken ct) => sender.Send(command, ct));
+        app.MapGet("/test/finance", (ISender sender, CancellationToken ct) => sender.Send(new FinanceProbe(), ct));
+        app.MapGet("/test/sales", (ISender sender, CancellationToken ct) => sender.Send(new SalesProbe(), ct));
         await app.StartAsync(Ct);
         return (app.GetTestClient(), users);
     }
@@ -86,6 +88,34 @@ public sealed class CoreApiTests
         Assert.Equal(["Core.Partner.View", "Core.Settings.Manage"], me.Permissions);
         Assert.Equal(["Core"], me.Modules);
         Assert.Equal("Valid", me.LicenseState);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A6")]
+    public async Task With_a_partial_license_the_menu_lists_only_the_licensed_modules_and_the_others_refuse_requests()
+    {
+        var license = new FakeLicense();
+        license.Modules.Add("Finance");
+        var (client, _) = await StartAsync(license);
+
+        async Task<HttpResponseMessage> Get(string path)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Add(TestAuthentication.Header, Subject.ToString());
+            return await client.SendAsync(request, Ct);
+        }
+
+        // Meniul interfetei (UI-07) se construieste din modulele active primite la /me.
+        using var me = await Get("/api/core/me");
+        Assert.Equal(["Core", "Finance"], (await me.Content.ReadFromJsonAsync<CurrentUserDto>(Ct))!.Modules);
+
+        using var finance = await Get("/test/finance");
+        Assert.Equal(HttpStatusCode.OK, finance.StatusCode);
+
+        using var sales = await Get("/test/sales");
+        using var body = JsonDocument.Parse(await sales.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.Forbidden, sales.StatusCode);
+        Assert.Equal(CoreErrorCodes.ModuleNotLicensed, body.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

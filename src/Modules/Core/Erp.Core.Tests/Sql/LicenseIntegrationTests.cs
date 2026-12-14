@@ -73,12 +73,53 @@ public sealed class LicenseIntegrationTests(LicenseDatabase database) : IClassFi
         return id;
     }
 
-    private (LicenseInfo Info, LicenseRefresher Refresher) Refresher(TimeProvider? time = null)
+    private (LicenseInfo Info, LicenseRefresher Refresher) Refresher(TimeProvider? time = null, List<string>? logged = null)
     {
         time ??= TimeProvider.System;
-        var info = new LicenseInfo(new LicenseOptions(Development: false), time, NullLogger<LicenseInfo>.Instance);
+        var info = new LicenseInfo(new LicenseOptions(Development: false), time,
+            logged is null ? NullLogger<LicenseInfo>.Instance : new CapturingLogger<LicenseInfo>(logged));
         var reader = new LicenseReader(new LicenseKeyRing([key.ToPublicKey()]), time);
-        return (info, new LicenseRefresher(database.ConnectionString, info, reader, time, NullLogger<LicenseRefresher>.Instance));
+        return (info, new LicenseRefresher(database.ConnectionString, info, reader, time,
+            logged is null ? NullLogger<LicenseRefresher>.Instance : new CapturingLogger<LicenseRefresher>(logged)));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A7")]
+    public async Task A_modified_license_is_refused_at_startup_with_a_clear_message_and_the_installation_stays_read_only()
+    {
+        var license = Sample("LIC-2026-000230", new DateOnly(2026, 11, 14));
+        var file = LicenseWriter.Write(license, key);
+        file[file.Length / 2] ^= 0x01;
+        await SaveAsync(file, license);
+        var logged = new List<string>();
+        var (info, refresher) = Refresher(logged: logged);
+
+        // Pornirea (LicenseRefresher.StartAsync) face aceeasi reincarcare, inainte de primele cereri.
+        await refresher.RefreshAsync(Ct);
+
+        Assert.False(info.HasLicense);
+        Assert.Equal(LicenseState.ReadOnly, info.State);
+        Assert.Equal(["Core"], info.ActiveModules);
+        Assert.False(info.IsModuleActive("Finance"));
+        Assert.Contains(logged, l => l.StartsWith("Critical: Licența din bază (rândul ", StringComparison.Ordinal)
+            && l.Contains("a fost refuzată: Licența nu este emisă de producător sau a fost modificată.", StringComparison.Ordinal));
+        Assert.Contains(logged, l => l == "Critical: Licența lipsește sau nu este validă: aplicația funcționează doar pentru consultare.");
+    }
+
+    private sealed class CapturingLogger<T>(List<string> sink) : Microsoft.Extensions.Logging.ILogger<T>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            lock (sink)
+            {
+                sink.Add($"{logLevel}: {formatter(state, exception)}");
+            }
+        }
     }
 
     [Fact]

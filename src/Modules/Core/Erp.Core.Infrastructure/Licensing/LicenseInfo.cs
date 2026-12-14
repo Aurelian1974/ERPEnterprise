@@ -25,6 +25,7 @@ public sealed record LicenseSnapshotData(License? License, byte KeyId, DateOnly 
 public sealed class LicenseInfo(LicenseOptions options, TimeProvider time, ILogger<LicenseInfo> log) : ILicenseInfo, ILicenseSnapshot
 {
     private LicenseSnapshotData data = LicenseSnapshotData.Empty;
+    private int applied;
 
     private LicenseSnapshotData Data => Volatile.Read(ref data);
 
@@ -79,11 +80,16 @@ public sealed class LicenseInfo(LicenseOptions options, TimeProvider time, ILogg
         _ => null,
     };
 
-    /// <summary>Inlocuieste starea; jurnalizeaza doar schimbarile, fara continutul licentei in afara de numar si client.</summary>
+    /// <summary>
+    /// Inlocuieste starea; jurnalizeaza prima incarcare (pornirea, 02.01-A7: si lipsa licentei apare in jurnal) si schimbarile, fara continutul
+    /// licentei in afara de numar si client.
+    /// </summary>
     public void Apply(LicenseSnapshotData next)
     {
+        ArgumentNullException.ThrowIfNull(next);
         var previous = Interlocked.Exchange(ref data, next);
-        if (!string.Equals(previous.License?.LicenseId, next.License?.LicenseId, StringComparison.Ordinal))
+        var first = Interlocked.Exchange(ref applied, 1) == 0;
+        if (first || !string.Equals(previous.License?.LicenseId, next.License?.LicenseId, StringComparison.Ordinal))
         {
             if (next.License is { } license)
             {

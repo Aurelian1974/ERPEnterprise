@@ -14,6 +14,25 @@ public sealed record PingCommand(string Text, bool Fail = false) : ICommand<Ping
 
 public sealed record PingResult(Guid Id, string Text);
 
+/// <summary>Interogarile de proba ale unor module licentiate sau nu (02.01-A6, pornirea cu licenta partiala).</summary>
+[Module("Finance")]
+[AuthenticatedUser]
+public sealed record FinanceProbe : IQuery<string>;
+
+[Module("Sales")]
+[AuthenticatedUser]
+public sealed record SalesProbe : IQuery<string>;
+
+public sealed class FinanceProbeHandler : IQueryHandler<FinanceProbe, string>
+{
+    public Task<string> Handle(FinanceProbe request, CancellationToken cancellationToken) => Task.FromResult("Finance");
+}
+
+public sealed class SalesProbeHandler : IQueryHandler<SalesProbe, string>
+{
+    public Task<string> Handle(SalesProbe request, CancellationToken cancellationToken) => Task.FromResult("Sales");
+}
+
 public sealed record PingHappened(string Text) : IntegrationEvent;
 
 public sealed class PingCommandValidator : AbstractValidator<PingCommand>

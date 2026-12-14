@@ -167,7 +167,6 @@ public sealed class ModuleBoundaryTests
         type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == openGeneric);
 
     [Fact]
-    [Trait("Criteriu", "02.01-A6")]
     public void Requests_and_dtos_have_unique_names_across_modules_so_the_openapi_schema_ids_do_not_collide()
     {
         // Schema OpenAPI se numeste dupa numele simplu al tipului: doua comenzi / interogari sau DTO-uri (nume terminat in „Dto”) cu acelasi nume in module diferite s-ar suprascrie in contractul UI.
