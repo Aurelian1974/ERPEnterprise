@@ -122,8 +122,8 @@ internal sealed class DuplicateActions(IDuplicateStore store, ICurrentContext co
 
         var saved = await store.MergeAsync(entityType, keepId, removeId, context.UserId, ct).ConfigureAwait(false);
         IntegrationEvent evt = entityType == DuplicateEntity.Item
-            ? new ArticolUnificat(keepId, removeId) { CompanyId = context.CompanyId }
-            : new PartenerUnificat(keepId, removeId) { CompanyId = context.CompanyId };
+            ? new ArticolUnificat(keepId, removeId) { CompanyId = context.CompanyId, MergedBy = context.UserId }
+            : new PartenerUnificat(keepId, removeId) { CompanyId = context.CompanyId, MergedBy = context.UserId };
         await outbox.EnqueueAsync(evt, ct).ConfigureAwait(false);
         audit.Describe(auditType, keepId, new { MergedFrom = removeId });
         audit.Describe(auditType, removeId, new { MergedInto = keepId, IsActive = false });

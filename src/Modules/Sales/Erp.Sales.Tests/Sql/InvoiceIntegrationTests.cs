@@ -103,6 +103,32 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
         Query<decimal>("SELECT ISNULL(SUM(Qty), 0) FROM core.DocumentLink WHERE SourceDocumentType = N'Sales.Order' AND SourceLineId = @L AND ConsumptionGroup = 'INVOICE' AND State = @S",
             new { L = orderLineId, S = state });
 
+    private Task MergePartners(int kept, int merged) =>
+        InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Sales.Infrastructure.Events.MergePartnerSales>(services)
+            .HandleAsync(new Erp.Core.Contracts.PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_partners_moves_the_open_order_and_the_draft_invoice_and_leaves_the_validated_note()
+    {
+        await Ensure();
+        var merged = await Database.CreatePartner("Dublura Unita SRL");
+        var kept = await Database.CreatePartner("Client Pastrat SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(10m);
+        FakeStockLedger.Costs[c.Variant] = 6m;
+        var order = await ConfirmedOrder(merged, c.ListId, warehouse, c.Variant, 300m);
+        var note = await Delivered(order, 120m);
+        var invoice = await InvoiceFrom(note, 50m);
+
+        await MergePartners(kept, merged);
+        await MergePartners(kept, merged);
+
+        Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM sales.SalesOrder WHERE Id = @Id", new { order.Header.Id }));
+        Assert.Equal(merged, await Query<int>("SELECT PartnerId FROM sales.SalesDeliveryNote WHERE Id = @Id", new { note.Header.Id }));
+        Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM sales.SalesInvoice WHERE Id = @Id", new { invoice.Id }));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.03-V2-A12")]
     public async Task The_note_and_the_invoice_keep_the_price_and_the_discount_of_the_order_after_the_rule_and_the_list_change()

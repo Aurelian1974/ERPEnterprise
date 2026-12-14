@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Erp.Core.Contracts;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
@@ -22,6 +23,33 @@ public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : Sale
         null, null, null, null, null, false, null, null, rowVersion);
 
     private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+
+    private Task MergePartners(int kept, int merged) =>
+        InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Sales.Infrastructure.Events.MergePartnerSales>(services)
+            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_partners_moves_the_terms_only_where_the_kept_partner_has_none_and_drops_the_payer_that_becomes_the_customer()
+    {
+        var group = await GroupId("RETAIL");
+        var kept = await Database.CreatePartner("Pastrat Conditii SRL");
+        var merged = await Database.CreatePartner("Unit Conditii SRL");
+        await Send(Terms(merged, group) with { PayerPartnerId = kept, PaymentTermDays = 40 });
+
+        await MergePartners(kept, merged);
+        var moved = await Send(new GetCustomerTerms(kept));
+        Assert.Equal(((short?)40, (int?)null), (moved.PaymentTermDays, moved.PayerPartnerId));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.CustomerTerms WHERE PartnerId = @M", new { M = merged }));
+
+        // Ambii au conditii: raman ale pastratului; ale celui unit raman pe el (inactiv). A doua rulare nu schimba nimic.
+        var other = await Database.CreatePartner("Alt Unit SRL");
+        await Send(Terms(other, group) with { PaymentTermDays = 10 });
+        await MergePartners(kept, other);
+        await MergePartners(kept, other);
+        Assert.Equal((short?)40, (await Send(new GetCustomerTerms(kept))).PaymentTermDays);
+        Assert.Equal((short?)10, (await Send(new GetCustomerTerms(other))).PaymentTermDays);
+    }
 
     [Fact]
     [Trait("Criteriu", "02.03-V1-A10")]

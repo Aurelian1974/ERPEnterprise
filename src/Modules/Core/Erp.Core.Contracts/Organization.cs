@@ -98,7 +98,15 @@ public interface ICompanyDirectory
 /// Doi parteneri au fost uniti (02.01, 3.6 punctul 7): MergedPartnerId e inactiv si trimite la KeptPartnerId. Modulele (Vanzari,
 /// Achizitii, Finante, CRM) isi muta pe KeptPartnerId documentele deschise, soldurile si conditiile comerciale.
 /// </summary>
-public sealed record PartenerUnificat(int KeptPartnerId, int MergedPartnerId) : IntegrationEvent;
+public sealed record PartenerUnificat(int KeptPartnerId, int MergedPartnerId) : IntegrationEvent
+{
+    /// <summary>Utilizatorul care a unit partenerii (ModifiedBy la consumatori); 0 in mesajele vechi.</summary>
+    public int MergedBy { get; init; }
+}
 
 /// <summary>Doua articole au fost unite (3.6 punctul 7): Stocuri, Vanzari, Achizitii, Productie, POS isi muta datele pe KeptItemId.</summary>
-public sealed record ArticolUnificat(int KeptItemId, int MergedItemId) : IntegrationEvent;
+public sealed record ArticolUnificat(int KeptItemId, int MergedItemId) : IntegrationEvent
+{
+    /// <summary>Utilizatorul care a unit articolele (ModifiedBy la consumatori); 0 in mesajele vechi.</summary>
+    public int MergedBy { get; init; }
+}

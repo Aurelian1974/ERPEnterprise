@@ -107,6 +107,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIR
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Inventory.Infrastructure.Events.InitializeCompanyStock>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.Sales.Infrastructure.Events.InitializeCompanySales>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerUnificat, Erp.Sales.Infrastructure.Events.MergePartnerSales>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, Erp.FixedAssets.Infrastructure.Setup.InitializeCompanyFixedAssets>();
 // Contarea intrarilor de mijloace fixe (02.15 M2 5.1): blocul Accounting prin IEventAccountingPort.
 builder.Services.AddIntegrationEventHandler<Erp.FixedAssets.Contracts.MijlocFixIntrat, Erp.FixedAssets.Infrastructure.Events.PostFixedAssetEvents>();
