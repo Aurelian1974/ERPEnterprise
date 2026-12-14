@@ -430,7 +430,9 @@ internal sealed class ImportItemBatchHandler(IImportJobStore jobs, IItemStore it
             var item = new ItemRecord(match?.Id, code, row.Name, row.ItemType, row.UomSetId, row.DefaultVatRateId, row.ItemGroupId, row.PricePrecision,
                 row.QuantityPrecision, row.IsStockable, row.CnCode, row.DepositItemId, ItemRules.Measure(row.NetWeightKg), ItemRules.Measure(row.GrossWeightKg),
                 ItemRules.Measure(row.VolumeM3), row.IsActive, null, null, match?.RowVersion);
+            var cnCodes = await CnCodeChanges.ForItemAsync(items, match?.Id, cancellationToken).ConfigureAwait(false);
             var saved = await items.SaveAsync(item, context.UserId, cancellationToken).ConfigureAwait(false);
+            await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Item, context.CompanyId, cancellationToken, saved.Id).ConfigureAwait(false);
             audit.Describe("Core.Item", saved.Id, new { ImportJobId = job.Id, row.RowNumber, Updated = match is not null, item.Code, item.Name, item.ItemType, item.IsActive });
 
             var owner = row.Barcode is null ? null : barcodes.FirstOrDefault(b => b.Barcode == row.Barcode);

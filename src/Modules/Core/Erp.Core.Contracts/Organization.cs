@@ -60,6 +60,23 @@ public sealed record PartenerModificat(int PartnerId, string Code, string Name, 
 public sealed record ArticolModificat(int ItemId, string Code, string Name, byte ItemType, string BaseUomCode, string VatRateCode, int? DepositItemId,
     bool IsActive, int? ItemFamilyId = null) : IntegrationEvent;
 
+/// <summary>
+/// Schimbarea codului NC8 al unui articol (ItemVariantId null) sau al codului propriu al unei variante (02.01, 5; N5.2): Stocuri (Intrastat),
+/// Achizitii, Vanzari. Source: Item (fisa articolului, a variantei sau importul articolelor), Family (codul familiei urmat de articol, mutarea
+/// in familie) sau Import (importul anual al nomenclatorului). Null = fara cod (varianta urmeaza articolul).
+/// </summary>
+public sealed record CodNcArticolModificat(int ItemId, int? ItemVariantId, string? OldCnCode, string? NewCnCode, string Source) : IntegrationEvent;
+
+/// <summary>Sursele lui <see cref="CodNcArticolModificat"/>.</summary>
+public static class CnCodeChangeSources
+{
+    public const string Item = "Item";
+
+    public const string Family = "Family";
+
+    public const string Import = "Import";
+}
+
 /// <summary>Adaugarea sau modificarea unei cote TVA ori a unei UM (02.01, 5). Kind: VatRate sau Uom; ValidFrom doar la cote.</summary>
 public sealed record NomenclatorFiscalModificat(string Kind, string Code, DateOnly? ValidFrom) : IntegrationEvent;
 

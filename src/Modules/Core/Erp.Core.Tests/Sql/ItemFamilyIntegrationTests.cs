@@ -40,6 +40,10 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal(1, changed.UpdatedItems);
         Assert.Equal(("22011019", false), await ItemCn(follower));
         Assert.Equal(("22021000", true), await ItemCn(own));
+
+        // CodNcArticolModificat (N5.2): codul din fisa e sursa Item; intrarea in familie si codul familiei, sursa Family.
+        Assert.Equal([(null, null, "22011011", "Family"), (null, "22011011", "22011019", "Family")], await CnEvents(follower));
+        Assert.Equal([(null, null, "22021000", "Item")], await CnEvents(own));
         var listed = (await Send(new ListItemFamilies())).Single(f => f.Id == family.Id);
         Assert.Equal((2, 1), (listed.ActiveItems, listed.FollowingItems));
 
@@ -58,6 +62,19 @@ public sealed partial class PartnerIntegrationTests
         var current = (await Send(new ListItemFamilies())).Single(f => f.Id == family.Id);
         var inUse = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveItemFamily(family.Id, code, "Apă", "22011019", false, current.RowVersion)));
         Assert.Equal("CORE_ITEM_FAMILY_HAS_ITEMS", inUse.Code);
+    }
+
+    /// <summary>Evenimentele CodNcArticolModificat ale unui articol (N5.2), in ordine: (varianta, vechi, nou, sursa).</summary>
+    private async Task<List<(int? Variant, string? Old, string? New, string Source)>> CnEvents(int itemId)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        return [.. await connection.QueryAsync<(int?, string?, string?, string)>("""
+            SELECT CAST(JSON_VALUE(Payload, '$.itemVariantId') AS int), JSON_VALUE(Payload, '$.oldCnCode'), JSON_VALUE(Payload, '$.newCnCode'),
+                   JSON_VALUE(Payload, '$.source')
+            FROM core.Outbox
+            WHERE EventType = N'Erp.Core.Contracts.CodNcArticolModificat' AND JSON_VALUE(Payload, '$.itemId') = CAST(@itemId AS nvarchar(20))
+            ORDER BY Id;
+            """, new { itemId })];
     }
 
     private async Task<(int Count, int? FamilyId)> ItemChangedEvents(int itemId)

@@ -103,6 +103,10 @@ public sealed class ItemStore(IDbSession session) : IItemStore
             r.GroupCode, r.Barcode, r.PricePrecision, r.QuantityPrecision, r.CnCode, r.DepositItemCode, r.NetWeightKg, r.GrossWeightKg, r.VolumeM3))];
     }
 
+    public async Task<IReadOnlyList<ItemCnCodeRow>> GetCnCodesAsync(int? itemId, int? familyId, int? variantId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ItemCnCodeRow>(Command("core.usp_Item_CnCodeSnapshot",
+            new { ItemId = itemId, FamilyId = familyId, VariantId = variantId }, ct)).ConfigureAwait(false)];
+
     public Task<ArticolModificat> GetChangedEventAsync(int id, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<ArticolModificat>(Command("core.usp_Item_EventSnapshot", new { ItemId = id }, ct));
 

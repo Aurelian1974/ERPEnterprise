@@ -62,6 +62,9 @@ public interface IItemStore
 
     Task<ItemDetailDto?> GetAsync(int id, CancellationToken ct);
 
+    /// <summary>Codurile NC8 ale articolelor si variantelor, pentru CodNcArticolModificat (N5.2); fara filtru, toate cele cu cod.</summary>
+    Task<IReadOnlyList<ItemCnCodeRow>> GetCnCodesAsync(int? itemId, int? familyId, int? variantId, CancellationToken ct);
+
     /// <summary>Continutul evenimentului ArticolModificat, citit in tranzactia comenzii (N5.1).</summary>
     Task<ArticolModificat> GetChangedEventAsync(int id, CancellationToken ct);
 
@@ -244,7 +247,9 @@ internal sealed class SaveItemHandler(IItemStore store, INumberSeriesService ser
             ItemRules.Clean(request.CnCode) is { } cn ? CombinedNomenclature.Normalize(cn) : null, request.DepositItemId,
             ItemRules.Measure(request.NetWeightKg), ItemRules.Measure(request.GrossWeightKg), ItemRules.Measure(request.VolumeM3), request.IsActive,
             request.Uoms, request.Properties, request.RowVersion, owner);
+        var cnCodes = await CnCodeChanges.ForItemAsync(store, request.Id, cancellationToken).ConfigureAwait(false);
         var saved = await store.SaveAsync(item, context.UserId, cancellationToken).ConfigureAwait(false);
+        await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Item, context.CompanyId, cancellationToken, saved.Id).ConfigureAwait(false);
 
         audit.Describe("Core.Item", saved.Id, new
         {
@@ -315,4 +320,59 @@ internal static class ItemEvents
         var evt = await store.GetChangedEventAsync(itemId, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(evt with { CompanyId = companyId }, ct).ConfigureAwait(false);
     }
+}
+
+/// <summary>Codul NC8 al unui articol (ItemVariantId null) sau codul propriu al unei variante.</summary>
+public sealed record ItemCnCodeRow(int ItemId, int? ItemVariantId, string? CnCode);
+
+/// <summary>
+/// CodNcArticolModificat (02.01, 5; N5.2): comanda citeste codurile NC8 din domeniul ei inainte si dupa scriere, in aceeasi tranzactie, si
+/// publica un eveniment pentru fiecare cod schimbat. O varianta care pierde codul propriu are NewCnCode null (urmeaza articolul).
+/// </summary>
+internal sealed class CnCodeChanges
+{
+    private readonly IItemStore store;
+    private readonly (int? Item, int? Family, int? Variant) scope;
+    private readonly Dictionary<(int, int?), string?> before;
+
+    private CnCodeChanges(IItemStore store, (int?, int?, int?) scope, Dictionary<(int, int?), string?> before)
+    {
+        this.store = store;
+        this.scope = scope;
+        this.before = before;
+    }
+
+    /// <summary>Un articol (cu variantele lui cu cod propriu); null = articol nou, fara coduri inainte.</summary>
+    public static Task<CnCodeChanges> ForItemAsync(IItemStore store, int? itemId, CancellationToken ct) =>
+        itemId is null ? Task.FromResult(new CnCodeChanges(store, (null, null, null), [])) : CaptureAsync(store, (itemId, null, null), ct);
+
+    /// <summary>Articolele unei familii (fara variante: codul familiei se mosteneste doar de articole).</summary>
+    public static Task<CnCodeChanges> ForFamilyAsync(IItemStore store, int familyId, CancellationToken ct) => CaptureAsync(store, (null, familyId, null), ct);
+
+    public static Task<CnCodeChanges> ForVariantAsync(IItemStore store, int variantId, CancellationToken ct) => CaptureAsync(store, (null, null, variantId), ct);
+
+    /// <summary>Toate articolele si variantele cu cod (importul anual).</summary>
+    public static Task<CnCodeChanges> ForAllAsync(IItemStore store, CancellationToken ct) => CaptureAsync(store, (null, null, null), ct);
+
+    /// <param name="savedItemId">Id-ul articolului nou, dupa salvare (<see cref="ForItemAsync"/> cu null).</param>
+    public async Task PublishAsync(IOutbox outbox, string source, int companyId, CancellationToken ct, int? savedItemId = null)
+    {
+        var after = await ReadAsync(store, (scope.Item ?? savedItemId, scope.Family, scope.Variant), ct).ConfigureAwait(false);
+        foreach (var key in before.Keys.Union(after.Keys).OrderBy(k => k.Item1).ThenBy(k => k.Item2))
+        {
+            var old = before.GetValueOrDefault(key);
+            var now = after.GetValueOrDefault(key);
+            if (!string.Equals(old, now, StringComparison.Ordinal))
+            {
+                await outbox.EnqueueAsync(new CodNcArticolModificat(key.Item1, key.Item2, old, now, source) { CompanyId = companyId }, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<CnCodeChanges> CaptureAsync(IItemStore store, (int?, int?, int?) scope, CancellationToken ct) =>
+        new(store, scope, await ReadAsync(store, scope, ct).ConfigureAwait(false));
+
+    private static async Task<Dictionary<(int, int?), string?>> ReadAsync(IItemStore store, (int? Item, int? Family, int? Variant) scope, CancellationToken ct) =>
+        (await store.GetCnCodesAsync(scope.Item, scope.Family, scope.Variant, ct).ConfigureAwait(false))
+            .ToDictionary(r => (r.ItemId, r.ItemVariantId), r => r.CnCode);
 }

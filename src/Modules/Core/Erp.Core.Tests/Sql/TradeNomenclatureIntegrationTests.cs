@@ -81,6 +81,19 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         return saved.Id;
     }
 
+    /// <summary>Evenimentele CodNcArticolModificat ale unui articol (N5.2), in ordine: (varianta, vechi, nou, sursa).</summary>
+    private async Task<List<(int? Variant, string? Old, string? New, string Source)>> CnEvents(int itemId)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        return [.. await connection.QueryAsync<(int?, string?, string?, string)>("""
+            SELECT CAST(JSON_VALUE(Payload, '$.itemVariantId') AS int), JSON_VALUE(Payload, '$.oldCnCode'), JSON_VALUE(Payload, '$.newCnCode'),
+                   JSON_VALUE(Payload, '$.source')
+            FROM core.Outbox
+            WHERE EventType = N'Erp.Core.Contracts.CodNcArticolModificat' AND JSON_VALUE(Payload, '$.itemId') = CAST(@itemId AS nvarchar(20))
+            ORDER BY Id;
+            """, new { itemId })];
+    }
+
     private async Task<string?> ItemCn(int itemId)
     {
         await using var connection = new SqlConnection(database.ConnectionString);
@@ -144,6 +157,11 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         Assert.Equal("85044085", await ItemCn(transformer));
         Assert.Equal("22011011", await ItemCn(untouched));
 
+        // CodNcArticolModificat (N5.2): codul inlocuit la aplicare, cu sursa Import; codul pastrat pentru verificare nu se schimba.
+        Assert.Equal([(null, null, "38011000", "Item"), (null, "38011000", "38011010", "Import")], await CnEvents(graphite));
+        Assert.Equal([(null, null, "85044085", "Item")], await CnEvents(transformer));
+        Assert.Equal([(null, null, "22011011", "Item")], await CnEvents(untouched));
+
         // Istoricul (N1.5): codul scos ramane valabil in 2025, cu denumirea lui; codul redenumit are doua perioade; respinsul una singura.
         await using (var session = new Erp.Core.Infrastructure.Data.DbSession(database.ConnectionString))
         {
@@ -201,6 +219,7 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         await Send(new SetItemVariantCnCode(variant.Id, "3919 10 19"));
         var effective = (await query.GetEffectiveCnCodesAsync([variant.Id], Ct))[variant.Id];
         Assert.Equal(("39191019", true), (effective.CnCode, effective.IsValid));
+        Assert.Equal([(null, null, "39191080", "Item"), (variant.Id, null, "39191019", "Item")], await CnEvents(item.Id));
 
         // Articolul altei firme: codul variantei nu se schimba din firma curenta (proprietarul, 3.4), iar modificarea se anuleaza.
         await using (var connection = new SqlConnection(database.ConnectionString))

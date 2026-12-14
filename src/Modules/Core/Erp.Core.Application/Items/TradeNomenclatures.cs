@@ -419,17 +419,18 @@ internal sealed class DecideNomenclatureImportHandler(ITradeNomenclatureStore st
     }
 }
 
-internal sealed class ApplyNomenclatureImportHandler(ITradeNomenclatureStore store, ICurrentContext context, IAuditScope audit, IOutbox outbox)
+internal sealed class ApplyNomenclatureImportHandler(ITradeNomenclatureStore store, IItemStore items, ICurrentContext context, IAuditScope audit, IOutbox outbox)
     : ICommandHandler<ApplyNomenclatureImport, NomenclatureImportBatchDto>
 {
     public async Task<NomenclatureImportBatchDto> Handle(ApplyNomenclatureImport request, CancellationToken cancellationToken)
     {
+        // Codurile inlocuite pe articole si variante (cele acceptate cu inlocuitor) publica CodNcArticolModificat cu sursa Import (N5.2).
+        var cnCodes = await CnCodeChanges.ForAllAsync(items, cancellationToken).ConfigureAwait(false);
         await store.ApplyImportAsync(request.BatchId, context.UserId, cancellationToken).ConfigureAwait(false);
+        await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Import, context.CompanyId, cancellationToken).ConfigureAwait(false);
         var batch = (await store.GetImportBatchAsync(request.BatchId, cancellationToken).ConfigureAwait(false))!;
         var accepted = batch.Lines.Count(l => l.Decision == 1);
         audit.Describe("Core.NomenclatureImport", request.BatchId, new { Applied = accepted });
-        await outbox.EnqueueAsync(new NomenclatorFiscalModificat("CnCode", batch.Year.ToString(CultureInfo.InvariantCulture), new DateOnly(batch.Year, 1, 1))
-            { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
         return batch;
     }
 }
@@ -442,15 +443,18 @@ internal sealed class SetItemVariantCnCodeValidator : AbstractValidator<SetItemV
             .WithMessage("Codul NC8 are 8 cifre.");
 }
 
-internal sealed class SetItemVariantCnCodeHandler(ITradeNomenclatureStore store, IOwnerAccess owners, ICurrentContext context, IAuditScope audit)
+internal sealed class SetItemVariantCnCodeHandler(ITradeNomenclatureStore store, IItemStore items, IOwnerAccess owners, ICurrentContext context, IAuditScope audit,
+    IOutbox outbox)
     : ICommandHandler<SetItemVariantCnCode, int>
 {
     public async Task<int> Handle(SetItemVariantCnCode request, CancellationToken cancellationToken)
     {
         var code = string.IsNullOrWhiteSpace(request.CnCode) ? null : request.CnCode.Replace(" ", string.Empty, StringComparison.Ordinal);
         // Proprietarul articolului (3.4) se verifica dupa ce procedura afla articolul variantei; refuzul anuleaza tranzactia comenzii.
+        var cnCodes = await CnCodeChanges.ForVariantAsync(items, request.VariantId, cancellationToken).ConfigureAwait(false);
         var itemId = await store.SetVariantCnCodeAsync(request.VariantId, code, context.UserId, cancellationToken).ConfigureAwait(false);
         await owners.EnsureManageAsync(OwnedEntities.Item, itemId, null, CorePermissions.ItemManage, cancellationToken).ConfigureAwait(false);
+        await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Item, context.CompanyId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.ItemVariant", request.VariantId, new { CnCode = code });
         return 1;
     }

@@ -125,12 +125,20 @@ internal sealed class GetItemFamilyHandler(IItemFamilyStore store) : IQueryHandl
     public Task<ItemFamilyDetailDto> Handle(GetItemFamily request, CancellationToken cancellationToken) => store.GetAsync(request.Id, cancellationToken);
 }
 
-internal sealed class SaveItemFamilyHandler(IItemFamilyStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveItemFamily, ItemFamilySaved>
+internal sealed class SaveItemFamilyHandler(IItemFamilyStore store, IItemStore items, ICurrentContext context, IAuditScope audit, IOutbox outbox)
+    : ICommandHandler<SaveItemFamily, ItemFamilySaved>
 {
     public async Task<ItemFamilySaved> Handle(SaveItemFamily request, CancellationToken cancellationToken)
     {
         var command = request with { Code = request.Code.Trim(), Name = request.Name.Trim(), CnCode = string.IsNullOrWhiteSpace(request.CnCode) ? null : request.CnCode.Trim() };
+        // Familia noua nu are articole; la cea existenta, articolele care ii urmeaza codul NC8 il schimba odata cu ea (N5.2).
+        var cnCodes = request.Id is { } id ? await CnCodeChanges.ForFamilyAsync(items, id, cancellationToken).ConfigureAwait(false) : null;
         var saved = await store.SaveAsync(command, context.UserId, cancellationToken).ConfigureAwait(false);
+        if (cnCodes is not null)
+        {
+            await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Family, context.CompanyId, cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Core.ItemFamily", saved.Id, new
         {
             command.Code, command.Name, command.CnCode, command.IsActive, command.Axis1AttributeId, command.Axis2AttributeId, command.Axis3AttributeId, command.VariantCreationMode,
@@ -152,7 +160,9 @@ internal sealed class SetItemFamilyHandler(IItemFamilyStore store, IItemStore it
     public async Task<SavedEntity> Handle(SetItemFamily request, CancellationToken cancellationToken)
     {
         await owners.EnsureManageAsync(OwnedEntities.Item, request.ItemId, null, CorePermissions.ItemManage, cancellationToken).ConfigureAwait(false);
+        var cnCodes = await CnCodeChanges.ForItemAsync(items, request.ItemId, cancellationToken).ConfigureAwait(false);
         var saved = await store.SetItemFamilyAsync(request.ItemId, request.FamilyId, request.ResetCnCode, context.UserId, cancellationToken).ConfigureAwait(false);
+        await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Family, context.CompanyId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.Item", request.ItemId, new { request.FamilyId, request.ResetCnCode });
         await ItemEvents.PublishChangedAsync(items, outbox, request.ItemId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         return saved;
