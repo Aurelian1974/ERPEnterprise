@@ -153,4 +153,24 @@ public sealed class RetentionIntegrationTests(NotificationDatabase database) : I
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.IdempotencyKey WHERE [Key] = @key", new { key = marker + "-old" }));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.IdempotencyKey WHERE [Key] = @key", new { key = marker + "-recent" }));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-4.9")]
+    public async Task Login_events_older_than_a_year_are_deleted_and_newer_ones_stay()
+    {
+        await SetPolicy("""{"loginEventDays":365}""");
+        var user = "ret." + Guid.NewGuid().ToString("N")[..10];
+        await Query<int>("""
+            INSERT INTO core.LoginEvent (OccurredAt, UserName, Success, FailureReason)
+            VALUES (DATEADD(day, -366, @now), @user, 1, NULL),
+                   (DATEADD(day, -364, @now), @user, 0, 'InvalidPassword');
+            SELECT 1;
+            """, new { user, now = Now.UtcDateTime });
+
+        var results = await Run();
+
+        Assert.True(results.Single(r => r.Step == "jurnalul autentificărilor").Deleted >= 1);
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = @user", new { user }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = @user AND Success = 1", new { user }));
+    }
 }
