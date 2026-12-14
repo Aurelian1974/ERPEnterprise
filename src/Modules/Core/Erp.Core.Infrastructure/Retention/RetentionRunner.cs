@@ -38,6 +38,7 @@ public sealed class RetentionRunner(IServiceScopeFactory scopes, TimeProvider cl
                  {
                      ("outbox procesat", "core.usp_Outbox_Purge", outboxBefore),
                      ("inbox procesat", "core.usp_InboxProcessed_Purge", outboxBefore),
+                     ("chei de idempotență", "core.usp_IdempotencyKey_Purge", now.AddHours(-policy.IdempotencyHours)),
                  })
         {
             results.Add(new RetentionStepResult(step, await PurgeAsync(step, procedure, before, ct).ConfigureAwait(false)));

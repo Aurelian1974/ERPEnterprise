@@ -49,7 +49,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | N1.11 | Localitatea SIRUTA în UI: alegerea obligatorie pentru România pe toate formularele de adresă (firmă, punct de lucru, locație, partener, adresele lor), cu filtrul pe județ | — | ✓ Făcut (13.12.2026) |
 | **N2** | **Retenția (§4.9)**, cu joburi în Worker, ștergere în loturi și duratele în setări („tehnice configurabile”) | | |
 | N2.1 | Outbox-ul procesat după 30 de zile (`usp_Outbox_Purge`) și `InboxProcessed` pe aceeași fereastră; setările de retenție | §4.9 | ✓ Făcut (14.12.2026) |
-| N2.2 | `IdempotencyKey`: `usp_IdempotencyKey_Claim` ignoră cheia mai veche de 24 de ore, iar jobul o șterge | §4.1, A16 | De făcut |
+| N2.2 | `IdempotencyKey`: `usp_IdempotencyKey_Claim` ignoră cheia mai veche de 24 de ore, iar jobul o șterge | §4.1, A16 | ✓ Făcut (14.12.2026) |
 | N2.3 | `LoginEvent` după un an | §4.9 | De făcut |
 | N2.4 | Atașamentele trimise de programările de rapoarte (rămas din A4.3) | §4.9 | De făcut |
 | **N3** | **Monitorul de integrări (§4.5, §10, §11.1)** | | |
@@ -143,6 +143,8 @@ Se completează la livrarea fiecărui pas.
 **N1.11 (13.12.2026).** Regula comună `requireCountyForRomania` a devenit `requireRomanianAddress` (`components/forms.ts`). Pentru România cere județul, apoi localitatea aleasă din lista SIRUTA a județului (`citySirutaCode`), cu mesajul pe câmpul localitate. Se aplică pe firmă, punct de lucru, locație (numai dacă s-a ales România), adresele firmei, fișa partenerului și adresele lui (aceeași schemă ca adresele firmei). Lista localităților e deja filtrată pe județ (`CityField`). Teste Vitest: regulile adresei în `OrgForms.test.tsx`; fișa partenerului cu localitatea ANAF ambiguă (`PartnerForm.test.tsx`, mock-ul `CityField` simulează alegerea din listă).
 
 **N2.1 (14.12.2026).** Setarea `Retention.Policy` (JSON, toate cele cinci durate din §4.9, cu limite; `RetentionPolicy` în Application) și secțiunea „Păstrarea datelor tehnice” din Configurare › Setări. Jobul zilnic `core-retention` (`RetentionRunner`, loturi de 5.000 în tranzacții separate). Migrarea `2026.12.266_Retention_Indexes` (indexuri pe `ProcessedAt`), procedurile `usp_Outbox_Purge` (numai `Status = 1`) și `usp_InboxProcessed_Purge` (fără notele mesajelor încă nelivrate). Ștergerea notificărilor citite rămâne în jobul notificărilor, dar ia durata din setare. Duratele pentru chei, autentificări și fișierele rapoartelor se aplică din N2.2–N2.4. Teste: `RetentionIntegrationTests` (setările: implicite, limite, concurență, permisiune; 5.001 mesaje vechi șterse în două loturi, cele recente, eșuate și în așteptare rămân), `RetentionSettings.test.tsx`.
+
+**N2.2 (14.12.2026).** `usp_IdempotencyKey_Claim` citește durata din `Retention.Policy` (`$.idempotencyHours`, 24–720, implicit 24); o cheie mai veche e reluată de cererea curentă (`RequestType` nou, rezultat golit, `CreatedAt` acum), deci comanda rulează din nou. Jobul de retenție are pasul „chei de idempotență” (`usp_IdempotencyKey_Purge`, pe indexul existent `IX_IdempotencyKey_CreatedAt`). Teste: `A_key_older_than_its_validity_is_treated_as_new_and_the_request_runs_again` (A16) și `Idempotency_keys_older_than_the_configured_hours_are_deleted_and_recent_ones_stay`.
 
 ## 5. Rămase de făcut (verificat la 13.12.2026)
 

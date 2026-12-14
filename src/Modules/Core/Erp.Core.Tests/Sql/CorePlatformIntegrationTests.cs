@@ -161,6 +161,30 @@ public sealed class CorePlatformIntegrationTests(CoreDatabase database) : IClass
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-A16")]
+    [Trait("Criteriu", "02.01-4.9")]
+    public async Task A_key_older_than_its_validity_is_treated_as_new_and_the_request_runs_again()
+    {
+        var key = "expired-" + Guid.NewGuid().ToString("N");
+        var text = "expired-" + Guid.NewGuid().ToString("N")[..10];
+        var (first, _, scope1) = Scope(key);
+        await first.Send(new PingCommand(text), Ct);
+        scope1.Dispose();
+
+        // Cheia are 25 de ore (valabila 24, implicit): retrimiterea nu mai primeste rezultatul vechi, ci ruleaza din nou si reia cheia.
+        await Scalar<int>("UPDATE core.IdempotencyKey SET CreatedAt = DATEADD(hour, -25, SYSUTCDATETIME()) WHERE [Key] = @key; SELECT 1;", new { key });
+        var (second, _, scope2) = Scope(key);
+        await second.Send(new PingCommand(text), Ct);
+        scope2.Dispose();
+
+        Assert.Equal(2, await OutboxRows(text));
+        Assert.Equal(1, await Scalar<int>("""
+            SELECT COUNT(*) FROM core.IdempotencyKey
+            WHERE [Key] = @key AND ResultJson IS NOT NULL AND CreatedAt > DATEADD(hour, -1, SYSUTCDATETIME());
+            """, new { key }));
+    }
+
+    [Fact]
     public async Task Failure_after_writing_rolls_back_outbox_audit_and_idempotency_key_together()
     {
         var key = "fail-" + Guid.NewGuid().ToString("N");

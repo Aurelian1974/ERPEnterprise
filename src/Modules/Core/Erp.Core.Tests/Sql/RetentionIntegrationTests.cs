@@ -133,4 +133,24 @@ public sealed class RetentionIntegrationTests(NotificationDatabase database) : I
             WHERE i.Consumer = @type AND o.Status = 2
             """, new { type = "Test.Retention." + marker }));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-4.9")]
+    public async Task Idempotency_keys_older_than_the_configured_hours_are_deleted_and_recent_ones_stay()
+    {
+        await SetPolicy("""{"idempotencyHours":48}""");
+        var marker = "ret-" + Guid.NewGuid().ToString("N")[..12];
+        await Query<int>("""
+            INSERT INTO core.IdempotencyKey (UserId, [Key], RequestType, CreatedAt)
+            VALUES (@user, @marker + N'-old', N'Test', DATEADD(hour, -49, @now)),
+                   (@user, @marker + N'-recent', N'Test', DATEADD(hour, -30, @now));
+            SELECT 1;
+            """, new { user = database.Admin, marker, now = Now.UtcDateTime });
+
+        var results = await Run();
+
+        Assert.True(results.Single(r => r.Step == "chei de idempotență").Deleted >= 1);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.IdempotencyKey WHERE [Key] = @key", new { key = marker + "-old" }));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.IdempotencyKey WHERE [Key] = @key", new { key = marker + "-recent" }));
+    }
 }
