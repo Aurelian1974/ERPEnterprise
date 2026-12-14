@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import {
-  ArrowLeftRight, ArrowRightLeft, Award, Building2, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
+  ArrowLeftRight, ArrowRightLeft, Cable, Award, Building2, BarChart3, BookOpen, Boxes, CalendarDays, ClipboardCheck, CopyCheck, Euro, FileText, Hash, History, KeyRound, Landmark, Layers, MapPin, Percent, Ruler,
   ListTree, Receipt, Scale, ScanBarcode, ShoppingCart, Settings, Shapes, ShieldCheck, SlidersHorizontal, Store, Truck, Undo2, Upload, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
@@ -38,6 +38,7 @@ import { DuplicatesTab } from './DuplicatesTab';
 import { ImportTab } from './ImportTab';
 import { LicenseTab } from './LicenseTab';
 import { NomenclaturesTab } from './NomenclaturesTab';
+import { OutboxBadge, OutboxTab } from './OutboxTab';
 import { PartnerGroupsTab } from './PartnerGroupsTab';
 import { PropertiesTab } from './PropertiesTab';
 import { PublicHolidaysTab } from './PublicHolidaysTab';
@@ -80,6 +81,8 @@ export interface ConfigTab {
   readonly label: TextKey;
   readonly allowed: (user: CurrentUser) => boolean;
   readonly render: (user: CurrentUser) => ReactNode;
+  /** Contor afisat langa numele tab-ului in meniu (de exemplu mesajele esuate la Integrari); randat doar daca tab-ul e permis. */
+  readonly Badge?: ComponentType;
 }
 
 const has = (user: CurrentUser, ...permissions: readonly string[]) => permissions.some((p) => user.permissions.includes(p));
@@ -160,6 +163,9 @@ export const CONFIG_TABS: readonly ConfigTab[] = [
 
   { slug: 'setari', family: 'system', icon: Settings, label: 'config.tab.settings', allowed: (u) => has(u, 'Core.Settings.Manage'), render: () => <SettingsTab /> },
   { slug: 'import', family: 'system', icon: Upload, label: 'config.tab.import', allowed: (u) => has(u, 'Core.Import.Run'), render: () => <ImportTab /> },
+  // Monitorul de integrari (02.01, 4.5 si 11.1; macheta 07i): mesajele outbox, cu contorul celor esuate in meniu.
+  { slug: 'integrari', family: 'system', icon: Cable, label: 'config.tab.integrations', allowed: (u) => has(u, 'Core.Integration.Monitor'),
+    render: () => <OutboxTab />, Badge: OutboxBadge },
   { slug: 'licenta', family: 'system', icon: KeyRound, label: 'config.tab.license', allowed: (u) => has(u, 'Core.License.Manage'), render: () => <LicenseTab /> },
   // Integrari ANAF (02.14, i1-01): conexiunile OAuth, firmele deservite, setarile; doar cu modulul licentiat.
   { slug: 'integrari-anaf', family: 'system', icon: Landmark, label: 'config.tab.anaf',

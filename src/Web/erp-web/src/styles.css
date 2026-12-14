@@ -4386,3 +4386,18 @@ th.num .label-line { justify-content: flex-end; }
 .hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hbar-track { background: var(--line); border-radius: 4px; height: 10px; overflow: hidden; }
 .hbar-fill { display: block; height: 100%; background: var(--accent-core); border-radius: 4px; }
+
+/* Configurare › Integrări (macheta 07i): continutul JSON al mesajului outbox. */
+.audit-detail pre.payload {
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px;
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.config-link .small-pill {
+  margin-left: auto;
+}

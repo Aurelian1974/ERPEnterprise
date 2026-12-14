@@ -131,6 +131,7 @@ export function ConfigNav({ tabs, current, onHide }: { readonly tabs: readonly C
                   <NavLink key={tab.slug} to={`/admin/config/${tab.slug}`} className="config-link">
                     <tab.icon className="ic" size={16} strokeWidth={1.75} aria-hidden="true" />
                     {t(tab.label)}
+                    {tab.Badge !== undefined && <tab.Badge />}
                   </NavLink>
                 ))}
               </div>

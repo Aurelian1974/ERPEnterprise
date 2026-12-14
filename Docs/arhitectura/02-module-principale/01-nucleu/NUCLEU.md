@@ -1289,6 +1289,8 @@ La cererea lui Aurelian, ecranele de administrare rămase sunt tab-uri ale unui 
 | Contor | Tab-ul Integrări arată numărul mesajelor eșuate |
 | Ce rămâne în afara ecranului | Utilizatori și Firme rămân ecrane separate (au liste mari și fișe proprii). Profilul meu și Notificări sunt personale și se deschid din antet. Login, parola și 2FA sunt paginile `/account/*`. Asistentul de configurare rulează o singură dată, la prima pornire |
 
+**Notă de implementare N3.2 (14.12.2026)**: tab-ul Integrări (`/admin/config/integrari`, familia Sistem, permisiunea `Core.Integration.Monitor`): cele patru contoare din machetă, lista cu căutare, filtrele pe stare și eveniment, paginarea, detaliul mesajului (eroarea, consumatorii care l-au procesat, conținutul JSON la cerere) și butoanele „Reîncearcă” și „Reîncearcă toate eșuatele”. Lista și contoarele se actualizează singure la 10 secunde, fără golirea ecranului; contorul eșuatelor din meniul Configurare, la un minut (câmpul `Badge` din registrul `configTabs.tsx`). Lista arată un rând pe mesaj, nu pe destinatar, iar coloana „Ce și unde” din machetă nu există: destinatarii sunt în detaliu (consumatorii).
+
 ![Configurare · Nomenclatoare (cote TVA)](ecrane/07-configurare-nomenclatoare.png)
 
 ![Configurare · Cursuri valutare](ecrane/07b-configurare-cursuri.png)
