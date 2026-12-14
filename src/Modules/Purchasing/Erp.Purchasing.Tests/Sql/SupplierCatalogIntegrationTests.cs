@@ -78,6 +78,29 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_suppliers_moves_the_catalog_except_the_codes_the_kept_supplier_already_has()
+    {
+        var kept = await NewSupplier();
+        var merged = await NewSupplier();
+        var (first, baseUom, _) = await NewVariant();
+        var (second, _, _) = await NewVariant();
+        var keptRow = await Send(Item(kept, first, baseUom, "AP-05"));
+        var conflict = await Send(Item(merged, second, baseUom, "ap-05"));
+        var moved = await Send(Item(merged, second, baseUom, "AP-10"));
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergePartnerPurchasing>(services)
+                .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+        }
+
+        Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { moved.Id }));
+        Assert.Equal(merged, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { conflict.Id }));
+        Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { keptRow.Id }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A1-A9")]
     public async Task The_same_active_supplier_code_in_the_same_uom_is_refused_until_the_first_row_is_deactivated()
     {

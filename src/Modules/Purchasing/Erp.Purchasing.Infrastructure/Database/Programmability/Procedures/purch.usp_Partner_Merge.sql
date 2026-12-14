@@ -1,0 +1,78 @@
+CREATE OR ALTER PROCEDURE purch.usp_Partner_Merge
+    @KeptPartnerId   int,
+    @MergedPartnerId int,
+    @UserId          int
+AS
+BEGIN
+    -- Consumatorul PartenerUnificat in Achizitii (02.01, 3.6 punctul 7, decizia D6; N5.4): ciornele si documentele deschise ale furnizorului unit
+    -- trec pe cel pastrat, la fel datele proprii (conditii, catalog, reguli, UM-uri, liste de preturi, achizitori); la conflict raman cele ale
+    -- pastratului, iar ale celui unit raman pe el (inactiv). Documentele validate si istoricul (VIES, abateri, performanta) nu se ating.
+    -- Idempotent: a doua rulare nu mai gaseste nimic de mutat.
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
+
+    -- Documentele: ciorne si deschise.
+    UPDATE purch.PurchaseOrder SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2, 3, 5, 6);
+    UPDATE n SET PartnerId = @K
+    FROM purch.SupplierDeliveryNote AS n
+    WHERE n.PartnerId = @M AND n.[Status] IN (1, 2)
+      AND NOT EXISTS (SELECT 1 FROM purch.SupplierDeliveryNote AS k
+                      WHERE k.CompanyId = n.CompanyId AND k.PartnerId = @K AND k.SupplierDocKey = n.SupplierDocKey
+                        AND k.SupplierDocYear = n.SupplierDocYear AND k.[Status] <> 9);
+    UPDATE purch.SupplierDeliveryNote SET CarrierPartnerId = @K WHERE CarrierPartnerId = @M AND [Status] IN (1, 2);
+    UPDATE purch.GoodsReceipt SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2);
+    UPDATE purch.SupplierReturn SET PartnerId = @K WHERE PartnerId = @M AND [Status] = 1;
+    UPDATE purch.SupplierInvoice SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2);
+    UPDATE purch.ImportCustomsDeclaration SET PartnerId = @K WHERE PartnerId = @M AND [Status] = 1;
+    UPDATE purch.ImportCustomsDeclaration SET BrokerPartnerId = @K WHERE BrokerPartnerId = @M AND [Status] = 1;
+    UPDATE purch.ImportShipment SET PartnerId = @K WHERE PartnerId = @M AND [Status] < 6;
+    UPDATE purch.SupplierQuotation SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 3);
+    UPDATE s SET PartnerId = @K
+    FROM purch.RfqSupplier AS s
+    JOIN purch.Rfq AS r ON r.Id = s.RfqId
+    WHERE s.PartnerId = @M AND r.[Status] IN (1, 3)
+      AND NOT EXISTS (SELECT 1 FROM purch.RfqSupplier AS k WHERE k.RfqId = s.RfqId AND k.PartnerId = @K);
+    UPDATE l SET SuggestedPartnerId = @K
+    FROM purch.PurchaseRequestLine AS l
+    JOIN purch.PurchaseRequest AS r ON r.Id = l.RequestId
+    WHERE l.SuggestedPartnerId = @M AND r.[Status] IN (1, 2, 3);
+    UPDATE l SET PartnerId = @K
+    FROM purch.PurchaseNeedLine AS l
+    JOIN purch.PurchaseNeed AS n ON n.Id = l.NeedId
+    WHERE l.PartnerId = @M AND n.[Status] IN (1, 3);
+
+    -- Conditiile furnizorului: ale celui unit trec numai in firmele in care pastratul nu are.
+    UPDATE t SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.SupplierTerms AS t
+    WHERE t.PartnerId = @M AND NOT EXISTS (SELECT 1 FROM purch.SupplierTerms AS k WHERE k.CompanyId = t.CompanyId AND k.PartnerId = @K);
+
+    -- Catalogul furnizorului: fara codurile pe care pastratul le are deja active.
+    UPDATE c SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.SupplierItem AS c
+    WHERE c.PartnerId = @M
+      AND NOT (c.SupplierCode IS NOT NULL AND c.IsActive = 1 AND EXISTS (
+          SELECT 1 FROM purch.SupplierItem AS k
+          WHERE k.PartnerId = @K AND k.IsActive = 1 AND k.SupplierCode IS NOT NULL AND k.CompanyKey = c.CompanyKey
+            AND k.SupplierCodeKey = c.SupplierCodeKey AND k.PurchaseUomId = c.PurchaseUomId));
+    UPDATE purch.SupplierItemMatchRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE PartnerId = @M;
+    UPDATE m SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.SupplierUomMap AS m
+    WHERE m.PartnerId = @M
+      AND NOT EXISTS (SELECT 1 FROM purch.SupplierUomMap AS k WHERE k.PartnerId = @K AND k.SupplierUomKey = m.SupplierUomKey AND k.VariantKey = m.VariantKey);
+
+    -- Listele de preturi: fara cele cu acelasi cod la pastrat in aceeasi firma.
+    UPDATE l SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.SupplierPriceList AS l
+    WHERE l.PartnerId = @M
+      AND NOT EXISTS (SELECT 1 FROM purch.SupplierPriceList AS k WHERE k.CompanyId = l.CompanyId AND k.PartnerId = @K AND k.CodeKey = l.CodeKey);
+
+    -- Achizitorii: achizitorul principal al pastratului ramane; celelalte atribuiri trec.
+    UPDATE a SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.BuyerAssignment AS a
+    WHERE a.PartnerId = @M
+      AND NOT (a.IsPrimary = 1 AND EXISTS (SELECT 1 FROM purch.BuyerAssignment AS k WHERE k.CompanyId = a.CompanyId AND k.PartnerId = @K AND k.IsPrimary = 1));
+
+    UPDATE purch.CostSplitTemplate SET PartnerId = @K WHERE PartnerId = @M;
+END;
