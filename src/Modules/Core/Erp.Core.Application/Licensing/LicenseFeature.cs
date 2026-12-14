@@ -103,7 +103,7 @@ internal sealed class GetLicenseHandler(ILicenseSnapshot snapshot, ILicenseInfo 
 }
 
 internal sealed class UploadLicenseHandler(ILicenseReader reader, ILicenseSnapshot snapshot, ILicenseInfo info, ILicenseStore store,
-    ILicenseRefresh refresh, ICurrentContext context, IAuditScope audit) : ICommandHandler<UploadLicense, LicenseDto>
+    ILicenseRefresh refresh, ICurrentContext context, IAuditScope audit, IOutbox outbox) : ICommandHandler<UploadLicense, LicenseDto>
 {
     public async Task<LicenseDto> Handle(UploadLicense request, CancellationToken cancellationToken)
     {
@@ -145,9 +145,14 @@ internal sealed class UploadLicenseHandler(ILicenseReader reader, ILicenseSnapsh
         {
             license.LicenseId, license.CustomerName, license.Companies, license.Modules, license.ValidUntil, license.UpdatesUntil, result.KeyId,
         });
-        refresh.RequestRefresh();
         // Starea licentei noi (poate expira in curand), nu a celei din cache, reincarcata dupa tranzactie.
-        return LicenseViews.From(license, result.KeyId, LicenseStates.For(license.ValidUntil, snapshot.ReferenceDate), info.ClockBehind,
+        var state = LicenseStates.For(license.ValidUntil, snapshot.ReferenceDate);
+        // 02.01, 5: celelalte procese (Worker-ul) reincarca licenta la livrarea evenimentului, nu la urmatoarea reincarcare periodica.
+        await outbox.EnqueueAsync(new LicentaActualizata(license.LicenseId, [.. license.Modules], license.ValidUntil,
+            new LicentaLimite(license.Companies, license.Limits.Users, license.Limits.PayrollEmployees, license.Limits.PosTerminals), state),
+            cancellationToken).ConfigureAwait(false);
+        refresh.RequestRefresh();
+        return LicenseViews.From(license, result.KeyId, state, info.ClockBehind,
             await store.ListAsync(cancellationToken).ConfigureAwait(false), await store.GetUsageAsync(cancellationToken).ConfigureAwait(false));
     }
 

@@ -96,6 +96,8 @@ builder.Services.AddOutboxDispatcher(connectionString);
 // Emailul din aplicatie (02.01, 4.7): mesajele puse in outbox pleaca prin serverul SMTP al instalarii.
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.EmailCerut, Erp.Core.Infrastructure.Data.SendEmail>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorBlocat, Erp.Core.Infrastructure.Notifications.NotifyAccountLocked>();
+// Licenta noua (02.01, 5): Worker-ul o reincarca imediat, nu la urmatoarea reincarcare periodica.
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.LicentaActualizata, Erp.Core.Infrastructure.Licensing.ReloadLicenseOnUpdate>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Finance.Infrastructure.Events.CloseCashierAssignments>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.RegistruCasaInchis, Erp.Finance.Infrastructure.Treasury.AttachCashRegisterPdf>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.UtilizatorDezactivat, Erp.Purchasing.Infrastructure.Events.ApprovalsOnUserDeactivated>();

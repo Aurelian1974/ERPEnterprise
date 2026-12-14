@@ -81,6 +81,39 @@ public sealed class LicenseFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task Upload_publishes_the_license_update_with_modules_validity_limits_and_state()
+    {
+        var file = Base64(Sample(new DateOnly(2026, 11, 15), validUntil: new DateOnly(2026, 12, 10)));
+
+        await Sender().Send(new UploadLicense(file), Ct);
+
+        var evt = Assert.IsType<LicentaActualizata>(Assert.Single(unitOfWork.Events));
+        Assert.Equal(("LIC-2026-000123", new DateOnly(2026, 12, 10), LicenseState.ExpiringSoon), (evt.LicenseId, evt.ValidUntil, evt.State));
+        Assert.Equal(["Core", "Finance"], evt.Modules);
+        Assert.Equal(new LicentaLimite(2, 100, 300, 10), evt.Limits);
+        Assert.Equal(0, evt.CompanyId);
+    }
+
+    [Fact]
+    public async Task A_refused_upload_publishes_nothing()
+    {
+        feature.Current = Sample(new DateOnly(2026, 11, 20), "LIC-2026-000200");
+
+        await Assert.ThrowsAsync<ErpException>(() => Sender().Send(new UploadLicense(Base64(Sample(new DateOnly(2026, 11, 15)))), Ct));
+
+        Assert.Empty(unitOfWork.Events);
+    }
+
+    [Fact]
+    public async Task The_license_update_reloads_the_license_in_the_consuming_process()
+    {
+        await new ReloadLicenseOnUpdate(feature).HandleAsync(
+            new LicentaActualizata("LIC-2026-000123", ["Core"], null, new LicentaLimite(1, 10, 0, 0), LicenseState.Valid), Ct);
+
+        Assert.Equal(1, feature.RefreshRequests);
+    }
+
+    [Fact]
     public async Task Uploaded_license_reports_its_own_state_and_the_usage()
     {
         feature.Usage = new LicenseUsage(86, 2);

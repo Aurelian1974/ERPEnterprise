@@ -60,7 +60,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | **N4** | **Licența în Worker și consumatori (§4.4 p.3)** | | |
 | N4.1 | `OutboxDispatcher` sare peste consumatorii modulelor nelicențiate (mesajul rămâne și se livrează după activare) | A6 | ✓ Făcut (14.12.2026) |
 | N4.2 | Joburile Hangfire ale modulelor nelicențiate nu rulează (verificare la execuție; licența se reîncarcă la 5 minute) | A6 | ✓ Făcut (14.12.2026) |
-| N4.3 | Evenimentul `LicentaActualizata` la încărcarea licenței | — | De făcut |
+| N4.3 | Evenimentul `LicentaActualizata` la încărcarea licenței | — | ✓ Făcut (14.12.2026) |
 | N4.4 | Testul de pornire cu licență parțială (endpoint-uri, meniu, joburi) și refuzul la pornire cu mesaj clar | A6, A7 | De făcut |
 | **N5** | **Evenimente (§5) și unificarea dublurilor în module (D6)** | | |
 | N5.1 | `ArticolModificat` primește `ItemFamilyId` și se publică și din `SetItemFamily` și `SaveItemModel`. `VariantaArticolModificata` **nu** se publică (decizia din 08.12.2026, RAMAS-DE-FACUT-GENERAL) | — | De făcut |
@@ -162,6 +162,8 @@ Se completează la livrarea fiecărui pas.
 
 **N4.2 (14.12.2026).** Filtrul Hangfire `LicensedJobFilter` (Worker, înregistrat în `GlobalJobFilters`) verifică licența la fiecare execuție: jobul unui modul nelicențiat se încheie fără efect (`PerformingContext.Canceled`; Hangfire îl trece ca reușit, nu ca eroare reîncercată), cu un mesaj informativ în jurnal. Joburile recurente rămân programate, deci după activarea modulului rulează de la prima execuție, fără repornirea Worker-ului. Modulul jobului vine din ansamblul lui, ca la consumatori (`LicensedModule.Of`, mutat din `OutboxDispatcher`; joburile din `Erp.Worker` țin de Core). Teste: `LicensedModuleTests`; testul de pornire cu licență parțială e în N4.4.
 
+**N4.3 (14.12.2026).** `UploadLicenseHandler` pune în outbox, în tranzacția încărcării, `LicentaActualizata` v1 (`Erp.Core.Contracts/Licensing.cs`): `LicenseId`, `Modules`, `ValidUntil`, `Limits` (`LicentaLimite`: firme, utilizatori, salariați, case POS) și `State` la încărcare; fără firmă (`CompanyId = 0`). Consumatorul `ReloadLicenseOnUpdate`, înregistrat în Worker, cere reîncărcarea imediată a licenței, deci modulele activate își pornesc consumatorii și joburile în câteva secunde, nu la cel mult 5 minute. Schimbarea stării fără încărcare (expirare, grație, doar citire) nu publică evenimentul: fiecare proces calculează starea din dată la fiecare reîncărcare (§5.5). Teste în `LicenseFeatureTests`: conținutul evenimentului, nimic publicat la refuz, reîncărcarea la consum.
+
 ## 5. Rămase de făcut (verificat la 14.12.2026)
 
 ### 5.1 Lucru care se poate face autonom
@@ -199,4 +201,5 @@ Se completează pe măsura rezolvării pașilor: un punct care cere o decizie se
 ### 5.5 Limitări acceptate
 
 - Ecranele pentru țări, județe și localități nu există; §3.5 le cere doar livrate cu kitul și actualizabile.
+- `LicentaActualizata` se publică numai la încărcarea unei licențe (N4.3), nu și la schimbarea stării ei din trecerea timpului (expirare, grație, doar citire), cum spune NUCLEU §5: starea se calculează din dată în fiecare proces, la fiecare reîncărcare, și niciun consumator nu are nevoie de eveniment.
 - `IX_ItemVariant_NameSearch` lipsește intenționat (căutarea variantelor e pe fragment, migrarea `2026.12.182`).
