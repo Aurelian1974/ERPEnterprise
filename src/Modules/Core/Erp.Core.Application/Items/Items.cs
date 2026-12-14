@@ -62,6 +62,9 @@ public interface IItemStore
 
     Task<ItemDetailDto?> GetAsync(int id, CancellationToken ct);
 
+    /// <summary>Continutul evenimentului ArticolModificat, citit in tranzactia comenzii (N5.1).</summary>
+    Task<ArticolModificat> GetChangedEventAsync(int id, CancellationToken ct);
+
     Task<SavedEntity> SaveAsync(ItemRecord item, int userId, CancellationToken ct);
 
     Task<SavedEntity> SaveBarcodeAsync(SaveItemBarcode command, int userId, CancellationToken ct);
@@ -243,18 +246,13 @@ internal sealed class SaveItemHandler(IItemStore store, INumberSeriesService ser
             request.Uoms, request.Properties, request.RowVersion, owner);
         var saved = await store.SaveAsync(item, context.UserId, cancellationToken).ConfigureAwait(false);
 
-        var vat = lookups.VatRates.First(v => v.Id == item.DefaultVatRateId);
-        var baseUom = lookups.Units.First(u => u.Id == lookups.UomSets.First(s => s.Id == item.UomSetId).Lines.First(l => l.IsBase).UomId);
         audit.Describe("Core.Item", saved.Id, new
         {
             item.Code, item.Name, item.ItemType, item.UomSetId, item.DefaultVatRateId, item.ItemGroupId, item.IsStockable, item.CnCode, item.DepositItemId,
             item.IsActive, UomsChanged = item.Uoms is null ? (bool?)null : true, PropertiesChanged = item.Properties is null ? (bool?)null : true,
             Owner = owner,
         });
-        await outbox.EnqueueAsync(new ArticolModificat(saved.Id, item.Code, item.Name, item.ItemType, baseUom.Code, vat.Code, item.DepositItemId, item.IsActive)
-        {
-            CompanyId = context.CompanyId,
-        }, cancellationToken).ConfigureAwait(false);
+        await ItemEvents.PublishChangedAsync(store, outbox, saved.Id, context.CompanyId, cancellationToken).ConfigureAwait(false);
         return saved;
     }
 }
@@ -306,5 +304,15 @@ internal sealed class GetItemHistoryHandler(IItemStore store, IOwnerAccess owner
     {
         await owners.EnsureVisibleAsync(OwnedEntities.Item, request.Id, CorePermissions.ItemView, cancellationToken).ConfigureAwait(false);
         return await store.GetHistoryAsync(request.Id, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>Publicarea lui ArticolModificat (02.01, 5; N5.1) din toate comenzile care schimba articolul (modelul).</summary>
+internal static class ItemEvents
+{
+    public static async Task PublishChangedAsync(IItemStore store, IOutbox outbox, int itemId, int companyId, CancellationToken ct)
+    {
+        var evt = await store.GetChangedEventAsync(itemId, ct).ConfigureAwait(false);
+        await outbox.EnqueueAsync(evt with { CompanyId = companyId }, ct).ConfigureAwait(false);
     }
 }

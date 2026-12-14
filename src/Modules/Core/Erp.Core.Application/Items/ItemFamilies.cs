@@ -146,13 +146,15 @@ internal sealed class PreviewItemFamilyCnCodeHandler(IItemFamilyStore store) : I
         store.PreviewCnAsync(request.Id, string.IsNullOrWhiteSpace(request.CnCode) ? null : request.CnCode.Trim(), cancellationToken);
 }
 
-internal sealed class SetItemFamilyHandler(IItemFamilyStore store, IOwnerAccess owners, ICurrentContext context, IAuditScope audit) : ICommandHandler<SetItemFamily, SavedEntity>
+internal sealed class SetItemFamilyHandler(IItemFamilyStore store, IItemStore items, IOwnerAccess owners, ICurrentContext context, IAuditScope audit, IOutbox outbox)
+    : ICommandHandler<SetItemFamily, SavedEntity>
 {
     public async Task<SavedEntity> Handle(SetItemFamily request, CancellationToken cancellationToken)
     {
         await owners.EnsureManageAsync(OwnedEntities.Item, request.ItemId, null, CorePermissions.ItemManage, cancellationToken).ConfigureAwait(false);
         var saved = await store.SetItemFamilyAsync(request.ItemId, request.FamilyId, request.ResetCnCode, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.Item", request.ItemId, new { request.FamilyId, request.ResetCnCode });
+        await ItemEvents.PublishChangedAsync(items, outbox, request.ItemId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         return saved;
     }
 }

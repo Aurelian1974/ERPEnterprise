@@ -132,7 +132,8 @@ internal sealed class GetItemModelHandler(IItemVariantStore store, IOwnerAccess 
     }
 }
 
-internal sealed class SaveItemModelHandler(IItemVariantStore store, IOwnerAccess owners, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveItemModel, SavedEntity>
+internal sealed class SaveItemModelHandler(IItemVariantStore store, IItemStore items, IOwnerAccess owners, ICurrentContext context, IAuditScope audit, IOutbox outbox)
+    : ICommandHandler<SaveItemModel, SavedEntity>
 {
     public async Task<SavedEntity> Handle(SaveItemModel request, CancellationToken cancellationToken)
     {
@@ -141,6 +142,7 @@ internal sealed class SaveItemModelHandler(IItemVariantStore store, IOwnerAccess
         var model = await store.GetModelAsync(request.ItemId, cancellationToken).ConfigureAwait(false);
         var created = model.Header.VariantCreationMode == 2 ? await store.GenerateAsync(request.ItemId, context.UserId, cancellationToken).ConfigureAwait(false) : 0;
         audit.Describe("Core.Item", request.ItemId, new { Attributes = request.Attributes.Count, Allowed = model.Allowed.Count, VariantsCreated = created });
+        await ItemEvents.PublishChangedAsync(items, outbox, request.ItemId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         return saved;
     }
 }

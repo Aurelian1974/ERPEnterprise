@@ -445,12 +445,7 @@ internal sealed class ImportItemBatchHandler(IImportJobStore jobs, IItemStore it
                 throw ErpException.Conflict("CORE_IMPORT_CONFLICT", $"Rândul {row.RowNumber}: codul de bare e folosit între timp la articolul {owner.ItemCode}.");
             }
 
-            var vat = lookups.VatRates.First(v => v.Id == row.DefaultVatRateId);
-            var baseUom = lookups.Units.First(u => u.Id == lookups.UomSets.First(s => s.Id == row.UomSetId).Lines.First(l => l.IsBase).UomId);
-            await outbox.EnqueueAsync(new ArticolModificat(saved.Id, code, row.Name, row.ItemType, baseUom.Code, vat.Code, row.DepositItemId, row.IsActive)
-            {
-                CompanyId = context.CompanyId,
-            }, cancellationToken).ConfigureAwait(false);
+            await ItemEvents.PublishChangedAsync(items, outbox, saved.Id, context.CompanyId, cancellationToken).ConfigureAwait(false);
         }
 
         var imported = job.ImportedRows + batch.Count;

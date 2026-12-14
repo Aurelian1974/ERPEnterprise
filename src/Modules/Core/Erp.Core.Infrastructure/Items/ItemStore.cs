@@ -103,6 +103,9 @@ public sealed class ItemStore(IDbSession session) : IItemStore
             r.GroupCode, r.Barcode, r.PricePrecision, r.QuantityPrecision, r.CnCode, r.DepositItemCode, r.NetWeightKg, r.GrossWeightKg, r.VolumeM3))];
     }
 
+    public Task<ArticolModificat> GetChangedEventAsync(int id, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<ArticolModificat>(Command("core.usp_Item_EventSnapshot", new { ItemId = id }, ct));
+
     public async Task<ItemDetailDto?> GetAsync(int id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Item_Get", new { Id = id }, ct)).ConfigureAwait(false);

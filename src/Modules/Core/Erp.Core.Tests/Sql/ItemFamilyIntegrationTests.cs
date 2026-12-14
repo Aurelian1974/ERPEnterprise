@@ -60,6 +60,36 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal("CORE_ITEM_FAMILY_HAS_ITEMS", inUse.Code);
     }
 
+    private async Task<(int Count, int? FamilyId)> ItemChangedEvents(int itemId)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        var payloads = (await connection.QueryAsync<string>("""
+            SELECT Payload FROM core.Outbox
+            WHERE EventType = N'Erp.Core.Contracts.ArticolModificat' AND JSON_VALUE(Payload, '$.itemId') = CAST(@itemId AS nvarchar(20))
+            ORDER BY Id;
+            """, new { itemId })).ToList();
+        using var last = System.Text.Json.JsonDocument.Parse(payloads[^1]);
+        var family = last.RootElement.GetProperty("itemFamilyId");
+        return (payloads.Count, family.ValueKind == System.Text.Json.JsonValueKind.Null ? null : family.GetInt32());
+    }
+
+    [Fact]
+    public async Task Item_changed_is_published_with_the_family_when_the_item_is_saved_moved_to_a_family_or_its_model_is_saved()
+    {
+        var family = await Send(new SaveItemFamily(null, "F" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), "Familie eveniment", null, true, null));
+        var item = (await Send(await NewItem(ItemCode(), "Cu eveniment"))).Id;
+        Assert.Equal((1, (int?)null), await ItemChangedEvents(item));
+
+        await Send(new SetItemFamily(item, family.Id));
+        Assert.Equal((2, (int?)family.Id), await ItemChangedEvents(item));
+
+        await Send(new SaveItemModel(item, [], []));
+        Assert.Equal((3, (int?)family.Id), await ItemChangedEvents(item));
+
+        await Send(new SetItemFamily(item, null));
+        Assert.Equal((4, (int?)null), await ItemChangedEvents(item));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.01-3.3.1")]
     public async Task The_country_of_origin_is_saved_on_the_item_and_needs_the_current_version()
