@@ -62,6 +62,34 @@ public sealed class ReservationAllocationIntegrationTests(InventoryDatabase data
             """);
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.5")]
+    public async Task Merging_items_moves_the_shelf_life_rule_unless_the_partner_has_one_for_the_kept_item()
+    {
+        var (kept, _) = await TrackedItem();
+        var (merged, _) = await TrackedItem();
+        var moved = await NewPartner();
+        var both = await NewPartner();
+        await Execute("""
+            INSERT INTO inv.PartnerShelfLifeRule (CompanyId, PartnerId, ItemId, MinRemainingDays, CreatedBy)
+            VALUES (@C, @P1, @M, 20, 1), (@C, @P2, @K, 40, 1), (@C, @P2, @M, 10, 1);
+            """, new { C = Database.CompanyId, P1 = moved, P2 = both, K = kept, M = merged });
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(async sp =>
+            {
+                await ActivatorUtilities.CreateInstance<Erp.Inventory.Infrastructure.Events.MergeItemInventory>(sp)
+                    .HandleAsync(new ArticolUnificat(kept, merged) { MergedBy = 1 }, Ct);
+                return 0;
+            });
+        }
+
+        Assert.Equal(kept, await Query<int>("SELECT ItemId FROM inv.PartnerShelfLifeRule WHERE PartnerId = @P", new { P = moved }));
+        Assert.Equal(40, await Query<int>("SELECT MinRemainingDays FROM inv.PartnerShelfLifeRule WHERE PartnerId = @P AND ItemId = @K", new { P = both, K = kept }));
+        Assert.Equal(10, await Query<int>("SELECT MinRemainingDays FROM inv.PartnerShelfLifeRule WHERE PartnerId = @P AND ItemId = @M", new { P = both, M = merged }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     public async Task Merging_partners_moves_the_open_reservation_and_the_missing_rules_and_keeps_the_rules_of_the_kept_partner()
     {

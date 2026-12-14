@@ -78,6 +78,34 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.5")]
+    public async Task Merging_items_moves_the_catalog_rows_in_units_with_the_same_factor_and_keeps_the_rows_of_suppliers_that_have_the_kept_item()
+    {
+        var (keptVariant, baseUom, boxUom) = await NewVariant();
+        var (mergedVariant, _, _) = await NewVariant();
+        var (keptItem, mergedItem) = (await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = keptVariant }),
+            await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = mergedVariant }));
+        // Cutia celui unit are alt factor (6 in loc de 12): randul in cutii nu se muta.
+        await Query<int>("UPDATE core.ItemUom SET FactorToBase = 6 WHERE ItemId = @I AND UomId = @U; SELECT 1;", new { I = mergedItem, U = boxUom });
+        var supplier = await NewSupplier();
+        var other = await NewSupplier();
+        var moved = await Send(Item(supplier, mergedVariant, baseUom, Unique("B")));
+        var box = await Send(Item(supplier, mergedVariant, boxUom, Unique("C")));
+        await Send(Item(other, keptVariant, baseUom, Unique("K")));
+        var duplicate = await Send(Item(other, mergedVariant, baseUom, Unique("D")));
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergeItemPurchasing>(services)
+                .HandleAsync(new ArticolUnificat(keptItem, mergedItem) { MergedBy = 1 }, Ct));
+        }
+
+        Assert.Equal(keptVariant, await Query<int>("SELECT ItemVariantId FROM purch.SupplierItem WHERE Id = @Id", new { moved.Id }));
+        Assert.Equal(mergedVariant, await Query<int>("SELECT ItemVariantId FROM purch.SupplierItem WHERE Id = @Id", new { box.Id }));
+        Assert.Equal(mergedVariant, await Query<int>("SELECT ItemVariantId FROM purch.SupplierItem WHERE Id = @Id", new { duplicate.Id }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     public async Task Merging_suppliers_moves_the_catalog_except_the_codes_the_kept_supplier_already_has()
     {

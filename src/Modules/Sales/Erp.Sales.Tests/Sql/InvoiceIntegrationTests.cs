@@ -108,6 +108,36 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
             .HandleAsync(new Erp.Core.Contracts.PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.5")]
+    public async Task Merging_items_moves_the_draft_order_line_and_the_price_list_line_and_leaves_the_confirmed_order()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client Articole Unite SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var kept = await Catalog(10m);
+        var merged = await Catalog(12m);
+        FakeStockLedger.Costs[merged.Variant] = 6m;
+        var confirmed = await ConfirmedOrder(partner, merged.ListId, warehouse, merged.Variant, 5m);
+        var draft = await Send(new SaveSalesOrder(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partner, DeliveryPointId: null, SalesAgentId: null,
+            SalesChannelId: null, CustomerOrderRef: Unique("PO-"), CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: merged.ListId, PaymentTermDays: null,
+            PaymentMethodId: null, ShippingMethodId: null, Incoterm: null, IncotermPlace: null, WarehouseId: warehouse, RequestedDate: null,
+            AllowPartialDelivery: null, ReservationPriority: 3, AdvancePct: null, NoteToCustomer: null, NoteToWarehouse: null, InternalNote: null,
+            Lines: [new SalesOrderLineInput(null, QuoteLineKind.Item, merged.Variant, null, 2m, null, null, 0m, null, null, null, null)], RowVersion: null));
+        var (keptItem, mergedItem) = (await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = kept.Variant }),
+            await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = merged.Variant }));
+
+        for (var i = 0; i < 2; i++)
+        {
+            await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Sales.Infrastructure.Events.MergeItemSales>(services)
+                .HandleAsync(new Erp.Core.Contracts.ArticolUnificat(keptItem, mergedItem) { MergedBy = 1 }, Ct));
+        }
+
+        Assert.Equal(kept.Variant, await Query<int>("SELECT ItemVariantId FROM sales.SalesOrderLine WHERE SalesOrderId = @Id", new { draft.Id }));
+        Assert.Equal(merged.Variant, await Query<int>("SELECT ItemVariantId FROM sales.SalesOrderLine WHERE SalesOrderId = @Id", new { confirmed.Header.Id }));
+        Assert.Equal(kept.Variant, await Query<int>("SELECT ItemVariantId FROM sales.PriceListLine WHERE PriceListId = @L", new { L = merged.ListId }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     public async Task Merging_partners_moves_the_open_order_and_the_draft_invoice_and_leaves_the_validated_note()
     {
