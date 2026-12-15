@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Domeniul ERP și sursele fiscale din 15.12.2026
+
+Făcute de Claude la pasul T7 din [plan](PLAN-STANDARDE.md). Nicio regulă nu a fost schimbată: constatările și regulile candidate sunt în [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md) și așteaptă decizia lui Aurelian.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `05_ERP_Domain` | Hărți noi, fără reguli proprii: [audit](05_ERP_Domain/Audit_Trail.md), [numerotare](05_ERP_Domain/Document_Numbering.md), [concurență](05_ERP_Domain/Concurrency.md) | Planul, secțiunea 5: ce reguli se aplică temei și unde e specificația |
+| `05_ERP_Domain` | Cele patru fișiere existente au primit trimiterile la specificații în locul notei „fișier în lucru” | Decizia DS3 |
+| `SURSE.md` | `CF-319`, `OMFP-2634` și `RO-CIUS` au trecut din `NEVERIFICAT` la surse deschise | Actele au fost deschise și citite pe portalul legislativ |
+
 ## Modificări după bibliografia React din 15.12.2026
 
 Făcute de Claude după [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) (pasul T6 din [plan](PLAN-STANDARDE.md)). Diferențele, abaterile și propunerile din raport au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS24).

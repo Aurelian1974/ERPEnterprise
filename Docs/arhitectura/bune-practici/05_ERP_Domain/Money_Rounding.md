@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: orice calcul sau transport de sume, prețuri, cantități, cursuri sau TVA, în SQL, C#, API și interfață.
 - Reguli legate: tipurile din bază (`SQL-07`), perechea din interfață (`UI-05`), principiul P7 și `IPrecisionService`.
 
-Fișier în lucru: are regulile mutate din SQL, backend și interfață (T3, T5, T6); trimiterile la specificații și regulile candidate vin la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
+Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): principiul P7 în [01 Scop și principii](../../01-scop-si-principii/SCOP_SI_PRINCIPII.md); `IPrecisionService` în [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md), secțiunea 6; criteriul A10 în secțiunea 12. TVA-ul se exprimă în lei oricare ar fi moneda facturii (`CF-319`, alin. (23)); e-Factura admite cel mult 2 zecimale la valori (`RO-CIUS`, `BR-RO-Z2`).
 
 ## SP-13 — Calculele fiscale și contabile se fac într-un singur loc: în C#, cu `IPrecisionService`
 - Nivel: O

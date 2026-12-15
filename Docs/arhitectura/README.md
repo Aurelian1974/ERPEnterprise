@@ -11,7 +11,7 @@ arhitectura/
 ├── bune-practici/                     ✓ validat · reguli SQL și cod, în fișiere pe subiecte (revizuirile din 03.12 și 15.12.2026 validate pe 15.12.2026)
 │   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
 │   ├── 01_SQLServer/                  denumiri, tipuri, chei, indecși, collation, interogări, proceduri, tranzacții și erori, migrații, securitate
-│   ├── 05_ERP_Domain/                 bani și rotunjiri, timp și text, documente validate, fiscal (în lucru)
+│   ├── 05_ERP_Domain/                 bani și rotunjiri, timp și text, documente validate, fiscal; hărți: audit, numerotare, concurență
 │   ├── 02_CSharp/                     structură, endpoint-uri, acces la date, erori și jurnale, cod asincron, securitate, teste
 │   ├── 03_React/ · 04_TypeScript/     componente, date de pe server, formulare, temă; tipuri și contractul API
 │   ├── SURSE.md · CHANGELOG.md · _SABLON.md

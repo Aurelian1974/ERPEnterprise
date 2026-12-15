@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: ștergeri, dezactivări, corecții ale documentelor validate, în SQL, C# și interfață.
 - Reguli legate: principiul P3 (document validat = imuabil, corecție prin storno); auditul imuabil (`SP-21`).
 
-Fișier în lucru: are regulile mutate din SQL și din interfață (T3, T6); trimiterile la specificații și regulile candidate vin la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
+Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): stările documentelor și istoricul lor în [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md), secțiunea 3.6; perioada închisă în pipeline, secțiunea 4.1; stornarea fiecărui document în specificația modulului lui. Documentul care modifică o factură și trimite fără ambiguități la ea are regimul facturii (`CF-319`, alin. (2)). Temele vecine: [audit](Audit_Trail.md), [numerotare](Document_Numbering.md).
 
 ## SQL-20 — Datele de business nu se șterg fizic după ce au fost folosite
 - Nivel: O

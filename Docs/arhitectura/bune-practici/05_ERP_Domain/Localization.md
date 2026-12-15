@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: date și ore, texte pentru utilizator, comparații de coduri, în C# și în interfață.
 - Reguli legate: tipurile de dată din bază (`SQL-08`), codurile și căutarea fără majuscule (`SQL-24`, `SQL-25`), formatul românesc din interfață (`UI-06`).
 
-Fișier în lucru: are regulile mutate din SQL, backend și interfață (T3, T5, T6); trimiterile la specificații și regulile candidate vin la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
+Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): glosarul termenilor în [01 Scop și principii](../../01-scop-si-principii/SCOP_SI_PRINCIPII.md); regulile interfeței în [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md), secțiunea 11. Regula candidată despre ziua de lucru („azi” în fusul României) e în [raportul pasului T7](../RAPORT-DOMENIU-ERP.md), K1.
 
 ## NET-15 — Timpul vine din `TimeProvider` injectat; momentele în UTC, zilele ca `DateOnly`
 - Nivel: O
