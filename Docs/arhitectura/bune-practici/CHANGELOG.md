@@ -2,6 +2,17 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Modificări după proba revizuirii din 15.12.2026
+
+Făcute de Claude după [raportul probei cu defecte plantate](RAPORT-PROBA-REVIZUIRE.md) (pasul T10 din [plan](PLAN-STANDARDE.md)). Propunerile F1–F5 au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS26). Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `00_Proces/CodeReview.md` | Jurnalul verificărilor are numai testele unitare; un criteriu de acceptare cu test de integrare se verifică prin citirea testului și se trece în raport la „Dovedite după push”; pasul e încheiat când integrarea SQL a trecut | F1: în probă agentul a aprobat cu două criterii nedovedite, iar procedura nu spunea ce să facă |
+| `00_Proces/ReviewReport.md` | Secțiuni noi în forma raportului: „Constatările rundei 1” (numai în runda 2), „Dovedite după push”, „Note pentru apelant” (numai cu conținut); alte secțiuni nu se adaugă | F1–F3: agentul a scris aceste informații în afara formei |
+| `00_Proces/ReviewSeverity.md` | Încadrările sunt confirmate de probă; testul adăugat de pas care nu probează criteriul e `MAJOR`, defectul într-un test care încă îl probează e `MINOR` | F4 |
+| `UI-03b` | Câmpul Verificare numește limita: un `schema.d.ts` completat de mână nu se deosebește în diff de unul generat; verificarea automată e de făcut | F5: scăparea din probă |
+
 ## Domeniul ERP și sursele fiscale din 15.12.2026
 
 Făcute de Claude la pasul T7 din [plan](PLAN-STANDARDE.md). Constatările și regulile candidate din [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md) au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS25).

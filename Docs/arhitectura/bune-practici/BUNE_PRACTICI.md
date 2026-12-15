@@ -40,6 +40,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 15.12.2026 | [Modificări după bibliografia C#](CHANGELOG.md#modificări-după-bibliografia-c-din-15122026) (Claude): surse la `NET-16`, `NET-10`, `TST-02`; `NET-10` aliniată la RFC 9457; `TST-07` rescrisă; `NET-15` verificată automat; regulile noi `NET-27`, `NET-28` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Modificări după bibliografia React](CHANGELOG.md#modificări-după-bibliografia-react-din-15122026) (Claude): surse la `UI-03a` și `UI-01`; forma excepției ESLint, verificată automat; listele de căutare prin `useQuery`; regulile noi `UI-19`–`UI-21` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Domeniul ERP și sursele fiscale](CHANGELOG.md#domeniul-erp-și-sursele-fiscale-din-15122026) (Claude): hărțile de audit, numerotare și concurență; `TST-06` precizată pentru e-Factura; regulile noi `NET-29`, `NET-30` | Validat de Aurelian, 15.12.2026 |
+| 15.12.2026 | [Modificări după proba revizuirii](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026) (Claude): criteriile cu test de integrare și secțiunile noi ale raportului de revizuire, severitățile confirmate, limita verificării la `UI-03b` | Validat de Aurelian, 15.12.2026 (decizia DS26) |
 
 ## Cum se aplică
 

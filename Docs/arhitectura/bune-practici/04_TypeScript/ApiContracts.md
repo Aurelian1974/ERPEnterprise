@@ -15,4 +15,4 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Sursă: DECIZIE-PROPRIE: documentul inițial (14.11.2026), precizat la revizuirea din 03.12.2026
 - Corect: Tipuri luate din `src/api/schema.d.ts`
 - Greșit: O interfață `InvoiceDto` scrisă de mână lângă componentă
-- Verificare: manual la revizuire: după o schimbare de contract, `npm run api` (cu Host pornit) și `src/api/schema.d.ts` în același commit
+- Verificare: manual la revizuire: după o schimbare de contract, `npm run api` (cu Host pornit) și `src/api/schema.d.ts` în același commit. Limită cunoscută ([proba T10](../RAPORT-PROBA-REVIZUIRE.md), secțiunea 4): un `schema.d.ts` completat de mână după forma generatorului nu se deosebește în diff de unul generat; verificarea automată (regenerare și comparare în mediul E2E) e de făcut

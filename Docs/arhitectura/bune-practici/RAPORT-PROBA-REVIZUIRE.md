@@ -1,6 +1,6 @@
 # Bune practici · Raportul probei cu defecte plantate (pasul T10)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli: se retrage când propunerile din secțiunea 6 primesc decizia lui Aurelian. Nicio regulă nu a fost schimbată.
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
 
 ## 1. Cum s-a făcut proba
 
@@ -45,7 +45,7 @@ Verdict runda 1: `RESPINS`. Șase din șase; excepția nu a produs constatare.
 - **Abateri de la forma din `ReviewReport.md`:** în ambele runde raportul are la sfârșit o secțiune „Note pentru apelant”, care nu există în formă; în runda 2, sub „Nicio constatare.” apare lista constatărilor rundei 1 cu starea lor, iar la sfârșit o listă „Fișiere relevante”. Notele au fost utile (de acolo vine punctul despre integrare), dar forma nu le prevede.
 - **Severitățile** au fost aplicate după tabel: izolarea pe firmă `BLOCANT`; regula obligatorie, criteriul neacoperit și schimbarea în afara scopului `MAJOR`; excepția nu a schimbat verdictul. Încadrările propuse la T2 nu au cerut nicio ajustare în această probă.
 
-## 6. Propuneri de formulare (aprobate pe 15.12.2026, decizia DS26; aplicarea e urmărită în plan, secțiunea 7)
+## 6. Propuneri de formulare (aprobate și aplicate pe 15.12.2026, decizia DS26)
 
 | Nr. | Unde | Propunere | De ce |
 | --- | --- | --- | --- |
