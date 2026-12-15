@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { DropDownListComponent, type ChangeEventArgs, type FilteringEventArgs } from '@syncfusion/ej2-react-dropdowns';
+import { useFirstResults } from '../components/useFirstResults';
 import { t } from '../i18n';
 import { searchVariants } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
@@ -41,21 +42,7 @@ export function SearchPicker({
   readonly disabled?: boolean;
 }) {
   const list = useRef<DropDownListComponent>(null);
-  const [first, setFirst] = useState<readonly PickItem[]>([]);
-  useEffect(() => {
-    let active = true;
-    void find('').then(
-      (rows) => {
-        if (active) {
-          setFirst(rows);
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [find]);
+  const first = useFirstResults(find);
   const selectedId = selected?.id;
   const selectedLabel = selected?.label;
   // Dupa alegere, lista trebuie sa arate ce tine apelantul (alegerea lui sau nimic), nu ce a ales utilizatorul.

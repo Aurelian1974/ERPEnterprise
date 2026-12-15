@@ -35,15 +35,7 @@ import {
   type AssetScope,
   type DescriptiveDraft,
 } from './registerApi';
-
-function useDebounced(value: string, delay = 250): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
+import { useDebounced } from '../components/useDebounced';
 
 const statusKey = (status: number) => `fa.asset.status.${status}` as TextKey;
 const statusPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 ? 'pill warn' : status >= 7 ? 'pill off' : 'pill violet');

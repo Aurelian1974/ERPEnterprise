@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,8 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, code, required } from '../components/forms';
 import { t } from '../i18n';
 import { partnerApi, partnerKeys, usePartnerLookups, type PartnerGroup } from '../partners/partnerApi';
+
+import { useFormReset } from '../components/useFormReset';
 
 const groupSchema = z.object({
   code,
@@ -76,7 +78,7 @@ function GroupForm({ group, onDone }: { readonly group: PartnerGroup | undefined
       ? { code: '', name: '', sortOrder: 100, isActive: true }
       : { code: group.code, name: group.name, sortOrder: group.sortOrder, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema) as Resolver<GroupValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [group?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [group?.id]);
   const guard = useUnsavedChanges(form.formState.isDirty);
 
   const submit = form.handleSubmit(

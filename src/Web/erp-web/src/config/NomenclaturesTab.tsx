@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Lock, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
@@ -18,6 +18,7 @@ import { groupPath, itemKeys, toRo, useItemLookups, type ItemGroup, type ItemLoo
 import { usePartnerLookups } from '../partners/partnerApi';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { DateInput } from '../components/DateInput';
+import { useFormReset } from '../components/useFormReset';
 
 type List = 'vat' | 'units' | 'sets' | 'groups';
 
@@ -954,7 +955,7 @@ function ItemGroupForm({
       ? { code: '', name: '', parentId: null, sortOrder: 100, isActive: true }
       : { code: group.code, name: group.name, parentId: group.parentId ?? null, sortOrder: group.sortOrder, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema) as Resolver<GroupValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [group?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [group?.id]);
   const guard = useUnsavedChanges(form.formState.isDirty);
   // Parintele nu poate fi grupa insasi sau un descendent al ei (serverul refuza si el).
   const parentOptions = useMemo<Option[]>(() => {

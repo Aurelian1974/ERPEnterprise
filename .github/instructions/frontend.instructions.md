@@ -4,7 +4,7 @@ applyTo: '**/*.ts,**/*.tsx,**/*.css,**/*.html,**/*.cshtml,**/*.razor'
 ---
 # Frontend
 
-Surse: [03_React](../../Docs/arhitectura/bune-practici/03_React/Components.md) si [04_TypeScript](../../Docs/arhitectura/bune-practici/04_TypeScript/Types.md) (`UI-01`-`UI-18`; o regula se gaseste cautand `## <ID>`); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunea 11; [Stack tehnologic](../../Docs/arhitectura/07-stack-tehnologic/STACK_TEHNOLOGIC.md).
+Surse: [03_React](../../Docs/arhitectura/bune-practici/03_React/Components.md) si [04_TypeScript](../../Docs/arhitectura/bune-practici/04_TypeScript/Types.md) (`UI-01`-`UI-21`; o regula se gaseste cautand `## <ID>`); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunea 11; [Stack tehnologic](../../Docs/arhitectura/07-stack-tehnologic/STACK_TEHNOLOGIC.md).
 
 - Interfata numai React + TypeScript in `src/Web/erp-web` (Vite, Node.js din `.nvmrc`); fara Blazor. Singura exceptie: paginile Razor `/account/*`.
 - Componentele UI din Syncfusion pentru React (`@syncfusion/ej2-react-*`), folosite prin componente comune proprii. Cheia de licenta numai din `SYNCFUSION_LICENSE` (`npx syncfusion-license activate`); niciodata in cod, configurare sau Git.

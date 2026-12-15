@@ -30,3 +30,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Corect: Date memorate (`useMemo`), șabloane și handler-e create o singură dată; la refetch se păstrează datele vechi pe ecran
 - Greșit: „Se încarcă…” la fiecare refetch; un șablon de coloană creat la fiecare randare
 - Verificare: manual la revizuire
+
+## UI-19 — Un efect se scrie numai pentru sincronizarea cu ceva din afara React
+- Nivel: R
+- Detalii: `useEffect` se folosește pentru DOM, temporizatoare, evenimente ale browserului sau o componentă Syncfusion. Valorile care se pot calcula din proprietăți și stare se calculează la randare (cu `useMemo` dacă sunt scumpe); ce urmează unei acțiuni a utilizatorului stă în handler-ul ei; un câmp care depinde de altul se ajustează în handler-ul câmpului schimbat. Repornirea unui formular la altă înregistrare trece prin hook-ul comun `useFormReset`, nu printr-un `key` nou, care ar redesena fișa (`UI-12`). Efectele existente care ajustează câmpuri rămân până la prima modificare a formularului lor.
+- Motiv: Un efect care schimbă starea adaugă o randare cu valoarea veche și leagă logica de afișare, nu de ce a făcut utilizatorul.
+- Sursă: REACT-EFFECT
+- Corect: `const total = useMemo(() => sumAmounts(lines), [lines])`; `useFormReset(form, defaults, [item?.id, item?.rowVersion])`
+- Greșit: `useEffect(() => setTotal(sumAmounts(lines)), [lines])`; o salvare pornită dintr-un efect
+- Verificare: manual la revizuire

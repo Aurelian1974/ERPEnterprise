@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -27,6 +27,8 @@ import {
   type PartnerContact,
   type PartnerDetail,
 } from './partnerApi';
+
+import { useFormReset } from '../components/useFormReset';
 
 /** Salvarea unui rand copil: erori pe camp, notificare, reincarcarea fisei si a istoricului (UI-11). */
 function useChildSave(partnerId: number) {
@@ -110,7 +112,7 @@ export function PartnerAddressesTab({
     resolver: zodResolver(addressSchema) as Resolver<AddressInput, unknown, AddressValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   const country = useCountyFollowsCountry(form as never, orgLookups);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   const rows = useMemo(() => {
@@ -223,7 +225,7 @@ export function PartnerBankAccountsTab({ partner, canManage }: { readonly partne
       ? { iban: '', bankName: '', currency: partner.countryCode === ROMANIA ? 'RON' : 'EUR', isDefault: partner.bankAccounts.length === 0, isActive: true }
       : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
   const form = useForm<BankValues>({ resolver: zodResolver(bankSchema) as Resolver<BankValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   // Moneda din nomenclatorul de valute (02.01, 3.5): cele active, plus cea a contului.
   const currencies = useCurrencies();
   const currencyChoices = useMemo(() => currencyOptions(currencies.data, defaults.currency), [currencies.data, defaults.currency]);
@@ -330,7 +332,7 @@ export function PartnerContactsTab({ partner, canManage }: { readonly partner: P
     resolver: zodResolver(contactSchema) as Resolver<ContactInput, unknown, ContactValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   const onRowSelected = useCallback(
     (args: { data: PartnerContact }) => {

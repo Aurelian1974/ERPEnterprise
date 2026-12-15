@@ -17,6 +17,8 @@ import { isoToRo, roToIso } from '../partners/partnerModel';
 import { UserKind, externalAccessTypes, userApi, userKeys, type UserDetail, type UserLookups, type UserSaved } from './userApi';
 import { accessTypeLabel, INSTALLATION, isoToday, kindOf, nodeGroups, nodeInput, nodeKey, scopeText, type NodeGroup } from './userModel';
 
+import { useFormReset } from '../components/useFormReset';
+
 const roDate = z
   .string()
   .trim()
@@ -223,7 +225,7 @@ export function UserForm({
   const schema = useMemo(() => userSchema(lookups.externalAccessMaxMonths), [lookups.externalAccessMaxMonths]);
   const defaults = useMemo(() => defaultsFor(user, lookups), [user, lookups]);
   const form = useForm<UserInput, unknown, UserValues>({ resolver: zodResolver(schema) as Resolver<UserInput, unknown, UserValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [user?.id, user?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [user?.id, user?.rowVersion]);
   const roles = useFieldArray({ control: form.control, name: 'roles' });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();

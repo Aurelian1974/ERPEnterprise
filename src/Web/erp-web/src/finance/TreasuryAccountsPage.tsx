@@ -14,7 +14,7 @@ import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { HistoryView } from '../partners/PartnerTabs';
-import { useDebounced } from '../partners/PartnersPage';
+import { useDebounced } from '../components/useDebounced';
 import {
   CloseMode,
   groupAccounts,
@@ -36,6 +36,8 @@ import {
 } from './treasuryApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+
+import { useFormReset } from '../components/useFormReset';
 
 const ManagePermission = 'Fin.TreasuryAccount.Manage';
 
@@ -384,6 +386,9 @@ export function toSaveBody(values: TreasuryValues, account: TreasuryDetail | und
   };
 }
 
+const seriesOptions = (series: readonly { id: number; documentType: string; prefix: string; year: number | null }[], documentType: string): Option[] =>
+  series.filter((s) => s.documentType === documentType).map((s) => ({ value: String(s.id), text: `${s.prefix} · ${s.year}` }));
+
 function TreasuryForm({
   account,
   lookups,
@@ -403,7 +408,7 @@ function TreasuryForm({
     resolver: zodResolver(treasurySchema) as Resolver<TreasuryInput, unknown, TreasuryValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [account?.id, account?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [account?.id, account?.rowVersion]);
   const guard = useUnsavedChanges(form.formState.isDirty);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -440,11 +445,9 @@ function TreasuryForm({
     () => lookups.bankAccounts.filter((b) => b.currencyCode === currency).map((b) => ({ value: String(b.id), text: `${b.bankName} · ${b.iban}` })),
     [lookups.bankAccounts, currency],
   );
-  const series = (documentType: string): Option[] =>
-    lookups.series.filter((s) => s.documentType === documentType).map((s) => ({ value: String(s.id), text: `${s.prefix} · ${s.year}` }));
-  const receiptSeries = useMemo(() => series('Finance.Receipt'), [lookups.series]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cashInSeries = useMemo(() => series('Finance.CashIn'), [lookups.series]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cashOutSeries = useMemo(() => series('Finance.Payment'), [lookups.series]); // eslint-disable-line react-hooks/exhaustive-deps
+  const receiptSeries = useMemo(() => seriesOptions(lookups.series, 'Finance.Receipt'), [lookups.series]);
+  const cashInSeries = useMemo(() => seriesOptions(lookups.series, 'Finance.CashIn'), [lookups.series]);
+  const cashOutSeries = useMemo(() => seriesOptions(lookups.series, 'Finance.Payment'), [lookups.series]);
 
   const submit = form.handleSubmit(
     async (values) => {

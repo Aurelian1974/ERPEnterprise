@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,8 @@ import { HistoryView } from '../partners/PartnerTabs';
 import { countryOptions, countyOptions, useCountyFollowsCountry } from './OrgForms';
 import { orgApi, orgKeys, useNumberSeries, type BankAccount, type CompanyAddress, type CompanyContact, type CompanyDetail, type OrgLookups } from './orgApi';
 
+import { useFormReset } from '../components/useFormReset';
+
 const bankSchema = z.object({
   iban: required.max(42),
   bankName: required.max(100),
@@ -42,7 +44,7 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
       ? { iban: '', bankName: '', currency: 'RON', isDefault: company.bankAccounts.length === 0, isActive: true }
       : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
   const form = useForm<BankValues>({ resolver: zodResolver(bankSchema) as Resolver<BankValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   // Moneda din nomenclatorul de valute (02.01, 3.5): cele active, plus cea a contului.
   const currencies = useCurrencies();
   const currencyChoices = useMemo(() => currencyOptions(currencies.data, defaults.currency), [currencies.data, defaults.currency]);
@@ -188,7 +190,7 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
     resolver: zodResolver(addressSchema) as Resolver<AddressInput, unknown, AddressValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   const country = useCountyFollowsCountry(form as never, lookups);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   // Randurile cu tipul afisat ca text, memoizate (UI-12): o lista noua la fiecare randare face grila sa se relege.
@@ -340,7 +342,7 @@ export function ContactsSection({
     resolver: zodResolver(contactSchema) as Resolver<ContactInput, unknown, ContactValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   const onRowSelected = useCallback(
     (args: { data: CompanyContact }) => {

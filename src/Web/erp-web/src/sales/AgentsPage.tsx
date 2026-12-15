@@ -1,13 +1,14 @@
 import { decimalOrNull } from '../format/money';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
-import { ErrorBanner, type Option } from '../components/Field';
+import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
+import { useFirstResults } from '../components/useFirstResults';
 import { todayIso } from '../format/date';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { useWarehouses } from '../inventory/inventoryApi';
@@ -149,19 +150,7 @@ function UserSelect({
   readonly onChange: (id: number | null) => void;
   readonly disabled: boolean;
 }) {
-  const [options, setOptions] = useState<Option[]>([]);
-  useEffect(() => {
-    let active = true;
-    void searchUsers('').then(
-      (rows) => {
-        if (active) setOptions(rows);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  const options = useFirstResults(searchUsers);
   const all =
     value === null || options.some((o) => o.value === String(value)) ? options : [{ value: String(value), text: currentName ?? `#${value}` }, ...options];
   return (

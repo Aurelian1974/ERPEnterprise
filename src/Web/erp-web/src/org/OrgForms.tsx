@@ -25,6 +25,8 @@ import { orgApi, orgKeys, type CompanyDetail, type OrgLookups, type Saved } from
 import type { OrgTree } from './orgTree';
 import { DateInput } from '../components/DateInput';
 
+import { useFormReset } from '../components/useFormReset';
+
 type Lookups = OrgLookups;
 
 export const countryOptions = (lookups: Lookups): Option[] => lookups.countries.map((c) => ({ value: c.code, text: c.name }));
@@ -194,7 +196,7 @@ export function GroupForm({
       ? { code: '', name: '', parentGroupId: parentGroupId ?? null, parentCompanyId: null, isActive: true }
       : { code: group.code, name: group.name, parentGroupId: group.parentGroupId, parentCompanyId: group.parentCompanyId, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema), defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [groupId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [groupId]);
   const save = useSave(form, Object.keys(defaults), (v) => orgApi.saveGroup({ ...v, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null }), onSaved);
 
   const groups = tree.groups.filter((g) => g.id !== groupId).map((g) => ({ value: String(g.id), text: g.name }));
@@ -317,7 +319,7 @@ export function CompanyForm({
     resolver: zodResolver(companySchema) as Resolver<CompanyInput, unknown, CompanyValues>,
     defaultValues: defaults as DefaultValues<CompanyInput>,
   });
-  useEffect(() => form.reset(defaults), [company?.id, company?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [company?.id, company?.rowVersion]);
   const country = useCountyFollowsCountry(form, lookups);
   const vatPayer = useWatch({ control: form.control, name: 'vatPayer' });
   // TVA la incasare se aplica doar platitorilor (A2): oprirea platitorului il opreste si pe el. Altfel ramanea pornit
@@ -519,7 +521,7 @@ export function BranchForm({
     resolver: zodResolver(branchSchema) as Resolver<BranchInput, unknown, BranchValues>,
     defaultValues: defaults as DefaultValues<BranchInput>,
   });
-  useEffect(() => form.reset(defaults), [branchId, branch?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [branchId, branch?.rowVersion]);
   const country = useCountyFollowsCountry(form, lookups);
   const save = useSave(
     form,
@@ -688,7 +690,7 @@ export function LocationForm({
     resolver: zodResolver(locationSchema) as Resolver<LocationInput, unknown, LocationValues>,
     defaultValues: defaults as DefaultValues<LocationInput>,
   });
-  useEffect(() => form.reset(defaults), [locationId, location?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [locationId, location?.rowVersion]);
   const country = useCountyFollowsCountry(form, lookups);
   const save = useSave(
     form,

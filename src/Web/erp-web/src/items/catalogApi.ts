@@ -13,6 +13,7 @@ export const LANGUAGES = ['en', 'de', 'fr', 'it', 'es', 'hu', 'bg', 'pl', 'nl', 
 export const catalogKeys = {
   references: (itemId: number) => ['core', 'items', itemId, 'references'] as const,
   translations: (itemId: number) => ['core', 'items', itemId, 'translations'] as const,
+  partnersByRole: (role: 1 | 2, text: string) => ['core', 'partners', 'by-role', role, text] as const,
 };
 
 export function useItemReferences(itemId: number, enabled: boolean) {

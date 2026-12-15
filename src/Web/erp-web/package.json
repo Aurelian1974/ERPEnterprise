@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:decimal": "node scripts/check-decimal-text.mjs",
+    "check:disable": "node scripts/check-eslint-disable.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",

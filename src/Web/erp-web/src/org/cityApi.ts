@@ -5,6 +5,11 @@ import { t } from '../i18n';
 
 export type CityOption = components['schemas']['CityOptionDto'];
 
+export const cityKeys = {
+  /** Primele localitati ale judetului, impreuna cu cea deja aleasa. */
+  first: (county: string, sirutaCode: number | null) => ['core', 'cities', county, 'first', sirutaCode] as const,
+};
+
 /** Localitatile SIRUTA ale judetului care incep cu textul dat (fara diacritice), cel mult 30; sirutaCode = si cea aleasa. */
 export async function searchCities(county: string, search: string, sirutaCode?: number | null): Promise<CityOption[]> {
   return unwrap(

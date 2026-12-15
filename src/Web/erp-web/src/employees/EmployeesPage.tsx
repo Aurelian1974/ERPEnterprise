@@ -15,7 +15,8 @@ import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { HistoryView } from '../partners/PartnerTabs';
 import { isoToRo, roToIso } from '../partners/partnerModel';
-import { Pager, useDebounced } from '../partners/PartnersPage';
+import { useDebounced } from '../components/useDebounced';
+import { Pager } from '../partners/PartnersPage';
 import {
   employeeApi,
   employeeKeys,
@@ -27,6 +28,8 @@ import {
   type EmployeeDetail,
   type EmployeeLookups,
 } from './employeeApi';
+
+import { useFormReset } from '../components/useFormReset';
 
 function useSelection() {
   const [params, setParams] = useSearchParams();
@@ -375,7 +378,7 @@ function EmployeeForm({
     resolver: zodResolver(employeeSchema) as Resolver<EmployeeInput, unknown, EmployeeValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [employee?.id, employee?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [employee?.id, employee?.rowVersion]);
   const guard = useUnsavedChanges(form.formState.isDirty);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();

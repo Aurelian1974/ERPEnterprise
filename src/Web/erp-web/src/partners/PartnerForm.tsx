@@ -32,6 +32,8 @@ import {
 } from './partnerApi';
 import { anafToForm, applies, fromFormProps, propError, propKey, toFormProps, type PropInput } from './partnerModel';
 
+import { useFormReset } from '../components/useFormReset';
+
 const propValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
 
 function partnerSchema(definitions: readonly PropertyDefinition[], isNew: boolean) {
@@ -228,7 +230,7 @@ export function PartnerForm({
     defaultValues: defaults,
   });
   // Dupa salvare sau reincarcare (alt RowVersion) formularul preia datele serverului.
-  useEffect(() => form.reset(defaults), [partner?.id, partner?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [partner?.id, partner?.rowVersion]);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();

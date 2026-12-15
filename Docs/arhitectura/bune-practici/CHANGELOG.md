@@ -2,14 +2,19 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
-## Surse confirmate la bibliografia React din 15.12.2026
+## Modificări după bibliografia React din 15.12.2026
 
-Făcute de Claude după [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) (pasul T6 din [plan](PLAN-STANDARDE.md)). Enunțurile nu s-au schimbat; diferențele, abaterile și propunerile din raport așteaptă decizia lui Aurelian.
+Făcute de Claude după [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) (pasul T6 din [plan](PLAN-STANDARDE.md)). Diferențele, abaterile și propunerile din raport au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS24).
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
 | `UI-03a` | Sursa: `TKDODO-QUERY` în locul deciziei proprii | Sursa citită integral confirmă regula |
 | `UI-01` | Sursa: `TSESLINT-CONFIGS` în locul deciziei proprii | Sursa confirmă configurarea comună, interdicția lui `any` și Prettier; `strict: true` rămâne decizie proprie |
+| `UI-01` | Forma excepției ESLint (`// eslint-disable-next-line <regulă> -- <motiv>`), verificată de `npm run check:disable`; cele 28 de dezactivări fără motiv au dispărut (hook-ul `useFormReset`, funcții scoase din componentă) | Punctul rămas din T2; secțiunea 5 din raport |
+| `UI-03a` | Precizare: și listele de căutare trec prin `useQuery`; aplicată în cele 5 locuri care citeau dintr-un efect | Abaterea C1 |
+| `UI-19` | Nouă (R): un efect numai pentru sincronizarea cu ceva din afara React | `REACT-EFFECT`; propunerea P1, diferențele B1 și B2 |
+| `UI-20` | Nouă (R): cheia interogării cuprinde toate valorile de care depinde și vine din fabrica de chei | `TKDODO-QUERY`; propunerea P2 |
+| `UI-21` | Nouă (R): `setQueryData` numai cu răspunsul serverului după o salvare | `TKDODO-QUERY`; propunerea P3 |
 
 ## Modificări după bibliografia C# din 15.12.2026
 

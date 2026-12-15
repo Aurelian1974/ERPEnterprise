@@ -2,7 +2,7 @@ import { contextName, contextOwner, useContextNode } from '../app/node';
 import { Download, Upload } from 'lucide-react';
 import { OwnerFilter } from '../org/OwnerFilter';
 import { ownerLabel, useOwnerOptions } from '../org/owner';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
 import { LoadError } from '../components/LoadError';
@@ -32,18 +32,9 @@ import { SupplierTermsPanel } from '../purchasing/SupplierTermsPanel';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
 import { blockedText } from './blockApi';
 import { PartnerAddressesTab, PartnerBankAccountsTab, PartnerContactsTab, PartnerHistoryTab } from './PartnerTabs';
+import { useDebounced } from '../components/useDebounced';
 
 type Chip = 'all' | 'customers' | 'suppliers' | 'individuals' | 'anafInactive' | 'blocked';
-
-/** Textul cautat ajunge la server dupa o scurta pauza, nu la fiecare tasta. */
-export function useDebounced(value: string, delay = 250): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
 
 /** Selectia din URL (?id=5 sau ?nou=1), ca fisa sa poata fi deschisa dintr-un link. */
 function useSelection() {

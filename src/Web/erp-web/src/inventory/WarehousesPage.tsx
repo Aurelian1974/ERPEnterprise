@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,7 +16,7 @@ import { applyServerErrors, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { HistoryView } from '../partners/PartnerTabs';
-import { useDebounced } from '../partners/PartnersPage';
+import { useDebounced } from '../components/useDebounced';
 import { KeepersTab } from './KeepersTab';
 import {
   allowsNegativeStock,
@@ -40,6 +40,8 @@ import {
 } from './inventoryApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+
+import { useFormReset } from '../components/useFormReset';
 
 const ManagePermission = 'Inv.Warehouse.Manage';
 const BlockPermission = 'Inv.Warehouse.Block';
@@ -451,7 +453,7 @@ function WarehouseForm({
     resolver: zodResolver(warehouseSchema) as Resolver<WarehouseInput, unknown, WarehouseValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [warehouse?.id, warehouse?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [warehouse?.id, warehouse?.rowVersion]);
   const guard = useUnsavedChanges(form.formState.isDirty);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();

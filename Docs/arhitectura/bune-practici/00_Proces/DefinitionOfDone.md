@@ -40,6 +40,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 - [ ] Orice salvare are feedback, fără flicker la reîncărcare (`UI-11`, `UI-12`).
 - [ ] Fișele nu pierd modificările nesalvate fără confirmare (`UI-18`).
+- [ ] Nicio dezactivare ESLint fără regulă și motiv; efectele numai pentru sincronizări din afara React (`UI-01`, `UI-19`).
 - [ ] Culorile vin din tokeni, nicio suprafață nu e albă, zonele se diferențiază și contrastul e calculat (`UI-13`–`UI-17`).
 - [ ] Sumele nu se calculează cu `number`; acțiunile se ascund sau se dezactivează după permisiuni (`UI-05`, `UI-07`).
 - [ ] Textele sunt în fișierul de traduceri; tipurile API sunt regenerate după o schimbare de contract (`UI-03`, `UI-06`).

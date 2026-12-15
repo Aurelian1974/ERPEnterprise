@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDebounced } from '../components/useDebounced';
 import { t, type TextKey } from '../i18n';
 import {
   catalogApi,
@@ -113,6 +114,12 @@ export function ItemReferencesTab({
   );
 }
 
+interface PartnerChoice {
+  readonly id: number;
+  readonly name: string;
+  readonly code: string;
+}
+
 function ReferenceForm({
   itemId,
   reference,
@@ -129,8 +136,9 @@ function ReferenceForm({
   const [type, setType] = useState<1 | 2>((reference?.referenceType ?? 2) as 1 | 2);
   const [partnerId, setPartnerId] = useState<number | null>(reference?.partnerId ?? null);
   const [search, setSearch] = useState('');
-  const [partners, setPartners] = useState<{ id: number; name: string; code: string }[]>(
-    reference === undefined ? [] : [{ id: reference.partnerId, name: reference.partnerName, code: reference.partnerCode }],
+  // Partenerul ales se tine minte cu nume si cod, ca sa ramana in lista si cand cautarea nu-l mai aduce.
+  const [chosen, setChosen] = useState<PartnerChoice | undefined>(
+    reference === undefined ? undefined : { id: reference.partnerId, name: reference.partnerName, code: reference.partnerCode },
   );
   const [code, setCode] = useState(reference?.code ?? '');
   const [description, setDescription] = useState(reference?.description ?? '');
@@ -149,28 +157,23 @@ function ReferenceForm({
           isActive !== reference.isActive,
   );
 
-  // Partenerii cu rolul ales care incep cu textul cautat; cel deja ales ramane in lista.
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(() => {
-      void searchPartnersByRole(search, type).then(
-        (list) => {
-          if (live) {
-            setPartners((current) => {
-              const chosen = current.find((p) => p.id === partnerId);
-              const found = list.map((p) => ({ id: p.id, name: p.name, code: p.code }));
-              return chosen === undefined || found.some((p) => p.id === chosen.id) ? found : [chosen, ...found];
-            });
-          }
-        },
-        () => undefined,
-      );
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [search, type, partnerId]);
+  // Partenerii cu rolul ales care incep cu textul cautat (UI-03a); cel deja ales ramane in lista.
+  const text = useDebounced(search).trim();
+  const found = useQuery({
+    queryKey: catalogKeys.partnersByRole(type, text),
+    queryFn: () => searchPartnersByRole(text, type),
+    placeholderData: keepPreviousData,
+    retry: false,
+  }).data;
+  const partners = useMemo<PartnerChoice[]>(() => {
+    const list = (found ?? []).map((p) => ({ id: p.id, name: p.name, code: p.code }));
+    const kept = partnerId === null || chosen?.id !== partnerId ? undefined : chosen;
+    return kept === undefined || list.some((p) => p.id === kept.id) ? list : [kept, ...list];
+  }, [found, chosen, partnerId]);
+  const choosePartner = (id: number | null) => {
+    setPartnerId(id);
+    setChosen(id === null ? undefined : partners.find((p) => p.id === id));
+  };
 
   const save = async () => {
     setError(undefined);
@@ -233,7 +236,7 @@ function ReferenceForm({
         </label>
         <label className="field">
           <span className="label">{t('itemRef.partner')} *</span>
-          <select className="cell-input" value={partnerId ?? ''} onChange={(e) => setPartnerId(e.target.value === '' ? null : Number(e.target.value))}>
+          <select className="cell-input" value={partnerId ?? ''} onChange={(e) => choosePartner(e.target.value === '' ? null : Number(e.target.value))}>
             <option value="">{t('itemRef.choosePartner')}</option>
             {partners.map((p) => (
               <option key={p.id} value={p.id}>

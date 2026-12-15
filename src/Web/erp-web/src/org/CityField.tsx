@@ -1,9 +1,12 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useController, useWatch, type Control, type FieldValues, type Path, type PathValue, type UseFormReturn } from 'react-hook-form';
 import { DropDownListComponent, type FilteringEventArgs } from '@syncfusion/ej2-react-dropdowns';
 import { FieldIdPrefix, TextField } from '../components/Field';
 import { t } from '../i18n';
-import { cityLabel, searchCities, type CityOption } from './cityApi';
+import { cityKeys, cityLabel, searchCities, type CityOption } from './cityApi';
+
+const noCities: readonly CityOption[] = [];
 
 /** Campurile de adresa comune formularelor (firma, punct de lucru, locatie, adresele firmei si ale partenerului). */
 interface AddressFields {
@@ -76,24 +79,17 @@ function SirutaSelect<T extends FieldValues & AddressFields>({
   const value = (code.field.value as number | null | undefined) ?? null;
   const text = (city.field.value as string | null) ?? '';
   const known = useRef(new Map<number, CityOption>());
-  const [first, setFirst] = useState<CityOption[]>([]);
-
-  // Primele localitati ale judetului (resedintele intai) si cea aleasa, o singura data pe judet.
-  useEffect(() => {
-    let active = true;
-    void searchCities(county, '', form.getValues('citySirutaCode' as Path<T>) as number | null).then(
-      (list) => {
-        if (active) {
-          list.forEach((c) => known.current.set(c.sirutaCode, c));
-          setFirst(list);
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [county, form]);
+  // Primele localitati ale judetului (resedintele intai) si cea aleasa, o singura data pe judet: localitatea aleasa la
+  // intrarea in judet intra in cheie, alegerile urmatoare nu reincarca lista.
+  const [seed, setSeed] = useState({ county, code: value });
+  if (seed.county !== county) {
+    setSeed({ county, code: value });
+  }
+  const { data: first = noCities } = useQuery({
+    queryKey: cityKeys.first(seed.county, seed.code),
+    queryFn: () => searchCities(seed.county, '', seed.code),
+    retry: false,
+  });
 
   const options = (list: readonly CityOption[]) => list.map((c) => ({ value: String(c.sirutaCode), text: cityLabel(c) }));
   const data = useMemo(() => options(first), [first]);
@@ -128,7 +124,8 @@ function SirutaSelect<T extends FieldValues & AddressFields>({
         filterBarPlaceholder={t('city.search')}
         filtering={filtering}
         select={(args: { itemData: { value?: unknown } | null }) => {
-          const chosen = known.current.get(Number(args.itemData?.value));
+          const sirutaCode = Number(args.itemData?.value);
+          const chosen = known.current.get(sirutaCode) ?? first.find((c) => c.sirutaCode === sirutaCode);
           if (chosen === undefined) {
             return;
           }

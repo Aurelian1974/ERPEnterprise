@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,6 +15,8 @@ import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { orgApi, orgKeys, useNumberSeries, useOrgLookups, useOrgTree, type NumberSeries } from '../org/orgApi';
 import { SeriesRules } from './SeriesRules';
+
+import { useFormReset } from '../components/useFormReset';
 
 const fiscalPill = (series: NumberSeries) => (series.isFiscal ? t('series.fiscal') : t('common.none'));
 
@@ -185,7 +187,7 @@ function SeriesForm({
           autoRollover: series.autoRollover,
         };
   const form = useForm<SeriesValues>({ resolver: zodResolver(seriesSchema) as Resolver<SeriesValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [series?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [series?.id]);
   const [prefix, year, nextNumber, padding] = useWatch({ control: form.control, name: ['prefix', 'year', 'nextNumber', 'padding'] });
   const closed = series?.closedAt !== null && series?.closedAt !== undefined;
   const used = series !== undefined && series.usedCount > 0;

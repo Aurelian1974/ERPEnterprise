@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { DropDownListComponent, type FilteringEventArgs } from '@syncfusion/ej2-react-dropdowns';
 import { t } from '../i18n';
 import type { Option } from './Field';
+import { useFirstResults } from './useFirstResults';
 
 /**
  * Alegerea dintr-o lista mare cautata pe server (parteneri, angajati): lista arata optiunea curenta si primele rezultate ale
@@ -30,21 +31,7 @@ export function SearchSelectField<T extends FieldValues>({
   const id = `f-${name.replace(/[^A-Za-z0-9]/g, '-')}`;
   // Proprietati stabile (UI-12): lista initiala se schimba doar cu optiunea curenta; `search` trebuie sa fie o functie stabila
   // (definita in afara componentei sau memorata), altfel filtrul se recreeaza la fiecare randare.
-  const [first, setFirst] = useState<readonly Option[]>([]);
-  useEffect(() => {
-    let active = true;
-    void search('').then(
-      (options) => {
-        if (active) {
-          setFirst(options);
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [search]);
+  const first = useFirstResults(search);
   // Lista se schimba doar cand se schimba continutul (optiunea curenta sau primele rezultate), nu la fiecare randare.
   const key = JSON.stringify([current ?? null, first]);
   const initial = useMemo(() => {

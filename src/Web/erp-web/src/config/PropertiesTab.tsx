@@ -15,6 +15,7 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, required } from '../components/forms';
 import { t, type TextKey } from '../i18n';
 import { partnerKeys, usePartnerLookups } from '../partners/partnerApi';
+import { useFormReset } from '../components/useFormReset';
 
 type Definition = components['schemas']['PropertyDefinitionAdminDto'];
 
@@ -258,7 +259,7 @@ function DefinitionForm({
           options: definition.options.map((o) => ({ id: o.id, code: o.code, label: o.label, isActive: o.isActive })),
         };
   const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [definition?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [definition?.id]);
   const guard = useUnsavedChanges(form.formState.isDirty);
   const options = useFieldArray({ control: form.control, name: 'options' });
   const dataType = useWatch({ control: form.control, name: 'dataType' });

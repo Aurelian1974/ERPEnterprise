@@ -272,6 +272,9 @@ export function CashDocumentPage() {
   );
 }
 
+const dimensionOptions = (dimensions: readonly { id: number; dimensionType: string; code: string; name: string }[], type: string): Option[] =>
+  dimensions.filter((d) => d.dimensionType === type).map((d) => ({ value: String(d.id), text: `${d.code} · ${d.name}` }));
+
 function CashDocumentForm({
   document,
   lookups,
@@ -347,10 +350,8 @@ function CashDocumentForm({
   const needsCounter = (index: number) => lookups.operationTypes.find((o) => o.id === watchedLines[index]?.operationTypeId)?.requiresCounterAccount === true;
   // Contul contabil pe linie (C2 3.3): obligatoriu cand tipul nu are cont corespondent (alte incasari / plati); altfel il inlocuieste pe al tipului.
   const typeAccount = (index: number) => lookups.operationTypes.find((o) => o.id === watchedLines[index]?.operationTypeId)?.counterGlAccountCode ?? undefined;
-  const dimensionOptions = (type: string): Option[] =>
-    lookups.dimensions.filter((d) => d.dimensionType === type).map((d) => ({ value: String(d.id), text: `${d.code} · ${d.name}` }));
-  const costCenters = useMemo(() => dimensionOptions('COST_CENTER'), [lookups.dimensions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const projects = useMemo(() => dimensionOptions('PROJECT'), [lookups.dimensions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const costCenters = useMemo(() => dimensionOptions(lookups.dimensions, 'COST_CENTER'), [lookups.dimensions]);
+  const projects = useMemo(() => dimensionOptions(lookups.dimensions, 'PROJECT'), [lookups.dimensions]);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: cashKeys.all });

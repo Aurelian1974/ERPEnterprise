@@ -53,5 +53,8 @@ jobs:
       - name: Zecimalele text (UI-05)
         run: npm run check:decimal
 
+      - name: Dezactivările ESLint cu motiv (UI-01)
+        run: npm run check:disable
+
       - name: Teste
         run: npm test

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,8 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, required } from '../components/forms';
 import { t } from '../i18n';
 import { orgApi, orgKeys, useOrgLookups, type AddressType } from '../org/orgApi';
+
+import { useFormReset } from '../components/useFormReset';
 
 const addressTypeSchema = z.object({
   code: required.regex(/^[A-Z][A-Z0-9_]{0,29}$/, t('addressType.codeInvalid')),
@@ -80,7 +82,7 @@ function AddressTypeForm({ type, onDone }: { readonly type: AddressType | undefi
       ? { code: '', name: '', sortOrder: 100, isActive: true }
       : { code: type.code, name: type.name, sortOrder: type.sortOrder, isActive: type.isActive };
   const form = useForm<AddressTypeValues>({ resolver: zodResolver(addressTypeSchema) as Resolver<AddressTypeValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [type?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [type?.id]);
   const guard = useUnsavedChanges(form.formState.isDirty);
 
   const submit = form.handleSubmit(

@@ -31,6 +31,7 @@ import {
 } from './itemApi';
 import { CnCodePicker } from './CnCodePicker';
 import { ItemCpvField } from './ItemCpvField';
+import { useFormReset } from '../components/useFormReset';
 
 const measure = z
   .string()
@@ -202,7 +203,7 @@ export function ItemForm({
   const schema = useMemo(() => itemSchema(definitions, isNew), [definitions, isNew]);
   const defaults = useMemo(() => defaultsFor(item, lookups), [item, lookups]);
   const form = useForm<ItemInput, unknown, ItemValues>({ resolver: zodResolver(schema) as Resolver<ItemInput, unknown, ItemValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [item?.id, item?.rowVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [item?.id, item?.rowVersion]);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();

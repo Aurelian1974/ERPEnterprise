@@ -36,6 +36,7 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS21 | Propunerile din lectura integrală a lui Sommarskog: D2 (a cincea condiție la `SP-27`: SQL dinamic în `TRY…CATCH` care retrimite), D3 (precizarea despre punctele de salvare în `SP-03`), D5 (`SET NOCOUNT ON` în declanșatoarele noi, la `SP-02`). | Aurelian, 15.12.2026 |
 | DS22 | Câmpurile Motiv, Corect, Greșit și Verificare scrise de Claude la T3, T5 și T6 sunt validate fără corecturi, pe tabelul celor 133 de blocuri de reguli; motivul lui `UI-14` rămâne trimiterea la decizia din 20.11.2026. | Aurelian, 15.12.2026 |
 | DS23 | Raportul bibliografiei C# (T5): toate punctele aprobate cu recomandările lui Claude. B1 și B2: `NET-10` aliniată la RFC 9457 (mesajul în `detail`, `type` = `about:blank`), cu 401 și 503. B3: `TST-07` rescrisă după practică. B4 și B6: nicio schimbare. B5: `ConfigureAwait(false)` rămâne obicei, fără regulă (recomandarea lăsa alegerea deschisă; Claude a ales varianta fără schimbare, de revăzut dacă Aurelian vrea regulă). C1 și P3: `NET-15` corectată și verificată la compilare. C2: excepție marcată în `CommandRunner`. P1 și P2: regulile `NET-27` (O) și `NET-28` (R). | Aurelian, 15.12.2026 |
+| DS24 | Raportul bibliografiei React (T6): toate punctele aprobate cu recomandările lui Claude. B1: repornirea formularelor rămâne pe efect, strânsă în hook-ul comun `useFormReset`. B2 și B3: fără rescriere. B4: hotărârea la T11, cu `stylistic-type-checked` în măsurătoare. C1: cele 5 liste de căutare trecute pe `useQuery`. C2: un singur `useDebounced`. Forma excepției ESLint: `// eslint-disable-next-line <regulă> -- <motiv>`, verificată de `npm run check:disable`. P1–P3: regulile `UI-19`–`UI-21` (R). | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -105,8 +106,8 @@ Repartizare de lucru; se confirmă la pasul fiecărei arii. O regulă are o sing
 | `02_CSharp/ErrorHandling_Logging` | `NET-09`, `NET-11`, `NET-12`, `NET-18` | |
 | `02_CSharp/Security` | `NET-17`, `NET-23`, `SEC-01`–`SEC-07` | |
 | `02_CSharp/Testing` | `TST-01`–`TST-05`, `TST-07`–`TST-10` | |
-| `03_React/Components` | `UI-02`, `UI-09`, `UI-12` | |
-| `03_React/State_DataFetching` | `UI-03a` (TanStack Query), `UI-10` | |
+| `03_React/Components` | `UI-02`, `UI-09`, `UI-12`, `UI-19` | |
+| `03_React/State_DataFetching` | `UI-03a` (TanStack Query), `UI-10`, `UI-20`, `UI-21` | |
 | `03_React/Forms_Validation` | `UI-04`, `UI-07`, `UI-11`, `UI-18` | |
 | `03_React/UI_DesignSystem` | `UI-13`–`UI-17` | |
 | `04_TypeScript/Types` | `UI-01` | |
@@ -180,24 +181,22 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | T4c | Regulile validate după T4: `SP-26`, `SP-27`, `SP-28`, `SQL-26`, `MIG-08`; verificarea automată a lui `SP-25` (DS17, DS18) | Da (reguli noi, validate) | Făcut, 15.12.2026: 129 de reguli; verificarea `SP-25` a trecut fără nicio corectură (1.273 de proceduri cu `@CompanyId`, 153 cu excepția marcată) |
 | T4b | Teste de integrare pentru cele 6 proceduri cu `TRY…CATCH`: ramura cu eroarea prinsă, în tranzacția pipeline-ului, urmată de o scriere; corectură unde defectul e real (DS15) | Nu | Făcut, 15.12.2026: patru proceduri (`fin.usp_PaymentProposal_Save` și cele trei `…_Ensure` de setări) doar traduc sau retrimit eroarea, deci nu au defect; `core.usp_ItemVariant_Ensure` și `core.usp_ItemVariant_Generate` înghițeau eroarea 547 și picau cu 3930 în tranzacția apelantului când varianta implicită era încă referită (test nou, picat înainte de corectură). Corectate: `XACT_ABORT` oprit numai pe durata ștergerii, cu `-- SP-27, exceptie:` |
 | T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | Migrarea făcută, 15.12.2026: 43 de reguli (`NET`, `SEC`, `TST`) în șapte fișiere din `02_CSharp` și trei din `05_ERP_Domain` (`Money_Rounding`, `Localization`, `Fiscal_eFactura_SAFT`), cu textul vechi în „Detalii”; `BACKEND_NET.md`, `SECURITATE.md` și `TESTE.md` au dispărut. Bibliografia făcută, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-CSHARP.md](RAPORT-BIBLIOGRAFIE-CSHARP.md)): cele 4 surse citite integral; 3 reguli au primit sursă; cele 6 diferențe, 2 abateri și 3 propuneri aprobate și aplicate (DS23). **Încheiat** |
-| T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | Migrarea făcută, 15.12.2026: 18 reguli `UI` în șase fișiere, `UI-03` împărțită în `UI-03a` și `UI-03b`, `UI-05`, `UI-06` și `UI-08` în `05_ERP_Domain`; `FRONTEND_REACT.md` a dispărut, deci toate cele 124 de reguli sunt în structura nouă. Bibliografia făcută, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-REACT.md](RAPORT-BIBLIOGRAFIE-REACT.md)): cele 3 surse citite integral; 2 reguli au primit sursă; 4 diferențe (B1–B4), 2 abateri ale codului (C1–C2), forma excepției ESLint și 3 propuneri (P1–P3) așteaptă decizia lui Aurelian |
+| T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | Migrarea făcută, 15.12.2026: 18 reguli `UI` în șase fișiere, `UI-03` împărțită în `UI-03a` și `UI-03b`, `UI-05`, `UI-06` și `UI-08` în `05_ERP_Domain`; `FRONTEND_REACT.md` a dispărut, deci toate cele 124 de reguli sunt în structura nouă. Bibliografia făcută, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-REACT.md](RAPORT-BIBLIOGRAFIE-REACT.md)): cele 3 surse citite integral; 2 reguli au primit sursă; cele 4 diferențe, 2 abateri, forma excepției ESLint și 3 propuneri aprobate și aplicate (DS24). **Încheiat** |
 | T7 | `05_ERP_Domain`: hărțile, regulile mutate, candidatele `DE CONFIRMAT` din cod; sursele fiscale de nivel 1 citite efectiv | Numai ce aprobă Aurelian | De făcut |
 | T8 | Rutarea: indexul complet, `AGENTS.md`, instrucțiunile, regulile `.claude`, `.github/README.md`; verificare că regulile globale se încarcă o singură dată | Nu | De făcut |
 | T9 | Agentul de revizuire (`.claude/agents/code-reviewer.md`) și `build/prepare-review.ps1`; legătura cu `erp-autonomous` | Nu | De făcut |
 | T10 | Proba cu defecte plantate: o încălcare obligatorie din fiecare arie, o schimbare în afara scopului, o excepție corect marcată; raport cu ce a prins, ce a ratat, ce a semnalat fără temei | Propuneri de formulare, neaplicate | De făcut |
-| T11 | Măsurarea `strict-type-checked` (numai numere), apoi activarea a ce aprobă Aurelian | Nu | De făcut |
+| T11 | Măsurarea `strict-type-checked` și `stylistic-type-checked` (numai numere; DS24), apoi activarea a ce aprobă Aurelian | Nu | De făcut |
 
 ## 7. Rămase de făcut
 
 - Pașii T7–T11.
-- Din T6: deciziile lui Aurelian la [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md): B1–B4, C1–C2, forma excepției ESLint (secțiunea 5), P1–P3.
 - Din T5: regulile `SEC` nu au nicio sursă citită în bibliografie (OWASP are numai pagina de SQL injection).
 - Din T4b: `core.usp_ItemVariant_Generate` e probată numai prin comandă (`GenerateItemVariants`); ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție, deci alte ramuri cu eroare ale serviciilor apelate așa nu sunt probate în tranzacție.
 - Din T4: Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20` se discută la documentul 06 Securitate.
 - Din T4: anexele lui Sommarskog (servere legate, CLR, Service Broker) sunt necitite: tehnologii nefolosite în proiect. Părțile 1–3 sunt citite integral, iar constatările D1–D6 sunt închise ([raport](RAPORT-BIBLIOGRAFIE-SQL.md), secțiunea 7).
 - Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7.
 - Din T2: revizuirea, severitățile și cerința pasului sunt scrise, dar se aplică abia de la T9 (agentul și `build/prepare-review.ps1`); încadrările pe severități sunt propuse și se ajustează după T10. Interdicția de scriere în fișierele de reguli (DS10) se pune în permisiuni la T8.
-- Din T2: 28 din cele 30 de comentarii `eslint-disable` din interfață nu au motiv scris; forma propusă e în [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md), secțiunea 5, și așteaptă decizia.
 - Din T2: punctul de checklist despre lista „Rămase de făcut” și pasul 9 din `erp-vertical-slice` erau trunchiate din 15.12.2026 (commitul `c7e173a6`, textul de după „iar lista” lipsea); au fost completate după regula din `AGENTS.md`. De confirmat de Aurelian că formularea e cea dorită.
 - `Docs/PLAN_Bune_practici.md` (propunerea inițială) rămâne în depozit până când Aurelian spune că se poate șterge.
 

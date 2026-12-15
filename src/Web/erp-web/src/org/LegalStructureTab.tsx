@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { buildLegalStructure, percentValue, type LegalNode } from './legalStruct
 import { orgApi, orgKeys, type OrgLookups, type Shareholding } from './orgApi';
 import { countryOptions } from './OrgForms';
 import type { OrgTree } from './orgTree';
+import { useFormReset } from '../components/useFormReset';
 
 function LegalTree({ nodes }: { readonly nodes: readonly LegalNode[] }) {
   return (
@@ -108,7 +109,7 @@ export function LegalStructureTab({
     resolver: zodResolver(shareholdingSchema) as Resolver<ShareholdingInput, unknown, ShareholdingValues>,
     defaultValues: defaults,
   });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   const holderKind = useWatch({ control: form.control, name: 'holderKind' });
   const kindOptions: Option[] = [

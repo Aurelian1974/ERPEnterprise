@@ -1,6 +1,6 @@
 # Bune practici · Raportul bibliografiei React și TypeScript (pasul T6)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T6, 15.12.2026. Confruntă regulile `UI` din [03_React](03_React/Components.md), [04_TypeScript](04_TypeScript/Types.md) și [05_ERP_Domain](05_ERP_Domain/Money_Rounding.md) cu sursele deschise din [SURSE.md](SURSE.md) și cu codul din `src/Web/erp-web/src`. Nu e o parte cu reguli: se retrage când deciziile din secțiunile 3–6 sunt luate. Confirmările (secțiunea 2) sunt aplicate; restul așteaptă decizia lui Aurelian (DS5).
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T6, 15.12.2026. Confruntă regulile `UI` din [03_React](03_React/Components.md), [04_TypeScript](04_TypeScript/Types.md) și [05_ERP_Domain](05_ERP_Domain/Money_Rounding.md) cu sursele deschise din [SURSE.md](SURSE.md) și cu codul din `src/Web/erp-web/src`. Nu e o parte cu reguli: se retrage când deciziile din secțiunile 3–6 sunt luate. **Stare: închis.** Confirmările (secțiunea 2) sunt aplicate; punctele din secțiunile 3–6 au fost aprobate de Aurelian pe 15.12.2026 cu recomandările de mai jos și sunt aplicate (decizia DS24; schimbările pe reguli, în [jurnal](CHANGELOG.md#modificări-după-bibliografia-react-din-15122026)). După aplicare au rămas 3 dezactivări ESLint, toate cu motiv: cele 5 de la `useMemo` au dispărut prin scoaterea funcțiilor din componentă.
 
 ## 1. Ce s-a citit
 

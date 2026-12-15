@@ -2,7 +2,7 @@ import { contextName, contextOwner, useContextNode } from '../app/node';
 import { Download, Upload } from 'lucide-react';
 import { OwnerFilter } from '../org/OwnerFilter';
 import { ownerLabel, useOwnerOptions } from '../org/owner';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { ItemStockTab } from '../inventory/ItemStockTab';
 import { ItemPurchaseTab } from '../purchasing/ItemPurchaseTab';
@@ -48,16 +48,10 @@ import {
   type ItemLookups,
 } from './itemApi';
 
-type Chip = 'all' | 'stockable' | 'nonStockable';
+import { useDebounced } from '../components/useDebounced';
+import { useFormReset } from '../components/useFormReset';
 
-function useDebounced(value: string, delay = 250): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
+type Chip = 'all' | 'stockable' | 'nonStockable';
 
 /** Selectia din URL (?id=5 sau ?nou=1), ca fisa sa poata fi deschisa dintr-un link. */
 function useSelection() {
@@ -565,7 +559,7 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
           isActive: barcode.isActive,
         };
   const form = useForm<BarcodeValues>({ resolver: zodResolver(barcodeSchema) as Resolver<BarcodeValues>, defaultValues: defaults });
-  useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFormReset(form, defaults, [selected]);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   const units = useMemo(() => new Map(lookups.units.map((u) => [u.id, u])), [lookups.units]);
   const set = lookups.uomSets.find((s) => s.id === item.uomSetId);
