@@ -9,7 +9,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
 
     SELECT TOP (200) pp.Id, pp.Number, pp.Name, pp.ProposalDate, pp.PlannedPaymentDate, pp.TotalAmountRon, pp.Status, pp.RequiredApprovalLevel,
         pp.CurrentApprovalLevel, uc.DisplayName AS CreatedByName,

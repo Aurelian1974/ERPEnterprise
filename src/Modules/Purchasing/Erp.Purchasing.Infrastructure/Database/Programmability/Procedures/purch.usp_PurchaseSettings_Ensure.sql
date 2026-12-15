@@ -26,7 +26,7 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM purch.PurchaseSettings WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId)
             INSERT INTO purch.PurchaseSettings (CompanyId, CreatedBy) VALUES (@CompanyId, @UserId);
 
-        DECLARE @Year smallint = YEAR(SYSDATETIME());
+        DECLARE @Year smallint = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date));
         DECLARE @Series TABLE (Code nvarchar(50) NOT NULL, Prefix nvarchar(20) NOT NULL);
         INSERT INTO @Series (Code, Prefix) VALUES
             (N'Purchasing.PurchaseRequest', N'RF'), (N'Purchasing.PurchaseNeed', N'NC'), (N'Purchasing.RequestForQuotation', N'CO'),

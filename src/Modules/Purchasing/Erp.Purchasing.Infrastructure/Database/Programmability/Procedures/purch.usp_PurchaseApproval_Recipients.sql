@@ -10,7 +10,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     DECLARE @Number nvarchar(50), @Level tinyint, @CostCenter int, @SubmittedAt datetime2(3), @Author int, @Requester int, @Submitter int, @Status tinyint;
 
     IF @DocumentType = 'PurchaseOrder'

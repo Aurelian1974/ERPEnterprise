@@ -10,7 +10,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
 
     SELECT d.CompanyId, d.DocumentType, d.DocumentId, d.Number, d.[Level],
            (SELECT COUNT(*) FROM purch.PurchaseApprovalRuleUser AS ru JOIN core.[User] AS u ON u.Id = ru.UserId AND u.IsActive = 1

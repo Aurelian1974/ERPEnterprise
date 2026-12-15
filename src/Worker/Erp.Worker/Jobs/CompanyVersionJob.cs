@@ -7,7 +7,7 @@ namespace Erp.Worker.Jobs;
 
 /// <summary>
 /// Jobul zilnic al datelor firmelor (02.01, 3.6 punctul 2): aplica versiunile programate a caror data a sosit (de exemplu „TVA la
-/// încasare de la 01.03”), prin core.usp_CompanyVersion_Apply. Ziua e cea UTC, ca la salvare.
+/// încasare de la 01.03”), prin core.usp_CompanyVersion_Apply. Ziua e cea a Romaniei, ca la salvare.
 /// </summary>
 public sealed class CompanyVersionJob(Func<SqlConnection> connect, TimeProvider clock, ILogger<CompanyVersionJob> log)
 {

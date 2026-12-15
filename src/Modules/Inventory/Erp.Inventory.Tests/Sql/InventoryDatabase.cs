@@ -92,7 +92,7 @@ public sealed class InventoryDatabase(SqlServerFixture sql) : IAsyncLifetime
                 INSERT INTO core.NumberSeries (CompanyId, BranchId, DocumentTypeId, Prefix, [Year], NextNumber, Padding, IsFiscal, IsDefault, FirstNumber, CreatedBy)
                 SELECT @CompanyId, NULL, t.Id, CONCAT(N'INV', t.Id), y.[Year], 1, 6, 0, 1, 1, 1
                 FROM core.DocumentType AS t
-                CROSS JOIN (VALUES (YEAR(SYSDATETIME())), (YEAR(SYSDATETIME()) - 1)) AS y ([Year])
+                CROSS JOIN (VALUES (YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))), (YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)) - 1)) AS y ([Year])
                 WHERE t.ModuleCode = N'Inventory';
                 """, new { CompanyId = company });
         }

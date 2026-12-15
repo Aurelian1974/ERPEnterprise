@@ -26,7 +26,7 @@ BEGIN
             INSERT INTO sales.SalesSettings (CompanyId, DefaultPaymentMethodId, CreatedBy)
             VALUES (@CompanyId, (SELECT Id FROM core.PaymentMethod WHERE CodeKey = N'OP' AND IsActive = 1), @UserId);
 
-        DECLARE @Year smallint = YEAR(SYSDATETIME());
+        DECLARE @Year smallint = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date));
         DECLARE @Series TABLE (Code nvarchar(50) NOT NULL, Prefix nvarchar(20) NOT NULL, IsFiscal bit NOT NULL);
         INSERT INTO @Series (Code, Prefix, IsFiscal) VALUES
             (N'Sales.Quote', N'OV', 0), (N'Sales.Order', N'CV', 0), (N'Sales.Proforma', N'PF', 0), (N'Sales.DeliveryOrder', N'DL', 0),

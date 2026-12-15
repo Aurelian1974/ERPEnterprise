@@ -214,7 +214,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
     [Fact]
     public async Task Empty_code_is_allocated_from_the_partner_series_of_the_current_company()
     {
-        var year = (short)DateTime.UtcNow.Year;
+        var year = (short)RomaniaTime.Today(TimeProvider.System).Year;
         await Send(new SaveNumberSeries(null, database.CompanyId, null, "Core.Partner", "PART", year, 1, 5, false, true, true, null));
 
         var first = await Send(Legal(null, "Furnizor Ambalaje SRL", NewFiscalCode(), customer: false, supplier: true));
@@ -238,7 +238,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
             FROM core.PrecisionPolicy WHERE Code = N'STANDARD';
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """);
-        var year = DateTime.UtcNow.Year;
+        var year = RomaniaTime.Today(TimeProvider.System).Year;
 
         var first = await Send(Legal(null, "Primul fara cod", NewFiscalCode(), customer: false, supplier: true), companyId);
         var second = await Send(Legal(null, "Al doilea fara cod", NewFiscalCode(), customer: false, supplier: true), companyId);
@@ -258,7 +258,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
     public async Task A_code_already_taken_is_skipped_when_allocating_from_the_series()
     {
         await using var connection = new SqlConnection(database.ConnectionString);
-        var year = DateTime.UtcNow.Year;
+        var year = RomaniaTime.Today(TimeProvider.System).Year;
         var companyId = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, VatOnCollection, TradeRegisterNo, Address, City, CountyCode, CountryCode,
                 DefaultPrecisionPolicyId, IncludeInConsolidation, IsActive, CreatedBy)

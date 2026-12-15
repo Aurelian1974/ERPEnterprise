@@ -36,7 +36,7 @@ public sealed class InvoiceMatchingIntegrationTests : ReceiptTestBase, IClassFix
     [Fact]
     public async Task The_exception_log_period_is_in_Romanian_days_not_UTC_days()
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+        var zone = RomaniaTime.Zone;
         var day = new DateOnly(2026, 7, 15);
         var occurredUtc = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(0, 30)), zone);
         Assert.Equal(day.AddDays(-1), DateOnly.FromDateTime(occurredUtc));

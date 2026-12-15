@@ -234,9 +234,9 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
     public IAsyncDisposable Start()
     {
         var jobs = new RecurringJobManager(storage);
-        // 02.01, 3.4: zilnic, imediat dupa miezul noptii UTC; autentificarea (core.v_UserLoginStatus) refuza accesul de la miezul noptii Romaniei, cu 2-3 ore inainte.
+        // 02.01, 3.4: zilnic, imediat dupa miezul noptii Romaniei (ziua folosita si de autentificare, core.v_UserLoginStatus; NET-29).
         jobs.AddOrUpdate<UserAccessExpirationJob>(UserAccessExpirationJob.Id, job => job.RunAsync(CancellationToken.None), "5 0 * * *",
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.01, 4.7 si 5: notificarile zilnice si rezumatul pe email la 07:00 ora Romaniei, mesajele outbox esuate din ora in ora.
         jobs.AddOrUpdate<CoreNotificationsJob>(CoreNotificationsJob.DailyId, job => job.RunDailyAsync(CancellationToken.None), "0 7 * * *",
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
@@ -247,8 +247,9 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         jobs.AddOrUpdate<CoreNotificationsJob>(CoreNotificationsJob.HourlyId, job => job.RunHourlyAsync(CancellationToken.None), "15 * * * *",
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        // Versiunile de firma programate intra in vigoare in ziua lor, imediat dupa miezul noptii Romaniei (NET-29).
         jobs.AddOrUpdate<CompanyVersionJob>(CompanyVersionJob.Id, job => job.RunAsync(CancellationToken.None), "2 0 * * *",
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+            new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });
         // 02.01, 4.3: cursurile BNR, in zilele lucratoare dupa ora publicarii (ora Romaniei).
         jobs.AddOrUpdate<BnrRatesJob>(BnrRatesJob.Id, job => job.RunAsync(CancellationToken.None), BnrRatesJob.Schedule,
             new RecurringJobOptions { TimeZone = BnrRatesJob.Romania });

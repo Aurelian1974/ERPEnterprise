@@ -27,7 +27,7 @@ BEGIN
         SUM(CASE WHEN Direction = 1 AND Status = 2 THEN 1 ELSE 0 END) AS DepositedCount,
         ISNULL(SUM(CASE WHEN Direction = 2 AND Status = 1 THEN Amount END), 0) AS IssuedToPay,
         SUM(CASE WHEN Direction = 2 AND Status = 1 THEN 1 ELSE 0 END) AS IssuedToPayCount,
-        ISNULL(SUM(CASE WHEN Status = 4 AND YEAR(MaturityDate) = ISNULL(@Year, YEAR(SYSUTCDATETIME())) THEN Amount END), 0) AS Refused,
-        SUM(CASE WHEN Status = 4 AND YEAR(MaturityDate) = ISNULL(@Year, YEAR(SYSUTCDATETIME())) THEN 1 ELSE 0 END) AS RefusedCount
+        ISNULL(SUM(CASE WHEN Status = 4 AND YEAR(MaturityDate) = ISNULL(@Year, YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))) THEN Amount END), 0) AS Refused,
+        SUM(CASE WHEN Status = 4 AND YEAR(MaturityDate) = ISNULL(@Year, YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))) THEN 1 ELSE 0 END) AS RefusedCount
     FROM fin.CommercialPaper WHERE CompanyId = @CompanyId AND CurrencyCode = 'RON';
 END;

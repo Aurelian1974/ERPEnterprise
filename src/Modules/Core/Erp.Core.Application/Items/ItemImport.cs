@@ -141,7 +141,7 @@ internal sealed class ExportItemsHandler(IItemStore store, IPartnerSpreadsheet s
             Number(r.NetWeightKg), Number(r.GrossWeightKg), Number(r.VolumeM3), PartnerSheet.YesNoText(r.IsActive),
         ]).ToList();
         var lookups = await store.GetLookupsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        var stamp = clock.GetLocalNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var stamp = RomaniaTime.Today(clock).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return new FileDto($"articole-{stamp}.xlsx", FileDto.Xlsx, spreadsheet.Write(ItemSheet.Definition, values, ItemSheet.Lists(lookups)));
     }
 }

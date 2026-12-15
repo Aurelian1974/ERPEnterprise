@@ -29,7 +29,7 @@ BEGIN
 
     -- Identitatea in care decide utilizatorul (A2, Nucleu 3.4): el insusi, daca e aprobator al nivelului, altfel un aprobator pe care il inlocuieste azi
     -- (core.fn_ActingUsers); autorul, solicitantul si cel care a trimis nu pot fi folositi ca identitate.
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     DECLARE @Identity int = (
         SELECT TOP (1) x.UserId
         FROM core.fn_ActingUsers(@CompanyId, @UserId, @Today) AS x

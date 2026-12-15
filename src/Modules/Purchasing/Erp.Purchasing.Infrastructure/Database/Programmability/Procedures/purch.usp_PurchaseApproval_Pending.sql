@@ -10,7 +10,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
 
     SELECT d.DocumentType, d.DocumentId, d.Number, d.AuthorUserId, d.ValueRon, d.[Level], d.SubmittedAt, CAST(MIN(CAST(d.IsSub AS int)) AS bit) AS IsSubstitute
     FROM (

@@ -129,7 +129,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM sales.SalesSettings WHERE CompanyId = @company", new { company }));
         var series = await QueryList<(string Code, string Prefix, bool IsFiscal)>("""
             SELECT t.Code, n.Prefix, n.IsFiscal FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
-            WHERE n.CompanyId = @company AND t.ModuleCode = N'Sales' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
+            WHERE n.CompanyId = @company AND t.ModuleCode = N'Sales' AND n.[Year] = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
         Assert.Equal(11, series.Count);
         Assert.Equal(("Sales.PriceChange", "MPV", false), series.Single(s => s.Code == SalesDocumentTypes.PriceChange));

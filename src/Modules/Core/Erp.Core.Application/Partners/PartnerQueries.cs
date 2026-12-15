@@ -110,7 +110,7 @@ internal sealed class ExportPartnersHandler(IPartnerStore store, IPartnerSpreads
             r.GroupCode, r.Address, r.City, r.CountyCode, r.CountryCode, r.PostalCode, r.Phone, r.Email, PartnerSheet.YesNoText(r.IsActive),
         ]).ToList();
         var content = spreadsheet.Write(values, await lists.GetAsync(cancellationToken).ConfigureAwait(false));
-        var stamp = clock.GetLocalNow().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var stamp = RomaniaTime.Today(clock).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         return new FileDto($"parteneri-{stamp}.xlsx", FileDto.Xlsx, content);
     }
 }

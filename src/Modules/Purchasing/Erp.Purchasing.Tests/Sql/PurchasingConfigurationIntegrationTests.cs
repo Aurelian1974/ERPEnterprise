@@ -129,7 +129,7 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));
         var series = await QueryList<(string Code, string Prefix)>("""
             SELECT t.Code, n.Prefix FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
-            WHERE n.CompanyId = @company AND t.ModuleCode = N'Purchasing' AND n.[Year] = YEAR(SYSDATETIME()) AND n.IsDefault = 1 ORDER BY t.Code;
+            WHERE n.CompanyId = @company AND t.ModuleCode = N'Purchasing' AND n.[Year] = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)) AND n.IsDefault = 1 ORDER BY t.Code;
             """, new { company });
         Assert.Equal(14, series.Count);
         Assert.Equal(("Purchasing.SupplierEvaluation", "EVF"), series.Single(s => s.Code == PurchaseDocumentTypes.SupplierEvaluation));

@@ -31,7 +31,7 @@ BEGIN
         THROW 51704, N'Autorul propunerii nu o poate aproba.', 1;
     -- Inlocuitorii pe perioada (Nucleu 3.4, A2): utilizatorul decide in propria identitate daca are rolul regulii nivelului, altfel in cea a unui aprobator pe care
     -- il inlocuieste azi (core.fn_ActingUsers); autorul nu poate fi folosit ca identitate.
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     DECLARE @Identity int = (
         SELECT TOP (1) x.UserId
         FROM core.fn_ActingUsers(@CompanyId, @UserId, @Today) AS x

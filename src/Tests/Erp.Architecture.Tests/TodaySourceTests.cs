@@ -29,9 +29,9 @@ public sealed partial class TodaySourceTests
     internal static bool TakesTheDayFromTheClock(string source) => ClockDay().IsMatch(source);
 
     // In SQL: o zi scoasa din ceasul UTC sau din ora serverului. Ziua Romaniei se calculeaza cu SYSDATETIMEOFFSET() AT TIME ZONE;
-    // momentele (ModifiedAt = SYSUTCDATETIME()) raman. Nu prinde: YEAR(...) pe ceas, conversia implicita (DECLARE @d date = SYSUTCDATETIME()),
+    // momentele (ModifiedAt = SYSUTCDATETIME()) raman. Nu prinde: conversia implicita (DECLARE @d date = SYSUTCDATETIME()),
     // DATEADD peste ceas si SQL-ul scris in fisierele .cs (raman la revizuire).
-    [GeneratedRegex(@"(?:CAST|CONVERT)\s*\(\s*(?:date\s*,\s*)?(?:SYSUTCDATETIME|GETUTCDATE|GETDATE|SYSDATETIME)\s*\(\s*\)",
+    [GeneratedRegex(@"(?:CAST|CONVERT|YEAR|MONTH|DAY)\s*\(\s*(?:date\s*,\s*)?(?:SYSUTCDATETIME|GETUTCDATE|GETDATE|SYSDATETIME)\s*\(\s*\)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex SqlClockDay();
 
@@ -43,6 +43,8 @@ public sealed partial class TodaySourceTests
     [InlineData("WHERE ValidTo >= CAST(GETDATE() AS date)", true)]
     [InlineData("IF @ValidTo < CONVERT(date, SYSDATETIME())", true)]
     [InlineData("SET @D = cast( getutcdate() as date)", true)]
+    [InlineData("DECLARE @Year smallint = YEAR(SYSDATETIME());", true)]
+    [InlineData("DECLARE @Year smallint = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date));", false)]
     [InlineData("DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);", false)]
     [InlineData("SET ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId", false)]
     [InlineData("WHERE CAST(c.ReferenceAt AS date) = @Date", false)]
@@ -104,6 +106,23 @@ public sealed partial class TodaySourceTests
             .ToList();
 
         Assert.True(offenders.Count == 0, "NET-29: ziua de lucru vine din RomaniaTime.Today, nu din ceas: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-29")]
+    public void Sql_programmability_uses_one_time_zone_name_for_romania()
+    {
+        var root = RepositoryRoot();
+        var offenders = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.sql", SearchOption.AllDirectories)
+            .Select(path => (Path: path, Relative: Path.GetRelativePath(root, path).Replace('\\', '/')))
+            .Where(f => f.Relative.Contains("/Database/Programmability/", StringComparison.Ordinal))
+            // „E. Europe Standard Time” e fusul Chisinaului: acelasi decalaj, alta ora de trecere la ora de vara.
+            .Where(f => File.ReadAllText(f.Path).Contains("E. Europe Standard Time", StringComparison.OrdinalIgnoreCase))
+            .Select(f => f.Relative)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "NET-29: in SQL fusul Romaniei e „GTB Standard Time”: " + string.Join(", ", offenders));
     }
 
     private static string RepositoryRoot()

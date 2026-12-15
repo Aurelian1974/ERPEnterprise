@@ -28,10 +28,10 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
     {
         await Execute("""
             INSERT INTO core.NumberSeries (CompanyId, BranchId, DocumentTypeId, Prefix, [Year], NextNumber, Padding, IsFiscal, IsDefault, FirstNumber, CreatedBy)
-            SELECT @CompanyId, NULL, t.Id, CONCAT(N'INV', t.Id), YEAR(SYSDATETIME()), 1, 6, 0, 1, 1, 1
+            SELECT @CompanyId, NULL, t.Id, CONCAT(N'INV', t.Id), YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)), 1, 6, 0, 1, 1, 1
             FROM core.DocumentType AS t
             WHERE t.ModuleCode = N'Inventory'
-              AND NOT EXISTS (SELECT 1 FROM core.NumberSeries AS s WHERE s.CompanyId = @CompanyId AND s.DocumentTypeId = t.Id AND s.[Year] = YEAR(SYSDATETIME()));
+              AND NOT EXISTS (SELECT 1 FROM core.NumberSeries AS s WHERE s.CompanyId = @CompanyId AND s.DocumentTypeId = t.Id AND s.[Year] = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)));
             """, new { Database.CompanyId });
         License.Modules.Add("Inventory");
         Permissions.UnionWith([FixedAssetsPermissions.InUseView, FixedAssetsPermissions.InUseIssue, InventoryPermissions.DocumentView,

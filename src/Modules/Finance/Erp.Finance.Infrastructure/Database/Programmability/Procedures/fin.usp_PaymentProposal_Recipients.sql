@@ -11,7 +11,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     DECLARE @Number nvarchar(50), @Level tinyint, @Submission int, @Author int, @Since datetime2(3), @Status tinyint;
     SELECT @Number = p.Number, @Level = p.CurrentApprovalLevel + 1, @Submission = p.SubmissionNo, @Author = p.CreatedBy, @Status = p.Status,
            @Since = ISNULL((SELECT MAX(a.DecidedAt) FROM fin.PaymentApproval AS a WHERE a.PaymentProposalId = p.Id AND a.SubmissionNo = p.SubmissionNo), p.SubmittedAt)
