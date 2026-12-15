@@ -20,7 +20,7 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 | [Securitate și GDPR](SECURITATE.md) | `SEC-01`–`SEC-07` | Intrări nesigure, secrete, date personale, dependențe, fișiere încărcate | Importuri, încărcări, date personale, dependențe |
 | [Checklist de revizuire](CHECKLIST_REVIZUIRE.md) | — | Verificările pentru o schimbare de cod și pentru un document de arhitectură | Revizuire (`GIT-03`), validarea unui document |
 
-[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire.
+[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md) (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
 
 ## Stare și istoric
 

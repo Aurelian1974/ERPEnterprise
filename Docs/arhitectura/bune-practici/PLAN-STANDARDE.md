@@ -1,0 +1,187 @@
+# Bune practici · Planul restructurării standardelor și al revizuirii de către agent
+
+Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Docs/PLAN_Bune_practici.md`) și adaptat la ce există deja în depozit. Nu e o parte cu reguli: se citește numai când se lucrează la restructurare și se retrage când lista din secțiunea 7 e goală. [Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) rămâne separat, cu lista lui.
+
+## 1. Scop
+
+1. Regulile existente (124, în opt părți) trec în structura pe subiecte din propunere: o regulă pe bloc, cu motiv, sursă, exemplu corect și greșit și felul în care se verifică.
+2. Fiecare arie se confruntă apoi cu bibliografia citită efectiv; ce spune altceva decât regulile noastre ajunge la Aurelian, nu direct în reguli.
+3. Fiecare pas de lucru cu cod are o cerință scrisă și e verificat de un agent separat, numai cu drept de citire, înainte de a fi socotit încheiat (`GIT-03`).
+4. Ce se poate verifica automat se verifică automat; câmpul „Verificare” al fiecărei reguli spune cum.
+
+## 2. Decizii
+
+| Nr. | Decizie | Stare |
+| --- | --- | --- |
+| DS1 | Se adoptă structura pe subiecte din propunere (foldere `00_Proces`–`05_ERP_Domain`, șablon de regulă, surse, agent de revizuire). | Aurelian, 15.12.2026 |
+| DS2 | Identificatorii existenți se păstrează (`SQL-16` rămâne `SQL-16`); o regulă împărțită primește litere (`SQL-16a`), una nouă următorul număr liber al prefixului. Motiv: 2.432 de citări în depozit, în 873 de fișiere din `src` și 67 de documente. | Aurelian, 15.12.2026 |
+| DS3 | Specificațiile (Nucleu, documentele de modul) rămân sursa pentru domeniu; `05_ERP_Domain` cuprinde reguli scurte de cod și trimiteri la ele, nu o a doua descriere. | Aurelian, 15.12.2026 |
+| DS4 | Conținutul regulilor se mută, nu se rescrie: la migrare se schimbă numai forma. | Aurelian, 15.12.2026 |
+| DS5 | Bibliografia vine după migrare, în trei categorii: confirmare (se completează sursa), conflict (decide Aurelian), regulă nouă (numai dacă situația există în cod, marcată „propus”). Sursele care nu pot fi deschise rămân `NEVERIFICAT` și nu dau reguli. | Propusă de Claude, 15.12.2026; de confirmat (Î1) |
+| DS6 | Folderele noi stau în `Docs/arhitectura/bune-practici/`, iar `BUNE_PRACTICI.md` rămâne indexul (55 de linkuri din alte documente duc la el). | Propusă de Claude; de confirmat (Î2) |
+| DS7 | Livrarea rămâne cea validată pe 09.12.2026: commit, push pe `main` și `build/eod.ps1` la fiecare pas. Interdicția de `git push` și ramura separată din propunere nu se preiau. | Decizie existentă; propunerea o contrazice (Î3) |
+
+## 3. Structura țintă
+
+Față de propunere: folderul e sub `Docs/arhitectura/bune-practici/` (DS6); `README.md` este `BUNE_PRACTICI.md`; au apărut cinci fișiere (marcate „nou”), pentru că limita de 150 de linii nu lasă mai mult de circa 15 reguli într-un fișier și pentru că regulile `GIT` și procedurile de rulare nu aveau loc.
+
+```
+Docs/arhitectura/bune-practici/
+  BUNE_PRACTICI.md      index: fișier → când se citește, prefixele, cum se aplică
+  SURSE.md              bibliografia verificată
+  CHANGELOG.md          tabelele de revizie, scoase din index
+  _SABLON.md
+  00_Proces/     StepDefinition, DefinitionOfDone, CodeReview, ReviewSeverity, ReviewReport,
+                 Exceptii, AgentBoundaries, Git_Livrare (nou), Verificari_Rulare (nou, anexă)
+  01_SQLServer/  Naming (nou), DataTypes (nou), DatabaseDesign, Collation (nou), IndexingStandard,
+                 TSQLCoding, StoredProcedures, Transactions_ErrorHandling, Migrations, Security
+  02_CSharp/     Architecture, Async, DataAccess, Api_Endpoints, ErrorHandling_Logging, Security, Testing
+  03_React/      Components, State_DataFetching, Forms_Validation, UI_DesignSystem
+  04_TypeScript/ Types, ApiContracts
+  05_ERP_Domain/ Money_Rounding, Fiscal_eFactura_SAFT, Audit_Trail, Document_Numbering,
+                 Posting_Immutability, Concurrency, Localization
+.claude/agents/code-reviewer.md     numai Read, Grep, Glob
+build/prepare-review.ps1            scrie diff-ul și jurnalul verificărilor unui pas
+```
+
+## 4. Formate
+
+**Regula** (`_SABLON.md`); fișierul are cel mult 150 de linii și începe cu „Se aplică la” și „Versiune țintă” (SQL Server 2022+, .NET 10, React 19, TypeScript 5.9):
+
+```
+## SQL-16a — <enunțul regulii, o propoziție>
+Nivel: O | R
+Motiv: <o propoziție>
+Sursă: <ID din SURSE.md> | DECIZIE-PROPRIE: <motiv sau decizia lui Aurelian, cu dată>
+Corect:   <exemplu scurt, din proiect>
+Greșit:   <exemplu scurt>
+Verificare: <analizor / regulă ESLint / test / script / manual la revizuire>
+```
+
+**Sursa** (`SURSE.md`): ID, titlu, autor, URL, autoritate (1 legislație și specificații oficiale, 2 documentația producătorului, 3 autori recunoscuți, 4 decizie proprie), data la care a fost deschisă. La conflict câștigă numărul mai mic, în afara unei decizii proprii scrise.
+
+**Cerința unui pas**: ce se face (2–5 propoziții), criterii de acceptare verificabile, ce e în afara scopului, zonele vizate.
+
+**Raportul de revizuire**: verdict `APROBAT` sau `RESPINS`, runda, constatări `[BLOCANT]`, `[MAJOR]`, `[MINOR]`, fiecare cu fișier și linie, ID-ul regulii sau defectul demonstrat și corecția propusă. Nicio constatare fără ID sau defect concret; „nicio constatare” e un rezultat valid. `RESPINS` la cel puțin un `BLOCANT` sau `MAJOR`. Agentul de revizuire nu repară nimic; după două runde respinse pasul ajunge la Aurelian. Ordinea: jurnalul verificărilor (compilare, teste, lint), cerința și nimic în plus, regulile fișierelor atinse, riscurile ERP (tranzacții, sume, migrații, securitate).
+
+## 5. Inventar (15.12.2026)
+
+### 5.1 Unde ajunge fiecare regulă
+
+Repartizare de lucru; se confirmă la pasul fiecărei arii. O regulă are o singură definiție; celelalte fișiere o citează prin ID.
+
+| Fișier țintă | Reguli proprii | Alt conținut mutat |
+| --- | --- | --- |
+| `01_SQLServer/Naming` | `SQL-01`–`SQL-06`, `SQL-22` | |
+| `01_SQLServer/DataTypes` | `SQL-07`–`SQL-12` | |
+| `01_SQLServer/DatabaseDesign` | `SQL-13`, `SQL-14`, `SQL-15`, `SQL-16d` (regulile simple în bază), `SQL-17`, `SQL-19` | |
+| `01_SQLServer/Collation` | `SQL-21`, `SQL-23`, `SQL-24`, `SQL-25` | |
+| `01_SQLServer/IndexingStandard` | `SQL-16a` (index pe cheia străină), `SQL-16b` (coloane de rol și spre `core`), `SQL-16c` (`CompanyId` în față), `SQL-18` | |
+| `01_SQLServer/TSQLCoding` | `SP-05`, `SP-06`, `SP-08`–`SP-12`, `SP-23`, `SP-24` | |
+| `01_SQLServer/StoredProcedures` | `SP-01`, `SP-02`, `SP-07`, `SP-25` | Șablonul de procedură |
+| `01_SQLServer/Transactions_ErrorHandling` | `SP-03`, `SP-04`, `SP-14`–`SP-18`, `SP-22` | Plajele de coduri de eroare |
+| `01_SQLServer/Migrations` | `MIG-01`–`MIG-07` | |
+| `01_SQLServer/Security` | `SP-19`, `SP-20`, `SP-21` | |
+| `02_CSharp/Architecture` | `NET-01`, `NET-02`, `NET-04`, `NET-05`, `NET-13`, `NET-20`, `NET-24` | Exemplul de caz de utilizare |
+| `02_CSharp/Async` | `NET-16` | |
+| `02_CSharp/DataAccess` | `NET-06`, `NET-07`, `NET-08`, `NET-22` | |
+| `02_CSharp/Api_Endpoints` | `NET-03`, `NET-10`, `NET-26` | |
+| `02_CSharp/ErrorHandling_Logging` | `NET-09`, `NET-11`, `NET-12`, `NET-18` | |
+| `02_CSharp/Security` | `NET-17`, `NET-23`, `SEC-01`–`SEC-07` | |
+| `02_CSharp/Testing` | `TST-01`–`TST-05`, `TST-07`–`TST-10` | |
+| `03_React/Components` | `UI-02`, `UI-09`, `UI-12` | |
+| `03_React/State_DataFetching` | `UI-03a` (TanStack Query), `UI-10` | |
+| `03_React/Forms_Validation` | `UI-04`, `UI-07`, `UI-11`, `UI-18` | |
+| `03_React/UI_DesignSystem` | `UI-13`–`UI-17` | |
+| `04_TypeScript/Types` | `UI-01` | |
+| `04_TypeScript/ApiContracts` | `UI-03b` (tipuri generate din OpenAPI) | |
+| `05_ERP_Domain/Money_Rounding` | `NET-14`, `NET-25`, `SP-13`, `UI-05`; citează `SQL-07` | Trimiteri: P7, precizia din Nucleu, criteriul A10 |
+| `05_ERP_Domain/Localization` | `NET-15`, `NET-19`, `NET-21`, `UI-06`; citează `SQL-08`, `SQL-24`, `SQL-25` | |
+| `05_ERP_Domain/Posting_Immutability` | `SQL-20`, `UI-08` | Trimiteri: P3, storno |
+| `05_ERP_Domain/Fiscal_eFactura_SAFT` | `TST-06` | Trimiteri: 02.14 Integrări, declarațiile din Finanțe |
+| `05_ERP_Domain/Audit_Trail` | Nicio regulă proprie; citează `SQL-19`, `SP-21`, `NET-04`, `SEC-03` | Trimiteri: auditul din Nucleu |
+| `05_ERP_Domain/Document_Numbering` | Nicio regulă proprie; citează `TST-05` | Trimiteri: Nucleu 4.2, criteriile A2 și A3 |
+| `05_ERP_Domain/Concurrency` | Nicio regulă proprie; citează `SQL-11`, `SP-16`–`SP-18`, `SP-22`, `TST-05` | |
+| `00_Proces/Git_Livrare` | `GIT-01`–`GIT-06` | |
+| `00_Proces/Verificari_Rulare` | — | `GIT_CI.md` secțiunile 2–3, `TESTE.md` secțiunile 2–3 (proceduri, nu reguli) |
+| `00_Proces/DefinitionOfDone` | — | Checklist-ul de revizuire, ambele secțiuni |
+| `00_Proces/Exceptii` | — | „Cum se aplică” punctul 3, comentariul `-- SP-25, exceptie:`, `SuppressMessage` cu `Justification` (`NET-13`) |
+| `00_Proces/AgentBoundaries` | — | Limitele din `AGENTS.md` și din instrucțiunea installer-ului |
+| `00_Proces/StepDefinition`, `CodeReview`, `ReviewSeverity`, `ReviewReport` | — | Conținut nou (secțiunea 4); `CodeReview` pornește de la `GIT-03` |
+| `CHANGELOG.md` | — | Tabelele „Stare și istoric” și cele trei revizuiri din index |
+
+Total: `SQL` 25, `SP` 25, `MIG` 7, `NET` 26, `UI` 18, `TST` 10, `GIT` 6, `SEC` 7 = 124 de reguli, toate repartizate. Se împart în litere: `SQL-16` (patru reguli într-o celulă) și `UI-03` (două).
+
+### 5.2 Goluri
+
+- **Fișiere cu o singură regulă azi:** `Async`, `Types`, `ApiContracts`, `Fiscal_eFactura_SAFT`. Rămân dacă bibliografia sau codul le dau reguli; altfel se unesc cu vecinul (Î6).
+- **Fișiere de domeniu fără regulă proprie:** `Audit_Trail`, `Document_Numbering`, `Concurrency`. Sunt hărți: ce reguli se aplică temei și unde e specificația. Regulile candidate scoase din cod se marchează `DE CONFIRMAT`.
+- **Conținut nou, fără echivalent:** cerința scrisă a pasului, severitățile, formatul raportului, agentul de revizuire, scriptul de pregătire, `SURSE.md`, câmpurile Motiv, Sursă, Corect/Greșit și Verificare pe fiecare regulă.
+
+### 5.3 Ce există deja din propunere
+
+| Propunerea cerea | Starea de azi |
+| --- | --- |
+| Analizoare .NET la nivel recomandat, avertismente ca erori, `.editorconfig` | Făcut (pașii R8 și R10 din planul revizuirii) |
+| `tsc` strict cu `noUncheckedIndexedAccess` | Făcut; în plus `exactOptionalPropertyTypes` |
+| `typescript-eslint` strict, `eslint-plugin-react-hooks`, versiune fixată | Configurația `strict` (fără verificarea tipurilor), versiunea 8.74.0 fixată; rămâne de măsurat `strict-type-checked` (pasul T11) |
+| Hook de lint pe fișierul editat | Făcut (`.claude/hooks/eslint-edited-file.mjs`) |
+| Un singur fișier cu reguli globale, importat în `CLAUDE.md` | `AGENTS.md` e sursa unică; `CLAUDE.md` îl importă și are în plus harta depozitului și comenzile (sub limita de 650 de cuvinte) |
+| Instrucțiuni pe domenii și reguli `.claude` cu `paths` | Șase perechi, verificate de `build/check-docs.ps1` |
+| Verificări înainte de commit | Hook-ul pre-commit și `build/eod.ps1` |
+
+### 5.4 Ce se rupe la mutare și trebuie reparat în același pas
+
+- **`build/check-docs.ps1`** citește regulile din rânduri de tabel (`` | `SQL-16` | O | ``) și părțile din tabelul indexului, numai din rădăcina folderului. Trebuie să citească și blocurile `## SQL-16a —` din subfoldere, altfel hook-ul pre-commit oprește commitul. Se adaptează în pasul T1, cu teste Pester (`TST-10`).
+- **Linkuri din afara folderului:** 55 spre `BUNE_PRACTICI.md` (rămân valabile) și 13 spre celelalte părți (instrucțiunile din `.github`, `AGENTS.md`, câteva documente), plus ancorele `#4-șablon-de-procedură` și `#5-plaje-de-coduri-de-eroare-sql-per-modul`. Se actualizează când fișierul vechi dispare.
+- **Instrucțiunile pe domenii** trimit la părțile vechi și la intervale de ID-uri; se actualizează pe măsura migrării, în limita de 400 de cuvinte.
+- **„Corespondența cu secțiunile vechi”** din index primește a treia coloană: fișierul nou.
+
+### 5.5 Unde propunerea contrazice ce e validat
+
+| Propunerea | Ce e validat | Tratare |
+| --- | --- | --- |
+| Fără `git push`, ramură separată, oprire după fiecare fază | Livrare pe `main` cu `eod.ps1`, fără confirmare (09.12.2026) | DS7, Î3 |
+| Agenții nu modifică standardele, `AGENTS.md`, `.claude/` | „Actualizează documentația direct afectată” (`AGENTS.md`) | Î5; nu se poate aplica înaintea migrării |
+| Excepția în cod: `EXCEPTIE <ID>: <motiv>` | 153 de comentarii `-- SP-25, exceptie: …`; abaterile de schemă în documentul modulului | Î4 |
+| ID-uri `<ARIE>-<SUBIECT>-<NNN>` | ID-urile existente | DS2 |
+| `CLAUDE.md` cu o singură linie | `CLAUDE.md` cu harta și comenzile (DR2 din planul revizuirii) | Rămâne cum e |
+| Folder `Pasi/` în depozit, cu `diff.patch` și jurnale | `.claude/work/` și `artifacts/`, ignorate de Git | Î7 |
+| Nivel `OBLIGATORIU`/`RECOMANDAT` | `O`/`R` | Rămâne `O`/`R` |
+
+## 6. Pași
+
+Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și cel de domeniu se încheie cu întrebări pentru Aurelian; regulile nu se schimbă fără răspunsul lui.
+
+| Pas | Ce face | Schimbă conținutul regulilor | Stare |
+| --- | --- | --- | --- |
+| T0 | Inventarul și acest plan | Nu | Făcut, 15.12.2026 |
+| T1 | Fundația: `_SABLON.md`, `SURSE.md` (sursele din propunere, fiecare redeschisă), `CHANGELOG.md` scos din index, `check-docs.ps1` adaptat la blocuri și subfoldere | Nu | De făcut |
+| T2 | `00_Proces`: cele nouă fișiere; `GIT-01`–`GIT-06` și checklist-ul mutate | Nu (conținut nou numai pentru revizuire, după răspunsurile la Î3–Î7) | De făcut |
+| T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | De făcut |
+| T4 | `01_SQLServer`: confruntarea cu bibliografia (Sommarskog, ghidurile Microsoft, OWASP, DbUp); raport cu confirmări, conflicte, propuneri | Numai ce aprobă Aurelian | De făcut |
+| T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | De făcut |
+| T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | De făcut |
+| T7 | `05_ERP_Domain`: hărțile, regulile mutate, candidatele `DE CONFIRMAT` din cod; sursele fiscale de nivel 1 citite efectiv | Numai ce aprobă Aurelian | De făcut |
+| T8 | Rutarea: indexul complet, `AGENTS.md`, instrucțiunile, regulile `.claude`, `.github/README.md`; verificare că regulile globale se încarcă o singură dată | Nu | De făcut |
+| T9 | Agentul de revizuire (`.claude/agents/code-reviewer.md`) și `build/prepare-review.ps1`; legătura cu `erp-autonomous` | Nu | De făcut |
+| T10 | Proba cu defecte plantate: o încălcare obligatorie din fiecare arie, o schimbare în afara scopului, o excepție corect marcată; raport cu ce a prins, ce a ratat, ce a semnalat fără temei | Propuneri de formulare, neaplicate | De făcut |
+| T11 | Măsurarea `strict-type-checked` (numai numere), apoi activarea a ce aprobă Aurelian | Nu | De făcut |
+
+## 7. Rămase de făcut
+
+- Pașii T1–T11.
+- Întrebările Î1–Î7 (secțiunea 8). T1 nu depinde de ele; T2 depinde de Î3–Î7.
+- `Docs/PLAN_Bune_practici.md` (propunerea inițială) rămâne în depozit până când Aurelian spune că se poate șterge.
+
+## 8. Întrebări pentru Aurelian
+
+| Nr. | Întrebare | Recomandare |
+| --- | --- | --- |
+| Î1 | Confruntarea cu bibliografia se face cum descrie DS5? | Da |
+| Î2 | Folderele noi stau în `Docs/arhitectura/bune-practici/` sau în `Bune_practici/` la rădăcină? | În `Docs/arhitectura/bune-practici/` |
+| Î3 | Revizuirea de către agent e poartă obligatorie înainte de commit sau informativă? | Obligatorie pentru pașii cu cod, nu pentru documentație; livrarea rămâne pe `main` |
+| Î4 | Forma excepției în cod: cea existentă (`<ID>, exceptie: <motiv>`) generalizată la toate regulile, sau `EXCEPTIE <ID>: <motiv>`, cu rescrierea celor 153 de comentarii? | Cea existentă |
+| Î5 | După migrare, agenții mai pot modifica standardele (cu regula „numai prin revizuire validată”) sau scrierea se interzice din permisiuni? | Interdicție din permisiuni pentru `00_Proces`–`05_ERP_Domain`; indexul, planurile și `CHANGELOG.md` rămân editabile |
+| Î6 | Fișierele cu o singură regulă se păstrează sau se unesc cu vecinul? | Se decide după bibliografia fiecărei arii |
+| Î7 | Cerința și raportul de revizuire ale unui pas se păstrează în Git (`Pasi/`) sau în `artifacts/`, cu verdictul în mesajul de commit? | În `artifacts/`, cu verdictul în mesajul de commit |
