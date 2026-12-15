@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Erp.Core.Contracts;
 using Erp.Inventory.Domain;
+using FluentValidation;
 
 namespace Erp.Inventory.Application.Counting;
 
@@ -40,6 +41,31 @@ public sealed record GetInventoryStatusReport(int Year) : IQuery<IReadOnlyList<I
 [Module(InventoryModule.Code)]
 [RequiresPermission(InventoryPermissions.CountView)]
 public sealed record GetStockAccuracy(DateOnly From, DateOnly To, int? WarehouseId = null) : IQuery<IReadOnlyList<StockAccuracyRowDto>>;
+
+/// <summary>Plaja anilor si a zilelor din rapoartele de inventar: procedurile calculeaza margini de an si de zi, care ies din tipul date la capete.</summary>
+internal static class CountReportRange
+{
+    public const int MinYear = 2000;
+    public const int MaxYear = 2100;
+    public static readonly DateOnly MinDay = new(MinYear, 1, 1);
+    public static readonly DateOnly MaxDay = new(MaxYear, 12, 31);
+}
+
+internal sealed class GetInventoryStatusReportValidator : AbstractValidator<GetInventoryStatusReport>
+{
+    public GetInventoryStatusReportValidator() =>
+        RuleFor(x => x.Year).InclusiveBetween(CountReportRange.MinYear, CountReportRange.MaxYear).WithMessage("Anul e între 2000 și 2100.");
+}
+
+internal sealed class GetStockAccuracyValidator : AbstractValidator<GetStockAccuracy>
+{
+    public GetStockAccuracyValidator()
+    {
+        RuleFor(x => x.From).InclusiveBetween(CountReportRange.MinDay, CountReportRange.MaxDay).WithMessage("Începutul perioadei e între anii 2000 și 2100.");
+        RuleFor(x => x.To).InclusiveBetween(CountReportRange.MinDay, CountReportRange.MaxDay).WithMessage("Sfârșitul perioadei e între anii 2000 și 2100.");
+        RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From).WithMessage("Sfârșitul perioadei e după început.");
+    }
+}
 
 /// <summary>Lista de inventariere tiparita; o tiparesc cei cu Inv.Count.View sau Inv.Count.Enter (scripticul doar cu Inv.Count.ViewBook in numararea oarba).</summary>
 [Module(InventoryModule.Code)]
