@@ -165,7 +165,7 @@ finally {
         Stop-Processes $processes
         Remove-Environment
     }
-    foreach ($name in 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS',
+    foreach ($name in 'ASPNETCORE_ENVIRONMENT', 'DOTNET_ENVIRONMENT', 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS',
         'Integrations__Anaf__OAuthBaseUrl', 'Integrations__Anaf__ApiBaseUrl', 'Integrations__Anaf__PublicServicesBaseUrl',
         'ERP_OPENAPI_URL', 'ERP_E2E_BASE_URL', 'ERP_E2E_SQL_SERVER', 'ERP_E2E_DATABASE', 'ERP_E2E_MAILPIT_URL', 'ERP_E2E_ANAF_SIMULATOR') {
         Remove-Item "env:$name" -ErrorAction SilentlyContinue

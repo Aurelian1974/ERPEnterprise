@@ -531,7 +531,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
     {
         await Ensure();
         var (agentId, _) = await Agent("Agent Import Ținte");
-        var agentCode = await Query<string>("SELECT Code FROM sales.SalesAgent WHERE Id = @Id", new { Id = agentId });
+        var agentCode = await Query<string>("SELECT Code FROM sales.SalesAgent WHERE Id = @Id AND CompanyId = @CompanyId", new { Id = agentId, Database.CompanyId });
         var partner = await Database.CreatePartner("Client Import Ținte SRL");
         var partnerCode = await Query<string>("SELECT Code FROM core.Partner WHERE Id = @Id", new { Id = partner });
         var year = Today.Year + 1;
