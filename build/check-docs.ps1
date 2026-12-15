@@ -73,6 +73,7 @@ Test-Limit 'AGENTS.md + copilot-instructions.md' ((Get-WordCount (Join-Path $roo
 Test-Limit 'CLAUDE.md' (Get-WordCount (Join-Path $root 'CLAUDE.md')) 650
 foreach ($file in Get-ChildItem (Join-Path $github 'instructions') -Filter *.md) { Test-Limit (Get-Relative $file.FullName) (Get-WordCount $file.FullName) 400 }
 foreach ($file in Get-ChildItem (Join-Path $github 'agents') -Filter *.md) { Test-Limit (Get-Relative $file.FullName) (Get-WordCount $file.FullName) 200 }
+foreach ($file in Get-ChildItem (Join-Path $root '.claude/agents') -Filter *.md -ErrorAction SilentlyContinue) { Test-Limit (Get-Relative $file.FullName) (Get-WordCount $file.FullName) 300 }
 foreach ($file in Get-ChildItem (Join-Path $github 'skills') -Recurse -Filter SKILL.md) { Test-Limit (Get-Relative $file.FullName) (Get-WordCount $file.FullName) 500 }
 
 # 5. Puntile din .claude.

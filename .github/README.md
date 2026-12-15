@@ -31,6 +31,8 @@ Globurile urmeaza structura reala a depozitului. Cand structura se schimba, ajus
 | [ERP Architect](agents/erp-architect.agent.md) | Analiza si plan, numai citire/cautare; fara modificari sau teste executate |
 | [ERP Implementer](agents/erp-implementer.agent.md) | Implementare limitata la cerinta, teste si raportarea rezultatului |
 
+In Claude Code exista in plus agentul de revizuire `.claude/agents/code-reviewer.md` (numai `Read`, `Grep`, `Glob`): poarta obligatorie inaintea commitului la pasii cu cod, dupa `./build/prepare-review.ps1 -Pas <id>`, care scrie diff-ul si jurnalul verificarilor in `artifacts/review/<pas>/` ([procedura](../Docs/arhitectura/bune-practici/00_Proces/CodeReview.md)). Copilot nu il are: acolo revizuirea ramane pe checklist.
+
 Selecteaza un singur rol potrivit. Nu exista handoff sau echipa automata de agenti; niciun model nu este fixat. Agentul standard poate folosi aceleasi instructiuni si skill-uri.
 
 ## Skill-uri la nevoie
@@ -64,7 +66,7 @@ Obiectiv: **consum cat mai mic de tokeni fara pierderea corectitudinii**. Limite
 - Nucleu global (`AGENTS.md`) + `copilot-instructions.md`: maximum 650 de cuvinte. `CLAUDE.md`: maximum 650 de cuvinte, fara reguli copiate.
 - Fiecare punte din `.claude/rules` si `.claude/skills`: o singura trimitere, fara continut propriu.
 - Fiecare instructiune pe domeniu: maximum 400 de cuvinte.
-- Fiecare agent: maximum 200 de cuvinte; fiecare skill: maximum 500.
+- Fiecare agent: maximum 200 de cuvinte (agentul de revizuire din `.claude/agents`: 300); fiecare skill: maximum 500.
 - Ghidul de fata si documentele-sursa nu se incarca integral la fiecare cerere. Exceptia de citire integrala pentru implementarea installer-ului este obligatorie.
 
 La modificari ruleaza `./build/check-docs.ps1` (si din hook-ul pre-commit): verifica legaturile locale, intervalele de reguli din indexul Bunelor practici, limitele de mai sus, globurile puntilor si numele/descrierile skill-urilor. Frontmatter-ul si potrivirea globurilor pe un fisier pozitiv si unul negativ se verifica manual. Numararea cuvintelor separate prin spatii este doar o masura reproductibila a dimensiunii; numarul real de tokeni depinde de model si de contextul incarcat.
