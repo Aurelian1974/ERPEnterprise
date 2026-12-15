@@ -13,7 +13,7 @@ namespace Erp.Sales.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class SalesCreditIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(2));
+    private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);
 
     private Task<int> GroupId(string code) => Query<int>("SELECT Id FROM sales.CustomerGroup WHERE CodeKey = @Code", new { Code = code });
 

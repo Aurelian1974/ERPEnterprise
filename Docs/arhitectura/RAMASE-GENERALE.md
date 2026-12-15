@@ -14,9 +14,9 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 
 | # | Punct | Sursă | Stare |
 | --- | --- | --- | --- |
-| R1 | `sales.usp_SalesAgent_Save`: `UPDATE`-ul și `SELECT`-ul final filtrează numai după `Id`, fără `CompanyId` (`SP-25`) | Standarde §7 (T10) | De făcut |
-| R2 | `SalesCustomerIntegrationTests` și `SalesCreditIntegrationTests` calculează „azi” ca UTC+2 (`NET-29`) | Standarde §7 (T10) | De făcut |
-| R3 | `AgentsPage.tsx`: numele agentului are `maxLength={100}`, coloana are 150 | Standarde §7 (T10) | De făcut |
+| R1 | `sales.usp_SalesAgent_Save`: `UPDATE`-ul și `SELECT`-ul final filtrează numai după `Id`, fără `CompanyId` (`SP-25`) | Standarde §7 (T10) | Făcut (G1, 15.12.2026) |
+| R2 | `SalesCustomerIntegrationTests` și `SalesCreditIntegrationTests` calculează „azi” ca UTC+2 (`NET-29`) | Standarde §7 (T10) | Făcut (G1, 15.12.2026) |
+| R3 | `AgentsPage.tsx`: numele agentului are `maxLength={100}`, coloana are 150 | Standarde §7 (T10) | Făcut (G1, 15.12.2026) |
 | R4 | `build/eod.ps1` judecă Pester după `FailedCount`: un fișier de test care nu se încarcă nu oprește livrarea | Standarde §7 (T9) | De făcut |
 | R5 | `build/ReviewChecks.psm1` nu rulează verificarea Prettier și nici testele E2E (jurnalul revizuirii nu le dovedește); ieșirea cu 2 fără cerință și șablonul `-Init` nu au test | Standarde §7 (T9, T11) | De făcut |
 | R6 | Fișierele din `e2e` citesc răspunsurile cu tipuri scrise de mână, care pot contrazice contractul (sume declarate `number`) | Standarde §7 (T11) | De făcut |
@@ -26,6 +26,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | R10 | Afișările și estimările din interfață care citesc încă zecimalele text cu `Number` (valoarea liniei înainte de salvare, procente) | Revizuire §4 | De făcut |
 | R11 | Durata lint-ului cu tipuri în pre-commit și pe mașina GitHub, nemăsurată; restul regulilor din `strict-type-checked` și `stylistic-type-checked` (V3) | Standarde §7 (T11) | De făcut |
 | R12 | Conversiile `String(...)` scoase la T11 se sprijină numai pe tipurile generate: de probat cu suita E2E completă | Standarde §7 (T11) | De făcut |
+| R81 | Din revizuirea G1: câmpul `Today` nefolosit în `SalesCreditIntegrationTests`; `SalesAnalysisIntegrationTests` citește `sales.SalesAgent` fără `CompanyId`; `DateTime.UtcNow` ca moment în `DeliveryLogisticsIntegrationTests` (de văzut dacă regula `TimeProvider` se aplică testelor) | Revizuirea G1 | De făcut |
 | R70 | `eslint.config.js` ia regulile din `recommendedTypeChecked` prin ultimul element al setului: de legat de numele configurării, nu de poziție | Standarde §7 (T11) | De făcut |
 | R71 | `prepare-review.ps1` rulează din nou compilarea și testele pe care le rulează și `eod.ps1` (timpul unui pas cu cod crește cu durata lor) | Standarde §7 (T9) | De făcut |
 | R72 | Proba agentului de revizuire, cazurile neprobate: un defect fără model corect alături, `NET-14`, o migrare, un diff mare, o excepție cu motiv slab | Standarde §7 (T10) | De făcut |

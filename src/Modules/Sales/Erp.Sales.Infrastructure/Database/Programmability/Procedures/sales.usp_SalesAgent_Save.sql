@@ -103,7 +103,7 @@ BEGIN
             ManagerAgentId = @ManagerAgentId, DefaultWarehouseId = @DefaultWarehouseId, MaxDiscountPct = @MaxDiscountPct,
             CommissionSchemeId = @CommissionSchemeId, ValidFrom = @ValidFrom, ValidTo = @ValidTo, IsActive = @IsActive,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
-        WHERE Id = @Id AND RowVersion = @RowVersion;
+        WHERE Id = @Id AND CompanyId = @CompanyId AND RowVersion = @RowVersion;
 
         IF @@ROWCOUNT = 0
             THROW 52017, N'Agentul a fost modificat de alt utilizator; reîncărcați datele.', 1;
@@ -111,5 +111,5 @@ BEGIN
 
     COMMIT TRANSACTION;
 
-    SELECT Id, RowVersion FROM sales.SalesAgent WHERE Id = @Id;
+    SELECT Id, RowVersion FROM sales.SalesAgent WHERE Id = @Id AND CompanyId = @CompanyId;
 END;

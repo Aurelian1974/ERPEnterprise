@@ -14,7 +14,7 @@ namespace Erp.Sales.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(2));
+    private static readonly DateOnly Today = SalesDays.Today(TimeProvider.System);
 
     private Task<int> GroupId(string code) => Query<int>("SELECT Id FROM sales.CustomerGroup WHERE CodeKey = @Code", new { Code = code });
 
@@ -179,6 +179,27 @@ public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : Sale
         var chiefRow = agents.Single(a => a.Id == chief.Id);
         var cycle = await Assert.ThrowsAsync<ErpException>(() => Send(Agent(chiefRow.Code, chiefUser) with { Id = chief.Id, ManagerAgentId = agent.Id, RowVersion = chiefRow.RowVersion }));
         Assert.Equal("SALES_INVALID_DATA", cycle.Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V1-A16")]
+    public async Task An_agent_is_changed_with_its_current_version_and_a_missing_agent_is_refused()
+    {
+        var user = await Database.CreateUser("Modificat", "AGENT_VANZARI");
+        var code = Unique("A");
+        var created = await Send(Agent(code, user));
+
+        var changed = await Send(Agent(code, user) with { Id = created.Id, Name = "Agent redenumit", RowVersion = created.RowVersion });
+        Assert.Equal(created.Id, changed.Id);
+        Assert.False(created.RowVersion.AsSpan().SequenceEqual(changed.RowVersion));
+        Assert.Equal("Agent redenumit", (await Send(new GetSalesAgents())).Single(a => a.Id == created.Id).Name);
+
+        var stale = await Assert.ThrowsAsync<ErpException>(() => Send(Agent(code, user) with { Id = created.Id, RowVersion = created.RowVersion }));
+        Assert.Equal("SALES_CONCURRENCY_CONFLICT", stale.Code);
+
+        var otherUser = await Database.CreateUser("Fără agent", "AGENT_VANZARI");
+        var missing = await Assert.ThrowsAsync<ErpException>(() => Send(Agent(Unique("A"), otherUser) with { Id = int.MaxValue, RowVersion = changed.RowVersion }));
+        Assert.Equal("SALES_NOT_FOUND", missing.Code);
     }
 
     [Fact]

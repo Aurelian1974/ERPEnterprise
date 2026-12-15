@@ -267,7 +267,7 @@ function AgentForm({
         </label>
         <label className="stacked">
           {t('field.name')} *
-          <input className="cell-input" value={d.name} maxLength={100} disabled={ro} onChange={(e) => set({ name: e.target.value })} />
+          <input className="cell-input" value={d.name} maxLength={150} disabled={ro} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <label className="stacked">
           {t('sales.ag.kind')}
