@@ -97932,8 +97932,8 @@
             "format": "int16"
           },
           "depreciationPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -97949,8 +97949,8 @@
             "format": "int16"
           },
           "depreciationPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -134137,9 +134137,9 @@
           "quantity": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "errors": {
             "type": "array",
@@ -164102,8 +164102,8 @@
             "type": "string"
           },
           "k": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "markup": {
             "type": "string"
@@ -164288,9 +164288,9 @@
           "vatPercent": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "diffAmount": {
             "type": [

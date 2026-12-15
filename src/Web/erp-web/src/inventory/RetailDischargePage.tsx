@@ -53,7 +53,7 @@ export function RetailDischargePage() {
                 <tr key={d.id} className={d.periodStart === periodStart ? 'selected' : undefined} onClick={() => setMonth(d.periodStart.slice(0, 7))}>
                   <td>
                     {`DA ${d.number ?? ''}`} <span className="pill">{t('inv.status.validated')}</span>
-                    <div className="muted small">{`${d.periodStart.slice(0, 7)} · K ${d.k.toFixed(6).replace('.', ',')}`}</div>
+                    <div className="muted small">{`${d.periodStart.slice(0, 7)} · K ${Number(d.k).toFixed(6).replace('.', ',')}`}</div>
                   </td>
                   <td className="num">{moneyToRo(d.markup)}</td>
                 </tr>
@@ -141,7 +141,7 @@ function DischargeTable({ discharge }: { readonly discharge: RetailDischarge }) 
             <strong>K</strong>
           </td>
           <td className="num">
-            <strong>{discharge.k.toFixed(6).replace('.', ',')}</strong>
+            <strong>{Number(discharge.k).toFixed(6).replace('.', ',')}</strong>
           </td>
         </tr>
       </tbody>

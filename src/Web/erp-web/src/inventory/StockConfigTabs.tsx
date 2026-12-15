@@ -745,7 +745,7 @@ export function StockReportsTab() {
                     className="cell-input num"
                     aria-label={t('inv.cfg.depreciationPct')}
                     value={r.depreciationPct}
-                    onChange={(e) => edit(i, { depreciationPct: e.target.value as unknown as number })}
+                    onChange={(e) => edit(i, { depreciationPct: e.target.value })}
                   />
                 </td>
                 <td>
@@ -762,7 +762,7 @@ export function StockReportsTab() {
             type="button"
             className="btn ghost"
             disabled={rows.length >= 10}
-            onClick={() => setDraft([...rows, { fromDays: (rows.at(-1)?.fromDays ?? 0) + 30, depreciationPct: 0 }])}
+            onClick={() => setDraft([...rows, { fromDays: (rows.at(-1)?.fromDays ?? 0) + 30, depreciationPct: '0' }])}
           >
             {t('inv.cfg.addBucket')}
           </button>

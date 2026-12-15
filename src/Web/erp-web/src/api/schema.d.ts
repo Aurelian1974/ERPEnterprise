@@ -19918,14 +19918,14 @@ export interface components {
             fromDays: number;
             /** Format: int16 */
             toDays: null | number;
-            /** Format: double */
-            depreciationPct: number;
+            /** Format: decimal */
+            depreciationPct: string;
         };
         AgingBucketInput: {
             /** Format: int16 */
             fromDays: number;
-            /** Format: double */
-            depreciationPct: number;
+            /** Format: decimal */
+            depreciationPct: string;
         };
         AllocateLandedCost: {
             /** Format: int64 */
@@ -29792,8 +29792,8 @@ export interface components {
             /** Format: date */
             expiryDate: null | string;
             serialNo: null | string;
-            /** Format: double */
-            quantity: null | number;
+            /** Format: decimal */
+            quantity: null | string;
             errors: string[];
         };
         HandoverAttachmentDto: {
@@ -38085,8 +38085,8 @@ export interface components {
             vatIn: string;
             salesVat: string;
             salesNet: string;
-            /** Format: double */
-            k: number;
+            /** Format: decimal */
+            k: string;
             markup: string;
             cost: string;
         };
@@ -38134,8 +38134,8 @@ export interface components {
             newPrice: string;
             oldPrice: null | string;
             qty: null | string;
-            /** Format: double */
-            vatPercent: null | number;
+            /** Format: decimal */
+            vatPercent: null | string;
             diffAmount: null | string;
             diffVatAmount: null | string;
         };

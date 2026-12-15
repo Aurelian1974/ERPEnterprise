@@ -26,18 +26,18 @@ describe('intervalele de vechime', () => {
   it('cer primul interval de la 0, fără repetări, cel mult 10, procente 0–100', () => {
     expect(
       bucketsError([
-        { fromDays: 0, depreciationPct: 0 },
-        { fromDays: 181, depreciationPct: 20 },
+        { fromDays: 0, depreciationPct: '0' },
+        { fromDays: 181, depreciationPct: '20' },
       ]),
     ).toBeUndefined();
-    expect(bucketsError([{ fromDays: 30, depreciationPct: 0 }])).toBe('first');
+    expect(bucketsError([{ fromDays: 30, depreciationPct: '0' }])).toBe('first');
     expect(
       bucketsError([
-        { fromDays: 0, depreciationPct: 0 },
-        { fromDays: 0, depreciationPct: 5 },
+        { fromDays: 0, depreciationPct: '0' },
+        { fromDays: 0, depreciationPct: '5' },
       ]),
     ).toBe('duplicate');
-    expect(bucketsError([{ fromDays: 0, depreciationPct: 120 }])).toBe('pct');
+    expect(bucketsError([{ fromDays: 0, depreciationPct: '120' }])).toBe('pct');
     expect(bucketsError([])).toBe('count');
   });
 });
