@@ -29,6 +29,8 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS14 | `SP-03` se rescrie după practică: tranzacție proprie permisă, necondiționat, fără `ROLLBACK` al tranzacției apelantului. | Aurelian, 15.12.2026 |
 | DS15 | Cele 6 proceduri cu `TRY…CATCH` se verifică prin teste de integrare, ca pas separat (T4b); se corectează dacă defectul e real. | Aurelian, 15.12.2026 |
 | DS16 | `IX_SalesOrder_Payer` și `IX_SDN_Payer` rămân cum sunt, ca abatere scrisă de la `SQL-16c`. | Aurelian, 15.12.2026 |
+| DS17 | Regulile propuse P1–P5 sunt validate: `SP-26`, `SP-27`, `SQL-26` (cu `CompanyId` rămas primul), `SP-28` (restrânsă la joburi și migrații), `MIG-08`. | Aurelian, 15.12.2026 |
+| DS18 | Izolarea pe firmă rămâne prin `@CompanyId` (`SP-25`), nu prin Row-Level Security, cu verificare automată în `build/check-sql-scripts.ps1`; procedurile rămân fără `TRY…CATCH` general (`SP-27`). | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -85,11 +87,11 @@ Repartizare de lucru; se confirmă la pasul fiecărei arii. O regulă are o sing
 | `01_SQLServer/DataTypes` | `SQL-07`–`SQL-12` | |
 | `01_SQLServer/DatabaseDesign` | `SQL-13`, `SQL-14`, `SQL-15`, `SQL-16d` (regulile simple în bază), `SQL-17`, `SQL-19` | |
 | `01_SQLServer/Collation` | `SQL-21`, `SQL-23`, `SQL-24`, `SQL-25` | |
-| `01_SQLServer/IndexingStandard` | `SQL-16a` (index pe cheia străină), `SQL-16b` (coloane de rol și spre `core`), `SQL-16c` (`CompanyId` în față), `SQL-18` | |
-| `01_SQLServer/TSQLCoding` | `SP-05`, `SP-06`, `SP-08`–`SP-12`, `SP-23`, `SP-24` | |
+| `01_SQLServer/IndexingStandard` | `SQL-16a` (index pe cheia străină), `SQL-16b` (coloane de rol și spre `core`), `SQL-16c` (`CompanyId` în față), `SQL-18`, `SQL-26` | |
+| `01_SQLServer/TSQLCoding` | `SP-05`, `SP-06`, `SP-08`–`SP-12`, `SP-23`, `SP-24`, `SP-28` | |
 | `01_SQLServer/StoredProcedures` | `SP-01`, `SP-02`, `SP-07`, `SP-25` | Șablonul de procedură |
-| `01_SQLServer/Transactions_ErrorHandling` | `SP-03`, `SP-04`, `SP-14`–`SP-18`, `SP-22` | Plajele de coduri de eroare |
-| `01_SQLServer/Migrations` | `MIG-01`–`MIG-07` | |
+| `01_SQLServer/Transactions_ErrorHandling` | `SP-03`, `SP-04`, `SP-14`–`SP-18`, `SP-22`, `SP-26`, `SP-27` | Plajele de coduri de eroare |
+| `01_SQLServer/Migrations` | `MIG-01`–`MIG-08` | |
 | `01_SQLServer/Security` | `SP-19`, `SP-20`, `SP-21` | |
 | `02_CSharp/Architecture` | `NET-01`, `NET-02`, `NET-04`, `NET-05`, `NET-13`, `NET-20`, `NET-24` | Exemplul de caz de utilizare |
 | `02_CSharp/Async` | `NET-16` | |
@@ -170,6 +172,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | Făcut, 15.12.2026: 57 de reguli în zece fișiere, cu textul vechi neschimbat în „Detalii” (mutat de un script, nu rescris); `SQL-16` împărțită în `SQL-16a`–`SQL-16d`; `SQL-20` și `SP-13` direct în `05_ERP_Domain` (fișiere în lucru până la T7); motivul, exemplele și verificarea fiecărei reguli sunt scrise de Claude și nu au fost încă validate; toate sursele sunt deocamdată `DECIZIE-PROPRIE` |
 | T4 | `01_SQLServer`: confruntarea cu bibliografia (Sommarskog, ghidurile Microsoft, OWASP, DbUp); raport cu confirmări, conflicte, propuneri | Numai ce aprobă Aurelian | Raport făcut, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-SQL.md](RAPORT-BIBLIOGRAFIE-SQL.md)): 9 reguli au primit sursă; 7 diferențe față de surse (B1–B7), 4 abateri ale codului (C1–C4) și 5 reguli propuse (P1–P5) așteaptă decizia lui Aurelian |
 | T4a | Corecturile aprobate după T4: `SET XACT_ABORT ON` în cele 867 de proceduri fără el, verificarea în `build/check-sql-scripts.ps1`, `SP-03` rescrisă, abaterea de la `SQL-16c` pentru doi indecși (DS13, DS14, DS16) | Da (`SP-03`, validată) | Făcut, 15.12.2026 |
+| T4c | Regulile validate după T4: `SP-26`, `SP-27`, `SP-28`, `SQL-26`, `MIG-08`; verificarea automată a lui `SP-25` (DS17, DS18) | Da (reguli noi, validate) | Făcut, 15.12.2026: 129 de reguli; verificarea `SP-25` a trecut fără nicio corectură (1.273 de proceduri cu `@CompanyId`, 153 cu excepția marcată) |
 | T4b | Teste de integrare pentru cele 6 proceduri cu `TRY…CATCH`: ramura cu eroarea prinsă, în tranzacția pipeline-ului, urmată de o scriere; corectură unde defectul e real (DS15) | Nu | De făcut |
 | T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | Migrarea făcută, 15.12.2026: 43 de reguli (`NET`, `SEC`, `TST`) în șapte fișiere din `02_CSharp` și trei din `05_ERP_Domain` (`Money_Rounding`, `Localization`, `Fiscal_eFactura_SAFT`), cu textul vechi în „Detalii”; `BACKEND_NET.md`, `SECURITATE.md` și `TESTE.md` au dispărut. Bibliografia: de făcut |
 | T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | Migrarea făcută, 15.12.2026: 18 reguli `UI` în șase fișiere, `UI-03` împărțită în `UI-03a` și `UI-03b`, `UI-05`, `UI-06` și `UI-08` în `05_ERP_Domain`; `FRONTEND_REACT.md` a dispărut, deci toate cele 124 de reguli sunt în structura nouă. Bibliografia: de făcut |
@@ -185,9 +188,10 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 - Din T6: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `UI` sunt formulate de Claude și nevalidate. Motivul lui `UI-14` (fără fundal alb) trimite numai la decizia din 20.11.2026, pentru că rațiunea ei nu e scrisă nicăieri; de completat de Aurelian.
 - Din T5: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `NET`, `SEC` și `TST` sunt formulate de Claude și nevalidate, ca la SQL (T3).
 - Pasul T4b (testele pe cele 6 proceduri cu `TRY…CATCH`).
-- Din T4: deciziile lui Aurelian rămase din [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md): regulile propuse P1–P5; B1 (procedurile rămân fără `TRY…CATCH`, ca decizie proprie scrisă în `SP-03`) și B3 (`@CompanyId` în loc de Row-Level Security, cu verificarea automată a lui `SP-25` propusă); B4 și B5. C1, C2 și C4 sunt închise (T4a); C3 e pasul T4b.
+- Din T4: rămân nehotărâte B4 (mecanismul de criptare din `SP-20`) și B5 (nota despre „optimized locking” la `SP-16`) din [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md); B6 și B7 rămân cum sunt, după recomandarea raportului. Row-Level Security ca a doua plasă se discută la documentul 06 Securitate.
 - Din T4a: aceeași migrare (`2026.12.267`) a creat și alți indecși pentru unificarea partenerilor care nu încep cu `CompanyId` (`IX_SDN_PartnerStatus`, `IX_SDN_Carrier`, `IX_SI_Payer`, `IX_DeliveryPlan_Carrier`, `IX_OrderImportProfile_Partner`, `IX_RebateAgreement_Partner`); nu am verificat care tabele au `CompanyId`. De hotărât de Aurelian dacă primesc aceeași abatere ca cei doi din DS16.
 - Din T4a: `fin.usp_JournalEntry_Insert` întoarce erorile de business ca rând (`ErrorCode`, `ErrorMessage`), nu cu `THROW`, și anulează până la un punct de salvare; de văzut dacă e o excepție scrisă de la `SP-04` sau trebuie marcată.
+- Din T4c: `SP-26` (`;` înaintea lui `THROW`) nu are verificare automată; căutarea din T4 a fost aproximativă.
 - Din T4: părțile 2–3 ale lui Sommarskog sunt citite numai parțial (secțiunile „Retry Logic” și SQL dinamic lipsesc); anexele, necitite.
 - Din T3: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor SQL sunt formulate de Claude; Aurelian le validează sau le corectează odată cu raportul bibliografiei (T4). 47 din cele 60 de blocuri au la Verificare numai „manual la revizuire”.
 - Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7.

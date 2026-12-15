@@ -60,3 +60,10 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Motiv: O migrare care merge numai pe bază goală strică actualizarea clienților existenți.
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Verificare: `ReleasedKitUpgradeIntegrationTests` și construirea bazei-șablon, la integrarea SQL (`GIT-04`)
+
+## MIG-08 — Migrațiile rulează cu tranzacție pe script
+- Nivel: O
+- Detalii: DbUp e configurat cu `WithTransactionPerScript()` (`MigrationRunner`); strategia nu se schimbă. Un script care nu poate rula în tranzacție e o excepție scrisă în documentul modulului.
+- Motiv: Implicit, DbUp nu folosește nicio tranzacție: un script picat la jumătate ar lăsa baza între două versiuni, iar actualizarea nu s-ar putea relua.
+- Sursă: DBUP
+- Verificare: manual la revizuire, la orice schimbare în `MigrationRunner`

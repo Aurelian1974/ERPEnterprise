@@ -39,3 +39,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Motiv: Fiecare index în plus încetinește scrierile și ocupă spațiu, deci trebuie să răspundă unei căutări reale.
 - Sursă: MS-INDEX
 - Verificare: manual la revizuire
+
+## SQL-26 — Într-un index compus, coloanele de egalitate stau înaintea celei de interval sau de sortare
+- Nivel: R
+- Detalii: Ordinea coloanelor: `CompanyId` (`SQL-16c`), apoi celelalte coloane filtrate cu egalitate, apoi, ultima, coloana filtrată pe interval sau folosită la sortare. Sursa recomandă și ordonarea de la cea mai distinctă coloană la cea mai puțin distinctă; la noi `CompanyId` rămâne prima, deși e cea mai puțin distinctă.
+- Motiv: Indexul poate fi căutat numai până la prima coloană filtrată pe interval; coloanele de după ea nu mai restrâng căutarea.
+- Sursă: MS-INDEX
+- Corect: `(CompanyId, Status, DocumentDate)` pentru o listă filtrată pe stare și pe perioadă
+- Greșit: `(CompanyId, DocumentDate, Status)` pentru aceeași listă
+- Verificare: manual la revizuire

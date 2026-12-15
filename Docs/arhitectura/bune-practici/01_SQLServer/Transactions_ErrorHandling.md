@@ -73,6 +73,23 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Greșit: `UPDATE` fără excludere, cu `TRY…CATCH` pe 2627
 - Verificare: manual la revizuire
 
+## SP-26 — Instrucțiunea dinaintea lui `THROW` se încheie cu `;`
+- Nivel: R
+- Motiv: `THROW` nu e cuvânt rezervat: după o instrucțiune neîncheiată, serverul îl poate citi ca parte a ei (de exemplu ca nume de tranzacție după `ROLLBACK TRANSACTION`), iar eroarea se pierde în tăcere.
+- Sursă: SOMMARSKOG-ERR
+- Corect: `ROLLBACK TRANSACTION; THROW;`
+- Greșit: `ROLLBACK TRANSACTION` urmat pe rândul următor de `THROW`
+- Verificare: manual la revizuire
+
+## SP-27 — Procedurile nu prind erori ca să continue și nu au `TRY…CATCH` general
+- Nivel: O
+- Detalii: O procedură nu prinde o eroare cu `TRY…CATCH` ca să meargă mai departe: cu `XACT_ABORT ON` (`SP-02`), orice eroare din `TRY` lasă tranzacția apelantului compromisă, iar prima scriere de după dă eroarea 3930. Cazul „există deja” se tratează înainte, cu verificare sub blocare (`SP-16`) sau `INSERT … WHERE NOT EXISTS`. Procedurile nu au nici `TRY…CATCH` general cu `ROLLBACK`, cum cere sursa: tranzacția e a pipeline-ului (`SP-03`). Fără el, siguranța stă în patru condiții: `XACT_ABORT ON` peste tot (`SP-02`), niciun `RAISERROR` (`SP-04`), nicio eroare înghițită (regula de față), niciun `ROLLBACK` al tranzacției apelantului (`SP-03`). Permis: un `CATCH` care traduce eroarea într-un cod din plaja modulului și o retrimite, sau care își anulează numai tranzacția proprie și retrimite eroarea.
+- Motiv: O eroare înghițită într-o tranzacție deschisă face să pice scrierea următoare, cu un mesaj care nu arată cauza; un `ROLLBACK` general ar încheia tranzacția pipeline-ului fără știrea lui.
+- Sursă: DECIZIE-PROPRIE: abatere de la SOMMARSKOG-ERR (care cere `TRY…CATCH` cu `ROLLBACK` în fiecare procedură), validată de Aurelian pe 15.12.2026; tranzacția compromisă e descrisă în aceeași sursă, partea 2
+- Corect: `IF NOT EXISTS (SELECT 1 FROM purch.PurchaseSettings WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId) INSERT …`
+- Greșit: `BEGIN TRY DELETE … END TRY BEGIN CATCH IF ERROR_NUMBER() <> 547 THROW; END CATCH; INSERT …`
+- Verificare: manual la revizuire; ramura cu eroare a unei proceduri cu `CATCH` are test de integrare în tranzacție (`TST-03`)
+
 ## Plaje de coduri de eroare SQL per modul
 
 (Fostul „Bune practici 8.3”.) Fiecare modul își împarte plaja pe părți în documentul modulului (de exemplu Stocuri S4 `54450–54549`); un cod nou se ia din sub-plaja părții, nu din altă parte a plajei.

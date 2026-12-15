@@ -97,6 +97,22 @@ function Test-KitScripts {
         }
     }
 
+    # Tabelele pe firma (SP-25): cele create sau completate cu CompanyId in migratii.
+    $companyTables = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($item in $scripts) {
+        if ($item.Kind -ne 'Migrations') { continue }
+        $ignored = $null
+        $migration = Read-StrictUtf8 -Path $item.File.FullName -Problem ([ref]$ignored)
+        if ($null -eq $migration) { continue }
+        $migration = Remove-SqlComments $migration
+        foreach ($match in [regex]::Matches($migration, '(?is)CREATE\s+TABLE\s+\[?(\w+)\]?\.\[?(\w+)\]?\s*\((.*?)\n\)\s*;')) {
+            if ($match.Groups[3].Value -match '(?m)^\s*\[?CompanyId\]?\s') { [void]$companyTables.Add("$($match.Groups[1].Value).$($match.Groups[2].Value)") }
+        }
+        foreach ($match in [regex]::Matches($migration, '(?i)ALTER\s+TABLE\s+\[?(\w+)\]?\.\[?(\w+)\]?\s+ADD\s+\[?CompanyId\]?\s')) {
+            [void]$companyTables.Add("$($match.Groups[1].Value).$($match.Groups[2].Value)")
+        }
+    }
+
     $prefixes = @{}
     foreach ($item in $scripts) {
         $relative = [IO.Path]::GetRelativePath($RepoRoot, $item.File.FullName).Replace('\', '/')
@@ -125,6 +141,17 @@ function Test-KitScripts {
         if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and
             ($code -notmatch '(?i)\bSET\s+NOCOUNT\s+ON\b' -or $code -notmatch '(?i)\bSET\s+XACT_ABORT\s+ON\b')) {
             $errors.Add("${relative}: o procedură începe cu SET NOCOUNT ON; SET XACT_ABORT ON; (SP-02).")
+        }
+
+        if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and $companyTables.Count -gt 0 -and
+            $code -notmatch '@CompanyId\b' -and $text -notmatch 'SP-25, exceptie') {
+            foreach ($match in [regex]::Matches($code, '\b(\w+)\.\[?(\w+)\]?')) {
+                $table = "$($match.Groups[1].Value).$($match.Groups[2].Value)"
+                if ($companyTables.Contains($table)) {
+                    $errors.Add("${relative}: folosește tabela pe firmă $table fără parametrul @CompanyId și fără comentariul '-- SP-25, exceptie: <motiv>' (SP-25).")
+                    break
+                }
+            }
         }
 
         foreach ($match in [regex]::Matches($code, '(?i)(?:\[?(?<db>[A-Za-z0-9_]+)\]?\s*\.\s*)?\[?\bdbo\]?\s*\.')) {

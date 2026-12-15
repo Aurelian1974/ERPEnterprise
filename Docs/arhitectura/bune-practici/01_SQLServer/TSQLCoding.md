@@ -79,3 +79,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Motiv: După unificarea dublurilor documentele rămân pe înregistrarea veche, iar raportul trebuie să le adune pe cea păstrată (decizia D6, 13.12.2026).
 - Sursă: DECIZIE-PROPRIE: revizuirea din 15.12.2026, validată de Aurelian
 - Verificare: manual la revizuire
+
+## SP-28 — Curățările și completările în masă din joburi lucrează în loturi
+- Nivel: R
+- Detalii: Ștergerile după retenție, arhivările și completările de coloane din joburi și migrații (`MIG-05`) lucrează în loturi de cel mult câteva mii de rânduri, fiecare în tranzacția lui. Nu se aplică operațiilor care trebuie să fie atomice (validarea unui document, un import „totul sau nimic”).
+- Motiv: O instrucțiune care ia în jur de 5.000 de blocări pe o tabelă escaladează la blocarea întregii tabele și îi oprește pe ceilalți care scriu acolo.
+- Sursă: MS-LOCKING
+- Corect: `DELETE TOP (2000) FROM … WHERE …` repetat până nu mai șterge nimic
+- Greșit: Un singur `DELETE` peste milioane de rânduri, într-un job care rulează în timpul programului
+- Verificare: manual la revizuire

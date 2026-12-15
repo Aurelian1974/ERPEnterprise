@@ -71,6 +71,18 @@ Describe 'Test-KitScripts' {
         $errors -join ' ' | Should -Match 'usp_B'
     }
 
+    It 'cere @CompanyId sau exceptia marcata in procedurile pe tabele pe firma (SP-25)' {
+        Add-Sql $repo "$sales/Migrations/2026.11.001_Create_Order.sql" "CREATE TABLE sales.SalesOrder (`n    Id int NOT NULL,`n    CompanyId int NOT NULL`n);`nCREATE TABLE sales.Zone (`n    Id int NOT NULL`n);"
+        Add-Sql $repo "$sales/Programmability/Procedures/sales.usp_A.sql" "CREATE OR ALTER PROCEDURE sales.usp_A @Id int AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; SELECT Id FROM sales.SalesOrder WHERE Id = @Id; END;"
+        Add-Sql $repo "$sales/Programmability/Procedures/sales.usp_B.sql" "CREATE OR ALTER PROCEDURE sales.usp_B @Id int, @CompanyId int AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; SELECT Id FROM sales.SalesOrder WHERE Id = @Id AND CompanyId = @CompanyId; END;"
+        Add-Sql $repo "$sales/Programmability/Procedures/sales.usp_C.sql" "CREATE OR ALTER PROCEDURE sales.usp_C AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON;`n-- SP-25, exceptie: job pe toate firmele`nSELECT Id FROM sales.SalesOrder; END;"
+        Add-Sql $repo "$sales/Programmability/Procedures/sales.usp_D.sql" "CREATE OR ALTER PROCEDURE sales.usp_D AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; SELECT Id FROM sales.Zone; END;"
+
+        $errors = Test-KitScripts -RepoRoot $repo
+        $errors.Count | Should -Be 1
+        $errors[0] | Should -Match 'usp_A.*sales\.SalesOrder.*SP-25'
+    }
+
     It 'refuza referintele la dbo. in afara msdb si master: <Sql>' -ForEach @(
         @{ Sql = 'SELECT * FROM dbo.Company;' }
         @{ Sql = 'SELECT * FROM [dbo].[Company];' }

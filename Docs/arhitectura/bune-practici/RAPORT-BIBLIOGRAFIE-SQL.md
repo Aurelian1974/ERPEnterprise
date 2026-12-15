@@ -31,6 +31,8 @@ Necitite, deci fără efect asupra regulilor: cărțile (Ben-Gan, Davidson, Ambl
 
 ## 3. Unde sursa spune altceva decât regula
 
+**Decizii (Aurelian, 15.12.2026, DS14 și DS18):** B1 rămâne ca decizie proprie, scrisă în `SP-27`; B2 e aplicată în `SP-03`; B3 rămâne `@CompanyId`, cu verificare automată. B4 și B5 sunt încă nehotărâte.
+
 | Nr. | Regulă | Ce spune sursa | Ce facem noi | Recomandare |
 | --- | --- | --- | --- | --- |
 | B1 | `SP-03`, `SP-04`, șablonul de procedură | `SOMMARSKOG-ERR`, partea 1: „ai nevoie și de `TRY…CATCH`, și de `SET XACT_ABORT ON`”; `CATCH` face mereu rollback, retrimite eroarea și întoarce o valoare nenulă | Fără `TRY…CATCH`: tranzacția e a pipeline-ului (`TransactionBehavior`), eroarea ajunge la client, care face rollback | Rămâne cum e, dar scris ca decizie proprie cu motiv în `SP-03`: procedura nu deține tranzacția, deci nu ea face rollback |
@@ -57,7 +59,9 @@ Numărate pe 15.12.2026 în `src`, după textul scripturilor (1.623 de proceduri
 
 Fără abateri găsite: niciun `RAISERROR` (`SP-04`), niciun `NOLOCK` sau `READUNCOMMITTED`. Pentru `THROW` după o instrucțiune neîncheiată cu `;` am făcut numai o căutare aproximativă după text: cazurile văzute erau condiții `IF` pe mai multe rânduri, nu abateri, dar nu le-am parcurs pe toate.
 
-## 5. Reguli noi propuse (`PROPUS`, neaplicate)
+## 5. Reguli noi propuse
+
+**Decizie (Aurelian, 15.12.2026, DS17):** toate cinci validate și scrise ca reguli: P1 = `SP-26`, P2 = `SP-27`, P3 = `SQL-26` (cu `CompanyId` rămas primul), P4 = `SP-28` (restrânsă la joburi și migrații), P5 = `MIG-08`.
 
 Fiecare ar primi următorul număr liber al prefixului, după validare.
 

@@ -17,12 +17,12 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 - [ ] Schema nouă respectă denumirile, tipurile și cheile (`SQL-01`–`SQL-20`).
 - [ ] SQL-ul e scris pentru baza case sensitive: identificatori exacți, `COLLATE DATABASE_DEFAULT` în `#t`, unicitate pe `CodeKey`, căutare pe `NameSearch` (`SQL-21`–`SQL-25`, `NET-21`).
-- [ ] Procedurile au `NOCOUNT`, `XACT_ABORT`, erori cu `THROW` din plaja modulului, fără `SELECT *`, condiții SARGable (`SP-02`, `SP-04`, `SP-05`, `SP-09`).
+- [ ] Procedurile au `NOCOUNT`, `XACT_ABORT`, erori cu `THROW` din plaja modulului, fără `SELECT *`, condiții SARGable (`SP-02`, `SP-04`, `SP-05`, `SP-09`); nicio eroare prinsă cu `TRY…CATCH` ca să se continue și niciun `ROLLBACK` al tranzacției apelantului (`SP-03`, `SP-27`).
 - [ ] Actualizările concurente blochează rândul și verifică `RowVersion` (`SP-16`, `SP-18`).
 - [ ] Fiecare coloană filtrată de o procedură are index, inclusiv coloanele de rol și cele spre `core`, cu `CompanyId` în față (`SQL-16`).
 - [ ] Mutările în masă exclud conflictele cu indecșii unici; CTE-urile recursive au gardă; rapoartele pe partener sau articol citesc înregistrarea efectivă (`SP-22`–`SP-24`).
 - [ ] Procedurile pe tabele pe firmă primesc `@CompanyId` și filtrează după el (`SP-25`).
-- [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`).
+- [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`); rularea cu tranzacție pe script nu se schimbă (`MIG-08`).
 
 **Backend** ([structură](../02_CSharp/Architecture.md), [acces la date](../02_CSharp/DataAccess.md), [endpoint-uri](../02_CSharp/Api_Endpoints.md), [erori](../02_CSharp/ErrorHandling_Logging.md))
 
