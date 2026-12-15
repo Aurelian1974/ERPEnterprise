@@ -66,6 +66,9 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
 
     private readonly FakeAnaf anaf = new();
 
+    /// <summary>Ceasul testului; null = ceasul inregistrat de Nucleu.</summary>
+    private TimeProvider? clock;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private async Task<T> Send<T>(IRequest<T> request, int? companyId = null, params string[] without)
@@ -91,6 +94,11 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
         services.AddCoreInfrastructure(database.ConnectionString, new LicenseOptions(Development: true));
         services.AddSingleton<IPersonalDataProtector>(new PersonalDataProtector(database.DataProtection));
         services.AddSingleton<IAnafVatRegistry>(anaf);
+        if (clock is not null)
+        {
+            services.AddSingleton(clock);
+        }
+
         var context = new FakeContext { UserId = database.AdminId, CompanyId = companyId ?? database.CompanyId };
         context.Permissions.UnionWith([CorePermissions.PartnerView, CorePermissions.PartnerManage, CorePermissions.PartnerViewPersonalData,
             CorePermissions.NomenclatureManage, CorePermissions.NumberSeriesManage, CorePermissions.SettingsManage, CorePermissions.PropertyManage,

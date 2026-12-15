@@ -133,5 +133,12 @@ public sealed class InventoryTerminalIntegrationTests : InventoryTestBase, IClas
         var february = Assert.Single(await Send(new GetStockAccuracy(new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 1), warehouse)));
         Assert.Equal((new DateOnly(2026, 2, 1), 1), (february.Month, february.Counts));
         Assert.Empty(await Send(new GetStockAccuracy(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), warehouse)));
+
+        // La fel anul din situatia inventarelor: referinta din 31.12.2025, 22:30 UTC, e 01.01.2026 ora Romaniei.
+        await Execute("UPDATE inv.InventoryCount SET ReferenceAt = '2025-12-31T22:30:00' WHERE Id = @Id", new { count.Id });
+        var newYear = Assert.Single(await Send(new GetInventoryStatusReport(2026)), r => r.WarehouseId == warehouse);
+        Assert.Equal((count.Number, 1), (newYear.LastNumber, newYear.CountsInYear));
+        var oldYear = Assert.Single(await Send(new GetInventoryStatusReport(2025)), r => r.WarehouseId == warehouse);
+        Assert.Equal((null, 0), (oldYear.LastNumber, oldYear.CountsInYear));
     }
 }

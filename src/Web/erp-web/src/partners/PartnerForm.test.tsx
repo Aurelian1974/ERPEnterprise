@@ -170,7 +170,7 @@ const partner = (changes: Partial<PartnerDetail> = {}): PartnerDetail => ({
 
 function renderForm(detail: PartnerDetail | undefined, section: PartnerSection = 'general', canViewPersonalData = false) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <NotifierProvider>
         <PartnerForm
           partner={detail}

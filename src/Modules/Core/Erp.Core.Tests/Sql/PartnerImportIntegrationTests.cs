@@ -38,6 +38,17 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    [Trait("Criteriu", "NET-29")]
+    public async Task The_export_files_are_named_after_the_romanian_day()
+    {
+        // 30.06.2026, 21:30 UTC, e 01.07, 00:30 ora Romaniei: numele fisierelor poarta ziua Romaniei, nu ziua UTC.
+        clock = new FixedTime(new DateTimeOffset(2026, 6, 30, 21, 30, 0, TimeSpan.Zero));
+        var none = "X" + Guid.NewGuid().ToString("N")[..10];
+        Assert.Equal("parteneri-2026-07-01.xlsx", (await Send(new ExportPartners(none))).FileName);
+        Assert.Equal("articole-2026-07-01.xlsx", (await Send(new Erp.Core.Application.Items.ExportItems(none))).FileName);
+    }
+
+    [Fact]
     public async Task Template_and_export_use_the_import_columns_and_an_export_can_be_imported_back()
     {
         var template = await Send(new GetPartnerImportTemplate());

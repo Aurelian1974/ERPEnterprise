@@ -139,7 +139,7 @@ const company = (changes: Partial<CompanyDetail> = {}): CompanyDetail => ({
 
 function renderForm(detail: CompanyDetail) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <NotifierProvider>
         <CompanyForm company={detail} lookups={lookups} tree={tree} onSaved={() => undefined} onCancel={() => undefined} />
       </NotifierProvider>

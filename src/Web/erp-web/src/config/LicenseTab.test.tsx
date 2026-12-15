@@ -38,7 +38,7 @@ const sample: License = {
 
 function renderTab() {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <LicenseTab />
     </QueryClientProvider>,
   );

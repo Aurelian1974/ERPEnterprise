@@ -29,7 +29,7 @@ const creditNote =
 function renderPage() {
   render(
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <NotifierProvider>
           <XmlValidationPage />
         </NotifierProvider>
