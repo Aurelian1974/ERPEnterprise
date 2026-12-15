@@ -7,7 +7,7 @@ Pentru lucru asistat de agenți: [instrucțiuni comune](../../AGENTS.md) și [gh
 ```
 arhitectura/
 ├── README.md                          ← acest index
-├── RAMASE-GENERALE.md                 punctele scoase din planurile modulelor, în așteptarea unei decizii
+├── RAMASE-GENERALE.md                 lista unică a tot ce a rămas de făcut, strânsă din listele părților
 ├── bune-practici/                     ✓ validat · reguli SQL și cod, în fișiere pe subiecte (revizuirile din 03.12 și 15.12.2026 validate pe 15.12.2026)
 │   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
 │   ├── 01_SQLServer/                  denumiri, tipuri, chei, indecși, collation, interogări, proceduri, tranzacții și erori, migrații, securitate

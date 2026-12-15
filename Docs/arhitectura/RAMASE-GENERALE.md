@@ -1,7 +1,133 @@
 # Rămase generale
 
-Punctele scoase din planurile modulelor fără să fie făcute, fiindcă așteaptă o decizie a responsabilului proiectului sau privesc mai multe module. Un punct decis se mută în planul modulului care îl face (sau se scoate de aici, cu data deciziei).
+Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui Aurelian (15.12.2026) din listele părților. Listele părților rămân sursa detaliilor; un punct se închide întâi în lista lui, apoi aici (starea și pasul). Aurelian a cerut în aceeași zi ca punctele să fie rezolvate într-o sesiune autonomă, fără întrebări, cu deciziile luate de Claude în numele lui; aceste decizii se scriu la punctul lor ca **propuneri aplicate, de revăzut**, nu ca decizii validate.
 
-| # | Punct | Proveniență | De decis | Mutat aici |
-| --- | --- | --- | --- | --- |
-| G1 | Scanarea inventarului offline cu service worker: pagina „Scanare” deschisă și fără rețea (acum lucrul offline cere pagina deja încărcată), eventual și poza atașată offline, trimisă la reconectare | [Mijloace fixe, plan 5.1, E20](02-module-principale/15-mijloace-fixe/PLAN-MIJLOACE-FIXE.md); M7.2 | Paginile disponibile offline (propus: numai scanarea); biblioteca (propus: `vite-plugin-pwa`, MIT) sau service worker propriu; scanările la sesiunea expirată (propus: așteaptă reautentificarea aceluiași utilizator); pozele offline sau doar online (dacă offline: micșorate la 1.600 px JPEG, cel mult 50 pe inventar); certificatul site-ului instalat pe telefoanele comisiei (de adăugat în ghidul de instalare) | 13.12.2026 |
+**Nepreluate, cu motivul:** limitările acceptate din planuri (hotărâte, nu de făcut); anexele lui Sommarskog despre servere legate, CLR și Service Broker (standarde §7, T4: tehnologii nefolosite în proiect).
+
+**Surse:** [Nucleu, plan §5](02-module-principale/01-nucleu/PLAN-NUCLEU.md) · [Finanțe, RAMAS-DE-FACUT](02-module-principale/02-finante-contabilitate/RAMAS-DE-FACUT.md) · [Vânzări, plan §7](02-module-principale/03-vanzari/PLAN-VANZARI.md) · [Achiziții, plan §5](02-module-principale/04-achizitii/PLAN-ACHIZITII.md) · [Stocuri, plan §8](02-module-principale/05-stocuri/PLAN-STOCURI.md) · [Mijloace fixe, plan §5](02-module-principale/15-mijloace-fixe/PLAN-MIJLOACE-FIXE.md) · [lista pe dependențe](02-module-principale/RAMAS-DE-FACUT-GENERAL.md) (§12, cu Integrările și modulele nefăcute) · [Bune practici: revizuirea §4](bune-practici/PLAN-REVIZUIRE.md), [standardele §7](bune-practici/PLAN-STANDARDE.md) · [revizia ecranelor](../revizie/REVIZIE_ECRANE.md) (toate cele 173 de ecrane revizuite; trei puncte rămase).
+
+**Stări:** `De făcut` · `Făcut` (cu pasul și data) · `Blocat` (cu ce lipsește). Ordinea din fiecare secțiune e ordinea de lucru.
+
+## 1. Se pot face din depozit, fără nimic din afară
+
+### 1.1 Unelte, standarde și teste de interfață
+
+| # | Punct | Sursă | Stare |
+| --- | --- | --- | --- |
+| R1 | `sales.usp_SalesAgent_Save`: `UPDATE`-ul și `SELECT`-ul final filtrează numai după `Id`, fără `CompanyId` (`SP-25`) | Standarde §7 (T10) | De făcut |
+| R2 | `SalesCustomerIntegrationTests` și `SalesCreditIntegrationTests` calculează „azi” ca UTC+2 (`NET-29`) | Standarde §7 (T10) | De făcut |
+| R3 | `AgentsPage.tsx`: numele agentului are `maxLength={100}`, coloana are 150 | Standarde §7 (T10) | De făcut |
+| R4 | `build/eod.ps1` judecă Pester după `FailedCount`: un fișier de test care nu se încarcă nu oprește livrarea | Standarde §7 (T9) | De făcut |
+| R5 | `build/ReviewChecks.psm1` nu rulează verificarea Prettier și nici testele E2E (jurnalul revizuirii nu le dovedește); ieșirea cu 2 fără cerință și șablonul `-Init` nu au test | Standarde §7 (T9, T11) | De făcut |
+| R6 | Fișierele din `e2e` citesc răspunsurile cu tipuri scrise de mână, care pot contrazice contractul (sume declarate `number`) | Standarde §7 (T11) | De făcut |
+| R7 | `sales-pricing.spec.ts` și `sales-reports.spec.ts` pică rulate singure (depind de ordinea suitei) | Revizuire §4 | De făcut |
+| R8 | Verificarea automată a regulii `UI-03b`: regenerarea tipurilor API și compararea cu `schema.d.ts` în mediul E2E | Standarde §7 (DS26, F5) | De făcut |
+| R9 | Data UTC folosită ca „azi” nu e prinsă automat (`NET-29` verifică numai fusul) | Standarde §7 (T7) | De făcut |
+| R10 | Afișările și estimările din interfață care citesc încă zecimalele text cu `Number` (valoarea liniei înainte de salvare, procente) | Revizuire §4 | De făcut |
+| R11 | Durata lint-ului cu tipuri în pre-commit și pe mașina GitHub, nemăsurată; restul regulilor din `strict-type-checked` și `stylistic-type-checked` (V3) | Standarde §7 (T11) | De făcut |
+| R12 | Conversiile `String(...)` scoase la T11 se sprijină numai pe tipurile generate: de probat cu suita E2E completă | Standarde §7 (T11) | De făcut |
+| R70 | `eslint.config.js` ia regulile din `recommendedTypeChecked` prin ultimul element al setului: de legat de numele configurării, nu de poziție | Standarde §7 (T11) | De făcut |
+| R71 | `prepare-review.ps1` rulează din nou compilarea și testele pe care le rulează și `eod.ps1` (timpul unui pas cu cod crește cu durata lor) | Standarde §7 (T9) | De făcut |
+| R72 | Proba agentului de revizuire, cazurile neprobate: un defect fără model corect alături, `NET-14`, o migrare, un diff mare, o excepție cu motiv slab | Standarde §7 (T10) | De făcut |
+| R73 | `core.usp_ItemVariant_Generate` e probată numai prin comandă; ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție | Standarde §7 (T4b) | De făcut |
+| R74 | Regulile `SEC` nu au nicio sursă citită în bibliografie (OWASP are numai pagina de SQL injection) | Standarde §7 (T5) | De făcut |
+| R75 | Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20`: de tratat în documentul 06 Securitate | Standarde §7 (T4) | De făcut |
+
+### 1.2 Autentificare și Nucleu
+
+| # | Punct | Sursă | Stare |
+| --- | --- | --- | --- |
+| R13 | Regenerarea codurilor de rezervă fără dezactivarea 2FA | Revizia ecranelor, AUTH și GEN-02 | De făcut |
+| R14 | Recuperarea parolei prin e-mail (link valabil 30 de minute) | Revizia ecranelor, AUTH-05 | De făcut |
+| R15 | `SaveUserPermissionOverrides` și `SaveRole`: aria (excepții pe toate firmele și roluri ale instalării modificate de managerul de roluri al unei firme) | Revizia ecranelor, ADM-02 | De făcut |
+| R16 | Domeniul atribuirii de rol (`DimensionScope`) aplicat în `HttpCurrentContext`; vederea responsabilului de loc din Mijloace fixe restrânsă la locațiile lui | Nucleu §5.4; Mijloace fixe §5.5 | De făcut |
+| R17 | `IPartnerExposureProvider` real: soldul din Finanțe și comenzile deschise din Vânzări la limita de credit | Nucleu §5.4 | De făcut |
+| R18 | Notificările pentru bunul terților negăsit și pentru confirmarea anuală; consumatorii evenimentelor de inventariere MF | Nucleu §5.4; Mijloace fixe §5.5 | De făcut |
+| R19 | Autentificarea Windows (`/account/windows`, `UserExternalLogin`), opțională | Lista pe dependențe, A7; AUTH-01 | De făcut |
+| R20 | Consumatorul `CursValutarActualizat` (reevaluarea) | Nucleu §5.4 | De făcut |
+| R21 | Șabloanele PDF configurabile pe document (`PrintTemplateId`) | Nucleu §5.4; Vânzări V5.6 | De făcut |
+| R76 | Legătura factură → notă de credit (V7.1) nu există în Nucleu; de reconfirmat cu Vânzările înainte de a intra într-un pas | Nucleu §5.4 | De făcut |
+
+### 1.3 Vânzări
+
+| # | Punct | Sursă | Stare |
+| --- | --- | --- | --- |
+| R22 | Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` pentru Raportare și CRM | Vânzări §7 | De făcut |
+| R23 | Marja definitivă automat la închiderea lunii în Stocuri | Vânzări §7 | De făcut |
+| R24 | Ajustarea manuală a extrasului de comision (`AdjustmentRon`) | Vânzări §7 | De făcut |
+| R25 | Linia de bonus în marfă adăugată automat pe comandă | Vânzări §7 | De făcut |
+| R26 | Contarea provizionului de rabat (`RebateAccrualEnabled`) | Vânzări §7 | De făcut |
+| R27 | Punctul de frontieră și biroul vamal pe declarația e-Transport | Lista pe dependențe §12.6 | De făcut |
+| R28 | Regimul TVA pe `FV-MF` (normal, scutit, taxare inversă), mențiunea pe factură; stornarea integrală a unei `FV-MF` după o diferență de preț (D4b) | Mijloace fixe §5.1, §5.5 | De făcut |
+| R29 | Testul de volum V7-A12 și măsurarea V2-A16 (300 ms) | Vânzări §7 | De făcut |
+
+### 1.4 Achiziții și Stocuri
+
+| # | Punct | Sursă | Stare |
+| --- | --- | --- | --- |
+| R30 | NC8 moștenit de la familia de articole; `ItemTradeInfo` pe articol în documentele de achiziție | Achiziții §5, A6 | De făcut |
+| R31 | Înlocuitorii aprobatorilor și retrimiterea aprobărilor (`ApprovalReminderHours`); e-mailurile de mulțumire și de anulare; notificarea la termenul de răspuns | Achiziții §5, A2 | De făcut |
+| R32 | `NeedDefaultWarehouseScope` în setările de achiziții; alegerea liniilor de cost din liste | Achiziții §5 | De făcut |
+| R33 | Nodurile din Stocuri și Finanțe pe drumul documentului; adâncimea 12 | Achiziții §5, A7 | De făcut |
+| R34 | Evenimentele `RetragereValidata` și `LotStareSchimbata` în nota de calitate a furnizorului | Achiziții §5, A7 | De făcut |
+| R35 | Marcajul de imobilizare pe linia necesarului; contractul cu furnizorul legat de bunul terților | Mijloace fixe §5.5 | De făcut |
+| R36 | S7.6: D406 stocuri (`ISaftSectionProvider`, `PhysicalStock`, ecranul s7-03) | Stocuri §8 | De făcut |
+| R37 | S7.7: Intrastat (praguri, declarația lunară, corecții, XML, ecranul s7-04) | Stocuri §8 | De făcut |
+| R38 | Intrarea S2 a plusului de obiecte de inventar; `BarcodeCamera` în inventarul stocurilor | Mijloace fixe §5.5 | De făcut |
+
+### 1.5 Finanțe și Mijloace fixe
+
+| # | Punct | Sursă | Stare |
+| --- | --- | --- | --- |
+| R39 | Registrul inventar: valorile din inventarierile Stocurilor și Mijloacelor fixe și din confirmările de sold, arhivarea PDF | Finanțe 2.14 | De făcut |
+| R40 | D406 stocuri la cerere, prin `ISaftStockSource` (cu R36) | Finanțe 2.13 | De făcut |
+| R41 | Din Mijloace fixe către C4: `7584` impozabil și scos din baza micro, amortizarea fiscală a bunurilor donate, plafonul de 3‰ al sponsorizării, valorile fiscale în D101 | Mijloace fixe §5.5 | De făcut |
+| R42 | Planul de conturi IFRS cerut la activarea regimului `IFRS` (D8 varianta a); șabloanele de note recurente pe clasa 8; încasarea imputărilor | Mijloace fixe §5.5 | De făcut |
+| R43 | Antetul complet al XML-ului situațiilor financiare (S1002/S1003/S1005) | Finanțe 2.15 | De făcut |
+| R44 | Citirea automată a rapoartelor „P300 ETVA – detaliat” | Finanțe 2.12 | De făcut |
+| R45 | Teste fără criteriu acoperit: F3-A1 (proprietate), F5-A2 (concurență), F4-A3 (integrare), F2-A21 | Finanțe §3 | De făcut |
+| R46 | Teste de performanță: F3-A14, F4-A11, F5-A13, C4-A9 | Finanțe §3 | De făcut |
+| R47 | Teste de collation (`TST-09`) numite pe criterii: F3-A15, F4-A13, F5-A14, A2-A15, A7-A10, C1–C5 | Finanțe 3.5; Achiziții §5 | De făcut |
+| R48 | Mijloace fixe: E2E pentru fluxurile cu documente, testele de volum (A9, M6-A5, M3-A9), testul sursei „investiție în curs” | Mijloace fixe §5.1 | De făcut |
+| R49 | Scanarea inventarului offline cu service worker (fostul G1): pagina „Scanare” deschisă și fără rețea, eventual și poza atașată offline, trimisă la reconectare. **De decis** (propunerile din 13.12.2026; Claude le aplică în sesiunea autonomă ca propuneri, de revăzut de Aurelian): paginile disponibile offline (propus: numai scanarea); biblioteca (propus: `vite-plugin-pwa`, MIT, sau service worker propriu); scanările la sesiunea expirată (propus: așteaptă reautentificarea aceluiași utilizator); pozele offline sau doar online (dacă offline: micșorate la 1.600 px JPEG, cel mult 50 pe inventar); certificatul site-ului instalat pe telefoanele comisiei (de adăugat în ghidul de instalare) | Mijloace fixe §5.1, E20; M7.2 | De făcut |
+
+## 2. Module întregi
+
+| # | Modul | Starea de azi | Stare |
+| --- | --- | --- | --- |
+| R50 | 02.13 Raportare și BI: BI1–BI5 | Specificație completă, fără cod | De făcut |
+| R51 | 02.12 CRM: CR1–CR5 | Specificație completă, fără cod | De făcut |
+| R52 | 02.10 POS (închide Finanțe 2.3, raportul Z) | Numai schiță | De făcut: specificație, apoi cod |
+| R53 | 02.06 WMS | Numai schiță | De făcut: specificație, apoi cod |
+| R54 | 02.07 TMS | Numai schiță | De făcut: specificație, apoi cod |
+| R55 | 02.08 Producție/MRP (închide `NecesarCalculat`, citirile utilajelor) | Numai schiță | De făcut: specificație, apoi cod |
+| R56 | 02.09 HR și salarizare (închide Finanțe 2.9 și 2.16, predarea la încetare) | Numai schiță | De făcut: specificație, apoi cod |
+| R57 | 02.11 Construcții | Numai schiță | De făcut: specificație, apoi cod |
+
+## 3. Cer ceva din afara depozitului
+
+Nu se pot închide din sesiunea autonomă: procedura `erp-autonomous` oprește lucrul la servere reale, chei, legislație fără sursă oficială citită și fișiere pe care nu le avem.
+
+| # | Punct | Ce lipsește | Sursă |
+| --- | --- | --- | --- |
+| R58 | Kituri semnate cu cheile de livrare | Cheile de livrare | Vânzări §7 |
+| R59 | Validarea cu validatoarele ANAF reale: D406 lunar, D100, D300/D394/D390, UBL 381, situațiile financiare; D101 pe structura 2026 | DUKIntegrator și Java pe un server; structurile publicate de ANAF | Finanțe 4.3–4.5, 2.12; Vânzări §7; Mijloace fixe §5.4 |
+| R60 | Schema e-Transport v2, răspunsurile `upload`/`stareMesaj`, punctele deschise din 02.14 §9.2, formatul CSV P300; marcajul art. 2 pct. 9 lit. g) și j) din OUG 41/2022 | Documentația oficială ANAF (portalul nu a răspuns) | Lista pe dependențe §12.6 |
+| R61 | Ajustarea TVA dedus la lipsa imputată (D1b) | Textul în vigoare al art. 304–305 din Codul fiscal și al normelor pct. 78–80 | Mijloace fixe §5.1 |
+| R62 | Linia automată de garanție SGR pe aviz, factură și bon | Tratarea categoriei `O` în e-Factura (BR-O-11) și contarea, confirmate | Vânzări §7 |
+| R63 | Legea 70/2015 (plafoanele de numerar) în forma în vigoare | Sursa oficială | Finanțe 4.1 |
+| R64 | Fișiere reale MT940 și CAMT.053; conectarea la API-urile băncilor (PSD2) | Fișiere și acces de la bănci | Finanțe 4.2, 2.10 |
+| R65 | Importul XML al nomenclatoarelor INS, altele decât NC8 | Fișierele XML ale INS | Achiziții §5 |
+| R66 | Verificarea UIT (`53322`) la marcajul e-Transport pe articol | Marcajul (depinde de R60) | Lista pe dependențe §12.5 |
+| R67 | Testul e-Factura cu Schematronul oficial; lista mențiunilor de la art. 319 alin. (20) față de tiparul facturii; OPANAF 1783/2021, OUG 120/2021, Legea contabilității | Artefactele și actele, citite din sursa oficială | Standarde §7 (T7) |
+| R68 | Verificarea vizuală a ecranelor M1, M4–M7 și a PDF-urilor | Un om care se uită la ecran | Mijloace fixe §5.1 |
+| R69 | E2E pentru installer | VM Windows dedicată | Instrucțiunea de teste |
+| R77 | Repunerea refuzului de scriere în folderele de reguli (rândurile comentate din `.claude/settings.json`, DS28) | Aurelian, la sfârșitul sesiunii autonome | Standarde §7 |
+| R78 | Încărcarea instrucțiunilor pe domenii în Claude Code numai la fișierele potrivite (punțile cu `paths`): neverificată. Refuzul din permisiuni nu acoperă comenzile din terminal, iar Copilot nu are echivalent | O conversație nouă cu `/memory`, înainte de a deschide vreun fișier; pentru terminal nu există mecanism | Standarde §7 (T8) |
+| R79 | Autofactura (tipul 389), de lămurit la specificația Vânzărilor; consolidarea din 11.12.2026 a Codului fiscal, necitită; validatorul DUK pentru D406 | Regula fiscală hotărâtă de Aurelian; sursa oficială (portalul a dat eroare) | Standarde §7 (T7) |
+| R80 | Formularea punctului de checklist despre lista „Rămase de făcut” și a pasului 9 din `erp-vertical-slice`, completate la T2; ștergerea `Docs/PLAN_Bune_practici.md` | Confirmarea lui Aurelian | Standarde §7 (T2) |
+
+## 4. Reguli
+
+- Un punct `Făcut` rămâne în tabel cu pasul și data până la sfârșitul sesiunii în care s-a închis, apoi se scoate (rămâne în lista părții lui, tăiat).
+- Un punct nou, apărut într-un pas, se adaugă întâi în lista părții, apoi aici.

@@ -96,7 +96,8 @@ foreach ($skill in Get-ChildItem (Join-Path $github 'skills') -Recurse -Filter S
 }
 
 # 6. Rutarea (pasul T8 din planul restructurarii): regulile globale se incarca o singura data, fiecare fisier de reguli e in index,
-#    iar scrierea in folderele de reguli e refuzata din permisiuni (decizia DS10).
+#    iar scrierea in folderele de reguli e refuzata din permisiuni (decizia DS10). Un refuz comentat de responsabilul proiectului
+#    (suspendat pe durata unei revizuiri sau a unei sesiuni) e avertisment, nu problema; un refuz sters e problema.
 $imports = @([regex]::Matches((Get-Content (Join-Path $root 'CLAUDE.md') -Raw), '(?m)^@(\S+)\s*$') | ForEach-Object { $_.Groups[1].Value })
 if (($imports -join '|') -cne 'AGENTS.md') { $problems.Add("CLAUDE.md: singurul import trebuie sa fie @AGENTS.md (gasit: $($imports -join ', ')).") }
 $loaded = @(Get-ChildItem (Join-Path $root '.claude/rules'), (Join-Path $github 'instructions') -Filter *.md) + @(Get-ChildItem (Join-Path $root '.claude/skills') -Recurse -Filter SKILL.md)
@@ -106,9 +107,13 @@ foreach ($file in $loaded) {
     if ($file.FullName -like '*.claude*rules*' -and [regex]::Matches($text, '@\.\./\S+').Count -ne 1) { $problems.Add("$(Get-Relative $file.FullName): puntea are exact o trimitere.") }
 }
 $indexText = Get-Content (Join-Path $practices 'BUNE_PRACTICI.md') -Raw
-$deny = @((Get-Content (Join-Path $root '.claude/settings.json') -Raw | ConvertFrom-Json).permissions.deny)
+$settingsText = Get-Content (Join-Path $root '.claude/settings.json') -Raw
+$suspended = [System.Collections.Generic.List[string]]::new()
 foreach ($folder in Get-ChildItem $practices -Directory | Where-Object { $_.Name -match '^\d{2}_' }) {
-    if ($deny -cnotcontains "Edit(/Docs/arhitectura/bune-practici/$($folder.Name)/**)") { $problems.Add(".claude/settings.json: lipseste refuzul scrierii in $($folder.Name) (DS10).") }
+    switch (Get-ErpDenyState -SettingsText $settingsText -Folder $folder.Name) {
+        'Lipsa' { $problems.Add(".claude/settings.json: lipseste refuzul scrierii in $($folder.Name) (DS10).") }
+        'Suspendat' { $suspended.Add($folder.Name) }
+    }
     foreach ($file in Get-ChildItem $folder.FullName -Filter *.md) {
         if (-not $indexText.Contains("($($folder.Name)/$($file.Name)")) { $problems.Add("BUNE_PRACTICI.md: $($folder.Name)/$($file.Name) nu e in index.") }
     }
@@ -119,4 +124,5 @@ if ($problems.Count -gt 0) {
     $problems | ForEach-Object { Write-Host "  - $_" }
     exit 1
 }
+if ($suspended.Count -gt 0) { Write-Host "check-docs: AVERTISMENT - refuzul scrierii e suspendat (comentat) in .claude/settings.json pentru: $($suspended -join ', ') (DS10)." -ForegroundColor Yellow }
 Write-Host "check-docs: in regula ($($files.Count) fisiere, $(@($defined | Where-Object { $_ -match '\d$' }).Count) reguli)."

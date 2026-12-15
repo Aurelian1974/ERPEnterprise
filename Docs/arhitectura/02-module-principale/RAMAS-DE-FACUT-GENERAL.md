@@ -11,6 +11,8 @@ Document unitar întocmit la cererea lui Aurelian (06.12.2026). Adună într-un 
 La Nucleu lista proprie e [PLAN-NUCLEU §5](01-nucleu/PLAN-NUCLEU.md) (din 13.12.2026); până atunci punctele lui erau deduse din notele celorlalte module și din câteva căutări în cod (de exemplu, în `src` există doar
 preferințele de notificare, nu `INotificationService`). Nu am rulat teste și nu am citit codul linie cu linie; o stare din cod trebuie confirmată la începutul fiecărui pas.
 
+**Din 15.12.2026** lista unică de urmărire, la zi, este [Rămase generale](../RAMASE-GENERALE.md) (R1–R80); §12 de mai jos rămâne ca istoric al pașilor făcuți până atunci.
+
 ## 1. Starea pe module
 
 | Modul | Stare | Ce lipsește, pe scurt |

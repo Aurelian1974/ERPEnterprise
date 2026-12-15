@@ -123,4 +123,25 @@ function Get-ErpCitedRules {
         ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 }
 
-Export-ModuleMember -Function Test-ErpPracticeRules, Get-ErpCitedRules
+function Get-ErpDenyState {
+    <#
+    .SYNOPSIS
+        Starea refuzului de scriere intr-un folder de reguli (decizia DS10), citita din textul .claude/settings.json:
+        'Activ' (randul e in permissions.deny), 'Suspendat' (randul exista, comentat cu //) sau 'Lipsa'.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyString()][string] $SettingsText, [Parameter(Mandatory)][string] $Folder)
+
+    $entry = "Edit(/Docs/arhitectura/bune-practici/$Folder/**)"
+    $settings = $SettingsText | ConvertFrom-Json -AsHashtable
+    $deny = @()
+    if ($settings -and $settings['permissions'] -and $settings['permissions']['deny']) { $deny = @($settings['permissions']['deny']) }
+    if ($deny -ccontains $entry) { return 'Activ' }
+    # Randul comentat conteaza numai in lista "deny": de la cheia ei pana la prima paranteza dreapta inchisa.
+    $block = [regex]::Match($SettingsText, '"deny"\s*:\s*\[(?<body>[^\]]*)\]')
+    $commented = '(?m)^\s*//\s*"' + [regex]::Escape($entry) + '"'
+    if ($block.Success -and $block.Groups['body'].Value -cmatch $commented) { return 'Suspendat' }
+    return 'Lipsa'
+}
+
+Export-ModuleMember -Function Test-ErpPracticeRules, Get-ErpCitedRules, Get-ErpDenyState

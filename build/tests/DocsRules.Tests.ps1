@@ -125,6 +125,54 @@ Describe 'Test-ErpPracticeRules' {
     }
 }
 
+Describe 'Get-ErpDenyState' {
+    BeforeAll {
+        $Settings = @'
+{
+  "permissions": {
+    "deny": [
+      "Edit(/Docs/arhitectura/bune-practici/00_Proces/**)",
+      //"Edit(/Docs/arhitectura/bune-practici/01_SQLServer/**)"
+     // "Edit(/Docs/arhitectura/bune-practici/02_CSharp/**)"
+    ]
+  }
+}
+'@
+    }
+
+    It 'deosebeste refuzul activ, cel suspendat si cel lipsa' {
+        Get-ErpDenyState -SettingsText $Settings -Folder '00_Proces' | Should -Be 'Activ'
+        Get-ErpDenyState -SettingsText $Settings -Folder '01_SQLServer' | Should -Be 'Suspendat'
+        Get-ErpDenyState -SettingsText $Settings -Folder '02_CSharp' | Should -Be 'Suspendat'
+        Get-ErpDenyState -SettingsText $Settings -Folder '03_React' | Should -Be 'Lipsa'
+    }
+
+    It 'nu ia randul comentat al altui folder drept suspendare' {
+        Get-ErpDenyState -SettingsText $Settings -Folder '01_SQL' | Should -Be 'Lipsa'
+    }
+
+    It 'nu ia drept suspendare un rand comentat in afara listei deny' {
+        $other = @'
+{
+  "permissions": {
+    "allow": [
+      // "Edit(/Docs/arhitectura/bune-practici/00_Proces/**)"
+    ],
+    "deny": [
+      "Edit(/Docs/arhitectura/bune-practici/01_SQLServer/**)"
+    ]
+  }
+}
+'@
+        Get-ErpDenyState -SettingsText $other -Folder '00_Proces' | Should -Be 'Lipsa'
+        Get-ErpDenyState -SettingsText $other -Folder '01_SQLServer' | Should -Be 'Activ'
+    }
+
+    It 'intoarce Lipsa cand nu exista lista de refuzuri' {
+        Get-ErpDenyState -SettingsText '{ "permissions": {} }' -Folder '00_Proces' | Should -Be 'Lipsa'
+    }
+}
+
 Describe 'Get-ErpCitedRules' {
     It 'gaseste identificatorii cu si fara litera si ignora ce nu e regula' {
         $text = 'Vezi `SQL-16`, `SQL-16a` si SP-04; nu MSSQL-16, nu SQL-161, nu X-SQL-17. SQL-18si ramane SQL-18.'
