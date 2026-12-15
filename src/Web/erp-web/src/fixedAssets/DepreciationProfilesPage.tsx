@@ -192,7 +192,7 @@ function ProfileForm({
         ...p,
         code: p.code.trim(),
         name: p.name.trim(),
-        acceleratedFirstYearPct: p.method === 3 ? Number(draft.pct.replace(',', '.')) : null,
+        acceleratedFirstYearPct: p.method === 3 ? draft.pct.trim().replace(',', '.') : null,
         defaultLifeMonths: draft.life === '' ? null : Number(draft.life),
         degressiveCoefficients: p.method === 2 ? (p.degressiveCoefficients ?? '').replace(/\s/g, '') : null,
       };

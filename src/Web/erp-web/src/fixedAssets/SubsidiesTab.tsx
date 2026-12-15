@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -48,7 +49,7 @@ export function subsidyBody(assetId: number, draft: SubsidyDraft) {
   return {
     assetId,
     subsidyAccount: draft.subsidyAccount,
-    amount: parseAmount(draft.amount) ?? 0,
+    amount: decimalOf(parseAmount(draft.amount) ?? 0),
     grantDate: draft.grantDate,
     documentRef: draft.documentRef.trim(),
     notes: draft.notes.trim() === '' ? null : draft.notes.trim(),

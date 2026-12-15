@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -149,7 +150,7 @@ export function parseReadingsCsv(text: string): ParsedReadings {
       }
       return;
     }
-    readings.push({ assetId: null, inventoryNumber: cells[0] ?? null, periodMonth: month, units, meterValue: meter });
+    readings.push({ assetId: null, inventoryNumber: cells[0] ?? null, periodMonth: month, units: decimalOf(units), meterValue: decimalOrNull(meter) });
   });
   return { readings, rejected };
 }

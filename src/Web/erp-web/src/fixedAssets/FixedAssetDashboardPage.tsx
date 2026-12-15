@@ -27,7 +27,7 @@ export function useFixedAssetDashboard(asOf: string) {
   });
 }
 
-const percent = (value: number | null | undefined) =>
+const percent = (value: number | string | null | undefined) =>
   value == null ? '—' : `${value.toLocaleString('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 /** Rândurile listei „De făcut”, în ordinea machetei; cele cu zero nu apar. Legăturile deschid ecranul filtrat exact pe rândurile numărate (plan 5.1, E9). */

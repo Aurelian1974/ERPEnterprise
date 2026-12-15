@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -91,7 +92,7 @@ export const fixedAssetApi = {
     return unwrap(await api.PUT('/api/fixed-assets/settings', { body }));
   },
   async addThreshold(body: { validFrom: string; amount: number; legalReference: string }) {
-    return unwrap(await api.POST('/api/fixed-assets/thresholds', { body }));
+    return unwrap(await api.POST('/api/fixed-assets/thresholds', { body: { ...body, amount: decimalOf(body.amount) } }));
   },
   async saveProfile(body: DepreciationProfile) {
     return body.id == null
@@ -123,15 +124,15 @@ export function parseAmount(text: string): number | undefined {
 const amountFormat = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Suma calculata de server, afisata in format romanesc (fara calcule pe client). */
-export const amountText = (value: number | null | undefined) => (value == null ? '—' : amountFormat.format(value));
+export const amountText = (value: number | string | null | undefined) => (value == null ? '—' : amountFormat.format(Number(value)));
 
 /** Durata clasei in ani („2–4 ani”), din intervalul catalogului. */
-export function lifeRange(min: number | null | undefined, max: number | null | undefined): string | undefined {
-  if (min == null || max == null) {
+export function lifeRange(minYears: number | string | null | undefined, maxYears: number | string | null | undefined): string | undefined {
+  if (minYears == null || maxYears == null) {
     return undefined;
   }
-  const years = (y: number) => y.toLocaleString('ro-RO', { maximumFractionDigits: 2 });
-  return min === max ? `${years(min)} ani` : `${years(min)}–${years(max)} ani`;
+  const years = (y: number | string) => Number(y).toLocaleString('ro-RO', { maximumFractionDigits: 2 });
+  return Number(minYears) === Number(maxYears) ? `${years(minYears)} ani` : `${years(minYears)}–${years(maxYears)} ani`;
 }
 
 /** Metodele permise pe regimul fiscal dupa categoria clasei (M1 3.6), pentru afisare. */

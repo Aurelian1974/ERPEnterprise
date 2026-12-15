@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -135,7 +136,7 @@ const text = (value: string) => (value.trim() === '' ? null : value.trim());
 /** Corpul țintelor: procentul sau valoarea brută numai la descompunere (serverul calculează sumele mutate). */
 export function restructureTargetsBody(d: RestructureDraft) {
   return d.targets.map((x) => {
-    const share = d.kind === SPLIT ? (parseAmount(x.share) ?? null) : null;
+    const share = d.kind === SPLIT ? decimalOrNull(parseAmount(x.share)) : null;
     return {
       keepsSource: x.keepsSource,
       name: x.keepsSource || d.existing !== null ? null : text(x.name),

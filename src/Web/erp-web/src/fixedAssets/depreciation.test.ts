@@ -89,8 +89,8 @@ describe('Mijloace fixe › citirile utilajelor (M3.3)', () => {
   it('CSV-ul sare antetul și raportează rândurile greșite', () => {
     const parsed = parseReadingsCsv('Nr. inventar;Luna;Unitati;Contor\r\nMF 000377;11.2026;412;9626\nMF 000378;2026-11;296,5;\nMF 000391;noiembrie;10;\n');
     expect(parsed.readings).toEqual([
-      { assetId: null, inventoryNumber: 'MF 000377', periodMonth: '2026-11-01', units: 412, meterValue: 9626 },
-      { assetId: null, inventoryNumber: 'MF 000378', periodMonth: '2026-11-01', units: 296.5, meterValue: null },
+      { assetId: null, inventoryNumber: 'MF 000377', periodMonth: '2026-11-01', units: '412', meterValue: '9626' },
+      { assetId: null, inventoryNumber: 'MF 000378', periodMonth: '2026-11-01', units: '296.5', meterValue: null },
     ]);
     expect(parsed.rejected).toEqual([4]);
   });

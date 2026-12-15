@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { fileToBase64, saveBlob } from '../api/download';
@@ -120,7 +121,7 @@ const text = (value: string) => (value.trim() === '' ? null : value.trim());
 
 export const lineBody = (l: ValueChangeLineDraft, fromInvoice: boolean) => ({
   assetId: l.assetId,
-  amount: fromInvoice ? null : (parseAmount(l.amount) ?? null),
+  amount: fromInvoice ? null : decimalOrNull(parseAmount(l.amount)),
   remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
   asComponent: l.asComponent,
   componentName: l.asComponent ? text(l.componentName) : null,
@@ -216,8 +217,8 @@ export function impairmentErrors(date: string, lines: readonly ImpairmentLineDra
 
 export const impairmentLineBody = (l: ImpairmentLineDraft) => ({
   assetId: l.assetId,
-  amount: l.amount.trim() === '' ? null : (parseAmount(l.amount) ?? null),
-  recoverableValue: l.recoverable.trim() === '' ? null : (parseAmount(l.recoverable) ?? null),
+  amount: l.amount.trim() === '' ? null : decimalOrNull(parseAmount(l.amount)),
+  recoverableValue: l.recoverable.trim() === '' ? null : decimalOrNull(parseAmount(l.recoverable)),
   asComponent: false,
 });
 
@@ -337,9 +338,9 @@ export function revaluationErrors(date: string, lines: readonly RevaluationLineD
 
 export const revaluationLineBody = (l: RevaluationLineDraft) => ({
   assetId: l.assetId,
-  recoverableValue: l.fairValue.trim() === '' ? null : (parseAmount(l.fairValue) ?? null),
+  recoverableValue: l.fairValue.trim() === '' ? null : decimalOrNull(parseAmount(l.fairValue)),
   remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
-  replacementCost: (l.replacementCost ?? '').trim() === '' ? null : (parseAmount(l.replacementCost ?? '') ?? null),
+  replacementCost: (l.replacementCost ?? '').trim() === '' ? null : decimalOrNull(parseAmount(l.replacementCost ?? '')),
   asComponent: false,
 });
 
@@ -482,8 +483,8 @@ export const estimateLineBody = (kind: string, l: EstimateLineDraft) =>
         bookCode: l.bookCode,
         remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
         newDepreciationProfileId: l.profileId,
-        newSalvageValue: l.salvage.trim() === '' ? null : (parseAmount(l.salvage) ?? null),
-        newUnitsTotal: l.units.trim() === '' ? null : (parseAmount(l.units) ?? null),
+        newSalvageValue: l.salvage.trim() === '' ? null : decimalOrNull(parseAmount(l.salvage)),
+        newUnitsTotal: l.units.trim() === '' ? null : decimalOrNull(parseAmount(l.units)),
       };
 
 export const estimateApi = {

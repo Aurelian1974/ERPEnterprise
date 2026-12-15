@@ -13,7 +13,7 @@ namespace Erp.Core.Api;
 public static class DecimalText
 {
     /// <summary>Prefixele de namespace ale modulelor al caror contract foloseste deja text pentru zecimale.</summary>
-    private static readonly string[] MigratedNamespaces = ["Erp.Core.", "Erp.Finance.", "Erp.Integrations.", "Erp.Inventory."];
+    private static readonly string[] MigratedNamespaces = ["Erp.Core.", "Erp.Finance.", "Erp.FixedAssets.", "Erp.Integrations.", "Erp.Inventory."];
 
     private static readonly Converter Value = new();
     private static readonly NullableConverter NullableValue = new();

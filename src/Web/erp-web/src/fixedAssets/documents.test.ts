@@ -15,8 +15,8 @@ const classes: ClassificationNode[] = [
     parentId: null,
     level: 3,
     name: 'Calculatoare',
-    minLifeYears: 2,
-    maxLifeYears: 4,
+    minLifeYears: '2',
+    maxLifeYears: '4',
     fiscalCategory: 2,
     isSelectable: true,
     validTo: null,
@@ -228,7 +228,7 @@ describe('Mijloace fixe › regimurile și componentele intrării (M2.7d)', () =
       usefulLifeMonths: 108,
       lifeReasonId: 9,
       priorDepreciationMonths: 3,
-      priorAccumulatedDepreciation: 250,
+      priorAccumulatedDepreciation: '250.00',
     });
     expect(bookErrors(edited)).toEqual({});
     expect(bookErrors(edited.map((b, i) => ({ ...b, life: i === 0 ? '0' : '12,5' })))).toEqual({ BOOK: 'fa.intake.lifeInvalid', TAX: 'fa.intake.lifeInvalid' });

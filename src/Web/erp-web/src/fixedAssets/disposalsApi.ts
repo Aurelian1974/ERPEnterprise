@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -144,7 +145,11 @@ export function recoveryErrors(state: RecoveryState): RecoveryErrorKey[] {
 /** Câmpurile trimise la server: fără materiale gestiunea nu se trimite. */
 export const recoveryBody = (state: RecoveryState) => ({
   recoveryWarehouseId: state.recoveries.length === 0 ? null : state.warehouseId,
-  recoveries: state.recoveries.map((r) => ({ itemVariantId: r.itemVariantId, qty: parseAmount(r.qty) ?? 0, unitPrice: parseAmount(r.unitPrice) ?? 0 })),
+  recoveries: state.recoveries.map((r) => ({
+    itemVariantId: r.itemVariantId,
+    qty: decimalOf(parseAmount(r.qty) ?? 0),
+    unitPrice: decimalOf(parseAmount(r.unitPrice) ?? 0),
+  })),
 });
 
 export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
@@ -245,10 +250,10 @@ const body = (d: DisposalDraft) => ({
   toInUseCause: d.kind === 'TO_OB' ? d.toInUseCause : null,
   lines: d.assets.map((a) => ({
     assetId: a.id,
-    incomeAmount: d.kind === 'CONTRIBUTION' ? (parseAmount(a.incomeAmount) ?? null) : null,
+    incomeAmount: d.kind === 'CONTRIBUTION' ? decimalOrNull(parseAmount(a.incomeAmount)) : null,
     sourceLineId: null,
     conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null,
-    contractValue: d.kind === 'DONATION' ? (parseAmount(a.contractValue ?? '') ?? null) : null,
+    contractValue: d.kind === 'DONATION' ? decimalOrNull(parseAmount(a.contractValue ?? '')) : null,
   })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   ...recoveryBody(d),
@@ -265,7 +270,7 @@ const body = (d: DisposalDraft) => ({
               treatment: a.charge.treatment,
               employeeId: imputed ? a.charge.employeeId : null,
               partnerId: imputed ? (a.charge.partner?.id ?? null) : null,
-              amount: imputed ? (parseAmount(a.charge.amount) ?? null) : null,
+              amount: imputed ? decimalOrNull(parseAmount(a.charge.amount)) : null,
               dueDate: imputed && a.charge.dueDate !== '' ? a.charge.dueDate : null,
               decisionRef: imputed ? text(a.charge.decisionRef) : null,
               isCalamity: a.charge.treatment === 2 && a.charge.isCalamity,

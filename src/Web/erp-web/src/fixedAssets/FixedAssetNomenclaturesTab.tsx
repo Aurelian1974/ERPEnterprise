@@ -132,7 +132,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                 </td>
                 <td>{l.name}</td>
                 <td>{l.symbology}</td>
-                <td className="num">{`${l.widthMm.toLocaleString('ro-RO')} × ${l.heightMm.toLocaleString('ro-RO')} mm`}</td>
+                <td className="num">{`${Number(l.widthMm).toLocaleString('ro-RO')} × ${Number(l.heightMm).toLocaleString('ro-RO')} mm`}</td>
                 <td className="muted small">{l.fields}</td>
                 <td>{t(l.isActive ? 'common.active' : 'common.inactive')}</td>
                 {canSave && (

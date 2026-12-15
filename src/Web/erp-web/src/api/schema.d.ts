@@ -19760,8 +19760,8 @@ export interface components {
             /** Format: int64 */
             assetId: number;
             subsidyAccount: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: date */
             grantDate: string;
             documentRef: string;
@@ -19770,8 +19770,8 @@ export interface components {
         AddAssetThreshold: {
             /** Format: date */
             validFrom: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             legalReference: string;
         };
         AddConstructionInterest: {
@@ -19779,8 +19779,8 @@ export interface components {
             constructionId: number;
             /** Format: date */
             costDate: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: int32 */
             costCenterId?: null | number;
             description?: null | string;
@@ -19790,8 +19790,8 @@ export interface components {
             constructionId: number;
             /** Format: date */
             costDate: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: int32 */
             costCenterId: number;
             description?: null | string;
@@ -19807,8 +19807,8 @@ export interface components {
         AddMinimumGrossWage: {
             /** Format: date */
             validFrom: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             legalReference: string;
         };
         AddressCityKind: number;
@@ -20778,8 +20778,8 @@ export interface components {
             resultKind: number;
             code: null | string;
             description: null | string;
-            /** Format: double */
-            quantity: null | number;
+            /** Format: decimal */
+            quantity: null | string;
             /** Format: uint8 */
             condition: null | number;
             /** Format: date-time */
@@ -20912,10 +20912,10 @@ export interface components {
             resolutionKind: number;
             /** Format: int32 */
             chargeEmployeeId?: null | number;
-            /** Format: double */
-            chargeAmount?: null | number;
-            /** Format: double */
-            fairValue?: null | number;
+            /** Format: decimal */
+            chargeAmount?: null | string;
+            /** Format: decimal */
+            fairValue?: null | string;
             /** Format: int32 */
             assetGroupId?: null | number;
             reason?: null | string;
@@ -20945,8 +20945,8 @@ export interface components {
             /** Format: int32 */
             locationId: number;
             code: null | string;
-            /** Format: double */
-            quantity: null | number;
+            /** Format: decimal */
+            quantity: null | string;
             /** Format: uint8 */
             condition: null | number;
             description: null | string;
@@ -20965,13 +20965,13 @@ export interface components {
             /** Format: int32 */
             expectedLocationId: null | number;
             expectedLocationName: null | string;
-            /** Format: double */
-            expectedQuantity: number;
+            /** Format: decimal */
+            expectedQuantity: string;
             /** Format: uint8 */
             checkMode: number;
             isConserved: boolean;
-            /** Format: double */
-            foundQuantity: null | number;
+            /** Format: decimal */
+            foundQuantity: null | string;
             /** Format: int32 */
             foundLocationId: null | number;
             /** Format: uint8 */
@@ -21002,10 +21002,10 @@ export interface components {
             /** Format: int32 */
             expectedLocationId: null | number;
             expectedLocationName: null | string;
-            /** Format: double */
-            expectedQuantity: null | number;
-            /** Format: double */
-            foundQuantity: null | number;
+            /** Format: decimal */
+            expectedQuantity: null | string;
+            /** Format: decimal */
+            foundQuantity: null | string;
             /** Format: uint8 */
             condition: null | number;
             duplicate: boolean;
@@ -21072,10 +21072,10 @@ export interface components {
             classificationId: null | number;
             classificationCode: null | string;
             classificationName: null | string;
-            /** Format: double */
-            minLifeYears: null | number;
-            /** Format: double */
-            maxLifeYears: null | number;
+            /** Format: decimal */
+            minLifeYears: null | string;
+            /** Format: decimal */
+            maxLifeYears: null | string;
             acquisitionModeCode: string;
             acquisitionModeName: string;
             /** Format: uint8 */
@@ -21160,8 +21160,8 @@ export interface components {
             employeeId?: null | number;
             /** Format: int32 */
             partnerId?: null | number;
-            /** Format: double */
-            amount?: null | number;
+            /** Format: decimal */
+            amount?: null | string;
             /** Format: date */
             dueDate?: null | string;
             decisionRef?: null | string;
@@ -21263,13 +21263,13 @@ export interface components {
         AssetDisposalLineInput: {
             /** Format: int64 */
             assetId: number;
-            /** Format: double */
-            incomeAmount?: null | number;
+            /** Format: decimal */
+            incomeAmount?: null | string;
             /** Format: int64 */
             sourceLineId?: null | number;
             conditionNote?: null | string;
-            /** Format: double */
-            contractValue?: null | number;
+            /** Format: decimal */
+            contractValue?: null | string;
         };
         AssetDisposalListItemDto: {
             /** Format: int64 */
@@ -21314,10 +21314,10 @@ export interface components {
         AssetDisposalRecoveryInput: {
             /** Format: int32 */
             itemVariantId: number;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: string;
         };
         AssetGroupBalanceCheckDto: {
             accountCode: string;
@@ -21389,12 +21389,12 @@ export interface components {
             impairmentAccountCode: null | string;
             revaluationReserveAccountCode: null | string;
             revaluationAffectsTax: boolean;
-            /** Format: double */
-            nonDeductibleShare: null | number;
-            /** Format: double */
-            fiscalDepreciationCap: null | number;
-            /** Format: double */
-            minCapitalizationAmount: null | number;
+            /** Format: decimal */
+            nonDeductibleShare: null | string;
+            /** Format: decimal */
+            fiscalDepreciationCap: null | string;
+            /** Format: decimal */
+            minCapitalizationAmount: null | string;
             allowBelowThreshold: boolean;
             /** Format: uint8 */
             componentPolicy: number;
@@ -21481,17 +21481,17 @@ export interface components {
              */
             priorDepreciationMonths: number;
             /**
-             * Format: double
+             * Format: decimal
              * @default 0
              */
-            priorAccumulatedDepreciation: number;
+            priorAccumulatedDepreciation: string;
             /**
-             * Format: double
+             * Format: decimal
              * @default 0
              */
-            salvageValue: number;
-            /** Format: double */
-            unitsTotal?: null | number;
+            salvageValue: string;
+            /** Format: decimal */
+            unitsTotal?: null | string;
         };
         AssetIntakeDto: {
             /** Format: int64 */
@@ -21618,23 +21618,23 @@ export interface components {
             assetGroupId: number;
             /** Format: int32 */
             classificationId: null | number;
-            /** Format: double */
-            intakeValue: number;
+            /** Format: decimal */
+            intakeValue: string;
             /**
              * Format: int32
              * @default 1
              */
             pieces: number;
             /**
-             * Format: double
+             * Format: decimal
              * @default 0
              */
-            nonDeductibleVat: number;
+            nonDeductibleVat: string;
             /**
-             * Format: double
+             * Format: decimal
              * @default 0
              */
-            additionalCost: number;
+            additionalCost: string;
             /** Format: int32 */
             itemId?: null | number;
             /** Format: int32 */
@@ -21877,8 +21877,8 @@ export interface components {
             assetId: null | number;
             inventoryNumber: null | string;
             name: null | string;
-            /** Format: double */
-            sharePercent: null | number;
+            /** Format: decimal */
+            sharePercent: null | string;
             grossAmount: null | string;
             /** Format: int32 */
             locationId: null | number;
@@ -21935,8 +21935,8 @@ export interface components {
             id: number;
             /** Format: date */
             validFrom: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             legalReference: string;
         };
         AssetTransferDto: {
@@ -22150,8 +22150,8 @@ export interface components {
         AssetValueChangeLineInput: {
             /** Format: int64 */
             assetId: number;
-            /** Format: double */
-            amount?: null | number;
+            /** Format: decimal */
+            amount?: null | string;
             /** Format: int16 */
             remainingLifeMonths?: null | number;
             /** @default false */
@@ -22162,23 +22162,23 @@ export interface components {
             /** Format: int64 */
             invoiceLineId?: null | number;
             notes?: null | string;
-            /** Format: double */
-            recoverableValue?: null | number;
+            /** Format: decimal */
+            recoverableValue?: null | string;
             bookCode?: null | string;
             /** Format: int32 */
             newDepreciationProfileId?: null | number;
-            /** Format: double */
-            newSalvageValue?: null | number;
-            /** Format: double */
-            newUnitsTotal?: null | number;
+            /** Format: decimal */
+            newSalvageValue?: null | string;
+            /** Format: decimal */
+            newUnitsTotal?: null | string;
             /** Format: int32 */
             newAssetGroupId?: null | number;
             /** Format: int32 */
             newClassificationId?: null | number;
             /** Format: uint8 */
             reclassCause?: null | number;
-            /** Format: double */
-            replacementCost?: null | number;
+            /** Format: decimal */
+            replacementCost?: null | string;
         };
         AssetValueChangeListItemDto: {
             /** Format: int64 */
@@ -23822,10 +23822,10 @@ export interface components {
             /** Format: uint8 */
             level: number;
             name: string;
-            /** Format: double */
-            minLifeYears: null | number;
-            /** Format: double */
-            maxLifeYears: null | number;
+            /** Format: decimal */
+            minLifeYears: null | string;
+            /** Format: decimal */
+            maxLifeYears: null | string;
             /** Format: uint8 */
             fiscalCategory: number;
             isSelectable: boolean;
@@ -23878,10 +23878,10 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
-            /** Format: double */
-            chargeTotal: number;
-            /** Format: double */
-            withholdingAmount?: null | number;
+            /** Format: decimal */
+            chargeTotal: string;
+            /** Format: decimal */
+            withholdingAmount?: null | string;
         };
         CloseEmployeeHandover: {
             /** Format: int64 */
@@ -24854,8 +24854,8 @@ export interface components {
             invoiceId: number;
             /** Format: int64 */
             invoiceLineId: number;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
         };
         ConstructionListItemDto: {
             /** Format: int64 */
@@ -24875,8 +24875,8 @@ export interface components {
         };
         ConstructionSettlementLineInput: {
             name: string;
-            /** Format: double */
-            share: number;
+            /** Format: decimal */
+            share: string;
             /** Format: int32 */
             assetGroupId?: null | number;
             /** Format: int32 */
@@ -24922,8 +24922,8 @@ export interface components {
             documentId: number;
             /** Format: int64 */
             lineId: number;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
         };
         ConsumerPriceIndexDto: {
             /** Format: int16 */
@@ -27077,8 +27077,8 @@ export interface components {
             /** Format: uint8 */
             method: number;
             degressiveCoefficients: null | string;
-            /** Format: double */
-            acceleratedFirstYearPct: null | number;
+            /** Format: decimal */
+            acceleratedFirstYearPct: null | string;
             switchToLinear: boolean;
             /** Format: uint8 */
             startConvention: number;
@@ -28758,8 +28758,8 @@ export interface components {
             assetCount: number;
             gross: string;
             net: string;
-            /** Format: double */
-            wearPercent: null | number;
+            /** Format: decimal */
+            wearPercent: null | string;
             monthDepreciation: string;
             /** Format: uint8 */
             runStatus: null | number;
@@ -30325,10 +30325,10 @@ export interface components {
             itemId: number;
             /** Format: int32 */
             itemVariantId: null | number;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            unitValue: number;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unitValue: string;
             /** Format: int32 */
             employeeId: null | number;
             /** Format: int32 */
@@ -30491,8 +30491,8 @@ export interface components {
             lineNumber: number;
             /** Format: int64 */
             inUseRecordId: number;
-            /** Format: double */
-            quantity: number;
+            /** Format: decimal */
+            quantity: string;
             /** Format: int32 */
             toEmployeeId?: null | number;
             /** Format: int32 */
@@ -30507,8 +30507,8 @@ export interface components {
             chargeEmployeeId?: null | number;
             /** Format: int32 */
             chargePartnerId?: null | number;
-            /** Format: double */
-            chargeAmount?: null | number;
+            /** Format: decimal */
+            chargeAmount?: null | string;
             /** Format: date */
             dueDate?: null | string;
             decisionRef?: null | string;
@@ -30557,8 +30557,8 @@ export interface components {
             rows: components["schemas"]["InUseRecordRow"][];
             /** Format: int32 */
             total: number;
-            /** Format: double */
-            value: number;
+            /** Format: decimal */
+            value: string;
         };
         InUseRecordRow: {
             /** Format: int64 */
@@ -30569,12 +30569,12 @@ export interface components {
             itemName: string;
             uomCode: string;
             individualNumber: null | string;
-            /** Format: double */
-            quantity: number;
-            /** Format: double */
-            unitValue: number;
-            /** Format: double */
-            value: number;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unitValue: string;
+            /** Format: decimal */
+            value: string;
             /** Format: date */
             issuedOn: string;
             /** Format: date */
@@ -31856,10 +31856,10 @@ export interface components {
             code: string;
             name: string;
             symbology: string;
-            /** Format: double */
-            widthMm: number;
-            /** Format: double */
-            heightMm: number;
+            /** Format: decimal */
+            widthMm: string;
+            /** Format: decimal */
+            heightMm: string;
             fields: string;
             /** Format: uint8 */
             material: number;
@@ -38055,10 +38055,10 @@ export interface components {
         RestructureTargetInput: {
             keepsSource: boolean;
             name: null | string;
-            /** Format: double */
-            sharePercent: null | number;
-            /** Format: double */
-            grossAmount: null | number;
+            /** Format: decimal */
+            sharePercent: null | string;
+            /** Format: decimal */
+            grossAmount: null | string;
             /** Format: int32 */
             locationId: null | number;
             /** Format: int32 */
@@ -40387,8 +40387,8 @@ export interface components {
             partnerId: null | number;
             sourceDocumentRef: null | string;
             currencyCode: null | string;
-            /** Format: double */
-            exchangeRate: null | number;
+            /** Format: decimal */
+            exchangeRate: null | string;
             commissionImmediately: boolean;
             notes: null | string;
             lines: components["schemas"]["AssetIntakeLineInput"][];
@@ -40864,8 +40864,8 @@ export interface components {
             targetAssetGroupId?: null | number;
             /** Format: int32 */
             targetClassificationId?: null | number;
-            /** Format: double */
-            budget?: null | number;
+            /** Format: decimal */
+            budget?: null | string;
             notes?: null | string;
             /** Format: byte */
             rowVersion?: null | string;
@@ -43700,8 +43700,8 @@ export interface components {
             contractStart: null | string;
             /** Format: date */
             contractEnd: null | string;
-            /** Format: double */
-            declaredValue: number;
+            /** Format: decimal */
+            declaredValue: string;
             /** Format: int32 */
             locationId: number;
             /** Format: int32 */
@@ -44402,8 +44402,8 @@ export interface components {
             documentDate: string;
             method: components["schemas"]["SettlementMethod"];
             lines: components["schemas"]["ConstructionSettlementLineInput"][];
-            /** Format: double */
-            amount?: null | number;
+            /** Format: decimal */
+            amount?: null | string;
             /** @default false */
             commissionImmediately: boolean;
             notes?: null | string;
@@ -46874,10 +46874,10 @@ export interface components {
             inventoryNumber: null | string;
             /** Format: date */
             periodMonth: string;
-            /** Format: double */
-            units: number;
-            /** Format: double */
-            meterValue?: null | number;
+            /** Format: decimal */
+            units: string;
+            /** Format: decimal */
+            meterValue?: null | string;
         };
         UsageReadingRowDto: {
             /** Format: int64 */

@@ -59,13 +59,13 @@ describe('rezolvările diferențelor', () => {
     expect(resolutionProblem(extra, { ...draftOf(extra), resolutionKind: RES.SURPLUS, fairValue: '600', assetGroupId: 2 })).toBeUndefined();
     const worn = diff({ differenceKind: DIFF.CONDITION, condition: 3 });
     expect(resolutionProblem(worn, { ...draftOf(worn), resolutionKind: RES.IMPAIRMENT })).toBe('fa.diff.problem.recoverable');
-    expect(resolutionBody(worn, { ...draftOf(worn), resolutionKind: RES.IMPAIRMENT, fairValue: '400' }).fairValue).toBe(400);
+    expect(resolutionBody(worn, { ...draftOf(worn), resolutionKind: RES.IMPAIRMENT, fairValue: '400' }).fairValue).toBe('400');
   });
 
   it('trimite numai câmpurile rezolvării alese, cu suma în format românesc convertită', () => {
     const missing = diff({});
     const body = resolutionBody(missing, { ...draftOf(missing), resolutionKind: RES.CHARGED, chargeEmployeeId: 3, chargeAmount: '1.200,50', fairValue: '9' });
-    expect(body).toMatchObject({ assetCountLineId: 5, differenceKind: 1, resolutionKind: 1, chargeEmployeeId: 3, chargeAmount: 1200.5, fairValue: null });
+    expect(body).toMatchObject({ assetCountLineId: 5, differenceKind: 1, resolutionKind: 1, chargeEmployeeId: 3, chargeAmount: '1200.5', fairValue: null });
     expect(differenceKey(missing)).toBe('L5-1');
     expect(differenceKey(diff({ assetCountLineId: null, assetCountScanId: 44, differenceKind: DIFF.EXTRA }))).toBe('S44');
   });

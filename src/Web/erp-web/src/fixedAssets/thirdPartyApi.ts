@@ -1,4 +1,4 @@
-import { sumAmounts } from '../format/money';
+import { decimalOf, sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -63,7 +63,7 @@ export function saveBody(d: ThirdPartyDraft) {
     contractNumber: nullable(d.contractNumber),
     contractStart: nullable(d.contractStart),
     contractEnd: nullable(d.contractEnd),
-    declaredValue: d.declaredValue,
+    declaredValue: decimalOf(d.declaredValue),
     locationId: d.locationId,
     employeeId: d.employeeId === 0 ? null : d.employeeId,
     receivedOn: d.receivedOn,

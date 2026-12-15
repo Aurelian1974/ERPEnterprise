@@ -1,5 +1,4 @@
 import type { components } from '../api/schema';
-import { requestNumber, requestNumberOrNull } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import type { DepreciationProfile, NomenclatureItem } from './fixedAssetsApi';
 
@@ -31,9 +30,9 @@ export const bookDraftsOf = (books: readonly BookSource[]): BookDraft[] =>
       usefulLifeMonths: b.usefulLifeMonths,
       lifeReasonId: b.lifeReasonId ?? null,
       priorDepreciationMonths: b.priorDepreciationMonths,
-      priorAccumulatedDepreciation: requestNumber(b.priorAccumulatedDepreciation),
-      salvageValue: requestNumber(b.salvageValue),
-      unitsTotal: requestNumberOrNull(b.unitsTotal),
+      priorAccumulatedDepreciation: b.priorAccumulatedDepreciation,
+      salvageValue: b.salvageValue,
+      unitsTotal: b.unitsTotal ?? null,
     },
   }));
 

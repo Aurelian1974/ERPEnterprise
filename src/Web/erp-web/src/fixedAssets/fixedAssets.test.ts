@@ -36,8 +36,8 @@ const node = (id: number, code: string, parentId: number | null, name: string, o
 const catalog = [
   node(1, '2', null, 'Instalații tehnice, mijloace de transport, animale și plantații'),
   node(2, '2.2', 1, 'Mașini, utilaje și instalații de comunicații'),
-  node(3, '2.2.9', 2, 'Calculatoare electronice și echipamente periferice', { minLifeYears: 2, maxLifeYears: 4, fiscalCategory: 2, isSelectable: true }),
-  node(4, '2.2.10', 2, 'Mașini de casă de marcat', { minLifeYears: 3, maxLifeYears: 5, fiscalCategory: 2, validTo: '2024-12-31' }),
+  node(3, '2.2.9', 2, 'Calculatoare electronice și echipamente periferice', { minLifeYears: '2', maxLifeYears: '4', fiscalCategory: 2, isSelectable: true }),
+  node(4, '2.2.10', 2, 'Mașini de casă de marcat', { minLifeYears: '3', maxLifeYears: '5', fiscalCategory: 2, validTo: '2024-12-31' }),
   node(5, '1', null, 'Construcții'),
 ];
 
@@ -144,7 +144,7 @@ describe('Mijloace fixe › grupa (m1-03)', () => {
     expect(d.classificationCode).toBe('2.2.9');
     expect(groupErrors(d, catalog)).toEqual({});
     const body = groupBody(d, catalog);
-    expect([body.defaultClassificationId, body.nonDeductibleShare, body.minCapitalizationAmount, body.fiscalDepreciationCap]).toEqual([3, 50, 2500, null]);
+    expect([body.defaultClassificationId, body.nonDeductibleShare, body.minCapitalizationAmount, body.fiscalDepreciationCap]).toEqual([3, '50', '2500', null]);
   });
 
   it('refuză clasa abrogată sau de grupare și conturile lipsă', () => {

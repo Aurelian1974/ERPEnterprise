@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,7 +10,6 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
-import { requestNumberOrNull } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { bookDraftsOf, bookErrors, bookInputs, BooksEditor, type BookDraft } from './BookParts';
@@ -423,16 +423,16 @@ function ManualIntakeForm({
         partnerId: intake?.partnerId ?? null,
         sourceDocumentRef: draft.sourceDocumentRef.trim() === '' ? null : draft.sourceDocumentRef.trim(),
         currencyCode: intake?.currencyCode ?? null,
-        exchangeRate: requestNumberOrNull(intake?.exchangeRate),
+        exchangeRate: intake?.exchangeRate ?? null,
         commissionImmediately: draft.commission,
         notes: draft.notes.trim() === '' ? null : draft.notes.trim(),
         rowVersion: intake?.rowVersion ?? null,
         lines: draft.lines.map((l) => ({
           ...lineFields(l.line, options.classifications),
-          intakeValue: parseAmount(l.value) ?? 0,
+          intakeValue: decimalOf(parseAmount(l.value) ?? 0),
           pieces: Number(l.pieces),
-          nonDeductibleVat: 0,
-          additionalCost: 0,
+          nonDeductibleVat: '0',
+          additionalCost: '0',
           itemId: null,
           itemVariantId: null,
           departmentId: null,

@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { fileToBase64 } from '../api/download';
@@ -108,10 +109,10 @@ export function applyScan(list: ScanList, scan: QueuedScan): { list: ScanList; o
   const index = list.lines.findIndex((l) => l.labelCode.toUpperCase() === key);
   const line = list.lines[index];
   if (line === undefined) return { list, outcome: 'unknown' };
-  const found = line.lineKind !== 2 ? 1 : (scan.quantity ?? (line.foundQuantity ?? 0) + 1);
+  const found = line.lineKind !== 2 ? 1 : (scan.quantity ?? Number(line.foundQuantity ?? 0) + 1);
   const updated: ScanLine = {
     ...line,
-    foundQuantity: found,
+    foundQuantity: decimalOf(found),
     foundLocationId: scan.locationId,
     condition: scan.condition ?? line.condition,
     scannedAt: scan.scannedAt,
@@ -177,7 +178,7 @@ export const scanApi = {
           scanId: s.scanId,
           locationId: s.locationId,
           code: s.code,
-          quantity: s.quantity,
+          quantity: decimalOrNull(s.quantity),
           condition: s.condition,
           description: s.description,
           scannedAt: s.scannedAt,

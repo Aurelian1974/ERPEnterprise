@@ -97390,8 +97390,8 @@
             "type": "string"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "grantDate": {
             "type": "string",
@@ -97421,8 +97421,8 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "legalReference": {
             "type": "string"
@@ -97446,8 +97446,8 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "costCenterId": {
             "type": [
@@ -97482,8 +97482,8 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "costCenterId": {
             "type": "integer",
@@ -97540,8 +97540,8 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "legalReference": {
             "type": "string"
@@ -101072,9 +101072,9 @@
           "quantity": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "condition": {
             "type": [
@@ -101542,16 +101542,16 @@
           "chargeAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "fairValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "assetGroupId": {
             "type": [
@@ -101659,9 +101659,9 @@
           "quantity": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "condition": {
             "type": [
@@ -101732,8 +101732,8 @@
             ]
           },
           "expectedQuantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "checkMode": {
             "type": "integer",
@@ -101745,9 +101745,9 @@
           "foundQuantity": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "foundLocationId": {
             "type": [
@@ -101882,16 +101882,16 @@
           "expectedQuantity": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "foundQuantity": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "condition": {
             "type": [
@@ -102180,16 +102180,16 @@
           "minLifeYears": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "maxLifeYears": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "acquisitionModeCode": {
             "type": "string"
@@ -102518,9 +102518,9 @@
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "dueDate": {
             "type": [
@@ -102930,9 +102930,9 @@
           "incomeAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "sourceLineId": {
             "type": [
@@ -102950,9 +102950,9 @@
           "contractValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -103120,12 +103120,12 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -103432,23 +103432,23 @@
           "nonDeductibleShare": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "fiscalDepreciationCap": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "minCapitalizationAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "allowBelowThreshold": {
             "type": "boolean"
@@ -103743,21 +103743,21 @@
             "default": 0
           },
           "priorAccumulatedDepreciation": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           },
           "salvageValue": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           },
           "unitsTotal": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -104251,8 +104251,8 @@
             "format": "int32"
           },
           "intakeValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "pieces": {
             "type": "integer",
@@ -104260,13 +104260,13 @@
             "default": 1
           },
           "nonDeductibleVat": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           },
           "additionalCost": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           },
           "itemId": {
@@ -105207,9 +105207,9 @@
           "sharePercent": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "grossAmount": {
             "type": [
@@ -105412,8 +105412,8 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "legalReference": {
             "type": "string"
@@ -106261,9 +106261,9 @@
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "remainingLifeMonths": {
             "type": [
@@ -106305,9 +106305,9 @@
           "recoverableValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "bookCode": {
             "type": [
@@ -106325,16 +106325,16 @@
           "newSalvageValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "newUnitsTotal": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "newAssetGroupId": {
             "type": [
@@ -106360,9 +106360,9 @@
           "replacementCost": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -112412,16 +112412,16 @@
           "minLifeYears": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "maxLifeYears": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "fiscalCategory": {
             "type": "integer",
@@ -112590,15 +112590,15 @@
             "format": "byte"
           },
           "chargeTotal": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "withholdingAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -116132,8 +116132,8 @@
             "format": "int64"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -116205,8 +116205,8 @@
             "type": "string"
           },
           "share": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "assetGroupId": {
             "type": [
@@ -116373,8 +116373,8 @@
             "format": "int64"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -124181,9 +124181,9 @@
           "acceleratedFirstYearPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "switchToLinear": {
             "type": "boolean"
@@ -130392,9 +130392,9 @@
           "wearPercent": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "monthDepreciation": {
             "type": "string"
@@ -136109,12 +136109,12 @@
             "format": "int32"
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "employeeId": {
             "type": [
@@ -136760,8 +136760,8 @@
             "format": "int64"
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "toEmployeeId": {
             "type": [
@@ -136815,9 +136815,9 @@
           "chargeAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "dueDate": {
             "type": [
@@ -136993,8 +136993,8 @@
             "format": "int32"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -137047,16 +137047,16 @@
             ]
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "issuedOn": {
             "type": "string",
@@ -142037,12 +142037,12 @@
             "type": "string"
           },
           "widthMm": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "heightMm": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "fields": {
             "type": "string"
@@ -163991,16 +163991,16 @@
           "sharePercent": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "grossAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "locationId": {
             "type": [
@@ -172420,9 +172420,9 @@
           "exchangeRate": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "commissionImmediately": {
             "type": "boolean"
@@ -174254,9 +174254,9 @@
           "budget": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "notes": {
             "type": [
@@ -185031,8 +185031,8 @@
             "format": "date"
           },
           "declaredValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "locationId": {
             "type": "integer",
@@ -187702,9 +187702,9 @@
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "commissionImmediately": {
             "type": "boolean",
@@ -196945,15 +196945,15 @@
             "format": "date"
           },
           "units": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "meterValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },

@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { downloadFile, fileToBase64 } from '../api/download';
@@ -160,8 +161,8 @@ const lines = (d: InUseDraft) =>
     sourceLineId: l.sourceLineId,
     itemId: l.itemId ?? 0,
     itemVariantId: null,
-    quantity: decimal(l.quantity),
-    unitValue: decimal(l.unitValue),
+    quantity: decimalOf(decimal(l.quantity)),
+    unitValue: decimalOf(decimal(l.unitValue)),
     employeeId: l.employeeId,
     locationId: l.locationId,
     costCenterId: l.costCenterId,
@@ -365,7 +366,7 @@ export const operationLines = (d: InUseOperationDraft) =>
   d.lines.map((l) => ({
     lineNumber: l.lineNumber,
     inUseRecordId: l.recordId,
-    quantity: decimal(l.quantity),
+    quantity: decimalOf(decimal(l.quantity)),
     toEmployeeId: d.kind === 1 ? l.toEmployeeId : null,
     toLocationId: d.kind <= 2 ? l.toLocationId : null,
     toCostCenterId: d.kind === 1 || (d.kind === 4 && l.treatment === 1) ? l.toCostCenterId : null,
@@ -373,7 +374,7 @@ export const operationLines = (d: InUseOperationDraft) =>
     treatment: d.kind === 4 ? l.treatment : null,
     chargeEmployeeId: d.kind === 4 && l.treatment === 1 ? l.chargeEmployeeId : null,
     chargePartnerId: d.kind === 4 && l.treatment === 1 && l.chargeEmployeeId === null ? (l.chargePartner?.id ?? null) : null,
-    chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimal(l.chargeAmount) : null,
+    chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimalOf(decimal(l.chargeAmount)) : null,
     dueDate: d.kind === 4 && l.treatment === 1 && l.dueDate !== '' ? l.dueDate : null,
     decisionRef: d.kind === 4 && l.treatment === 1 ? text(l.decisionRef) : null,
     notes: null,

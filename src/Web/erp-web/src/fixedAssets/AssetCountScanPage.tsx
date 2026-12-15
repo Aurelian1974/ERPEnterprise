@@ -475,7 +475,7 @@ function ScanRow({
     : !here
       ? t('fa.scan.otherState', { location: line.expectedLocationName ?? '—' })
       : line.lineKind === 2
-        ? `${(line.foundQuantity ?? 0).toLocaleString('ro-RO')} / ${line.expectedQuantity.toLocaleString('ro-RO')}`
+        ? `${Number(line.foundQuantity ?? 0).toLocaleString('ro-RO')} / ${Number(line.expectedQuantity).toLocaleString('ro-RO')}`
         : t('fa.scan.foundState') + (line.condition !== null ? ` · ${t(conditionKey(line.condition))}` : '');
   const renewal = line.labelRenewal === true ? ` · ${t('fa.scan.labelRenewalState')}` : '';
   const mark = !scanned ? 'neg' : here && !elsewhere ? 'pos' : 'warn';

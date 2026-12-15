@@ -26,7 +26,7 @@ const line = (over: Partial<ScanLine>): ScanLine => ({
   name: 'Videoproiector',
   expectedLocationId: 10,
   expectedLocationName: 'Sala',
-  expectedQuantity: 1,
+  expectedQuantity: '1',
   checkMode: 1,
   isConserved: false,
   foundQuantity: null,
@@ -51,7 +51,7 @@ const list: ScanList = {
   },
   lines: [
     line({}),
-    line({ id: 2, lineKind: 2, labelCode: 'OB 000688', name: 'Scaun vizitator', expectedQuantity: 12 }),
+    line({ id: 2, lineKind: 2, labelCode: 'OB 000688', name: 'Scaun vizitator', expectedQuantity: '12' }),
     line({
       id: 3,
       labelCode: 'MF 000433',
@@ -59,7 +59,7 @@ const list: ScanList = {
       expectedLocationId: 20,
       expectedLocationName: 'Birou etaj 2',
       foundLocationId: 10,
-      foundQuantity: 1,
+      foundQuantity: '1',
       scannedAt: '2026-12-10T08:00:00Z',
     }),
   ],
@@ -72,14 +72,14 @@ describe('scanarea inventarului', () => {
   it('marchează eticheta de pe listă ca găsită, fără să țină cont de majuscule, cu starea tehnică', () => {
     const r = applyScan(list, newScan(7, 10, { code: 'mf 000402', condition: 2 }));
     expect(r.outcome).toBe('found');
-    expect(r.line).toMatchObject({ foundQuantity: 1, foundLocationId: 10, condition: 2 });
+    expect(r.line).toMatchObject({ foundQuantity: '1', foundLocationId: 10, condition: 2 });
     expect(scanCounters(r.list)).toEqual({ expected: 2, found: 1, missing: 1 });
   });
 
   it('numără pozițiile OB: cantitatea dată înlocuiește, scanarea fără cantitate adaugă una', () => {
     const counted = applyScan(list, newScan(7, 10, { code: 'OB 000688', quantity: 11 })).list;
     const plus = applyScan(counted, newScan(7, 10, { code: 'OB 000688' }));
-    expect(plus.line?.foundQuantity).toBe(12);
+    expect(plus.line?.foundQuantity).toBe('12');
   });
 
   it('semnalează bunul din altă locație, eticheta necunoscută și bunul fără etichetă', () => {
@@ -114,7 +114,7 @@ describe('scanarea inventarului', () => {
     const scan = newScan(7, 10, { code: 'MF 000402', labelRenewal: true });
     expect(scan.labelRenewal).toBe(true);
     const r = applyScan(list, scan);
-    expect(r.line).toMatchObject({ foundQuantity: 1, labelRenewal: true });
+    expect(r.line).toMatchObject({ foundQuantity: '1', labelRenewal: true });
     expect(applyScan(r.list, newScan(7, 10, { code: 'MF 000402' })).line?.labelRenewal).toBe(true);
     expect(newScan(7, 10, { code: 'MF 000402' }).labelRenewal).toBe(false);
   });
@@ -142,7 +142,7 @@ describe('scanarea offline în toate locațiile comisiei (plan 5.1, E20)', () =>
     const other: ScanList = { ...list, header: { ...list.header, locationId: 20, locationCode: 'BIROU' }, lines: [line({ id: 9, labelCode: 'MF 000500' })] };
     const saved = await downloadLists([place(10, 'SALA'), place(20, 'BIROU')], (_countId, locationId) => Promise.resolve(locationId === 10 ? list : other));
     expect(saved).toBe(2);
-    expect(storedList(7, 10)?.lines[0]?.foundQuantity).toBe(1);
+    expect(storedList(7, 10)?.lines[0]?.foundQuantity).toBe('1');
     expect(storedList(7, 20)?.lines[0]?.labelCode).toBe('MF 000500');
   });
 

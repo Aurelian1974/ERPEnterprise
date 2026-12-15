@@ -82,7 +82,7 @@ describe('mișcările în folosință (M6.3)', () => {
     const material = { itemVariantId: 9, label: 'FIER · Fier vechi', uomCode: 'kg', qty: '12,5', unitPrice: '1,20' };
     expect(operationRecoveries({ ...base, warehouseId: 4, recoveries: [material] })).toEqual({
       recoveryWarehouseId: 4,
-      recoveries: [{ itemVariantId: 9, qty: 12.5, unitPrice: 1.2 }],
+      recoveries: [{ itemVariantId: 9, qty: '12.5', unitPrice: '1.2' }],
     });
     expect(operationRecoveries({ ...base, kind: 2, warehouseId: 4, recoveries: [material] })).toEqual({ recoveryWarehouseId: null, recoveries: [] });
     expect(inUseOperationErrors({ ...base, recoveries: [material] })).toContain('fa.imf.recoveryWarehouseRequired');

@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -84,8 +85,8 @@ export function UsageReadingsPage() {
           assetId: r.assetId,
           inventoryNumber: null,
           periodMonth: month,
-          units: unitsOf(d.units) ?? 0,
-          meterValue: d.meter === '' ? null : (unitsOf(d.meter) ?? null),
+          units: decimalOf(unitsOf(d.units) ?? 0),
+          meterValue: d.meter === '' ? null : decimalOrNull(unitsOf(d.meter)),
         };
       }),
       1,

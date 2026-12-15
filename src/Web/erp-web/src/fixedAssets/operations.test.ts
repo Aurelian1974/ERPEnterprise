@@ -196,8 +196,8 @@ describe('Mijloace fixe › deprecierea (M4.3)', () => {
   });
 
   it('trimite valoarea recuperabilă sau suma, nu amândouă', () => {
-    expect(impairmentLineBody(dep('48.000,00', ''))).toEqual({ assetId: 391, amount: null, recoverableValue: 48000, asComponent: false });
-    expect(impairmentLineBody(dep('', '14.400,00'))).toEqual({ assetId: 391, amount: 14400, recoverableValue: null, asComponent: false });
+    expect(impairmentLineBody(dep('48.000,00', ''))).toEqual({ assetId: 391, amount: null, recoverableValue: '48000', asComponent: false });
+    expect(impairmentLineBody(dep('', '14.400,00'))).toEqual({ assetId: 391, amount: '14400', recoverableValue: null, asComponent: false });
   });
 });
 
@@ -220,14 +220,14 @@ describe('reevaluarea (m4-04)', () => {
   it('costul de înlocuire e opțional, pozitiv și cel puțin valoarea justă (răspunsul 6)', () => {
     expect(revaluationErrors('2026-11-30', [{ ...rev('18.000,00'), replacementCost: '72.000,00' }])).toEqual([]);
     expect(revaluationErrors('2026-11-30', [{ ...rev('18.000,00'), replacementCost: '10.000,00' }])).toEqual(['fa.rev.replacementCostInvalid']);
-    expect(revaluationLineBody({ ...rev('18.000,00'), replacementCost: '72.000,00' }).replacementCost).toBe(72000);
+    expect(revaluationLineBody({ ...rev('18.000,00'), replacementCost: '72.000,00' }).replacementCost).toBe('72000');
     expect(revaluationLineBody(rev('18.000,00')).replacementCost).toBeNull();
   });
 
   it('trimite valoarea justă ca valoare recuperabilă, fără sumă', () => {
     expect(revaluationLineBody(rev('1.080.000,00', '240'))).toEqual({
       assetId: 7,
-      recoverableValue: 1_080_000,
+      recoverableValue: '1080000',
       remainingLifeMonths: 240,
       replacementCost: null,
       asComponent: false,
@@ -257,7 +257,7 @@ describe('estimări și reclasificări (M4.6)', () => {
     // Plan 5.1 (E11): unitățile totale singure sunt o schimbare; zero sau negative sunt refuzate.
     expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, units: '120000' }])).toEqual([]);
     expect(estimateErrors(ESTIMATE, '2026-12-10', [{ ...line, units: '0' }])).toEqual(['fa.est.unitsInvalid']);
-    expect(estimateLineBody(ESTIMATE, { ...line, units: '1500,5' })).toMatchObject({ newUnitsTotal: 1500.5 });
+    expect(estimateLineBody(ESTIMATE, { ...line, units: '1500,5' })).toMatchObject({ newUnitsTotal: '1500.5' });
   });
 
   it('cere la reclasificare grupa nouă și cauza; durata fiscală numai la corectarea încadrării', () => {
@@ -284,7 +284,7 @@ describe('estimări și reclasificări (M4.6)', () => {
       bookCode: 'TAX',
       remainingLifeMonths: 60,
       newDepreciationProfileId: null,
-      newSalvageValue: 2400,
+      newSalvageValue: '2400',
       newUnitsTotal: null,
     });
   });
@@ -347,8 +347,8 @@ describe('compunerea și descompunerea (M4.8)', () => {
     expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep, { ...moved, share: '30' }] })).toEqual(['fa.cdm.percentTotal']);
     expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep] })).toEqual(['fa.cdm.minTargets', 'fa.cdm.percentTotal']);
     expect(restructureTargetsBody({ ...d, targets }).map((x) => [x.keepsSource, x.name, x.sharePercent, x.locationId, x.remainingLifeMonths])).toEqual([
-      [true, null, 60, null, null],
-      [false, 'Rafturi Timișoara', 40, 7, 48],
+      [true, null, '60', null, null],
+      [false, 'Rafturi Timișoara', '40', 7, 48],
     ]);
   });
 
@@ -359,8 +359,8 @@ describe('compunerea și descompunerea (M4.8)', () => {
     const targets = [keep, moved];
     expect(restructureErrors({ ...d, targets })).toEqual([]);
     expect(restructureTargetsBody({ ...d, targets }).map((x) => [x.sharePercent, x.grossAmount])).toEqual([
-      [null, 50_400],
-      [null, 33_600],
+      [null, '50400'],
+      [null, '33600'],
     ]);
     expect(restructureErrors({ ...d, targets: [keep, { ...moved, share: '0' }] })).toEqual(['fa.cdm.shareInvalid']);
   });

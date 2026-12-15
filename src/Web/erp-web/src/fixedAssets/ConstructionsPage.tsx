@@ -10,7 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
-import { decimalText, quantityText, requestNumber } from '../format/money';
+import { decimalOf, decimalOrNull, decimalText, quantityText } from '../format/money';
 import { dateText } from '../sales/salesApi';
 import {
   AssetLineFields,
@@ -259,7 +259,7 @@ function ConstructionForm({
         projectId: draft.projectId ?? 0,
         targetAssetGroupId: draft.targetAssetGroupId,
         targetClassificationId: construction?.targetClassificationId ?? null,
-        budget: budget ?? null,
+        budget: decimalOrNull(budget),
         notes: draft.notes.trim() === '' ? null : draft.notes.trim(),
         rowVersion: construction?.rowVersion ?? null,
       });
@@ -526,7 +526,7 @@ function InterestForm({ construction, options }: { readonly construction: Constr
                 faDocumentApi.addInterest({
                   constructionId: construction.id,
                   costDate: date,
-                  amount: value ?? 0,
+                  amount: decimalOf(value ?? 0),
                   costCenterId,
                   description: description.trim() === '' ? null : description.trim(),
                 }),
@@ -594,7 +594,7 @@ function LaborForm({ construction, options }: { readonly construction: Construct
                 faDocumentApi.addLabor({
                   constructionId: construction.id,
                   costDate: date,
-                  amount: value ?? 0,
+                  amount: decimalOf(value ?? 0),
                   costCenterId: costCenterId ?? 0,
                   description: description.trim() === '' ? null : description.trim(),
                 }),
@@ -671,9 +671,7 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
                 faDocumentApi.addInvoices({
                   constructionId: construction.id,
                   transactionTypeId: transaction.id,
-                  lines: lines
-                    .filter((l) => chosen.has(l.lineId))
-                    .map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: requestNumber(l.remainingQty) })),
+                  lines: lines.filter((l) => chosen.has(l.lineId)).map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: l.remainingQty })),
                 }),
               'fa.inc.invoicesAdded',
             ).then((ok) => ok && setChosen(new Set()))
@@ -780,7 +778,7 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
                   transactionTypeId: transaction.id,
                   lines: lines
                     .filter((l) => picked.has(l.lineId))
-                    .map((l) => ({ documentId: l.documentId, lineId: l.lineId, qty: parseAmount(picked.get(l.lineId) ?? '') ?? 0 })),
+                    .map((l) => ({ documentId: l.documentId, lineId: l.lineId, qty: decimalOf(parseAmount(picked.get(l.lineId) ?? '') ?? 0) })),
                 }),
               'fa.inc.stockIssuesAdded',
             ).then((ok) => ok && setPicked(new Map()))
@@ -822,11 +820,16 @@ function SettleForm({ construction, options }: { readonly construction: Construc
         constructionId: construction.id,
         documentDate: date,
         method,
-        amount: partial ?? null,
+        amount: decimalOrNull(partial),
         commissionImmediately: commission,
         notes: null,
         transactionTypeId: null,
-        lines: lines.map((l) => ({ ...lineFields(l.line, options.classifications), share: parseAmount(l.share) ?? 0, departmentId: null, books: null })),
+        lines: lines.map((l) => ({
+          ...lineFields(l.line, options.classifications),
+          share: decimalOf(parseAmount(l.share) ?? 0),
+          departmentId: null,
+          books: null,
+        })),
       });
       intakeId = saved.id;
     }, 'fa.inc.settledDone');

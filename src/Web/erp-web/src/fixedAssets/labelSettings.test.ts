@@ -5,7 +5,7 @@ describe('formatele și seriile etichetelor (M7.7b)', () => {
   it('validează formatul ca serverul', () => {
     const ok = { ...blankLabelFormat(), code: 'ET-30-DM', name: 'DataMatrix 30', symbology: 'DataMatrix' };
     expect(labelFormatErrors(ok)).toEqual({});
-    expect(labelFormatErrors({ ...ok, code: 'cu spațiu', widthMm: 5, fields: '' })).toEqual({
+    expect(labelFormatErrors({ ...ok, code: 'cu spațiu', widthMm: '5', fields: '' })).toEqual({
       code: 'fa.nom.codeInvalid',
       size: 'fa.lbl.sizeInvalid',
       fields: 'fa.lbl.fieldsRequired',
@@ -26,7 +26,7 @@ describe('formatele și seriile etichetelor (M7.7b)', () => {
 
 describe('previzualizarea formatului de etichetă (plan 5.1, E10)', () => {
   it('trimite simbologia, dimensiunile și câmpurile formularului', () => {
-    expect(labelPreviewPath({ symbology: 'QR', widthMm: 40.5, heightMm: 25, fields: 'InventoryNumber,Name' })).toBe(
+    expect(labelPreviewPath({ symbology: 'QR', widthMm: '40.5', heightMm: '25', fields: 'InventoryNumber,Name' })).toBe(
       '/api/fixed-assets/label-formats/preview?symbology=QR&widthMm=40.5&heightMm=25&fields=InventoryNumber%2CName',
     );
   });

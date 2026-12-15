@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { problemMessage } from '../api/problem';
@@ -39,14 +40,12 @@ export interface GroupDraft {
   readonly minCapitalization: string;
 }
 
-const numberText = (v: number | null) => (v == null ? '' : v.toLocaleString('ro-RO', { maximumFractionDigits: 6, useGrouping: false }));
-
 export const draftOfGroup = (g: AssetGroupEdit, classifications: readonly ClassificationNode[]): GroupDraft => ({
   group: g,
   classificationCode: classifications.find((c) => c.id === g.defaultClassificationId)?.code ?? '',
-  nonDeductible: numberText(g.nonDeductibleShare),
-  cap: numberText(g.fiscalDepreciationCap),
-  minCapitalization: numberText(g.minCapitalizationAmount),
+  nonDeductible: (g.nonDeductibleShare ?? '').replace('.', ','),
+  cap: (g.fiscalDepreciationCap ?? '').replace('.', ','),
+  minCapitalization: (g.minCapitalizationAmount ?? '').replace('.', ','),
 });
 
 const ACCOUNT = /^\d{3,4}(\.[A-Za-z0-9]+)*$/;
@@ -81,7 +80,7 @@ export function groupErrors(d: GroupDraft, classifications: readonly Classificat
 /** Corpul trimis serverului: textele numerice convertite, clasa din cod, regimurile golite pentru naturile fara amortizare. */
 export function groupBody(d: GroupDraft, classifications: readonly ClassificationNode[]): AssetGroupEdit {
   const g = d.group;
-  const optional = (text: string) => (text.trim() === '' ? null : (parseAmount(text) ?? null));
+  const optional = (text: string) => (text.trim() === '' ? null : decimalOrNull(parseAmount(text)));
   const trimmed = (s: string | null) => (s == null || s.trim() === '' ? null : s.trim());
   return {
     ...g,
@@ -536,7 +535,7 @@ export function proposedLife(book: string, node: ClassificationNode | undefined)
   if (node?.minLifeYears == null || node.maxLifeYears == null) {
     return undefined;
   }
-  const years = book === 'TAX' ? node.maxLifeYears : (node.minLifeYears + node.maxLifeYears) / 2;
+  const years = book === 'TAX' ? Number(node.maxLifeYears) : (Number(node.minLifeYears) + Number(node.maxLifeYears)) / 2;
   return Math.round(years * 12);
 }
 

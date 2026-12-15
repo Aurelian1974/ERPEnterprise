@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -162,7 +163,7 @@ export const handoverApi = {
   addWage: async (validFrom: string, amount: number, legalReference: string) =>
     unwrap(
       await api.POST('/api/fixed-assets/minimum-wages', {
-        body: { validFrom, amount, legalReference: legalReference.trim() },
+        body: { validFrom, amount: decimalOf(amount), legalReference: legalReference.trim() },
       }),
     ),
   /** Adaugă bunurile primite de persoană după deschidere (o dare ulterioară), fără anularea predării; întoarce numărul pozițiilor adăugate. */
@@ -232,7 +233,7 @@ export const handoverApi = {
               {
                 lineNumber: 1,
                 inUseRecordId: item.inUseRecordId ?? 0,
-                quantity: Number(item.quantity),
+                quantity: decimalOf(Number(item.quantity)),
                 toEmployeeId: resolution === 1 ? c.successorId : null,
                 toLocationId: plan.needsLocation ? c.locationId : null,
                 condition: resolution === 2 ? 1 : null,

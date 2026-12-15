@@ -24,8 +24,8 @@ export const blankLabelFormat = (): LabelFormat => ({
   code: '',
   name: '',
   symbology: 'Code128',
-  widthMm: 50,
-  heightMm: 25,
+  widthMm: '50',
+  heightMm: '25',
   fields: 'InventoryNumber,Name',
   material: 1,
   isSystem: false,
@@ -60,7 +60,7 @@ export function labelPreviewPath(f: Pick<LabelFormat, 'symbology' | 'widthMm' | 
 }
 
 export function labelFormatErrors(f: LabelFormat): Partial<Record<'code' | 'name' | 'size' | 'fields', TextKey>> {
-  const inRange = (v: number) => Number.isFinite(v) && v >= 10 && v <= 200;
+  const inRange = (text: string) => text.trim() !== '' && Number.isFinite(Number(text)) && Number(text) >= 10 && Number(text) <= 200;
   return {
     ...(CODE.test(f.code.trim()) ? {} : { code: 'fa.nom.codeInvalid' as const }),
     ...(f.name.trim() === '' || f.name.length > 100 ? { name: 'fa.nom.nameRequired' as const } : {}),
@@ -176,7 +176,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
           defaultValue={String(draft.widthMm).replace('.', ',')}
           disabled={locked}
           aria-invalid={errors.size !== undefined}
-          onChange={(e) => set({ widthMm: numberOf(e.target.value) })}
+          onChange={(e) => set({ widthMm: e.target.value.trim().replace(',', '.') })}
         />
       </label>
       <label className="stacked">
@@ -187,7 +187,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
           defaultValue={String(draft.heightMm).replace('.', ',')}
           disabled={locked}
           aria-invalid={errors.size !== undefined}
-          onChange={(e) => set({ heightMm: numberOf(e.target.value) })}
+          onChange={(e) => set({ heightMm: e.target.value.trim().replace(',', '.') })}
         />
         {errors.size !== undefined && (
           <span className="field-error" role="alert">

@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -90,8 +91,8 @@ export const resolutionBody = (d: Difference, r: ResolutionDraft) => ({
   differenceKind: d.differenceKind,
   resolutionKind: r.resolutionKind ?? 0,
   chargeEmployeeId: r.resolutionKind === RES.CHARGED ? r.chargeEmployeeId : null,
-  chargeAmount: r.resolutionKind === RES.CHARGED ? amount(r.chargeAmount) : null,
-  fairValue: r.resolutionKind === RES.SURPLUS || r.resolutionKind === RES.IMPAIRMENT ? amount(r.fairValue) : null,
+  chargeAmount: r.resolutionKind === RES.CHARGED ? decimalOrNull(amount(r.chargeAmount)) : null,
+  fairValue: r.resolutionKind === RES.SURPLUS || r.resolutionKind === RES.IMPAIRMENT ? decimalOrNull(amount(r.fairValue)) : null,
   assetGroupId: r.resolutionKind === RES.SURPLUS ? r.assetGroupId : null,
   reason: r.reason.trim() === '' ? null : r.reason.trim(),
 });
