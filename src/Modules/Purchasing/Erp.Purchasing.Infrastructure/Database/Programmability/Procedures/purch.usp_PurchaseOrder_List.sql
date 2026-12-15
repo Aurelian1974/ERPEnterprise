@@ -11,6 +11,7 @@ BEGIN
     -- 6 Primite nefacturate, 7 Toate. Pe fiecare comanda: urmatoarea data asteptata (cea mai apropiata livrare cu rest), procentul primit si facturat
     -- (din legaturile RECEIVE si INVOICE, pe cantitatea de baza) si indicatorul de intarziere (o livrare cu data depasita si rest de primit).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Base AS (
         SELECT o.Id, o.Number, o.DocDate, o.PartnerId, p.Name AS PartnerName, o.BuyerUserId, o.CurrencyCode, o.[Status], o.Revision, o.ConfirmationRequired,

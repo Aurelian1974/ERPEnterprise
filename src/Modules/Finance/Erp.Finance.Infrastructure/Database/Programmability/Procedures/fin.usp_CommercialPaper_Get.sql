@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Un efect comercial cu istoricul starilor si facturile stinse (F3 3.5; macheta f3-06).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.PartnerId, p.Name AS PartnerName, c.Direction, c.Kind, c.Series, c.Number, c.IssuerBank, c.IssuerAccount, c.Amount, c.CurrencyCode, c.IssueDate,
         c.MaturityDate, c.TreasuryAccountId, ta.Code AS TreasuryAccountCode, c.Status, c.GlAccountCode, c.OpenItemId, c.EndorsedToPartnerId, ep.Name AS EndorsedToPartnerName,

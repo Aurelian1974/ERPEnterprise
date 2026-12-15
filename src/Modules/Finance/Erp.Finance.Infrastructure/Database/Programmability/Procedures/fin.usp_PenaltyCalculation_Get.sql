@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Antetul si liniile unui calcul de penalitati (macheta f3-08).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.CalculationDate, c.PeriodFrom, c.PeriodTo, c.PartnerId, p.Name AS PartnerName, c.Status, c.DisputedCount, c.ApprovedAt,
         ua.DisplayName AS ApprovedByName, c.CreatedAt, uc.DisplayName AS CreatedByName, c.RowVersion

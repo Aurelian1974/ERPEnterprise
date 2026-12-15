@@ -11,6 +11,7 @@ BEGIN
     -- Jurnalul de autentificari (02.01, 9; macheta 07h, „Autentificări”), doar citire. Incercarile nu tin de o firma, deci se vad
     -- doar cu Core.Audit.View pe toate firmele. Intoarce, in ordine: AllCompanies; pagina (cu TotalCount), goala fara drept.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @AllCompanies bit = CASE WHEN EXISTS (
             SELECT 1 FROM core.Company AS c

@@ -3,6 +3,7 @@ AS
 BEGIN
     -- Familiile de articole cu axele (denumiri), numarul de articole (active) din fiecare si cate dintre ele urmeaza codul familiei (CnCodeOverridden = 0).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT f.Id, f.Code, f.Name, f.CnCode, f.IsActive,
            (SELECT COUNT(*) FROM core.Item AS i WHERE i.ItemFamilyId = f.Id AND i.IsActive = 1) AS ActiveItems,

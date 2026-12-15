@@ -7,6 +7,7 @@ BEGIN
     -- pozitia noua si primitorul, cantitatea si valoarea liniei, tratamentul lipsei. La lipsa imputata, ToCostCenterId = centrul de cost ales pe linie
     -- pentru venitul din imputare (7581), cand pozitia nu are unul (plan 5.1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id AS LineId, l.InUseRecordId, l.NewRecordId, r.ItemId, i.Name AS ItemName, r.IndividualNumber, r.EmployeeId AS FromEmployeeId,
            r.LocationId AS FromLocationId, r.CostCenterId AS FromCostCenterId, n.EmployeeId AS ToEmployeeId, n.LocationId AS ToLocationId,

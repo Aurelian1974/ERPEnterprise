@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Dispozitiile de livrare ale firmei (02.03, V4 3.1, ecranul v4-02), cu numarul de linii si clienti, cerutul, pregatitul si masa; cele mai noi primele.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (500) o.Id, o.Number, o.DocDate, o.WarehouseId, o.PlannedDate, o.DeliveryPlanId, o.AssignedToUserId, au.DisplayName AS AssignedToName,
            o.Priority, o.[Status], o.NeedsRework, o.OrderChanged, o.GrossWeightKg,
            (SELECT COUNT(*) FROM sales.DeliveryOrderLine AS l WHERE l.DeliveryOrderId = o.Id) AS LineCount,

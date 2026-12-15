@@ -9,6 +9,7 @@ BEGIN
     -- este cel mai mic nivel (de la 1) care acopera nota sau, daca niciunul, cel mai mare nivel definit. RequiredLevel NULL = fara aprobare;
     -- ApproverLevel = cel mai mare nivel al utilizatorului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Mine TABLE (RoleId int PRIMARY KEY);
     INSERT INTO @Mine (RoleId) SELECT DISTINCT RoleId FROM core.fn_AssignmentScope(@UserId) WHERE CompanyId = @CompanyId;

@@ -10,6 +10,7 @@ BEGIN
     -- de extras validate, pe parti, cu categoria tipului de operatiune (NULL = necategorizat). Casa are suma in lei; banca are suma in
     -- moneda contului (AmountRon NULL: se converteste in C#).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.DocumentDate AS [Date], t.CashFlowCategoryId AS CategoryId, a.CurrencyCode,
            CASE WHEN d.Kind = 3 THEN -l.Amount ELSE l.Amount END AS Amount,

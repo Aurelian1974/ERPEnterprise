@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Propunerile de depreciere din vechimea stocului (02.05, S7 3.4): lista (fara @Id, cele mai noi intai, cel mult 500) sau una cu liniile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) p.Id, p.Number, p.WarehouseId, w.Code AS WarehouseCode, w.Name AS WarehouseName, w.DimensionValueId AS WarehouseDimensionId, p.AtDate,
         p.Status, p.TotalValue, p.TotalDepreciation, cu.UserName AS CreatedByName, p.CreatedAt, du.UserName AS DecidedByName, p.DecidedAt, p.RowVersion

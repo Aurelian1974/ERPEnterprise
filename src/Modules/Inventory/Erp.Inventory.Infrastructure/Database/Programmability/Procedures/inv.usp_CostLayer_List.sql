@@ -8,6 +8,7 @@ BEGIN
     -- Straturile de cost ale unei variante (macheta s3-05), in ordinea consumului FIFO, cu documentul intrarii si, la transfer, al stratului din
     -- care provin; apoi ultimele 50 de consumuri ale acestor straturi.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Layers TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @Layers

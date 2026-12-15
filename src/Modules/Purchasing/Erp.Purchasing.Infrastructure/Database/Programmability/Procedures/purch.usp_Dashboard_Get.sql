@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Tabloul de bord al achizitiilor (02.04 A7 3.8): indicatorii (primul set) si alertele (al doilea set). @BuyerId: doar furnizorii atribuiti achizitorului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Month date = DATEFROMPARTS(YEAR(@Today), MONTH(@Today), 1);
     DECLARE @P TABLE (PartnerId int PRIMARY KEY);

@@ -8,6 +8,7 @@ BEGIN
     -- inca nefacturata, intai NIR-ul cu avizul citat in DespatchReference (cheia numarului fara spatii si separatori), apoi cel mai recent din ultimele 60 de zile; altfel
     -- linia comenzii citate in OrderReference. Fiecare linie de NIR sau de comanda e propusa o singura data. Intoarce LineId, SourceLineType, SourceDocumentId, SourceLineId.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Despatch nvarchar(60), @Order nvarchar(60), @IssueDate date;
     SELECT @Despatch = UPPER(REPLACE(REPLACE(REPLACE(REPLACE(DespatchReference, N' ', N''), N'-', N''), N'/', N''), N'.', N'')),

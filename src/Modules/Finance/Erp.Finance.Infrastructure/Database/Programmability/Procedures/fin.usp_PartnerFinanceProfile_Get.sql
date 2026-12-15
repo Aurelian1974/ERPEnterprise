@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Profilul financiar al partenerului pe rol (F3 3.2); lipsa randului = valorile implicite (FIFO, dobanda legala, fara blocare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT @PartnerId AS PartnerId, @Role AS Role, ISNULL(p.AutoAllocationMode, 2) AS AutoAllocationMode, ISNULL(p.PenaltyRatePerDay, 0) AS PenaltyRatePerDay,
         ISNULL(p.PenaltyGraceDays, 0) AS PenaltyGraceDays, ISNULL(p.PenaltyCapAtPrincipal, 0) AS PenaltyCapAtPrincipal,

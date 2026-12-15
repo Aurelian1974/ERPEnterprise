@@ -7,6 +7,7 @@ BEGIN
     -- nomenclator (2, cu inlocuitorii propusi la ultimul import aplicat) sau necunoscut (3).
     -- Doar articolele vizibile utilizatorului in firma din antet (proprietarul, 3.4; aceeasi regula ca usp_Item_Search).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Nodes TABLE (WholeCompany bit NOT NULL, BranchId int NULL, LocationId int NULL);
     INSERT INTO @Nodes (WholeCompany, BranchId, LocationId)

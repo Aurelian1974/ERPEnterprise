@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Lotul cu propunerile si, pentru codurile NC8, cate articole si variante le folosesc (02.04 A6 3.7 pasul 2).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, [Year], SourceKind, FileName, Nomenclatures, Status, CreatedAt FROM core.NomenclatureImportBatch WHERE Id = @BatchId;
 

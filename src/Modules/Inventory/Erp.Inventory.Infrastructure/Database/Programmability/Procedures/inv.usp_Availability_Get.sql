@@ -7,6 +7,7 @@ BEGIN
     -- Disponibilul unui SKU pe toate gestiunile firmei (02.05, S5 3.1; macheta s5-01): in stoc, nedisponibil, rezervat, disponibil, in asteptare,
     -- in drum (tranzitul spre gestiune), cu codul gestiunii; citire fara blocare, prin aceeasi procedura ca portul de stoc.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Availability (
         ItemVariantId int, WarehouseId int, DepotId int, OnHand decimal(19,6), Reserved decimal(19,6), Available decimal(19,6),

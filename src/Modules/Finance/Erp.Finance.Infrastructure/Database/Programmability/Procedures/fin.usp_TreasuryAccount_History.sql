@@ -7,6 +7,7 @@ BEGIN
     -- Tab-ul Istoric al contului de trezorerie (02.02, F1 11; macheta f1-01): modificarile contului din jurnalul de audit, cele mai noi
     -- intai. Contul altei firme nu intoarce nimic.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.TreasuryAccount WHERE Id = @Id AND CompanyId = @CompanyId)
         RETURN;

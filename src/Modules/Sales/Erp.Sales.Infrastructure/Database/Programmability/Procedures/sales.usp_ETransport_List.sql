@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Declaratiile e-Transport ale avizului (02.03, V4 3.7, ecranul v4-05), cea mai noua prima, cu regula aplicata si denumirile tipului si scopului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT d.Id, d.Seq, d.RuleId, r.Code AS RuleCode, d.OperationTypeCode, ot.Name AS OperationTypeName, d.PurposeCode, pp.Name AS PurposeName, d.[Status],
            d.RequestId, d.Uit, d.UitValidUntil, d.Errors, d.VehicleNo, d.TrailerNo, d.TransportDate, d.GrossWeightKg, d.ValueRon, d.SubmittedAt, d.RespondedAt
     FROM sales.ETransportDeclaration AS d

@@ -10,6 +10,7 @@ BEGIN
     -- 2. Investitiile in curs deschise cu data PIF estimata: valoarea nedecontata, grupa tinta (sau grupa investitiei) cu profilul si durata regimului,
     --    clasa pentru durata propusa; planul lor il calculeaza aplicatia cu calculatorul fiselor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.PeriodMonth, a.AssetGroupId, g.Code AS AssetGroupCode, g.Name AS AssetGroupName, p.CostCenterId, cc.Code AS CostCenterCode,
            SUM(s.Amount) AS Amount

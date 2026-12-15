@@ -16,6 +16,7 @@ BEGIN
     -- intre grupuri o pune modulul, sub blocarea avizului: stornarea nu trece de partea nefacturata, 52016, factura V5 nu trece de partea nestornata);
     -- @Mode 3: cate documente folosesc o tranzactie (@Ids = identificatorul tranzactiei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @DocumentType = 1
     BEGIN

@@ -11,6 +11,7 @@ BEGIN
     -- Diferentele de curs realizate pe un interval (F4 10; macheta f4-02), cele mai noi intai (cel mult 1000), cu originea: partida si
     -- documentul pereche al alocarii, sau conturile schimbului valutar; corectiile reevaluarii (F4 4.6) sunt marcate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1000) x.Id, x.DifferenceDate, x.Source, x.PartnerId, p.Name AS PartnerName, x.Role, x.OpenItemId, o.DocumentNo, x.AllocationId,
         other.DocumentNo AS CounterDocumentNo, ta.Code AS AccountCode, ca.Code AS CounterAccountCode, x.CurrencyCode, x.ForeignAmount, x.CarryingAmountRon,

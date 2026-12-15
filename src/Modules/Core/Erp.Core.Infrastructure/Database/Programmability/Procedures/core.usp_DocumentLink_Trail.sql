@@ -10,6 +10,7 @@ BEGIN
     -- fiecare pereche de documente apare o data, cu cantitatea si valoarea insumate pe grupul de consum si tranzactie.
     -- Numerele si datele documentelor le adauga modulele care le detin. @CompanyId (cand e dat) limiteaza drumul la legaturile firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Edge TABLE (
         Direction          smallint    NOT NULL,

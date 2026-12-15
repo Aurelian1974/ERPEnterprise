@@ -7,6 +7,7 @@ BEGIN
     -- Raportul „Fise fara PIF” (02.15 M2 10, 2 regula 4; pasul M2.7f): fisele in curs de punere in functiune (starea 1), cu vechimea de la data intrarii,
     -- intrarea care le-a adus, locul curent si valoarea pe regimul contabil; cele mai vechi intai. @MinAgeDays = 30 da fisele care cer atentie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.InventoryNumber, a.Name, g.Code AS AssetGroupCode, a.IntakeDate, DATEDIFF(DAY, a.IntakeDate, @Today) AS AgeDays,
            src.IntakeId, src.IntakeNumber, src.TransactionCode, l.Name AS LocationName,

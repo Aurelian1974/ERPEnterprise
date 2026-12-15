@@ -8,6 +8,7 @@ BEGIN
     -- responsabilul centrului de cost) si inlocuitorii lor de azi (core.ApproverSubstitute), fara autor, solicitant, cel care a trimis si cei care au decis deja
     -- nivelul de la ultima trimitere. IsSubstitute = 1 cand destinatarul primeste documentul doar ca inlocuitor. Fara randuri daca documentul nu e „De aprobat”.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
     DECLARE @Number nvarchar(50), @Level tinyint, @CostCenter int, @SubmittedAt datetime2(3), @Author int, @Requester int, @Submitter int, @Status tinyint;

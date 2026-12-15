@@ -7,6 +7,7 @@ BEGIN
     -- Situatiile unui an (macheta c5-04): antetul, liniile formularelor (fara continutul fisierului), corelatiile ultimului calcul si valorile
     -- completate manual (F30, cu motiv).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Id int = (SELECT Id FROM fin.FinancialStatement WHERE CompanyId = @CompanyId AND Year = @Year AND Kind = @Kind);
     SELECT Id, Year, Kind, EntityCategory, CategoryConfirmed, Variant, FailedChecks, Status, IsBalanced, CalculatedAt, GeneratedAt, SubmittedAt,
         RegistrationNumber, FileName, RowVersion

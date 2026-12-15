@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Cererile catre ANAF ale firmei (ecranul i2-01): perioada dupa crearea cererii si starea; cel mult 500, cele mai noi intai, cu mesajul raspunsului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) r.Id, r.RequestId, r.Kind, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceAttempt, r.Status, r.UploadIndex,
            r.DownloadId, r.Attempts, r.NextAttemptAt, r.LastError, r.CreatedAt, r.ResponseMessageId, m.ZipAttachmentId AS ResponseZipAttachmentId

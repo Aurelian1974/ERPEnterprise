@@ -8,6 +8,7 @@ BEGIN
     -- Nu depinde de drepturile operatorului de facturare: iesirea e efectul validarii facturii. 65650: partenerul de grup este chiar firma vanzatoare.
     -- Intoarce tranzactia, felul iesirii si firma primitoare; nimic daca tranzactia lipseste.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @GroupCompanyId int = (SELECT IntraGroupCompanyId FROM core.Partner WHERE Id = @PartnerId);
     IF @GroupCompanyId = @CompanyId

@@ -11,6 +11,7 @@ BEGIN
     -- afaceri neta 70x), cursul EUR de la sfarsitul anului precedent (plafonul microintreprinderii); randurile manuale ale fisei existente;
     -- conturile notei; regulile in vigoare; rezultatul fiscal si pierderea recuperata ale anilor anteriori (fisele trimestrului 4).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @YearStart date, @YearId int;
     SELECT @YearId = Id, @YearStart = StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND Year = @Year;
     IF @YearId IS NULL

@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Liniile Excelului de raspuns pentru un furnizor (02.04 A2 3.4): codul si denumirea furnizorului din catalog, cand exista (A1 3.5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id AS RfqLineId, l.LineNumber, v.Code AS VariantCode, si.SupplierCode, COALESCE(si.SupplierName, v.Name, l.Description) AS Name, m.Code AS UomCode, l.Qty,
            l.NeededBy, l.Specification

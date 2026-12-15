@@ -9,6 +9,7 @@ BEGIN
     -- Seturile, in ordine: 1 liniile listelor valabile la data (liste active, expirate sau inlocuite, cu perioada de lista si de linie care contin
     -- data), 2 UM-urile articolelor cu factorul la baza si cota TVA implicita, 3 ultimele preturi din catalogul furnizorului pana la data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @V TABLE (ItemVariantId int NOT NULL PRIMARY KEY);
     INSERT INTO @V (ItemVariantId)

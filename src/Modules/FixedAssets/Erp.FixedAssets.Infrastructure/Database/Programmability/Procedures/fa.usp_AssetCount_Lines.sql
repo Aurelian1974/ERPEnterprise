@@ -11,6 +11,7 @@ BEGIN
     -- Sesiunea 5, T4: al doilea rezultat = componentele bunurilor principale (fise cu parinte) la data inventarului, afisate informativ sub linia
     -- lor, fara scanare proprie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id, l.LineKind, l.AssetId, l.InUseRecordId, l.ThirdPartyAssetId, l.LabelCode, l.Name,
            CASE l.LineKind WHEN 2 THEN u.Code ELSE N'buc' END AS UomCode,

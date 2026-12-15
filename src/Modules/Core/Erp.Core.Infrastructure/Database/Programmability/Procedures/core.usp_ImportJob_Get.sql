@@ -8,6 +8,7 @@ BEGIN
     -- Un job de import; @ForUpdate blocheaza randul pana la sfarsitul tranzactiei (un singur lot o data, la confirmare).
     -- Doar jobul firmei curente (@CompanyId; 0 / NULL = nivelul instalarii): al altei firme apare ca inexistent.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @ForUpdate = 1
         SELECT j.Id, j.EntityType, j.CompanyId, j.FileName, j.Status, j.AnafCheck, j.TotalRows, j.ValidRows, j.ErrorRows, j.WarningRows,

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Planul de facturare (02.03, V5 3.6): antetul, liniile, istoricul indexarilor si facturile emise pe perioade.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     IF NOT EXISTS (SELECT 1 FROM sales.BillingPlan WHERE Id = @Id AND CompanyId = @CompanyId)
         SET @Id = NULL;
 

@@ -8,6 +8,7 @@ BEGIN
     -- INTAKE din jurnal ale intrarii). O intrare conteaza la data contabila; stornarea ei scade la data stornarii, deci o intrare stornata in aceeasi perioada
     -- nu mai apare. Preluarea initiala (MFI-INI) e sold de deschidere, nu intrare in perioada, si nu intra in raport.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #M (AcquisitionModeId int NOT NULL, AssetGroupId int NOT NULL, Assets int NOT NULL, Value decimal(19,4) NOT NULL);
 

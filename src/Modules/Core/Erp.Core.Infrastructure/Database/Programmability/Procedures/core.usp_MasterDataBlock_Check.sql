@@ -7,6 +7,7 @@ BEGIN
     -- Verificarea folosita de module pe documente (IMasterDataBlockCheck, 02.01, 6): blocarea partenerului sau a articolului,
     -- activ / inactiv si limita de credit a clientului pe firma. Soldul clientului il da modulul care il tine (IPartnerExposureProvider).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @PartnerId IS NOT NULL
         SELECT p.Name, p.IsActive, ISNULL(b.BlockedFor, 0) AS BlockedFor, b.Reason, c.CreditLimit, ISNULL(c.OverLimitAction, 1) AS OverLimitAction

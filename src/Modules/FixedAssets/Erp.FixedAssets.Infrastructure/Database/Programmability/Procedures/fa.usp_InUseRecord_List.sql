@@ -13,6 +13,7 @@ BEGIN
     -- filtrate pe persoana, locatie, articol sau cautare (codul ori denumirea articolului, numarul individual, prefix). Primul set: pagina; al doilea:
     -- numarul pozitiilor si valoarea totala (soldul 8035 al evidentei la data). Plan 5.1, E9: seria pozitiei, afisata si cautata (prefix).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Prefix nvarchar(101) = CASE WHEN NULLIF(LTRIM(RTRIM(@Search)), N'') IS NULL THEN NULL ELSE LTRIM(RTRIM(@Search)) + N'%' END;
 

@@ -5,6 +5,7 @@ BEGIN
     -- Firmele pentru joburile de cash-flow (F5 3.6, 3.7): cele cu conturi incluse in prognoza; instantaneul automat (Fin.Forecast.AutoSnapshot,
     -- implicit pornit) si daca au reguli de alerta active.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id AS CompanyId,
            CAST(CASE WHEN s.Value IS NULL OR s.Value = N'true' THEN 1 ELSE 0 END AS bit) AS AutoSnapshot,

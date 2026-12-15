@@ -19,7 +19,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Motiv: Fără `XACT_ABORT`, unele erori lasă tranzacția deschisă și pe jumătate făcută; `NOCOUNT` scoate mesajele de numărare a rândurilor.
 - Sursă: SOMMARSKOG-ERR
-- Verificare: manual la revizuire
+- Verificare: `build/check-sql-scripts.ps1` (hook-ul pre-commit și `build/eod.ps1`) refuză o procedură din `Programmability/Procedures` fără cele două instrucțiuni
 
 ## SP-07 — Listele se trimit ca parametru tabelă (TVP), nu ca text separat prin virgulă și nu prin apeluri repetate
 - Nivel: O

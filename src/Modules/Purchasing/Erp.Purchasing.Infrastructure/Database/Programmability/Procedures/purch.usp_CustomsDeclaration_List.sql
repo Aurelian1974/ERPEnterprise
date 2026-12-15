@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Registrul DVI (02.04 A6 10), pe perioada si stare (SP-11: cel mult 500 de randuri).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) d.Id, d.Number, d.Mrn, d.DeclarationDate, d.PartnerId, p.Name AS PartnerName, d.VatPaymentMode, d.CustomsValueRon, d.DutyRon, d.VatRon, d.[Status]
     FROM purch.ImportCustomsDeclaration AS d JOIN core.Partner AS p ON p.Id = d.PartnerId

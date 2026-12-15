@@ -7,6 +7,7 @@ BEGIN
     -- Raportul „Miscari in perioada” (02.15 M4 10; pasul M4.9): liniile bonurilor de miscare validate cu data in perioada, de unde si unde (locul,
     -- responsabilul), si daca primirea asteapta confirmarea; cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.Id AS TransferId, t.Number, tt.Code AS TransactionCode, t.DocumentDate, a.Id AS AssetId, a.InventoryNumber, a.Name,
            fl.Name AS FromLocationName, CASE WHEN fe.Id IS NOT NULL THEN CONCAT(fe.FirstName, N' ', fe.LastName) END AS FromResponsibleName,

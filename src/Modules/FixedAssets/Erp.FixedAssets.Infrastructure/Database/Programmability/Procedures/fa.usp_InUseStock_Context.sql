@@ -7,6 +7,7 @@ BEGIN
     -- Contextul portului IInUseIssuePort (02.15 M6.2) pentru un bon de consum: tranzactia OBF-BC activa (a firmei inaintea celei livrate), darea existenta
     -- a bonului (ciorna sau validata) si articolele obiect de inventar (ItemType 9) ale variantelor date (lista JSON de Id-uri).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1) t.Id
     FROM core.TransactionType AS t

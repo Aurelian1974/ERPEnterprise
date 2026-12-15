@@ -6,6 +6,7 @@ BEGIN
     -- La validarea NIR-ului (02.04 A6 4.4 pasii 4–5): costul unitar refacut din componente (cantitatea acceptata poate fi schimbata dupa aplicarea costurilor),
     -- diferenta de curs (marfa la cursul NIR-ului − valoarea facturii in lei) si starea DVI-urilor folosite.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Has bit = CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLineCost AS c JOIN purch.GoodsReceiptLine AS l ON l.Id = c.ReceiptLineId
                                          WHERE l.ReceiptId = @ReceiptId) THEN 1 ELSE 0 END;

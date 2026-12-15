@@ -12,6 +12,7 @@ BEGIN
     -- de generare (starile din @Statuses, furnizorul, gestiunea si moneda ca filtre); @Mode 2: liniile documentelor din @Ids (JSON), cu starea documentului si
     -- cantitatea de baza a liniei, doar din firma data. 3: cate comenzi folosesc o tranzactie (@Ids = un singur identificator de tranzactie).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT o.Id AS DocumentId, o.Number, o.DocDate, o.[Status], o.PartnerId, p.Name AS PartnerName, o.CurrencyCode

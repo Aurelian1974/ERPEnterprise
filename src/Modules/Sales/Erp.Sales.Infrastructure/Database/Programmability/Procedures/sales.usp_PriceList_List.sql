@@ -9,6 +9,7 @@ BEGIN
     -- LineCount: liniile in vigoare azi; CustomerCount: clientii cu lista in conditii; GroupCount: grupele comerciale; ChildCount: listele copil.
     -- IsUsed: lista are linii, modificari sau e folosita (codul nu se mai schimba, 52014).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id, l.Code, l.Name, l.Kind, l.CurrencyCode, l.PricesIncludeVat, l.ParentPriceListId, p.Code AS ParentCode, l.ParentAdjustPct,
            l.RoundingRuleId, r.Code AS RoundingCode, l.PrecisionPolicyId, l.RequiresApproval, l.ValidFrom, l.ValidTo, l.PartnerId,

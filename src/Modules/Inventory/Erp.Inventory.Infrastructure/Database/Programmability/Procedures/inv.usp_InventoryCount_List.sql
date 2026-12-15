@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Inventarele firmei (02.05, S6 3.1; macheta s6-01), cele mai noi intai, cu progresul numararii (cheile numarate in runda 1 din instantaneu).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Uid, c.Number, c.WarehouseId, w.Code AS WarehouseCode, w.DimensionValueId AS WarehouseDimensionId, c.CountType, c.ScopeKind, c.FreezeMode,
         c.IsBlind, c.ReferenceAt, c.Status, c.CreatedAt,

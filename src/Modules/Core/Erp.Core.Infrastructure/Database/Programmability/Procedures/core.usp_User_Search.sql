@@ -17,6 +17,7 @@ BEGIN
     -- Contul tehnic „system” (Id = 1) nu apare. Rezultate: pagina, atribuirile de roluri ale randurilor din pagina, indicatorii.
     -- Doar utilizatorii din aria lui @ActorId (core.fn_UserManageableUsers; revizia ADM-02): lista si indicatorii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Visible (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Visible (Id) SELECT UserId FROM core.fn_UserManageableUsers(@ActorId);

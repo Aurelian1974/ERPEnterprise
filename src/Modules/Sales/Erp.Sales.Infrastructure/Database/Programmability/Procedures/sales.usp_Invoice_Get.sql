@@ -8,6 +8,7 @@ BEGIN
     -- Factura cu liniile, rezumatul TVA si scadentele (02.03, V5 3.1), doar daca clientul e vizibil utilizatorului (V1 3.8; @UserId 0 = fara filtru, pentru
     -- validare). Linia arata avizul si comanda ei; antetul, avizul intern al facturii cu livrare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = CASE WHEN @UserId = 0 THEN 1 ELSE (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId)) END;
     IF NOT EXISTS (SELECT 1 FROM sales.SalesInvoice AS i WHERE i.Id = @Id AND i.CompanyId = @CompanyId

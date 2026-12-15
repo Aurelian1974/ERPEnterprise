@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa rularii (macheta f4-01): antetul, cursurile folosite, totalurile pe moneda si liniile, cele mai mari diferente intai (cel mult 1000).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.PeriodYear, r.PeriodMonth, r.RevaluationDate, r.RateDate, r.Status, r.IncludesAdvances, r.TotalGainRon, r.TotalLossRon,
         r.GeneratedAt, r.ValidatedAt, uv.DisplayName AS ValidatedByName, r.ReversedAt, r.RowVersion,

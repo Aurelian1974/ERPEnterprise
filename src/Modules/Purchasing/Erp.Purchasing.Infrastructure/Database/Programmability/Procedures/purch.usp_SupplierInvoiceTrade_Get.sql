@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Datele de comert exterior ale facturii (02.04 A6 4.1, 4.1.1), cu verificarea VIES folosita, si liniile de marfa ale facturii cu datele lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id AS InvoiceId, p.CountryCode AS PartnerCountryCode, c.IsEu AS PartnerIsEu, i.DocumentDate, t.Incoterm, t.IncotermPlace, t.TransportModeCode,
            t.TransactionNatureCode, t.ContainerOrVehicleNo, t.DispatchCountryCode, t.SupplyDate, t.VatExigibilityDate, t.ReverseChargeReason,

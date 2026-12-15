@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Listele decontului: tipurile de cheltuieli in vigoare la @Day (ultimul ValidFrom pe cod) si deconturile firmei (lista ecranului).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT x.Id, x.Code, x.Name, x.IsPerDiem, x.DailyAmount, x.NonTaxableDailyLimit
     FROM (SELECT t.*, ROW_NUMBER() OVER (PARTITION BY t.CodeKey ORDER BY t.ValidFrom DESC) AS Rn

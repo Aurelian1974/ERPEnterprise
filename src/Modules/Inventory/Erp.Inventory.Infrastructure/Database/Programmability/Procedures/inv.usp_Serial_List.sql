@@ -10,6 +10,7 @@ BEGIN
     -- Seriile unei variante sau gestiuni (02.05, S4 11; macheta s4-04): starea, gestiunea sau clientul, garantia; cautarea dupa serie sau dupa
     -- oricare identificator (fara majuscule si diacritice).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) s.Id AS SerialId, s.SerialNo, s.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, s.Status, s.WarehouseId, w.Code AS WarehouseCode,
         s.LotId, l.LotCode, s.SoldAt, s.SoldToPartnerId, p.Name AS SoldToName, s.WarrantyUntil, s.IsCapturedAtIssue

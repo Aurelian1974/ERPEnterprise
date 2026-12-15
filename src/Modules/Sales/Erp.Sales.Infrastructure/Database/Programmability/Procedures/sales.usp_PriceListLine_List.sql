@@ -11,6 +11,7 @@ BEGIN
     -- Liniile listelor de preturi ale firmei (02.03, V2 3.1; machetele v2-01 si v2-10): ale unei liste sau ale tuturor listelor pentru o varianta
     -- (liniile ei si cele de pe modelul ei) ori un model. @View: 1 in vigoare azi, 2 in vigoare si viitoare, 3 tot istoricul. Cel mult 5.000 de randuri.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @VariantItemId int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @ItemVariantId);
     DECLARE @Like nvarchar(102) = CASE WHEN NULLIF(LTRIM(@Search), N'') IS NULL THEN NULL ELSE N'%' + LTRIM(RTRIM(@Search)) + N'%' END;

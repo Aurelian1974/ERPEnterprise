@@ -6,6 +6,7 @@ BEGIN
     -- Rezolvarea codurilor scanate la numarare (02.05, S6 3.2, 6): codul de bare al variantei (core.fn_ItemBarcode_Resolve, cu UM lui;
     -- NUCLEU 7, D1) sau codul CKU al unui lot (inv.Lot, cu varianta si lotul). Codurile necunoscute nu se intorc.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Code, b.ItemId, b.VariantId AS ItemVariantId, b.UomId, CAST(NULL AS int) AS LotId
     FROM @Codes AS c

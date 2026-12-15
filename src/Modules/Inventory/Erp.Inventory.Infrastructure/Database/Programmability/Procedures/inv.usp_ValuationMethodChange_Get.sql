@@ -6,6 +6,7 @@ BEGIN
     -- Documentul SM (macheta s1-04): antetul, modelele cu metoda veche (actuala in ciorna) si previzualizarea pe gestiuni: stocul fiecarei chei la
     -- cost a modelelor, straturile deschise, valoarea si costul mediu (valoarea ramane aceeasi). Gestiunile la pret cu amanuntul prin K nu intra.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.NewMethod, d.EffectiveDate, d.Reason, d.Status, d.CreatedAt, u.DisplayName AS CreatedByName, d.RowVersion
     FROM inv.ValuationMethodChange AS d

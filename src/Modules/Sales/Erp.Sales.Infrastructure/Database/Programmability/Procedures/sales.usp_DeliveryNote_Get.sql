@@ -9,6 +9,7 @@ BEGIN
     -- facturat (legaturile INVOICE active), lotul cat s-a stornat din el (si in ciorna, ca stornarea urmatoare sa nu-l mai ia; linia: validat si in ciorna separat), dispozitia, planul,
     -- confirmarea livrarii (V4 3.8) si masa si codul NC ale articolului (e-Transport).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     IF NOT EXISTS (SELECT 1 FROM sales.SalesDeliveryNote AS d WHERE d.Id = @Id AND d.CompanyId = @CompanyId

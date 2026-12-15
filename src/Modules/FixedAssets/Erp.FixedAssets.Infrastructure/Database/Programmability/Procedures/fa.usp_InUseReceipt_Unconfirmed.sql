@@ -7,6 +7,7 @@ BEGIN
     -- fara confirmare in anul datei (aceeasi regula ca randul „De facut” din tabloul de bord). Un rand pe persoana: pozitiile, cele neconfirmate si
     -- ultima confirmare a persoanei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Year smallint = YEAR(@AtDate);
 

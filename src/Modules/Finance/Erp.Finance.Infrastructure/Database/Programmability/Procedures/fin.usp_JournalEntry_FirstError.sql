@@ -10,6 +10,7 @@ BEGIN
     -- dimensiunile cerute sau interzise de cont (51845; nu si pe notele de inchidere si de deschidere, fara dimensiuni prin definitie, C3 3.5), partenerul sau angajatul cerut (51846), moneda permisa (51847). Contarea automata o
     -- foloseste ca sa puna nota in coada fara sa anuleze tranzactia; validarea manuala, prin fin.usp_JournalEntry_Check, care arunca.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT @ErrorCode = 0, @ErrorMessage = NULL;
 
     -- Un cont cu analitice e frunza la o data cat timp niciun analitic activ nu e in vigoare la ea (C1 3.4: contul impartit ramane postabil pana la

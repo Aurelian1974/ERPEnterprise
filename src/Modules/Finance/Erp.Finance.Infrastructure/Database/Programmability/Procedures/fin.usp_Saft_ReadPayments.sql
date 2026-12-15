@@ -11,6 +11,7 @@ BEGIN
     -- plata; banca F2: liniile de extras), fara liniile conturilor de trezorerie (5311, 5121 ale conturilor firmei), adica contrapartidele: partenerul,
     -- contul si suma in lei, din registru. In ordinea notei si a liniei, dupa cheia ultimei linii citite.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (@Take) e.Id AS EntryId, e.Number, e.AccountingDate, e.SourceDocumentType, e.SourceDocumentNumber, e.Description AS EntryDescription,
         l.LineNumber, a.Code AS AccountCode, l.Side, l.AmountRon, l.CurrencyCode, l.AmountCurrency, l.PartnerId, l.Description
     FROM fin.JournalLine AS l

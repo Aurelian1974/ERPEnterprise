@@ -9,6 +9,7 @@ BEGIN
     -- Clientii cu conditii salvate in firma (02.03, V1 3.4), optional doar cei blocati sau doar ai unui agent; pentru listele ecranului v1-03.
     -- Vizibilitatea pe portofoliu (V1 3.7): la scop 2 sau 3 doar clientii echipei sau ai agentului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
 

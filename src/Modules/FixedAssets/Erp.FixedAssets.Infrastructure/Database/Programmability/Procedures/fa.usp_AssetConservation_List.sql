@@ -7,6 +7,7 @@ BEGIN
     -- Conservarile firmei (02.15 M4 3.3), cele mai noi intai: felul, luna efectului, fisele si cele inca in conservare. @Open = 1: numai punerile
     -- validate cu fise inca in conservare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.DocumentDate, c.EffectiveMonth, tt.Code AS TransactionCode, c.ConservationKind, c.Status, r.Name AS ReasonName,
            c.ExpectedEndDate, x.AssetCount, x.OpenCount

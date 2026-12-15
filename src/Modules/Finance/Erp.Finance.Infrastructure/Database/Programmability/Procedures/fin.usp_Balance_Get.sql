@@ -19,6 +19,7 @@ BEGIN
     -- Planul romanesc citeste lunile intregi inchise din soldurile materializate (fin.AccountPeriodBalance, C5 3.1) si restul din linii; planul
     -- alternativ citeste vederea indexata a lunilor intregi si liniile pentru restul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date, @YearEnd date;
     SELECT @YearStart = StartDate, @YearEnd = EndDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @From AND EndDate >= @From;

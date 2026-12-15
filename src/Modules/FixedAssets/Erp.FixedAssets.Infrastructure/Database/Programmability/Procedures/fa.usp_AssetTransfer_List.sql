@@ -9,6 +9,7 @@ BEGIN
     -- Bonurile de miscare ale firmei (02.15 M4 3.1), cele mai noi intai: numarul de fise, primitorul, fisele inca neprimite. @Unconfirmed = 1: numai
     -- bonurile validate care asteapta primirea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.Id, t.Number, t.DocumentDate, tt.Code AS TransactionCode, t.Status, r.Name AS ReasonName,
            CASE WHEN te.Id IS NOT NULL THEN CONCAT(te.FirstName, N' ', te.LastName) END AS ToEmployeeName, t.RequiresReceipt,

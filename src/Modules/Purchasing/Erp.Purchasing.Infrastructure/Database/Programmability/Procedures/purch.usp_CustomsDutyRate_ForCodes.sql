@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Ratele vamale pentru codurile date (NC8 sau TARIC, 02.04 A6 3.1.1) si membrii grupurilor de tari folosite.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @C TABLE (Code varchar(10) PRIMARY KEY);
     INSERT INTO @C SELECT DISTINCT CAST([value] AS varchar(10)) FROM OPENJSON(@Codes);

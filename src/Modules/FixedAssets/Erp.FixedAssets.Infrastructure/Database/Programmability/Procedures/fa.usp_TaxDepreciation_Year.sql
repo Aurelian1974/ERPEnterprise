@@ -7,6 +7,7 @@ BEGIN
     -- Contabil vs fiscal (02.15 M3 3.6; pasul M3.7): lunile de referinta ale anului pana la @ThroughMonth inclusiv (D100 cumulat pe trimestru, D101 pe an),
     -- pe fisa, din fa.vw_TaxDepreciationDifferences, cu grupa si fisa pentru afisare; lunile fara amortizare neta pe niciun regim nu apar.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @From date = DATEFROMPARTS(@Year, 1, 1);
     DECLARE @To date = DATEFROMPARTS(@Year, @ThroughMonth, 1);

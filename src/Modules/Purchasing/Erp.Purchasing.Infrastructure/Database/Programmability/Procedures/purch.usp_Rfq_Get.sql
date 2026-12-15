@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Cererea de oferta (02.04 A2 3.4): antetul, liniile (cu necesarul de origine) si furnizorii invitati cu starea lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.DocDate, r.TransactionTypeId, t.Code AS TransactionCode, r.BuyerUserId, u.DisplayName AS BuyerName, r.ResponseDueAt, r.DeliveryWarehouseId,
            r.DeliveryDate, r.CurrencyCode, r.Incoterm, r.MessageToSuppliers, r.[Language], r.EstimatedValueRon, r.[Status], r.SentAt, r.AwardedAt, r.CancelReason, r.RowVersion

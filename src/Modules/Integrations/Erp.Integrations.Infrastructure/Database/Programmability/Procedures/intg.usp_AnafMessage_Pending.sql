@@ -5,6 +5,7 @@ BEGIN
     -- Mesajele primite (P) si ale cumparatorului (R) ale firmei inca nepredate (02.14, 4.4 pasii 2–3): listate, descarcate dar nepredate sau cu eroare la
     -- descarcare; se reiau la fiecare sincronizare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.Id, m.ConnectionId, m.AnafId, m.Kind, m.UploadIndex, m.IssuerCif, m.CreatedAtAnaf, m.ZipAttachmentId
     FROM intg.AnafMessage AS m

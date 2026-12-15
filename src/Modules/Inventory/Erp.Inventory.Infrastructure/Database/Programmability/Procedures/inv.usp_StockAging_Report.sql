@@ -12,6 +12,7 @@ BEGIN
     -- „Fara miscare” = nicio iesire (vanzare, consum, transfer, descarcare) de peste NoMovementDays zile, iar fara nicio iesire, cea mai veche
     -- bucata mai veche de atat. Custodia nu intra. Seturi: 1 intervalele, 2 cheile, 3 cheile pe intervale.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Days smallint = ISNULL(@NoMovementDays, ISNULL((SELECT NoMovementDays FROM inv.StockSettings WHERE CompanyId = @CompanyId), 180));
     DECLARE @DefaultMethod tinyint = ISNULL((SELECT DefaultValuationMethod FROM inv.StockSettings WHERE CompanyId = @CompanyId), 2);

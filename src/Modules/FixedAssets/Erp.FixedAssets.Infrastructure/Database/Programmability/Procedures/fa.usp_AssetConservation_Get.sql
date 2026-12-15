@@ -7,6 +7,7 @@ BEGIN
     -- regimurile suspendate (la ciorna cele din setari, dupa validare cele fixate pe linie), luna de la care si lunile suspendate (la punerea inca
     -- deschisa, pana in luna curenta a amortizarii).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @SuspendBook bit, @SuspendTax bit;
     SELECT @SuspendBook = ConservationSuspendsBook, @SuspendTax = ConservationSuspendsTax FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId;

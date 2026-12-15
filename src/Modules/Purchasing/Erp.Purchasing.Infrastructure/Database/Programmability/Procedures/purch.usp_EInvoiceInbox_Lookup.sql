@@ -9,6 +9,7 @@ BEGIN
     -- Cautarile inbox-ului (02.04, A5 4.1 pasii 2 si 5): partenerul dupa CUI (cu sau fara prefixul RO) si factura deja inregistrata a furnizorului cu aceeasi cheie de numar
     -- (fara facturile anulate, stornate si stornarile interne). Intoarce PartnerId si InvoiceId (NULL daca nu exista).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Partner int = @PartnerId;
     IF @Partner IS NULL AND @FiscalCode IS NOT NULL

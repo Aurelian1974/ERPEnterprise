@@ -8,6 +8,7 @@ BEGIN
     -- Datele costului NIR-ului de import (02.04 A6 4.4): NIR-ul si DVI-ul ales; liniile NIR-ului cu linia facturii de import din spatele lor, greutatea si volumul
     -- articolului; taxele liniilor DVI-ului pe liniile facturii; liniile de cost alese (facturi auxiliare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id AS ReceiptId, r.[Status] AS ReceiptStatus, d.[Status] AS DeclarationStatus, d.CustomsExchangeRate
     FROM purch.GoodsReceipt AS r

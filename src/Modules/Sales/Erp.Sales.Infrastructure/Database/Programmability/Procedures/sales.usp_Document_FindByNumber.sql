@@ -7,6 +7,7 @@ BEGIN
     -- Cautarea documentului dupa numar pentru drumul documentului (02.03, V7 3.6): primele 20 de documente ale firmei de tipul dat al caror numar incepe cu
     -- textul dat (cautare prefix pe numar), cele mai noi intai. Factura si nota de credit stau in sales.SalesInvoice (IsReversal).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Prefix nvarchar(100) = REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(@Number)), N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%';
 

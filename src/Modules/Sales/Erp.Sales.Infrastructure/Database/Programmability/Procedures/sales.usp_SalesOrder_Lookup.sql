@@ -15,6 +15,7 @@ BEGIN
     -- 3 comenzile confirmate ale clientului cu CreditHold; 4 reviziile comenzii; 5 instantaneul reviziei @Revision; 6 codul motivului;
     -- 7 comenzile confirmate cu livrari deschise (recalcularea zilnica a datei de risc, V3.5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT COUNT(*) FROM sales.SalesOrder

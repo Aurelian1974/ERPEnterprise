@@ -6,6 +6,7 @@ BEGIN
     -- Ce scaneaza utilizatorul (02.15 M7 3.1, 3.2; pasul M7.2): inventarele in desfasurare la care angajatul lui e in comisie, cu locatiile
     -- comisiei si progresul fiecareia (linii asteptate, gasite) si momentul incheierii locatiei (pasul M7.7a). Fara angajat sau fara comisie: lista goala.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @EmployeeId int = (SELECT EmployeeId FROM core.[User] WHERE Id = @UserId);
 

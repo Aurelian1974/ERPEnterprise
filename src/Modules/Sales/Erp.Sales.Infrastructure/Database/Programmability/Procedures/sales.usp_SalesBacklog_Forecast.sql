@@ -9,6 +9,7 @@ BEGIN
     -- pe proforma); comenzile cu CreditHold au IsOnHold. Pe proformele emise si neincasate integral, restul la scadenta (IsAdvance pentru avans). Datele
     -- trecute (restante) apasa pe @From. Cele dupa @To nu intra.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Covered AS (
         SELECT SalesOrderId, SUM(TotalAmount) AS Amount

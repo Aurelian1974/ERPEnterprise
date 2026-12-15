@@ -8,6 +8,7 @@ BEGIN
     -- cumulata, deprecierea). Numai liniile la care analiticul se schimba; nimic cand firma nu tine analitice pe loc sau gestiune. Un segment
     -- cerut care lipseste da analiticul NULL (Finantele trimit nota in coada, pe contul sintetic).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Placement tinyint, @Custody bit;
     SELECT @Placement = PlacementAccountAnalytics, @Custody = CustodyAccountAnalytics FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId;

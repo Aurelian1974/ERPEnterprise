@@ -7,6 +7,7 @@ BEGIN
     -- Datele D300 ale unei perioade (C4 3.4): registrul de TVA exigibil in perioada, pe sens si tip de operatiune, cu TVA-ul deductibil (dupa
     -- dreptul de deducere al tipului si procentul de deducere al randului) si partea nedeductibila dupa pro-rata (C4.3b); apoi amprenta datelor (C4 3.3: generarea verifica ca nu s-au schimbat).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT v.Direction, v.OperationTypeCode, ISNULL(t.Name, v.OperationTypeCode) AS Name, SUM(v.BaseRon) AS BaseRon, SUM(v.VatRon) AS VatRon,
         SUM(CASE WHEN ISNULL(t.IsDeductible, 1) = 1 THEN ROUND(v.VatRon * v.DeductionPercent / 100, 2) ELSE 0 END) AS DeductibleRon,

@@ -6,6 +6,7 @@ BEGIN
     -- Nomenclatoarele vanzarilor (02.03, V1 3.8), intr-o forma comuna pentru ecranul v1-08: 1 grupe comerciale · 2 canale · 3 moduri de livrare ·
     -- 4 motive. Coloanele proprii unui nomenclator sunt goale la celelalte. IsUsed spune daca valoarea apare deja pe date (codul nu se mai schimba, 52014).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Kind = 1
         SELECT g.Id, CAST(1 AS tinyint) AS Kind, g.Code, g.Name, g.IsSystem, g.IsActive, CAST(NULL AS tinyint) AS ReasonKind, CAST(NULL AS bit) AS RequiresNote,

@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Planurile de livrare (02.03, V4 3.4, ecranul v4-01 „De livrat azi”), cu vehiculul, numarul de opriri si de avize, masa si valoarea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (500) p.Id, p.Number, p.PlanDate, p.WarehouseId, p.VehicleId, v.PlateNo, v.CapacityKg, p.DriverName, p.[Status], p.TotalGrossWeightKg,
            p.TotalValueRon,
            (SELECT COUNT(*) FROM sales.DeliveryPlanStop AS s WHERE s.PlanId = p.Id) AS StopCount,

@@ -7,6 +7,7 @@ BEGIN
     -- Referatele si necesarele ca surse de legaturi (Nucleu 3.6, ILinkableDocumentSource), in UM de baza. Kind 1: liniile referatelor (cantitatea aprobata);
     -- 2: liniile de necesar de comandat (cantitatea liniei). Documentul are starea lui; Nucleul verifica starile permise de tranzactie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @D TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @D SELECT DISTINCT CAST([value] AS bigint) FROM OPENJSON(@Ids);

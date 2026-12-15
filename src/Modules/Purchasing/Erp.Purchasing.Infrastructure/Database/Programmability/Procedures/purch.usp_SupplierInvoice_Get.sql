@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Factura de furnizor (02.04, A5 3.2–3.4): antetul, liniile (cu numarul documentului sursa), totalurile pe cota si scadentele; doar din firma data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id, i.DocKind, i.Number, i.TransactionTypeId, t.Code AS TransactionCode, t.Mode AS TransactionMode, t.Behavior, i.PartnerId, p.Name AS PartnerName,
            i.SupplierDocNo, i.DocumentDate, i.ReceivedDate, i.AccountingDate, i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.IsVatOnCollection, i.IsReverseCharge,

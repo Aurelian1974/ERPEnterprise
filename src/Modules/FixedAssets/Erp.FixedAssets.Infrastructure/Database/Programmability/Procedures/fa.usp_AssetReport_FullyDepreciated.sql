@@ -6,6 +6,7 @@ BEGIN
     -- Raportul „Fise amortizate complet, inca in folosinta” (02.15 M3 10; pasul M3.9): fisele in starea 4 (neiesite), cu valoarea de intrare si amortizarea
     -- cumulata pe regim din jurnalul de valori, ultima luna amortizata, locul si responsabilul curent; cele amortizate de mai mult timp, intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.InventoryNumber, a.Name, g.Code AS AssetGroupCode, a.CommissioningDate, v.LastDepreciatedMonth, ISNULL(v.Gross, 0) AS Gross,
            ISNULL(v.Depreciation, 0) AS Depreciation, l.Name AS LocationName,

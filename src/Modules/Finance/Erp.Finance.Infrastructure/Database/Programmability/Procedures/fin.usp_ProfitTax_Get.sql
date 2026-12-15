@@ -8,6 +8,7 @@ BEGIN
     -- Fisa de calcul a unui trimestru (macheta c4-05): antetul, cu nota contata si amprenta randurilor, apoi randurile.
     -- Cu @PeriodTo (D100, D101): trimestrul anului financiar care se termina la acea data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     IF @PeriodTo IS NOT NULL
         SELECT @Year = Year, @Quarter = DATEDIFF(MONTH, StartDate, @PeriodTo) / 3 + 1
         FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND @PeriodTo BETWEEN StartDate AND EndDate;

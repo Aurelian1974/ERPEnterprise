@@ -8,6 +8,7 @@ BEGIN
     -- lista din conditiile clientului, apoi lista grupei lui comerciale (doar o lista a firmei), apoi lista implicita a firmei in moneda documentului si,
     -- in lipsa ei, lista implicita in lei (pretul se converteste la curs). Fara lista: NULL.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT COALESCE(
         (SELECT TOP (1) Id FROM sales.PriceList WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND CurrencyCode = @CurrencyCode AND IsActive = 1),

@@ -11,6 +11,7 @@ BEGIN
     -- Listele documentelor de stoc (02.05, S2 11; machetele s2-01, s2-03, s2-04), cele mai noi intai. Restrangerea pe gestiunile permise o face
     -- apelantul, dupa valorile de dimensiune ale gestiunilor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) d.Id, d.DocumentType, d.Number, d.DocumentDate, d.Status, d.ApprovalStatus, d.IsReversal, d.FromWarehouseId, fw.Code AS FromWarehouseCode,
         fw.DimensionValueId AS FromWarehouseDimensionId, d.ToWarehouseId, tw.Code AS ToWarehouseCode, tw.DimensionValueId AS ToWarehouseDimensionId,

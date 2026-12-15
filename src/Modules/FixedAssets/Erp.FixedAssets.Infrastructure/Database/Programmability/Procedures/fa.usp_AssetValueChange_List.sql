@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Documentele de modificare a valorii ale firmei (02.15 M4 3.2), cele mai noi intai: felul, luna efectului, numarul de fise si suma liniilor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.DocumentDate, d.EffectiveMonth, tt.Code AS TransactionCode, d.ChangeKind, d.Status, r.Name AS ReasonName,
            x.AssetCount, x.Amount

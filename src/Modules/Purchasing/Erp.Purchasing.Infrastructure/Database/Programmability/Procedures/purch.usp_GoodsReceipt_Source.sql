@@ -12,6 +12,7 @@ BEGIN
     -- consuma pe linie, in cantitate acceptata de baza. @Mode 1: NIR-urile cu disponibil pentru asistentul de generare; @Mode 2: liniile NIR-urilor din @Ids (JSON) cu
     -- starea documentului si AcceptedQtyBase (zero pe liniile stornate si pe NIR-ul de stornare, A4 4.10), doar din firma data; 3: cate NIR-uri folosesc o tranzactie (@Ids = identificatorul ei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT r.Id AS DocumentId, r.Number, r.ReceiptDate AS DocDate, r.[Status], r.PartnerId, p.Name AS PartnerName, r.CurrencyCode

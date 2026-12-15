@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Repartizarile pe analitice ale firmei (02.15 M4 3.1, pasul M4.1c), cele mai noi intai, cu numarul de fise si totalurile mutate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT h.Id, h.AllocationDate, h.Status, h.Notes, h.ReversalDate, h.ReversalReason, h.CreatedAt,
            ISNULL(t.AssetCount, 0) AS AssetCount, ISNULL(t.GrossValue, 0) AS GrossValue,

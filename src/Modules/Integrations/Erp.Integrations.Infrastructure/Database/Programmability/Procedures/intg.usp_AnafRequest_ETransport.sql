@@ -7,6 +7,7 @@ BEGIN
     -- Cererile e-Transport (02.14, 4.7): cu @Id, cererea; cu firma si UIT, ultima notificare sau corectie prelucrata a UIT-ului (declaratia in vigoare,
     -- baza corectiei urmatoare), cu fisierul ei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Id IS NOT NULL
         SELECT r.Id, r.RequestId, r.CompanyId, r.Kind, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.Uit, r.UitValidUntil, r.PayloadAttachmentId

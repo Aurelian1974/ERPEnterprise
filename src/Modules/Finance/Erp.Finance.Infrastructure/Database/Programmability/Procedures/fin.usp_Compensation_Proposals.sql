@@ -5,6 +5,7 @@ BEGIN
     -- Propunerile de compensare (F3 4.4 pasul 1, macheta f3-05): partenerii care sunt si clienti, si furnizori, cu creante (facturi client
     -- deschise) si datorii (facturi furnizor deschise) in aceeasi moneda; suma propusa e minimul dintre ele. Fara partidele in litigiu.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Sides AS (
         SELECT o.PartnerId, o.CurrencyCode,

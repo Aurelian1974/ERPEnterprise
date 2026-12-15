@@ -6,6 +6,7 @@ BEGIN
     -- Un model de contare cu toate variantele (si cele oprite) si liniile lor, cu codul contului implicit (macheta c2-03), cheile de cont
     -- si tipurile de documente.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.Id, m.EventType, m.Name, j.Code AS JournalCode, j.Name AS JournalName, m.IsSystem, m.IsActive
     FROM fin.PostingModel AS m JOIN fin.Journal AS j ON j.Id = m.JournalId WHERE m.Id = @Id;

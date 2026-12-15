@@ -14,6 +14,7 @@ BEGIN
     -- Notele firmei pe interval (C2 11, macheta c2-01), cu filtre si paginare (SP-12): jurnal, sursa, stare, un cont (cu analiticele lui) si
     -- textul cautat in numarul documentului sau in descriere. Primul set: totalul, al doilea: pagina.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Rows TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @Rows (Id)

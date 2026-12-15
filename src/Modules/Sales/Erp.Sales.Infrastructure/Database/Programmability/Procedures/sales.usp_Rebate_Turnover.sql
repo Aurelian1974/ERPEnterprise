@@ -11,6 +11,7 @@ BEGIN
     --   1. rulajul: valoarea neta in lei si cantitatea in UM de baza, plus rabaturile deja acordate in perioada (notele de rabat validate);
     --   2. baza pe cote de TVA (valoarea neta in lei), pentru repartizarea decontului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @PartnerId int = (SELECT PartnerId FROM sales.RebateAgreement WHERE Id = @AgreementId AND CompanyId = @CompanyId);
     IF @PartnerId IS NULL

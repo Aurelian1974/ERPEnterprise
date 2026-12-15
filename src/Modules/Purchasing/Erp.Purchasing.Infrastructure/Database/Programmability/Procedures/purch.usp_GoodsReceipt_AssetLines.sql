@@ -9,6 +9,7 @@ BEGIN
     -- Factura stornata (starea 4) ramane in suma: stornarea ei (starea 3) aduce diferenta cu semn opus.
     -- Ramasul pe ASSET_IN il calculeaza apelantul din core.DocumentLink.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id AS ReceiptId, r.Number, r.ReceiptDate, r.AccountingDate, r.PartnerId, p.Name AS PartnerName, l.Id AS LineId, l.LineNumber, l.NonStockAssetKind,
            v.ItemId, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, l.AcceptedQtyBase AS QtyBase, l.NetAmountRon,

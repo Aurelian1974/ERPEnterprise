@@ -5,6 +5,7 @@ AS
 BEGIN
     -- PIF-ul (ecranul m2-06): antetul, fisele cu intrarea din care vin si constatarea, comisia, regimurile fiselor cu luna de inceput.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.TransactionTypeId, t.Code AS TransactionCode, c.Number, c.CommissioningDate, c.IsAutomatic, c.Status, c.Notes, c.ValidatedAt,
            c.ReversalDate, c.ReversalReason, c.CreatedAt, c.CreatedBy, c.RowVersion

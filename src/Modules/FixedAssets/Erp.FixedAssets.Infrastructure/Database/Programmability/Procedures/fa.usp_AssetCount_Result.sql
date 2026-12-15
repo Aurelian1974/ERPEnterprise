@@ -9,6 +9,7 @@ BEGIN
     -- Sesiunea 5, T4: componentele urmeaza bunul principal, pe contul grupei lor: valoarea de inventar cand principalul e gasit sau confirmat,
     -- 0 cand lipseste (iesirea include componentele); deprecierea hotarata pe principal nu le schimba.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Status tinyint = (SELECT Status FROM fa.AssetCount WHERE Id = @Id AND CompanyId = @CompanyId);
     IF @Status IS NULL

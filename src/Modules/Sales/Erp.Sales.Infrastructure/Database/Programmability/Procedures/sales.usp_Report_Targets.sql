@@ -9,6 +9,7 @@ BEGIN
     -- Realizat fata de tinta (02.03, V7 3.3, 4.1): tintele lunii cu numele elementului si realizatul din faptul de vanzare, cu aceleasi reguli de atribuire
     -- (echipa = agentii cu acelasi sef, plus seful). @AgentId restrange la tintele agentului, cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Period date = DATEFROMPARTS(@Year, @Month, 1);
 

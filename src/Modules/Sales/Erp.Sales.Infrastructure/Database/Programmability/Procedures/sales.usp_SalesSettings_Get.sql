@@ -5,6 +5,7 @@ BEGIN
     -- Setarile de vanzari ale firmei (02.03, V1 3.9). Firma fara rand primeste valorile implicite ale tabelului, cu RowVersion zero; randul se creeaza la
     -- activarea modulului (sales.usp_SalesSettings_Ensure) sau la prima deschidere a ecranului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT AllowInvoiceWithDelivery, AllowAdvanceInvoices, DeliveryTolerancePct, UnderDeliveryAutoClosePct, ReserveOnConfirm, ReservationExpiryDays,
            CreditCheckMode, CreditCheckPoints, CreditExposureIncludesOrders, OverdueBlockDays, CreditReleaseValidHours, QuoteValidityDays,

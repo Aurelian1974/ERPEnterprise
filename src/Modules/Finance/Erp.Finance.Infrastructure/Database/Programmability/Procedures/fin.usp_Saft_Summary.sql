@@ -7,6 +7,7 @@ BEGIN
     -- Rezumatul D406 al perioadei (C4 3.5): notele validate, liniile, rulajele, partenerii, facturile din registrul de TVA si amprenta datelor
     -- (notele si registrul), comparata la generare (51944) si la reinchiderea lunii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Entries int, @Lines int, @Debit decimal(19,2), @Credit decimal(19,2), @Partners int, @Invoices int, @Hash int;
     SELECT @Hash = ISNULL(CHECKSUM_AGG(CHECKSUM(Id, Number, TotalDebit, TotalCredit, Status, JournalId)), 0)
     FROM fin.JournalEntry WHERE CompanyId = @CompanyId AND Status >= 2 AND AccountingDate BETWEEN @From AND @To;

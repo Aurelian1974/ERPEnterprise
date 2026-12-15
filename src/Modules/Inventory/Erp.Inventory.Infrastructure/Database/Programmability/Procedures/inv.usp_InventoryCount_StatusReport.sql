@@ -6,6 +6,7 @@ BEGIN
     -- Situatia inventarelor (02.05, S6 10): pe gestiunile active de tip depozit, magazin sau custodie, ultimul inventar finalizat (data,
     -- tipul, plusul, minusul) si cate inventare au fost finalizate in anul cerut; gestiunile fara inventar in an (Legea 82/1991, art. 7) se vad.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT w.Id AS WarehouseId, w.Code AS WarehouseCode, w.Name AS WarehouseName, w.Kind AS WarehouseKind, w.DimensionValueId AS WarehouseDimensionId,
         l.Id AS LastCountId, l.Number AS LastNumber, l.ReferenceAt AS LastReferenceAt, l.CountType AS LastCountType, ISNULL(l.PlusValue, 0) AS LastPlusValue,

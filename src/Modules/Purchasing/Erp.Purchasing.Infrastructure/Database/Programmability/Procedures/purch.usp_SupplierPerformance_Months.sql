@@ -9,6 +9,7 @@ BEGIN
     -- Instantaneele lunare pe perioada (02.04 A7 3.2), pentru scorul pe orice perioada (din sume, nu din medii). @BuyerId: doar furnizorii atribuiti achizitorului
     -- (BuyerDataScope = 1, A7 3.1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.PartnerId, p.Name AS PartnerName, m.[Month], m.Deliveries, m.OnTimeDeliveries, m.InFullDeliveries, m.OtifDeliveries, m.ReceivedQtyBase, m.IssueQtyBase,
            m.DiscrepancyReports, m.RejectedLots, m.Recalls, m.InvoicedNetRon, m.PriceDeviationRon, m.InvoicesWithOrder, m.InvoicesMatched, m.RfqSent, m.RfqAnswered,

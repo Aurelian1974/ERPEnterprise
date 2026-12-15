@@ -10,6 +10,7 @@ BEGIN
     -- @Mode 1: intrarile in starile din @Statuses (JSON) cu fise inca nepuse in functiune, pentru asistentul de generare; @Mode 2: liniile intrarilor
     -- din @Ids (JSON), doar din firma data, cu starea intrarii si cantitatea 1; 3: cate intrari folosesc o tranzactie (@Ids = identificatorul ei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT i.Id AS DocumentId, i.Number, i.DocumentDate AS DocDate, i.Status, i.PartnerId, p.Name AS PartnerName, i.CurrencyCode

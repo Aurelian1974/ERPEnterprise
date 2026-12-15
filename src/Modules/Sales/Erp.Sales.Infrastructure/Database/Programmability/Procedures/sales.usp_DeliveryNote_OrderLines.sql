@@ -7,6 +7,7 @@ BEGIN
     -- pretul si valorile ei (copiate proportional, V2 regula 8), restul deschis (cantitatea fara partea inchisa si livrarea neta) cat e deja in avize ciorna si cat e in pregatire pe dispozitii (V4 3.1); masa bruta pe unitatea de baza.
     -- Doar liniile de articol ale comenzilor firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT o.Id AS SalesOrderId, o.Number AS SalesOrderNumber, o.[Status] AS OrderStatus, o.PartnerId, o.DeliveryPointId, o.PayerPartnerId,
            ISNULL(l.WarehouseId, o.WarehouseId) AS WarehouseId, o.CurrencyCode, o.ExchangeRate, o.CustomerOrderRef, o.ShippingMethodId, o.CreditHold,
            o.AdvanceHold, o.ApprovalHold, l.Id AS LineId, l.ItemVariantId, CAST(ISNULL(i.IsStockable, 0) AS bit) AS IsStockable, l.UomId, l.Qty, l.QtyBase,

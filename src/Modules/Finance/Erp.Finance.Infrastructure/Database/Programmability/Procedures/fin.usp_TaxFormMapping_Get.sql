@@ -6,6 +6,7 @@ BEGIN
     -- Versiunea formularului in vigoare la data (inceputul perioadei declaratiei) si maparea randurilor ei (C4 3.2, 7; C4.3b). Fara versiune,
     -- declaratia nu se poate calcula pe randurile formularului (51949).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @VersionId int = (SELECT TOP (1) Id FROM fin.TaxFormVersion
                               WHERE FormCode = @FormCode AND ValidFrom <= @Date AND (ValidTo IS NULL OR ValidTo >= @Date) ORDER BY ValidFrom DESC);

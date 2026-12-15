@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Ultimele ajustari de cost (macheta s3-02): recalculari (1), regularizari ale negativului (2), costuri adaugate (3), diferente de pret (4).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) a.Id, a.Kind, a.AccountingDate, w.Code AS WarehouseCode, v.Code AS VariantCode, a.MovementId, a.SourceDocumentType, a.SourceDocumentId,
         a.Amount, a.InStock, a.CreatedAt

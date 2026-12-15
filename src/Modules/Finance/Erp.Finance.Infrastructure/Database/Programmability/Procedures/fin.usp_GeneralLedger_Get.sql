@@ -8,6 +8,7 @@ BEGIN
     -- al unei linii e sinteticul unic de pe partea opusa a notei; cand partea opusa are mai multe sintetice („%”), corespondentul e „%”.
     -- Soldurile initiale si finale vin din balanta (acelasi calcul, C5 regula 1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Statutory int = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1);
     WITH Lines AS (

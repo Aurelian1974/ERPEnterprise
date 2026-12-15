@@ -5,6 +5,7 @@ BEGIN
     -- Nomenclatoarele ecranelor de documente ale modulului (02.15 M2 11, pasul M2.7b), citite cu dreptul modulului: tranzactiile active ale
     -- documentelor fa, locatiile, angajatii, centrele de cost si proiectele active ale firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.Id, t.Code, t.Name, t.DocumentType, t.Behavior
     FROM core.TransactionType AS t

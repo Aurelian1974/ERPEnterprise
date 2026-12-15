@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Intern (02.05, S6 3.6): cantitatile compensate si corectiile de lot ale diferentelor, din perechile minus ↔ plus ale inventarului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE d
     SET CompensatedQty = ISNULL(p.Compensated, 0), LotCorrectionQty = ISNULL(p.LotCorrection, 0), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

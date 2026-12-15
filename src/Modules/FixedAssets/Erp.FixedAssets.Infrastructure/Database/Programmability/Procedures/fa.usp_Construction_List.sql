@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Investitiile in curs ale firmei (02.15 M2 3.5, raportul „Investitii in curs”, M2 10): bugetul, acumulatul, decontatul si ramasul, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.Name, c.StartDate, g.Code AS AssetGroupCode, d.Code AS ProjectCode, c.Budget, c.AccumulatedAmount, c.SettledAmount,
            c.AccumulatedAmount - c.SettledAmount AS RemainingAmount, c.Status

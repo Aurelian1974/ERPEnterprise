@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Documentul CA (02.05, S3 11; macheta s3-01): antetul si liniile, cu intrarea tinta (document, gestiune, varianta, cantitate, cost).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.DocumentDate, c.AccountingDate, c.SourceKind, c.SupplierInvoiceId, c.PartnerId, p.Name AS PartnerName, c.Amount,
         c.AllocationBasis, c.Status, c.Notes, c.StockAmount, c.ExpenseAmount, c.RowVersion

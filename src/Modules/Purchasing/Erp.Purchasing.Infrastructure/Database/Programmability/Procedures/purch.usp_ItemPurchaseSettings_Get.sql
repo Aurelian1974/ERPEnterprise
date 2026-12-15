@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Marcajul de achizitie al articolului (A5 regula 3, A6 4.3): daca articolul e stocabil (nu se poate marca) si felul liniei propus pe factura.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id AS ItemId, i.IsStockable, s.InvoiceLineKind, s.RowVersion
     FROM core.Item AS i

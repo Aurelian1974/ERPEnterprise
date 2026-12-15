@@ -6,6 +6,7 @@ BEGIN
     -- Miscarea sau iesirea din folosinta (02.15 M6 3.2, 3.3): antetul, liniile cu pozitia (articolul, numarul individual, unde era, soldul ei la data
     -- documentului) si primitorul sau tratamentul, comisia si materialele recuperate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Date date = (SELECT DocumentDate FROM fa.InUseOperation WHERE Id = @Id AND CompanyId = @CompanyId);
 

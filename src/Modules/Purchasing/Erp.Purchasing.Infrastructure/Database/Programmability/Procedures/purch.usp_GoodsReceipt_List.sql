@@ -10,6 +10,7 @@ BEGIN
     -- Lista NIR-urilor (02.04, A4 4.2, 10): dupa stare, furnizor, gestiune si perioada datei receptiei, cu procentul facturat din cantitatea acceptata
     -- (calculat din legaturile INVOICE active, nu stare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.PartnerId, p.Name AS PartnerName, r.WarehouseId, r.ReceiptDate, r.[Status], r.CurrencyCode, r.NetAmount, r.NetAmountRon, r.VatAmountRon,
            r.SupplierDocNo, CAST(CASE WHEN x.Accepted = 0 THEN 0 WHEN x.Invoiced >= x.Accepted THEN 100 ELSE x.Invoiced * 100.0 / x.Accepted END AS decimal(9,4)) AS InvoicedPct,

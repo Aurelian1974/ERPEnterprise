@@ -6,6 +6,7 @@ AS
 BEGIN
     -- O confirmare de sold (@Id) sau toate confirmarile unui lot (@BatchId), cu adresa de email si starea mesajului trimis (F3 3.9, 4.6).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.BatchId, c.PartnerId, p.Name AS PartnerName, p.FiscalCode, c.Role, c.Number, c.AsOfDate, c.OurBalance, c.GeneratedAttachmentId, c.SentAt,
         c.SentTo, c.ResponseStatus, c.ResponseDate, c.PartnerBalance, c.Difference, c.ResponseNote, c.ResponseAttachmentId, c.IsResolved,

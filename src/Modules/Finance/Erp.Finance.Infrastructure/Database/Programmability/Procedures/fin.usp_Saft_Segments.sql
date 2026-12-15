@@ -10,6 +10,7 @@ BEGIN
     -- numarul de note si de linii si rulajele (totalurile segmentului se scriu inaintea notelor). Numai liniile raportate (fara clasa 8 in partida
     -- simpla si fara clasa 9, ca fin.usp_Saft_ReadGeneralLedger); nota numai cu astfel de linii nu intra in fisier.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     WITH e AS (
         SELECT e.Id AS EntryId, e.JournalId, j.Code AS JournalCode,
             SUM(CASE WHEN l.Side = 1 THEN l.AmountRon ELSE 0 END) AS TotalDebit, SUM(CASE WHEN l.Side = 2 THEN l.AmountRon ELSE 0 END) AS TotalCredit,

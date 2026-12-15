@@ -11,6 +11,7 @@ BEGIN
     -- Fisa lotului (02.05, S4 3.2, 6; macheta s4-01): dupa Id, dupa CKU (cod sau uid, scanarea etichetei interne) sau dupa varianta, cod si
     -- termen; istoricul starilor si stocul pe gestiuni.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Id int = COALESCE(@LotId,
         (SELECT Id FROM inv.Lot WHERE CompanyId = @CompanyId AND (CkuUid = @CkuUid OR CkuCode = @CkuCode)),

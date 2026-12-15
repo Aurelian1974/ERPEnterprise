@@ -5,6 +5,7 @@ BEGIN
     -- Intervalele de vechime ale firmei (02.05, S7 3.4), cu sfarsitul fiecaruia (FromDays-ul urmator − 1; ultimul deschis). Fara intervale
     -- salvate: implicit 0–90, 91–180, 181–365, peste 365 de zile, cu 0%, 0%, 20%, 50%.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @b TABLE (FromDays smallint PRIMARY KEY, DepreciationPct decimal(5,2));
     INSERT INTO @b SELECT FromDays, DepreciationPct FROM inv.AgingBucket WHERE CompanyId = @CompanyId;

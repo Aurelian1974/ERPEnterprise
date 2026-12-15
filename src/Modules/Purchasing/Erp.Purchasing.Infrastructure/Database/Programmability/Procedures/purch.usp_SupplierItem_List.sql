@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Randurile de catalog ale firmei si cele valabile in toate firmele (02.04, A1 3.5), cu numele furnizorului, variantei si UM-ului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.CompanyId, s.PartnerId, p.Name AS PartnerName, s.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, s.SupplierCode,
            s.SupplierName, s.Gtin, s.PurchaseUomId, u.Code AS PurchaseUomCode, s.MinOrderQty, s.OrderMultiple, s.LeadTimeDays, s.IsPreferred,

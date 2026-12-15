@@ -7,6 +7,7 @@ BEGIN
     -- LabelRenewal), fara o eticheta tiparita dupa momentul scanarii (fa.AssetLabelPrint). Optional numai pentru un inventar. Plan 5.1, E9b: si obiectele
     -- de inventar (pozitia in folosinta, codul din lista), scoase din coada de o eticheta tiparita dupa scanare (fa.InUseLabelPrint).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT x.AssetCountId, x.CountNumber, x.LineId, x.AssetId, x.InventoryNumber, x.Name, x.LocationName, x.ScannedAt, x.InUseRecordId
     FROM (

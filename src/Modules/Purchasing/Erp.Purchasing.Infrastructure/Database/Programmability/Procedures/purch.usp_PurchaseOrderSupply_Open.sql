@@ -10,6 +10,7 @@ BEGIN
     -- pe cel mult cantitatea confirmata; livrarea fara confirmare da un rand neconfirmat la data ceruta. Intra comenzile „Trimisa” si „Confirmata”, cu
     -- linia si livrarea deschise; comenzile in aprobare sau netrimise nu angajeaza inca furnizorul. @Variants = tablou JSON de variante (gol = toate).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @V TABLE (ItemVariantId int NOT NULL PRIMARY KEY);
     IF @Variants IS NOT NULL

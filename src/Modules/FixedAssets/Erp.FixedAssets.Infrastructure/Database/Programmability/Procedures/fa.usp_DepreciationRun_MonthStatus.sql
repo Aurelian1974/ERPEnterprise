@@ -7,6 +7,7 @@ BEGIN
     -- lunii, fisele eligibile (cota din planul curent pe un regim nesuspendat al unei fise in functiune, in conservare sau amortizate complet) si cele
     -- fara amortizare in jurnal pe luna aceea (PIF sau plan refacut dupa validare: le preia recuperarea din luna urmatoare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Eligible TABLE (AssetId bigint NOT NULL, BookCode varchar(4) COLLATE DATABASE_DEFAULT NOT NULL, PRIMARY KEY (AssetId, BookCode));
     INSERT INTO @Eligible (AssetId, BookCode)

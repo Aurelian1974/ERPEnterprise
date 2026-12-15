@@ -10,6 +10,7 @@ BEGIN
     -- calculata in C#). @AgentId restrange la vanzarile agentului, cu @Team si la ale echipei lui.
     -- Pe partenerul efectiv (N5.7): vanzarile celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Month date = DATEFROMPARTS(YEAR(@Today), MONTH(@Today), 1);
     DECLARE @Prev date = DATEADD(MONTH, -1, @Month), @First date = DATEADD(MONTH, -11, @Month);

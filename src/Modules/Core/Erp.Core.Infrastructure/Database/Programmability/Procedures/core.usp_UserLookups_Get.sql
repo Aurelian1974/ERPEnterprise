@@ -8,6 +8,7 @@ BEGIN
     -- locatiile sunt cele din aria lui @ActorId (core.fn_UserManageArea; revizia ADM-02); ultimul rezultat spune daca poate atribui
     -- roluri pe toata instalarea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Area TABLE (IsInstallation bit NOT NULL, CompanyId int NULL, GroupId int NULL);
     INSERT INTO @Area (IsInstallation, CompanyId, GroupId) SELECT IsInstallation, CompanyId, GroupId FROM core.fn_UserManageArea(@ActorId);

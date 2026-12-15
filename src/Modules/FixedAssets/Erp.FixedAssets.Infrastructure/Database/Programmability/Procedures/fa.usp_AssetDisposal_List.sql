@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Iesirile firmei (02.15 M5 3.1), cele mai noi intai: tranzactia, felul, partenerul, fisele si, dupa validare, valoarea bruta si cea neta pe BOOK.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.DocumentDate, tt.Code AS TransactionCode, d.DisposalKind, d.Status, r.Name AS ReasonName, p.Name AS PartnerName,
            d.ApprovedAt, x.AssetCount, x.GrossValue, x.NetValue

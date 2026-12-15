@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Familia cu axele, modul de creare a variantelor, sabloanele, atributele ei, nivelurile arborelui de stoc si valorile implicite (02.01, 3.3.1; A3).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT f.Id, f.Code, f.Name, f.CnCode, f.IsActive, f.RowVersion,
            f.Axis1AttributeId, f.Axis2AttributeId, f.Axis3AttributeId, f.VariantCreationMode, f.CollapseSingleGroup, f.NameTemplate, f.SkuTemplate, f.LockedAt,

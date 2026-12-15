@@ -9,6 +9,7 @@ BEGIN
     -- Campania de evaluare (02.04 A7 3.3, 4.2 pasul 1): randul campaniei (lansata) si furnizorii eligibili: cheltuiala pe perioada (din instantaneele lunare) de
     -- cel putin EvaluationMinSpendRon, plus furnizorii critici, fara o evaluare activa pe aceeasi perioada.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @MinSpend decimal(19,4) = ISNULL((SELECT EvaluationMinSpendRon FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId), 10000);
     INSERT INTO purch.SupplierEvaluationCampaign (CompanyId, Code, Name, PeriodFrom, PeriodTo, [Status], LaunchedAt, CreatedBy)

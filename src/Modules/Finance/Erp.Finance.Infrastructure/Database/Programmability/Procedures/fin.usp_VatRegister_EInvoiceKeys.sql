@@ -9,6 +9,7 @@ BEGIN
     --    se poate inregistra in alta luna. 2) Facturile emise ale perioadei catre parteneri din Romania (sau fara tara), neanulate (nota lor nu e
     --    stornata si nu e ea insasi storno), cu baza si TVA in lei; randurile exigibile ale TVA la incasare (cu parinte) nu se numara.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT DISTINCT v.PartnerFiscalCode, v.DocumentNumber
     FROM fin.VatEntry AS v

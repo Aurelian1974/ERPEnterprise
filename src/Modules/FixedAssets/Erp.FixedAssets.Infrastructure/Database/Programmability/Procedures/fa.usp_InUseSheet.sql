@@ -10,6 +10,7 @@ BEGIN
     -- valoarea pana la data, deci si cele restituite ulterior), cu ultima confirmare a primirii; miscarile pozitiilor persoanei sau locatiei intre
     -- @FromDate si data; antetul (numele persoanei, al locatiei). Cu persoana, locatia doar filtreaza; fara persoana, toate pozitiile locatiei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.ItemId, r.IssueId, r.EmployeeId, r.LocationId, r.CostCenterId, r.IndividualNumber, r.UnitValue, r.IssuedOn, r.PlacedOn,
            SUM(m.QuantityDelta) AS Quantity, SUM(m.ValueDelta) AS Value

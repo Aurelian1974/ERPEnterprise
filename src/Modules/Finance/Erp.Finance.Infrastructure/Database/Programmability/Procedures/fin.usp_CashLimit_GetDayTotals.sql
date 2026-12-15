@@ -11,6 +11,7 @@ BEGIN
     -- validate; documentele stornate si stornarile lor nu se numara (regula 1). Categoria Incasare / Plata devine PJ sau PF dupa tipul
     -- partenerului; angajatii si persoanele fara fisa sunt persoane fizice. Documentul curent (@ExcludeId) se adauga in C#.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT x.Category, SUM(x.AmountRon) AS Total
     FROM (

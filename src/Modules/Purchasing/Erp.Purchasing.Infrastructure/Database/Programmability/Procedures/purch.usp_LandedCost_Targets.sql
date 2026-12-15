@@ -6,6 +6,7 @@ BEGIN
     -- Tintele unui CA-NIR (02.04 A6 4.5): liniile stocabile receptionate ale NIR-urilor alese, cu valoarea la cost, greutatea si volumul articolului, si randurile
     -- lor de urmarire (tinta corectiei in Stocuri). IsReversed = NIR-ul are un NIR de stornare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @R TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @R SELECT DISTINCT CAST([value] AS bigint) FROM OPENJSON(@ReceiptIds);

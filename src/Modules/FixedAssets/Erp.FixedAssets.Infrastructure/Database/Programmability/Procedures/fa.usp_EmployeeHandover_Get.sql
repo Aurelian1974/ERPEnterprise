@@ -7,6 +7,7 @@ BEGIN
     -- cantitatea si valoarea de la deschidere), rezolvarea si documentul legat cu numarul, tranzactia si starea lui. Pasul M7.7b: bunul tertilor (BT),
     -- fara document; starea documentului este 3 cand bunul restituit e restituit, respectiv cand bunul predat sau ramas e inca activ.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT h.Id, h.Number, h.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, h.OpenedOn, h.LeaveDate, h.SuccessorEmployeeId,
            CASE WHEN s.Id IS NULL THEN NULL ELSE CONCAT(s.LastName, N' ', s.FirstName) END AS SuccessorName, h.Status, h.ChargeTotal, h.Notes,

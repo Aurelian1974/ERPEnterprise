@@ -10,6 +10,7 @@ BEGIN
     -- 65853 locatia nu e a comisiei utilizatorului. Pasul M7.7a: seria mijlocului fix (cautarea bunului cu eticheta deteriorata) si marcajul
     -- „eticheta de reinnoit”.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Status tinyint, @Number nvarchar(30), @CountDate date;
     SELECT @Status = Status, @Number = Number, @CountDate = CountDate FROM fa.AssetCount WHERE Id = @AssetCountId AND CompanyId = @CompanyId;

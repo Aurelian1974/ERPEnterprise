@@ -10,6 +10,7 @@ BEGIN
     -- cheltuielile sociale (5), veniturile neimpozabile (7 cu tratamentul 4), sponsorizarile (6) si bazele limitelor (641 salariile, 70 cifra de
     -- afaceri). Suma este in sensul randului (veniturile cu semn schimbat).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @YearStart date = (SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND Year = @Year);
     IF @YearStart IS NULL
         THROW 51901, N'Anul financiar nu există.', 1;

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Furnizorii cu conditii salvate in firma (02.04, A1 3.4), cu numele partenerului; optional doar cei blocati.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.PartnerId, p.Name AS PartnerName, t.CurrencyCode, t.PaymentTermDays, t.PaymentMethodId, t.LeadTimeDays, t.MinOrderAmount, t.Incoterm,
            t.IncotermPlace, t.TransportModeCode, t.TransactionNatureCode, t.DefaultWarehouseId, t.BuyerUserId, t.DefaultOrderTransactionTypeId,

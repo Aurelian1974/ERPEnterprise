@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Liniile validate cu rest pe ORDER (02.04 A2 6, IPurchaseNeedReader).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT l.Id AS NeedLineId, l.ItemVariantId, l.WarehouseId,
            l.QtyBase - ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.PurchaseNeed' AND d.SourceLineId = l.Id
                                AND d.ConsumptionGroup = 'ORDER' AND d.State IN (1, 2)), 0) AS OpenQtyBase,

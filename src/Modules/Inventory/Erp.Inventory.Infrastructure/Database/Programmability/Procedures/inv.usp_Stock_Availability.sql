@@ -11,6 +11,7 @@ BEGIN
     -- tranzitul, custodia, gestiunile de retur si SGR, ca in inv.ufn_StockKeyAvailability); rezervatul ferm, cererile in asteptare si marfa in
     -- tranzit spre gestiune, curente. Disponibilul = in stoc − nedisponibil − rezervat, fara sa coboare sub zero din rezervari (S5-A1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Balances AS (
         SELECT b.ItemVariantId, b.WarehouseId, b.DepotKey,

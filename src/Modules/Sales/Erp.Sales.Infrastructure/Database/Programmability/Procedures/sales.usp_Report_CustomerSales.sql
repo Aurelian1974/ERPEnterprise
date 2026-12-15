@@ -10,6 +10,7 @@ BEGIN
     -- Clasele se stabilesc in aplicatie, dupa pragurile ClassAPct si ClassBPct. @AgentId restrange la vanzarile agentului, cu @Team si la ale echipei lui.
     -- Pe partenerul efectiv (N5.7): vanzarile celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT x.PartnerId, MAX(p.Name) AS PartnerName, SUM(f.NetAmountRon) AS NetAmountRon, SUM(f.CostAmountRon) AS CostAmountRon
     FROM sales.SalesFactLine AS f

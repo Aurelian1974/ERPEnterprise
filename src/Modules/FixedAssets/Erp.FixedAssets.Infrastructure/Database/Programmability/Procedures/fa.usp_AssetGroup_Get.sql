@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa grupei (02.15 M1 3.5): grupa, regimurile si profilurile permise pe regim.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.Id, g.Code, g.Name, g.Nature, g.DefaultClassificationId, g.AssetAccountCode, g.DepreciationAccountCode, g.DepreciationExpenseAccountCode,
            g.ImpairmentAccountCode, g.RevaluationReserveAccountCode, g.RevaluationAffectsTax, g.NonDeductibleShare, g.FiscalDepreciationCap,

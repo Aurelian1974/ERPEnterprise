@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Rularile facturarii in masa (02.03, V5 3.5): cu @RunId, rularea si facturile ei; fara, ultimele 100 de rulari, fara facturi.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (CASE WHEN @RunId IS NULL THEN 100 ELSE 1 END) r.Id, r.UpToDate, r.Filters, r.AutoValidate, r.IsAutomatic,
            CAST(CASE WHEN r.[Status] = 3 THEN 1 ELSE 0 END AS bit) AS IsFinished, r.InvoiceCount, r.FailedCount, r.TotalAmountRon, r.StartedAt,
            u.DisplayName AS StartedByName, r.FinishedAt

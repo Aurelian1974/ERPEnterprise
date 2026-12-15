@@ -5,6 +5,7 @@ AS
 BEGIN
     -- CA-NIR cu tintele lui (02.04 A6 4.5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, SourceDocumentId, AllocationDate, Basis, Component, AmountRon, [Status], StockAdjustmentId
     FROM purch.LandedCostAllocation WHERE Id = @Id AND CompanyId = @CompanyId;

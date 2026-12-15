@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Iesirea validata a unui document sursa (02.15 M5 3.2, pasul M5.3): factura FV-MF stornata cauta iesirea ei IMF-VZ. Nimic daca nu exista.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1) Id
     FROM fa.AssetDisposal

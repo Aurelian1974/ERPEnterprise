@@ -7,6 +7,7 @@ BEGIN
     -- (ciorne si validate), cea returnata validat din linie si cea facturata a liniei (legaturile INVOICE active), ca handlerul sa imparta cantitatea pe loturi si sa
     -- calculeze TVA-ul nefacturat. Doar NIR-urile validate, nestornate, ale firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id AS ReceiptId, r.Number AS ReceiptNumber, r.PartnerId, r.DepotId, r.WarehouseId, r.CurrencyCode, r.ExchangeRate, l.Id AS LineId, l.ItemVariantId, l.UomId,
            l.UomFactor, l.AcceptedQtyBase, l.UnitPrice, l.DiscountPct, l.VatRateId, vr.[Percent] AS VatPercent, l.UnitCostRon, l.CostCenterId, l.ProjectId,

@@ -4,6 +4,7 @@ BEGIN
     -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Firmele instalarii si serviciile ANAF pornite pe fiecare (02.14, 3.2); fara rand = fluxul manual.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT co.Id AS CompanyId, co.Name AS CompanyName, co.FiscalCode, ac.ConnectionId, c.Name AS ConnectionName,
         ISNULL(ac.EInvoiceSendEnabled, 0) AS EInvoiceSendEnabled, ISNULL(ac.EInvoiceInboxEnabled, 0) AS EInvoiceInboxEnabled,

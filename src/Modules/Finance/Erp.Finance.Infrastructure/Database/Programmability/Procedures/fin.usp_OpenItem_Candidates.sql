@@ -13,6 +13,7 @@ BEGIN
     -- sau persoana fizica (F3 3.8).
     -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Locked TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @Locked (Id)

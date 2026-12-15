@@ -7,6 +7,7 @@ BEGIN
     -- punctuatie si forma juridica), acelasi e-mail, acelasi telefon (doar cifrele, minim 9) sau acelasi IBAN; articole: aceeasi
     -- denumire. Reasons = motivele (Name, Email, Phone, Iban), separate prin virgula. Perechile ignorate nu apar.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #K (
         Id      int NOT NULL PRIMARY KEY,

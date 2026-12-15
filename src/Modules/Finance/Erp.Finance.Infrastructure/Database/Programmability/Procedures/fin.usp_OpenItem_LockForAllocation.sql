@@ -8,6 +8,7 @@ BEGIN
     -- rularile validate care au reevaluat partidele (F4 4.6), cu partea aplicata valorii contabile si restul in valuta pe care s-a aplicat
     -- (restul de la sfarsitul lunii minus platile de dupa, corectate la validare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT o.Id, o.PartnerId, o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.OpenAmount, o.OpenAmountRon, o.DocumentDate,
         p.CrossCurrencyRule, p.CrossCurrencyMarkupPercent,

@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Lista extraselor firmei (02.02, F2; macheta f2-01), cele mai noi primele, cel mult 500.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) s.Id, s.TreasuryAccountId, a.Code AS AccountCode, a.Name AS AccountName, s.StatementNo, s.StatementDate, s.PeriodFrom, s.PeriodTo,
         s.CurrencyCode, s.OpeningBalance, s.ClosingBalance, s.Source, s.Status, s.ContinuityStatus,

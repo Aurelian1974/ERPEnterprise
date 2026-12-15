@@ -8,6 +8,7 @@ BEGIN
     -- catalogul furnizorilor (A1).
     -- Pe furnizorul si varianta efective (N5.7): ale celor unite se aduna la cele pastrate (core.v_PartnerEffective, core.v_ItemVariantEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Share decimal(9,4) = ISNULL((SELECT SingleSourceSharePct FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId), 80);
 

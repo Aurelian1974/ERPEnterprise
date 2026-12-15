@@ -7,6 +7,7 @@ BEGIN
     -- Nomenclatoarele D406 (C4 3.5): conturile planului romanesc cu contul SAF-T, partenerii perioadei (din note si din registrul de TVA),
     -- cotele de TVA, jurnalele cu note in perioada si produsele facturate (C4.5b).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT a.Code, a.Name, s.SaftAccountCode
     FROM fin.GlAccount AS a JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId AND c.Kind = 1
     OUTER APPLY fin.ufn_SaftAccountCode(a.Id) AS s

@@ -11,6 +11,7 @@ BEGIN
     -- emise si neincasate ale comenzii (anularea comenzii) · 3 proformele emise neincasate ale clientului (IProformaQueries) · 4 incasarile active ale
     -- proformei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     IF @Mode = 1
         SELECT TOP (1) p.Id, p.CurrencyCode, p.ExchangeRate
         FROM sales.SalesProforma AS p

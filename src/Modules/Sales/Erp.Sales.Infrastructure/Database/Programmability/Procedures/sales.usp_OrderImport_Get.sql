@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Un import (dupa @Id sau dupa unul dintre mesajele lui) cu mesajele, comenzile create si liniile cu potrivirea (V3 3.10).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     IF @Id IS NULL
         SELECT @Id = m.ImportId FROM sales.SalesOrderImportMessage AS m WHERE m.Id = @MessageId;
 

@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Setarile ofertelor si comenzilor (02.03, V3 3.12; macheta v3-12), din randul setarilor firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT QuoteValidityDays, QuoteMaxValidityDays, QuoteSendOnApproval, QuoteFollowUpDays, QuoteExpiryReminderDays, ReservationHorizonDays,
            PromiseHorizonDays, PickLeadDays, PromiseMode, DuplicateCustomerRefAction, OrderValueApproval, ReapprovalTolerancePct, OrderConfirmationSendMode,

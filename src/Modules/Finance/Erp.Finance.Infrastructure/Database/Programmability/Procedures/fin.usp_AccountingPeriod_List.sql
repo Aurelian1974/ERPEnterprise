@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Anii financiari ai firmei si lunile lor (C3 11, macheta c3-01), cel mai nou an primul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT y.Id, y.[Year], y.StartDate, y.EndDate, y.Status, y.VatPeriodicity, y.ClosedAt, y.LockedAt, y.LockReason, y.RowVersion
     FROM fin.FiscalYear AS y

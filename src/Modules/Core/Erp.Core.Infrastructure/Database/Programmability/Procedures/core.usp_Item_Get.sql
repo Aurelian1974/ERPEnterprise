@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Fisa articolului (macheta 05/05b): datele generale (cu codul CPV, V5.5), exceptiile de UM, codurile de bare si valorile proprietatilor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id, i.Code, i.Name, i.ItemType, i.UomSetId, i.BaseUomId, i.DefaultVatRateId, i.ItemGroupId, i.PricePrecision, i.QuantityPrecision,
            i.IsStockable, i.CnCode, i.DepositItemId, d.Code AS DepositItemCode, d.Name AS DepositItemName, i.NetWeightKg, i.GrossWeightKg, i.VolumeM3,

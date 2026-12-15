@@ -15,6 +15,7 @@ BEGIN
     -- (numarul documentului, numele partenerului), in tipul evenimentului si Id-ul exact al mesajului, evenimentului sau corelarii.
     -- Intoarce, in ordine: pagina (cu TotalCount); tipurile de evenimente vizibile (pentru filtru).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT f.CompanyId FROM core.fn_UserCompanies(@UserId, N'Core.Integration.Monitor') AS f;

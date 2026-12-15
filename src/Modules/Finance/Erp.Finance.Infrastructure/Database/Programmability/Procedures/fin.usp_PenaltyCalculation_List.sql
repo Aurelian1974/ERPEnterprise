@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Calculele de penalitati ale firmei (cele mai noi intai) si totalurile lor pe moneda (macheta f3-08).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @List TABLE (Id int PRIMARY KEY);
     INSERT INTO @List (Id)

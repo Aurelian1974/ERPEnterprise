@@ -11,6 +11,7 @@ BEGIN
     -- administratorul (rolul ADMIN sau utilizatorul de sistem) nu cere aprobare. Altfel nivelul cerut este cel mai mic nivel (de la 1) cu o regula care acopera documentul, iar daca nicio regula
     -- nu-l acopera, cel mai mare nivel definit. RequiredLevel NULL = fara aprobare. ApproverLevel = cel mai mare nivel al utilizatorului (aprobarea lui); si setarile aprobarii ale firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Mine TABLE (RoleId int PRIMARY KEY);
     INSERT INTO @Mine (RoleId) SELECT DISTINCT RoleId FROM core.fn_AssignmentScope(@UserId) WHERE CompanyId = @CompanyId;

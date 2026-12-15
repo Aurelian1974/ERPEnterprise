@@ -7,6 +7,7 @@ BEGIN
     -- Datele promise, data de risc si semnul de orizont pe livrarile comenzii (V3 3.9), calculate de aplicatie la confirmare, la revizie si la jobul de
     -- orizont. Doar livrarile comenzii date se schimba.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE s SET PromisedDate = j.PromisedDate, IsPromiseManual = ISNULL(j.IsPromiseManual, 0), PromiseRiskDate = j.PromiseRiskDate,
         IsInReservationHorizon = ISNULL(j.IsInReservationHorizon, 0), PromiseCalculatedAt = SYSUTCDATETIME()

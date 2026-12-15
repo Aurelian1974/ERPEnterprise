@@ -7,6 +7,7 @@ BEGIN
     -- Dimensiunile implicite ale unui partener (1), articol (2) sau locatii (3) pe firma (02.01, 3.6 punctul 14): tipurile active,
     -- fiecare cu regula si valoarea data (randurile fara regula salvata au ValuePosting NULL), si valorile active ale firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.Code AS DimensionType, t.Name AS TypeName, d.DimensionValueId, d.ValuePosting
     FROM core.DimensionType AS t

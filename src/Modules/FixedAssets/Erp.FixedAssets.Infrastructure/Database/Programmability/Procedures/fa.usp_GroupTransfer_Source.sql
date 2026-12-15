@@ -9,6 +9,7 @@ BEGIN
     -- altfel prima grupa activa (primitorul o schimba pe ciorna). Articolul trece numai daca e comun sau al firmei primitoare.
     -- Seturi: (1) tranzactia si partenerul vanzator din firma primitoare; (2) liniile; (3) regimurile vanzatorului cu lunile ramase dupa iesire.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM core.Company WHERE Id = @TargetCompanyId AND IsActive = 1)
         THROW 65651, N'Firma primitoare a transferului în grup nu este activă.', 1;

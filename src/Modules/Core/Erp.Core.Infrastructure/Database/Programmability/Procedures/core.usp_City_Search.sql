@@ -9,6 +9,7 @@ BEGIN
     -- textul cautat (fara diacritice si majuscule, SQL-25), cu unitatea lor („com. Gârbova”) si codul postal. @SirutaCode = si
     -- localitatea deja aleasa, ca sa apara in lista la editare. @Search e deja protejat pentru LIKE.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) c.SirutaCode, c.Name, c.Kind, p.Name AS ParentName, p.Kind AS ParentKind, c.PostalCode
     FROM core.City AS c

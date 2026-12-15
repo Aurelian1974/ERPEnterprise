@@ -8,6 +8,7 @@ BEGIN
     -- plata in plus cele mai mari (NULL = fara limita, cand o regula nu are limita). HasRule = 0: autorul nu are nicio regula (orice document cere aprobare);
     -- IsAdmin: administratorul sau utilizatorul de sistem nu cere aprobare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Mine TABLE (RoleId int PRIMARY KEY);
     INSERT INTO @Mine (RoleId) SELECT DISTINCT RoleId FROM core.fn_AssignmentScope(@UserId) WHERE CompanyId = @CompanyId;

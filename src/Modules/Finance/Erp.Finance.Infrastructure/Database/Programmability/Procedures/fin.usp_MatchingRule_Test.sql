@@ -21,6 +21,7 @@ BEGIN
     -- concureaza cu celelalte reguli active (versiunea salvata a ei e inlocuita de cea din fisa), ca sa se vada liniile prinse inaintea ei.
     -- Intoarce: 1) rezumatul (linii, deja explicate altfel, prinse de alta regula); 2) totalurile pe moneda; 3) primele 200 de linii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Candidate int = -1;
     DECLARE @Rules TABLE (RuleId int PRIMARY KEY, SortId int NOT NULL, Priority int NOT NULL, Name nvarchar(200) NULL, TreasuryAccountId int NULL,

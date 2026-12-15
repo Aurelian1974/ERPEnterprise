@@ -11,6 +11,7 @@ BEGIN
     -- (Fin 1.25). Intai randurile cu diferenta, apoi documentele din coada „De contat” care le explica (documentul
     -- partidei e in coada), doar cu @Explain = 1 (lista de verificari citeste doar diferentele).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date = ISNULL((SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @AsOf AND EndDate >= @AsOf),
         DATEFROMPARTS(YEAR(@AsOf), 1, 1));

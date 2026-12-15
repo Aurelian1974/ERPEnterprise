@@ -5,6 +5,7 @@ BEGIN
     -- Raportul „Deprecieri active” (02.15 M4 10; pasul M4.9): fisele active cu ajustarea pentru depreciere deschisa (29xx) pe BOOK, cu valoarea neta si
     -- ultima evaluare (deprecierea sau reluarea validata cea mai recenta).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.InventoryNumber, a.Name, g.Code AS AssetGroupCode, v.GrossValue, v.AccumulatedDepreciation, v.Impairment,
            v.GrossValue - v.AccumulatedDepreciation - v.Impairment AS NetValue, e.Number AS LastNumber, e.TransactionCode AS LastTransactionCode,

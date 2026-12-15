@@ -7,6 +7,7 @@ BEGIN
     -- O setare (02.01, 3.5) cu versiunea ei, pentru ecranul Configurare › Setari si pentru serviciile care o folosesc.
     -- Fara rand: setarea nu exista inca (aplicatia foloseste valoarea implicita).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Value, RowVersion
     FROM core.Setting

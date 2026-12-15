@@ -9,6 +9,7 @@ AS
 BEGIN
     -- Lista ordinelor de plata ale firmei (02.02, F2; macheta f2-03), cele mai noi primele, cel mult 500.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) o.Id, o.TreasuryAccountId, a.Code AS AccountCode, o.Number, o.DocumentDate, o.RequestedExecutionDate, o.Origin, o.Purpose, o.PartnerId,
         o.BeneficiaryName, o.BeneficiaryIban, o.CurrencyCode, o.Amount, o.RemittanceInfo, o.Status, o.ConfirmationStatus, o.ApprovedAt, o.PaymentBatchId,

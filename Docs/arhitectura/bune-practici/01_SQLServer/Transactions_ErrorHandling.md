@@ -8,12 +8,15 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 
 Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
-## SP-03 — Procedurile apelate din aplicație nu deschid tranzacții proprii
+## SP-03 — Tranzacția documentului o deține pipeline-ul; o procedură poate deschide una proprie, dar nu o anulează pe a apelantului
 - Nivel: O
-- Detalii: Procedurile nu deschid tranzacții proprii când sunt apelate din aplicație: tranzacția o deține `TransactionBehavior` din pipeline (02.01, flux 4.1). Procedurile apelate și din joburi SQL folosesc tiparul `@@TRANCOUNT` (tranzacție proprie doar dacă nu există una).
-- Motiv: Documentul, numărul, outbox-ul și auditul trebuie să intre în aceeași tranzacție, pe care o deține pipeline-ul.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Detalii: Tranzacția în care intră documentul, numărul, outbox-ul și auditul o deține `TransactionBehavior` din pipeline (02.01, flux 4.1) și numai el hotărăște commitul. O procedură cu mai multe scrieri poate deschide tranzacție proprie, necondiționat (`BEGIN TRANSACTION` … `COMMIT`), cu `SET XACT_ABORT ON` (`SP-02`): apelată din pipeline, perechea doar crește și scade contorul tranzacțiilor; apelată singură (job, lucrător), face scrierile atomice. Condiția `@@TRANCOUNT` nu e necesară. Procedura nu face `ROLLBACK` al tranzacției apelantului: la eroare dă `THROW` (`SP-04`), iar anularea o face `XACT_ABORT`; o anulare parțială se face numai până la un punct de salvare propriu (`SAVE TRANSACTION`). O procedură care are sens numai în tranzacția documentului o cere (`IF @@TRANCOUNT = 0 THROW …`, ca `core.usp_NumberSeries_Next`).
+- Motiv: Documentul, numărul, outbox-ul și auditul trebuie să intre în aceeași tranzacție. Un `ROLLBACK` făcut de procedură ar încheia tranzacția pipeline-ului fără știrea lui (eroarea 266), iar codul C# ar rămâne cu o tranzacție deja anulată.
+- Sursă: DECIZIE-PROPRIE: rescrisă pe 15.12.2026 după practica din cod (172 de proceduri cu tranzacție proprie), validată de Aurelian; contorul tranzacțiilor imbricate e descris în SOMMARSKOG-ERR, partea 2
+- Corect: `SET XACT_ABORT ON; BEGIN TRANSACTION; UPDATE …; INSERT …; COMMIT TRANSACTION;`
+- Greșit: `IF @Eroare = 1 BEGIN ROLLBACK TRANSACTION; RETURN; END` într-o procedură apelată din pipeline
 - Verificare: manual la revizuire
+
 
 ## SP-04 — Erorile de business se semnalează cu `THROW` și un cod din plaja modulului
 - Nivel: O

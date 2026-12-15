@@ -6,6 +6,7 @@ BEGIN
     -- Diferentele inventarului cu rezolvarile lor (02.15 M7 3.3; pasul M7.3; ecranul m7-03): bunul, locul asteptat si cel constatat, persoana,
     -- cantitatea si valoarea contabila a liniei, rezolvarea (imputarea, valoarea justa, grupa, motivul) si documentul generat cu numarul si starea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fa.AssetCount WHERE Id = @Id AND CompanyId = @CompanyId)
         THROW 65015, N'Inventarul nu există în firma curentă.', 1;

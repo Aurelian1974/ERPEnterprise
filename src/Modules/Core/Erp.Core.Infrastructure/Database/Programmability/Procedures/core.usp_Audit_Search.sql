@@ -17,6 +17,7 @@ BEGIN
     -- @From inclusiv, @To exclusiv (UTC). @Search e deja protejat pentru LIKE; cauta in Changes, in numele utilizatorului si Id-ul exact.
     -- Intoarce, in ordine: AllCompanies; pagina (cu TotalCount; IsFirst = prima intrare a inregistrarii, adica crearea); utilizatorii, entitatile si actiunile din interval (pentru filtre).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT f.CompanyId FROM core.fn_UserCompanies(@UserId, N'Core.Audit.View') AS f;

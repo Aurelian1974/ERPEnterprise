@@ -15,6 +15,7 @@ BEGIN
     -- Pune un eveniment necontat in coada „De contat” (C2 3.7) sau ii actualizeaza motivul la o noua incercare; evenimentul nu se pierde si
     -- nu blocheaza inbox-ul; MissingRole e rolul de cont lipsa, setabil din ecran (macheta c2-04). Un rand ignorat sau rezolvat nu se redeschide. Intoarce IsNew: 1 la primul esec (evenimentul ContareEsuata).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @IsNew bit = 0;
 
     UPDATE fin.PostingQueue

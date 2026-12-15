@@ -6,6 +6,7 @@ BEGIN
     -- Costul unitar curent pentru verificarile de marja ale Vanzarilor (02.03, V2 3.9; S3): costul mediu al stocului din gestiune (toate depozitele si
     -- loturile), altfel media variantei in firma, altfel costul standard al modelului. Fara niciun cost, cheia lipseste din raspuns. Doar citire.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT k.WarehouseId, k.ItemVariantId, CAST(c.UnitCost AS decimal(19,6)) AS UnitCost
     FROM (SELECT DISTINCT WarehouseId, ItemVariantId FROM @Keys) AS k

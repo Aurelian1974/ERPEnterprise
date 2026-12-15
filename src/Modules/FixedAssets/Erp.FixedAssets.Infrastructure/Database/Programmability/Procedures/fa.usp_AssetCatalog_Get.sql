@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Grupele firmei si o clasa din catalogul HG 2139 pentru alte module (02.15 M1 6, IAssetCatalogQueries).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.Id, g.Code, g.Name, g.Nature, g.AssetAccountCode, g.DepreciationAccountCode, g.DefaultClassificationId, g.IsActive
     FROM fa.AssetGroup AS g

@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Lista documentelor SM (macheta s1-04), cele mai noi intai, cu modelele (primele) si metoda veche a primului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) d.Id, d.Number, d.NewMethod, d.EffectiveDate, d.Status,
         (SELECT COUNT(*) FROM inv.ValuationMethodChangeLine AS l WHERE l.ChangeId = d.Id) AS ItemCount,

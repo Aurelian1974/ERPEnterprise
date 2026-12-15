@@ -8,6 +8,7 @@ BEGIN
     -- linie varianta, UM si factorul ei (UM de cumparare → baza), pretul, reducerea, TVA-ul, dimensiunile, furnizorul, moneda, gestiunea propusa (a comenzii sau a
     -- avizului), comanda din spatele liniei (pe aviz: prin legatura DELIVER), lotul si termenul declarate pe aviz, si daca articolul e stocabil. Doar liniile din firma data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @P TABLE (SourceDocumentType varchar(40) NOT NULL, SourceDocumentId bigint NOT NULL, SourceLineId bigint NOT NULL, Qty decimal(19,6) NOT NULL);
     INSERT INTO @P

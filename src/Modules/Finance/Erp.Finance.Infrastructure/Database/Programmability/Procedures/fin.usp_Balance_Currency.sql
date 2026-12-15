@@ -9,6 +9,7 @@ BEGIN
     -- financiar ca balanta de verificare (51973 cand intervalul trece in anul urmator). Soldul initial cuprinde notele de deschidere si rulajele
     -- dinaintea perioadei; sumele in valuta si echivalentul lor in lei, cu semnul debit − credit pentru solduri.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date, @YearEnd date;
     SELECT @YearStart = StartDate, @YearEnd = EndDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @From AND EndDate >= @From;

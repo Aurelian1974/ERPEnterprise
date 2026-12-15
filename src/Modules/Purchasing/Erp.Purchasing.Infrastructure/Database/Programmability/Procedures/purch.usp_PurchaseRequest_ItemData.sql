@@ -7,6 +7,7 @@ BEGIN
     -- de baza, in lei: lista furnizorului preferat (pretul activ al furnizorului marcat preferat in catalog, in lei), ultimul pret de achizitie (ultimul NIR validat
     -- al firmei) — costul mediu din stoc il citeste aplicatia din Stocuri, cand exista.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT v.Id AS ItemVariantId, i.Id AS ItemId, i.IsStockable, i.ItemType, ISNULL(p.UomId, b.UomId) AS UomId, ISNULL(p.FactorToBase, 1) AS UomFactor,
            CAST(pl.Price AS decimal(19,6)) AS PreferredListPrice, CAST(lp.UnitCost AS decimal(19,6)) AS LastPurchasePrice, CAST(NULL AS decimal(19,6)) AS AverageCost

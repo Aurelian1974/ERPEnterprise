@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Legatura facturii de penalitati (F3 4.7 pasul 3): dupa calcul, partener si moneda (reluarea evenimentului) sau dupa factura (validarea ei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT InvoiceId, PenaltyCalculationId
     FROM sales.PenaltyInvoice
     WHERE CompanyId = @CompanyId

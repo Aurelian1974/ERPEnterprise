@@ -6,6 +6,7 @@ BEGIN
     -- Politicile de retur ale firmei cu motivele acceptate (02.03, V6 3.6). Cu @PartnerId: doar politica efectiva a clientului, in ordinea conditiile
     -- clientului, grupa comerciala, politica implicita a firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Effective int = NULL;
     IF @PartnerId IS NOT NULL

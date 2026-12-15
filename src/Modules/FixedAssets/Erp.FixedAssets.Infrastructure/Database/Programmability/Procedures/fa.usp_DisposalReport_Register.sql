@@ -10,6 +10,7 @@ BEGIN
     -- valorile la iesire BOOK, valoarea fiscala ramasa (TAX) si venitul liniei (pretul facturii, valoarea de aport). Rezultatul il calculeaza C#.
     -- Filtrele: tranzactia si grupa fisei la iesire. Baza si pentru „Rezultatul din cedari”. Venitul cuprinde notele de credit valorice (decizia D4).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id AS DisposalId, d.Number, d.DocumentDate, tt.Code AS TransactionCode, d.DisposalKind, l.AssetId, a.InventoryNumber, a.Name,
            g.Code AS AssetGroupCode, CAST(CASE WHEN l.ParentLineId IS NULL THEN 0 ELSE 1 END AS bit) AS IsComponent, p.Name AS PartnerName,

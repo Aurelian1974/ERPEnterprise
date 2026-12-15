@@ -14,6 +14,7 @@ BEGIN
     -- pe gestiune, agentul si zona clientului, client; doar clientii vizibili utilizatorului (V1 3.8). Cu gruparea clientului (sau implicita a firmei),
     -- decadele lui, codul fiscal, emailul de facturare, confirmarea livrarii si restul cu TVA in moneda avizului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     DECLARE @Grouping tinyint = (SELECT DefaultInvoiceGrouping FROM sales.SalesSettings WHERE CompanyId = @CompanyId);
     DECLARE @Pod bit = ISNULL((SELECT PodRequiredForInvoice FROM sales.SalesSettings WHERE CompanyId = @CompanyId), 0);

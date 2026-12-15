@@ -11,6 +11,7 @@ BEGIN
     -- @Mode 1: avizele cu disponibil pentru asistentul de generare (starile din @Statuses, furnizorul si gestiunea ca filtre); @Mode 2: liniile avizelor din
     -- @Ids (JSON), cu starea documentului si cantitatea de baza a liniei, doar din firma data. 3: cate avize folosesc o tranzactie (@Ids = identificatorul ei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT n.Id AS DocumentId, n.Number, CAST(n.SupplierDocDate AS date) AS DocDate, n.[Status], n.PartnerId, p.Name AS PartnerName, CAST(NULL AS char(3)) AS CurrencyCode

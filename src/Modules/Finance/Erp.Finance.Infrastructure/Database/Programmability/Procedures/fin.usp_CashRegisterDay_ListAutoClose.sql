@@ -6,6 +6,7 @@ BEGIN
     -- Zilele deschise pana la @UpTo (ziua precedenta) ale caselor active cu inchidere automata (02.02, F1 4.2), in ordinea zilelor pe
     -- fiecare casa: jobul de la miezul noptii le inchide pe rand si se opreste la prima zi care nu indeplineste conditiile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS TreasuryAccountId, a.CompanyId, a.Code, r.[Day]
     FROM fin.TreasuryAccount AS a

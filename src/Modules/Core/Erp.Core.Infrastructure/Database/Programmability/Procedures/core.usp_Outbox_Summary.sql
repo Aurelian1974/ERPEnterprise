@@ -8,6 +8,7 @@ BEGIN
     -- cele procesate in ultimele 24 de ore si timpul lor mediu de procesare (de la scriere la livrare, in milisecunde). Se vad mesajele
     -- firmelor pe care utilizatorul are Core.Integration.Monitor; cele fara firma doar cu dreptul pe toate firmele (ca la Audit).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT f.CompanyId FROM core.fn_UserCompanies(@UserId, N'Core.Integration.Monitor') AS f;

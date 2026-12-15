@@ -7,6 +7,7 @@ BEGIN
     -- Primul rezultat: rol pe toata firma (instalare, grup sau firma). Al doilea: punctele de lucru si locatiile active ale firmei
     -- (toate, cu rol pe firma; altfel punctele lui de lucru cu locatiile lor si locatiile lui).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Scope (WholeCompany bit NOT NULL, BranchId int NULL, LocationId int NULL);
     INSERT INTO #Scope (WholeCompany, BranchId, LocationId)

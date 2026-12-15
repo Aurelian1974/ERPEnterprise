@@ -9,6 +9,7 @@ BEGIN
     -- cu dreptul lui de validare; tipurile de operatiuni de casa active; conturile corespondente (celelalte conturi active ale firmei);
     -- angajatii activi ai firmei; centrele de cost si proiectele active.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.Code, a.Name, a.CurrencyCode,
            CAST(CASE WHEN u.CanValidate = 1 THEN 1 ELSE 0 END AS bit) AS CanValidate

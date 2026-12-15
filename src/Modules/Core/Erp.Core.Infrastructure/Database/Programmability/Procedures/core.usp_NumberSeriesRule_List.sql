@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Regulile de alegere a seriei ale firmei (Configurare › Serii; 02.01, 3.6 punctul 16), in ordinea aplicarii, si utilizatorii firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.CompanyId, d.Code AS DocumentTypeCode, d.Name AS DocumentTypeName, r.Priority, r.UserId, u.DisplayName AS UserName,
            r.BranchId, b.Name AS BranchName, r.LocationId, l.Name AS LocationName, r.PartnerScope, r.Prefix, r.IsActive, r.RowVersion

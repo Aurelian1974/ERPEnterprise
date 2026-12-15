@@ -11,6 +11,7 @@ BEGIN
     -- adancimea si cota de TVA a variantei la data pretului; ajustarile, rotunjirea, TVA-ul, UM-ul si cursul le aplica IPriceEngine.
     -- Setul 1: liniile; setul 2: lantul (adancimea 0 = lista documentului). Lista lipsa: 52020.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM sales.PriceList WHERE Id = @PriceListId AND CompanyId = @CompanyId)
         THROW 52020, N'Lista de prețuri nu există în firmă.', 1;

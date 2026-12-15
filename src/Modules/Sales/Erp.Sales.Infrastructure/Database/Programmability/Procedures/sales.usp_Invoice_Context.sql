@@ -11,6 +11,7 @@ BEGIN
     -- scutire active (si seria facturilor de avans, V5.2); (5) transele sablonului cerut sau, fara el, ale celui din conditii; (6) modalitatile de plata numerar (Kind 1); (7) unitatea generica;
     -- (8) regulile e-Factura active ale firmei si cele livrate (V5.5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Template int = @ScheduleTemplateId;
     IF @Template IS NULL
         SELECT @Template = PaymentScheduleTemplateId FROM sales.CustomerTerms WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId;

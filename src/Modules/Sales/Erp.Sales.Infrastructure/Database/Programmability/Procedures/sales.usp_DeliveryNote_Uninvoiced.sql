@@ -11,6 +11,7 @@ BEGIN
     -- legaturile INVOICE, iar valorile proportional. Alerta: 2 rosie cand avizul e dintr-o luna trecuta (termenul legal: 15 ale lunii urmatoare livrarii,
     -- Codul fiscal art. 319 alin. (16)); 1 dupa UninvoicedDeliveryAlertDays zile; altfel 0. @UserId 0 = fara filtrul de portofoliu (V5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @AlertDays smallint = ISNULL((SELECT UninvoicedDeliveryAlertDays FROM sales.SalesSettings WHERE CompanyId = @CompanyId), 5);
     DECLARE @Scope tinyint = CASE WHEN @UserId = 0 THEN 1 ELSE (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId)) END;

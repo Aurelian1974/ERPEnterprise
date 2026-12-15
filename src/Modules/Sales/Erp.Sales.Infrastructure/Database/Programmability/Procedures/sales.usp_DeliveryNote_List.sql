@@ -12,6 +12,7 @@ AS
 BEGIN
     -- Avizele firmei (02.03, V4 3.2, ecranul v4-06), stornarile incluse, pe portofoliul utilizatorului; cele mai noi primele (cel mult 500).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     SELECT TOP (500) d.Id, d.Number, d.DocDate, tt.Code AS TransactionCode, d.IsReversal, d.ReversalOfId, d.PartnerId, pa.Name AS PartnerName, d.WarehouseId,
            d.CurrencyCode, d.NetAmount, d.TotalAmount, d.TotalAmountRon, d.[Status], d.ETransportStatus, d.Uit, d.DeliveryOrderId, d.DeliveryPlanId,

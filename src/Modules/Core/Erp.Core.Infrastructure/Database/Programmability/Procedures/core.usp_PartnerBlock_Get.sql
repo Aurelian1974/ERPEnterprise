@@ -6,6 +6,7 @@ BEGIN
     -- Tab-ul „Blocare și credit” al partenerului (02.01, 3.6 punctul 6): blocarea (comuna tuturor firmelor) si limita de credit a
     -- firmei curente. Fara rand = neblocat / fara limita (RowVersion NULL la prima salvare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT ISNULL(b.BlockedFor, 0) AS BlockedFor, b.Reason, b.BlockedAt, u.DisplayName AS BlockedByName, b.RowVersion AS BlockRowVersion,
            c.CreditLimit, ISNULL(c.OverLimitAction, 1) AS OverLimitAction, c.RowVersion AS CreditRowVersion

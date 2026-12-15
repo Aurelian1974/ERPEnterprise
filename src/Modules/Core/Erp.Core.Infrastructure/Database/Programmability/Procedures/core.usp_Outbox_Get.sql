@@ -7,6 +7,7 @@ BEGIN
     -- Detaliul unui mesaj din monitorul de integrari (02.01, 4.5; macheta 07i): continutul, ultima eroare si consumatorii care l-au procesat
     -- deja (core.InboxProcessed; la reluare nu ruleaza din nou). Fara rand = mesajul nu exista sau nu e vizibil utilizatorului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT f.CompanyId FROM core.fn_UserCompanies(@UserId, N'Core.Integration.Monitor') AS f;

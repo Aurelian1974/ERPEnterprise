@@ -13,6 +13,7 @@ BEGIN
     -- toate cele incercate ultima oara inainte de @OlderThan (jobul de reincercare, fara lunile inchise). In ordinea datei contabile, ca originalul sa treaca
     -- inaintea stornarii lui.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Take) Id, EventId, EventType, CompanyId, Payload
     FROM fin.PostingQueue

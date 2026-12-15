@@ -14,6 +14,7 @@ AS
 BEGIN
     -- Verificarea VIES salvata cu data si raspunsul (02.04 A6 4.1, A6-A6): dovada pentru taxarea inversa.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     INSERT INTO purch.ViesCheck (CompanyId, PartnerId, CountryCode, VatNumber, RequestDate, IsValid, TraderName, TraderAddress, ConsultationNumber, ErrorMessage,
         CheckedBy)

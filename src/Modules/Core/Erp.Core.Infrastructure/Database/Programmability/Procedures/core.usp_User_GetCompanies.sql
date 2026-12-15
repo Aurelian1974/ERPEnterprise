@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Firmele active la care utilizatorul are un rol: selectorul de firma din antet (02.01, 11).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Code, c.Name
     FROM core.fn_UserCompanies(@UserId, NULL) AS f

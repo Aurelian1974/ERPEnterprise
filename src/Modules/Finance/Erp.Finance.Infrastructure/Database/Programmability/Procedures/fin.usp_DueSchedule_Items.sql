@@ -9,6 +9,7 @@ BEGIN
     -- partenerul, restul (al ratei, daca are rate) si observatiile: litigiu, blocare la plata (factura sau furnizor), e-Factura, partener
     -- inactiv la ANAF, contul bancar implicit al partenerului (pentru OP).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) o.Id AS OpenItemId, o.PartnerId, p.Name AS PartnerName, p.AnafInactive, o.DocumentNo, o.DocumentDate, ISNULL(s.DueDate, o.DueDate) AS DueDate,
         o.CurrencyCode, ABS(ISNULL(s.OpenAmount, o.OpenAmount)) AS OpenAmount, ABS(ROUND(ISNULL(s.OpenAmount, o.OpenAmount) * o.ExchangeRate, 2)) AS OpenRon,

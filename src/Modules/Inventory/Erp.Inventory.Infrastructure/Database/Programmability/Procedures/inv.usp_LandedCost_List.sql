@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Lista documentelor CA (02.05, S3 11; macheta s3-01), cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) c.Id, c.Number, c.DocumentDate, c.AccountingDate, c.SourceKind, c.SupplierInvoiceId, p.Name AS PartnerName, c.Amount,
         c.AllocationBasis, c.Status, c.StockAmount, c.ExpenseAmount, (SELECT COUNT(*) FROM inv.LandedCostLine AS l WHERE l.LandedCostId = c.Id) AS LineCount

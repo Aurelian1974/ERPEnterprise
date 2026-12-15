@@ -5,6 +5,7 @@ BEGIN
     -- Regulile din Configurare › Stocuri (02.05, S7 3.8): tipurile de identificatori pe unitate, regulile lor pe model sau grupa (comune bazei),
     -- durata minima de valabilitate ceruta de client (S4) si durata si prioritatea rezervarilor pe client (S5) ale firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Code, Name, IsActive FROM inv.SerialIdentifierType ORDER BY Code;
 

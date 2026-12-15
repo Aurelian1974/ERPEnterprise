@@ -14,6 +14,7 @@ AS
 BEGIN
     -- Sablonul unei note recurente (C2 3.8): jurnalul al instalarii sau al firmei (51021), RowVersion la modificare (51842).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.Journal WHERE Id = @JournalId AND IsActive = 1 AND (CompanyId IS NULL OR CompanyId = @CompanyId))
         THROW 51021, N'Jurnalul nu există.', 1;

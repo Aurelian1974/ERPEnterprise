@@ -6,6 +6,7 @@ BEGIN
     -- Propunerile de plata in aprobare al caror nivel curent asteapta de la @CutoffUtc sau mai mult (F5 4.2: reamintirea dupa 24 de ore). Momentul de la care
     -- se asteapta e trimiterea sau ultima aprobare a trimiterii curente.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id
     FROM fin.PaymentProposal AS p

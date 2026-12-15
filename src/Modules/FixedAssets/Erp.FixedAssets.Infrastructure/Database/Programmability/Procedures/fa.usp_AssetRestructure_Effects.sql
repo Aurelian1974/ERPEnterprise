@@ -6,6 +6,7 @@ BEGIN
     -- Efectul compunerii sau descompunerii (02.15 M4 3.4) din jurnal, pe fisa si regim, numai randurile validarii (scrise inaintea ValidatedAt; stornarea le
     -- adauga negate, mai tarziu): fisa, numarul, regimul, felul miscarii si sumele. Pentru planul refacut si evenimentul MijlocFixRestructurat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.AssetId, a.InventoryNumber, g.BookCode, g.MovementType, SUM(g.GrossDelta) AS GrossDelta, SUM(g.DepreciationDelta) AS DepreciationDelta,
            SUM(g.ImpairmentDelta) AS ImpairmentDelta, SUM(g.ReserveDelta) AS ReserveDelta

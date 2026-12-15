@@ -8,6 +8,7 @@ BEGIN
     -- Changes pastreaza valorile de dupa modificare; PreviousChanges = intrarea anterioara a aceleiasi inregistrari (valorile
     -- de dinainte), din care interfata face tabelul Camp / Inainte / Dupa. Niciun rand = intrarea nu exista sau nu e vizibila.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT f.CompanyId FROM core.fn_UserCompanies(@UserId, N'Core.Audit.View') AS f;

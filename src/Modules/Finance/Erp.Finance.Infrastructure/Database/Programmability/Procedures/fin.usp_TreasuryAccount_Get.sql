@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa unui cont de trezorerie al firmei (macheta f1-01) si casierii lui. Un cont al altei firme nu se intoarce.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.CompanyId, a.Kind, a.Code, a.Name, a.BranchId, a.LocationId, a.CurrencyCode, a.CompanyBankAccountId, a.GlAccountCode, a.ResponsibleUserId,
            a.ReceiptSeriesId, a.CashInSeriesId, a.CashOutSeriesId, a.MaxClosingBalance, a.CloseMode, a.OpeningDate, a.IsActive,

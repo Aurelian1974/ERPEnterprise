@@ -8,6 +8,7 @@ BEGIN
     -- Pentru documente (IItemCatalog): articolul dupa codul partenerului (@Code) sau codul partenerului pentru articol (@ItemId).
     -- Doar codurile active; la mai multe coduri ale aceluiasi articol, primul creat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1) r.ItemId, r.PartnerId, r.ReferenceType, r.Code, r.Description, r.UomId
     FROM core.ItemPartnerReference AS r

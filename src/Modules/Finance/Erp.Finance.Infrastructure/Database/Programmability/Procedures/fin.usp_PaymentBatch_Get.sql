@@ -6,6 +6,7 @@ BEGIN
     -- Un lot de plati cu tot ce trebuie exportului (02.02, F2 3.6 si 4.2): antetul (firma platitoare, IBAN-ul contului, profilul bancar),
     -- apoi OP-urile lui.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.PaymentBatch WHERE Id = @Id AND CompanyId = @CompanyId)
         RETURN;

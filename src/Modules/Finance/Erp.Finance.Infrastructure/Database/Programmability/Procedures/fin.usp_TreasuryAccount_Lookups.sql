@@ -6,6 +6,7 @@ BEGIN
     -- valutele active, utilizatorii activi si seriile deschise ale documentelor de casa. Utilizatorii includ conturile de sistem
     -- (administratorul creat la instalare are IsSystem = 1, 02.01 3.4); se exclude doar contul tehnic „system” (Id = 1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT b.Id, b.Code, b.Name
     FROM core.Branch AS b

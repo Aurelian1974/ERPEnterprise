@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Un element al inbox-ului e-Factura (02.04, A5 3.1, a5-01): antetul cu furnizorul si factura inregistrata, apoi liniile cu potrivirea si sursa propusa.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id, i.SpvIndexNo, i.InvoiceNo, i.IssueDate, i.SupplierFiscalCode, i.SupplierName, i.PartnerId, p.Name AS PartnerName, i.CurrencyCode, i.TotalAmount,
            i.InvoiceTypeCode, i.[Status], i.InvoiceId, f.Number AS InvoiceNumber, i.ReceivedAt, i.OrderReference, i.DespatchReference, i.BillingReference, i.NetAmount,

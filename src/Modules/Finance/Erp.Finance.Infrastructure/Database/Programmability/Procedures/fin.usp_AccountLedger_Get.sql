@@ -15,6 +15,7 @@ BEGIN
     -- perioadei (51973). Intai antetul: soldul initial al perioadei (notele de deschidere si tot ce e inainte de @From in anul financiar),
     -- rulajele perioadei, numarul de linii; apoi liniile perioadei, cu soldul curent (debit − credit, cumulat cu functie fereastra), paginate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date, @YearEnd date;
     SELECT @YearStart = StartDate, @YearEnd = EndDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @From AND EndDate >= @From;

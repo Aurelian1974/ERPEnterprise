@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Modificări după bibliografia SQL din 15.12.2026
+
+Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS16).
+
+| Regulă | Schimbare | Motiv |
+| --- | --- | --- |
+| `SP-03` | Rescrisă: o procedură cu mai multe scrieri poate deschide tranzacție proprie, necondiționat, cu `XACT_ABORT ON`; nu face `ROLLBACK` al tranzacției apelantului; tiparul `@@TRANCOUNT` nu mai e cerut | Textul vechi interzicea tranzacțiile proprii, dar 172 de proceduri le au; `BEGIN`/`COMMIT` imbricate doar numără (`SOMMARSKOG-ERR`) |
+| `SP-02` | Verificare automată în `build/check-sql-scripts.ps1`; 867 de proceduri completate cu `SET XACT_ABORT ON` | Regula era respectată numai de 756 din 1.623 de proceduri |
+| `SQL-16c` | Abatere scrisă pentru `IX_SalesOrder_Payer` și `IX_SDN_Payer` (V3 și V4, secțiunea 7) | Indecși livrați, folosiți de unificarea partenerilor pe toate firmele |
+
 ## Revizuirea de formă și concordanță din 15.12.2026
 
 Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Regulile noi și precizările de conținut au fost validate de Aurelian pe 15.12.2026; celelalte rânduri îndreaptă numai forma sau o trimitere rămasă în urmă.

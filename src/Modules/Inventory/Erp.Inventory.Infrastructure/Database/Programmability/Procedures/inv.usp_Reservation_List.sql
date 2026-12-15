@@ -13,6 +13,7 @@ BEGIN
     -- Rezervarile (02.05, S5 3.2, 3.3; machetele s5-02 si s5-03): pe gestiune, varianta, client si stare; cererile in asteptare in ordinea
     -- alocarii (prioritate, data ceruta, data cererii). Cantitatile: ceruta, blocata acum, in asteptare, livrata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) r.Id, r.Kind, r.Status, r.WarehouseId, w.Code AS WarehouseCode, w.DimensionValueId AS WarehouseDimensionId, r.DepotId, r.ItemVariantId,
         v.Code AS VariantCode, v.Name AS VariantName, r.LotId, l.LotCode, r.SerialId, s.SerialNo, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId,

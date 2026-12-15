@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Documentul de stoc cu liniile lui (02.05, S2 11). Documentul altei firme nu intoarce nimic.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.DocumentType, d.Number, d.DocumentDate, d.AccountingDate, d.FromDepotId, d.FromWarehouseId, fw.Code AS FromWarehouseCode,
         fw.DimensionValueId AS FromWarehouseDimensionId, d.ToDepotId, d.ToWarehouseId, tw.Code AS ToWarehouseCode, tw.DimensionValueId AS ToWarehouseDimensionId,

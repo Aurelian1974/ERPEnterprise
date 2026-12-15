@@ -45,6 +45,8 @@ Necitite, deci fără efect asupra regulilor: cărțile (Ben-Gan, Davidson, Ambl
 
 Numărate pe 15.12.2026 în `src`, după textul scripturilor (1.623 de proceduri).
 
+**Decizii (Aurelian, 15.12.2026):** C1 și C2 aplicate așa cum sunt recomandate (DS13, DS14 din [plan](PLAN-STANDARDE.md), pasul T4a); C3 se verifică prin teste, ca pas separat (DS15, T4b); C4 rămâne ca abatere scrisă (DS16). Tabelul păstrează constatările de la data numărării. Îndreptare la C2: condiția `@@TRANCOUNT` apare în 23 de proceduri, din care 10 au și `BEGIN TRANSACTION`; 4 proceduri conțin `ROLLBACK` (trei dintre cele de la C3 și `fin.usp_JournalEntry_Insert`, care anulează până la un punct de salvare).
+
 | Nr. | Regulă | Constatare | Recomandare |
 | --- | --- | --- | --- |
 | C1 | `SP-02` | Toate procedurile au `SET NOCOUNT ON`, dar numai 756 au `SET XACT_ABORT ON`; din celelalte 867, cel puțin 57 scriu în tabele | Se completează toate (obiecte `CREATE OR ALTER`, fără migrare) și se adaugă verificarea în `build/check-sql-scripts.ps1`. Alternativa: regula se restrânge la procedurile care scriu |

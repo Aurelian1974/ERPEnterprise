@@ -9,6 +9,7 @@ BEGIN
     -- Citiri ale costurilor investitiei in curs (02.15 M2.5a). @Mode 1: investitia costului @CostId din firma data (gol daca nu exista); @Mode 2: suma costurilor active
     -- luate din linia sursa data, pe toate investitiile firmei (ultima parte a liniei facturii ia restul exact).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT c.ConstructionId

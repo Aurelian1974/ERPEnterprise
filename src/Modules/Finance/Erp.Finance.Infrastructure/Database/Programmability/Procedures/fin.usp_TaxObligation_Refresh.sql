@@ -6,6 +6,7 @@ BEGIN
     -- Suma platita a unei obligatii din platile ei nestornate; stinsa (PaidAt = ultima plata) cand acopera suma, iar suma planificata in F5
     -- urmeaza starea (inactiva cand obligatia e stinsa). Apelata din usp_TaxObligation_Pay si _Unpay, in tranzactia lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Paid decimal(19,2), @Last date;
     SELECT @Paid = ISNULL(SUM(Amount), 0), @Last = MAX(PaymentDate) FROM fin.TaxObligationPayment WHERE ObligationId = @Id AND ReversedAt IS NULL;
     UPDATE fin.TaxObligation SET PaidAmount = @Paid, PaidAt = CASE WHEN @Paid >= Amount THEN @Last END WHERE Id = @Id;

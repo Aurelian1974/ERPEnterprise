@@ -10,6 +10,7 @@ BEGIN
     -- creditata pe o linie (storno si retur, CreditKind 1–3) si valoarea creditata pe linie si pe factura, cu ciornele altor note, nu trec de cele
     -- facturate (52720).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @PartnerId int, @Currency char(3), @Reversed bigint, @PeriodFrom date, @Kind tinyint, @ReturnId bigint;
     SELECT @PartnerId = PartnerId, @Currency = CurrencyCode, @Reversed = ReversedInvoiceId, @PeriodFrom = CreditPeriodFrom, @Kind = CreditKind,

@@ -6,6 +6,7 @@ BEGIN
     -- Drumul pe lot (02.03, V7 3.6): fiecare linie de aviz validat a firmei care a scos lotul dat (codul exact), fara stornari, cu clientul, varianta,
     -- cantitatea din lot si expirarea, comanda din care vine, facturile care au preluat linia si retururile facute pe ea (numar si cantitate).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT n.Id AS DeliveryNoteId, n.Number AS DeliveryNoteNumber, n.DocDate, n.PartnerId, p.Name AS PartnerName, v.Id AS ItemVariantId, v.Code AS VariantCode,
            v.Name AS VariantName, lt.LotCode, lt.ExpiryDate, lt.QtyBase, o.Id AS OrderId, o.Number AS OrderNumber,

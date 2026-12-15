@@ -6,6 +6,7 @@ BEGIN
     -- NIR-ul cu liniile, randurile de urmarire si sursele (02.04, A4 3.2–3.3). Seturi: antet, linii (cu cota de TVA si cat s-a facturat din cantitatea acceptata),
     -- urmarire, surse (liniile sursa ale fiecarei linii, cu numarul documentului sursa).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.TransactionTypeId, t.Code AS TransactionCode, t.Mode AS TransactionMode, t.Behavior, r.PartnerId, p.Name AS PartnerName, r.DepotId, r.WarehouseId,
            r.ReceiptDate, r.AccountingDate, r.CurrencyCode, r.ExchangeRate, r.ExchangeRateDate, r.SupplierDocKind, r.SupplierDocNo, r.SupplierDocDate, r.[Status], r.IsReversal,

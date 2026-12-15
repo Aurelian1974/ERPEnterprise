@@ -10,6 +10,7 @@ BEGIN
     -- data a platii: partea de avans (AdvancePct) la data comenzii, restul la data asteptata a livrarii (cea confirmata, altfel cea ceruta) + PaymentTermDays.
     -- Restantele (data < @From) se intorc ca atare; se taie doar ce depaseste @To. Suma in lei foloseste cursul comenzii (NetAmountRon / NetAmount).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Sched AS (
         SELECT o.Id AS OrderId, o.Number, o.PartnerId, o.CurrencyCode, o.DocDate, o.PaymentTermDays, o.AdvancePct, o.[Status],

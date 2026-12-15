@@ -8,6 +8,7 @@ BEGIN
     -- inlocuitorii activi ai utilizatorului de azi (core.ApproverSubstitute), ca aplicatia sa-i anunte pe ei sau, la nevoie, Seful achizitiilor. Al doilea set:
     -- regulile cu utilizatori anume ramase cu mai putini aprobatori activi decat MinApprovers.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
 

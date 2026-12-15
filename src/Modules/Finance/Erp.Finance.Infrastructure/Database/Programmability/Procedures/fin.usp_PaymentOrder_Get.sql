@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Un ordin de plata cu liniile lui (02.02, F2 3.6): antetul (cu partenerul, inactiv la ANAF, si filiala contului pentru serie), apoi liniile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.PaymentOrder WHERE Id = @Id AND CompanyId = @CompanyId)
         RETURN;

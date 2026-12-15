@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Deconturile de rabat ale firmei (V6 3.5, macheta v6-06), cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT s.Id, s.AgreementId, a.Code AS AgreementCode, a.Name AS AgreementName, a.PartnerId, p.Name AS PartnerName, a.Basis, s.PeriodFrom, s.PeriodTo,
            s.TurnoverNet, s.TierPct, s.RebateAmount, s.AlreadyGranted, s.ToGrant, s.[Status], s.ApprovedAt, u.DisplayName AS ApprovedByName, s.CreditNoteId,
            i.Number AS CreditNoteNumber, s.RowVersion

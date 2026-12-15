@@ -9,6 +9,7 @@ BEGIN
     -- Lista PV-urilor de compensare (macheta f3-05), cele mai noi intai, cu partenerii lor: anul documentului, starea, fara PV semnat
     -- (validate fara scan), cautarea dupa numar sau partener.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) c.Id, c.Number, c.DocumentDate, c.Kind, c.CurrencyCode, c.TotalAmount, c.Status, CAST(CASE WHEN c.SignedAttachmentId IS NULL THEN 0 ELSE 1 END AS bit)
         AS HasSignedScan, x.Partners

@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Setarile de mijloace fixe ale firmei (02.15 M1 3.11, ecranul m1-05); niciun rand daca modulul nu e activat pe firma.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT IfrsBookEnabled, IntakeFromInvoiceMode, AutoCommissionOnIntake, DepreciationRunDay, DepreciationByCostCenter, DepreciationPostingDetail,
            ConservationSuspendsBook, ConservationSuspendsTax, RevaluationMethod, RevaluationSurplusTransfer, BelowThresholdPolicy, InUseTracking,

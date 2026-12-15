@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Compunerile si descompunerile firmei (02.15 M4 3.4), cele mai noi intai: felul, sursele si fisele rezultate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.DocumentDate, r.EffectiveMonth, tt.Code AS TransactionCode, r.RestructureKind, r.Status,
            (SELECT COUNT(*) FROM fa.AssetRestructureSource AS s WHERE s.AssetRestructureId = r.Id) AS SourceCount,

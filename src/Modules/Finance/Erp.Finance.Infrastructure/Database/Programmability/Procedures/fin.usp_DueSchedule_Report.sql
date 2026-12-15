@@ -8,6 +8,7 @@ BEGIN
     -- de @From), in numar de partide si lei (cursul partidei). Doar resturile de sensul rolului (facturi de incasat de la clienti, de platit
     -- furnizorilor); ratele (OpenItemSchedule) au scadenta lor. Intoarce cate un rand pe zi cu scadente, DueDay NULL = restante.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Due AS (
         SELECT o.Role, ISNULL(s.DueDate, o.DueDate) AS DueDate, ROUND(ISNULL(s.OpenAmount, o.OpenAmount) * o.ExchangeRate, 2) AS OpenRon

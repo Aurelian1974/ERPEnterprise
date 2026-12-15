@@ -9,6 +9,7 @@ BEGIN
     -- avizului, valorile lui (copiate proportional, regula 3), costul iesirii si restul de facturat: cantitatea minus stornarile (validate sau in ciorna) si
     -- legaturile INVOICE in ciorna sau active, fara cele ale facturii @ExcludeInvoiceId.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT d.Id AS DeliveryNoteId, d.Number, d.DocDate, d.[Status] AS NoteStatus, d.IsInvoiceDelivery,
            CAST(CASE WHEN d.ConsignmentWarehouseId IS NULL THEN 0 ELSE 1 END AS bit) AS IsConsignment, d.PartnerId, d.PayerPartnerId, d.DeliveryPointId,
            d.CurrencyCode, d.ExchangeRate, d.CustomerOrderRef, d.DeliveredAt, l.Id AS LineId, l.[LineNo], l.SalesOrderLineId, ol.SalesOrderId, l.ItemVariantId,

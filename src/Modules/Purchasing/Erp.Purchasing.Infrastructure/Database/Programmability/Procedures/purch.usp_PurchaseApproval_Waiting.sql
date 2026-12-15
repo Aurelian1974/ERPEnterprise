@@ -5,6 +5,7 @@ BEGIN
     -- Documentele „De aprobat” (comenzi si referate) ale firmei si momentul de cand asteapta nivelul curent: trimiterea sau ultima decizie de aprobare
     -- a trimiterii curente (02.04, A2 3.2 regula 6: retrimiterea dupa ApprovalReminderHours).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT CAST('PurchaseOrder' AS varchar(40)) AS DocumentType, o.Id AS DocumentId,
            ISNULL((SELECT MAX(a.DecidedAt) FROM purch.PurchaseApproval AS a

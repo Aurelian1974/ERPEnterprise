@@ -10,6 +10,7 @@ BEGIN
     -- contul nu mai primeste note, deci in data impartirii intra doar nota de reclasificare: dupa validarea ei soldul e zero si o a doua
     -- impartire nu mai are ce muta.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.Code, a.Level, a.IsActive, a.CompanyId, a.IsPostable
     FROM fin.GlAccount AS a

@@ -7,6 +7,7 @@ BEGIN
     -- Cererile si ofertele ca surse de legaturi (Nucleu 3.6, ILinkableDocumentSource), in UM de baza. Kind 1: liniile cererii (QUOTE, informativ);
     -- 2: liniile ofertei (ORDER): cantitatea atribuita, pentru liniile acceptate, altfel cantitatea ofertata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @D TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @D SELECT DISTINCT CAST([value] AS bigint) FROM OPENJSON(@Ids);

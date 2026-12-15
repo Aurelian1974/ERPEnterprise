@@ -5,6 +5,7 @@ BEGIN
     -- Valorile implicite ale contarii pe firma (C1 3.2; Contabilitate › Conturi implicite): centrul de cost implicit (setarea
     -- Fin.Posting.DefaultCostCenterId, gol = fara) si centrele de cost active ale firmei din care se alege.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TRY_CAST(NULLIF(s.Value, N'') AS int) AS DefaultCostCenterId
     FROM (SELECT 1 AS One) AS x

@@ -7,6 +7,7 @@ BEGIN
     -- stornare (inaintea randurilor de storno). Liniile cu fisa contata pe BOOK (componenta, daca s-a creat), grupa, centrul de cost curent si sursa;
     -- apoi sumele documentului din jurnal pe linie, fisa, regim si tip de miscare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id AS LineId, l.LineNumber, l.AssetId, l.ComponentAssetId, a.InventoryNumber, a.AssetGroupId, cc.CostCenterId, l.SourceDocumentType,
            l.SourceDocumentId, l.SourceLineId, l.Amount, l.OldAssetGroupId

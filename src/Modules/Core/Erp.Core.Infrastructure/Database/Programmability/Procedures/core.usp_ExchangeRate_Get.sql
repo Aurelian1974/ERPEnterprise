@@ -10,6 +10,7 @@ BEGIN
     -- art. 290). Pentru reevaluare si solduri la o data (@Closing = 1): ultimul curs pana la data ceruta, inclusiv.
     -- RON e moneda de baza: cursul 1, la data ceruta. Fara niciun curs: 50007.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @CurrencyCode = 'RON'
     BEGIN

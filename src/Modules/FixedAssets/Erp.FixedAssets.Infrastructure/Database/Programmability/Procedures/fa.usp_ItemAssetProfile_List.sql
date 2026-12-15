@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Profilurile de imobilizare ale articolelor firmei (02.15 M2.4b, M1 3.11): grupa si clasa propuse; @ItemIds (JSON) restrange la articolele date.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.ItemId, it.Code AS ItemCode, it.Name AS ItemName, p.AssetGroupId, g.Code AS AssetGroupCode, p.ClassificationId, c.Code AS ClassificationCode, p.RowVersion
     FROM fa.ItemAssetProfile AS p

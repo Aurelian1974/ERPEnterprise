@@ -12,6 +12,7 @@ BEGIN
     -- de-a doua (Side 1, suma debit - credit), si de pe al doilea cont la a doua firma, cu partenerul primei (Side 2, suma credit - debit), in
     -- fereastra anului financiar al fiecarei firme. Potrivirea pe numarul documentului se face in aplicatie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @First int, @Second int;
     SELECT @First = FirstAccountId, @Second = SecondAccountId FROM fin.IntercompanyPair WHERE Id = @PairId AND ChartId = @ChartId;
     IF @First IS NULL

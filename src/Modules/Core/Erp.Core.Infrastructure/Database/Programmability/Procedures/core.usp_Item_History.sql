@@ -6,6 +6,7 @@ BEGIN
     -- SP-25, exceptie: istoricul unei fise citite dupa Id; accesul la fisa il verifica apelantul inaintea apelului.
     -- Tab-ul Istoric al fisei articolului: auditul articolului si al codurilor lui de bare, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) a.Id, a.OccurredAt, a.Action, a.EntityType, a.EntityId, u.DisplayName AS UserName, a.Changes
     FROM core.AuditEntry AS a

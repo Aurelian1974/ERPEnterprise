@@ -10,6 +10,7 @@ BEGIN
     -- textul devine numele oficial. Fara cod, pentru Romania se cauta localitatea dupa nume (unica in judet): importurile, completarea
     -- de la ANAF si adresele vechi se leaga singure, iar un nume care nu se gaseste e refuzat (50089). In strainatate, fara cod.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @CitySirutaCode IS NOT NULL
     BEGIN

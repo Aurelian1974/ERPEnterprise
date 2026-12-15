@@ -5,6 +5,7 @@ AS
 BEGIN
     -- O lista de preturi cu liniile ei (02.04, A1 3.6). Seturile: 1 antetul (gol daca lista nu exista in firma), 2 liniile cu varianta si UM-ul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT h.Id, h.PartnerId, p.Name AS PartnerName, h.Code, h.Name, h.CurrencyCode, h.PricesIncludeVat, h.ValidFrom, h.ValidTo, h.SourceQuotationId,
            h.Status, h.Notes, (SELECT COUNT(*) FROM purch.SupplierPriceListLine AS l WHERE l.PriceListId = h.Id) AS LineCount, h.RowVersion

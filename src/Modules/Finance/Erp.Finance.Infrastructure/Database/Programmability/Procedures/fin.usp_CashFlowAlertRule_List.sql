@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Regulile de alerta de cash-flow ale firmei (F5 3.7).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.TreasuryAccountId, a.Code AS TreasuryAccountCode, r.MinBalanceRon, r.HorizonDays, r.NotifyRoleId, ro.Name AS NotifyRoleName, r.IsActive,
            r.LastAlertedOn

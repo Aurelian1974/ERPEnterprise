@@ -9,6 +9,7 @@ BEGIN
     -- SURPLUS_TRANSFER de pe BOOK) vine ca a doua componenta, SurplusTransfer (105 = 1175). Reluarea donatiilor si a plusurilor la inventar (M7.8,
     -- liniile GRANT_RELEASE) e componenta GrantRelease (4753/4754 = 7584), cu operatia intrarii fisei (OperationTypeCode) pentru contul de debit.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @PerAsset bit = CASE WHEN ISNULL((SELECT DepreciationPostingDetail FROM fa.FixedAssetSettings WHERE CompanyId = @CompanyId), 1) = 2
                                  THEN 1 ELSE 0 END;

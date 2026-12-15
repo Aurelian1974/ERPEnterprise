@@ -10,6 +10,7 @@ BEGIN
     -- ordinea cronologica a notelor (data contabila, jurnal, numar) si a liniilor, cu documentul, explicatia, contul si suma pe debit sau credit.
     -- Peste @MaxLines linii (limita foii Excel) se refuza cu 51859, ca registrul sa nu iasa trunchiat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF (SELECT COUNT_BIG(*) FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
         WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @From AND @To AND (@JournalId IS NULL OR e.JournalId = @JournalId)) > @MaxLines

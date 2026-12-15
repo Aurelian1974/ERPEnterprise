@@ -11,6 +11,7 @@ BEGIN
     -- Returul ca document sursa (02.04, A4 4.11 pasul 5; Nucleu 3.6.2): factura de stornare FS-RT (A5) il consuma pe linie, in cantitate de baza (grupul CREDIT).
     -- @Mode 1: retururile numerotate care asteapta factura de stornare; 2: liniile retururilor din @Ids (JSON), doar din firma data; 3: cate retururi folosesc o tranzactie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT r.Id AS DocumentId, r.Number, r.ReturnDate AS DocDate, r.[Status], r.PartnerId, p.Name AS PartnerName, r.CurrencyCode

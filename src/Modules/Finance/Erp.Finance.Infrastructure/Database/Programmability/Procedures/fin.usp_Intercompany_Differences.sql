@@ -9,6 +9,7 @@ BEGIN
     -- firmei B fata de soldul creditor al celui de-al doilea cont la firma B cu partenerul firmei A (factura in tranzit, curs diferit); nu se ajusteaza.
     -- Fiecare firma in fereastra anului ei financiar (C5.4b), ca la rulare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     WITH Lines AS (
         SELECT m.CompanyId, m.TargetAccountId AS AccountId, COALESCE(p.IntraGroupCompanyId, eg.GroupCompanyId) AS PartnerCompanyId,
             SUM(CASE WHEN m.Side = 1 THEN m.AmountRon ELSE -m.AmountRon END) AS Net

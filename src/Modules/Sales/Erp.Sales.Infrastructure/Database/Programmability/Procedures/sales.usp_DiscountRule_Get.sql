@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Fisa regulii de discount (V2 3.6): antetul, conditiile cu numele tintei, pragurile si rolurile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT r.Id, r.Code, r.Name, r.Kind, r.[Level], r.Calc, r.[Value], r.IsEditable, r.MaxValue, r.TierBasis, r.CurrencyCode, r.IsPromotion, r.ExclusiveGroup,
            r.Priority, r.Presentation, r.DocumentTypes, r.PaymentMethodId, r.MinDocumentAmount, r.BuyQty, r.FreeItemVariantId,
            fv.Code AS FreeItemVariantCode, r.FreeQty, r.MaxFreeQty, r.FreeGoodsVatTreatment, r.ValidFrom, r.ValidTo,

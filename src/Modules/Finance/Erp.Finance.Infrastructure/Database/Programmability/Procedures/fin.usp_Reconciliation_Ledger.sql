@@ -8,6 +8,7 @@ BEGIN
     -- datei, pe gestiune (dimensiunea liniei), pe conturile rolurilor date (lista separata prin virgula) si analiticele lor. Doar liniile cu
     -- gestiune intra (de exemplu 4428 al facturilor cu TVA la incasare nu are gestiune).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date = ISNULL((SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @AsOf AND EndDate >= @AsOf),
         DATEFROMPARTS(YEAR(@AsOf), 1, 1));

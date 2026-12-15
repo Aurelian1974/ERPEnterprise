@@ -7,6 +7,7 @@ BEGIN
     -- soldul final la ziua dinaintea startului) si partidele initiale deja importate, in lei. Aceleasi conturi ca la concordanta validarii (51915).
     -- Fara balanta de pornire, StartDate si BalanceRon sunt NULL.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @ImportId int, @Start date;
     SELECT TOP (1) @ImportId = Id, @Start = StartDate FROM fin.OpeningBalanceImport WHERE CompanyId = @CompanyId AND Status IN (1, 2) ORDER BY Id DESC;

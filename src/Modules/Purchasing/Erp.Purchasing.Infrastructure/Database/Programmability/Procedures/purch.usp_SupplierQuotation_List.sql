@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Lista ofertelor (02.04 A2 11), cu valoarea neta in moneda ofertei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) q.Id, q.Number, q.SupplierReference, q.PartnerId, p.Name AS PartnerName, q.RfqId, r.Number AS RfqNumber, q.[Version], q.QuoteDate, q.ValidUntil,
            q.CurrencyCode, q.[Status],

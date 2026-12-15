@@ -16,6 +16,7 @@ BEGIN
     -- @PartnerIds (JSON cu Id-uri, utilizatorul restrictionat, F3 8): doar acesti parteneri pe rolul de client, si in randuri, si in totaluri.
     -- Pe partenerul efectiv (N5.6): partidele celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Visible TABLE (PartnerId int PRIMARY KEY);
     IF @PartnerIds IS NOT NULL

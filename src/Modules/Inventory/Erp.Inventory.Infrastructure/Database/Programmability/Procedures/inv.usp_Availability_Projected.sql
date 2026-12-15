@@ -15,6 +15,7 @@ BEGIN
     -- Fluxurile externe (@External: comenzile la furnizor, comenzile de vanzare nerezervate, ordinele de productie) le aduce apelantul.
     -- Fluxurile cu data inaintea primei zile intra in prima zi. Intoarce zilele, apoi fluxurile, apoi disponibilul de azi.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @To date = DATEADD(DAY, @Days - 1, @From);
 

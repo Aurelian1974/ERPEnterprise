@@ -9,6 +9,7 @@ BEGIN
     -- neincluse in alta iesire in ciorna si nerezervate de alta factura decat @SalesInvoiceId; dupa prefixul numarului de inventar sau al denumirii
     -- (SARGable pe InventoryNumberKey si NameSearch), cel mult 30, cu centrul de cost la @Date (venitul 7583 il preia).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Prefix nvarchar(101) = NULLIF(LTRIM(RTRIM(@Search)), N'') + N'%';
 

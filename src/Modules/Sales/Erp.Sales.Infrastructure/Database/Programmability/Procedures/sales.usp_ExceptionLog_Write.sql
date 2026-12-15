@@ -16,6 +16,7 @@ AS
 BEGIN
     -- O exceptie aprobata (02.03, V7 3.7), scrisa in tranzactia documentului care o aproba; doar INSERT.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     -- Motivul gol se completeaza din nomenclatorul motivelor (diferenta la pregatire, stornarea, returul).
     IF NULLIF(LTRIM(RTRIM(@Reason)), N'') IS NULL

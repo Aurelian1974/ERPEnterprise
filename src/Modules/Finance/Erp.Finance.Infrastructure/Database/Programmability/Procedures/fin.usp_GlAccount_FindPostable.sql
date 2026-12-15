@@ -7,6 +7,7 @@ BEGIN
     -- Contul care poate primi note la o data (C1 6, IChartOfAccountsQueries): al planului romanesc, frunza, activ, in vigoare, comun sau al
     -- firmei. Fara rand daca nu exista; al doilea set spune de ce (pentru mesajul validarii).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Chart int = (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1);
 

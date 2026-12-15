@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Datele contului pentru actiunile de securitate si sincronizarea cu ids (02.01, 3.4): fara contul tehnic „system”.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT u.Id, u.SubjectId, u.UserName, u.Email, u.IsActive, u.IsSystem, u.IsEmployee, u.ExternalAccessType,
            CAST(CASE WHEN EXISTS (

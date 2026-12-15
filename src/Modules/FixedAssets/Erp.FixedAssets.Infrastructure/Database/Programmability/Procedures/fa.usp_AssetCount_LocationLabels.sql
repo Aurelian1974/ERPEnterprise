@@ -9,6 +9,7 @@ BEGIN
     -- Nu jurnalizeaza nicio tiparire: eticheta locatiei nu tine de o fisa. Formatul inexistent sau inactiv (ori niciun format activ) = primul rezultat
     -- gol; handler-ul il raporteaza ca FA_NOT_FOUND (interogarea nu trece prin maparea erorilor SQL).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Format int = COALESCE(@LabelFormatId,
         (SELECT TOP (1) Id FROM fa.LabelFormat WHERE IsActive = 1 ORDER BY IsSystem DESC, CASE WHEN CodeKey = 'ET-50X25' THEN 0 ELSE 1 END, CodeKey));

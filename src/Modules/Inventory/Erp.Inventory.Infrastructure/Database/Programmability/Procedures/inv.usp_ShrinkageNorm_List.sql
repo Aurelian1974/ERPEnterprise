@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Normele de perisabilitate ale firmei (02.05, S6 3.5), cu articolul sau grupa, cele valabile intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT n.Id, n.ItemGroupId, g.Name AS ItemGroupName, n.ItemId, i.Code AS ItemCode, i.Name AS ItemName, n.WarehouseKind, n.[Percent], n.Base,
         n.LegalReference, n.ValidFrom, n.ValidTo, n.RowVersion

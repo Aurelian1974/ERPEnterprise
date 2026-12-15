@@ -9,6 +9,7 @@ BEGIN
     -- pana la @AsOf si restul lor refacut din alocarile de pana atunci (cele desfacute dupa @AsOf inca numara).
     -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT o.Id AS OpenItemId, o.Kind, o.DocumentNo, o.DocumentDate, o.DueDate, o.CurrencyCode, o.Amount, x.OpenAsOf, ROUND(x.OpenAsOf * o.ExchangeRate, 2) AS OpenRon
     FROM fin.OpenItem AS o

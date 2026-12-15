@@ -6,6 +6,7 @@ BEGIN
     -- Documentul de modificare a valorii (ecranele m4-02 - m4-05): antetul cu tranzactia, motivul si investitia decontata; liniile cu fisa, componenta
     -- creata si sursa; regimurile fiselor cu valorile si durata curente (la ciorna, inainte de document) si sumele documentului din jurnal.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.TransactionTypeId, tt.Code AS TransactionCode, tt.Behavior, d.ChangeKind, d.Number, d.DocumentDate, d.EffectiveMonth, d.ReasonId,
            r.Name AS ReasonName, d.ConstructionId, CASE WHEN c.Id IS NOT NULL THEN CONCAT(c.Number, N' · ', c.Name) END AS ConstructionName, d.Status,

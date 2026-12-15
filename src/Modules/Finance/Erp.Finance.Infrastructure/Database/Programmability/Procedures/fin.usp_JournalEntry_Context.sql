@@ -6,6 +6,7 @@ BEGIN
     -- Tab-urile fisei notei (macheta c2-01): evenimentul sursa pastrat (nota automata), notele legate (acelasi document sursa, nota stornata si
     -- stornarea ei) si maparea liniilor in planurile alternative (C1 3.6).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Type varchar(50), @DocId bigint, @ReversalOf bigint;
     SELECT @Type = SourceDocumentType, @DocId = SourceDocumentId, @ReversalOf = ReversalOfId

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Evaluarea furnizorului (02.04 A7 3.3): antetul cu indicatorii si scorurile (si blocarea curenta a furnizorului in firma), criteriile notate, planul de actiuni.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT e.Id, e.Number, e.CampaignId, e.PartnerId, p.Name AS PartnerName, e.BuyerUserId, e.PeriodFrom, e.PeriodTo, e.Deliveries, e.OtdPct, e.InFullPct, e.OtifPct,
            e.QualityIssuePct, e.PriceDeviationPct, e.InvoiceMatchPct, e.RfqResponsePct, e.ActualLeadTimeDays, e.SpendRon, e.CalculatedScore, e.CalculatedClass,

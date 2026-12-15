@@ -8,6 +8,7 @@ BEGIN
     -- valoarea contabila in lei. Category: 1 conturi si case, 2 creante, 3 efecte comerciale, 4 datorii. Facturile in lei indexate intra in
     -- valuta de referinta. Avansurile doar cu @IncludeAdvances.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Treasury TABLE (TreasuryAccountId int PRIMARY KEY, Code nvarchar(30), Kind tinyint, CurrencyCode char(3), GlAccountCode nvarchar(20),
                              Balance decimal(19,2), CarryingAmountRon decimal(19,2), MissingRates int);

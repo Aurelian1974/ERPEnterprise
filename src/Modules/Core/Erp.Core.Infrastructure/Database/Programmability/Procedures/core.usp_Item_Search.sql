@@ -24,6 +24,7 @@ BEGIN
     -- sau cod, ori exacta dupa codul de bare (@Barcode = textul cautat, cand poate fi cod de bare); filtre pe stocabil, tip, grupa (cu subgrupele ei), stare si o proprietate filtrabila.
     -- @Export = 1 intoarce toate randurile filtrului, cu coloanele exportului Excel.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     -- Vizibilitatea pe proprietar (21.11.2026): cu @UserId, comunele si cele proprii nodurilor accesibile in firma @CompanyId
     -- (core.fn_UserOwnerNodes); cu @ContextBranchId / @ContextLocationId (nodul din antet), ca si cum acela ar fi nodul lui. @OwnerFilter: 1 doar comune, 2 doar proprii firmei (oricarui nod al ei); @OwnerBranchId /

@@ -6,6 +6,7 @@ BEGIN
     -- drepturile pe roluri si numarul documentelor legate create cu ele (folosirea). Patru seturi de rezultate: tranzactii, surse,
     -- roluri ale tranzactiilor, roluri disponibile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.Id, t.CompanyId, c.Name AS CompanyName, t.Module, t.DocumentType, t.Behavior, t.Code, t.Name, t.Mode, t.ConsumptionGroup,
            t.OverTolerancePct, t.LimitsConsumption, t.AllowManualLines, t.AllowCostCenter, t.PostingFlags, t.DefaultsJson, t.Description,

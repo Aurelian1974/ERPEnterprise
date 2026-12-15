@@ -6,6 +6,7 @@ BEGIN
     -- Instantaneul atribuirii pentru aprobatorul comenzii CF-OF (02.04 A2 3.5.1, decizia 12; A3 4.2 pasul 2): pentru fiecare linie de oferta din care s-a generat
     -- comanda, randurile atribuirii pe linia de cerere: ofertele primite, pretul comparabil ales si cel mai bun (cu furnizorul lui), motivul, cine si cand a decis.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Number AS RfqNumber, rl.LineNumber AS RfqLineNumber, COALESCE(v.Code + N' · ' + v.Name, rl.Description) AS Item, a.AwardedQty,
            q.Number AS QuotationNumber, p.Name AS SupplierName, a.ComparablePriceRon, a.BestComparablePriceRon, bp.Name AS BestSupplierName,

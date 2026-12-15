@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Darea in folosinta (m6-02): antetul, liniile cu articolul si primitorul, apoi pozitiile create la validare (cu cantitatea si valoarea curenta).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.TransactionTypeId, t.Code AS TransactionCode, t.Behavior, d.Number, d.DocumentDate, d.SourceStockIssueId, d.SourceNumber,
            d.PostsOffBalance, d.Status, d.Notes, d.ValidatedAt, d.ReversalDate, d.ReversalReason, d.CreatedAt, d.CreatedBy, d.RowVersion

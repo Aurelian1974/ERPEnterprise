@@ -8,6 +8,7 @@ BEGIN
     -- Notele automate care se pot reconta (C2 4.6): validate, nestornate, cu contractul de contare pastrat, in luni care nu sunt inchise
     -- (deschise sau inchise operativ). Intai notele cu contractul, apoi liniile lor pe cod de cont, pentru previzualizarea diferentelor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Entries TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @Entries (Id)

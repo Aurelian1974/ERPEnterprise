@@ -8,6 +8,7 @@ BEGIN
     -- exista deja in firma (pe tot istoricul, 65104); CUS gestiunea de mijloace fixe (codul, M4.1c); OBI articolul obiect de inventar (codul, M6.4). Intoarce cheile gasite: tipul, cheia, Id-ul si
     -- Ambiguous (mai multi furnizori cu acelasi cod fiscal).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @K TABLE (Kind varchar(3) NOT NULL, [Key] nvarchar(100) COLLATE DATABASE_DEFAULT NOT NULL, KeyUpper AS UPPER([Key]), PRIMARY KEY (Kind, [Key]));
     INSERT INTO @K (Kind, [Key])

@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Combinatiile blocate ale firmei (02.01, 3.6 punctul 14): doua tipuri care nu se folosesc impreuna sau o pereche de valori.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.TypeA, ta.Name AS TypeAName, c.ValueAId, va.Code AS ValueACode, c.TypeB, tb.Name AS TypeBName, c.ValueBId, vb.Code AS ValueBCode,
            c.Note

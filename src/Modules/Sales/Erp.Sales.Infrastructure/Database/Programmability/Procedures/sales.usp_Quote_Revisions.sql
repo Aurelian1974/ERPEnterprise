@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Reviziile ofertei (V3 3.7, macheta v3-09); cu @Revision, doar instantaneul versiunii inlocuite de revizia data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Revision IS NOT NULL
     BEGIN

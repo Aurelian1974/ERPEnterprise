@@ -8,6 +8,7 @@ BEGIN
     -- legate, suma, data, sursa, starea si motivul desfacerii.
     -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) a.Id, d.Role, a.AllocationDate, a.Source, a.Status, a.DebitAmount AS Amount, d.CurrencyCode, a.DebitOpenItemId, d.DocumentNo AS DebitDocumentNo,
         d.Kind AS DebitKind, a.CreditOpenItemId, c.DocumentNo AS CreditDocumentNo, c.Kind AS CreditKind, a.UndoneAt, a.UndoReason, a.CreatedAt,

@@ -8,6 +8,7 @@ BEGIN
     -- Inlocuitorii pe perioada (Nucleu 3.4, A2): utilizatorul decide si in locul aprobatorilor pe care ii inlocuieste azi (core.fn_ActingUsers); IsSubstitute = 1
     -- cand documentul e al lui doar prin inlocuire. Autorul nu decide nici prin inlocuire.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
 

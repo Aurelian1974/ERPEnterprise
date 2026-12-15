@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Tab-ul „Variante” al articolului (02.01, 3.3.1): variantele cu valorile axelor, apoi sloturile (axele familiei) si valorile permise pe slot.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT v.Id, v.ItemId, v.Uid, v.Code, v.Name, v.IsActive, v.Axis1ValueId, v.Axis2ValueId, v.Axis3ValueId,
            CONCAT_WS(N' / ', a1.Name, a2.Name, a3.Name) AS AxisText, v.FirstUsedAt,

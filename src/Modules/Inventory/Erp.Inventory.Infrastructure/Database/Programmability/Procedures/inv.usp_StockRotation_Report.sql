@@ -10,6 +10,7 @@ BEGIN
     -- minus retururile de la clienti. Transferurile, inventarul, schimbarile de lot si custodia nu sunt consum. Rotatiile si zilele de stoc le
     -- calculeaza aplicatia pe nivelul cerut (SKU, grupa, gestiune), dupa drepturile pe gestiuni.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Before date = DATEADD(DAY, -1, @From);
 

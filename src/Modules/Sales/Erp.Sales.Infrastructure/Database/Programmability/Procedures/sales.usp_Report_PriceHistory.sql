@@ -15,6 +15,7 @@ BEGIN
     -- modelului, linia temporara inaintea celei permanente). @AgentId restrange la facturile agentului, cu @Team si la ale echipei lui.
     -- Pe partenerul si varianta efective (N5.7): si facturile celor unite in @PartnerId, si liniile variantei implicite a articolelor unite in @ItemVariantId.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.DocDate, i.Id AS InvoiceId, i.Number, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, l.QtyBase, i.CurrencyCode, l.UnitPrice,
            CAST(ROUND(l.NetAmountRon / l.QtyBase, 4) AS decimal(19,6)) AS NetPriceRon, lp.Price AS ListPriceNow

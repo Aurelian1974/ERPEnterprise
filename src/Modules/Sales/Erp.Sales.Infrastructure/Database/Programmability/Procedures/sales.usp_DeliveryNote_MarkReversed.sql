@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Avizul stornat integral (toate liniile acoperite de AV-STO) trece in Stornat (8; V4 3.2, 3.8). Intoarce starea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     UPDATE d SET [Status] = 8, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM sales.SalesDeliveryNote AS d
     WHERE d.Id = @Id AND d.CompanyId = @CompanyId AND d.IsReversal = 0 AND d.[Status] IN (3, 6, 7)

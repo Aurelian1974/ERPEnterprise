@@ -6,6 +6,7 @@ BEGIN
     -- Definitiile proprietatilor unei entitati, active si inactive (Configurare › Proprietati), cu numarul de inregistrari
     -- care au valori (tipul unei proprietati folosite nu se mai schimba) si optiunile listelor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.EntityType, d.Code, d.Name, d.DataType, d.AppliesTo, d.Section, d.SortOrder, d.IsRequired, d.IsFilterable, d.CompanyId,
            d.IsActive, (SELECT COUNT(DISTINCT v.EntityId) FROM core.PropertyValue AS v WHERE v.PropertyDefinitionId = d.Id) AS UsageCount,

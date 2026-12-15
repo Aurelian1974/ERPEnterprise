@@ -6,6 +6,7 @@ BEGIN
     -- Drumul liniei de comanda (02.04 A7 3.4), in UM de baza: comandat, confirmat, receptionat (numarat), acceptat, refuzat, returnat, facturat, creditat.
     -- Al doilea set: facturile liniei, cu valoarea facturata din linie si valoarea facturii, pentru partea platita (citita din Finante prin IOpenItemAllocationQuery).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Ordered decimal(19,6), @Factor decimal(19,10), @OrderId bigint;
     SELECT @Ordered = l.QtyBase, @Factor = CASE WHEN l.Qty = 0 THEN 1 ELSE l.QtyBase / l.Qty END, @OrderId = o.Id

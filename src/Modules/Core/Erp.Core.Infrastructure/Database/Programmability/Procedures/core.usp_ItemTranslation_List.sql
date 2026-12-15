@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Traducerile denumirii articolului (02.01, 3.6 punctul 12).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.LanguageCode, t.Name
     FROM core.ItemTranslation AS t

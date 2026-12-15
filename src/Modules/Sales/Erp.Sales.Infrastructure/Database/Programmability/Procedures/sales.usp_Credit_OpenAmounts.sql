@@ -8,6 +8,7 @@ BEGIN
     -- prin IPartnerBalanceQueries (SQL-16), nu de aici. Avizele (V4.1): valoarea cu TVA in lei a avizelor validate, minus stornarile lor; facturarea lor (V5)
     -- o va scadea prin legaturile INVOICE. Restul comenzilor scade si ce s-a livrat net.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT CAST(ISNULL((SELECT SUM(CASE WHEN d.IsReversal = 1 THEN -d.TotalAmountRon ELSE d.TotalAmountRon END)
                         FROM sales.SalesDeliveryNote AS d

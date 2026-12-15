@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Valoarea bruta BOOK curenta a fiselor firmei (valoarea de inventar din formularele M4, pasul M4.10).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS AssetId, ISNULL(v.GrossValue, 0) AS GrossValue
     FROM @Assets AS s

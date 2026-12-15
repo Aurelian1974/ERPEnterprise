@@ -8,6 +8,7 @@ BEGIN
     -- Catalogul clientului (02.03, V1 3.6) vazut din firma curenta: randurile firmei si cele valabile in toate firmele (CompanyId NULL),
     -- dupa client sau dupa varianta. Listat azi = IsListed si data curenta in perioada (data o pune aplicatia la folosire).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.CompanyId, c.PartnerId, p.Name AS PartnerName, c.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, c.CustomerCode,
            c.CustomerName, c.OrderUomId, u.Code AS OrderUomCode, c.OrderMultiple, c.IsListed, c.ListedFrom, c.ListedTo, c.Source, c.IsActive, c.RowVersion

@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Casierul e atribuit casei in ziua data (F1 2 regula 7) si, pentru validare, are dreptul de validare (CanValidate, F1 8).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT CAST(CASE WHEN EXISTS (
         SELECT 1 FROM fin.TreasuryAccountUser

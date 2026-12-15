@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Documentul SL (02.05, S4 3.7): antetul si liniile, cu loturile sursa si destinatie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.WarehouseId, w.Code AS WarehouseCode, d.DepotId, d.DocumentDate, d.Status, d.Notes, d.RowVersion
     FROM inv.LotChange AS d JOIN inv.Warehouse AS w ON w.Id = d.WarehouseId

@@ -6,6 +6,7 @@ BEGIN
     -- Bonul de miscare (ecranul m4-01): antetul cu motivul, predatorul si primitorul; liniile cu locul vechi (la ciorna locul curent din
     -- fa.AssetPlacement, dupa validare cel fixat pe linie) si locul nou, cu primirea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT t.Id, t.TransactionTypeId, tt.Code AS TransactionCode, t.Number, t.DocumentDate, t.ReasonId, r.Code AS ReasonCode, r.Name AS ReasonName,
            t.FromEmployeeId, CASE WHEN fe.Id IS NOT NULL THEN CONCAT(fe.FirstName, N' ', fe.LastName) END AS FromEmployeeName,

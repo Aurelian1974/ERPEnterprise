@@ -8,6 +8,7 @@ BEGIN
     -- deschidere si fiecare miscare la cursul BNR folosit in ziua ei, adica ultimul cu data strict anterioara (02.01, 4.3): liniile de
     -- extras; documentele de casa validate si stornate, cu valoarea lor in lei; plus diferentele reevaluarilor validate pana la data si diferentele de iesire din cont (Source = 3, F4 3.4, scrise numai cu Fin.Fx.RealizeOnTreasuryOutflow) pana la data. MissingRates = cate miscari nu au curs (valoarea in lei nu e completa).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS TreasuryAccountId, a.Code, a.Kind, a.CurrencyCode,
         ISNULL(a.GlAccountCode, CASE WHEN a.Kind = 2 THEN N'5314' ELSE N'5124' END) AS GlAccountCode,

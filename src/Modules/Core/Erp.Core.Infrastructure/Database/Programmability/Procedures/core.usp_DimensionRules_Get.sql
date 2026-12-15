@@ -8,6 +8,7 @@ BEGIN
     -- Pentru IDimensionRules (02.01, 6): regulile implicite ale partenerului, articolului si locatiei de pe document, pe firma, si
     -- combinatiile blocate ale firmei. Combinarea (articolul inaintea partenerului, apoi locatia) se face in aplicatie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.SourceType, d.DimensionType, d.DimensionValueId, d.ValuePosting
     FROM core.DefaultDimension AS d

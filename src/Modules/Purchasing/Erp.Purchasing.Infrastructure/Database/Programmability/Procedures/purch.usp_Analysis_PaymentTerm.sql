@@ -11,6 +11,7 @@ BEGIN
     -- @BuyerId: doar furnizorii atribuiti achizitorului (BuyerDataScope).
     -- Pe furnizorul efectiv (N5.7): facturile celor unite se aduna la furnizorul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH inv AS (
         SELECT COALESCE(pe.EffectivePartnerId, i.PartnerId) AS PartnerId, i.DocumentDate, i.TotalAmountRon, i.PaidAt, dd.DueDays

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Investitia in curs cu costurile ei (02.15 M2 3.5; ecranul m2-05): antetul cu grupa, proiectul, incadrarea propusa si totalurile, apoi costurile (si cele stornate).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.TransactionTypeId, t.Code AS TransactionCode, c.Number, c.Name, c.StartDate, c.AssetGroupId, g.Code AS AssetGroupCode, c.ProjectId,
            d.Code AS ProjectCode, d.Name AS ProjectName, c.TargetAssetGroupId, tg.Code AS TargetAssetGroupCode, c.TargetClassificationId,

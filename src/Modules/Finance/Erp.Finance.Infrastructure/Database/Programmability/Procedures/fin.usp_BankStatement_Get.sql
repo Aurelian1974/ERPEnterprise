@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Un extras cu liniile lui (02.02, F2; macheta f2-02): antetul (cu fisierul, golul acceptat si soldul extrasului anterior), apoi liniile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.BankStatement WHERE Id = @BankStatementId AND CompanyId = @CompanyId)
         RETURN;

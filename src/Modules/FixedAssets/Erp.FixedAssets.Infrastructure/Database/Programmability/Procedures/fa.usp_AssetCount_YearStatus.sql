@@ -7,6 +7,7 @@ BEGIN
     -- mijloace fixe sunt inchise si cate deschise (in desfasurare sau validate) cu data in an, daca firma are mijloace fixe in evidenta si numarul
     -- ultimului inchis.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT
         (SELECT COUNT(*) FROM fa.AssetCount WHERE CompanyId = @CompanyId AND IncludeAssets = 1 AND Status = 4 AND YEAR(CountDate) = @Year) AS Closed,

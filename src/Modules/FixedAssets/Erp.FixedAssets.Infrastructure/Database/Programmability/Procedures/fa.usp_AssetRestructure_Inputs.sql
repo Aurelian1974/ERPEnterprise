@@ -6,6 +6,7 @@ BEGIN
     -- Datele calculului sumelor mutate (02.15 M4 3.4; C#, RestructureCalculator): soldurile fiecarei surse pe regim, apoi tintele cu procentul sau
     -- valoarea bruta, in ordinea liniilor (diferenta de rotunjire merge pe ultima).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.AssetId, b.BookCode, ISNULL(v.GrossValue, 0) AS GrossValue, ISNULL(v.AccumulatedDepreciation, 0) AS AccumulatedDepreciation,
            ISNULL(v.Impairment, 0) AS Impairment, ISNULL(v.RevaluationReserve, 0) AS RevaluationReserve

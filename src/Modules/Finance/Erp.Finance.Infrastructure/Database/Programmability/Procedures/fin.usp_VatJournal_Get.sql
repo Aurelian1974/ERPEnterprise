@@ -8,6 +8,7 @@ BEGIN
     -- Jurnalul de vanzari (1) sau de cumparari (2) al unei luni (C4 3.1, 10): randurile exigibile in luna (cu statusul e-Factura si cota de
     -- deducere, C4.1b), apoi totalurile pe tip de operatiune.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT v.Id, v.DocumentNumber, v.DocumentDate, v.ExigibilityDate, v.PartnerName, v.PartnerFiscalCode, v.PartnerCountryCode, v.OperationTypeCode,
         v.VatRateCode, v.VatRatePercent, v.BaseRon, v.VatRon, v.IsVatOnCollection, v.IsReversal, v.EntryId,

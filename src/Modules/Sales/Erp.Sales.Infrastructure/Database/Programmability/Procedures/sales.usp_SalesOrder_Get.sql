@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Comanda cu liniile si livrarile (V3 3.4–3.6, 3.9), doar daca clientul e vizibil utilizatorului (V1 3.8).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     IF NOT EXISTS (SELECT 1 FROM sales.SalesOrder AS o WHERE o.Id = @Id AND o.CompanyId = @CompanyId

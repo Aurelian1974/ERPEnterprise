@@ -19,6 +19,7 @@ BEGIN
     -- Trei seturi: pagina, totalurile filtrului si numaratorile filtrelor rapide pe fisele active (fara PIF, sub prag, garantie care expira in 60 de zile de la
     -- @WarrantyFrom, ziua curenta).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Text nvarchar(100) = NULLIF(LTRIM(RTRIM(@Search)), N'');
     DECLARE @Pattern nvarchar(110) = REPLACE(REPLACE(REPLACE(@Text, N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%';

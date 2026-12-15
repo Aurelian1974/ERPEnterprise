@@ -9,6 +9,7 @@ BEGIN
     -- aleasa. Textul cautat (escapat pentru LIKE) se imparte in cuvinte; fiecare cuvant trebuie sa apara, in orice ordine, in codul variantei sau in
     -- denumirea variantei ori a articolului, fara majuscule si diacritice (NameSearch, SQL-25): „perma verde 0.5” gaseste „PermaCore Verde 0.5 100”.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Words TABLE (Word nvarchar(100) COLLATE DATABASE_DEFAULT NOT NULL);
     INSERT INTO @Words (Word) SELECT value FROM STRING_SPLIT(@Search, N' ') WHERE value <> N'';

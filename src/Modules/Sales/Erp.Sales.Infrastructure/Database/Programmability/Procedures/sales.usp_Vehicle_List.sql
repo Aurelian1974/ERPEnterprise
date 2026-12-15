@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Vehiculele firmei (02.03, V4 3.4); cautarea dupa numar ignora spatiile, liniutele si literele mici (V4-A13).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT Id, PlateNo, Name, CapacityKg, CapacityM3, DefaultTrailerNo, StrictCapacity, IsActive, RowVersion
     FROM sales.Vehicle
     WHERE CompanyId = @CompanyId

@@ -9,6 +9,7 @@ BEGIN
     -- codurile care incep cu cifrele date (spatiile ignorate) sau descrierile care contin textul, fara majuscule si diacritice (NameSearch,
     -- SQL-25). Doar randurile in vigoare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Digits varchar(16) = REPLACE(@Query, ' ', '');
 

@@ -10,6 +10,7 @@ BEGIN
     -- Nimic de stornat sau miscare deja stornata: 54114. Stornarea o costeaza motorul (valoarea exacta a originalului) si o scrie
     -- inv.usp_StockMovement_Post.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Rows TABLE (MovementId bigint PRIMARY KEY);
     INSERT INTO @Rows

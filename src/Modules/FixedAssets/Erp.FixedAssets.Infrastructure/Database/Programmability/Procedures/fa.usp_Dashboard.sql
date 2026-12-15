@@ -10,6 +10,7 @@ BEGIN
     -- la plecare deschise, garantii care expira in 90 de zile, amortizate complet inca in evidenta, inventarul in desfasurare, contracte de bunuri ale
     -- tertilor care expira in 90 de zile).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Month date = DATEFROMPARTS(YEAR(@AsOf), MONTH(@AsOf), 1);
     DECLARE @First date = DATEADD(MONTH, -6, @Month);
 

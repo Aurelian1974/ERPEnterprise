@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Referatul cu liniile si jurnalul aprobarilor (02.04 A2 3.1, 3.2).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.DocDate, r.TransactionTypeId, r.RequesterUserId, u.DisplayName AS RequesterName, r.CostCenterId, r.ProjectId, r.WarehouseId, r.NeededBy,
            r.[Priority], r.Justification, r.[Status], r.EstimatedValueRon, r.RequiredLevel, r.CurrentLevel, r.SubmittedAt, r.ApprovedAt, r.CreatedBy, r.RowVersion

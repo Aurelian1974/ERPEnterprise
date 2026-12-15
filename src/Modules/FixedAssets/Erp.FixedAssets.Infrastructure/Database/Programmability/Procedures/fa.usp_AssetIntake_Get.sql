@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Intrarea cu liniile (fisele) si regimurile lor (02.15 M2 3.4; ecranul m2-04). Trei seturi: antetul, liniile, regimurile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id, i.TransactionTypeId, t.Code AS TransactionCode, t.Behavior, i.Number, i.DocumentDate, i.AccountingDate, i.AcquisitionModeId,
            m.Code AS AcquisitionModeCode, i.PartnerId, p.Name AS PartnerName, i.SourceDocumentRef, i.CurrencyCode, i.ExchangeRate, i.CommissionImmediately,

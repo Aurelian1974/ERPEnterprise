@@ -9,6 +9,7 @@ BEGIN
     -- renumarare. Numararea oarba (regula 4): fara @ShowBook (dreptul Inv.Count.ViewBook) scripticul, diferenta si rundele anterioare nu se intorc
     -- cat timp numararea e deschisa; dupa inchiderea numararii se intorc tuturor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Status tinyint, @IsBlind bit, @ListId int;
     SELECT @Status = c.Status, @IsBlind = c.IsBlind, @ListId = l.Id

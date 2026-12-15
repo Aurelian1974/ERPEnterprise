@@ -5,6 +5,7 @@ AS
 BEGIN
     -- O nota cu liniile ei (C2 11, macheta c2-02): contul, partenerul, angajatul si dimensiunile, cu denumirile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT e.Id, e.JournalId, j.Code AS JournalCode, e.Number, e.EntryDate, e.AccountingDate, e.SourceKind, e.SourceModule, e.SourceDocumentType,
            e.SourceDocumentId, e.SourceDocumentNumber, e.Status, e.ReversalOfId, r.Id AS ReversedById, e.Description, e.TotalDebit, e.TotalCredit,

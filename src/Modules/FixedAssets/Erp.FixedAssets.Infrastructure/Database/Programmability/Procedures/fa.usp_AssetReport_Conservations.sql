@@ -6,6 +6,7 @@ BEGIN
     -- Raportul „Bunuri in conservare” (02.15 M4 10; pasul M4.9): liniile deschise ale punerilor validate, cu documentul, de cand, regimurile suspendate
     -- (masca 1 BOOK, 2 TAX, 4 IFRS), lunile suspendate pana la @Month (cu care se va prelungi durata) si data estimata a repunerii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.InventoryNumber, a.Name, g.Code AS AssetGroupCode, c.Id AS ConservationId, c.Number, c.DocumentDate, r.Name AS ReasonName,
            l.SuspendedFrom, ISNULL(l.SuspendedBooks, 0) AS SuspendedBooks,

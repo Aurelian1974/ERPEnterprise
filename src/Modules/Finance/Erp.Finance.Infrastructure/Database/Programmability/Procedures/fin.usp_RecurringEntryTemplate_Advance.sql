@@ -8,6 +8,7 @@ BEGIN
     -- Dupa generarea ciornei pentru @GeneratedFor: urmatoarea data = @GeneratedFor + periodicitatea (in luni; ultima zi ramane ultima zi).
     -- Doar daca data scadenta e inca @GeneratedFor, ca doua generari simultane sa nu sara o perioada.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE fin.RecurringEntryTemplate
     SET NextDate = CASE WHEN @GeneratedFor = EOMONTH(@GeneratedFor) THEN EOMONTH(DATEADD(MONTH, Periodicity, @GeneratedFor))

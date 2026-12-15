@@ -6,6 +6,7 @@ BEGIN
     -- Facturile de furnizor alese pentru ordine de plata (F2 „Din facturi scadente”, F3 macheta f3-04 „Creeaza OP-uri”): partida, partenerul,
     -- restul de plata (pozitiv), blocarile si litigiul, contul bancar activ al partenerului in moneda facturii (implicit intai).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT o.Id AS OpenItemId, o.PartnerId, p.Name AS PartnerName, o.Role, o.Kind, o.DocumentNo, o.CurrencyCode, -o.OpenAmount AS OpenAmount, o.IsDisputed,
         o.IsBlockedForPayment, CAST(ISNULL(pf.IsPaymentBlocked, 0) AS bit) AS PartnerBlocked,

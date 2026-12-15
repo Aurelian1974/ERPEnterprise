@@ -6,6 +6,7 @@ BEGIN
     -- Datele firmei valabile la data unui document (ICompanyDirectory; 02.01, 3.6 punctul 2 si 9): versiunea cu ValidFrom <= @Date,
     -- altfel cea mai veche. CUI-ul si codul nu au istoric.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1) c.Id AS CompanyId, c.Code, c.FiscalCode, v.Name, v.VatPayer, v.VatOnCollection, v.TradeRegisterNo, v.ShareCapital, v.Address,
            v.City, v.CitySirutaCode, v.CountyCode, v.CountryCode, v.PostalCode, v.ValidFrom

@@ -11,6 +11,7 @@ BEGIN
     -- partenerilor notei (JSON [id]), modul de moneda al conturilor planului romanesc si cotele TVA (registrul de TVA, C4 3.1). Apoi grupa
     -- articolelor (JSON [id] de articole si de variante), arborele grupelor si conturile firmei pe grupe si pe gestiuni (C2 3.3, Fin 1.23).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Role, r.PartnerKind, r.CurrencyCode, r.CompanyId, a.Code
     FROM fin.GlAccountRoleAssignment AS r

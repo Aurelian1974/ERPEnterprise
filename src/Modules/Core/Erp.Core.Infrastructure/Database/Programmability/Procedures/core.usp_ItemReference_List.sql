@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Tab-ul „Coduri la parteneri” al articolului (02.01, 3.6 punctul 11): codul, denumirea si UM la fiecare client sau furnizor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.ItemId, r.PartnerId, p.Code AS PartnerCode, p.Name AS PartnerName, r.ReferenceType, r.Code, r.Description, r.UomId,
            r.IsActive, r.RowVersion

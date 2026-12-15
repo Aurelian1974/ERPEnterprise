@@ -7,6 +7,7 @@ BEGIN
     -- Propunerile firmei, cele mai noi intai (macheta f5-01); cu @PendingForUser, doar cele in aprobare la nivelul pe care il poate aproba
     -- utilizatorul (rolul regulii nivelului urmator), fara cele create sau aprobate deja de el in trimiterea curenta (macheta f5-02).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
 

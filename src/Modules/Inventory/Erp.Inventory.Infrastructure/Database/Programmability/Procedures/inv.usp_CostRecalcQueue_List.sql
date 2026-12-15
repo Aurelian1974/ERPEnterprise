@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Coada de recalculare (02.05, S3 3.5; jobul la 15 minute si ecranul s3-02), cele mai vechi date intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) q.CompanyId, q.WarehouseId, w.Code AS WarehouseCode, q.DepotId, q.ItemVariantId, v.Code AS VariantCode, q.LotId, q.FromDate, q.EnqueuedAt
     FROM inv.CostRecalcQueue AS q

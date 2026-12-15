@@ -8,6 +8,7 @@ BEGIN
     -- referinta obligatorie (a firmei sau a clientului); V3.3: trimiterea confirmarii, proforma automata, avansul clientului nou (fara comenzi confirmate),
     -- importul si liniile de import nerezolvate ale comenzii date.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.ReserveOnConfirm, s.ReservationExpiryDays, s.ReservationHorizonDays, s.PromiseHorizonDays, s.PickLeadDays, s.PromiseMode,
            s.DuplicateCustomerRefAction,

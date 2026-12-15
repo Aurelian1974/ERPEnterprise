@@ -5,6 +5,7 @@ BEGIN
     -- Articolele pentru materialele recuperate la casare (02.15 M5 3.3, pasul M5.2): variantele active ale articolelor stocabile, dupa prefixul codului
     -- variantei sau al denumirii (SARGable pe CodeKey si NameSearch), cel mult 30.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Prefix nvarchar(101) = NULLIF(LTRIM(RTRIM(@Search)), N'') + N'%';
 

@@ -10,6 +10,7 @@ BEGIN
     -- (amplasarea curenta); un filtru lipsa nu restrange. Ordinea numerelor de inventar e ordinea liniilor documentului. Clasa (D5): codul din catalog
     -- cu toate subclasele lui (orice versiune a codului).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Classes TABLE (Id int NOT NULL PRIMARY KEY);
     IF @ClassificationCode IS NOT NULL

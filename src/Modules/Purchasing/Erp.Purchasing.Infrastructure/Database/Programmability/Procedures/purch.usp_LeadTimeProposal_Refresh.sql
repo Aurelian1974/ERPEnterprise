@@ -9,6 +9,7 @@ BEGIN
     -- SupplierItem.LeadTimeDays (randul firmei inaintea celui de grup), din NIR-urile validate legate de comenzi trimise, cu aceeasi regula a zilelor ca
     -- instantaneul (de la ziua Romaniei a trimiterii pana la data NIR-ului). Intoarce propunerile create acum.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @New TABLE (Id bigint, PartnerId int, ItemVariantId int NULL, DeclaredDays smallint, ActualDays decimal(9,2));
     INSERT INTO purch.LeadTimeProposal (CompanyId, PartnerId, DeclaredDays, ActualDays, ProposedDays)

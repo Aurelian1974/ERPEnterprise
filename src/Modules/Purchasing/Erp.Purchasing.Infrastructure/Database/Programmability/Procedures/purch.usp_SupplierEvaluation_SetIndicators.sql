@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Reimprospatarea indicatorilor (02.04 A7 3.3), doar in ciorna (53807).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE e SET Deliveries = i.Deliveries, OtdPct = i.OtdPct, InFullPct = i.InFullPct, OtifPct = i.OtifPct, QualityIssuePct = i.QualityIssuePct,
         PriceDeviationPct = i.PriceDeviationPct, InvoiceMatchPct = i.InvoiceMatchPct, RfqResponsePct = i.RfqResponsePct, ActualLeadTimeDays = i.ActualLeadTimeDays,

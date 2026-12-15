@@ -11,6 +11,7 @@ BEGIN
     -- Starea unei cereri de generare (C4.5b): preluarea (1 -> 2, intoarce 1 doar pentru jobul care a preluat-o), progresul, sfarsitul (3 gata,
     -- 4 esuata, cu eroarea). Scrierile sunt scurte si confirmate imediat, ca progresul sa se vada in timpul generarii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     UPDATE fin.TaxReturnGeneration
     SET Status = @Status, Progress = @Progress, Stage = ISNULL(@Stage, Stage), Segments = ISNULL(@Segments, Segments), Error = @Error,
         StartedAt = CASE WHEN @Status = 2 AND Status = 1 THEN SYSUTCDATETIME() ELSE StartedAt END,

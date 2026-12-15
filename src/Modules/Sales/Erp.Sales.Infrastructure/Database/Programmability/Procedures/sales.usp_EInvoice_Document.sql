@@ -8,6 +8,7 @@ BEGIN
     -- scutire si facturile de avans regularizate (BG-3). V6: nota de credit vine cu tipul documentului din setari (381 sau 380) si cu facturile
     -- initiale pe care le crediteaza, ca referinte (BT-25); perioada de referinta a notei pe valoare tine loc de perioada de facturare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT i.Id, i.InvoiceKind, i.Number, i.DocDate, i.TaxPointDate, i.DueDate, i.CurrencyCode, i.ExchangeRate, i.VatAmountRon, i.BuyerReference,
            i.CustomerOrderRef, i.ContractRef, i.BillingPeriodFrom, i.BillingPeriodTo, i.Notes, i.LegalMentions, ISNULL(pm.PaymentMeansCode, '1') AS PaymentMeansCode,
            (SELECT TOP (1) b.Iban FROM core.CompanyBankAccount AS b WHERE b.CompanyId = i.CompanyId AND b.IsActive = 1

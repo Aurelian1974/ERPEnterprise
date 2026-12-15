@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Ultimul import de solduri initiale al firmei (macheta c3-05) si randurile lui, cu contul si partenerul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Id int = (SELECT TOP (1) Id FROM fin.OpeningBalanceImport WHERE CompanyId = @CompanyId ORDER BY Id DESC);
     SELECT Id, StartDate, Status, FileName, OpeningEntryId, TurnoverEntryId, ValidatedAt, RowVersion FROM fin.OpeningBalanceImport WHERE Id = @Id;

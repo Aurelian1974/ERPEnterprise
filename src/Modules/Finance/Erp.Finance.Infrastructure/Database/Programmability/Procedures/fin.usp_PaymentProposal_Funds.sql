@@ -6,6 +6,7 @@ BEGIN
     -- Banii disponibili pe conturile bancare active (F5 4.1 pasul 4): soldul scriptic (soldul ultimului extras minus OP-urile validate
     -- neconfirmate), descoperitul permis si sumele deja propuse in alte propuneri deschise, in moneda contului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS TreasuryAccountId, a.Code, a.CurrencyCode, ISNULL(s.ClosingBalance, 0) - ISNULL(u.Amount, 0) AS BookBalance, ISNULL(a.OverdraftLimit, 0) AS OverdraftLimit,
         ISNULL(pp.Amount, 0) AS AlreadyProposed

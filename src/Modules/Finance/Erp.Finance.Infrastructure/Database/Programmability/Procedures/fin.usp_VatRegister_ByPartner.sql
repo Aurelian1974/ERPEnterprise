@@ -9,6 +9,7 @@ BEGIN
     -- regimul special, bonurile fiscale (documentele Sales.FiscalReceipt, Pos.Receipt) si, pentru stornarile documentelor din perioade
     -- anterioare, perioada corectata (luna documentului stornat, „AAAA-LL”).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT v.PartnerId, v.PartnerFiscalCode, v.PartnerCountryCode, MAX(v.PartnerName) AS PartnerName, v.OperationTypeCode, v.VatRatePercent,
         COUNT(DISTINCT CONCAT(v.SourceDocumentType, '|', v.SourceDocumentId)) AS Documents, SUM(v.BaseRon) AS BaseRon, SUM(v.VatRon) AS VatRon,
         CAST(ISNULL(p.PartnerType, CASE WHEN v.PartnerFiscalCode IS NULL THEN 4 ELSE 1 END) AS tinyint) AS PartnerType, v.IsSpecialRegime,

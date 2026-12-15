@@ -7,6 +7,7 @@ BEGIN
     -- Datele de pornire ale unei rulari (F4 4.4 pasul 1): monedele partidelor de reevaluat la data (in valuta, monetare sau si avansurile,
     -- cu rest diferit de zero la data) si ultima luna cu rulare validata a firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT DISTINCT COALESCE(o.IndexCurrencyCode, o.CurrencyCode)
     FROM fin.OpenItem AS o

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Tab-ul Gestionari al gestiunii (02.05, S1 11; macheta s1-02): gestionarii cu perioadele lor, apoi predarile, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id = @WarehouseId AND CompanyId = @CompanyId)
         THROW 54001, N'Gestiunea nu există în firma curentă.', 1;

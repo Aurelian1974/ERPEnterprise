@@ -8,6 +8,7 @@ BEGIN
     -- Partidele unui document de plata (02.02, F3 4.2 pasul 6), pentru stornare: partida (blocata), daca a fost deja stornata (are o partida
     -- inversa) si alocarile ei active. @SourceLineKey NULL = toate partile documentului; partidele inverse ('...#S') nu se intorc.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Items TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @Items (Id)

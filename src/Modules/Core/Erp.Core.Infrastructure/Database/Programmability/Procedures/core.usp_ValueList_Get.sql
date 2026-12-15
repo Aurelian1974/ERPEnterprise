@@ -4,6 +4,7 @@ AS
 BEGIN
     -- O lista de valori cu grupele si valorile ei (inclusiv cele inactive): antetul, grupele (cu arborele), valorile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id, l.Code, l.Name, l.ProducerPartnerId, p.Name AS ProducerName, l.IsActive, l.RowVersion,
            (SELECT COUNT(*) FROM core.ValueListGroup AS g WHERE g.ValueListId = l.Id AND g.IsActive = 1) AS Groups,

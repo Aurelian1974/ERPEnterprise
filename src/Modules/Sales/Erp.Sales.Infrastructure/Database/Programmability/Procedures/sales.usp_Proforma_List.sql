@@ -10,6 +10,7 @@ AS
 BEGIN
     -- Proformele firmei (V3 3.11), pe portofoliul utilizatorului; cele mai noi primele (cel mult 500).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     SELECT TOP (500) p.Id, p.Number, p.DocDate, p.DueDate, p.Kind, p.PartnerId, pa.Name AS PartnerName, p.SalesOrderId, o.Number AS SalesOrderNumber,
            p.CurrencyCode, p.TotalAmount, p.PaidAmount, p.[Status]

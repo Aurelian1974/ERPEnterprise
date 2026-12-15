@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Lista inventarelor (02.15 M7 3.1; pasul M7.1; ecranul m7-01), cele mai noi intai, cu progresul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, t.Code AS TransactionCode, c.CountDate, c.DueDate, c.Status,
            (SELECT COUNT(*) FROM fa.AssetCountLine WHERE AssetCountId = c.Id) AS Lines,

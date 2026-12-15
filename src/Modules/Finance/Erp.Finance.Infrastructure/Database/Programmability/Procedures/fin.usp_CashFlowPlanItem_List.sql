@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Sumele planificate ale firmei (F5 3.5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id, p.CategoryId, c.Code AS CategoryCode, c.Name AS CategoryName, c.Direction, p.Description, p.CurrencyCode, p.Amount,
            p.TreasuryAccountId, a.Code AS TreasuryAccountCode, p.FirstDate, p.Recurrence, p.RecurrenceDay, p.EndDate, p.IsActive, p.Probability,

@@ -7,6 +7,7 @@ BEGIN
     -- Soldul unui cont de trezorerie la sfarsitul zilei @Day (F1 6): soldul final al ultimei zile cu activitate pana la ea; ziua e inchisa
     -- daca are rand inchis. Pentru valuta, echivalentul in lei se calculeaza in C# cu cursul zilei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS TreasuryAccountId, a.CompanyId, a.CurrencyCode, ISNULL(last.ClosingBalance, 0) AS Balance,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM fin.CashRegisterDay AS r WHERE r.TreasuryAccountId = a.Id AND r.[Day] = @Day AND r.Status = 2)

@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Opreste sau reporneste generarea unui sablon (C2 3.8); RowVersion (51842).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE fin.RecurringEntryTemplate SET IsActive = @IsActive, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id AND CompanyId = @CompanyId AND RowVersion = @RowVersion;

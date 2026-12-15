@@ -7,6 +7,7 @@ BEGIN
     -- cu luna de inceput cel tarziu luna ceruta), cu unitatea, totalul estimat, cumulatul pana la luna, citirea lunii anterioare si a lunii, sursa,
     -- cota planului pe BOOK in luna si daca luna e deja amortizata (citirea nu se mai schimba).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS AssetId, a.InventoryNumber, a.Name, p.UnitsBasis, b.UnitsTotal,
            ISNULL((SELECT SUM(x.Units) FROM fa.AssetUsageReading AS x WHERE x.AssetId = a.Id AND x.PeriodMonth >= b.DepreciationStart

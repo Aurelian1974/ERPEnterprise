@@ -9,6 +9,7 @@ BEGIN
     -- ale firmei, cu antetul comenzii si restul de facturat: cantitatea fara partea inchisa (plus stornarile, ca sursa legaturilor) minus legaturile INVOICE
     -- in ciorna sau active, fara cele ale facturii @ExcludeInvoiceId.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT o.Id AS SalesOrderId, o.Number, o.[Status] AS OrderStatus, o.PartnerId, o.PayerPartnerId, o.DeliveryPointId, o.CurrencyCode, o.CustomerOrderRef,
            o.PaymentTermDays, o.PaymentMethodId, o.SalesAgentId, l.Id AS LineId, l.ItemVariantId, CAST(ISNULL(i.IsStockable, 0) AS bit) AS IsStockable, l.UomId,
            l.Qty, l.QtyBase, l.ListPrice, l.UnitPrice, l.ManualDiscountPct AS DiscountPct, l.VatRateId, ISNULL(l.VatPercent, 0) AS VatPercent, l.NetAmount,

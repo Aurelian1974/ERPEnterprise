@@ -7,6 +7,7 @@ BEGIN
     -- telesales 5 %, key account 7 % discount manual; nivelul 1 seful vanzarilor: manual pana la 15 %, total pana la 35 %, marja pana la 3 %, sub cost cu
     -- motiv; nivelul 2 directorul comercial fara limite. Firma le schimba din configurare; nu se recreeaza.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM sales.SalesSettings WHERE CompanyId = @CompanyId AND PriceRulesSeeded = 0)
         RETURN;

@@ -6,6 +6,7 @@ BEGIN
     -- Documentul de casa cu liniile lui (macheta f1-03) si datele necesare validarii: casa (serii, punct de lucru), tipul partenerului
     -- (plafoane PJ / PF) si, pe linii, sensul si categoria de plafon a tipului de operatiune.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.CompanyId, d.TreasuryAccountId, a.Code AS TreasuryAccountCode, a.Name AS TreasuryAccountName, a.BranchId, a.ReceiptSeriesId,
            a.CashInSeriesId, a.CashOutSeriesId, d.Kind, d.Number, d.DocumentDate, d.Status, d.PartnerId, p.Name AS PartnerName,

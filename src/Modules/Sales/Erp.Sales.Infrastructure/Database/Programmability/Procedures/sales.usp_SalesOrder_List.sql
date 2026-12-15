@@ -15,6 +15,7 @@ BEGIN
     -- risc (acoperirea calculata azi e dupa data promisa); „intarziata” = o livrare cu data promisa (sau ceruta, fara promisiune) trecuta.
     -- @Attention: 1 doar cele in risc, 2 doar cele intarziate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     DECLARE @Like nvarchar(102) = N'%' + NULLIF(LTRIM(RTRIM(@Search)), N'') + N'%';

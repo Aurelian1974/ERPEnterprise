@@ -9,6 +9,7 @@ BEGIN
     -- Lista ecranului Gestiuni (02.05, S1 11; macheta s1-01), cu filtrele pe tip, locatie si stare. @Search vine deja escapat pentru LIKE.
     -- Restrangerea pe gestiunile permise (DimensionScope) o face apelantul, dupa DimensionValueId.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT w.Id, w.Code, w.Name, w.Kind, w.ValuationBasis, w.LocationId, l.Name AS LocationName, w.ThirdPartyId, p.Name AS ThirdPartyName,
         w.NegativeStockPolicy, w.Purpose, w.DimensionValueId, w.IsBlocked, w.IsActive

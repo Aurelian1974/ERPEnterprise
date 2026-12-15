@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Refuzul furnizorului (02.04 A2 4.4 pasul 3): doar pentru un furnizor invitat la o cerere trimisa, care nu are oferta inregistrata (53111 daca nu e invitat).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM purch.Rfq WHERE Id = @Id AND CompanyId = @CompanyId AND [Status] = 3)
         THROW 53102, N'Refuzul se înregistrează pe o cerere trimisă și neatribuită.', 1;

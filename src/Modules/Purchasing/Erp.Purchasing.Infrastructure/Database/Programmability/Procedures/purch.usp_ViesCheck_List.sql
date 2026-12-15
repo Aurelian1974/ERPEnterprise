@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Verificarile VIES ale firmei (raportul „Verificari VIES”, 02.04 A6 10): ultimele intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) Id, PartnerId, CountryCode, VatNumber, RequestDate, IsValid, TraderName, TraderAddress, ConsultationNumber, ErrorMessage, CheckedAt
     FROM purch.ViesCheck

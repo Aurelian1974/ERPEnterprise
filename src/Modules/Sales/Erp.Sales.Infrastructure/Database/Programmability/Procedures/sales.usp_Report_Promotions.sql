@@ -11,6 +11,7 @@ BEGIN
     -- liniile cu regula (direct sau prin aviz; regula de nivel document acopera toate liniile documentului). @AgentId restrange la documentele agentului,
     -- cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #G (DiscountRuleId int NOT NULL, DocumentType tinyint NOT NULL, DocumentId bigint NOT NULL, LineId bigint NULL, AmountRon decimal(19,2) NOT NULL);
 

@@ -10,6 +10,7 @@ BEGIN
     --     cu gestiune pe linie, pe gestiune, cont si nota (cele mai mari 50 pe gestiune);
     --   2 evenimentele tipurilor date ramase in coada „De contat” (neconturate), cu data contabila pana la @AsOf, pe gestiunile din liniile lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date = ISNULL((SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @AsOf AND EndDate >= @AsOf),
         DATEFROMPARTS(YEAR(@AsOf), 1, 1));

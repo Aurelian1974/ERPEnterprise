@@ -8,6 +8,7 @@ BEGIN
     -- liniile (si cele fara gestiune), grupat pe angajatul liniei (NULL = fara angajat). Folosit de comparatia preluarii initiale a obiectelor de inventar
     -- in folosinta cu soldul 8035, in total si pe persoana (02.15 M6.4, 65790; plan 5.1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date = ISNULL((SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @AsOf AND EndDate >= @AsOf),
         DATEFROMPARTS(YEAR(@AsOf), 1, 1));

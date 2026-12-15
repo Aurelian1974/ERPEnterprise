@@ -7,6 +7,7 @@ BEGIN
     -- 30 000 lei, key account pana la 150 000 lei, fara zile de plata peste conditiile clientului; nivelul 1 seful vanzarilor pana la 500 000 lei si 30 de
     -- zile; nivelul 2 directorul comercial fara limite. Firma le schimba sau le sterge din configurare; nu se recreeaza.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM sales.SalesSettings WHERE CompanyId = @CompanyId AND ApprovalRulesSeeded = 0)
         RETURN;

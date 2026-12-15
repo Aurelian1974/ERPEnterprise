@@ -10,6 +10,7 @@ BEGIN
     -- Clasa ABC si procentul cumulat le calculeaza aplicatia. @BuyerId: doar furnizorii atribuiti achizitorului (BuyerDataScope).
     -- Pe furnizorul si varianta efective (N5.7): ale celor unite se aduna la cele pastrate (core.v_PartnerEffective, core.v_ItemVariantEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH F AS (
         SELECT f.CompanyId, f.FactType, f.FactDate, f.ValueRon, f.QtyBase, f.FullCostRon, f.DocType, f.DocId,

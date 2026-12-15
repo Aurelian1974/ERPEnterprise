@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Acordurile de rabat ale firmei (V2 3.11, macheta v2-07), cu ultima estimare a jobului zilnic (rulaj, prag atins, rabat estimat, urmatorul prag).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT a.Id, a.Code, a.Name, a.PartnerId, p.Name AS PartnerName, a.PeriodKind, a.Basis, a.IsRetroactive, a.ValidFrom, a.ValidTo, a.[Status],
            x.PeriodStart, x.PeriodEnd, x.AccrualDate, x.Turnover, x.TierPct, x.RebateAmount, x.NextThreshold
     FROM sales.RebateAgreement AS a

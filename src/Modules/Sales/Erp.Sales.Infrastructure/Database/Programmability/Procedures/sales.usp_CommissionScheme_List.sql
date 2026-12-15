@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Schemele de comision ale firmei (02.03, V7 3.4), cu pragurile, grupele excluse si numarul agentilor care le folosesc.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.Code, s.Name, s.Basis, s.RatePct, s.TargetBonusPct, s.TargetBonusBasis, s.LateCollectionDays, s.ValidFrom, s.ValidTo, s.IsActive, s.RowVersion,
            (SELECT COUNT(*) FROM sales.SalesAgent AS a WHERE a.CommissionSchemeId = s.Id) AS AgentCount,

@@ -6,6 +6,7 @@ BEGIN
     -- Fisa utilizatorului (machetele 06b, 06c): contul, angajatul legat sau organizatia externa, starea de securitate din ids
     -- (fara hash-uri) si atribuirile de roluri. Contul tehnic „system” (Id = 1) nu se deschide.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT u.Id, u.SubjectId, u.UserName, u.DisplayName, u.FirstName, u.LastName, u.Email, u.Phone, u.IsActive, u.IsSystem, u.IsEmployee,
            u.EmployeeId, e.EmployeeNo, e.CompanyId AS EmployeeCompanyId, ec.Name AS EmployeeCompanyName, b.Name AS EmployeeBranchName,

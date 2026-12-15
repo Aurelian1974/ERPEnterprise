@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Vizibilitatea utilizatorului in firma (02.03, V1 3.7): scopul, agentul lui si, daca s-a dat un client, daca il vede (la scop 1 mereu).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Scope, s.AgentId,
            CAST(CASE WHEN s.Scope = 1 OR @PartnerId IS NULL

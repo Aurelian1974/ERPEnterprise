@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Anularea unei ciorne (9) sau inchiderea necesarului (4); liniile nu mai sunt deschise.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Old tinyint = (SELECT [Status] FROM purch.PurchaseNeed WHERE Id = @Id AND CompanyId = @CompanyId);
     IF @Old IS NULL OR (@Status = 9 AND @Old <> 1)
         THROW 53102, N'Necesarul nu există sau nu mai e în ciornă.', 1;

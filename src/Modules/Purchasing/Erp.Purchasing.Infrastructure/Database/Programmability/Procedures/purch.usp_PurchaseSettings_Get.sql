@@ -5,6 +5,7 @@ BEGIN
     -- Setarile de achizitii ale firmei (02.04, A1 3.7). Firma fara rand primeste valorile implicite ale tabelului, cu RowVersion zero;
     -- randul se creeaza la activarea modulului (purch.usp_PurchaseSettings_Ensure) sau la prima salvare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT AllowInvoiceWithReceipt, ReceiptTolerancePct, UnderDeliveryAutoClosePct, RequiresOrder, RequiresOrderAboveAmount, BlindReceipt,
            ReceiptDateRule, PriceVarianceTolerancePct, PriceVarianceToleranceAmount, QtyVarianceTolerancePct, EInvoiceAutoMatch,

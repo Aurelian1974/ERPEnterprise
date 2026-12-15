@@ -8,6 +8,7 @@ BEGIN
     -- locul, de cand le are si valoarea bruta BOOK curenta (Kind 'MF'), apoi obiectele de inventar in folosinta ei la data, din jurnal (Kind 'OB':
     -- numarul individual sau codul articolului, cantitatea si valoarea pozitiei). Anexa la fisa postului sau la lichidare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT 'MF' AS Kind, a.Id, a.InventoryNumber, a.Name, g.Code AS AssetGroupCode, a.SerialNumber, l.Name AS LocationName, p.ValidFrom AS Since,
            ISNULL(v.GrossValue, 0) AS BookGross, CAST(1 AS decimal(19,6)) AS Quantity, a.InventoryNumberKey AS SortKey

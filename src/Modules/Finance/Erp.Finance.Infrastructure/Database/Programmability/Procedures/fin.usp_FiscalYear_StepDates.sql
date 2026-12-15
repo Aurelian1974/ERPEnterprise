@@ -6,6 +6,7 @@ BEGIN
     -- Datele pasilor inchiderii anului (C3 3.6; macheta c3-05; Fin 1.28), NULL pentru pasii nefacuti: impozitul pe profit contat (trimestrul 4),
     -- rezerva legala contata, ultima luna a anului inchisa, anul inchis, ultima repartizare a profitului validata, anul blocat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT
         (SELECT c.PostedAt FROM fin.ProfitTaxComputation AS c WHERE c.CompanyId = @CompanyId AND c.[Year] = @Year AND c.Quarter = 4 AND c.EntryId IS NOT NULL) AS ProfitTaxPostedAt,

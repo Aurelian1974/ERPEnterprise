@@ -7,6 +7,7 @@ BEGIN
     -- Diferentele inventarului dupa inchiderea numararii (02.05, S6 3.4; macheta s6-03): pe cheie, scripticul, fapticul, diferenta, costul unitar,
     -- valoarea si partile stabilite (3.5–3.7), cu seria gasita in alta gestiune marcata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, d.LotId, lot.LotCode, lot.ExpiryDate, d.NewLotCode, d.NewExpiryDate, d.SerialId,
         ser.SerialNo, d.BinCode, d.BookQty, d.CountedQty, d.DiffQty, d.UnitCost, d.DiffValue, d.IsForeignSerial, d.ShrinkageQty, d.CompensatedQty,

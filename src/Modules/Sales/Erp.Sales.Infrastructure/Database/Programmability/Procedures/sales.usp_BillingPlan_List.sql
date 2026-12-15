@@ -10,6 +10,7 @@ BEGIN
     -- valabile la inceputul perioadei urmatoare). IndexationDue: planul activ indexat dupa IPC sau curs, cu aniversarea ajunsa la @OnDate
     -- (indicele sau cursul lipseste, ori urmatoarea factura il aplica). Cautarea dupa numar (fara majuscule exacte, SQL-24), client sau contract.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT b.Id, b.Number, b.PartnerId, p.Name AS PartnerName, b.ContractRef, b.CurrencyCode, b.Frequency, b.IntervalCount, b.StartDate, b.EndDate,
            b.NextBillingDate, b.[Status],
            CAST(ISNULL((SELECT SUM(ROUND(l.Qty * l.UnitPrice, 2)) FROM sales.BillingPlanLine AS l

@@ -9,6 +9,7 @@ BEGIN
     -- Portofoliul de efecte (macheta f3-06): pe directie, active (in portofoliu sau depuse), scadente pana la o data, pe anul emiterii;
     -- intai cele cu scadenta cea mai apropiata. Al doilea set: totalurile cartonaselor (in portofoliu, depuse, emise de platit, refuzate in an).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) c.Id, c.PartnerId, p.Name AS PartnerName, c.Direction, c.Kind, c.Series, c.Number, c.Amount, c.CurrencyCode, c.IssueDate, c.MaturityDate,
         c.Status, ta.Code AS TreasuryAccountCode

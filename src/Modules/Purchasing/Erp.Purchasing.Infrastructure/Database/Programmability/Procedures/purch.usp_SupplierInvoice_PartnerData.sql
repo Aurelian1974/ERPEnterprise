@@ -6,6 +6,7 @@ BEGIN
     -- Datele furnizorului pentru factura (02.04, A5 3.2, 4.7): tara si atributele fiscale (TVA, TVA la incasare, inactiv ANAF) din Nucleu, blocarea si termenul de plata
     -- din conditiile lui in firma. Fara rand: furnizorul nu exista.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id AS PartnerId, p.CountryCode, ISNULL(c.IsEu, 0) AS IsEu, p.VatPayer, p.VatOnCollection, p.AnafInactive, p.IsActive, p.IsSupplier,
            ISNULL(t.IsBlocked, 0) AS IsBlocked, t.PaymentTermDays, t.CurrencyCode AS TermsCurrencyCode

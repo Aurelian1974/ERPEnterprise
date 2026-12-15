@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Denumirea articolului pentru un document (IItemCatalog): traducerea in limba ceruta, daca exista, altfel denumirea in romana.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT COALESCE(t.Name, i.Name) AS Name
     FROM core.Item AS i

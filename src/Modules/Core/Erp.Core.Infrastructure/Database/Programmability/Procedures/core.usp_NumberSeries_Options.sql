@@ -12,6 +12,7 @@ BEGIN
     -- punctului de lucru, cu numarul urmator; ProposedSeriesId = seria din prima regula potrivita, altfel cea implicita. Doar citire:
     -- numarul se aloca la validare (usp_NumberSeries_Next).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Year smallint = YEAR(@DocumentDate);
     DECLARE @DocumentTypeId int = (SELECT Id FROM core.DocumentType WHERE Code = @DocumentTypeCode);

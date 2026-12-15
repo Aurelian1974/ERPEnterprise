@@ -9,6 +9,7 @@ BEGIN
     -- al hotararii, pana la data ei, minus repartizarile inca in ciorna. Apoi conturile planului romanesc (Id, cod, frunza, activ), pentru
     -- verificarea conturilor din sablon.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearId int, @YearEnd date, @YearStatus tinyint;
     SELECT @YearId = Id, @YearEnd = EndDate, @YearStatus = Status FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND [Year] = @Year;

@@ -7,6 +7,7 @@ BEGIN
     -- Gestiunea propusa pe linia unui document la nivelul „depozit” (02.05, S1 3.8, decizia 8): regula pe articol, apoi pe grupa articolului
     -- (cea mai apropiata in arbore), apoi gestiunea implicita a depozitului. Doar gestiunile active din depozit; NULL daca nu gaseste.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @ItemId int, @GroupId int;
     SELECT @ItemId = i.Id, @GroupId = i.ItemGroupId FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId WHERE v.Id = @ItemVariantId;

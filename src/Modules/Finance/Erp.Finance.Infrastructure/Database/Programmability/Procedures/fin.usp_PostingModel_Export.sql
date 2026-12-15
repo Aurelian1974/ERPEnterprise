@@ -5,6 +5,7 @@ BEGIN
     -- Exportul Excel al modelelor de contare (C2 3.2, macheta c2-03): fiecare linie a fiecarei variante (si a celor oprite sau inlocuite), cu
     -- modelul, jurnalul, conditiile si perioada variantei, componenta, filtrele, partea, semnul, cheia si contul implicit.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.EventType, m.Name AS ModelName, j.Code AS JournalCode, v.Id AS VariantId, v.Priority, v.Name AS VariantName, v.RequiredFlags, v.ForbiddenFlags,
         v.PartnerKind, v.DocumentType, v.ValidFrom, v.ValidTo, v.IsActive, v.PreviousVariantId, l.LineNumber, l.Component, l.FilterVatCategory,

@@ -8,6 +8,7 @@ BEGIN
     -- Facturile e-Factura din SPV ale firmei pentru Finante (02.14, 4.6; I5): mesajele primite (P) sau trimise validate (T) descarcate, cu ZIP-ul;
     -- fereastra e dupa momentul ANAF, iar data emiterii din XML o filtreaza apelantul. Fara limita de randuri (comparatia P300 cere toata perioada).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Kind NOT IN ('P', 'T')
         THROW 55401, N'Facturile SPV sunt mesajele P sau T.', 1;

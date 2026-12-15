@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Intrarile firmei (02.15 M2 3.4), cele mai noi intai, cu numarul de fise si valoarea totala de intrare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id, i.Number, i.DocumentDate, t.Code AS TransactionCode, m.Code AS AcquisitionModeCode, i.PartnerId, p.Name AS PartnerName, i.Status,
            COUNT(l.Id) AS LineCount, ISNULL(SUM(l.IntakeValue + l.NonDeductibleVat + l.AdditionalCost), 0) AS TotalValue

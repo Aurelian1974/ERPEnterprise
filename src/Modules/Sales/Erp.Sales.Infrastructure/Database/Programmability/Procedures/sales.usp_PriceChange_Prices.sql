@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Preturile noi ale unei modificari aplicate, pentru evenimentul PreturiVanzareModificate (02.03, V2 5.1): lista, felul ei, data si liniile scrise.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.PriceListId, l.Kind, c.EffectiveFrom, x.ItemVariantId, x.ItemId, x.MinQty, x.Price, x.ValidTo
     FROM sales.PriceChange AS c

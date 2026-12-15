@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: conexiunile ANAF sunt ale instalarii; firmele legate se numara, nu se intorc.
     -- Conexiunile ANAF (02.14, 3.1) fara secrete (regula 2): doar daca exista secretul si token-urile, cu expirarile si firmele deservite.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Name, c.Environment, c.ClientId, c.RedirectUri, c.Status,
         CAST(CASE WHEN c.RefreshTokenProtected IS NULL THEN 0 ELSE 1 END AS bit) AS IsAuthorized,

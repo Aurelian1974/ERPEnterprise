@@ -6,6 +6,7 @@ BEGIN
     -- Recalculeaza frunzele unui plan (C1 2, regula 3): un cont activ fara copii activi primeste note; clasele si grupele planului
     -- romanesc (nivelurile 1 si 2) nu primesc niciodata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE a SET IsPostable = x.IsPostable
     FROM fin.GlAccount AS a

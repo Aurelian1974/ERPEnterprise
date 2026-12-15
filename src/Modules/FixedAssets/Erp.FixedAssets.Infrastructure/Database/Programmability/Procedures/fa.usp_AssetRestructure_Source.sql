@@ -9,6 +9,7 @@ BEGIN
     -- @Mode 1: compunerile in starile din @Statuses (JSON) cu tinta inca in curs de punere in functiune; @Mode 2: tintele compunerilor din @Ids (JSON),
     -- doar din firma data, cu starea documentului si cantitatea 1 (0 dupa stornare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT r.Id AS DocumentId, r.Number, r.DocumentDate AS DocDate, r.Status

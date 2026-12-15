@@ -8,6 +8,7 @@ BEGIN
     -- din fisa articolului. Cu @SourceModule, Id-urile sunt liniile sursa (SourceLineId) ale modulului apelant (portul AdjustInboundCostAsync).
     -- Tinta trebuie sa fie o intrare a firmei, nu o primire din transfer, nu o stornare si nestornata (54303).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Targets TABLE (RequestedId bigint PRIMARY KEY, MovementId bigint NULL);
     INSERT INTO @Targets (RequestedId, MovementId)

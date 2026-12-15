@@ -7,6 +7,7 @@ BEGIN
     -- Contul in care se importa un extras (02.02, F2 4.1): ales dupa Id sau dupa IBAN-ul din fisier, doar din firma curenta; cu
     -- formatul profilului bancar. Cautarea dupa IBAN ia doar conturile active de tip Banca, Card sau Depozit.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1) a.Id, a.Code, a.CurrencyCode, b.Iban, p.StatementFormat, p.CsvMapping
     FROM fin.TreasuryAccount AS a

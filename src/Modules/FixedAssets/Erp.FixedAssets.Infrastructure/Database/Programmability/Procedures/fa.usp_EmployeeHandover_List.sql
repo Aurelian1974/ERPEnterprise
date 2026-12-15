@@ -6,6 +6,7 @@ BEGIN
     -- Lista predarilor la plecare (02.15 M6 10 „Predari la plecare”; pasul M6.6): persoana, data plecarii, starea, pozitiile, cele rezolvate si suma
     -- de retinut la inchidere.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT h.Id, h.Number, h.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, h.OpenedOn, h.LeaveDate, h.Status, h.ChargeTotal,
            (SELECT COUNT(*) FROM fa.EmployeeHandoverItem AS i WHERE i.EmployeeHandoverId = h.Id) AS Items,

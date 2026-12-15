@@ -7,6 +7,7 @@ BEGIN
     -- perisabilitatea pe articol (norma, baza, admis, aplicat), perechile minus ↔ plus si imputarile pe persoane, la valoarea de inlocuire
     -- (diferentele) sau la diferenta de valoare (compensarile), cu TVA din cota articolului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM inv.InventoryCount WHERE Id = @Id AND CompanyId = @CompanyId)
         RETURN;

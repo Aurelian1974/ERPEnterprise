@@ -8,6 +8,7 @@ BEGIN
     -- (fa.usp_AssetDisposal_Get): soldul plus cota lunilor planului curent pana la luna iesirii inca neinregistrate. Fisa si componentele ei active
     -- (ies impreuna), insumate. Fisa inexistenta (65015).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Number nvarchar(30) = (SELECT InventoryNumber FROM fa.Asset WHERE Id = @AssetId AND CompanyId = @CompanyId);
     IF @Number IS NULL

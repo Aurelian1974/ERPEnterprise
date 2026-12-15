@@ -8,6 +8,7 @@ BEGIN
     -- sau din returul validat (FS-RT, la pretul cerut furnizorului). @Picks = JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}
     -- (cantitatea de baza aleasa in asistent). Doar documentele firmei; furnizorul, moneda si cursul vin din document.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty AS PickQtyBase, l.ItemVariantId, l.UomId, l.UomFactor, l.UnitPrice, l.DiscountPct, l.VatRateId,
            l.CostCenterId, l.ProjectId, r.PartnerId, r.CurrencyCode, r.ExchangeRate, it.IsStockable, r.Number AS SourceNumber,

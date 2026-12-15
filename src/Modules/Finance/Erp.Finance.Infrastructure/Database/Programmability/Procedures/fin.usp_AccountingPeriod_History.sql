@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Istoricul starilor unei luni (C3 3.2): inchideri si redeschideri, cu motiv, cine si cand.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT h.FromStatus, h.ToStatus, h.Reason, h.ChangedAt, u.DisplayName AS ChangedByName
     FROM fin.PeriodStatusHistory AS h

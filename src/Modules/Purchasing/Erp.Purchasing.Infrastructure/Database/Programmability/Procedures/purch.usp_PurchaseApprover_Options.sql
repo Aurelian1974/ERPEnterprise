@@ -5,6 +5,7 @@ BEGIN
     -- Aprobatorii care se pot alege in regulile de aprobare (02.04, A2 3.2; macheta a2-06): rolurile si utilizatorii activi, nesistem, cu un rol in firma
     -- (sau la nivelul instalarii). Seturile: 1 rolurile, 2 utilizatorii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Name FROM core.Role AS r ORDER BY r.Name;
 

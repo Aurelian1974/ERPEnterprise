@@ -6,6 +6,7 @@ BEGIN
     -- Dupa comenzile din oferte (02.04 A2 3.4, 3.5): oferta acceptata cu toate liniile acceptate preluate pe ORDER se inchide; cererea atribuita cu toate ofertele
     -- acceptate inchise se inchide.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE q SET [Status] = 4
     FROM purch.SupplierQuotation AS q

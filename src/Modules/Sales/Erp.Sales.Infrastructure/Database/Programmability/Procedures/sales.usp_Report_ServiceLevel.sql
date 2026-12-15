@@ -10,6 +10,7 @@ BEGIN
     -- vanzarile pierdute pe motiv si pe articol, apoi clientii cu cele mai multe linii (OTIF si umplerea pe client, macheta v7-05). @AgentId restrange la comenzile agentului, cu @Team si la ale echipei lui.
     -- Pe partenerul si varianta efective (N5.7): ale celor unite se aduna la cele pastrate (core.v_PartnerEffective, core.v_ItemVariantEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT COUNT(*) AS Lines, ISNULL(SUM(CASE WHEN s.IsOnTime = 1 AND s.IsComplete = 1 THEN 1 ELSE 0 END), 0) AS Otif,
            ISNULL(SUM(CASE WHEN s.IsOnTime = 1 THEN 1 ELSE 0 END), 0) AS OnTime, ISNULL(SUM(CASE WHEN s.IsComplete = 1 THEN 1 ELSE 0 END), 0) AS Complete,

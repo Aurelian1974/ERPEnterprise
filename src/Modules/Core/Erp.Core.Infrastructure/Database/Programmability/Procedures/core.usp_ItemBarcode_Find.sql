@@ -5,6 +5,7 @@ BEGIN
     -- Codurile de bare existente dintre cele date (coloana Code a listei), cu articolul lor: la import, un cod de bare folosit de
     -- alt articol e eroare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT b.Barcode, b.ItemId, i.Code AS ItemCode
     FROM core.ItemBarcode AS b

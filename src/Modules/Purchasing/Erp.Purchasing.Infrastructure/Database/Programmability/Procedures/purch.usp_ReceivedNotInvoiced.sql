@@ -7,6 +7,7 @@ BEGIN
     -- cantitatea acceptata care nu e inca preluata de o factura (legaturile INVOICE active). Fractiunea nefacturata a fiecarei linii se aplica valorii ei; NIR-ul
     -- complet facturat dispare. Facturile nerecepționate (cu minus) se adauga la A5. Liniile stornate (A4 4.10) nu mai apar de la data NIR-ului de stornare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.PartnerId, r.Id AS DocumentId, CAST('GoodsReceipt' AS varchar(20)) AS DocumentType, r.Number, r.ReceiptDate AS [Date],
            CAST(SUM(l.NetAmountRon * x.Open_) AS decimal(19,4)) AS NetAmountRon, CAST(SUM(l.VatAmountRon * x.Open_) AS decimal(19,4)) AS VatAmountRon

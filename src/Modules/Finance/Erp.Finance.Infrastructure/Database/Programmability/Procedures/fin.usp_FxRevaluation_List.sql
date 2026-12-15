@@ -6,6 +6,7 @@ BEGIN
     -- Rularile de reevaluare ale firmei, cele mai noi intai (macheta f4-01), cu numarul de linii si daca au aparut alocari in luna dupa
     -- generare (ciorna de regenerat).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (120) r.Id, r.Number, r.PeriodYear, r.PeriodMonth, r.RevaluationDate, r.RateDate, r.Status, r.TotalGainRon, r.TotalLossRon,
         (SELECT ISNULL(SUM(l.DifferenceRon), 0) FROM fin.FxRevaluationLine AS l WHERE l.RunId = r.Id) AS NetRon,

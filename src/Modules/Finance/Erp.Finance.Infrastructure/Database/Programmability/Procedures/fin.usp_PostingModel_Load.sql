@@ -7,6 +7,7 @@ BEGIN
     -- Modelul activ al unui tip de eveniment (C2 4.1 pasul 2): antetul cu jurnalul, variantele active in vigoare la data contabila si liniile
     -- lor, cu codul contului implicit. Fara rand daca tipul nu are model activ.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.Id, m.EventType, m.JournalId
     FROM fin.PostingModel AS m

@@ -19,6 +19,7 @@ BEGIN
     -- 3 ISalesOrderQueries.Get: rezumatul comenzii (@Id, fara filtru de firma: apelantul e in firma comenzii);
     -- 4 IProjectedFlowSource: iesirile neacoperite de rezervare (livrarile din afara orizontului) pe zi, intre @From si @To.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT x.SalesOrderId, o.Number, x.ScheduleId, o.PartnerId, x.ItemVariantId, x.WarehouseId, x.OpenQtyBase, x.RequestedDate AS RequiredDate,

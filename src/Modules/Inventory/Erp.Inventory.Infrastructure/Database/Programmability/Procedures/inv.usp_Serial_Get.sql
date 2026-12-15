@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa seriei (02.05, S4 10; macheta s4-04): bucata, identificatorii ei, istoricul corectarilor si toate miscarile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id AS SerialId, s.SerialNo, s.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, s.Status, s.WarehouseId, w.Code AS WarehouseCode,
         s.LotId, l.LotCode, s.SoldAt, s.SoldToPartnerId, p.Name AS SoldToName, s.WarrantyUntil, s.IsCapturedAtIssue

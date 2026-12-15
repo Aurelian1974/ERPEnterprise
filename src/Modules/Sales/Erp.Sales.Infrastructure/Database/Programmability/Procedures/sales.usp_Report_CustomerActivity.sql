@@ -11,6 +11,7 @@ BEGIN
     -- si DecliningCustomerPct se aplica in aplicatie. @AgentId restrange la vanzarile si comenzile agentului, cu @Team si la ale echipei lui.
     -- Pe partenerul efectiv (N5.7): vanzarile celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @PrevFrom date = DATEADD(YEAR, -1, @From), @PrevTo date = DATEADD(YEAR, -1, @To);
 

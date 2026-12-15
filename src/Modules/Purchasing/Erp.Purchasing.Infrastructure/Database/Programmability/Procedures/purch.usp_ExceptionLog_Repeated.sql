@@ -8,6 +8,7 @@ BEGIN
     -- Raportul „Exceptii repetate” (02.04 A7 3.5): furnizorul, articolul (varianta liniei de comanda, NIR sau factura; fara linie = la nivel de document) si tipul
     -- exceptiei care apar de cel putin @MinOccurrences ori in perioada, cu numarul de luni (ora Romaniei) in care apar, valoarea si ultima aparitie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH x AS (
         SELECT e.PartnerId, e.ExceptionCode, e.AmountRon, e.OccurredAt,

@@ -8,6 +8,7 @@ BEGIN
     -- Lista avizelor furnizorilor (02.04, A4 4.1, 10): dupa stare si furnizor; @OnlyPending = doar avizele sosite si cele in receptie („Avize nerecepționate”),
     -- cu cantitatea de baza de pe aviz si cea receptionata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT n.Id, n.Number, n.PartnerId, p.Name AS PartnerName, n.WarehouseId, n.SupplierDocNo, n.SupplierDocDate, n.ArrivedAt, n.[Status], n.TransportUit,
            (SELECT SUM(l.QtyBase) FROM purch.SupplierDeliveryNoteLine AS l WHERE l.NoteId = n.Id) AS QtyBase,

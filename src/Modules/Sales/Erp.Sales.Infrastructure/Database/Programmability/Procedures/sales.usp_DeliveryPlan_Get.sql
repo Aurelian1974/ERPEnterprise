@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Planul de livrare (02.03, V4 3.4, ecranul v4-01): antetul cu vehiculul si capacitatea, opririle si avizele lor (cu UIT-ul), dispozitiile planului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id, p.Number, p.PlanDate, p.WarehouseId, p.VehicleId, v.PlateNo, v.CapacityKg, v.StrictCapacity, p.DriverUserId, p.DriverName,
            p.CarrierPartnerId, p.TrailerNo, p.[Status], p.TotalGrossWeightKg, p.TotalValueRon, p.Note, p.DispatchedAt, p.CompletedAt, p.RowVersion

@@ -11,6 +11,7 @@ BEGIN
     -- Cu @EffectiveMonth (operatiile M4, decizia 3 a detalierii M4): PlannedBeforeEffect = suma planului curent intre prima luna neamortizata si luna
     -- efectului, care ramane neschimbata, si lunile lui (cele fara rand, suspendate in conservare, nu consuma durata); versiunea noua incepe din luna efectului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Books TABLE (AssetBookId bigint NOT NULL PRIMARY KEY);
     IF @OnlyMissing = 1

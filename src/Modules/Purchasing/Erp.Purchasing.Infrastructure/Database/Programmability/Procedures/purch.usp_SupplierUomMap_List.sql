@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Maparile UM-ului furnizorului (02.04, A1 3.5): cele pe varianta dupa cele generale.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.Id, m.PartnerId, m.SupplierUomCode, m.ItemVariantId, v.Code AS VariantCode, m.UomId, u.Code AS UomCode, m.RowVersion
     FROM purch.SupplierUomMap AS m

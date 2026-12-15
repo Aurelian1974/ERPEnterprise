@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Regulile de discount ale firmei (V2 3.6, macheta v2-03): starea afisata e Expirata (4) dupa ValidTo; cautarea dupa cod (fara diferenta de majuscule).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Key nvarchar(51) = UPPER(LTRIM(RTRIM(ISNULL(@Search, N'')))) + N'%';
     SELECT r.Id, r.Code, r.Name, r.Kind, r.[Level], r.Calc, r.[Value], r.MaxValue, r.IsPromotion, r.Priority, r.ValidFrom, r.ValidTo,
            CAST(CASE WHEN r.[Status] = 2 AND r.ValidTo < @Today THEN 4 ELSE r.[Status] END AS tinyint) AS [Status],

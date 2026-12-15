@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Calendarul fiscal al firmei (C4 3.7): termenele noi se adauga, cele existente isi actualizeaza scadenta si sfarsitul perioadei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     MERGE fin.TaxCalendarItem AS target
     USING (SELECT FormCode, PeriodFrom, PeriodTo, DueDate FROM OPENJSON(@Items) WITH (FormCode varchar(10) '$.formCode', PeriodFrom date '$.periodFrom',
         PeriodTo date '$.periodTo', DueDate date '$.dueDate')) AS source

@@ -7,6 +7,7 @@ BEGIN
     -- Ecranul Casa (macheta f1-02): ziua aleasa a casei (sold de inceput, incasari, plati, sold, starea), prima zi deschisa si documentele
     -- zilei in ordinea validarii (ciornele la sfarsit). O zi fara activitate are soldul de inceput = soldul final al zilei anterioare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.TreasuryAccount WHERE Id = @TreasuryAccountId AND CompanyId = @CompanyId)
         RETURN;

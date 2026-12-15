@@ -7,6 +7,7 @@ BEGIN
     -- Ce s-a returnat deja de pe un aviz (02.03, V6 regula 3), fara returul dat si fara cele anulate: pe linie si pe lotul avizului. Returul neprimit
     -- inca tine cantitatea anuntata, cel primit pe cea primita.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT rl.DeliveryNoteLineId AS Id, SUM(CASE WHEN r.[Status] IN (1, 2) THEN rl.QtyAnnounced ELSE rl.QtyReceived END) AS ReturnedQtyBase
     FROM sales.CustomerReturnLine AS rl JOIN sales.CustomerReturn AS r ON r.Id = rl.ReturnId

@@ -6,6 +6,7 @@ BEGIN
     -- Avansurile de regularizat pe o factura (02.04, A5 4.9): facturile de avans validate ale comenzilor din spatele liniilor ei (linia comenzii, direct sau prin NIR), cu
     -- restul fara TVA = avansul − regularizarile facturilor validate (fara factura data), in ordinea datei. Doar avansurile cu rest pozitiv.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Orders AS (
         SELECT DISTINCT pl.OrderId

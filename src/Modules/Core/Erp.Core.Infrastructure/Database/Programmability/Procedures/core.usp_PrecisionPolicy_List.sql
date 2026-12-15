@@ -4,6 +4,7 @@ BEGIN
     -- Configurare › Precizie (macheta 07d): politicile, apoi unde se aplica fiecare (firmele care o au implicita) si numarul
     -- articolelor cu zecimale proprii (nivelul „articol” din ierarhie; listele de preturi vin cu Vanzarile).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id, p.Code, p.Name, p.PricePrecision, p.QuantityPrecision, p.AmountPrecision, p.RoundingMode, p.IsActive,
            (SELECT COUNT(*) FROM core.Company AS c WHERE c.DefaultPrecisionPolicyId = p.Id) AS CompanyCount, p.RowVersion

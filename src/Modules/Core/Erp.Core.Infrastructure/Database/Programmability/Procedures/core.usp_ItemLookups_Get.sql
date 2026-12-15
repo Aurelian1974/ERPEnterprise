@@ -5,6 +5,7 @@ BEGIN
     -- Nomenclatoarele articolelor (fisa articolului si Configurare › Nomenclatoare): cote TVA, UM, seturi de UM cu liniile lor,
     -- grupe de articole; UsageCount = cate articole le folosesc (o cota sau o UM folosita nu se mai modifica).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT v.Id, v.Code, v.Name, v.[Percent], v.Category, v.ValidFrom, v.ValidTo,
            (SELECT COUNT(*) FROM core.Item AS i WHERE i.DefaultVatRateId = v.Id) AS UsageCount, v.RowVersion

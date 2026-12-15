@@ -6,6 +6,7 @@ BEGIN
     -- Starea liniilor dupa comenzile generate (02.04 A2 4.3 pasul 5): linia cu tot restul consumat pe ORDER (activ sau in ciorna) sau inchisa nu mai e deschisa;
     -- necesarul cu toate liniile consumate se inchide.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE l SET IsOpen = CASE WHEN l.QtyBase - ISNULL(c.Qty, 0) - ISNULL(x.ClosedQty, 0) > 0 THEN 1 ELSE 0 END
     FROM purch.PurchaseNeedLine AS l

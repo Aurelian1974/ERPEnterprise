@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Loturile de confirmari (cele mai noi intai, cu numaratorile pe stare) si confirmarile unui lot (implicit ultimul), pentru macheta f3-07.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (50) b.Id, b.Number, b.AsOfDate, b.Role, b.MinBalance, b.SentAt, COUNT(c.Id) AS Total,
         SUM(CASE WHEN c.ResponseStatus = 2 THEN 1 ELSE 0 END) AS Confirmed, SUM(CASE WHEN c.ResponseStatus = 3 THEN 1 ELSE 0 END) AS Contested,

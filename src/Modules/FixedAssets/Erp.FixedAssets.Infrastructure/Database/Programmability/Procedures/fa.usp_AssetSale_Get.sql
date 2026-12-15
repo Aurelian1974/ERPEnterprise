@@ -7,6 +7,7 @@ BEGIN
     -- Fisele cerute de liniile facturii FV-MF (02.15 M5 3.2, pasul M5.3): numarul, denumirea, centrul de cost la @Date si starea; doar ale firmei
     -- (cele lipsa nu apar). Rezervarea si verificarile de iesire le face fa.usp_AssetSale_Reserve.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS AssetId, a.InventoryNumber, a.Name,
            (SELECT TOP (1) p.CostCenterId FROM fa.AssetPlacement AS p

@@ -6,6 +6,7 @@ BEGIN
     -- Articolele de tip obiect de inventar (ItemType 9) pentru darea in folosinta manuala (m6-02; pasul M6.1): cautare prefix pe cod sau denumire
     -- (SARGable, SQL-24/25), numai articolele active.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Prefix nvarchar(101) = CASE WHEN NULLIF(LTRIM(RTRIM(@Search)), N'') IS NULL THEN NULL ELSE LTRIM(RTRIM(@Search)) + N'%' END;
 

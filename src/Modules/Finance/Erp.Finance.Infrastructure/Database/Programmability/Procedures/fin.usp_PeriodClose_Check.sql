@@ -10,6 +10,7 @@ BEGIN
     -- care nu au ajuns la contare); CASH_DAYS zile de casa deschise; POSTING_QUEUE coada „De contat” in luna; DRAFT_ENTRIES ciorne de note;
     -- RECONCILIATION diferentele de concordanta (fin.usp_Reconciliation_Get); BANK_STATEMENTS extrasele lunii; FX_REVALUATION reevaluarea lunii; PROFIT_TAX impozitul pe profit al anului contat (ultima luna a anului financiar); ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Code = 'PREV_PERIOD'
         SELECT TOP (1) CONCAT(N'Luna care începe la ', CONVERT(char(10), StartDate, 104), N' nu e închisă.') AS Message, CAST(NULL AS nvarchar(100)) AS DocumentRef,

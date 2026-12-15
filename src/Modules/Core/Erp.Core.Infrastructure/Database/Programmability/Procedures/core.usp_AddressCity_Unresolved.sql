@@ -10,6 +10,7 @@ BEGIN
     -- utilizatorul ii poate modifica pe firma curenta (sediul si adresele lor). Kind: 1 sediul firmei, 2 adresa firmei, 3 punct de lucru,
     -- 4 locatie, 5 sediul partenerului, 6 adresa partenerului. Proposals: cel mult trei localitati din judet cu inceputul numelui la fel.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Rows TABLE (
         Kind       tinyint        NOT NULL,

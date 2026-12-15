@@ -13,6 +13,7 @@ BEGIN
     -- in fisa utilizatorului). Al doilea rezultat: numarul angajatilor activi. Doar firmele pe care @ActorId are Core.Employee.View
     -- (izolarea pe firma; revizia ADM-03, 03.12.2026).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT CompanyId FROM core.fn_UserCompanies(@ActorId, N'Core.Employee.View');

@@ -12,6 +12,7 @@ BEGIN
     -- intervalului), intrarile si iesirile (cantitate si valoare, pe data miscarii), ajustarile de cost (pe data contabila) si stocul final, cu
     -- stoc final = stoc initial + intrari − iesiri (+ ajustari la valoare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Before date = DATEADD(DAY, -1, @From);
 

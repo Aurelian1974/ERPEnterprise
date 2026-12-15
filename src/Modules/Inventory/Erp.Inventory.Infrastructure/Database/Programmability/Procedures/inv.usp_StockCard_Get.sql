@@ -10,6 +10,7 @@ BEGIN
     -- doilea: fiecare miscare in ordinea registrului (data miscarii, PostingSeq) cu documentul, partenerul sau gestiunea pereche, lotul, seria,
     -- intrarea, iesirea si stocul dupa ea; ajustarile de cost ale perioadei apar dupa miscarile zilei lor, fara cantitate. Ultimul rand da soldul final.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @OpeningQty decimal(19,6), @OpeningValue decimal(19,2);
     SELECT @OpeningQty = ISNULL(SUM(Qty), 0), @OpeningValue = ISNULL(SUM(Value), 0)

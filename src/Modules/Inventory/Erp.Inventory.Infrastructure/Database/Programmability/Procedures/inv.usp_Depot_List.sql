@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Ecranul Depozite (02.05, S1 11; macheta s1-05): depozitele firmei, gestiunile din ele si regulile de propunere.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Code, d.Name, d.LocationId, l.Name AS LocationName, d.DefaultWarehouseId, d.DimensionValueId, d.IsBlocked, d.BlockReason,
         d.IsActive, d.RowVersion

@@ -16,6 +16,7 @@ BEGIN
     -- Cu @CheckNewOwner: proprietarul ales (NULL = comun) e in firma curenta, iar utilizatorul are dreptul pe el (50037).
     -- Un articol sau partener comun se modifica doar cu dreptul pe toata firma.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Exists bit = 0, @C int, @B int, @L int;
     IF @Id IS NOT NULL

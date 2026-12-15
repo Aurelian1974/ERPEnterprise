@@ -9,6 +9,7 @@ BEGIN
     -- paginile, inchiderea si redeschiderea) si documentele validate ale zilelor, in ordinea validarii. Soldul dupa fiecare document se
     -- calculeaza in C# din soldul de inceput al zilei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.TreasuryAccount WHERE Id = @TreasuryAccountId AND CompanyId = @CompanyId AND Kind = 2)
         RETURN;

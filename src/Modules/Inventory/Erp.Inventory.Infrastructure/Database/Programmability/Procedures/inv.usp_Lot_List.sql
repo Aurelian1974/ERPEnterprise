@@ -11,6 +11,7 @@ BEGIN
     -- Loturile cu stoc (02.05, S4 10, 11; machetele s4-01, s4-02), pe gestiune: CKU-ul, termenul, zilele ramase, starea, cantitatea. Cautarea dupa
     -- codul lotului, CKU sau lotul furnizorului merge pe coloanele ...Search (fara diacritice, fara majuscule, SQL-22).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) x.Id AS LotId, x.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, x.LotCode, x.CkuCode, x.SupplierLotCode, x.ExpiryDate,
         x.ExpiryKind, CASE WHEN x.ExpiryDate IS NULL THEN NULL ELSE DATEDIFF(DAY, @Today, x.ExpiryDate) END AS DaysLeft, x.Status, x.IsTechnical,

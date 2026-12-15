@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Un plan de conturi (C1 3.1; macheta c1-02): antetul, cu numarul de conturi si de reguli, si firmele lui (fara rand daca nu exista).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Code, c.Name, c.Kind, c.Purpose, c.LanguageCode, c.RequireCompleteMapping, c.IsActive, c.RowVersion,
            (SELECT COUNT(*) FROM fin.GlAccount AS a WHERE a.ChartId = c.Id) AS AccountCount,

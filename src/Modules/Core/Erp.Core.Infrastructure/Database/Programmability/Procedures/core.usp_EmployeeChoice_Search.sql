@@ -8,6 +8,7 @@ BEGIN
     -- numai angajatii activi ai firmei, numai Id si numele; cautare prefix SARGable ca in core.usp_Employee_Search. Dreptul il verifica
     -- modulul apelant.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Take) e.Id, CONCAT(e.FirstName, N' ', e.LastName) AS Name
     FROM core.Employee AS e

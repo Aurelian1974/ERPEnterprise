@@ -5,6 +5,7 @@ BEGIN
     -- Listele fisei de partener: grupele, proprietatile valabile pentru firma curenta (CompanyId NULL = tot grupul) cu
     -- optiunile lor, utilizatorii activi (proprietatile de tip utilizator) si firmele din grup (partener intra-grup).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, Code, Name, SortOrder, IsActive, RowVersion FROM core.PartnerGroup ORDER BY SortOrder, Name;
 

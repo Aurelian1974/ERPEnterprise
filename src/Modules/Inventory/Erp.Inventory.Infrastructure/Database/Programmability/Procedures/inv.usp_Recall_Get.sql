@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Retragerea (02.05, S4 3.6; macheta s4-05): antetul, loturile cu stocul ramas si clientii din instantaneu, cu rezultatul notat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.DocumentDate, r.SourceKind, r.Reason, r.SupplierPartnerId, p.Name AS SupplierName, r.SupplierLotCode, r.Status, r.ValidatedAt,
         r.ClosedAt, r.RowVersion

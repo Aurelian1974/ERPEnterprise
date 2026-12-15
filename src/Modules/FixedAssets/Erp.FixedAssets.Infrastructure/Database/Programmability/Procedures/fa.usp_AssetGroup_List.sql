@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Lista grupelor firmei (02.15 M1 3.5, ecranul m1-03), cu clasa si regimul fiscal propus.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.Id, g.Code, g.Name, g.Nature, g.AssetAccountCode, g.DepreciationAccountCode, c.Code AS ClassificationCode, p.Code AS TaxProfileCode,
            b.DefaultLifeMonths AS TaxLifeMonths, g.IsActive

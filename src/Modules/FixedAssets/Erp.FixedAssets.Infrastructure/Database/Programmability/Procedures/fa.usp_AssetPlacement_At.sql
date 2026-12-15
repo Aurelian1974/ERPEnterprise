@@ -10,6 +10,7 @@ BEGIN
     -- (selectia in masa a bonului de miscare). La aceeasi data ramane
     -- randul inceput cel mai tarziu (bonul din ziua respectiva). Fisele iesite, compuse sau anulate nu apar pe responsabil sau locatie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS AssetId, a.InventoryNumber, a.Name, p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, p.DepartmentId, p.ValidFrom, p.CustodyId
     FROM fa.Asset AS a

@@ -15,6 +15,7 @@ BEGIN
     -- Regula se cauta o singura data pe fiecare combinatie distincta de atribute (cont, parte, partener, dimensiuni, moneda, data), nu pe
     -- fiecare linie, ca o luna cu milioane de linii sa se recalculeze in cateva minute (C1-A10). Intoarce (OUTPUT) liniile si liniile nemapate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #AltLines (LineId bigint NOT NULL, ChartId int NOT NULL, CompanyId int NOT NULL, PeriodYear smallint NOT NULL, PeriodMonth tinyint NOT NULL,
         Side tinyint NOT NULL, AmountRon decimal(19,2) NOT NULL, KeyId int NULL, PRIMARY KEY (LineId, ChartId));

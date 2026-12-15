@@ -9,6 +9,7 @@ BEGIN
     -- Fara niciun destinatar (rol gol, doar autorul il are, utilizatori dezactivati), intoarce un singur rand cu UserId NULL: apelantul alerteaza
     -- Administratorul (F5, cazuri limita). Fara randuri daca propunerea nu e in aprobare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'E. Europe Standard Time' AS date);
     DECLARE @Number nvarchar(50), @Level tinyint, @Submission int, @Author int, @Since datetime2(3), @Status tinyint;

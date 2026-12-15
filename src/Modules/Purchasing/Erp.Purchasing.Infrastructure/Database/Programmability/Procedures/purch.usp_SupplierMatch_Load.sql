@@ -8,6 +8,7 @@ BEGIN
     -- cumparatorului si GTIN-urile din linii. Seturile, in ordine: 1 catalogul activ al furnizorului (variante active), 2 regulile pe denumire,
     -- 3 maparile UM-ului furnizorului, 4 codurile UN/ECE ale UM-urilor, 5 variantele dupa cod (SKU), 6 variantele dupa cod de bare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.ItemVariantId, s.SupplierCode, s.SupplierNameSearch, s.Gtin, s.PurchaseUomId
     FROM purch.SupplierItem AS s

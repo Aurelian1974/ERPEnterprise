@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Un PV de compensare cu liniile lui (F3 3.4; macheta f3-05): partida, partenerul, rolul, restul curent si suma compensata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.DocumentDate, c.Kind, c.ExternalRef, c.CurrencyCode, c.TotalAmount, c.Status, c.SignedAttachmentId, c.Note, c.ValidatedAt,
         c.ReversedAt, c.CreatedAt, u.DisplayName AS CreatedByName, c.RowVersion

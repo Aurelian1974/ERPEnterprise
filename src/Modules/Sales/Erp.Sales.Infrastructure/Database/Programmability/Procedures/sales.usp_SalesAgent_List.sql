@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Agentii de vanzari ai firmei (02.03, V1 3.7), cu utilizatorul, seful de echipa si numarul de randuri deschise din portofoliu.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.Code, a.Name, a.UserId, u.DisplayName AS UserName, a.EmployeeId, a.PartnerId, p.Name AS PartnerName, a.AgentKind, a.ManagerAgentId,
            m.Name AS ManagerName, a.DefaultWarehouseId, a.MaxDiscountPct, a.CommissionSchemeId, a.ValidFrom, a.ValidTo, a.IsActive,

@@ -12,6 +12,7 @@ BEGIN
     -- si locatiile lor) sau pe grupurile lor, niciodata pe instalare (@Assignments, cu @CheckAssignments = 1).
     -- Altfel 50038: s-ar putea acorda singuri, printr-un cont nou sau preluat, drepturi pe care nu le au.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Area TABLE (IsInstallation bit NOT NULL, CompanyId int NULL, GroupId int NULL);
     INSERT INTO @Area (IsInstallation, CompanyId, GroupId) SELECT IsInstallation, CompanyId, GroupId FROM core.fn_UserManageArea(@ActorId);

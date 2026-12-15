@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Subventiile fisei (02.15 M7.8, raspunsul 14) si restul de reluat al tuturor surselor ei (fa.tvf_AssetGrant).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.SubsidyAccount, s.Amount, s.GrantDate, s.DocumentRef, s.Notes
     FROM fa.AssetSubsidy AS s

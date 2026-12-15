@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Modificarile de pret ale firmei (02.03, V2 3.3; macheta v2-02), sau una singura (@Id). La @Id se intorc si randurile (setul 2).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.PriceListId, l.Code AS PriceListCode, l.Name AS PriceListName, l.Kind AS PriceListKind, l.CurrencyCode, c.Name,
            c.EffectiveFrom, c.EffectiveTo, c.Method, c.Value, c.SourcePriceListId, s.Code AS SourcePriceListCode, c.RoundingRuleId, c.FilterItemGroupId,

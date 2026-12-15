@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Exigibilitatea TVA si verificarea VIES ale facturii (02.04 A6 4.1 pasul 3); motivul taxarii inverse pastrate se scrie doar cand e dat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE purch.SupplierInvoiceTrade
     SET VatExigibilityDate = @VatExigibilityDate, ViesCheckId = @ViesCheckId,

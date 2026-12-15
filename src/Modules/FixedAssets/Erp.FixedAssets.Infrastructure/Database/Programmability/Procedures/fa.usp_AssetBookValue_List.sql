@@ -7,6 +7,7 @@ BEGIN
     -- cu data, suma randurilor jurnalului cu efect pana in luna datei (PeriodDate <= data). Lunile ramase = durata − lunile amortizate anterior
     -- intrarii in evidenta − lunile amortizate in jurnal (cel putin 0).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Totals AS (
         SELECT v.AssetId, v.BookCode, v.IntakeValue, v.ImprovementValue, v.GrossValue, v.AccumulatedDepreciation, v.Impairment, v.RevaluationReserve,

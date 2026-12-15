@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Seriile unei firme (macheta 07c), cu tipul de document, punctul de lucru si numarul de numere folosite.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.CompanyId, s.BranchId, b.Code AS BranchCode, b.Name AS BranchName, t.Code AS DocumentTypeCode,
            t.Name AS DocumentTypeName, s.Prefix, s.[Year], s.NextNumber, s.FirstNumber, s.NextNumber - s.FirstNumber AS UsedCount,

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- DVI-ul cu liniile si sursele lor (02.04 A6 3.1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.TransactionTypeId, d.PartnerId, p.Name AS PartnerName, d.Mrn, d.DeclarationDate, d.CustomsOfficeCode, d.BrokerPartnerId,
            d.DispatchCountryCode, d.OriginCountryCode, d.PreferenceCode, d.ProofOfOriginType, d.ProofOfOriginNo, d.CustomsCurrencyCode, d.CustomsExchangeRate,

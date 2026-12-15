@@ -7,6 +7,7 @@ BEGIN
     -- primeste valorile implicite ale firmei si RowVersion NULL (nu se scrie nimic). Termenul de plata fara valoare nici pe client, nici pe grupa
     -- este 30 de zile. Partener inexistent: 52018.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM core.Partner WHERE Id = @PartnerId)
         THROW 52018, N'Clientul nu există.', 1;

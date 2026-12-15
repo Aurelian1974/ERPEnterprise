@@ -15,6 +15,7 @@ BEGIN
     -- Facturile firmei (02.03, V5 3.1, ecranul v5-01), pe portofoliul utilizatorului; cele mai noi primele (cel mult 500). Cautarea dupa numar nu tine cont
     -- de majuscule (NumberKey, SQL-24; V5-A12), dupa client sau dupa referinta clientului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     DECLARE @Key nvarchar(50) = UPPER(@Search);
     SELECT TOP (500) i.Id, i.Number, i.DocDate, tt.Code AS TransactionCode, i.InvoiceKind, i.PartnerId, pa.Name AS PartnerName, i.CurrencyCode, i.NetAmount,

@@ -7,6 +7,7 @@ BEGIN
     -- Articolele stocului la client (02.03, V4 3.10; ecranul v4-08): cele trimise in gestiunea de consignatie prin avize validate, cele din rapoartele ei si
     -- cele cerute (JSON cu Id-uri), cu codul, denumirea si UM-ul de baza. Soldul lor il dau Stocurile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     WITH ids AS (
         SELECT l.ItemVariantId FROM sales.SalesDeliveryNote AS d JOIN sales.SalesDeliveryNoteLine AS l ON l.DeliveryNoteId = d.Id
         WHERE d.CompanyId = @CompanyId AND d.ConsignmentWarehouseId = @WarehouseId AND d.IsReversal = 0 AND d.[Status] NOT IN (1, 9)

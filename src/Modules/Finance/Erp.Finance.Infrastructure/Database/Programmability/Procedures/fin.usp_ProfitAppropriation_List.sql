@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Repartizarile profitului unui an (Fin 1.27), cu nota (numar, stare) si fisierul hotararii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id, p.DecisionDate, p.DecisionNumber, p.AmountRon, p.EntryId, e.Number AS EntryNumber, e.Status AS EntryStatus, p.AttachmentId,
         f.FileName AS AttachmentName, p.CreatedAt

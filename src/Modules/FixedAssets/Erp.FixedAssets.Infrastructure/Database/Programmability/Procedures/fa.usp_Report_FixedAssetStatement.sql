@@ -9,6 +9,7 @@ BEGIN
     -- amortizare si ajustari; GrossScrapped = reducerea brutului prin iesirile de casare validate (DisposalKind SCRAP, net de stornari), coloana „din care
     -- dezmembrari si casari” a formularului F40.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.AssetAccountCode AS AccountCode, MAX(g.DepreciationAccountCode) AS DepreciationAccountCode, MAX(g.ImpairmentAccountCode) AS ImpairmentAccountCode,
            SUM(CASE WHEN l.PeriodDate < @FromMonth THEN l.GrossDelta ELSE 0 END) AS GrossOpening,

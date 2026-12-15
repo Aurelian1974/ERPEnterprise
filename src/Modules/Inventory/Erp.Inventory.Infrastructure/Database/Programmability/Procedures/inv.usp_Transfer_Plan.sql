@@ -8,6 +8,7 @@ BEGIN
     -- n-au locatie. Perechea invalida: aceeasi gestiune si acelasi depozit, sau custodia cu o gestiune care nu e de custodie (54106).
     -- Intoarce etapele si gestiunea de tranzit a firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @FromId int, @ToId int, @FromDepot int, @ToDepot int;
     SELECT @FromId = FromWarehouseId, @ToId = ToWarehouseId, @FromDepot = FromDepotId, @ToDepot = ToDepotId

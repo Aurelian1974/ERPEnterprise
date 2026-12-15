@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Ziua pentru PDF-ul registrului (F1 4.2 pasul 3): Id-ul, daca e inchisa si atasamentul deja legat; nimic daca ziua sau casa nu exista in firma.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, CAST(CASE WHEN r.Status = 2 THEN 1 ELSE 0 END AS bit) AS IsClosed, r.RegisterAttachmentId
     FROM fin.CashRegisterDay AS r WITH (UPDLOCK, HOLDLOCK)

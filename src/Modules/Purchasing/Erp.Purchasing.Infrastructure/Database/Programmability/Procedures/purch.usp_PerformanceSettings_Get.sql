@@ -5,6 +5,7 @@ BEGIN
     -- Setarile performantei si ale evaluarii furnizorilor (02.04 A7 3.6); firma fara rand primeste valorile implicite, cu RowVersion zero. RowVersion e a randului
     -- de setari, comuna cu usp_PurchaseSettings_Save si usp_ReceiptSettings_Save.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT ISNULL(s.OtdEarlyDays, 2) AS OtdEarlyDays, ISNULL(s.OtdLateDays, 0) AS OtdLateDays, ISNULL(s.CompleteTolerancePct, 2) AS CompleteTolerancePct,
            ISNULL(s.ScoreWeightDelivery, 40) AS ScoreWeightDelivery, ISNULL(s.ScoreWeightQuality, 30) AS ScoreWeightQuality, ISNULL(s.ScoreWeightPrice, 15) AS ScoreWeightPrice,

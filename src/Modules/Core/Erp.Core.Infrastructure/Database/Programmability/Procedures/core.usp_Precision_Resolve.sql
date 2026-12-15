@@ -6,6 +6,7 @@ BEGIN
     -- Precizia pentru un document (02.01, 3.3 si 3.5; P7): zecimalele proprii ale articolului au prioritate, apoi politica firmei.
     -- Listele de preturi (primul nivel al ierarhiei) se adauga odata cu Vanzarile. Firma inexistenta: 50021.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM core.Company WHERE Id = @CompanyId)
         THROW 50021, N'Firma nu există.', 1;

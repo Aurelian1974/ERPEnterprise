@@ -9,6 +9,7 @@ AS
 BEGIN
     -- Explicatia unei diferente fata de P300 (C4 3.4, decizia 5); explicatia goala e refuzata (51946).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     IF NULLIF(LTRIM(RTRIM(@Explanation)), N'') IS NULL
         THROW 51946, N'Scrieți explicația diferenței.', 1;
     DECLARE @Status tinyint = (SELECT Status FROM fin.TaxReturn WHERE Id = @Id AND CompanyId = @CompanyId);

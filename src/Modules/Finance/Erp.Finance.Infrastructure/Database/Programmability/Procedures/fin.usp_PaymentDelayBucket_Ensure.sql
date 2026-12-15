@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Intervalele de intarziere livrate (F5 3.4), create la prima folosire pe o firma fara intervale.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.PaymentDelayBucket WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId)
         INSERT INTO fin.PaymentDelayBucket (CompanyId, Code, Name, DaysFrom, DaysTo, SortOrder, IsUncollectible, CreatedBy)

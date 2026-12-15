@@ -8,6 +8,7 @@ BEGIN
     -- locatiile lor si progresul pe locatii. Pasul 5.1: decizia atasata (Id-ul si numele fisierului); valoarea componentelor (fise cu parinte, la
     -- data inventarului) intra in totaluri odata cu bunul principal (sesiunea 5, T4).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Components TABLE (LineId bigint NOT NULL PRIMARY KEY, BookValue decimal(19,2) NOT NULL);
     INSERT INTO @Components (LineId, BookValue)

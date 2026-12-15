@@ -20,6 +20,7 @@ BEGIN
     -- (C4.1b), cautat dupa codul fiscal. Statusul e-Factura (1 in e-Factura, 2 lipsa) e al documentului. Factura cu TVA la incasare nu are
     -- perioada (neexigibila).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     INSERT INTO fin.VatEntry (CompanyId, EntryId, SourceDocumentType, SourceDocumentId, DocumentNumber, DocumentDate, Direction, PartnerId, PartnerFiscalCode,
         PartnerCountryCode, PartnerName, OperationTypeCode, VatRateCode, VatRatePercent, BaseRon, VatRon, ExigibilityDate, PeriodYear, PeriodMonth, IsVatOnCollection,

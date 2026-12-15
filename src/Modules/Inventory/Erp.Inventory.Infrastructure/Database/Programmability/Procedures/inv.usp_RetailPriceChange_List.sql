@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Lista documentelor MP (02.05, S3 11; macheta s3-04), cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) d.Id, d.Number, d.WarehouseId, w.Code AS WarehouseCode, w.DimensionValueId AS WarehouseDimensionId, d.DocumentDate, d.Status,
         d.DiffAmount, d.DiffVatAmount, (SELECT COUNT(*) FROM inv.RetailPriceChangeLine AS l WHERE l.RetailPriceChangeId = d.Id) AS LineCount

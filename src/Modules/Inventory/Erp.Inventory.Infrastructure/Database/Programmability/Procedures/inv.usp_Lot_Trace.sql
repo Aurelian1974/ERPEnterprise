@@ -8,6 +8,7 @@ BEGIN
     --   1. lotul; 2. inapoi: loturile din care provine (materii prime), cu furnizorul si prima receptie; 3. inainte: miscarile lotului si ale
     --   loturilor rezultate (clientii, transferurile, consumurile); 4. acum: stocul pe gestiuni, inclusiv tranzitul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM inv.Lot WHERE Id = @LotId AND CompanyId = @CompanyId)
         THROW 54454, N'Lotul nu există în firma curentă.', 1;

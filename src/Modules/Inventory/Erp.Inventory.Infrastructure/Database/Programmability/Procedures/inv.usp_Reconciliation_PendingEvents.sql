@@ -5,6 +5,7 @@ BEGIN
     -- Cauza „mișcări fără notă” a concordantei (02.05, S7 3.3): evenimentele de stoc din outbox inca neprocesate (nepublicate sau in reincercare),
     -- pe gestiunile din liniile lor, cu numarul si valoarea.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT x.WarehouseId, COUNT(DISTINCT x.OutboxId) AS Events, SUM(ISNULL(x.Amount, 0)) AS Amount
     FROM (

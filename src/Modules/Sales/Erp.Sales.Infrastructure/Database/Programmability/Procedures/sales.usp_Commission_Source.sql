@@ -9,6 +9,7 @@ BEGIN
     -- realizatul lunii), facturile lor cu vanzarea neta, marja si partea incasata in luna (fara grupele excluse; incasarile mai tarzii de LateCollectionDays
     -- dupa scadenta nu conteaza), si pragurile schemelor. La baza 3 (facturat) intra facturile lunii, fara conditia incasarii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @From date = DATEFROMPARTS(@Year, @Month, 1);
     DECLARE @To date = EOMONTH(@From);

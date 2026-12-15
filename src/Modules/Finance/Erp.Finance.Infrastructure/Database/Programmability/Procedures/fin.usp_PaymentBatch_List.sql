@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Loturile de plati ale firmei (02.02, F2; macheta f2-03), cele mai noi primele, cel mult 200.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (200) b.Id, b.TreasuryAccountId, a.Code AS AccountCode, b.Number, b.Format, b.OrderCount, b.TotalAmount, b.Status, b.ExportCount, b.ExportedAt,
         b.RowVersion

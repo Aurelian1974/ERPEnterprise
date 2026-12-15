@@ -9,6 +9,7 @@ BEGIN
     -- Contul pe rol la o data (C1 3.2, IChartOfAccountsQueries): atribuirea firmei inaintea celei a instalarii, conditia exacta pe tipul
     -- partenerului si pe moneda inaintea celei generale, cea mai recenta in vigoare; contul trebuie sa poata primi note.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1) a.Id, a.Code, a.Name, a.AccountType, a.IsPostable, a.CurrencyMode, a.CurrencyCode, a.PartyRequirement, a.CompanyId
     FROM fin.GlAccountRoleAssignment AS r

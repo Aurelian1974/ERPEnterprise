@@ -8,6 +8,7 @@ BEGIN
     -- Un raport (dupa Id sau, pentru cele livrate, dupa cod si versiunea in vigoare la data), cu randurile lui; apoi codurile conturilor planului
     -- (pentru validarea formulelor), dimensiunile firmei (filtrele CC=, PR=) si coloanele raportului (C5.1b).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     IF @Id IS NULL
         SELECT TOP (1) @Id = Id FROM fin.ReportDefinition
         WHERE Code = @Code AND (CompanyId = @CompanyId OR CompanyId IS NULL) AND IsActive = 1

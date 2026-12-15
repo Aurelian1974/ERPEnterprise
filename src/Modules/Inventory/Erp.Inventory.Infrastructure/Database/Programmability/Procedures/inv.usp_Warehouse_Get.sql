@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa gestiunii (02.05, S1 3.1; macheta s1-01, tab-ul Date generale). Gestiunea altei firme nu intoarce nimic.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT w.Id, w.CompanyId, w.Code, w.Name, w.LocationId, l.Name AS LocationName, w.Kind, w.ValuationBasis, w.RetailPriceListId, w.IsOwnGoods,
         w.ThirdPartyId, p.Name AS ThirdPartyName, w.NegativeStockPolicy, w.DimensionValueId, w.DefaultCostCenterId, w.IsBlocked, w.BlockReason,

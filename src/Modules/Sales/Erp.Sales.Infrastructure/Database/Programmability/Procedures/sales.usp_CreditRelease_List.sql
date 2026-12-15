@@ -10,6 +10,7 @@ BEGIN
     -- Deblocarile creditului din firma (02.03, V1 4.3), optional ale unui client sau doar cele deschise (nici consumate, nici revocate, neexpirate),
     -- cu starea: 1 deschisa · 2 consumata · 3 revocata · 4 expirata. Vizibilitatea pe portofoliu se aplica (V1 3.7).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
 

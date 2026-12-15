@@ -8,6 +8,7 @@ BEGIN
     -- comparate exact (SQL-21). Seturile: 1 parteneri (Id, Code, IsSupplier, IsActive), 2 variante (Id, Code, ItemId, IsActive), 3 UM (Id, Code),
     -- 4 UM-urile articolelor variantelor cerute (ItemVariantId, UomId), pentru verificarea setului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id, p.Code, p.IsSupplier, p.IsActive
     FROM core.Partner AS p

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Lista cererilor de oferta (02.04 A2 11), cele mai noi intai, cu numarul de linii, furnizori si oferte active.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) r.Id, r.Number, r.DocDate, u.DisplayName AS BuyerName, r.ResponseDueAt, r.[Status],
            (SELECT COUNT(*) FROM purch.RfqLine WHERE RfqId = r.Id) AS LineCount,

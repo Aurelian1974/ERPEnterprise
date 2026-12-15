@@ -10,6 +10,7 @@ BEGIN
     -- (54312), cu descarcarea prin K (54314). Iesirile descarcate pe loc (metoda 2, predarile) scad adaosul si TVA-ul (Rd 378, Rd 4428) si nu
     -- intra in vanzarile descarcate prin K. Calculul lui K il face apelantul (RetailDischargeCalculator).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Basis tinyint, @Method tinyint;
     SELECT @Basis = w.ValuationBasis, @Method = COALESCE(w.RetailDischargeMethod, ss.RetailDischargeMethod, 1)

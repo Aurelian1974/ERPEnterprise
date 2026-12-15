@@ -7,6 +7,7 @@ BEGIN
     -- Fisele intrate (sau in ciorna) dintr-o linie sursa (02.15 M2.4b, ajustarea de pret NIR -> factura): intrarile in ciorna (1) sau validate (2), fara fisele anulate.
     -- IsDepreciated: fisa are deja amortizare calculata in jurnal (ajustarea devine prospectiva).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id AS AssetIntakeId, i.[Status] AS IntakeStatus, l.Id AS IntakeLineId, l.AssetId,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM fa.AssetLedger AS g WHERE g.AssetId = l.AssetId AND g.MovementType = 'DEPRECIATION') THEN 1 ELSE 0 END AS bit)

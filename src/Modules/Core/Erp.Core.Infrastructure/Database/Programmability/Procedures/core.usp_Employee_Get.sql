@@ -7,6 +7,7 @@ BEGIN
     -- Fisa minima a angajatului (02.01, 3.4) si contul de utilizator legat, daca exista; nimic daca @ActorId nu are
     -- Core.Employee.View pe firma angajatului (revizia ADM-03, 03.12.2026).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT e.Id, e.CompanyId, c.Name AS CompanyName, e.BranchId, b.Name AS BranchName, e.EmployeeNo, e.FirstName, e.LastName,
            e.Department, e.JobTitle, e.WorkEmail, e.Phone, e.HireDate, e.LeaveDate, e.IsActive, u.Id AS UserId, u.UserName,

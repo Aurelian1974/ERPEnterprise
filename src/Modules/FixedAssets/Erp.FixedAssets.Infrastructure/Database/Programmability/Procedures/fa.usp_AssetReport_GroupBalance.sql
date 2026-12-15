@@ -9,6 +9,7 @@ BEGIN
     -- (miscarile pozitive) si iesirile (miscarile negative, cu semn pozitiv) din @FromMonth..@ToMonth si soldul final, pe grupa in care era fisa
     -- (fa.tvf_AssetLedgerGroup; reclasificarea apare ca iesire dintr-o grupa si intrare in alta). Fara grupele obiectelor de inventar (natura 5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.Id AS AssetGroupId, g.Code AS AssetGroupCode, g.Name AS AssetGroupName, g.Nature, g.AssetAccountCode, g.DepreciationAccountCode,
            g.ImpairmentAccountCode,

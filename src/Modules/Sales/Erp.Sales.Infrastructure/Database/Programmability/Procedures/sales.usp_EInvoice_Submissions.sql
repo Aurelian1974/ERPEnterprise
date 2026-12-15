@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Istoricul incarcarilor e-Factura ale facturii (02.03, V5 3.7), cea mai recenta prima; cu incercarea data, doar ea (cu XML-urile).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT s.Id, s.Attempt, s.[Status], s.UploadIndex, s.DownloadId, s.Messages, s.CreatedAt, u.DisplayName AS CreatedByName, s.SentAt, s.RespondedAt,
            CASE WHEN @Attempt IS NULL THEN NULL ELSE s.XmlContent END AS XmlContent, CASE WHEN @Attempt IS NULL THEN NULL ELSE s.SignedXml END AS SignedXml
     FROM sales.EInvoiceSubmission AS s

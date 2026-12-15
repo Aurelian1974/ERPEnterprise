@@ -6,6 +6,7 @@ BEGIN
     -- Tab-ul Stoc al fisei articolului pentru firma curenta (02.05, S1 3.4; macheta s1-03): setarile modelului (sau valorile implicite ale firmei,
     -- daca randul lipseste, cu Id NULL), pragurile pe gestiuni, variantele modelului si gestiunile care pot fi implicite. Model nestocabil: 54018.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM core.Item WHERE Id = @ItemId AND IsStockable = 1)
         THROW 54018, N'Articolul nu există sau nu este stocabil.', 1;

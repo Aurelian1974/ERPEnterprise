@@ -6,6 +6,7 @@ BEGIN
     -- Politica implicita de retur a firmei (02.03, V6 3.6), o singura data: „Standard”, 30 de zile, fara autorizare prealabila, fara taxa, nota pe retur,
     -- toate motivele de retur active in afara de „nevandut”. Firma o schimba din configurare; nu se recreeaza cat timp firma are o politica.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF EXISTS (SELECT 1 FROM sales.ReturnPolicy WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @CompanyId)
         RETURN;

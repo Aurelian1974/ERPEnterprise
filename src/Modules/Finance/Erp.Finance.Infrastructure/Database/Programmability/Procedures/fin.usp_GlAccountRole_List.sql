@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Rolurile conturilor (C1 3.2): atribuirile firmei si cele implicite ale instalarii (CompanyId NULL), cu contul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.CompanyId, r.Role, r.AccountId, a.Code AS AccountCode, a.Name AS AccountName, r.PartnerKind, r.CurrencyCode, r.ValidFrom, r.ValidTo
     FROM fin.GlAccountRoleAssignment AS r

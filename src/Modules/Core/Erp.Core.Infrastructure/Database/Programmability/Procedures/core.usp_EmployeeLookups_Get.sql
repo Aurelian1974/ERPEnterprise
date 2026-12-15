@@ -6,6 +6,7 @@ BEGIN
     -- Listele fisei angajatului (02.01, 3.4): firmele active pe care @ActorId are Core.Employee.View si punctele lor de lucru active
     -- (revizia ADM-03, 03.12.2026).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id) SELECT CompanyId FROM core.fn_UserCompanies(@ActorId, N'Core.Employee.View');

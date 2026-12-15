@@ -12,6 +12,7 @@ BEGIN
     -- minima a clientului si regula de alegere. Ordinea si excluderile le aplica apelantul (LotAllocator), ca la validare. Disponibilul lotului
     -- nu cuprinde rezervarile specifice ale altor linii (S5 regula 3); ale liniei @ExcludeReservationsOfSourceLineId raman ale ei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT @WarehouseId AS WarehouseId, @DepotId AS DepotId, @ItemVariantId AS ItemVariantId, x.Id AS LotId, x.CkuCode, x.LotCode, x.Status, x.ExpiryDate,
         x.ExpiryKind, x.FirstReceiptDate, x.IsTechnical, CAST(a.Available - ISNULL(res.Qty, 0) AS decimal(19,6)) AS Available

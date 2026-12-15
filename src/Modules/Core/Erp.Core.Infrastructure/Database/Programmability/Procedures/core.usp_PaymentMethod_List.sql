@@ -3,6 +3,7 @@ AS
 BEGIN
     -- Modalitatile de plata ale instalarii (02.03, V1 3.8; Nucleu 3.5), cu codul UNCL 4461 si denumirea lui; apoi codurile UNCL active, pentru alegere.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.Id, m.Code, m.Name, m.PaymentMeansCode, c.NameRo AS PaymentMeansName, m.Kind, m.RequiresImmediatePayment, m.IsSystem, m.IsActive,
            m.SortOrder, m.RowVersion

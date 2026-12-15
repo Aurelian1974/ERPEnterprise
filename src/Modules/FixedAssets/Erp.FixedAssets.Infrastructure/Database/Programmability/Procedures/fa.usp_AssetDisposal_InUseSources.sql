@@ -6,6 +6,7 @@ BEGIN
     -- Pozitiile darii OBF-MF din trecerea in OB (02.15 M5 3.7; pasul M6.4): fiecare fisa principala a iesirii cu articolul ales si persoana, locul si
     -- centrul de cost ale fisei la data iesirii (amplasarea valabila atunci). Apoi tranzactia OBF-MF activa (sau nimic) si darea deja legata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Date date = (SELECT DocumentDate FROM fa.AssetDisposal WHERE Id = @Id AND CompanyId = @CompanyId);
 

@@ -7,6 +7,7 @@ BEGIN
     -- Raportul „Amortizarea lunii, comparativ cu luna anterioara” (02.15 M3 10; pasul M3.9): amortizarea inregistrata (neta de stornari) din jurnalul de
     -- valori pe grupa, luna ceruta si luna anterioara, cu numarul fiselor amortizate in fiecare. Diferenta o calculeaza aplicatia.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Previous date = DATEADD(MONTH, -1, @PeriodMonth);
 

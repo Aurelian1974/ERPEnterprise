@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Documentul MP (02.05, S3 11; macheta s3-04): antetul si liniile; in ciorna, stocul curent si pretul in vigoare, dupa validare cele inregistrate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.WarehouseId, w.Code AS WarehouseCode, d.DocumentDate, d.Status, d.Notes, d.DiffAmount, d.DiffVatAmount, d.RowVersion
     FROM inv.RetailPriceChange AS d

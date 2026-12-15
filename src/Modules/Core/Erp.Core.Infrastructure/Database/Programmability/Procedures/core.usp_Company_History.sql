@@ -7,6 +7,7 @@ BEGIN
     -- Tab-ul Istoric al fisei firmei (02.01, 11): auditul firmei si al punctelor de lucru, locatiilor, adreselor, persoanelor de
     -- contact, conturilor bancare, seriilor, dimensiunilor si participatiilor la capitalul ei, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) a.Id, a.OccurredAt, a.Action, a.EntityType, a.EntityId, u.DisplayName AS UserName, a.Changes
     FROM core.AuditEntry AS a

@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Achizitorii responsabili ai firmei (02.04, A1 3.8), cu numele utilizatorilor, furnizorului si grupei; filtrabili pe furnizor sau grupa.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT b.Id, b.UserId, u.DisplayName AS UserName, b.PartnerId, p.Name AS PartnerName, b.ItemGroupId, g.Name AS ItemGroupName,
            b.IsPrimary, b.SubstituteUserId, s.DisplayName AS SubstituteUserName, b.ValidFrom, b.ValidTo, b.RowVersion

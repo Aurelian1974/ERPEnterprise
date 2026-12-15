@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Regulile active de aprobare ale unui tip de document, cu rolul si utilizatorii lor (02.04, A2 3.2). Seturile: 1 regulile, 2 utilizatorii pe regula.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.[Level], r.ThresholdRon, r.Basis, r.CostCenterId, r.ApproverKind, r.ApproverRoleId, ro.Name AS ApproverRoleName, r.MinApprovers
     FROM purch.PurchaseApprovalRule AS r

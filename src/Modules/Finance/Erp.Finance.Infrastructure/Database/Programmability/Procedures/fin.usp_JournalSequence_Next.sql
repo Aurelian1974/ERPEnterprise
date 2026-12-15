@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Urmatorul numar de nota pe firma, jurnal si an (C2 3.5), fara goluri: se apeleaza in tranzactia validarii, cu blocare pe rand.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE fin.JournalSequence WITH (UPDLOCK, HOLDLOCK)
     SET @Number = LastNumber = LastNumber + 1

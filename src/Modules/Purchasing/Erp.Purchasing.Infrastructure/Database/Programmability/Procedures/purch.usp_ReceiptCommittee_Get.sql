@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Comisia de recepție a gestiunii (02.04, A4 3.4): membrii activi, presedintele primul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.UserId, m.[Role]
     FROM purch.ReceiptCommitteeMember AS m

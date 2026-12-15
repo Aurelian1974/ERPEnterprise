@@ -6,6 +6,7 @@ BEGIN
     -- Plafoanele de numerar in vigoare la @Day (02.02, F1 3.6; P6): pentru fiecare categorie, regula legala (CompanyId NULL) si regula
     -- proprie a firmei, fiecare cu ultimul ValidFrom anterior zilei. Se verifica amandoua; cea mai stricta castiga.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Category, r.Amount, r.Action
     FROM (

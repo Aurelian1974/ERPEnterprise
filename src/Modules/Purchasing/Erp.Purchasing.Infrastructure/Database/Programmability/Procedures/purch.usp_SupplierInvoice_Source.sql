@@ -12,6 +12,7 @@ BEGIN
     -- NIR-ul de import (A6). @Mode 1: facturile validate (nu notele de credit); 2: liniile facturilor din @Ids (JSON), in cantitate de baza, doar din firma data;
     -- 3: cate facturi folosesc o tranzactie (@Ids = identificatorul ei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT i.Id AS DocumentId, ISNULL(i.Number, i.SupplierDocNo) AS Number, i.DocumentDate AS DocDate, i.[Status], i.PartnerId, p.Name AS PartnerName, i.CurrencyCode

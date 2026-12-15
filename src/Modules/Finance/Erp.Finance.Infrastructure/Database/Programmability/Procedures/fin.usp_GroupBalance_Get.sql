@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- O rulare a balantei de grup (macheta c5-05): antetul, firmele si liniile pe cont, firma si fel (sold, eliminare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT r.Id, r.ChartId, c.Code AS ChartCode, r.PeriodYear, r.PeriodMonth, r.IsFinal, r.RunAt FROM fin.GroupBalanceRun AS r
     JOIN fin.ChartOfAccounts AS c ON c.Id = r.ChartId WHERE r.Id = @RunId;
     SELECT co.Id, co.Code, co.Name FROM core.Company AS co WHERE co.Id IN (SELECT CompanyId FROM fin.ChartOfAccountsCompany WHERE ChartId = (SELECT ChartId FROM fin.GroupBalanceRun WHERE Id = @RunId))

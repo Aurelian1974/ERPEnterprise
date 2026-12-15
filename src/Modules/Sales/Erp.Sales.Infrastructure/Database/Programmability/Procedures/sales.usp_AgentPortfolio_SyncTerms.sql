@@ -8,6 +8,7 @@ BEGIN
     -- CustomerTerms.SalesAgentId e scurtatura pentru agentul principal al clientului (V1 3.4): il aliniaza la randul principal valabil azi
     -- (@Today, ziua Romaniei data de aplicatie). Chemata de procedurile portofoliului, in tranzactia lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @AgentId int = (
         SELECT TOP (1) AgentId FROM sales.AgentPortfolio

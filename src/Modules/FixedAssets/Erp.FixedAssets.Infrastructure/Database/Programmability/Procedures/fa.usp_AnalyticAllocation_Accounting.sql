@@ -6,6 +6,7 @@ BEGIN
     -- Sumele notei de repartizare (02.15 M4 3.1, pasul M4.1c): pe fiecare linie analiticul nou si soldurile mutate de pe contul sintetic, cu
     -- grupa si centrul de cost ale fisei la data repartizarii (pentru contul grupei si dimensiuni).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.LineNumber, l.AssetId, a.InventoryNumber, a.AssetGroupId, p.CostCenterId, l.AccountAnalytic, l.GrossValue, l.AccumulatedDepreciation,
            l.Impairment

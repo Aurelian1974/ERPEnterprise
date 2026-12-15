@@ -6,6 +6,7 @@ BEGIN
     -- Liniile de extras cerute, ale firmei, cu extrasul si contul lor, apoi partile lor (02.02, F2 3.4): pentru explicare, validare
     -- (evenimentele) si desfacerea validarii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id, l.BankStatementId, s.StatementNo, l.LineNumber, l.BookingDate, l.ValueDate, l.Amount, l.CounterpartyName, l.CounterpartyIban,
         l.RemittanceInfo, l.EndToEndId, l.BankReference, l.MatchStatus, l.PartnerId, p.Name AS PartnerName, l.TreasuryAccountId, a.Kind AS AccountKind,

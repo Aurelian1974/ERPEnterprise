@@ -3,6 +3,7 @@ AS
 BEGIN
     -- Categoriile de cash-flow (F5 3.5), in ordinea de afisare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, Code, Name, Direction, SortOrder, ParentId, IsSystem, IsActive
     FROM fin.CashFlowCategory

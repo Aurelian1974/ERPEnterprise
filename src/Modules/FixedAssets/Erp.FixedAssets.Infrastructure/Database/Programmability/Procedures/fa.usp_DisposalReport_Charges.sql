@@ -8,6 +8,7 @@ BEGIN
     -- Imputarile (02.15 M5 10; pasul M5.7): lipsurile imputate din iesirile IMF-LIP validate (nestornate) in perioada, pe persoana (angajatul sau
     -- tertul), cu suma (fara TVA), scadenta si actul de imputare. Incasarea sau retinerea nu se urmaresc aici (Finante, 02.11).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id AS DisposalId, d.Number, d.DocumentDate, c.AssetId, a.InventoryNumber, a.Name, c.EmployeeId,
            CASE WHEN e.Id IS NULL THEN p.Name ELSE CONCAT(e.LastName, N' ', e.FirstName) END AS PersonName,

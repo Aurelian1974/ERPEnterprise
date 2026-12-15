@@ -7,6 +7,7 @@ BEGIN
     -- regula activa (informativ). Suprapunerile si regulile care nu se aplica niciodata se calculeaza in C# din reguli si din planul romanesc;
     -- nemapatele vin cu notele contabile (C2).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.Code, a.Name
     FROM fin.GlAccount AS a

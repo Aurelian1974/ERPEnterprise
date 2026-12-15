@@ -11,6 +11,7 @@ BEGIN
     -- Cu @Preview = 1 (previzualizarea reevaluarii in masa, M4.5) liniile fara valoare justa lipsesc; la validare ele opresc documentul (65406).
     -- Grupa si conturile ei insotesc fiecare rand, pentru nota pe grupa din previzualizare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Preview = 0 AND EXISTS (SELECT 1 FROM fa.AssetValueChangeLine WHERE AssetValueChangeId = @Id AND RecoverableValue IS NULL)
         THROW 65406, N'Documentul se validează doar întreg: completați valoarea justă pe fiecare fișă sau scoateți fișele fără valoare.', 1;

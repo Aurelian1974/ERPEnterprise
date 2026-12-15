@@ -7,6 +7,7 @@ BEGIN
     -- Lista avansurilor spre decontare (macheta f1-05): 0 toate, 1 deschise (de platit, acordate, decontate partial, depasite),
     -- 2 depasite (marcate sau cu termenul trecut), 3 decontate sau stornate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, a.Purpose, a.CurrencyCode, a.Amount, a.SettledAmount,
            a.ReturnedAmount, a.PaidDifference, a.Balance, a.SettlementDueDate, a.TripStartDate, a.TripEndDate, a.Status, a.Description,

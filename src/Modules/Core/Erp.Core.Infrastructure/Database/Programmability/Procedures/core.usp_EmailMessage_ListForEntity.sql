@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Mesajele trimise pentru o entitate (de exemplu o confirmare de sold), cu starea lor, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT m.Id, m.ToAddress, m.Subject, m.Status, m.Attempts, m.LastError, m.SentAt, m.CreatedAt
     FROM core.EmailMessage AS m

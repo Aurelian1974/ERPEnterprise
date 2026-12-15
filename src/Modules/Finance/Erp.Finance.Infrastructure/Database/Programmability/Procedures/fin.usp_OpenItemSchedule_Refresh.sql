@@ -6,6 +6,7 @@ BEGIN
     -- Restul de plata al ratelor (02.02, F3 3.1), dupa o alocare sau o desfacere: ce s-a stins din partida (valoarea minus restul) acopera
     -- ratele in ordinea scadentei. @Items: lista JSON [{"Id":...}]; partidele fara rate sunt ignorate. In tranzactia apelantului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Calc TABLE (Id bigint PRIMARY KEY, OpenAmount decimal(19,2));
     INSERT INTO @Calc (Id, OpenAmount)

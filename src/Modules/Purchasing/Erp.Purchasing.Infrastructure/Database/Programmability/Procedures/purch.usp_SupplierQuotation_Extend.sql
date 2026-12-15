@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Prelungirea valabilitatii confirmata de furnizor (02.04 A2 3.5): doar oferta inregistrata, acceptata sau respinsa; data nu e inaintea ofertei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE purch.SupplierQuotation SET ValidUntil = @ValidUntil, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id AND CompanyId = @CompanyId AND [Status] IN (1, 3, 5, 6) AND QuoteDate <= @ValidUntil;

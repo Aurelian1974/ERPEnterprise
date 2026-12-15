@@ -7,6 +7,7 @@ BEGIN
     -- (legaturi RECEIVE in stare 1) de acest NIR pe linia sursa, in UM de baza. Handlerul reface cu ele cererea de legaturi cand se schimba cantitatile acceptate si afla
     -- documentele sursa de reluat la validare sau anulare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.LineId AS DestLineId, s.SourceDocumentType, s.SourceDocumentId, s.SourceLineId,
            ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d

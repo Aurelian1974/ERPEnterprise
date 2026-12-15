@@ -5,6 +5,7 @@ BEGIN
     -- Nivelul de evidenta (02.05, S1 3.8; macheta s1-05): al firmei, suprascrierile pe punct de lucru si locatie, apoi locatiile active cu
     -- nivelul efectiv si de unde vine (1 firma, 2 punct de lucru, 3 locatie).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT ISNULL((SELECT StockKeepingLevel FROM inv.StockSettings WHERE CompanyId = @CompanyId), 1) AS CompanyLevel;
 

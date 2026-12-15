@@ -7,6 +7,7 @@ BEGIN
     -- cantitatea acceptata inca nefacturata de alte facturi validate; comanda din spatele NIR-ului sau comanda sursa a liniei (FF-CF), cu pretul net pe unitatea de baza.
     -- Al doilea set: randurile de urmarire ale liniilor NIR (tintele corectiei CA, A4 regula 3).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id AS LineId, gl.Id AS ReceiptLineId,
            CASE WHEN gl.Id IS NULL THEN NULL

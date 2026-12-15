@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Conturile unui plan (implicit cel romanesc), cele comune si ale firmei curente, in ordinea codului (C1 11, macheta c1-01).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Chart int = ISNULL(@ChartId, (SELECT Id FROM fin.ChartOfAccounts WHERE Kind = 1));
 

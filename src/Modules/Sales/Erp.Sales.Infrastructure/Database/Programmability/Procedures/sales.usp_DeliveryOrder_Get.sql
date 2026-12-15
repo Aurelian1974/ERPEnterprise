@@ -6,6 +6,7 @@ BEGIN
     -- Dispozitia de livrare (02.03, V4 3.1) cu liniile (comanda, clientul, punctul, cat s-a cerut, pregatit si pus pe avize validate sau in ciorna) si
     -- alegerile pe loturi. Depozitul vede dispozitiile tuturor agentilor (fara filtrul de portofoliu).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT o.Id, o.Number, o.DocDate, o.TransactionTypeId, tt.Code AS TransactionCode, o.WarehouseId, o.DepotId, o.PlannedDate, o.DeliveryPlanId,
            p.Number AS DeliveryPlanNumber, o.AssignedToUserId, au.DisplayName AS AssignedToName, o.Priority, o.[Status], o.PackagesCount, o.PalletsCount,

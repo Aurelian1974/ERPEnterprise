@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa acordului de rabat (V2 3.11): antetul, conditiile cu numele tintei, pragurile, ultima estimare si deconturile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT a.Id, a.Code, a.Name, a.PartnerId, p.Name AS PartnerName, a.PeriodKind, a.Basis, a.IsRetroactive, a.ValidFrom, a.ValidTo, a.[Status], a.Notes,
            a.RowVersion
     FROM sales.RebateAgreement AS a JOIN core.Partner AS p ON p.Id = a.PartnerId

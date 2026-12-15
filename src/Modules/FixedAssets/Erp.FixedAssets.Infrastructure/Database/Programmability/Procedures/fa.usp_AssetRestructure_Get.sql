@@ -6,6 +6,7 @@ BEGIN
     -- Compunerea sau descompunerea (ecranele m4-07, m4-08): antetul; sursele cu soldurile BOOK curente; tintele cu fisa creata sau pastrata; dupa
     -- validare, sumele mutate pe fisa si regim (din jurnal, la validare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.TransactionTypeId, tt.Code AS TransactionCode, r.RestructureKind, r.Number, r.DocumentDate, r.EffectiveMonth, r.Status, r.Notes,
            r.ValidatedAt, r.ReversalDate, r.ReversalReason, r.CreatedAt, r.CreatedBy, r.RowVersion, r.TargetAssetId,

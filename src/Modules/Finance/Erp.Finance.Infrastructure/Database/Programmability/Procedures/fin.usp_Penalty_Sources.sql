@@ -11,6 +11,7 @@ BEGIN
     -- calculat deja pe ele in calculele neanulate (in afara de @ExcludeCalculationId, la recalculare); alocarile active pe ele; cate partide
     -- in litigiu s-au exclus (regula 4).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Items TABLE (OpenItemId bigint PRIMARY KEY);
     INSERT INTO @Items (OpenItemId)

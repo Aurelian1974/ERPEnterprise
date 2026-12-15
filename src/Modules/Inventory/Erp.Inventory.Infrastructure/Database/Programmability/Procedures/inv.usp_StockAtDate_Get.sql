@@ -10,6 +10,7 @@ BEGIN
     -- Stocul la o data (02.05, S7 3.1; macheta s7-07): pe gestiune, varianta si, cu @ByLot, pe lot, cantitatea si valoarea de la sfarsitul zilei,
     -- cu metoda de evaluare a articolului. Custodia doar la cerere. Randurile fara cantitate si fara valoare nu se intorc.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.WarehouseId, w.Code AS WarehouseCode, w.Name AS WarehouseName, w.DimensionValueId AS WarehouseDimensionId, s.ItemVariantId, v.Code AS VariantCode,
         v.Name AS VariantName, u.Code AS BaseUomCode, CASE WHEN @ByLot = 1 THEN NULLIF(s.LotKey, 0) END AS LotId,

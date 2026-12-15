@@ -13,6 +13,7 @@ BEGIN
     -- dupa CUI (cu sau fara prefixul RO) si dupa GLN-ul cumparatorului (o adresa a lui); partenerul trebuie sa fie client activ · 2 variantele din
     -- @VariantIds (JSON) nelistate la client la @Date: randul de catalog listat, dar in afara perioadei, sau inactiv.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
     BEGIN

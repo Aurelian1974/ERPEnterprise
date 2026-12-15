@@ -7,6 +7,7 @@ BEGIN
     -- pe linie si regim: dupa validare cele fixate la iesire, la ciorna estimarea la data documentului (soldul plus lunile planului curent pana la luna
     -- iesirii inca neinregistrate); comisia; materialele recuperate (pasul M5.2), cu gestiunea si intrarea NIR-REC pe antet.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Status tinyint, @Date date;
     SELECT @Status = Status, @Date = DocumentDate FROM fa.AssetDisposal WHERE Id = @Id AND CompanyId = @CompanyId;

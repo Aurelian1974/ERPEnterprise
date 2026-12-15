@@ -8,6 +8,7 @@ BEGIN
     -- Istoricul de vanzari al unui client pe o perioada (02.03, V7 6, ICustomerSalesQueries): vanzarea neta, cantitatea, facturile si ultima factura.
     -- Pe partenerul efectiv (N5.7): istoricul cuprinde si partenerii uniti in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT ISNULL(SUM(f.NetAmountRon), 0) AS NetAmountRon, ISNULL(SUM(f.QtyBase), 0) AS QtyBase,
            COUNT(DISTINCT CASE WHEN f.IsReversal = 0 AND f.AdjustmentOfLineId IS NULL THEN f.InvoiceId END) AS Invoices,

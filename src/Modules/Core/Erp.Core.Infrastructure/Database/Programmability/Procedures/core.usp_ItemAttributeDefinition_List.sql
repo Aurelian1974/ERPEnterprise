@@ -3,6 +3,7 @@ AS
 BEGIN
     -- Definitiile atributelor de identitate si de axa (02.01, 3.3.1), cu lista de valori, sistemul de masura si UM.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Code, d.Name, d.DataType, d.ValueListId, l.Name AS ValueListName, d.MeasureSystemListId, s.Name AS MeasureSystemListName,
            d.UomId, u.Code AS UomCode, d.SortOrder, d.IsActive, d.RowVersion,

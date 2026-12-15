@@ -9,6 +9,7 @@ BEGIN
     -- SP-25, exceptie: apelata dupa citirea DVI-ului pe firma curenta (validare, stornare).
     -- Validarea (numarul din seria DVI) sau stornarea DVI-ului (02.04 A6 3.1); versiune diferita: 53014.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE purch.ImportCustomsDeclaration
     SET [Status] = @Status, Number = ISNULL(@Number, Number),

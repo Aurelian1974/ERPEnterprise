@@ -8,6 +8,7 @@ BEGIN
     -- Precizia stocului (02.05, S6 10): pe gestiune si luna, din inventarele finalizate cu data de referinta in interval, procentul cheilor
     -- numarate fara diferenta si valoarea absoluta a diferentelor (seriile gasite in alta gestiune nu intra).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT w.Id AS WarehouseId, w.Code AS WarehouseCode, w.DimensionValueId AS WarehouseDimensionId,
         DATEFROMPARTS(YEAR(c.ReferenceAt), MONTH(c.ReferenceAt), 1) AS Month,

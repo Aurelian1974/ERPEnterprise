@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa inventarului (02.05, S6 3.1; macheta s6-01): antetul, comisia, perimetrul si listele cu progresul lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Uid, c.Number, c.WarehouseId, w.Code AS WarehouseCode, w.Name AS WarehouseName, w.DimensionValueId AS WarehouseDimensionId, c.DepotId,
         c.CountType, c.ScopeKind, c.FreezeMode, c.IsBlind, c.DecisionNo, c.DecisionDate, c.HandoverId, c.PreviousCountId, c.ReferenceAt, c.Status,

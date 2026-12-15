@@ -9,6 +9,7 @@ BEGIN
     -- luna inclusiv, amortizarea cumulata si valoarea bruta la sfarsitul lunii, din jurnal; grupa curenta a fisei (filtrul optional). Fisele fara sold si
     -- fara amortizare in an lipsesc. Totalurile pe grupa le face aplicatia.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date = DATEFROMPARTS(YEAR(@PeriodMonth), 1, 1);
 

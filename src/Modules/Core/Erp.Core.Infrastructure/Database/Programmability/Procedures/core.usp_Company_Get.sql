@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Fisa firmei (macheta 03, tab-urile Date generale si Conturi bancare). Dreptul se verifica in aplicatie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.GroupId, c.Code, c.Name, c.FiscalCode, c.VatPayer, c.VatOnCollection, c.TradeRegisterNo, c.ShareCapital,
            c.Address, c.City, c.CitySirutaCode, c.CountyCode, c.CountryCode, c.PostalCode, c.Phone, c.Email, c.FunctionalCurrency, c.DefaultPrecisionPolicyId,

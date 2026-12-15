@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Scorul si clasa lunii, calculate de aplicatie (02.04 A7 3.2); luna inghetata ramane neschimbata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     UPDATE m SET Score = s.Score, Class = s.Class
     FROM purch.SupplierPerformanceMonth AS m

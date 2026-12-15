@@ -8,6 +8,7 @@ BEGIN
     -- iesirile de casare validate ale lunilor perioadei (net de stornari), pe contul grupei din fa.tvf_AssetLedgerGroup si pe centrul de cost al liniei de
     -- casare (fa.AssetDisposalLine.CostCenterId, locul fisei la iesire); fara obiectele de inventar (natura 5).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.AssetAccountCode AS AccountCode, dl.CostCenterId, SUM(-l.GrossDelta) AS GrossScrapped
     FROM fa.tvf_AssetLedgerGroup(@CompanyId, 'BOOK', @ToMonth) AS l

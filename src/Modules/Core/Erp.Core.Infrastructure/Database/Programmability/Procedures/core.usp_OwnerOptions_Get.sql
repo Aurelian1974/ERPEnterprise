@@ -8,6 +8,7 @@ BEGIN
     -- Proprietarii posibili ai unui articol / partener in firma curenta (21.11.2026): firma (cu dreptul pe toata firma la
     -- vizualizare / modificare) si nodurile ei, fiecare cu CanView (filtrul listei) si CanManage (alegerea proprietarului).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Name,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM core.fn_UserOwnerNodes(@UserId, @CompanyId, @ViewPermission, 0) WHERE WholeCompany = 1)

@@ -10,6 +10,7 @@ BEGIN
     -- Intoarce, in ordine: tipurile cu numarul de valori; valorile tipului ales (cu firma, parintele, responsabilul); firmele;
     -- utilizatorii activi (responsabili posibili).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id)

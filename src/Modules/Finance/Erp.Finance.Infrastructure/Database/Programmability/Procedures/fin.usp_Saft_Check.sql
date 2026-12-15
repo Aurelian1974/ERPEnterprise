@@ -7,6 +7,7 @@ BEGIN
     -- Verificarile dinaintea fisierului D406 (C4 3.5, 4.3 pasul 1), pe categorii: conturile cu rulaj fara cont SAF-T (51951), partenerii fara cod
     -- fiscal sau partenerii UE fara cod de TVA cu prefixul tarii (51952), notele validate fara numar.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT CAST(1 AS tinyint) AS Category, 'FIN_SAFT_ACCOUNT_CODE_MISSING' AS Code, CONCAT(N'Contul ', a.Code, N' ', a.Name, N' nu are cont SAF-T.') AS Message,
         a.Code AS Reference
     FROM fin.GlAccount AS a

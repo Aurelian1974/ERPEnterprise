@@ -9,6 +9,7 @@ BEGIN
     -- (inv.ItemStockSettings), aceasta din urma pe gestiunile cu stoc ale variantei si pe gestiunea implicita. Disponibilul proiectat si
     -- propunerea le calculeaza aplicatia (S5). Custodia si articolele nelistate pe gestiune nu intra; cel mult 5000 de perechi.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #c (WarehouseId int NOT NULL, ItemVariantId int NOT NULL, PRIMARY KEY (WarehouseId, ItemVariantId));
 

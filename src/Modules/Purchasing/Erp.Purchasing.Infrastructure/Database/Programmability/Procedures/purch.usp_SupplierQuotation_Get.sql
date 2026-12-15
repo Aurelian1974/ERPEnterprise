@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Oferta furnizorului (02.04 A2 3.5): antetul si liniile, cu decizia atribuirii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT q.Id, q.Number, q.TransactionTypeId, q.SupplierReference, q.PartnerId, p.Name AS PartnerName, q.RfqId, r.Number AS RfqNumber, q.[Version], q.QuoteDate,
            q.ValidUntil, q.CurrencyCode, q.PaymentTermDays, q.LeadTimeDays, q.Incoterm, q.IncotermPlace, q.FreightAmount, q.MinOrderAmount, q.Notes, q.Source,

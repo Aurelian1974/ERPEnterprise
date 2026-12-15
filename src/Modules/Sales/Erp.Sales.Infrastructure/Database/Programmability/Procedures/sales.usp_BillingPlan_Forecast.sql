@@ -5,6 +5,7 @@ BEGIN
     -- Planurile active cu perioade de facturat (02.03, V5 6, IBillingPlanForecast): antetul cu programarea si liniile cu cota de TVA. Perioadele viitoare
     -- si valorile lor le calculeaza aplicatia (calendarul planului, prorata, indexarea cu procent fix).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT b.Id, b.Number, b.PartnerId, b.CurrencyCode, b.Frequency, b.IntervalCount, b.BillingDay, b.BillingMode, b.EndDate, b.NextPeriodStart,
            b.Indexation, b.IndexationPct, b.NextIndexationDate, ISNULL(b.PaymentTermDays, 0) AS PaymentTermDays
     FROM sales.BillingPlan AS b

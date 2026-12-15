@@ -10,6 +10,7 @@ BEGIN
     --   cu amanuntul; plus adaosul si TVA-ul descarcate prin DA (documentele lunilor incheiate pana la data). Modificarile de pret nu schimba netul.
     -- Custodia (bunurile tertilor) nu intra.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Movements AS (
         SELECT m.WarehouseId,

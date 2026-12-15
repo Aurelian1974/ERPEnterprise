@@ -7,6 +7,7 @@ BEGIN
     -- Tintele documentelor MP cerute de Vanzari (02.03, V2 3.3; S3 3.7): gestiunile active la pret cu amanuntul ale firmei legate de lista si
     -- variantele active ale modelelor cu pret pe model.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT w.Id
     FROM inv.Warehouse AS w

@@ -7,6 +7,7 @@ AS
 BEGIN
     -- PIF-urile firmei (02.15 M2 3.7), cele mai noi intai, cu numarul de fise si presedintele comisiei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.CommissioningDate, t.Code AS TransactionCode, c.Status, c.IsAutomatic,
            (SELECT COUNT(*) FROM fa.AssetCommissioningLine AS l WHERE l.AssetCommissioningId = c.Id) AS AssetCount,

@@ -12,6 +12,7 @@ BEGIN
     -- Jurnalul de exceptii pe perioada (02.04 A7 4.4), filtrat pe tip, aprobator si furnizor, cu numarul documentului; paginat (SP-11).
     -- Perioada vine ca interval UTC [@FromUtc, @ToUtc): zilele Romaniei convertite de aplicatie (OccurredAt e UTC).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT e.Id, e.OccurredAt, e.ExceptionCode, e.DocType, e.DocId, e.DocLineId,
            COALESCE(po.Number, gr.Number, si.Number, si.SupplierDocNo, st.Number) AS DocNumber,

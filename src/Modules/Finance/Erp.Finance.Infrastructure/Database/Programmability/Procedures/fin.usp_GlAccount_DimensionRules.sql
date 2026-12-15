@@ -5,6 +5,7 @@ BEGIN
     -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Regulile de dimensiuni efective ale unui cont (C1 3.2, IChartOfAccountsQueries): a contului sau, lipsind, a celui mai apropiat parinte.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Ancestors AS (
         SELECT Id, ParentId, 0 AS Depth FROM fin.GlAccount WHERE Id = @AccountId

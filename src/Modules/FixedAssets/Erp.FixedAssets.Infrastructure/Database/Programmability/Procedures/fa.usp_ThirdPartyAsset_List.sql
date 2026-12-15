@@ -10,6 +10,7 @@ BEGIN
     -- Bunurile tertilor (02.15 M6 3.6, 10; pasul M6.7; m6-05): lista si raportul pe proprietar, contract si expirare (@ExpiringBy: contractele active care
     -- expira pana la data data), pe persoana (fisa pe persoana, predarea la plecare) sau o singura fisa (@Id).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.Kind, CASE a.Kind WHEN 1 THEN N'8031' ELSE N'8033' END AS OffBalanceAccountCode, a.InventoryNumber, a.Name, a.OwnerPartnerId,
            p.Name AS OwnerName, a.ContractNumber, a.ContractStart, a.ContractEnd, a.DeclaredValue, a.LocationId, l.Name AS LocationName, a.EmployeeId,

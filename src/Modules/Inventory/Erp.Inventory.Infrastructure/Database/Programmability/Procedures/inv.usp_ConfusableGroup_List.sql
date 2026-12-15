@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Grupele de sortimente confundabile ale firmei (02.05, S6 3.6) si articolele lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT g.Id, g.Code, g.Name, g.DecisionNo, g.DecisionDate, g.ValidFrom, g.ValidTo, g.RowVersion
     FROM inv.ConfusableGroup AS g

@@ -12,6 +12,7 @@ BEGIN
     -- Raspunsul 7 al expertului contabil (12.12.2026): lipsa imputata, cea acoperita de asigurare si cea neimputabila din calamitate sau forta majora
     -- au valoarea fiscala ramasa deductibila (in DisposedTaxNetValue); numai lipsa neimputabila fara calamitate ramane nedeductibila.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @From date = DATEFROMPARTS(@Year, 1, 1), @To date = EOMONTH(DATEFROMPARTS(@Year, @ThroughMonth, 1));
 

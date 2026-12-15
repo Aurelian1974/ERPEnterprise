@@ -7,6 +7,7 @@ BEGIN
     -- Soldul contabil pe cheie si cont pentru concordanta unei evidente operative (C3 3.4; Stocuri S7 3.3, ISubledgerLedgerQuery): D − C din anul
     -- financiar al datei, pe gestiunea liniei si pe contul ei (analiticul), pe conturile rolurilor date (lista separata prin virgula).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearStart date = ISNULL((SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @AsOf AND EndDate >= @AsOf),
         DATEFROMPARTS(YEAR(@AsOf), 1, 1));

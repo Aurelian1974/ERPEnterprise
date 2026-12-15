@@ -7,6 +7,7 @@ BEGIN
     -- (identitatea, incadrarea, intrarea care a adus fisa, PIF-ul), istoricul locului, regimurile cu valorile curente (fa.vw_AssetBookBalance), componentele,
     -- documentele cu efect in jurnal (pe regim) si procesele-verbale PIF. Fisa altei firme nu se vede (NULL la antet).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.InventoryNumber, a.PreviousInventoryNumber, a.Name, a.ItemId, i.Code AS ItemCode, i.Name AS ItemName, a.AssetGroupId,
            g.Code AS AssetGroupCode, g.Name AS AssetGroupName, g.TrackSerialNumber, a.ClassificationId, c.Code AS ClassificationCode,

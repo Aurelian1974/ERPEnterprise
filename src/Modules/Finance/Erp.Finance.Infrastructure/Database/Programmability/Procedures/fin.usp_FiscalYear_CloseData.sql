@@ -8,6 +8,7 @@ BEGIN
     -- anului), apoi soldurile reportate: conturile de bilant (clasele 1–5) cu sold la sfarsitul anului, pe cont, partener, angajat si moneda,
     -- fara notele inchiderii acestui an datate in anul urmator.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @YearId int, @Start date, @End date, @OpenMonths int, @NextId int, @NextStart date;
     SELECT @YearId = Id, @Start = StartDate, @End = EndDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND [Year] = @Year;

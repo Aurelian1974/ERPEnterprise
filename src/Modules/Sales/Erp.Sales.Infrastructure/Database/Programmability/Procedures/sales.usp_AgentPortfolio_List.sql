@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Randurile de portofoliu ale firmei (02.03, V1 3.7), optional ale unui agent (ca titular sau inlocuitor) sau ale unui client.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT f.Id, f.AgentId, a.Code AS AgentCode, a.Name AS AgentName, f.PartnerId, p.Name AS PartnerName, f.SalesZoneId, z.Name AS SalesZoneName,
            f.CustomerGroupId, g.Name AS CustomerGroupName, f.IsPrimary, f.SubstituteAgentId, s.Name AS SubstituteAgentName, f.SubstituteFrom,

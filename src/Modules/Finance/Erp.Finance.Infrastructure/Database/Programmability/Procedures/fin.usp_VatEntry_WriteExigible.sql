@@ -11,6 +11,7 @@ BEGIN
     -- Partea devenita exigibila a unei facturi cu TVA la incasare (C4 3.1, C4-A3): randuri copil ale randurilor neexigibile ale facturii, in
     -- perioada incasarii sau platii, cu baza si TVA-ul impartite proportional cu TVA-ul randurilor (diferenta de rotunjire pe primul rand).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Parents TABLE (Id bigint, Share decimal(19,10), Rn int);
     INSERT INTO @Parents

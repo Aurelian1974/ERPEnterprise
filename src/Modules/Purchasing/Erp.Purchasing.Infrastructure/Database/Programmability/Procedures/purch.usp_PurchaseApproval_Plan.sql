@@ -8,6 +8,7 @@ BEGIN
     -- (aceeasi regula ca la trimitere). Azi doar comenzile. Seturile: 1 nivelul cerut si valoarea de baza (gol daca documentul lipseste), 2 pasii
     -- 1..nivelul cerut, 3 utilizatorii pasilor cu lista de utilizatori.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @DocumentType <> 'PurchaseOrder'
         THROW 53016, N'Tipul de document nu are aprobare în această versiune.', 1;

@@ -7,6 +7,7 @@ BEGIN
     -- cine l-a validat si ce asteapta (comanda nereceptionata, NIR nefacturat, diferenta nedecisa, nota de credit asteptata, plata blocata). Documentele altor
     -- firme sau tipurile necunoscute nu apar.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @D TABLE (DocType varchar(40) NOT NULL, DocId bigint NOT NULL, PRIMARY KEY (DocType, DocId));
     INSERT INTO @D SELECT DISTINCT DocType, DocId FROM OPENJSON(@Docs) WITH (DocType varchar(40), DocId bigint);

@@ -7,6 +7,7 @@ BEGIN
     -- Raportul „Modernizari si reevaluari” (02.15 M4 10; pasul M4.9): documentele validate ale anului (modernizare, reevaluare pe fisa sau in masa),
     -- pe fisa, cu efectul BOOK din jurnal (brutul, amortizarea, rezerva) si rezerva din reevaluare ramasa acum pe bun.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id AS DocumentId, d.Number, tt.Code AS TransactionCode, d.ChangeKind, d.DocumentDate, a.Id AS AssetId, a.InventoryNumber, a.Name,
            g.Code AS AssetGroupCode, SUM(x.GrossDelta) AS GrossDelta, SUM(x.DepreciationDelta) AS DepreciationDelta, SUM(x.ReserveDelta) AS ReserveDelta,

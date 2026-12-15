@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Fisa propunerii (macheta f5-01): antetul, liniile cu furnizorul si contul, aprobarile (toate trimiterile) si cel mai mare rand propus.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT pp.Id, pp.Number, pp.Name, pp.ProposalDate, pp.PlannedPaymentDate, pp.DueDateUntil, pp.DefaultTreasuryAccountId, ta.Code AS DefaultTreasuryAccountCode,
         pp.TotalAmountRon, pp.RequiredApprovalLevel, pp.CurrentApprovalLevel, pp.SubmissionNo, pp.Status, pp.LastApproverId, pp.ReturnReason, pp.SubmittedAt,

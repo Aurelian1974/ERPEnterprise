@@ -122,6 +122,11 @@ function Test-KitScripts {
             $errors.Add("${relative}: un obiect programabil începe cu CREATE OR ALTER (MIG-04).")
         }
 
+        if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and
+            ($code -notmatch '(?i)\bSET\s+NOCOUNT\s+ON\b' -or $code -notmatch '(?i)\bSET\s+XACT_ABORT\s+ON\b')) {
+            $errors.Add("${relative}: o procedură începe cu SET NOCOUNT ON; SET XACT_ABORT ON; (SP-02).")
+        }
+
         foreach ($match in [regex]::Matches($code, '(?i)(?:\[?(?<db>[A-Za-z0-9_]+)\]?\s*\.\s*)?\[?\bdbo\]?\s*\.')) {
             $db = $match.Groups['db'].Value
             if ($db -notin @('msdb', 'master')) {

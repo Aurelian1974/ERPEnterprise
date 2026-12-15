@@ -21,6 +21,7 @@ BEGIN
     --      rolul utilizatorului e in lista regulii optionale;
     --   4. pragurile regulilor; 5. perechile (regula, linie) ale caror articole indeplinesc conditiile pe articol (9 varianta, 10 model, 13 grupa cu subgrupe).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Bit tinyint = CASE @DocumentType WHEN 1 THEN 1 WHEN 2 THEN 2 WHEN 3 THEN 4 WHEN 6 THEN 8 ELSE 0 END;
     DECLARE @Mine TABLE (RoleId int PRIMARY KEY);

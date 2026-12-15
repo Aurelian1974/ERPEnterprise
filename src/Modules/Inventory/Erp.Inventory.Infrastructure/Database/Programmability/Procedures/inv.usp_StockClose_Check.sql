@@ -11,6 +11,7 @@ BEGIN
     --   NEGATIVE_STOCK: chei cu sold negativ la sfarsitul lunii, din soldurile pe zile;
     --   RETAIL_DISCHARGE: gestiunile la pret cu amanuntul cu metoda K (pe gestiune sau firma) cu miscari pana la sfarsitul lunii, fara DA-ul lunii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Code = 'COST_RECALC_PENDING'
         SELECT CONCAT(N'Gestiunea ', w.Code, N' · ', v.Code, N': costul trebuie refăcut de la ', CONVERT(char(10), q.FromDate, 104), N'.') AS Message,

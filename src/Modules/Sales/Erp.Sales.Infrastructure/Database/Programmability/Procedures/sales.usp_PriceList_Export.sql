@@ -7,6 +7,7 @@ BEGIN
     -- Preturile proprii ale unei liste in vigoare la o data, pe variante (IPriceListQueries.ExportAsync, POS si e-commerce, V2 6): pe aceeasi tinta si
     -- prag castiga linia temporara; liniile de pe model se desfac pe variantele active ale modelului care n-au linie proprie in vigoare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Live AS (
         SELECT x.ItemVariantId, x.ItemId, x.TargetKind, x.MinQty, x.Price, x.ValidFrom, x.ValidTo,

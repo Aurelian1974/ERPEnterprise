@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Tab-ul Istoric al gestiunii (02.05, S1 11; macheta s1-01): modificarile din jurnalul de audit, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id = @Id AND CompanyId = @CompanyId)
         RETURN;

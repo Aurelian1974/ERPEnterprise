@@ -11,6 +11,7 @@ BEGIN
     -- in arbore -> principalul grupei comerciale -> nimic. Inlocuitorul din perioada lui preia documentul (HandledByAgentId), titularul ramane agentul.
     -- Source: 0 nimic · 1 utilizatorul · 2 clientul · 3 zona · 4 grupa.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @ZoneId int = (SELECT SalesZoneId FROM sales.CustomerDeliveryPoint WHERE Id = @DeliveryPointId AND CompanyId = @CompanyId AND PartnerId = @PartnerId);
     DECLARE @GroupId int;

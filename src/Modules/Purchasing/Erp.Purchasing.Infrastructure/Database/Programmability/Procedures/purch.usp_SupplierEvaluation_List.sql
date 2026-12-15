@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Evaluarile furnizorilor (02.04 A7 10: evaluari scadente, pe decizie, actiuni deschise).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) e.Id, e.Number, e.PartnerId, p.Name AS PartnerName, e.PeriodFrom, e.PeriodTo, e.CalculatedScore, e.FinalScore, e.FinalClass, e.Decision,
            e.NextEvaluationDate, e.[Status],

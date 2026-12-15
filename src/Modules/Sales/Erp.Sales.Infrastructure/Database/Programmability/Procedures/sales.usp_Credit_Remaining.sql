@@ -7,6 +7,7 @@ BEGIN
     -- Liniile facturilor date (@InvoiceIds: JSON cu id-uri) sau ale facturilor validate care au facturat liniile de aviz date (@NoteLineIds), cu ce s-a
     -- creditat deja pe ele (02.03, V6 3.3): cantitatea (note de storno si de retur) si valoarea, cu ciornele altor note. Sursa notelor de credit.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id AS InvoiceId, i.Number, i.DocDate, i.[Status], i.IsReversal, i.InvoiceKind, i.PartnerId, i.PayerPartnerId, i.DeliveryPointId, i.CurrencyCode,
            i.ExchangeRate, i.ExchangeRateDate, i.VatOnCollection, i.PaymentMethodId, i.SalesAgentId, i.CostCenterId, i.ProjectId, i.NetAmount AS InvoiceNetAmount,

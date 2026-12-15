@@ -7,6 +7,7 @@ BEGIN
     -- Liniile de investitie ale bonurilor de consum validate si nestornate (02.15 M2 3.5, pasul M2.5b), citite de Mijloace fixe (coada si adaugarea INC-BC):
     -- cantitatea de baza si costul inregistrat (contat pe 231.INV), proiectul efectiv (al liniei sau al bonului). @LineIds (JSON) sau @ProjectId restrang lista.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id AS DocumentId, d.Number, d.DocumentDate, d.AccountingDate, l.Id AS LineId, l.LineNumber, l.ItemVariantId, v.Code AS VariantCode,
         l.ItemNameSnapshot AS ItemName, ABS(l.QtyBase) AS QtyBase, ABS(ISNULL(l.CostAmountPosted, 0)) AS CostAmount, COALESCE(l.ProjectId, d.ProjectId) AS ProjectId,

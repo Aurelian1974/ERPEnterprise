@@ -6,6 +6,7 @@ BEGIN
     -- Fisa de amortizare lunara (02.15 M3 3.2, ecranul m3-01; pasul M3.4): antetul cu totalurile, liniile agregate pe regim, grupa, centru de cost si
     -- fel (aceeasi forma ca simularea din fa.usp_DepreciationRun_Generate), exceptiile si recuperarile pe fisa.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.PeriodMonth, r.Number, r.Status, r.BookAmount, r.TaxAmount, r.IfrsAmount, r.SurplusAmount, r.AssetCount, r.TransactionTypeId,
            r.AccountingDate, r.GeneratedBy, r.GeneratedAt, r.ValidatedAt, r.ReversalDate, r.ReversalReason, r.RowVersion

@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Modelul articolului (02.01, 3.3.1): sloturile (axele familiei), atributele familiei cu valorile articolului, valorile permise si paleta implicita (grupa de articole, apoi familia).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id AS ItemId, i.ItemFamilyId, i.FirstUsedAt, f.VariantCreationMode, f.CollapseSingleGroup, f.LockedAt
     FROM core.Item AS i LEFT JOIN core.ItemFamily AS f ON f.Id = i.ItemFamilyId WHERE i.Id = @ItemId;

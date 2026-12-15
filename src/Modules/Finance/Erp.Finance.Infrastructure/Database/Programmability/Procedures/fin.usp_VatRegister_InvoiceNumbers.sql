@@ -8,6 +8,7 @@ BEGIN
     -- de dinaintea cifrelor finale ale numarului, numarul e cifrele finale. Se intorc numerele din perioada (dupa data documentului), cu marcajul
     -- de factura anulata (nota ei stornata in aceeasi perioada), si, pe serie, ultimul numar din anul de dinaintea perioadei (continuitatea plajei).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     WITH d AS (
         SELECT DISTINCT v.DocumentNumber, v.DocumentDate, v.EntryId, v.IsReversal
         FROM fin.VatEntry AS v

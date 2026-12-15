@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Facturile de furnizor ale firmei (02.04, A5 11, a5-03), cele mai noi intai; filtrabile pe stare, furnizor si perioada (data facturii).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (1000) i.Id, i.DocKind, i.Number, i.SupplierDocNo, i.PartnerId, p.Name AS PartnerName, i.DocumentDate, i.AccountingDate, i.[Status], i.CurrencyCode,
            i.NetAmount, i.TotalAmount, i.TotalAmountRon, i.MatchStatus, i.ApprovalStatus, i.PaymentBlockReason, i.EInvoiceStatus, t.Code AS TransactionCode, i.RowVersion

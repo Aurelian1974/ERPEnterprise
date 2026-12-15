@@ -9,6 +9,7 @@ BEGIN
     -- deschise ale altor necesare; 4 furnizorul propus al variantei (preferat in catalog, altfel cel al ultimei achizitii) cu termenul, minimul, multiplul si UM-ul
     -- lui de cumparare; 5 randurile MRP active.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @W TABLE (Id int PRIMARY KEY);
     INSERT INTO @W SELECT DISTINCT CAST([value] AS int) FROM OPENJSON(@WarehouseIds);

@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Regulile de potrivire ale firmei (02.02, F2 3.5; macheta cf-04), in ordinea aplicarii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Priority, r.Name, r.TreasuryAccountId, r.Direction, r.CounterpartyIban, r.CounterpartyFiscalCode, r.RemittanceContains, r.BankTransactionCode,
         r.AmountFrom, r.AmountTo, r.TreasuryOperationTypeId AS OperationTypeId, t.Code AS OperationTypeCode, r.PartnerId, p.Name AS PartnerName, r.CostCenterId,

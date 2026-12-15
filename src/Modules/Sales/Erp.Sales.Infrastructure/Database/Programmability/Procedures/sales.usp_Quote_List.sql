@@ -13,6 +13,7 @@ BEGIN
     -- Lista ofertelor vizibile (V3 11, macheta v3-01): zilele pana la expirare si zilele fara raspuns ale celor trimise; „expira curand” = trimise care
     -- expira in QuoteExpiryReminderDays; „fara raspuns” = trimise de cel putin QuoteFollowUpDays zile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     DECLARE @Reminder smallint, @FollowUp smallint;

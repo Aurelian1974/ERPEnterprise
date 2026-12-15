@@ -8,6 +8,7 @@ BEGIN
     -- Pe o firma se vad exceptiile ei si cele pentru toate firmele; pe „toate firmele” doar cele pentru toate firmele.
     -- Un utilizator e in vedere daca are un rol pe un nod care acopera firma (instalare, grup, firma, punct de lucru, locatie).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Scope (UserId int NOT NULL, RoleId int NOT NULL, PRIMARY KEY (UserId, RoleId));
     INSERT INTO #Scope (UserId, RoleId)

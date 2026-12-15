@@ -6,6 +6,7 @@ BEGIN
     -- Codurile din fisierul de tinte (02.03, V7 3.3), fara diferenta de majuscule: 1 agent si 3 echipa (agentul activ al firmei), 2 zona activa a firmei,
     -- 4 grupa de articole activa, 5 canal activ, 6 client activ (codul partenerului sau codul fiscal). DimensionId gol = codul nu exista.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.RowNo,
            CASE c.Dimension

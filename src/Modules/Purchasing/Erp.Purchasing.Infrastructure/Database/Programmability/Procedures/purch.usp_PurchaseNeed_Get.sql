@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Necesarul cu liniile si sursele lor din referate (02.04 A2 3.3).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, Number, DocDate, TransactionTypeId, HorizonDate, ParamsJson, CalculatedAt, CalculatedBy, [Status], RowVersion
     FROM purch.PurchaseNeed WHERE Id = @Id AND CompanyId = @CompanyId;

@@ -7,6 +7,7 @@ BEGIN
     -- ale facturilor validate (Status 3), fara stornarile interne, ale firmei. @LineIds (JSON) restrange la liniile date. Ramasul pe grupul de consum il calculeaza
     -- apelantul din core.DocumentLink; SupplierDocNo = numarul furnizorului, pentru legarea facturii de grup de MFI-GRP (M5.8); valoarea capitalizata (netul plus TVA-ul nedeductibil) o calculeaza C#, cu aceleasi reguli ca la contare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.Id AS InvoiceId, ISNULL(i.Number, i.SupplierDocNo) AS Number, i.DocumentDate, i.AccountingDate, i.PartnerId, p.Name AS PartnerName, l.Id AS LineId,
            l.LineNumber, l.NonStockAssetKind, v.ItemId, l.ItemVariantId, v.Code AS VariantCode, v.Name AS VariantName, l.QtyBase, l.NetAmountRon, l.VatAmountRon,

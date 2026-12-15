@@ -11,6 +11,7 @@ BEGIN
     -- Registrul de miscari (02.05, S2 10; macheta s2-05), in ordinea totala (data, PostingSeq), paginat keyset dupa PostingSeq (SP-10). Soldul
     -- dupa fiecare miscare se calculeaza doar cand filtrul fixeaza cheia (gestiunea si varianta), din toate miscarile cheii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Movements AS (
         SELECT m.Id, m.PostingSeq, m.MovementDate, m.WarehouseId, m.DepotId, m.ItemVariantId, m.MovementTypeId, m.QtyBase, m.UnitCost, m.CostAmount,

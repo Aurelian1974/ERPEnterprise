@@ -8,6 +8,7 @@ BEGIN
     -- reuniunea tranzactiilor rolurilor lui; o tranzactie fara randuri de drepturi e a tuturor; ADMIN le vede pe toate.
     -- Implicita e cea a primului rol, in ordinea atribuirilor (Id).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Roles TABLE (AssignmentId int NOT NULL, RoleId int NOT NULL, IsAdmin bit NOT NULL);
     INSERT INTO @Roles (AssignmentId, RoleId, IsAdmin)

@@ -8,6 +8,7 @@ BEGIN
     -- SP-07): gestiunea, valorile implicite ale firmei, setarile modelului pe firma si randurile pe gestiune (pe model si pe varianta).
     -- Precedenta (varianta in gestiune → model in gestiune → firma) se aplica in C# (StockPolicyRules). Gestiunea altei firme: 54001.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id = @WarehouseId AND CompanyId = @CompanyId)
         THROW 54001, N'Gestiunea nu există în firma curentă.', 1;

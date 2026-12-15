@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Oferta cu liniile, livrarile cerute si trimiterile (V3 3.1–3.3, 3.7), doar daca clientul e vizibil utilizatorului (V1 3.8).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     IF NOT EXISTS (SELECT 1 FROM sales.SalesQuote AS q WHERE q.Id = @Id AND q.CompanyId = @CompanyId

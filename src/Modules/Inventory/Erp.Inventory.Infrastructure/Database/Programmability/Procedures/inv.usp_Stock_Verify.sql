@@ -6,6 +6,7 @@ BEGIN
     -- Diagnosticul soldului (02.05, S2 7, S2-A1; S3-A1): cheile la care soldul curent sau soldurile pe zile difera de agregarea registrului.
     -- Niciun rand = soldurile bat cu registrul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     -- Valoarea = suma miscarilor + ajustarile care schimba stocul (S3 regula 2, S3-A1).
     WITH Ledger AS (

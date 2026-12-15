@@ -9,6 +9,7 @@ BEGIN
     -- Extrasele de comision (02.03, V7 3.4): ale unei luni sau ale anului; @AgentUserId restrange la extrasele agentului legat de utilizator (agentul isi
     -- vede doar extrasul lui); @Id intoarce un extras cu liniile lui (factura, incasarea din luna, baza si comisionul).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.Number, s.AgentId, a.Name AS AgentName, a.EmployeeId, a.PartnerId AS AgentPartnerId, a.AgentKind, s.[Year], s.[Month], s.SchemeId, c.Code AS SchemeCode,
            c.Name AS SchemeName, c.Basis, s.RatePct, s.AchievementPct, s.BaseAmountRon, s.CommissionRon, s.BonusRon, s.AdjustmentRon, s.TotalRon, s.[Status],

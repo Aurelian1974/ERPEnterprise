@@ -5,6 +5,7 @@ AS
 BEGIN
     -- La termen (02.04 A2 4.4 pasul 5): furnizorii trimisi fara raspuns ai cererilor trimise cu termenul depasit trec in „Fara raspuns”.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     -- Intoarce cererile afectate cu numarul de furnizori fara raspuns, pentru notificarea cumparatorului.
     DECLARE @Expired TABLE (RfqId bigint NOT NULL);

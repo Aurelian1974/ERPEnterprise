@@ -13,6 +13,7 @@ BEGIN
     --   asteptate; 7 istoricul de plata pe intervale (firma si clientii cu partide deschise). Partidele fara cont si decontarile de card intra
     --   doar in prognoza pe toata firma.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS TreasuryAccountId, a.Code, a.Name, a.Kind, a.CurrencyCode,
            CASE WHEN a.Kind IN (1, 3, 5) THEN ISNULL(s.ClosingBalance, 0) - ISNULL(u.Amount, 0) ELSE ISNULL(r.ClosingBalance, 0) END AS Balance

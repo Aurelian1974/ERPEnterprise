@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Decontul de cheltuieli (macheta f1-06): antetul cu avansul, aprobarea si dispozitia diferentei; liniile cu tipul de cheltuiala.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, r.CashAdvanceId, a.Amount AS AdvanceGranted, a.Purpose AS AdvancePurpose,
            r.Number, r.DocumentDate, r.CurrencyCode, r.TotalJustified, r.AdvanceAmount, r.Difference, r.Description, r.Status, r.CreatedBy,

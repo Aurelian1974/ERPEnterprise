@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Listele fisei gestiunii (macheta s1-01): locatiile active ale firmei, centrele de cost active, gestiunile de retur de la clienti.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, Code, Name, LocationType FROM core.Location WHERE CompanyId = @CompanyId AND IsActive = 1 ORDER BY CodeKey;
 

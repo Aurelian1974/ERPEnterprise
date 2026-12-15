@@ -7,6 +7,7 @@ BEGIN
     -- Referatele de pe drumul unei comenzi sau al unui NIR (02.04 A2 5.2, ComandaFurnizorEmisa si ReceptieNIRValidata): se urca pe legaturile active si in ciorna ale
     -- Nucleului, document cu document (NIR <- comanda <- oferta <- cerere <- necesar <- referat), pana la referate; distinct pe fiecare nivel, ca sa nu se inmulteasca.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Doc (DocumentType varchar(40) COLLATE DATABASE_DEFAULT NOT NULL, DocumentId bigint NOT NULL, Depth tinyint NOT NULL,
                        PRIMARY KEY (DocumentType, DocumentId));

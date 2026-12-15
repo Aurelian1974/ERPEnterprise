@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Expeditiile in tranzit (02.05, S2 3.4; „De primit” si raportul Transferuri in tranzit), cu vechimea lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.NpDocumentId, d.Number AS NpNumber, s.FromWarehouseId, fw.Code AS FromWarehouseCode, fw.DimensionValueId AS FromWarehouseDimensionId,
         s.ToWarehouseId, tw.Code AS ToWarehouseCode, tw.DimensionValueId AS ToWarehouseDimensionId, s.ShippedDate, s.Status,

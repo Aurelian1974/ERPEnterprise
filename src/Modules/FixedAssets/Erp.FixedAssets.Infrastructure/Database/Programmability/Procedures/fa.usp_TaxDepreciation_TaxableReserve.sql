@@ -12,6 +12,7 @@ BEGIN
     -- Donatia nu intra. Aportul simplu intra cand setarea firmei ContributionReserveTaxable = 1 (implicit; plan 5.4, 13.12.2026, citirea A: aportul
     -- e scadere din gestiune, iar valoarea de aport devine valoarea fiscala a titlurilor, deci rezerva neimpozitata acum ar iesi definitiv din impozitare).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @From date = DATEFROMPARTS(@Year, 1, 1), @To date = DATEFROMPARTS(@Year, @ThroughMonth, 1);
     DECLARE @ToDay date = EOMONTH(@To);

@@ -6,6 +6,7 @@ BEGIN
     -- Datele compararii ofertelor (02.04 A2 4.5): cererea, liniile ei (cu necesarul de origine si furnizorul actual = preferatul variantei din catalog), ofertele
     -- active (inregistrate, acceptate, respinse) cu ratingul manual al furnizorului, liniile lor si atribuirea salvata. Pretul comparabil se calculeaza in C# (SP-13).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id AS RfqId, Number, [Status], EstimatedValueRon, DeliveryWarehouseId, DeliveryDate
     FROM purch.Rfq WHERE Id = @RfqId AND CompanyId = @CompanyId;

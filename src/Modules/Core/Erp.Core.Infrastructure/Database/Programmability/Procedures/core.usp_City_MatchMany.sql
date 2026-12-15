@@ -5,6 +5,7 @@ BEGIN
     -- Localitatile unui import (D5, N1.10) legate de SIRUTA dupa nume, ca la salvare (fn_CityMatch): SirutaCode si numele oficial
     -- cand numele e unic in judet; altfel NULL, cu propunerile din judet (JSON) pentru raportul de import.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT i.CountyCode, i.City, m.SirutaCode, m.Name,
            CASE WHEN m.SirutaCode IS NULL THEN

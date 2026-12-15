@@ -8,6 +8,7 @@ BEGIN
     -- declaratiei (fin.TaxFormRowMapping; randurile comparate cu P300 vin ca R9), din registrul de TVA exigibil in perioada, pe document si nota, cu baza
     -- si TVA-ul, in ordinea descrescatoare a valorii (cele mai mari explica intai diferentele). Cel mult 500 de documente.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @From date, @To date, @VersionId int;
     SELECT @From = PeriodFrom, @To = PeriodTo, @VersionId = FormVersionId FROM fin.TaxReturn WHERE Id = @ReturnId AND CompanyId = @CompanyId;
     IF @From IS NULL

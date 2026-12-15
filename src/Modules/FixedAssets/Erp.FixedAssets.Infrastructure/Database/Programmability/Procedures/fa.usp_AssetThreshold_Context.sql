@@ -8,6 +8,7 @@ BEGIN
     -- Datele propunerii de incadrare (02.15 M1 3.10, IAssetThresholdPolicy): pragul in vigoare la data documentului, politica firmei si grupa propusa. Fara grupa
     -- data, grupa si clasa vin din profilul de imobilizare al articolului (fa.ItemAssetProfile, M2.4b); clasa profilului are intaietate fata de cea a grupei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @ProfileClassificationId int;
     IF @AssetGroupId IS NULL AND @ItemId IS NOT NULL

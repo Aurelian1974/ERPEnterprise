@@ -7,6 +7,7 @@ BEGIN
     -- randurile (la rectificativa, cu valoarea din declaratia corectata), fisierele (fara continut), comparatia, liniile pe partener si obligatiile;
     -- la D394, seriile facturilor emise (C4.4b); la D406, ultima cerere de generare (C4.5b).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.FormCode, f.Name AS FormName, r.PeriodFrom, r.PeriodTo, r.Kind, r.Status, r.NeedsReview, r.DueDate, r.CalculatedAt, r.CalculationHash, r.GeneratedAt,
         r.SubmittedAt, r.RegistrationNumber, r.AmountDue, r.AmountRefundable, r.PrecompletedAt, r.RowVersion,

@@ -6,6 +6,7 @@ BEGIN
     -- Avertismentul pe bonul de miscare si pe transferul de obiecte de inventar (02.15 M7 2, regula 3, decizia 4; pasul M7.1): inventarele in
     -- desfasurare care cuprind una dintre locatiile date (perimetrul complet le cuprinde pe toate). Miscarea nu e blocata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.Number, c.CountDate, c.IncludeAssets, c.IncludeInUse
     FROM fa.AssetCount AS c

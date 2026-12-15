@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Dosarele de import (02.04 A6 4.6, „Importuri deschise”): pana la „Costuri complete”, cu documentele (numarul si starea lor) si costurile asteptate.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @S TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @S

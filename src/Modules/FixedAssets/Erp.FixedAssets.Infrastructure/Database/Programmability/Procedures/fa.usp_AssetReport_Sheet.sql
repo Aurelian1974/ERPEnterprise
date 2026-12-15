@@ -9,6 +9,7 @@ BEGIN
     -- anul fabricatiei). Setul 2: componentele. Setul 3: operatiile din jurnalul regimului, pe document (amortizarea lunara se aduna pe an, in
     -- aplicatie), cu data si numarul documentului. Fara rand: fisa nu e a firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS AssetId, a.InventoryNumber, a.Name, a.Status, g.Code AS AssetGroupCode, g.AssetAccountCode, c.Code AS ClassificationCode,
            c.Name AS ClassificationName, a.IntakeDate, a.CommissioningDate, a.DisposalDate, a.SerialNumber, a.ManufactureYear,

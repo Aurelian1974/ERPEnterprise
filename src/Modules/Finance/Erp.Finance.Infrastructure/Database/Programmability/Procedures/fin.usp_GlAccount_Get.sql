@@ -6,6 +6,7 @@ BEGIN
     -- Fisa contului (C1 11, macheta c1-01): contul (fara rand daca nu exista sau e al altei firme), regulile de dimensiuni efective
     -- (ale lui sau mostenite, cu contul de la care vin), rolurile in care apare si istoricul denumirilor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.ChartId, a.Code, a.Name, a.ParentId, p.Code AS ParentCode, a.Level, a.AccountType, a.IsPostable, a.CompanyId, a.IsOffBalance,
            a.IsManagement, a.StatutoryReporting, a.CurrencyMode, a.CurrencyCode, a.PartyRequirement, a.ManualPosting, a.SaftAccountCode,

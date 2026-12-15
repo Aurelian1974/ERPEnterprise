@@ -5,6 +5,7 @@ BEGIN
     -- Documentele validate ale firmei care asteapta contarea (C2 4.1): evenimentele cu model activ inca netratate in outbox, fara nota si
     -- fara rand in coada „De contat”. Cate sunt si de cand asteapta cel mai vechi (ecranul De contat, butonul „Contează acum”).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT COUNT(*) AS [Count], MIN(o.OccurredAt) AS OldestAt
     FROM core.Outbox AS o

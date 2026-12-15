@@ -12,6 +12,7 @@ BEGIN
     -- si contul preferat din profil, contul bancar al furnizorului in moneda facturii, inactivitatea ANAF si starea e-Factura. Ordinea: prioritate,
     -- scadenta (FIFO). Partea acoperita de OP-uri validate e deja scazuta din rest (F3).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT o.Id AS OpenItemId, o.PartnerId, p.Name AS PartnerName, o.DocumentNo, o.DueDate, o.CurrencyCode, -o.OpenAmount AS OpenAmount, o.ExchangeRate,
         ISNULL(pf.PaymentPriority, 3) AS PaymentPriority, pf.PreferredTreasuryAccountId, CAST(ISNULL(p.AnafInactive, 0) AS bit) AS AnafInactive, o.EInvoiceStatus,

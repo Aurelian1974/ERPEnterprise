@@ -10,6 +10,7 @@ BEGIN
     -- NC, denumirea, cantitatea de baza cu UM-ul UN/ECE, masa neta si bruta, valoarea fara TVA in lei sau, la consignatie, costul).
     -- Locatiile gestiunilor (de livrare si de consignatie) vin de la Inventar, prin IWarehouseLookup.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT p.FiscalCode AS PartnerTaxId, p.Name AS PartnerName, p.CountryCode AS PartnerCountryCode,
            wl.CountryCode AS LoadingCountryCode, wl.CountyCode AS LoadingCountyCode, wl.City AS LoadingCity, wl.Address AS LoadingStreet,
            COALESCE(cl.CountryCode, pad.CountryCode, def.CountryCode, p.CountryCode) AS UnloadingCountryCode,

@@ -8,6 +8,7 @@ BEGIN
     -- transportul (componentele 4, 5) cand termenul de livrare nu il pune in pretul vanzatorului si asigurarea (7) cand nici pe ea. Termenul si transportul vin din
     -- comanda din spatele liniei, altfel din conditiile furnizorului; natura tranzactiei din conditii; originea din factura, altfel tara furnizorului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @From date = DATEFROMPARTS(YEAR(@Month), MONTH(@Month), 1);
     DECLARE @To date = EOMONTH(@From);

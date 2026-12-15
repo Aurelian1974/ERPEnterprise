@@ -6,6 +6,7 @@ BEGIN
     -- Regulile implicite de aprobare a notelor de credit (02.03, V6 3.8), o singura data pe firma (CreditRulesSeeded): nivelul 0 operatorul de facturare
     -- pana la 1 000 lei, nivelul 1 seful vanzarilor pana la 25 000 lei, nivelul 2 directorul comercial fara limita. Firma le schimba din configurare.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM sales.SalesSettings WHERE CompanyId = @CompanyId AND CreditRulesSeeded = 0)
         RETURN;

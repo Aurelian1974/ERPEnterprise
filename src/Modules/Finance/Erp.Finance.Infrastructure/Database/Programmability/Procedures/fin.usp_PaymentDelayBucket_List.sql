@@ -4,6 +4,7 @@ AS
 BEGIN
     -- Intervalele de intarziere ale firmei (F5 3.4), in ordine.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, Code, Name, DaysFrom, DaysTo, SortOrder, IsUncollectible
     FROM fin.PaymentDelayBucket

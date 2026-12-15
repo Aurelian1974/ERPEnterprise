@@ -7,6 +7,7 @@ BEGIN
     -- Ultima rulare a concordantei (02.05, S7 3.3; macheta s7-01): la data ceruta sau cea mai recenta, cu liniile pe gestiune, diferentele
     -- neexplicate intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SET @RunId = (SELECT TOP (1) Id FROM inv.ReconciliationRun
                           WHERE CompanyId = @CompanyId AND (@RunId IS NULL OR Id = @RunId) AND (@AtDate IS NULL OR AtDate = @AtDate)

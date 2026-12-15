@@ -8,6 +8,7 @@ BEGIN
     -- soldurile 4427 (creditor) si 4426 (debitor) din anul financiar pana la sfarsitul lunii, fara nota de regularizare a acestei luni: exact ce
     -- regularizeaza nota de inchidere (fin.usp_ClosingEntry_Generate, Kind 1), ca sa se compare cu D300 calculat de C4.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @PeriodId int, @PeriodNo tinyint, @YearStart date, @VatPeriodicity tinyint;
     SELECT @PeriodId = p.Id, @PeriodNo = p.PeriodNo, @YearStart = y.StartDate, @VatPeriodicity = y.VatPeriodicity

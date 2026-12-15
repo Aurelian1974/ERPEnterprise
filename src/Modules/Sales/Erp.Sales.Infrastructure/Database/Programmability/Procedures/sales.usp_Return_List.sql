@@ -13,6 +13,7 @@ BEGIN
     -- Retururile firmei (02.03, V6 3.1, ecranul v6-01), pe portofoliul utilizatorului; cele mai noi primele (cel mult 500). @Pending = 1: doar cele
     -- receptionate cu linii fara decizie. Cautarea dupa numar nu tine cont de majuscule (NumberKey, SQL-24), dupa client sau dupa documentul clientului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     DECLARE @Key nvarchar(50) = UPPER(@Search);
     SELECT TOP (500) r.Id, r.Number, r.DocDate, tt.Code AS TransactionCode, r.PartnerId, pa.Name AS PartnerName, r.DeliveryNoteId,

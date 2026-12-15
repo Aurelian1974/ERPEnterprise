@@ -7,6 +7,7 @@ BEGIN
     -- Raportul „Garantii care expira” (02.15 M2 10; pasul M2.7f): fisele active (starea 1–4) cu garantia furnizorului intre azi si azi + @Days (implicit 60),
     -- cu furnizorul, locul curent si responsabilul; cele care expira primele, intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.InventoryNumber, a.Name, g.Code AS AssetGroupCode, a.SerialNumber, a.WarrantyUntil, DATEDIFF(DAY, @Today, a.WarrantyUntil) AS DaysLeft,
            sp.Name AS SupplierName, l.Name AS LocationName, CASE WHEN e.Id IS NOT NULL THEN CONCAT(e.FirstName, N' ', e.LastName) END AS ResponsibleName

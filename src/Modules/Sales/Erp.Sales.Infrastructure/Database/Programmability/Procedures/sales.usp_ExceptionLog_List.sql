@@ -11,6 +11,7 @@ AS
 BEGIN
     -- Jurnalul de exceptii al vanzarilor (02.03, V7 3.7), pe perioada, cu filtre dupa tip, aprobator si client; cele mai noi intai, paginat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT e.Id, e.OccurredAt, e.ExceptionCode, e.DocType, e.DocId, e.DocLineId,
            CASE e.DocType WHEN 'Sales.Order' THEN (SELECT x.Number FROM sales.SalesOrder AS x WHERE x.Id = e.DocId)

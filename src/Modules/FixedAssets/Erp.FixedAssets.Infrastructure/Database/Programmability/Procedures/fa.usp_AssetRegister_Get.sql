@@ -7,6 +7,7 @@ BEGIN
     -- Rezumatul unei fise pentru alte module (IAssetRegisterQueries, 02.15 M2 6): dupa Id sau dupa numarul de inventar in firma, cu locul curent
     -- (randul din fa.AssetPlacement fara ValidTo).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.CompanyId, a.InventoryNumber, a.Name, a.AssetGroupId, a.ClassificationId, a.Status, a.IntakeDate, a.CommissioningDate,
            p.LocationId, p.ResponsibleEmployeeId, p.CostCenterId, a.ParentAssetId

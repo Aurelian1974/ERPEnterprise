@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Lista darilor in folosinta (m6-02); @Pending = 1: lista „De dat in folosinta” (ciornele cu linii fara persoana si fara locatie, 02.15 M6 3.1).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Number, d.DocumentDate, t.Code AS TransactionCode, d.Status, d.SourceNumber,
            (SELECT COUNT(*) FROM fa.InUseIssueLine AS l WHERE l.InUseIssueId = d.Id) AS LineCount,

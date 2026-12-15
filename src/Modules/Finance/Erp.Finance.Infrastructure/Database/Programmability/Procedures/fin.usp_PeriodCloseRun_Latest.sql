@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Ultima rulare a listei pentru o luna (C3 3.3, macheta c3-02): antetul, apoi pasii in ordinea listei, cu denumirea lor.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @RunId bigint = (SELECT TOP (1) Id FROM fin.PeriodCloseRun WHERE CompanyId = @CompanyId AND PeriodId = @PeriodId ORDER BY Id DESC);
     SELECT r.Id, r.PeriodId, r.CanClose, r.StartedAt, u.DisplayName AS StartedByName

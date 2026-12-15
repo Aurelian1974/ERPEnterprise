@@ -6,6 +6,7 @@ BEGIN
     -- Drumul liniei de comanda (02.03, V7 3.6, 4.4), in UM de baza: ofertat, comandat, livrat (avize minus stornari), returnat, facturat, creditat, inchis
     -- fara livrare; apoi facturile liniei cu valoarea ei si totalul facturii, pentru partea incasata (calculata de aplicatie din F3). Lipsa (52020).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId WHERE l.Id = @OrderLineId AND o.CompanyId = @CompanyId)
         THROW 52020, N'Linia de comandă nu există în firmă.', 1;

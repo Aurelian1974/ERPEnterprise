@@ -7,6 +7,7 @@ BEGIN
     -- Tab-ul Istoric al fisei (02.01, 11): intrarile de audit ale partenerului si ale adreselor, conturilor si contactelor lui,
     -- cele mai noi intai. Changes nu contine date personale (NET-18); citirile CNP-ului apar ca actiune separata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (@Top) a.Id, a.OccurredAt, a.Action, a.EntityType, a.EntityId, u.DisplayName AS UserName, a.Changes
     FROM core.AuditEntry AS a

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Returul la furnizor (02.04, A4 3.5): antetul si liniile, cu NIR-ul sursa al fiecarei linii; doar din firma data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT r.Id, r.Number, r.TransactionTypeId, t.Code AS TransactionCode, t.Mode AS TransactionMode, r.PartnerId, p.Name AS PartnerName, r.DepotId, r.WarehouseId, r.ReturnDate,
            r.CurrencyCode, r.ExchangeRate, r.ReasonId, r.Reason, r.ExpectCreditNote, r.TransportUit, r.VehicleNo, r.DriverName, r.[Status], r.NetAmount, r.NetAmountRon,

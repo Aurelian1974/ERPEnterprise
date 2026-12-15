@@ -6,6 +6,7 @@ BEGIN
     -- Valorile la iesire ale documentului (02.15 M5 3.1), cate un rand pe linie si regim: folosite de validare si stornare pentru eveniment si nota.
     -- GrantRelease (M7.8): soldul donatiei sau al plusului la inventar reluat la venituri, cu operatia intrarii (contul de debit 4753 sau 4754).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id AS LineId, l.AssetId, a.InventoryNumber, l.AssetGroupId, l.CostCenterId, l.ParentLineId, l.IncomeAmount,
            k.BookCode, k.GrossValue, k.AccumulatedDepreciation, k.ExitDepreciation, k.ExitMonths, k.Impairment, k.RevaluationReserve, k.NetValue,

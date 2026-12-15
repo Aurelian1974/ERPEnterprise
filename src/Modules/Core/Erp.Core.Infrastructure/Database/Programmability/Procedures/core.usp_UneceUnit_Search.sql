@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Codurile UN/ECE (Rec. 20 cu Rec. 21) dupa cod sau denumire; intai subsetul uzual, apoi in ordinea codului.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (@Top) Code, Name, IsCommon
     FROM core.UneceUnit
     WHERE (@OnlyCommon = 0 OR IsCommon = 1)

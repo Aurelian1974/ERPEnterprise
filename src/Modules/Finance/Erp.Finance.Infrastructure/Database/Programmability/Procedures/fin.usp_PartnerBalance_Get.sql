@@ -11,6 +11,7 @@ BEGIN
     -- furnizor), vechimea maxima in zile si platile nealocate (incasari, plati, plati prin angajat).
     -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Items AS (
         SELECT o.Id, o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.DueDate,

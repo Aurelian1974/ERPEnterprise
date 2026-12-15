@@ -5,6 +5,7 @@ BEGIN
     -- Lista de alegere a locatiilor active ale firmei pentru documentele altor module (IOrganizationChoices; 02.15 M6.2). Dreptul il
     -- verifica modulul apelant.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id, l.Code, l.Name
     FROM core.Location AS l

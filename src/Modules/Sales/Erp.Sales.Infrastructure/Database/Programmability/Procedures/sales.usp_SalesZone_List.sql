@@ -5,6 +5,7 @@ BEGIN
     -- Zonele comerciale ale firmei (02.03, V1 3.7), cu nivelul in arbore (1 regiune, 2 judet, 3 sector sau traseu). IsUsed: zona apare pe un client,
     -- un punct de livrare sau un portofoliu (codul nu se mai schimba, 52014).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Tree AS (
         SELECT Id, CAST(1 AS tinyint) AS Level FROM sales.SalesZone WHERE CompanyId = @CompanyId AND ParentZoneId IS NULL

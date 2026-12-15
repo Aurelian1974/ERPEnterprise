@@ -8,6 +8,7 @@ BEGIN
     -- Returul cu liniile si loturile (02.03, V6 3.1), doar daca clientul e vizibil utilizatorului (V1 3.8; @UserId 0 = fara filtru). Antetul arata avizul
     -- sursa cu data livrarii (termenul politicii) si nota de credit generata.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Scope tinyint = CASE WHEN @UserId = 0 THEN 1 ELSE (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId)) END;
     IF NOT EXISTS (SELECT 1 FROM sales.CustomerReturn AS r WHERE r.Id = @Id AND r.CompanyId = @CompanyId

@@ -10,6 +10,7 @@ BEGIN
     -- Structura juridica (3.1.1): tipul sediilor, participatiile care privesc o firma vizibila (cu denumirile, si pentru firmele
     -- nevizibile, ca eticheta sa spuna cine detine) si statutul fiscal calculat al sucursalelor si punctelor de lucru.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     CREATE TABLE #Companies (Id int NOT NULL PRIMARY KEY);
     INSERT INTO #Companies (Id)

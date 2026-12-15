@@ -7,6 +7,7 @@ BEGIN
     -- bruta, amortizarea cumulata si deprecierea, cu analiticul de loc si gestiune la data repartizarii (fa.fn_AssetAccountAnalytic) si centrul de
     -- cost al locului. AccountAnalytic NULL = fisa nu are toate segmentele cerute (nu intra in nota; se completeaza intai locul sau gestiunea).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Month date = DATEFROMPARTS(YEAR(@Date), MONTH(@Date), 1);
 

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Raportul de consum (02.03, V4 3.10, ecranul v4-08) cu liniile (articolul si UM-ul de baza).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT r.Id, r.Number, r.DocDate, r.PartnerId, p.Name AS PartnerName, r.ConsignmentWarehouseId, r.PeriodFrom, r.PeriodTo, r.[Status], r.Source, r.Note,
            r.ValidatedAt, r.CreatedAt, r.RowVersion
     FROM sales.ConsignmentReport AS r JOIN core.Partner AS p ON p.Id = r.PartnerId

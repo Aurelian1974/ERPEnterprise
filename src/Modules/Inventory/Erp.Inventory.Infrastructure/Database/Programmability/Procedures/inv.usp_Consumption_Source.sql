@@ -9,6 +9,7 @@ BEGIN
     -- Bonul de consum ca document sursa (02.05 S2 3.7; Nucleu 3.6.2): INC-BC (grupul CIP_IN, liniile pe investitie, pasul M2.5b al Mijloacelor fixe).
     -- @Mode 1: bonurile validate ale firmei (nu stornarile); 2: liniile bonurilor din @Ids (JSON), in cantitate de baza, doar din firma data.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT d.Id AS DocumentId, d.Number, d.DocumentDate AS DocDate, d.[Status]

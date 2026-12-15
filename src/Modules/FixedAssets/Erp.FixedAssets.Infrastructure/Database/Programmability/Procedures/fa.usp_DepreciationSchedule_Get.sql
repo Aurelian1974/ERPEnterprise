@@ -6,6 +6,7 @@ BEGIN
     -- Planul de amortizare al unei fise (02.15 M3 3.1, ecranul m3-02; pasul M3.2): lunile planului curent pe regimuri, cu amortizarea realizata in
     -- luna din jurnal (fisa lunara validata), si versiunile planului (cand, din ce document, cate luni, suma).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT b.BookCode, s.PeriodMonth, s.MonthNo, s.PlanVersion, s.OpeningNet, s.Amount, s.ClosingNet, s.MethodPhase, s.IsSuspended, s.Units,
            r.Realized

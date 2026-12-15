@@ -12,6 +12,7 @@ AS
 BEGIN
     -- Un apel HTTP catre ANAF (02.14, 4.2): calea fara parametri sensibili, fara token-uri si fara corpuri.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     INSERT INTO intg.AnafCallLog (At, ConnectionId, Service, Method, Path, StatusCode, DurationMs, CorrelationId, Error)
     VALUES (@At, @ConnectionId, @Service, @Method, LEFT(@Path, 400), @StatusCode, @DurationMs, @CorrelationId, LEFT(@Error, 400));

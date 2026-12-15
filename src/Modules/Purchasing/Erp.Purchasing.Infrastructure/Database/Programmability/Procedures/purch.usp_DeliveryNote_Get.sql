@@ -6,6 +6,7 @@ BEGIN
     -- Avizul furnizorului (02.04, A4 3.1): antetul, liniile cu ce s-a primit deja pe NIR-uri (RECEIVE activ) si ce e in NIR-uri in ciorna, comenzile din care vine
     -- (legaturile DELIVER) si NIR-urile legate. Seturi: antet, linii, comenzi, NIR-uri.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT n.Id, n.Number, n.TransactionTypeId, t.Code AS TransactionCode, n.PartnerId, p.Name AS PartnerName, n.DepotId, n.WarehouseId, n.SupplierDocNo, n.SupplierDocDate,
            n.ArrivedAt, n.VehicleNo, n.DriverName, n.CarrierPartnerId, n.TransportUit, n.[Status], n.Notes, n.CreatedBy, n.RowVersion

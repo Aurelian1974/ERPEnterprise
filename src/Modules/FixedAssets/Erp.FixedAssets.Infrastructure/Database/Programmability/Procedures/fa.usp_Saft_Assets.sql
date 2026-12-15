@@ -12,6 +12,7 @@ BEGIN
     -- contabile (scaderile negative) si suma tranzactiei (castigul sau pierderea la vanzare, variatia neta la reevaluare).
     -- Furnizorul fisei (fa.Asset.SupplierPartnerId, din receptie) intra in setul 1 pentru elementul optional AssetSupplier (5.1, 12.12.2026).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id AS AssetId, a.InventoryNumber, g.AssetAccountCode AS AccountCode, a.Name, a.IntakeDate, a.CommissioningDate,
            COALESCE(c.Code, g.Code) AS ValuationClass, b.UsefulLifeMonths, p.Method AS DepreciationMethod,

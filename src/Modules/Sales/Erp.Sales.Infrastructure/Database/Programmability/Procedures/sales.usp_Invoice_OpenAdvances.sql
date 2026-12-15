@@ -8,6 +8,7 @@ BEGIN
     -- pe cota, regularizarile altor facturi (ciorne si validate, fara factura data) si restul; cota si UM-ul primei linii de avans pe cota, pentru linia de
     -- regularizare. Cele mai vechi primele.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT a.Id AS AdvanceInvoiceId, a.Number, a.DocDate, a.PartnerId, a.AdvanceOrderId AS SalesOrderId, o.Number AS SalesOrderNumber, a.CurrencyCode,
            k.VatRateId, k.VatCategoryCode, k.VatPercent, k.UomId, k.Base, k.Vat, ISNULL(s.Settled, 0) AS SettledBase, k.Base - ISNULL(s.Settled, 0) AS OpenBase
     FROM sales.SalesInvoice AS a

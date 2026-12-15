@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Un instantaneu (F5 3.6, 4.5): antetul (fara rand daca nu exista) si sumele prognozate pe zi de inceput a perioadei si categorie, in lei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT s.Id, s.Name, s.TakenAt, s.StartDate, s.HorizonFrom, s.HorizonTo, s.Granularity, s.TreasuryAccountId, s.CurrencyCode, s.IsAutomatic,
            s.OpeningBalanceRon

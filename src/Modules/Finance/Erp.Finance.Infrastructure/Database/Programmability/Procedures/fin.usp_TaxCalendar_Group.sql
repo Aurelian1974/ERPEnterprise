@@ -8,6 +8,7 @@ BEGIN
     -- Calendarul fiscal pe firmele grupului (macheta c4-01, C4.7b): termenele din interval ale firmelor active la care utilizatorul are dreptul
     -- Fin.Tax.View (core.fn_UserCompanies), cu declaratia perioadei (cea depusa in vigoare, altfel cea in lucru), starea si marcajul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT co.Id AS CompanyId, co.Code AS CompanyCode, co.Name AS CompanyName, c.FormCode, f.Name AS FormName, c.PeriodFrom, c.PeriodTo, c.DueDate,
         r.Id AS ReturnId, r.Status, ISNULL(r.NeedsReview, 0) AS NeedsReview, r.AmountDue
     FROM core.fn_UserCompanies(@UserId, N'Fin.Tax.View') AS u

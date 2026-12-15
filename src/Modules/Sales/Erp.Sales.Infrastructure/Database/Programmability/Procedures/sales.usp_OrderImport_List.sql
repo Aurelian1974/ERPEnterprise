@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Importurile firmei (V3 3.10), cele mai noi primele (cel mult 200): mesajele, comenzile create, cele confirmate, dublurile, erorile si liniile de rezolvat.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (200) i.Id, i.Format, i.FileName, i.ImportedAt, u.DisplayName AS ImportedByName,
            (SELECT COUNT(*) FROM sales.SalesOrderImportMessage AS m WHERE m.ImportId = i.Id) AS Messages,
            (SELECT COUNT(*) FROM sales.SalesOrderImportMessage AS m WHERE m.ImportId = i.Id AND m.[Status] IN (1, 2)) AS Orders,

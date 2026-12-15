@@ -8,6 +8,7 @@ BEGIN
     -- (valoarea liniei × rest / cantitate × cursul comenzii), cea mai apropiata data promisa (sau ceruta) si blocajele de credit si de avans.
     -- @AgentId restrange la comenzile agentului, cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH x AS (
         SELECT s.SalesOrderId, s.LineId, s.OpenQtyBase, ISNULL(s.PromisedDate, s.RequestedDate) AS DueDate

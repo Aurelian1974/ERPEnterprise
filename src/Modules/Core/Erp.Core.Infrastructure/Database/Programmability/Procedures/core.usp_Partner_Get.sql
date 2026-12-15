@@ -6,6 +6,7 @@ BEGIN
     -- Fisa partenerului (macheta 04): datele generale, adresele, conturile bancare, contactele si valorile proprietatilor.
     -- CNP-ul nu se intoarce aici; doar faptul ca exista (citirea lui e separata, cu permisiune si jurnalizata).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT p.Id, p.Code, p.Name, p.PartnerType, p.FiscalCode, CAST(CASE WHEN p.PersonalIdEncrypted IS NULL THEN 0 ELSE 1 END AS bit) AS HasPersonalId,
            p.IsCustomer, p.IsSupplier, p.PartnerGroupId, p.VatPayer, p.VatOnCollection, p.AnafInactive, p.AnafCheckedAt, p.TradeRegisterNo,

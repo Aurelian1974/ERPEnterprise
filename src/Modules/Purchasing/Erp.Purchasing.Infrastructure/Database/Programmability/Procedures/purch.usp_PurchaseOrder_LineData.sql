@@ -10,6 +10,7 @@ BEGIN
     -- ales, codul furnizorului din catalog si termenul de livrare al catalogului; 2 conditiile furnizorului (termen de plata, moneda, termen implicit,
     -- Incoterm, mod de transport, e-mail de comanda, canal, valoare minima, confirmare ceruta, blocat), 3 setarile A3 ale firmei, 4 cotele de TVA.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Req TABLE (ItemVariantId int NOT NULL, UomId int NULL);
     INSERT INTO @Req (ItemVariantId, UomId)

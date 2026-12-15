@@ -14,6 +14,7 @@ AS
 BEGIN
     -- O exceptie aprobata (02.04 A7 3.5), scrisa in tranzactia documentului care o aproba; doar INSERT.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     INSERT INTO purch.ExceptionLog (CompanyId, ExceptionCode, DocType, DocId, DocLineId, PartnerId, AmountRon, Details, RequestedBy, ApprovedBy, Reason)
     VALUES (@CompanyId, @ExceptionCode, @DocType, @DocId, @DocLineId, @PartnerId, @AmountRon, @Details, @RequestedBy, @ApprovedBy, @Reason);

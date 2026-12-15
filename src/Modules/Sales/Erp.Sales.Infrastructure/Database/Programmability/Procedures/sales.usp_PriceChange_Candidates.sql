@@ -11,6 +11,7 @@ BEGIN
     -- calculului) sau, la copierea din alta lista, liniile permanente ale listei sursa (baza) cu pretul vechi al listei tinta pe aceeasi tinta si prag.
     -- Filtrul: grupa de articole cu subgrupele ei sau un model. Calculul (procent, suma, rotunjire) il face aplicatia.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM sales.PriceList WHERE Id = @PriceListId AND CompanyId = @CompanyId)
        OR (@SourcePriceListId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sales.PriceList WHERE Id = @SourcePriceListId AND CompanyId = @CompanyId))

@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Registrul inventar al anului: antetul (si PDF-ul, la cerere), apoi liniile.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @Id int = (SELECT Id FROM fin.InventoryRegister WHERE CompanyId = @CompanyId AND Year = @Year);
     SELECT Id, Year, IsFinal, GeneratedAt, CASE WHEN @WithPdf = 1 THEN Pdf END AS Pdf FROM fin.InventoryRegister WHERE Id = @Id;
     SELECT AccountCode, AccountName, PartnerId, PartnerName, Side, BookValue, InventoryValue, Difference

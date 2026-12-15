@@ -10,6 +10,7 @@ BEGIN
     -- Ingheata sau dezgheata o luna a unei firme intr-un plan alternativ (C1 3.6): luna inghetata nu se mai recalculeaza la schimbarea regulilor.
     -- Doar planurile alternative ale firmei (51812 pentru planul romanesc, 51801 pentru plan inexistent sau fara firma).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Kind tinyint = (SELECT c.Kind FROM fin.ChartOfAccounts AS c JOIN fin.ChartOfAccountsCompany AS cc ON cc.ChartId = c.Id
                              WHERE c.Id = @ChartId AND cc.CompanyId = @CompanyId);

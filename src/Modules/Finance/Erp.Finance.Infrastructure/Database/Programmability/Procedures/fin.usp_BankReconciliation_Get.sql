@@ -7,6 +7,7 @@ BEGIN
     -- scriptic), liniile nevalidate ale contului (cel mult 1.000, cele mai vechi primele), OP-urile validate neconfirmate,
     -- tipurile de operatiuni bancare si conturile bancare ale firmei (alegerea contului si contul pereche).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM fin.TreasuryAccount WHERE Id = @TreasuryAccountId AND CompanyId = @CompanyId AND Kind IN (1, 3, 5))
         RETURN;

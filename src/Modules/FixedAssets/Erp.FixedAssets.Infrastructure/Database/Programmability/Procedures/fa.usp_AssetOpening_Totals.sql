@@ -8,6 +8,7 @@ BEGIN
     -- Toate grupele de mijloace fixe ale firmei (fara investitii si obiecte de inventar) apar, si cele fara fise preluate, ca un sold fara fise sa iasa la
     -- diferente. Aplicatia compara totalurile cu soldurile balantei la sfarsitul zilei de deschidere (IBalanceQuery).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Opening AS (
         SELECT a.AssetGroupId, COUNT(*) AS AssetCount, SUM(CASE WHEN i.Status = 1 THEN 1 ELSE 0 END) AS DraftCount,

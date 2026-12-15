@@ -26,7 +26,7 @@ Describe 'Test-KitScripts' {
 
     It 'accepta scripturi corecte' {
         Add-Sql $repo "$core/Migrations/2026.11.001_Create_Company.sql" "CREATE TABLE core.Company (Id int NOT NULL);"
-        Add-Sql $repo "$core/Programmability/Procedures/core.usp_Company_Get.sql" "-- comentariu`n/* bloc */`nCREATE OR ALTER PROCEDURE core.usp_Company_Get AS SELECT 1;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_Company_Get.sql" "-- comentariu`n/* bloc */`nCREATE OR ALTER PROCEDURE core.usp_Company_Get AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; SELECT 1; END;"
         Add-Sql $repo "$core/Seed/01_Currencies.sql" "SELECT b.backup_finish_date FROM msdb.dbo.backupset AS b; EXEC master.dbo.xp_create_subdir N'B:\x';"
         Add-Sql $repo 'src/Setup/Erp.Setup.Sql/Database/Bootstrap/001_Schemas.sql' "CREATE SCHEMA core AUTHORIZATION dbo;"
 
@@ -56,6 +56,19 @@ Describe 'Test-KitScripts' {
         Add-Sql $repo "$core/Programmability/Views/core.v_Company.sql" "CREATE VIEW core.v_Company AS SELECT 1 AS Id;"
 
         Test-KitScripts -RepoRoot $repo | Should -Match 'CREATE OR ALTER'
+    }
+
+    It 'cere SET NOCOUNT ON si SET XACT_ABORT ON in proceduri, nu si in functii sau view-uri (SP-02)' {
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_A.sql" "CREATE OR ALTER PROCEDURE core.usp_A AS BEGIN SET NOCOUNT ON; SELECT 1; END;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_B.sql" "CREATE OR ALTER PROCEDURE core.usp_B AS BEGIN SET NOCOUNT ON; -- SET XACT_ABORT ON;`nSELECT 1; END;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_C.sql" "CREATE OR ALTER PROCEDURE core.usp_C AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; SELECT 1; END;"
+        Add-Sql $repo "$core/Programmability/Functions/core.ufn_D.sql" "CREATE OR ALTER FUNCTION core.ufn_D() RETURNS int AS BEGIN RETURN 1; END;"
+
+        $errors = Test-KitScripts -RepoRoot $repo
+        $errors.Count | Should -Be 2
+        $errors | Should -Match 'SP-02'
+        $errors -join ' ' | Should -Match 'usp_A'
+        $errors -join ' ' | Should -Match 'usp_B'
     }
 
     It 'refuza referintele la dbo. in afara msdb si master: <Sql>' -ForEach @(

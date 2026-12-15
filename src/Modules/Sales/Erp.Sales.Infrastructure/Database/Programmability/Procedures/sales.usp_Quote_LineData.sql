@@ -9,6 +9,7 @@ BEGIN
     -- (NULL = UM in afara setului articolului), cota de TVA a articolului in vigoare la data ofertei si codul clientului; apoi setarile ofertelor ale firmei,
     -- partenerul si contactele lui. @Items: [{ "ItemVariantId": 1, "UomId": null }].
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     WITH Req AS (
         SELECT DISTINCT r.ItemVariantId, r.UomId

@@ -6,6 +6,7 @@ BEGIN
     -- Conditiile comerciale ale furnizorului in firma (02.04, A1 3.4). Furnizorul fara rand primeste valorile implicite si RowVersion NULL
     -- (nu se scrie nimic). Partener inexistent: 53015.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM core.Partner WHERE Id = @PartnerId)
         THROW 53015, N'Furnizorul nu există.', 1;

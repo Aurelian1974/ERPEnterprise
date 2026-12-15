@@ -12,6 +12,7 @@ BEGIN
     -- linii citite; fisierul se scrie in flux, fara sa incarce luna in memorie. Postarile in partida simpla din clasa 8 si cele din clasa 9 nu se
     -- raporteaza (ghidul contribuabilului D406; plan MF 5.4, 13.12.2026): contul 8xxx ramane numai cu soldurile in GeneralLedgerAccounts.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (@Take) e.Id AS EntryId, e.Number, e.AccountingDate, e.EntryDate, e.SourceKind, e.Description AS EntryDescription, e.SourceDocumentNumber,
         e.CreatedBy, l.LineNumber, a.Code AS AccountCode, l.Side, l.AmountRon, l.CurrencyCode, l.AmountCurrency, l.PartnerId, l.Description
     FROM fin.JournalLine AS l

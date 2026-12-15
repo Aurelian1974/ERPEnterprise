@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Lista necesarelor (02.04 A2 11), cu numarul de linii si valoarea estimata in moneda liniilor (SP-11).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (200) n.Id, n.Number, n.DocDate, n.HorizonDate, n.CalculatedBy, n.[Status],
            (SELECT COUNT(*) FROM purch.PurchaseNeedLine AS l WHERE l.NeedId = n.Id) AS LineCount,

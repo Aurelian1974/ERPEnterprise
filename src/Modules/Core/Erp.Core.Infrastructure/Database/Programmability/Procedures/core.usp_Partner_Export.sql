@@ -19,6 +19,7 @@ AS
 BEGIN
     -- Exportul Excel al listei partenerilor (02.01, 10), cu aceleasi filtre ca usp_Partner_Search si coloanele sablonului de import.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     -- Vizibilitatea pe proprietar (21.11.2026): cu @UserId, comunele si cele proprii nodurilor accesibile in firma @CompanyId
     -- (core.fn_UserOwnerNodes); cu @ContextBranchId / @ContextLocationId (nodul din antet), ca si cum acela ar fi nodul lui. @OwnerFilter: 1 doar comune, 2 doar proprii firmei (oricarui nod al ei); @OwnerBranchId /

@@ -7,6 +7,7 @@ BEGIN
     -- Disponibil = cantitatea liniei − legaturile in ciorna si active − cantitatea inchisa manual.
     -- Masura e cea completata pe linie: cantitatea (SourceQty), altfel valoarea in moneda documentului, altfel valoarea in lei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF EXISTS (SELECT 1 FROM @Lines WHERE ConsumptionGroup IS NULL)
         THROW 50021, N'Lipsește grupul de consum al liniei sursă.', 1;

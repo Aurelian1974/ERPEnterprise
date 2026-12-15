@@ -5,6 +5,7 @@ BEGIN
     -- Nomenclatoarele modulului (02.15 M1 3.8, 3.10; ecranul m1-06): motivele, modurile, starile, gestiunile firmei (M4.1b); formatele de eticheta;
     -- seriile firmei.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT Id, 'REASON' AS Kind, Code, Name, Kind AS ReasonKind, CAST(NULL AS varchar(60)) AS IntakeBehavior, RequiresAttachment AS Flag, IsSystem,
            IsActive, RowVersion

@@ -12,6 +12,7 @@ BEGIN
     -- @CategoryId NULL = necategorizat (tipul de operatiune nu are categorie). Source: 1 document de casa (DocumentId = CashDocument.Id),
     -- 2 linie de extras (DocumentId = BankStatementLine.Id, ParentId = BankStatement.Id). Banca are suma in moneda contului (AmountRon NULL).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT CAST(1 AS tinyint) AS Source, CAST(d.Id AS bigint) AS DocumentId, CAST(NULL AS int) AS ParentId, d.Number AS Reference, d.DocumentDate AS [Date],
            d.PartnerId, COALESCE(p.Name, d.PersonName) AS PartnerName, a.Id AS AccountId, a.Code AS AccountCode, a.CurrencyCode,

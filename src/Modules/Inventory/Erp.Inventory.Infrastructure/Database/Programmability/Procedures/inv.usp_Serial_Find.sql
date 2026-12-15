@@ -9,6 +9,7 @@ BEGIN
     -- Cautarea unei bucati (02.05, S4 3.4, 6; portul FindSerialAsync, FindSerialByIdentifierAsync): dupa serie (pe varianta sau pe toate) sau dupa
     -- oricare identificator (IMEI, MAC, VIN...), optional doar pe un tip; exact (scanare) sau fara majuscule si diacritice (cautare din ecran).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Ids TABLE (Id int PRIMARY KEY);
     INSERT INTO @Ids

@@ -8,6 +8,7 @@ BEGIN
     -- codurile noastre si GTIN-urile din linii. Seturile, in ordine: 1 catalogul activ al clientului (variante active), 2 codurile UN/ECE ale UM-urilor,
     -- 3 variantele dupa cod (SKU), 4 variantele dupa cod de bare (cu UM-ul codului, daca e legat de unul).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Id, c.ItemVariantId, c.CustomerCode, c.CustomerNameSearch, c.OrderUomId
     FROM sales.CustomerItem AS c

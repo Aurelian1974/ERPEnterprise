@@ -8,6 +8,7 @@ BEGIN
     -- marja, discounturile aplicate (LineNo gol = pe document) si exceptiile. Oferta (DocumentType 1), comanda (2), proforma (3) si factura (6); pe
     -- proforma si factura, liniile de articol sunt cele cu varianta.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Lines TABLE ([LineNo] smallint PRIMARY KEY, Id bigint NOT NULL, LineKind tinyint NOT NULL, RuleDiscountPct decimal(9,4) NOT NULL,
         UnitCostRon decimal(19,6) NULL, MarginPct decimal(9,4) NULL);

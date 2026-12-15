@@ -6,6 +6,7 @@ BEGIN
     -- Validarea importului de solduri initiale (F3 4.9; 02.01, 4.8 pasul 3): pentru fiecare rand (JSON: row, partner, role, key) partenerul
     -- gasit dupa cod sau CUI (cu sau fara „RO”) si daca partida exista deja (importata inainte); apoi monedele cunoscute.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @K TABLE (RowNumber int PRIMARY KEY, PartnerKey nvarchar(50), Role tinyint, LineKey nvarchar(50));
     INSERT INTO @K (RowNumber, PartnerKey, Role, LineKey)

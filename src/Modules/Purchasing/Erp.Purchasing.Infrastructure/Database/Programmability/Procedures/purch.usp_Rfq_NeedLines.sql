@@ -6,6 +6,7 @@ BEGIN
     -- Liniile necesarului de pus in cereri de oferta (02.04 A2 4.3 pasul 4): UM-ul liniei (de cumparare, altfel cel al referatului pentru linia necodificata, altfel
     -- UM-ul de baza al articolului) cu factorul, pretul propus si achizitorul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT l.Id AS NeedLineId, l.ItemVariantId, l.Description, l.WarehouseId,
            COALESCE(l.PurchaseUomId, rq.UomId, i.BaseUomId) AS UomId,

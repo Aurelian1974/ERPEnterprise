@@ -9,6 +9,7 @@ BEGIN
     -- etichetei, al denumirii (NameSearch, fara diacritice) sau al seriei mijlocului fix; toate felurile de linii (mijloace fixe, obiecte de inventar,
     -- bunuri ale tertilor), cel mult 20, cu locatia asteptata. 65852 inventarul nu e in desfasurare; 65853 utilizatorul nu e in nicio comisie.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Status tinyint = (SELECT Status FROM fa.AssetCount WHERE Id = @AssetCountId AND CompanyId = @CompanyId);
     IF @Status IS NULL

@@ -7,6 +7,7 @@ BEGIN
     -- Proprietatile unei entitati din alt modul (02.01 3.2; prima: Asset, datele tehnice ale fisei M2): definitiile active valabile
     -- pentru firma, optiunile lor, utilizatorii activi (tipul 7) si valorile entitatii.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT d.Id, d.Code, d.Name, d.DataType, d.AppliesTo, d.Section, d.SortOrder, d.IsRequired, d.IsFilterable
     FROM core.PropertyDefinition AS d

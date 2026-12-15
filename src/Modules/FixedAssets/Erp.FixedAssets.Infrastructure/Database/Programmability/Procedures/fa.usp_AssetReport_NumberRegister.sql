@@ -15,6 +15,7 @@ BEGIN
     -- al doilea set: rezumatul firmei (ultimul numar, numere, iesite in anul curent, anulate). Plan 5.1 (sesiunea 6, E7): momentul alocarii
     -- (InventoryNumberAllocatedAt, NULL la fisele numerotate inainte), codul de clasificare, locul curent si seria, pentru formularul 14-2-1.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @Prefix nvarchar(101) = NULLIF(LTRIM(RTRIM(@Search)), N'') + N'%';
 

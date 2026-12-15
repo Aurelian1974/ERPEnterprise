@@ -7,6 +7,7 @@ BEGIN
     -- Lista ecranului Conturi de trezorerie (02.02, F1 11; macheta f1-01), pe firma, ordonata pe tip si cod. Cautarea e pe prefixul
     -- codului, pe denumire sau pe IBAN (sirul vine cu caracterele LIKE deja protejate).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT a.Id, a.Kind, a.Code, a.Name, a.BranchId, b.Name AS BranchName, a.LocationId, l.Name AS LocationName, a.CurrencyCode, a.GlAccountCode, a.CompanyBankAccountId, ba.BankName, ba.Iban, a.IsActive,
            (SELECT COUNT(*) FROM fin.TreasuryAccountUser AS u WHERE u.TreasuryAccountId = a.Id) AS CashierCount

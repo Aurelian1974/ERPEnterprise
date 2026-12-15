@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Documentele SL ale firmei, cele mai noi intai.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     SELECT TOP (@Top) d.Id, d.Number, d.WarehouseId, w.Code AS WarehouseCode, d.DocumentDate, d.Status,
         (SELECT COUNT(*) FROM inv.LotChangeLine AS l WHERE l.LotChangeId = d.Id) AS LineCount
     FROM inv.LotChange AS d JOIN inv.Warehouse AS w ON w.Id = d.WarehouseId

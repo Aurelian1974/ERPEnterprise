@@ -11,6 +11,7 @@ BEGIN
     -- 1 agent · 2 client · 3 grupa de articole · 4 articol · 5 canal · 6 zona · 7 luna. ProvisionalCostRon e costul de la validare (explicatia marjei);
     -- FinalRows numara randurile definitive. @AgentId restrange la vanzarile agentului, cu @Team si la ale echipei lui (vizibilitatea datelor).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     DECLARE @FromMonth date = DATEFROMPARTS(YEAR(@From), MONTH(@From), 1), @ToMonth date = DATEFROMPARTS(YEAR(@To), MONTH(@To), 1);
 

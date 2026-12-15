@@ -7,6 +7,7 @@ BEGIN
     -- dinaintea intervalului pe fiecare moneda (pentru zilele fara curs de la inceput); cursurile manuale din interval, cu autorul;
     -- ultima preluare BNR (momentul si ziua cursului).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT c.Code, c.Name, c.Decimals, c.IsActive, c.RowVersion
     FROM core.Currency AS c

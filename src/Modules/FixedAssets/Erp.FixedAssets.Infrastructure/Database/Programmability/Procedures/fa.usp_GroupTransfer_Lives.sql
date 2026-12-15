@@ -7,6 +7,7 @@ BEGIN
     -- pe fiecare linie si regim al fisei vandute, lunile ramase dupa iesire, cu aceeasi formula ca fa.usp_GroupTransfer_Source. Fisa vanzatorului
     -- e in alta firma a grupului; se citesc numai regimurile ei (cod, profil, luni). Fara randuri: intrarea nu e din transfer in grup.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT il.LineNumber, b.BookCode, b.DepreciationProfileId,
            CAST(CASE WHEN b.UsefulLifeMonths - b.PriorDepreciationMonths - ISNULL(m.Months, 0) > 0

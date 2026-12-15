@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Retururile la furnizor ale firmei (02.04, A4 3.5), cele mai noi intai; filtrabile pe stare, furnizor sau NIR-ul sursa (fisa NIR-ului arata retururile legate).
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) r.Id, r.Number, r.PartnerId, p.Name AS PartnerName, r.WarehouseId, r.ReturnDate, r.[Status], r.CurrencyCode, r.NetAmount, r.NetAmountRon, r.VatAmountRon,
            r.ExpectCreditNote, r.RowVersion

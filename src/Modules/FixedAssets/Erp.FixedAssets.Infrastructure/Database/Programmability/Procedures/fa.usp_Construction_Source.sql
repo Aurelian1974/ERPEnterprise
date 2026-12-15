@@ -9,6 +9,7 @@ BEGIN
     -- SETTLE_CIP; totalul = acumulatul (costurile active). @Mode 1: investitiile in starile din @Statuses (JSON) cu rest nedecontat, pentru asistent; @Mode 2: antetele
     -- investitiilor din @Ids (JSON), doar din firma data, cu starea si acumulatul.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF @Mode = 1
         SELECT c.Id AS DocumentId, c.Number, c.StartDate AS DocDate, c.Status

@@ -9,6 +9,7 @@ AS
 BEGIN
     -- Mesajele SPV ale firmei (ecranul i2-01): perioada dupa momentul ANAF, sensul (tipul) si starea; cel mult 500, cele mai noi intai. Cu @Id, un mesaj.
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     SELECT TOP (500) m.Id, m.AnafId, m.Kind, m.UploadIndex, m.IssuerCif, m.BuyerCif, m.CreatedAtAnaf, m.Details, m.DownloadedAt, m.ZipAttachmentId,
            m.HandedOverAt, m.Status, r.RequestId, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId
