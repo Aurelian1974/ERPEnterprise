@@ -5,6 +5,7 @@ import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { sumAmounts } from '../format/money';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
@@ -275,7 +276,7 @@ export function CustomsDeclarationPage() {
                         : `${moneyText(l.proposedDutyRon)} (${String(l.proposedDutyRatePct ?? 0)}%)`}
                     </td>
                     <td className="num">
-                      {moneyText(l.dutyRon + l.additionalDutyRon)}
+                      {moneyText(sumAmounts([l.dutyRon, l.additionalDutyRon]))}
                       {gap !== null && (
                         <span className="pill warn" title={t('purch.customs.gap')}>
                           {' '}
@@ -446,8 +447,8 @@ export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; dra
   const [declarationId, setDeclarationId] = useState('');
   const [costLines, setCostLines] = useState('');
   const rows = costs.data ?? [];
-  const byComponent = new Map<number, number>();
-  for (const r of rows) byComponent.set(r.component, (byComponent.get(r.component) ?? 0) + r.amountRon);
+  const byComponent = new Map<number, string>();
+  for (const r of rows) byComponent.set(r.component, sumAmounts([byComponent.get(r.component), r.amountRon]));
   if (rows.length === 0 && !(draft && permissions.includes('Purch.Receipt.Edit'))) return null;
   const picks = costLines
     .split(/[\s,;]+/)
@@ -479,7 +480,7 @@ export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; dra
               ))}
             <tr className="total">
               <td>{t('purch.cost.total')}</td>
-              <td className="num">{moneyText(rows.reduce((s, r) => s + r.amountRon, 0))}</td>
+              <td className="num">{moneyText(sumAmounts(rows.map((r) => r.amountRon)))}</td>
             </tr>
           </tbody>
         </table>

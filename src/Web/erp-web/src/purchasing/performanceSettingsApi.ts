@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { decimalOf } from '../format/money';
 import { decimalText, parseDecimal } from './purchasingApi';
 
 export type PerformanceSettings = components['schemas']['PerformanceSettingsDto'];
@@ -84,7 +85,10 @@ export function performanceErrors(d: PerformanceDraft): PerformanceErrors {
 }
 
 export function performancePayload(d: PerformanceDraft): SavePerformanceSettingsBody {
-  const numbers = Object.fromEntries(NUMBER_KEYS.map((k) => [k, parseDecimal(d[k])])) as Record<PerformanceNumberKey, number>;
+  const numbers = Object.fromEntries(NUMBER_KEYS.map((k) => [k, PERFORMANCE_LIMITS[k][2] ? parseDecimal(d[k]) : decimalOf(parseDecimal(d[k]))])) as Pick<
+    SavePerformanceSettingsBody,
+    PerformanceNumberKey
+  >;
   return { ...numbers, buyerDataScope: d.buyerDataScope, rowVersion: d.rowVersion };
 }
 

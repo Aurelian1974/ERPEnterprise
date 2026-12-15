@@ -36,8 +36,8 @@ describe('NIR manual (NIR-MAN)', () => {
     const body = toSaveManualReceipt(header(), [filled({ unitPrice: '' }), filled({ unitPrice: '1,2100' })]);
     expect(body.id).toBeNull();
     expect(body.transactionTypeId).toBe(4);
-    expect(body.lines[0]).toMatchObject({ id: null, countedQty: 12.5, unitPrice: null, itemVariantId: 7 });
-    expect(body.lines[1]?.unitPrice).toBe(1.21);
+    expect(body.lines[0]).toMatchObject({ id: null, countedQty: '12.5', unitPrice: null, itemVariantId: 7 });
+    expect(body.lines[1]?.unitPrice).toBe('1.21');
   });
 
   it('refuza cantitatea zero sau pretul invalid', () => {
@@ -55,6 +55,6 @@ describe('aviz manual (AV-MAN)', () => {
   it('trimite documentul, transportul si lotul declarat', () => {
     const body = toSaveManualNote(header({ vehicleNo: 'CJ12ABC', driverName: ' ', transportUit: '' }), [filled({ lot: 'L2611-26', expiry: '2027-11-24' })]);
     expect(body).toMatchObject({ id: null, supplierDocNo: 'IC 5530', vehicleNo: 'CJ12ABC', driverName: null, transportUit: null });
-    expect(body.lines?.[0]).toMatchObject({ qty: 12.5, declaredLotCode: 'L2611-26', declaredExpiryDate: '2027-11-24' });
+    expect(body.lines?.[0]).toMatchObject({ qty: '12.5', declaredLotCode: 'L2611-26', declaredExpiryDate: '2027-11-24' });
   });
 });

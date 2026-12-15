@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useCurrentUser } from '../api/session';
+import { sumAmounts } from '../format/money';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { isoToRo } from '../partners/partnerModel';
@@ -10,11 +11,11 @@ import { ReceiptScreen } from './ReceiptPage';
 import { canPrint, receiptLabel, type ReceiptDetail } from './receiptsApi';
 
 /** Valorile formularului: doar liniile cu marfa acceptata, in lei, cu totalul pe NIR. */
-export function printTotals(receipt: Pick<ReceiptDetail, 'lines'>): { net: number; vat: number; gross: number } {
-  const lines = receipt.lines.filter((l) => l.acceptedQty > 0);
-  const net = lines.reduce((s, l) => s + l.netAmountRon, 0);
-  const vat = lines.reduce((s, l) => s + l.vatAmountRon, 0);
-  return { net, vat, gross: net + vat };
+export function printTotals(receipt: Pick<ReceiptDetail, 'lines'>): { net: string; vat: string; gross: string } {
+  const lines = receipt.lines.filter((l) => Number(l.acceptedQty) > 0);
+  const net = sumAmounts(lines.map((l) => l.netAmountRon));
+  const vat = sumAmounts(lines.map((l) => l.vatAmountRon));
+  return { net, vat, gross: sumAmounts([net, vat]) };
 }
 
 /**
@@ -41,7 +42,7 @@ function PrintBody({ receipt }: { readonly receipt: ReceiptDetail }) {
     );
   }
   const totals = printTotals(receipt);
-  const lines = receipt.lines.filter((l) => l.acceptedQty > 0);
+  const lines = receipt.lines.filter((l) => Number(l.acceptedQty) > 0);
   return (
     <div className="page wide purchasing-page">
       <div className="head no-print">
@@ -140,11 +141,11 @@ function PrintBody({ receipt }: { readonly receipt: ReceiptDetail }) {
             </tr>
           </tfoot>
         </table>
-        {receipt.lines.some((l) => l.refusedQty > 0) && (
+        {receipt.lines.some((l) => Number(l.refusedQty) > 0) && (
           <p className="small">
             {t('purch.receipt.print.refused', {
               items: receipt.lines
-                .filter((l) => l.refusedQty > 0)
+                .filter((l) => Number(l.refusedQty) > 0)
                 .map((l) => `${l.variantCode} ${qtyText(l.refusedQty)} ${l.uomCode}`)
                 .join('; '),
             })}

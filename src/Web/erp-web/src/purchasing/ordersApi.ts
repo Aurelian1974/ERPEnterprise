@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -138,7 +139,12 @@ export function useOrderPriceProposals(partnerId: number | null, date: string, c
     queryFn: async ({ signal }) => {
       const rows = unwrap(
         await api.POST('/api/purchasing/orders/price-proposals', {
-          body: { partnerId: partnerId ?? 0, date, currencyCode, lines: requests.map((r) => ({ itemVariantId: r.itemVariantId, uomId: r.uomId, qty: r.qty })) },
+          body: {
+            partnerId: partnerId ?? 0,
+            date,
+            currencyCode,
+            lines: requests.map((r) => ({ itemVariantId: r.itemVariantId, uomId: r.uomId, qty: decimalOf(r.qty) })),
+          },
           signal,
         }),
       );
@@ -240,8 +246,9 @@ export const orderApi = {
 
 // ---------- Formate ----------
 
-export const moneyText = (value: number) => new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-export const pctText = (value: number) => `${new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 }).format(value)} %`;
+export const moneyText = (value: number | string) =>
+  new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
+export const pctText = (value: number | string) => `${new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 }).format(Number(value))} %`;
 
 /** Numarul comenzii: seria CF (alocata la trimiterea spre aprobare); o ciorna nenumerotata are doar identificatorul. */
 export const orderLabel = (number: string | null, id: number) => number ?? `#${id}`;
@@ -255,8 +262,8 @@ export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'disc
   const price = l.unitPrice.trim() === '' ? (proposed?.unitPrice ?? Number.NaN) : parse(l.unitPrice);
   if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0) return null;
   const discount = l.discountPct.trim() === '' ? (proposed?.discountPct ?? 0) : parse(l.discountPct);
-  if (Number.isNaN(discount) || discount < 0 || discount > 100) return null;
-  return Math.round(qty * price * (1 - discount / 100) * 100) / 100;
+  if (Number.isNaN(discount) || Number(discount) < 0 || Number(discount) > 100) return null;
+  return Math.round(qty * Number(price) * (1 - Number(discount) / 100) * 100) / 100;
 }
 
 /** Totalul estimat al liniilor cu pret si numarul lor; valorile oficiale le calculeaza serverul. */
@@ -303,9 +310,9 @@ export const isTerminal = (status: number) => status === OrderStatus.closed || s
 
 /** Cantitatea ramasa de primit pe o linie, in UM a liniei (cantitatea de baza ramasa, repartizata proportional). */
 export function lineRestQty(line: Pick<OrderLine, 'qty' | 'qtyBase' | 'receivedQty' | 'closedQty'>): number {
-  if (line.qtyBase <= 0) return 0;
-  const restBase = Math.max(0, line.qtyBase - line.receivedQty - line.closedQty);
-  return (restBase / line.qtyBase) * line.qty;
+  if (Number(line.qtyBase) <= 0) return 0;
+  const restBase = Math.max(0, Number(line.qtyBase) - Number(line.receivedQty) - Number(line.closedQty));
+  return (restBase / Number(line.qtyBase)) * Number(line.qty);
 }
 
 // ---------- Confirmare (a3-04) ----------
@@ -382,9 +389,12 @@ export function versionOfSnapshot(s: Snapshot): VersionView {
 export function versionOfOrder(d: OrderDetail): VersionView {
   return {
     requestedDate: d.header.requestedDate,
-    netAmountRon: d.header.netAmountRon,
+    netAmountRon: Number(d.header.netAmountRon),
     lines: new Map(
-      d.lines.map((l) => [l.lineNumber, { qty: l.qty, unitPrice: l.unitPrice, firstDate: l.schedules[0]?.requestedDate ?? null, net: l.netAmount }]),
+      d.lines.map((l) => [
+        l.lineNumber,
+        { qty: Number(l.qty), unitPrice: Number(l.unitPrice), firstDate: l.schedules[0]?.requestedDate ?? null, net: Number(l.netAmount) },
+      ]),
     ),
   };
 }
@@ -445,15 +455,15 @@ export function reviseLineInput(line: OrderLine, qty: number, unitPrice: number,
   return {
     itemVariantId: line.itemVariantId,
     uomId: line.uomId,
-    qty,
-    unitPrice,
+    qty: decimalOf(qty),
+    unitPrice: decimalOf(unitPrice),
     discountPct: line.discountPct,
     priceReason: line.priceReason,
     vatRateId: line.vatRateId,
     costCenterId: line.costCenterId,
     projectId: line.projectId,
     lineNumber: line.lineNumber,
-    schedules: one ? [{ seq: schedules[0]?.seq ?? 1, requestedDate: requestedDate ?? schedules[0]?.requestedDate ?? '', qty }] : schedules,
+    schedules: one ? [{ seq: schedules[0]?.seq ?? 1, requestedDate: requestedDate ?? schedules[0]?.requestedDate ?? '', qty: decimalOf(qty) }] : schedules,
   };
 }
 
@@ -531,7 +541,7 @@ export const newOrderDraft = (today: string): OrderDraft => ({
   rowVersion: null,
 });
 
-const num = (value: number) => String(value).replace('.', ',');
+const num = (value: number | string) => String(value).replace('.', ',');
 
 export function draftOfOrder(d: OrderDetail): OrderDraft {
   const h = d.header;
@@ -545,7 +555,7 @@ export function draftOfOrder(d: OrderDetail): OrderDraft {
     deliveryWarehouseId: h.deliveryWarehouseId,
     currencyCode: h.currencyCode,
     paymentTermDays: String(h.paymentTermDays),
-    advancePct: h.advancePct === 0 ? '' : num(h.advancePct),
+    advancePct: Number(h.advancePct) === 0 ? '' : num(h.advancePct),
     language: h.language === 'en' ? 'en' : 'ro',
     supplierEmail: h.supplierEmail ?? '',
     noteToSupplier: h.noteToSupplier ?? '',
@@ -561,7 +571,7 @@ export function draftOfOrder(d: OrderDetail): OrderDraft {
       unitPrice: num(l.unitPrice),
       discountPct: num(l.discountPct),
       priceReason: l.priceReason ?? '',
-      schedules: l.schedules.map((s) => ({ seq: s.seq, requestedDate: s.requestedDate, qty: s.qty })),
+      schedules: l.schedules.map((s) => ({ seq: s.seq, requestedDate: s.requestedDate, qty: Number(s.qty) })),
       lineNumber: l.lineNumber,
     })),
   };
@@ -628,7 +638,7 @@ export function toSaveOrder(d: OrderDraft): SaveOrder {
     requestedDate: d.requestedDate,
     buyerUserId: null,
     paymentTermDays: d.paymentTermDays.trim() === '' ? null : Number(d.paymentTermDays),
-    advancePct: d.advancePct.trim() === '' ? null : parse(d.advancePct),
+    advancePct: d.advancePct.trim() === '' ? null : decimalOf(parse(d.advancePct)),
     incoterm: null,
     incotermPlace: null,
     transportModeCode: null,
@@ -643,9 +653,9 @@ export function toSaveOrder(d: OrderDraft): SaveOrder {
       return {
         itemVariantId: l.itemVariantId ?? 0,
         uomId: l.uomId,
-        qty,
-        unitPrice: l.unitPrice.trim() === '' ? null : parse(l.unitPrice),
-        discountPct: l.discountPct.trim() === '' ? null : parse(l.discountPct),
+        qty: decimalOf(qty),
+        unitPrice: l.unitPrice.trim() === '' ? null : decimalOf(parse(l.unitPrice)),
+        discountPct: l.discountPct.trim() === '' ? null : decimalOf(parse(l.discountPct)),
         priceReason: optional(l.priceReason),
         vatRateId: null,
         costCenterId: null,
@@ -655,8 +665,8 @@ export function toSaveOrder(d: OrderDraft): SaveOrder {
           l.schedules.length === 0
             ? null
             : l.schedules.length > 1
-              ? l.schedules.map((s) => ({ ...s }))
-              : [{ seq: l.schedules[0]?.seq ?? 1, requestedDate: l.schedules[0]?.requestedDate ?? d.requestedDate, qty }],
+              ? l.schedules.map((s) => ({ ...s, qty: decimalOf(s.qty) }))
+              : [{ seq: l.schedules[0]?.seq ?? 1, requestedDate: l.schedules[0]?.requestedDate ?? d.requestedDate, qty: decimalOf(qty) }],
         lineNumber: l.lineNumber,
       };
     }),

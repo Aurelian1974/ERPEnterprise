@@ -5,6 +5,7 @@ import { downloadFile, fileToBase64 } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { decimalOrNull } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
@@ -181,12 +182,12 @@ export function PurchaseRequestPage() {
   };
   const changed = lines.map((l) => ({
     ...l,
-    approvedQty: changes[l.id]?.approvedQty ?? l.approvedQty,
+    approvedQty: decimalOrNull(changes[l.id]?.approvedQty) ?? l.approvedQty,
     lineStatus: changes[l.id]?.reject === true ? 2 : l.lineStatus,
   }));
   const lineChanges = Object.entries(changes).map(([id, c]) => ({
     lineId: Number(id),
-    approvedQty: c.approvedQty ?? null,
+    approvedQty: decimalOrNull(c.approvedQty),
     reject: c.reject === true,
     reason: c.reject === true ? (comment === '' ? t('purch.req.rejectedLine') : comment) : null,
   }));
@@ -556,7 +557,7 @@ export function PurchaseNeedPage() {
                       aria-label={t('purch.need.qty')}
                       defaultValue={l.qtyBase}
                       onBlur={(e) => {
-                        if (Number(e.target.value) !== l.qtyBase) save(l, { qtyBase: Number(e.target.value) });
+                        if (Number(e.target.value) !== Number(l.qtyBase)) save(l, { qtyBase: Number(e.target.value) });
                       }}
                     />
                   ) : (
@@ -889,7 +890,7 @@ function QuotationTable({
     validUntil: string;
     currencyCode: string;
     status: number;
-    netAmount: number;
+    netAmount: string;
     rfqNumber?: string | null;
   }[];
 }) {
@@ -1153,7 +1154,8 @@ export function QuotationComparisonPage() {
   const data = comparison.data;
   const chosen = selection ?? currentSelection(data);
   const awarded = rfq.data?.header.status === RfqStatus.awarded;
-  const savings = data.incumbentValueRon === null || data.incumbentValueRon === undefined ? null : data.incumbentValueRon - data.awardedValueRon;
+  const savings =
+    data.incumbentValueRon === null || data.incumbentValueRon === undefined ? null : Number(data.incumbentValueRon) - Number(data.awardedValueRon);
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -1225,7 +1227,7 @@ export function QuotationComparisonPage() {
                   {s.partnerName}
                   <div className="muted small">
                     {s.number} · {s.currencyCode}
-                    {s.rate === 1 ? '' : ` × ${String(s.rate)}`} · {s.leadTimeDays ?? '—'}/{s.paymentTermDays ?? '—'} {t('purch.quote.days')} ·{' '}
+                    {Number(s.rate) === 1 ? '' : ` × ${String(s.rate)}`} · {s.leadTimeDays ?? '—'}/{s.paymentTermDays ?? '—'} {t('purch.quote.days')} ·{' '}
                     {t('purch.cmp.rating')} {String(s.ratingScore)}
                   </div>
                 </th>
@@ -1385,7 +1387,7 @@ export function ApprovalRulesPage() {
                       aria-label={t('purch.rules.threshold')}
                       aria-invalid={p?.has('threshold') === true}
                       value={r.thresholdRon}
-                      onChange={(e) => update(i, { thresholdRon: Number(e.target.value) })}
+                      onChange={(e) => update(i, { thresholdRon: e.target.value.trim().replace(',', '.') })}
                     />
                   </td>
                   <td>

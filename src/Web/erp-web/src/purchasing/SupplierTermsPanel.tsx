@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -49,7 +50,7 @@ interface Draft {
 
 type NumberField = 'paymentTermDays' | 'leadTimeDays' | 'minOrderAmount' | 'receiptTolerancePct' | 'receiptMinShelfLifePct';
 
-const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value).replace('.', ','));
+const text = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value).replace('.', ','));
 const parse = (value: string) => Number(value.trim().replace(',', '.'));
 
 function draftOf(terms: Terms): Draft {
@@ -111,7 +112,7 @@ function toSave(partnerId: number, terms: Terms, d: Draft): SaveTerms {
     paymentTermDays: Number(d.paymentTermDays.trim()),
     paymentMethodId: d.paymentMethodId === '' ? null : Number(d.paymentMethodId),
     leadTimeDays: Number(d.leadTimeDays.trim()),
-    minOrderAmount: optionalNumber(d.minOrderAmount),
+    minOrderAmount: decimalOrNull(optionalNumber(d.minOrderAmount)),
     incoterm: optionalText(d.incoterm),
     incotermPlace: optionalText(d.incotermPlace),
     transportModeCode: optionalText(d.transportModeCode),
@@ -125,8 +126,8 @@ function toSave(partnerId: number, terms: Terms, d: Draft): SaveTerms {
     orderChannel: d.orderChannel,
     orderEmail: optionalText(d.orderEmail),
     requiresOrder: d.requiresOrder === '' ? null : Number(d.requiresOrder),
-    receiptTolerancePct: optionalNumber(d.receiptTolerancePct),
-    receiptMinShelfLifePct: optionalNumber(d.receiptMinShelfLifePct),
+    receiptTolerancePct: decimalOrNull(optionalNumber(d.receiptTolerancePct)),
+    receiptMinShelfLifePct: decimalOrNull(optionalNumber(d.receiptMinShelfLifePct)),
     isBlocked: d.isBlocked,
     blockReason: d.isBlocked ? optionalText(d.blockReason) : null,
     isCritical: d.isCritical,

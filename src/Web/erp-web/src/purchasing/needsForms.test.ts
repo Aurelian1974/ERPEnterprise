@@ -46,8 +46,8 @@ describe('referatul', () => {
       null,
     );
     expect(save.justification).toBe('Birou nou');
-    expect(save.lines[0]).toMatchObject({ itemVariantId: null, description: 'Scaun ergonomic', itemKind: 4, qty: 2, estimatedUnitPrice: 1250.5 });
-    expect(save.lines[1]).toMatchObject({ itemVariantId: 7, description: null, itemKind: null, qty: 1.5, estimatedUnitPrice: null });
+    expect(save.lines[0]).toMatchObject({ itemVariantId: null, description: 'Scaun ergonomic', itemKind: 4, qty: '2', estimatedUnitPrice: '1250.5' });
+    expect(save.lines[1]).toMatchObject({ itemVariantId: 7, description: null, itemKind: null, qty: '1.5', estimatedUnitPrice: null });
   });
 });
 
@@ -74,7 +74,7 @@ describe('cererea de ofertă manuală', () => {
       itemVariantId: null,
       description: 'Paleți EUR',
       uomId: 2,
-      qty: 100,
+      qty: '100',
       specification: 'tratați termic',
       estimatedUnitPriceRon: null,
     });
@@ -113,11 +113,19 @@ describe('oferta manuală', () => {
       supplierReference: 'OF-12',
       paymentTermDays: 30,
       leadTimeDays: null,
-      freightAmount: 120.5,
+      freightAmount: '120.5',
       minOrderAmount: null,
       register: true,
     });
-    expect(save.lines[0]).toMatchObject({ rfqLineId: null, qty: 50, minQty: 0, unitPrice: 4.25, discountPct: 5, leadTimeDays: 7, isAlternative: false });
+    expect(save.lines[0]).toMatchObject({
+      rfqLineId: null,
+      qty: '50',
+      minQty: '0',
+      unitPrice: '4.25',
+      discountPct: '5',
+      leadTimeDays: 7,
+      isAlternative: false,
+    });
   });
 });
 
@@ -130,7 +138,7 @@ it('fiecare prioritate și fel de bun are text', () => {
 describe('regulile de aprobare', () => {
   const rule = (patch: Partial<ApprovalRuleInput>): ApprovalRuleInput => ({
     level: 1,
-    thresholdRon: 0,
+    thresholdRon: '0',
     basis: 1,
     costCenterId: null,
     approverKind: 1,
@@ -141,10 +149,10 @@ describe('regulile de aprobare', () => {
   });
 
   it('regula nouă continuă nivelul și pragul ultimei reguli generale, fără să treacă de nivelul 3', () => {
-    expect(newRule([])).toMatchObject({ level: 1, thresholdRon: 0, approverKind: 1, approverRoleId: null, minApprovers: 1 });
-    expect(newRule([rule({}), rule({ level: 2, thresholdRon: 5000 }), rule({ level: 1, costCenterId: 4, thresholdRon: 90000 })])).toMatchObject({
+    expect(newRule([])).toMatchObject({ level: 1, thresholdRon: '0', approverKind: 1, approverRoleId: null, minApprovers: 1 });
+    expect(newRule([rule({}), rule({ level: 2, thresholdRon: '5000' }), rule({ level: 1, costCenterId: 4, thresholdRon: '90000' })])).toMatchObject({
       level: 3,
-      thresholdRon: 5000,
+      thresholdRon: '5000',
     });
     expect(newRule([rule({}), rule({ level: 2 }), rule({ level: 3 })]).level).toBe(3);
   });
@@ -152,14 +160,14 @@ describe('regulile de aprobare', () => {
   it('marchează ce refuză serverul: rol lipsă, utilizatori sub minim, niveluri neconsecutive și praguri care nu cresc', () => {
     const rows = [
       rule({ approverRoleId: null }),
-      rule({ level: 3, thresholdRon: 0, approverKind: 2, approverRoleId: null, minApprovers: 2, userIds: [7] }),
+      rule({ level: 3, thresholdRon: '0', approverKind: 2, approverRoleId: null, minApprovers: 2, userIds: [7] }),
       rule({ level: 1, costCenterId: 4, approverKind: 3, approverRoleId: null }),
     ];
     const p = ruleProblems(rows);
     expect([...(p.get(0) ?? [])]).toEqual(['role']);
     expect(p.get(1)).toEqual(new Set(['users', 'level', 'threshold']));
     expect(p.has(2)).toBe(false);
-    expect(ruleProblems([rule({}), rule({ level: 2, thresholdRon: 1000, approverKind: 2, approverRoleId: null, userIds: [7] })]).size).toBe(0);
+    expect(ruleProblems([rule({}), rule({ level: 2, thresholdRon: '1000', approverKind: 2, approverRoleId: null, userIds: [7] })]).size).toBe(0);
   });
 
   it('fiecare fel de aprobator are text', () => {

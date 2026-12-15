@@ -13,21 +13,21 @@ import {
 const settings: PerformanceSettings = {
   otdEarlyDays: 2,
   otdLateDays: 0,
-  completeTolerancePct: 2,
+  completeTolerancePct: '2',
   scoreWeightDelivery: 40,
   scoreWeightQuality: 30,
   scoreWeightPrice: 15,
   scoreWeightInvoicing: 10,
   scoreWeightResponsiveness: 5,
-  classAMin: 85,
-  classBMin: 70,
+  classAMin: '85',
+  classBMin: '70',
   minDeliveriesForScore: 5,
-  leadTimeProposalDays: 1,
+  leadTimeProposalDays: '1',
   evaluationFrequencyMonths: 12,
-  evaluationMinSpendRon: 10000,
+  evaluationMinSpendRon: '10000',
   autoWeightPct: 80,
   buyerDataScope: 0,
-  singleSourceSharePct: 80,
+  singleSourceSharePct: '80',
   rowVersion: 'AAAA',
 };
 
@@ -36,7 +36,7 @@ describe('setările performanței (A7 3.6)', () => {
     const draft = performanceDraft(settings);
     expect(performanceErrors(draft)).toEqual({});
     expect(performancePayload({ ...draft, completeTolerancePct: '2,5', buyerDataScope: 1 })).toMatchObject({
-      completeTolerancePct: 2.5,
+      completeTolerancePct: '2.5',
       buyerDataScope: 1,
       rowVersion: 'AAAA',
     });

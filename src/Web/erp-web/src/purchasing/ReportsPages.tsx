@@ -73,8 +73,9 @@ function useAction() {
   return { error, busy, run };
 }
 
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`);
-const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('ro-RO', { maximumFractionDigits: 1 }));
+const pct = (v: number | string | null | undefined) =>
+  v === null || v === undefined ? '—' : `${Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`;
+const num = (v: number | string | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 1 }));
 const ClassPill = ({ value }: { readonly value: number }) => <span className={CLASS_PILL[value] ?? 'pill'}>{CLASS_LABEL[value] ?? '—'}</span>;
 const Loading = ({ error }: { readonly error: unknown }) => (
   <div className="page">
@@ -194,9 +195,9 @@ function RankingTable({
   readonly rows: readonly {
     partnerId: number;
     partnerName: string;
-    invoicedNetRon: number;
-    previousScore?: number | null;
-    score: { deliveries: number; otifPct?: number | null; qualityIssuePct?: number | null; score?: number | null; class: number };
+    invoicedNetRon: string;
+    previousScore?: string | null;
+    score: { deliveries: number; otifPct?: string | null; qualityIssuePct?: string | null; score?: string | null; class: number };
   }[];
 }) {
   return (
@@ -218,7 +219,7 @@ function RankingTable({
           const trend =
             r.score.score === null || r.score.score === undefined || r.previousScore === null || r.previousScore === undefined
               ? null
-              : r.score.score - r.previousScore;
+              : Number(r.score.score) - Number(r.previousScore);
           return (
             <tr key={r.partnerId}>
               <td>

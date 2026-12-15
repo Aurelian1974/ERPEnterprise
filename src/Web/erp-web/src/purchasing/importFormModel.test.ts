@@ -42,15 +42,15 @@ const detail = {
     proofOfOriginType: null,
     proofOfOriginNo: null,
     customsCurrencyCode: 'USD',
-    customsExchangeRate: 4.5821,
+    customsExchangeRate: '4.5821',
     customsRegime: '4000',
     vatPaymentMode: 2,
-    customsValueRon: 45821,
-    dutyRon: 2978.37,
-    exciseRon: 0,
-    otherTaxesRon: 0,
-    vatBaseRon: 48799.37,
-    vatRon: 10247.87,
+    customsValueRon: '45821',
+    dutyRon: '2978.37',
+    exciseRon: '0',
+    otherTaxesRon: '0',
+    vatBaseRon: '48799.37',
+    vatRon: '10247.87',
     status: 1,
     reversalOfId: null,
     notes: null,
@@ -65,28 +65,28 @@ const detail = {
       preferenceCode: '100',
       proofOfOriginType: null,
       proofOfOriginNo: null,
-      netMassKg: 1250.5,
+      netMassKg: '1250.5',
       supplementaryQty: null,
-      invoiceValueCurrency: 10000,
-      customsValueRon: 45821,
-      proposedDutyRatePct: 6.5,
-      proposedDutyRon: 2978.37,
-      proposedAdditionalRon: 0,
-      proposedVatRon: 10247.87,
-      dutyRatePct: 6.5,
-      dutyRon: 2978.37,
-      additionalDutyRatePct: 0,
-      additionalDutyRon: 0,
-      exciseRon: 0,
-      otherTaxesRon: 0,
-      vatBaseRon: 48799.37,
-      vatRatePct: 21,
-      vatRon: 10247.87,
+      invoiceValueCurrency: '10000',
+      customsValueRon: '45821',
+      proposedDutyRatePct: '6.5',
+      proposedDutyRon: '2978.37',
+      proposedAdditionalRon: '0',
+      proposedVatRon: '10247.87',
+      dutyRatePct: '6.5',
+      dutyRon: '2978.37',
+      additionalDutyRatePct: '0',
+      additionalDutyRon: '0',
+      exciseRon: '0',
+      otherTaxesRon: '0',
+      vatBaseRon: '48799.37',
+      vatRatePct: '21',
+      vatRon: '10247.87',
     },
   ],
   sources: [
-    { lineId: 11, invoiceId: 5, invoiceLineId: 51, itemVariantId: 9, netAmountRon: 30000 },
-    { lineId: 11, invoiceId: 5, invoiceLineId: 52, itemVariantId: 9, netAmountRon: 15821 },
+    { lineId: 11, invoiceId: 5, invoiceLineId: 51, itemVariantId: 9, netAmountRon: '30000' },
+    { lineId: 11, invoiceId: 5, invoiceLineId: 52, itemVariantId: 9, netAmountRon: '15821' },
   ],
 } as CustomsDetail;
 
@@ -97,8 +97,8 @@ describe('formularele importului (A6)', () => {
     expect(draft.customsExchangeRate).toBe('4,5821');
     expect(customsProblems(draft)).toEqual({});
     const body = customsPayload(7, { ...draft, lines: [{ ...first(draft.lines), dutyRon: '', ncCode: '3919 10 80', netMassKg: '1250,5' }] });
-    expect(body.lines[0]).toMatchObject({ ncCode: '39191080', netMassKg: 1250.5, dutyRon: null, invoiceLineIds: [51, 52] });
-    expect(body).toMatchObject({ id: 7, customsExchangeRate: 4.5821, rowVersion: 'AAAA', customsOfficeCode: 'ROCT1970' });
+    expect(body.lines[0]).toMatchObject({ ncCode: '39191080', netMassKg: '1250.5', dutyRon: null, invoiceLineIds: [51, 52] });
+    expect(body).toMatchObject({ id: 7, customsExchangeRate: '4.5821', rowVersion: 'AAAA', customsOfficeCode: 'ROCT1970' });
   });
 
   it('DVI-ul: MRN-ul, cursul, codul NC, țara și numerele invalide sunt marcate pe câmp', () => {
@@ -168,7 +168,7 @@ describe('formularele importului (A6)', () => {
       containerOrVehicleNo: null,
       dispatchCountryCode: 'AT',
       supplyDate: null,
-      lines: [{ lineId: 51, originCountryCode: 'CN', cnCode: '84713000', netMassKg: 2.5, supplementaryQty: null }],
+      lines: [{ lineId: 51, originCountryCode: 'CN', cnCode: '84713000', netMassKg: '2.5', supplementaryQty: null }],
     });
     expect(tradeProblems({ ...draft, lines: [{ ...first(draft.lines), cnCode: '847' }] })['lines.0.cnCode']).toBe('purch.imp.err.cn');
   });
@@ -179,7 +179,7 @@ describe('formularele importului (A6)', () => {
     expect(dutyRatePayload(draft)).toMatchObject({
       countryCode: null,
       countryGroupId: null,
-      ratePct: 6.5,
+      ratePct: '6.5',
       validFrom: '2026-12-08',
       validTo: null,
       preferenceCode: '100',
@@ -198,7 +198,7 @@ describe('formularele importului (A6)', () => {
         countryGroupId: 4,
         preferenceCode: '300',
         measureType: 1,
-        ratePct: 0,
+        ratePct: '0',
         proofOfOriginType: 'EUR.1',
         validFrom: '2026-01-01',
         validTo: null,
@@ -235,13 +235,13 @@ describe('formularele importului (A6)', () => {
       status: 2,
       notes: null,
       documents: [{ documentType: 'Purchasing.PurchaseOrder', documentId: 40, number: 'CF 0040', status: 3 }],
-      expectedCosts: [{ id: 8, component: 6, description: 'Comision vamal', estimatedRon: 800, invoiceId: null }],
+      expectedCosts: [{ id: 8, component: 6, description: 'Comision vamal', estimatedRon: '800', invoiceId: null }],
       rowVersion: 'BBBB',
     } as ImportShipment;
     const draft = shipmentDraft(shipment);
     expect(shipmentProblems({ ...draft, eta: '2026-10-01' }).eta).toBe('purch.imp.err.eta');
     const body = shipmentPayload({ ...draft, expectedCosts: [{ ...first(draft.expectedCosts), estimatedRon: '950,50' }] });
     expect(body).toMatchObject({ id: 2, partnerId: 3, number: 'IMP-0007', documents: shipment.documents, rowVersion: 'BBBB' });
-    expect(body.expectedCosts).toEqual([{ id: 8, component: 6, description: 'Comision vamal', estimatedRon: 950.5, invoiceId: null }]);
+    expect(body.expectedCosts).toEqual([{ id: 8, component: 6, description: 'Comision vamal', estimatedRon: '950.5', invoiceId: null }]);
   });
 });

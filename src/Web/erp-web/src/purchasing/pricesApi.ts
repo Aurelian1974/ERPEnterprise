@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -53,7 +54,9 @@ export const priceApi = {
     return unwrap(await api.POST('/api/purchasing/price-lists/{id}/close', { params: { path: { id } }, body: { closedOn } }));
   },
   async propose(partnerId: number, date: string, currencyCode: string, line: { itemVariantId: number; uomId: number; qty: number }) {
-    const rows = unwrap(await api.POST('/api/purchasing/price-lists/propose', { body: { partnerId, date, currencyCode, lines: [line] } }));
+    const rows = unwrap(
+      await api.POST('/api/purchasing/price-lists/propose', { body: { partnerId, date, currencyCode, lines: [{ ...line, qty: decimalOf(line.qty) }] } }),
+    );
     return rows[0];
   },
   async template() {
@@ -135,7 +138,7 @@ export function newDraft(today: string): ListDraft {
   };
 }
 
-const text = (value: number) => String(value).replace('.', ',');
+const text = (value: number | string) => String(value).replace('.', ',');
 
 export function draftOfList(detail: PriceListDetail): ListDraft {
   const h = detail.header;
@@ -229,9 +232,9 @@ export function toSaveList(d: ListDraft): SavePriceList {
     lines: d.lines.map((l) => ({
       itemVariantId: l.itemVariantId ?? 0,
       uomId: l.uomId ?? 0,
-      minQty: parseDecimal(l.minQty),
-      unitPrice: parseDecimal(l.unitPrice),
-      discountPct: parseDecimal(l.discountPct),
+      minQty: decimalOf(parseDecimal(l.minQty)),
+      unitPrice: decimalOf(parseDecimal(l.unitPrice)),
+      discountPct: decimalOf(parseDecimal(l.discountPct)),
       validFrom: l.validFrom,
       validTo: l.validTo,
     })),
@@ -240,8 +243,9 @@ export function toSaveList(d: ListDraft): SavePriceList {
 }
 
 /** Pretul cu 4 zecimale, cantitatea fara zecimale inutile (format romanesc, UI-05). */
-export const priceText = (value: number) => new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(value);
-export const qtyText = (value: number) => new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 6 }).format(value);
+export const priceText = (value: number | string) =>
+  new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(Number(value));
+export const qtyText = (value: number | string) => new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 6 }).format(Number(value));
 
 /** Fisierul ales → continutul in base64, pentru comenzile de import. */
 export async function fileToBase64(file: File): Promise<string> {

@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useState, type ReactNode, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -161,7 +162,7 @@ export function toSaveReceipt(receipt: ReceiptDetail, drafts: Record<number, Lin
       const price = parseDecimal(d.price);
       const tracking: ReceiptTrackingInput[] = d.tracking.map((x, i) => ({
         seq: x.seq ?? i + 1,
-        qty: Number.isNaN(parseDecimal(x.qty)) ? 0 : parseDecimal(x.qty),
+        qty: decimalOf(Number.isNaN(parseDecimal(x.qty)) ? 0 : parseDecimal(x.qty)),
         lotCode: nz(x.lot),
         productionDate: nz(x.production),
         expiryDate: nz(x.expiry),
@@ -172,9 +173,9 @@ export function toSaveReceipt(receipt: ReceiptDetail, drafts: Record<number, Lin
         id: l.id,
         itemVariantId: l.itemVariantId,
         uomId: l.uomId,
-        countedQty: Number.isNaN(counted) ? 0 : counted,
-        refusedQty: Number.isNaN(refused) ? 0 : refused,
-        unitPrice: canEditPrice && !Number.isNaN(price) ? price : null,
+        countedQty: decimalOf(Number.isNaN(counted) ? 0 : counted),
+        refusedQty: decimalOf(Number.isNaN(refused) ? 0 : refused),
+        unitPrice: canEditPrice && !Number.isNaN(price) ? decimalOf(price) : null,
         discountPct: null,
         vatRateId: l.vatRateId,
         costCenterId: l.costCenterId,
@@ -217,7 +218,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const setDraft = (l: ReceiptLine, patch: Partial<LineDraft>) => setDrafts({ ...drafts, [l.id]: { ...draftOf(l), ...patch } });
   const dirty = Object.keys(drafts).length > 0;
   const warehouse = warehouses.data?.warehouses.find((w) => w.id === h.warehouseId);
-  const hidePrices = receipt.lines.length > 0 && counting && receipt.lines.every((l) => l.unitPrice === 0);
+  const hidePrices = receipt.lines.length > 0 && counting && receipt.lines.every((l) => Number(l.unitPrice) === 0);
 
   const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
     if (running.current) return;
@@ -244,7 +245,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   };
 
   const diffLines = receipt.lines.filter((l) => hasDifference(l));
-  const returnable = receipt.lines.filter((l) => l.acceptedQty > 0 && !l.isReversed);
+  const returnable = receipt.lines.filter((l) => Number(l.acceptedQty) > 0 && !l.isReversed);
   const picks = returnPicks(h.id, returnable, returnQty);
   // Returul din NIR (A4 4.11): tranzactia din surse a utilizatorului (implicita lui, altfel prima RT-NIR), cantitatile alese pe linii si motivul.
   const createReturn = async () => {
@@ -650,9 +651,9 @@ function LineRows({
   const different = hasDifference(line);
   // Cat se editeaza, acceptatul si valoarea se recalculeaza pe loc din numarat si refuzat; serverul le recalculeaza oricum la salvare.
   const live = editable && !blind ? acceptedOf(draft.counted, draft.refused) : null;
-  const accepted = live ?? line.acceptedQty;
-  const price = editable && canEditPrice && !Number.isNaN(parseDecimal(draft.price)) ? parseDecimal(draft.price) : line.unitPrice;
-  const value = live === null ? line.netAmount : acceptedValue(accepted, price, line.discountPct);
+  const accepted = live ?? Number(line.acceptedQty);
+  const price = editable && canEditPrice && !Number.isNaN(parseDecimal(draft.price)) ? parseDecimal(draft.price) : Number(line.unitPrice);
+  const value = live === null ? line.netAmount : acceptedValue(accepted, price, Number(line.discountPct));
   const colSpan = 3 + (canRecount ? 1 : 0) + (blind ? 1 : 5) + (hidePrices ? 0 : 2);
   const setTracking = (index: number, patch: Partial<TrackingDraft>) =>
     onChange({ tracking: draft.tracking.map((x, i) => (i === index ? { ...x, ...patch } : x)) });
@@ -820,7 +821,7 @@ function LineRows({
           </td>
         </tr>
       )}
-      {editable && line.expectedQty !== null && line.expectedQty !== undefined && parseDecimal(draft.counted) > line.expectedQty && (
+      {editable && line.expectedQty !== null && line.expectedQty !== undefined && parseDecimal(draft.counted) > Number(line.expectedQty) && (
         <tr className="tracking-row">
           <td colSpan={colSpan}>
             <label className="stacked">
@@ -1127,7 +1128,7 @@ function RetailPanel({
   readonly confirm: boolean;
   readonly onConfirm: (value: boolean) => void;
 }) {
-  const negative = view.lines.some((l) => !l.missingPrice && l.markup < 0);
+  const negative = view.lines.some((l) => !l.missingPrice && Number(l.markup) < 0);
   const line = (id: number) => receipt.lines.find((l) => l.id === id);
   return (
     <div className="retail-panel">
@@ -1155,7 +1156,7 @@ function RetailPanel({
         </thead>
         <tbody>
           {view.lines.map((l) => (
-            <tr key={l.lineId} className={l.missingPrice || l.markup < 0 ? 'row-warn' : ''}>
+            <tr key={l.lineId} className={l.missingPrice || Number(l.markup) < 0 ? 'row-warn' : ''}>
               <td>
                 <strong>{line(l.lineId)?.variantCode}</strong> {line(l.lineId)?.variantName}
               </td>

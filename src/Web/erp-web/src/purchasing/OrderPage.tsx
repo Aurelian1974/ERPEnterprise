@@ -556,19 +556,19 @@ function LineRow({
       <td className="num">{qtyText(line.qty)}</td>
       <td className="num">
         {priceText(line.unitPrice)}
-        {line.discountPct > 0 && <span className="muted small"> −{qtyText(line.discountPct)}%</span>}
+        {Number(line.discountPct) > 0 && <span className="muted small"> −{qtyText(line.discountPct)}%</span>}
       </td>
       <td className="small">
         {t(PRICE_SOURCE_LABEL[line.priceSource] ?? 'purch.order.priceSource.5')}
         {line.priceReason !== null && <div className="muted">{line.priceReason}</div>}
-        {line.confirmedUnitPrice !== null && line.confirmedUnitPrice !== line.unitPrice && (
+        {line.confirmedUnitPrice !== null && Number(line.confirmedUnitPrice) !== Number(line.unitPrice) && (
           <div className="muted">{t('purch.order.confirmedPrice', { price: priceText(line.confirmedUnitPrice) })}</div>
         )}
       </td>
       <td className="num">{moneyText(line.netAmount)}</td>
       <td className="num small">
         {qtyText(line.receivedQty)}
-        {line.closedQty > 0 && <span className="muted"> · {t('purch.order.closedQty', { qty: qtyText(line.closedQty) })}</span>}
+        {Number(line.closedQty) > 0 && <span className="muted"> · {t('purch.order.closedQty', { qty: qtyText(line.closedQty) })}</span>}
       </td>
       {canClose && (
         <td>

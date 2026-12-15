@@ -32,14 +32,14 @@ describe('returul la furnizor (A4 4.11)', () => {
         rowVersion: 'AAA=',
       },
       lines: [
-        { id: 10, sourceTrackingId: 99, itemVariantId: 3, uomId: 4, qty: 5, lotId: 8, serialId: null, unitPrice: 2, vatRateId: 1 },
-        { id: 11, sourceTrackingId: null, itemVariantId: 6, uomId: 4, qty: 1, lotId: null, serialId: null, unitPrice: 9, vatRateId: 2 },
+        { id: 10, sourceTrackingId: 99, itemVariantId: 3, uomId: 4, qty: '5', lotId: 8, serialId: null, unitPrice: '2', vatRateId: 1 },
+        { id: 11, sourceTrackingId: null, itemVariantId: 6, uomId: 4, qty: '1', lotId: null, serialId: null, unitPrice: '9', vatRateId: 2 },
       ],
     } as unknown as ReturnDetail;
     const save = toSaveReturn(detail, { 10: '3' });
     expect(save.lines).toEqual([
-      { sourceTrackingId: 99, itemVariantId: 3, uomId: 4, qty: 3, lotId: 8, serialId: null, unitPrice: null, vatRateId: null },
-      { sourceTrackingId: null, itemVariantId: 6, uomId: 4, qty: 1, lotId: null, serialId: null, unitPrice: 9, vatRateId: 2 },
+      { sourceTrackingId: 99, itemVariantId: 3, uomId: 4, qty: '3', lotId: 8, serialId: null, unitPrice: null, vatRateId: null },
+      { sourceTrackingId: null, itemVariantId: 6, uomId: 4, qty: '1', lotId: null, serialId: null, unitPrice: '9', vatRateId: 2 },
     ]);
     expect(save.rowVersion).toBe('AAA=');
   });

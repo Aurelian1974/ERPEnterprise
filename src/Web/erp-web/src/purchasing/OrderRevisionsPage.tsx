@@ -252,7 +252,7 @@ function ReviseForm({ order, onDone }: { readonly order: OrderDetail; readonly o
     [lines, qty, price],
   );
   const invalid = reason.trim() === '' || date === '' || parsed.some((p) => Number.isNaN(p.qty) || p.qty <= 0 || Number.isNaN(p.price));
-  const changed = date !== h.requestedDate || parsed.some((p) => p.qty !== p.line.qty || p.price !== p.line.unitPrice);
+  const changed = date !== h.requestedDate || parsed.some((p) => p.qty !== Number(p.line.qty) || p.price !== Number(p.line.unitPrice));
 
   const submit = async () => {
     if (running.current) return;
@@ -276,7 +276,7 @@ function ReviseForm({ order, onDone }: { readonly order: OrderDetail; readonly o
         // Liniile inchise raman in comanda cu valorile lor; cele deschise iau cantitatea si pretul din formular. O linie cu mai multe livrari isi pastreaza livrarile.
         lines: order.lines.map((l) => {
           const p = parsed.find((x) => x.line.id === l.id);
-          return reviseLineInput(l, p?.qty ?? l.qty, p?.price ?? l.unitPrice, date === h.requestedDate ? null : date);
+          return reviseLineInput(l, p?.qty ?? Number(l.qty), p?.price ?? Number(l.unitPrice), date === h.requestedDate ? null : date);
         }),
       });
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });

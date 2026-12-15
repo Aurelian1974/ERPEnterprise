@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -87,7 +88,7 @@ export function cnText(code: string | null | undefined): string {
 /** Diferența dintre taxa din DVI și cea propusă, peste 1 leu (avertizarea de pe linie, A6 4.2). */
 export function dutyGap(line: CustomsLine): number | null {
   if (line.proposedDutyRon === null || line.proposedDutyRon === undefined) return null;
-  const gap = line.dutyRon + line.additionalDutyRon - line.proposedDutyRon - (line.proposedAdditionalRon ?? 0);
+  const gap = Number(line.dutyRon) + Number(line.additionalDutyRon) - Number(line.proposedDutyRon) - Number(line.proposedAdditionalRon ?? 0);
   return Math.abs(gap) > 1 ? gap : null;
 }
 
@@ -224,7 +225,7 @@ export const importApi = {
   async generateCustoms(invoiceId: number, mrn: string, declarationDate: string, customsExchangeRate: number, vatPaymentMode: number) {
     return unwrap(
       await api.POST('/api/purchasing/customs-declarations/generate', {
-        body: { invoiceId, mrn: mrn.trim(), declarationDate, customsExchangeRate, vatPaymentMode },
+        body: { invoiceId, mrn: mrn.trim(), declarationDate, customsExchangeRate: decimalOf(customsExchangeRate), vatPaymentMode },
       }),
     );
   },

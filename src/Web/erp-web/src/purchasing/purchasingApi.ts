@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -118,7 +119,7 @@ export function parseDecimal(text: string): number {
   return value === '' || !/^\d+(\.\d+)?$/.test(value) ? Number.NaN : Number(value);
 }
 
-export const decimalText = (value: number) => String(value).replace('.', ',');
+export const decimalText = (value: number | string) => String(value).replace('.', ',');
 
 export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
   return {
@@ -213,15 +214,15 @@ export function settingsErrors(d: SettingsDraft): SettingsErrors {
 export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
   return {
     allowInvoiceWithReceipt: d.allowInvoiceWithReceipt,
-    receiptTolerancePct: parseDecimal(d.receiptTolerancePct),
-    underDeliveryAutoClosePct: parseDecimal(d.underDeliveryAutoClosePct),
+    receiptTolerancePct: decimalOf(parseDecimal(d.receiptTolerancePct)),
+    underDeliveryAutoClosePct: decimalOf(parseDecimal(d.underDeliveryAutoClosePct)),
     requiresOrder: d.requiresOrder as SavePurchaseSettings['requiresOrder'],
-    requiresOrderAboveAmount: d.requiresOrderAboveAmount.trim() === '' ? null : parseDecimal(d.requiresOrderAboveAmount),
+    requiresOrderAboveAmount: d.requiresOrderAboveAmount.trim() === '' ? null : decimalOf(parseDecimal(d.requiresOrderAboveAmount)),
     blindReceipt: d.blindReceipt,
     receiptDateRule: d.receiptDateRule,
-    priceVarianceTolerancePct: parseDecimal(d.priceVarianceTolerancePct),
-    priceVarianceToleranceAmount: parseDecimal(d.priceVarianceToleranceAmount),
-    qtyVarianceTolerancePct: parseDecimal(d.qtyVarianceTolerancePct),
+    priceVarianceTolerancePct: decimalOf(parseDecimal(d.priceVarianceTolerancePct)),
+    priceVarianceToleranceAmount: decimalOf(parseDecimal(d.priceVarianceToleranceAmount)),
+    qtyVarianceTolerancePct: decimalOf(parseDecimal(d.qtyVarianceTolerancePct)),
     eInvoiceAutoMatch: d.eInvoiceAutoMatch,
     eInvoiceAutoLearn: d.eInvoiceAutoLearn,
     eInvoiceAutoDraft: d.eInvoiceAutoDraft,
@@ -231,13 +232,13 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     orderConfirmationRequired: d.orderConfirmationRequired,
     orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
     overdueReminderDays: parseDecimal(d.overdueReminderDays),
-    orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
+    orderReapprovalTolerancePct: decimalOf(parseDecimal(d.orderReapprovalTolerancePct)),
     orderSendMode: d.orderSendMode,
     receiveServicesOnReceipt: d.receiveServicesOnReceipt,
     ...d.invoiceSettings,
     needReviewDays: parseDecimal(d.needReviewDays),
-    rfqRequiredAboveRon: parseDecimal(d.rfqRequiredAboveRon),
-    minQuotesAboveRon: parseDecimal(d.minQuotesAboveRon),
+    rfqRequiredAboveRon: decimalOf(parseDecimal(d.rfqRequiredAboveRon)),
+    minQuotesAboveRon: decimalOf(parseDecimal(d.minQuotesAboveRon)),
     minQuotesCount: parseDecimal(d.minQuotesCount),
     rfqResponseDays: parseDecimal(d.rfqResponseDays),
     quoteComparisonBasis: d.quoteComparisonBasis,

@@ -48,7 +48,15 @@ describe('confirmarea furnizorului (a3-04)', () => {
 });
 
 describe('lista de comenzi (a3-01)', () => {
-  const base = { status: OrderStatus.sent, isOverdue: false, confirmationRequired: false, currentLevel: 0, requiredLevel: 0, receivedPct: 0, invoicedPct: 0 };
+  const base = {
+    status: OrderStatus.sent,
+    isOverdue: false,
+    confirmationRequired: false,
+    currentLevel: 0,
+    requiredLevel: 0,
+    receivedPct: '0',
+    invoicedPct: '0',
+  };
 
   it('alerta: întârzierea primează, apoi nivelul de aprobare, trimiterea și confirmarea', () => {
     expect(orderAlert({ ...base, isOverdue: true, status: OrderStatus.confirmed })?.key).toBe('purch.order.alert.overdue');
@@ -63,10 +71,10 @@ describe('lista de comenzi (a3-01)', () => {
   });
 
   it('totalurile nu amestecă monedele', () => {
-    const row = (currencyCode: string, netAmount: number) => ({ currencyCode, netAmount }) as Parameters<typeof totalsByCurrency>[0][number];
-    expect(totalsByCurrency([row('RON', 100), row('EUR', 20), row('RON', 50.5)])).toEqual([
-      { currency: 'EUR', amount: 20 },
-      { currency: 'RON', amount: 150.5 },
+    const row = (currencyCode: string, netAmount: string) => ({ currencyCode, netAmount }) as Parameters<typeof totalsByCurrency>[0][number];
+    expect(totalsByCurrency([row('RON', '100.00'), row('EUR', '20.00'), row('RON', '50.50')])).toEqual([
+      { currency: 'EUR', amount: '20.00' },
+      { currency: 'RON', amount: '150.50' },
     ]);
   });
 
@@ -75,9 +83,9 @@ describe('lista de comenzi (a3-01)', () => {
   });
 
   it('restul liniei scade primitul și închisul, în UM a liniei', () => {
-    expect(lineRestQty({ qty: 100, qtyBase: 1200, receivedQty: 0, closedQty: 0 })).toBe(100);
-    expect(lineRestQty({ qty: 100, qtyBase: 1200, receivedQty: 600, closedQty: 300 })).toBe(25);
-    expect(lineRestQty({ qty: 10, qtyBase: 10, receivedQty: 12, closedQty: 0 })).toBe(0);
+    expect(lineRestQty({ qty: '100', qtyBase: '1200', receivedQty: '0', closedQty: '0' })).toBe(100);
+    expect(lineRestQty({ qty: '100', qtyBase: '1200', receivedQty: '600', closedQty: '300' })).toBe(25);
+    expect(lineRestQty({ qty: '10', qtyBase: '10', receivedQty: '12', closedQty: '0' })).toBe(0);
   });
 });
 
@@ -120,15 +128,15 @@ describe('reviziile (a3-05)', () => {
 describe('setările A3 ale firmei', () => {
   const settings: PurchaseSettings = {
     allowInvoiceWithReceipt: true,
-    receiptTolerancePct: 2,
-    underDeliveryAutoClosePct: 0,
+    receiptTolerancePct: '2',
+    underDeliveryAutoClosePct: '0',
     requiresOrder: 1,
     requiresOrderAboveAmount: null,
     blindReceipt: false,
     receiptDateRule: 1,
-    priceVarianceTolerancePct: 0.5,
-    priceVarianceToleranceAmount: 10,
-    qtyVarianceTolerancePct: 0,
+    priceVarianceTolerancePct: '0.5',
+    priceVarianceToleranceAmount: '10',
+    qtyVarianceTolerancePct: '0',
     eInvoiceAutoMatch: true,
     eInvoiceAutoLearn: true,
     eInvoiceAutoDraft: false,
@@ -138,13 +146,13 @@ describe('setările A3 ale firmei', () => {
     orderConfirmationRequired: false,
     orderConfirmationReminderDays: 2,
     overdueReminderDays: 1,
-    orderReapprovalTolerancePct: 0,
+    orderReapprovalTolerancePct: '0',
     orderSendMode: 1,
     receiveServicesOnReceipt: false,
-    invoiceApprovalWithoutOrderAboveRon: 5000,
+    invoiceApprovalWithoutOrderAboveRon: '5000',
     paymentBlockOnDifferences: true,
     domesticEInvoiceRequired: 1,
-    vatRoundingToleranceRon: 1,
+    vatRoundingToleranceRon: '1',
     goodsInTransitReclass: true,
     inboxAssignment: 1,
     registrationDeadlineDays: 5,
@@ -153,10 +161,10 @@ describe('setările A3 ale firmei', () => {
     waitForCostsOnImportReceipt: false,
     viesCheckOnInvoice: true,
     defaultCustomsBrokerId: null,
-    landedCostAutoValidateBelowRon: 500,
+    landedCostAutoValidateBelowRon: '500',
     needReviewDays: 7,
-    rfqRequiredAboveRon: 20000,
-    minQuotesAboveRon: 20000,
+    rfqRequiredAboveRon: '20000',
+    minQuotesAboveRon: '20000',
     minQuotesCount: 3,
     rfqResponseDays: 5,
     quoteComparisonBasis: 1,
@@ -217,7 +225,7 @@ describe('formularul comenzii manuale', () => {
       paymentTermDays: null,
       advancePct: null,
     });
-    expect(body.lines[0]).toMatchObject({ itemVariantId: 11, uomId: 2, qty: 480, unitPrice: 36.9, discountPct: 0, schedules: null, lineNumber: null });
+    expect(body.lines[0]).toMatchObject({ itemVariantId: 11, uomId: 2, qty: '480', unitPrice: '36.9', discountPct: '0', schedules: null, lineNumber: null });
     const blank = toSaveOrder({ ...filled(), lines: [{ ...(filled().lines[0] as ReturnType<typeof emptyOrderLine>), unitPrice: '' }] });
     expect(blank.lines[0]?.unitPrice).toBeNull();
   });
@@ -240,7 +248,7 @@ describe('formularul comenzii manuale', () => {
     };
     const body = toSaveOrder({ ...filled(), id: 9, rowVersion: 'AAA=', lines: [one, two] });
     expect(body.rowVersion).toBe('AAA=');
-    expect(body.lines[0]?.schedules).toEqual([{ seq: 1, requestedDate: '2026-12-05', qty: 500 }]);
+    expect(body.lines[0]?.schedules).toEqual([{ seq: 1, requestedDate: '2026-12-05', qty: '500' }]);
     expect(body.lines[1]?.schedules).toHaveLength(2);
   });
 });
@@ -279,7 +287,7 @@ describe('valoarea estimata a liniilor comenzii', () => {
   });
 
   it('pretul și reducerea goale se iau din propunerea serverului; cele scrise au prioritate', () => {
-    const proposal = { unitPrice: 50, currencyCode: 'RON', discountPct: 10, source: 2, priceListId: 4, isConverted: false, priceDate: '2026-12-01' };
+    const proposal = { unitPrice: '50', currencyCode: 'RON', discountPct: '10', source: 2, priceListId: 4, isConverted: false, priceDate: '2026-12-01' };
     const proposals = new Map([[2, proposal]]);
     expect(lineEstimate({ qty: '2', unitPrice: '', discountPct: '' }, proposal)).toBe(90);
     expect(lineEstimate({ qty: '2', unitPrice: '', discountPct: '0' }, proposal)).toBe(100);

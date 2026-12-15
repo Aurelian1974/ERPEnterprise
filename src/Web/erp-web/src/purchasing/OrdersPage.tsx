@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCurrentUser } from '../api/session';
+import { sumAmounts } from '../format/money';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -25,9 +26,9 @@ import { PageHelp } from '../components/PageHelp';
 const isOpen = (r: OrderRow) => r.status !== OrderStatus.draft && r.status !== OrderStatus.closed && r.status !== OrderStatus.cancelled;
 
 /** Valorile fara TVA ale comenzilor, pe monede (o suma intre monede diferite nu are sens). */
-export function totalsByCurrency(rows: readonly OrderRow[]): { currency: string; amount: number }[] {
-  const totals = new Map<string, number>();
-  for (const r of rows) totals.set(r.currencyCode, (totals.get(r.currencyCode) ?? 0) + r.netAmount);
+export function totalsByCurrency(rows: readonly OrderRow[]): { currency: string; amount: string }[] {
+  const totals = new Map<string, string>();
+  for (const r of rows) totals.set(r.currencyCode, sumAmounts([totals.get(r.currencyCode), r.netAmount]));
   return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
 }
 

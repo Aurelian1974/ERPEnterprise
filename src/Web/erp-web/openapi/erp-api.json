@@ -99278,9 +99278,9 @@
           "approvedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "reject": {
             "type": "boolean"
@@ -99306,8 +99306,8 @@
             "format": "uint8"
           },
           "basisValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "steps": {
             "type": "array",
@@ -99638,9 +99638,9 @@
           "amountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "selfApproved": {
             "type": "integer",
@@ -107102,8 +107102,8 @@
             "format": "int64"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "reason": {
             "type": [
@@ -113149,9 +113149,9 @@
           "uomFactor": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -114601,16 +114601,16 @@
             "type": "string"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "isAlternative": {
             "type": "boolean"
@@ -114625,22 +114625,22 @@
             "type": "boolean"
           },
           "comparablePriceRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "score": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "isBest": {
             "type": "boolean"
           },
           "awardedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -114669,8 +114669,8 @@
             "type": "string"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "quotesReceived": {
             "type": "integer",
@@ -114686,9 +114686,9 @@
           "bestComparablePriceRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "candidates": {
             "type": "array",
@@ -114736,8 +114736,8 @@
             "type": "string"
           },
           "rate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "leadTimeDays": {
             "type": [
@@ -114754,19 +114754,19 @@
             "format": "int16"
           },
           "ratingScore": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "freightAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minOrderAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "isExpired": {
             "type": "boolean"
@@ -115282,9 +115282,9 @@
           "confirmedUnitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "priceDecision": {
             "oneOf": [
@@ -115342,9 +115342,9 @@
           "confirmedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "confirmedDate": {
             "type": [
@@ -117049,9 +117049,9 @@
           "netAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "vatRateId": {
             "type": [
@@ -120503,8 +120503,8 @@
             "type": "string"
           },
           "customsExchangeRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "customsRegime": {
             "type": "string"
@@ -120513,28 +120513,28 @@
             "$ref": "#/components/schemas/ImportVatPaymentMode"
           },
           "customsValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "dutyRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "exciseRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "otherTaxesRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatBaseRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "status": {
             "$ref": "#/components/schemas/CustomsDeclarationStatus"
@@ -120620,87 +120620,87 @@
             ]
           },
           "netMassKg": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplementaryQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoiceValueCurrency": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "customsValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "proposedDutyRatePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "proposedDutyRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "proposedAdditionalRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "proposedVatRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "dutyRatePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "dutyRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "additionalDutyRatePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "additionalDutyRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "exciseRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "otherTaxesRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatBaseRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRatePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -120748,16 +120748,16 @@
             "$ref": "#/components/schemas/ImportVatPaymentMode"
           },
           "customsValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "dutyRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "status": {
             "$ref": "#/components/schemas/CustomsDeclarationStatus"
@@ -120826,70 +120826,70 @@
             ]
           },
           "netMassKg": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplementaryQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoiceValueCurrency": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "customsValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "dutyRatePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "dutyRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "additionalDutyRatePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "additionalDutyRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "exciseRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "otherTaxesRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRatePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoiceLineIds": {
             "type": "array",
@@ -120951,8 +120951,8 @@
             "format": "int32"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -121138,15 +121138,15 @@
         "type": "object",
         "properties": {
           "orderedThisMonthRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "otif3MonthsPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "lateDeliveries": {
             "type": "integer",
@@ -121157,16 +121157,16 @@
             "format": "int32"
           },
           "unbilledReceiptsRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "openImports": {
             "type": "integer",
             "format": "int32"
           },
           "awardSavingsYtdRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -122071,12 +122071,12 @@
             "type": "string"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplierItemCode": {
             "type": [
@@ -122100,17 +122100,17 @@
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "receivedBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "draftBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "orderLineId": {
             "type": [
@@ -122145,8 +122145,8 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplierItemCode": {
             "type": [
@@ -122170,9 +122170,9 @@
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -122272,12 +122272,12 @@
             ]
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "receivedBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -123549,16 +123549,16 @@
             "type": "string"
           },
           "supplierSpendRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalSpendRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "sharePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "alternatives": {
             "type": "integer",
@@ -125719,9 +125719,9 @@
           "qty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "decision": {
             "$ref": "#/components/schemas/DiscrepancyDecision"
@@ -126803,8 +126803,8 @@
             "format": "uint8"
           },
           "ratePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "proofOfOriginType": {
             "type": [
@@ -128591,69 +128591,69 @@
           "otdPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "inFullPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "otifPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "qualityIssuePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "priceDeviationPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoiceMatchPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "rfqResponsePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "actualLeadTimeDays": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "spendRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "calculatedScore": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "calculatedClass": {
             "type": "integer",
@@ -128662,16 +128662,16 @@
           "manualScore": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "finalScore": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "finalClass": {
             "type": "integer",
@@ -128819,9 +128819,9 @@
           "amountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "details": {
             "type": [
@@ -131900,8 +131900,8 @@
             "format": "date"
           },
           "customsExchangeRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatPaymentMode": {
             "$ref": "#/components/schemas/ImportVatPaymentMode"
@@ -133127,8 +133127,8 @@
             "type": "string"
           },
           "exchangeRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "exchangeRateDate": {
             "type": [
@@ -133174,16 +133174,16 @@
             "format": "int64"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "validatedAt": {
             "type": [
@@ -133289,70 +133289,70 @@
             "type": "string"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "docQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "expectedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "countedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "acceptedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "refusedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "acceptedQtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRateId": {
             "type": "integer",
             "format": "int32"
           },
           "vatPercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitCostRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "costCenterId": {
             "type": [
@@ -133384,15 +133384,15 @@
             ]
           },
           "invoicedBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "previousCountedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "isReversed": {
             "type": "boolean",
@@ -133447,29 +133447,29 @@
             "format": "int32"
           },
           "countedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "refusedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "discountPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "vatRateId": {
             "type": [
@@ -133609,16 +133609,16 @@
             "type": "string"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplierDocNo": {
             "type": [
@@ -133627,8 +133627,8 @@
             ]
           },
           "invoicedPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -133686,12 +133686,12 @@
             "$ref": "#/components/schemas/GoodsReceiptStatus"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "stockMovementIds": {
             "type": "array",
@@ -135216,12 +135216,12 @@
             ]
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "dueDate": {
             "type": [
@@ -135307,8 +135307,8 @@
             "type": "string"
           },
           "totalAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "invoiceTypeCode": {
             "type": "string"
@@ -135398,23 +135398,23 @@
             ]
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatCategory": {
             "type": "string"
           },
           "vatRatePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "itemVariantId": {
             "type": [
@@ -135525,15 +135525,15 @@
             ]
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "orderReference": {
             "type": [
@@ -138789,9 +138789,9 @@
           "supplierTotalAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "dueDate": {
             "type": [
@@ -138868,16 +138868,16 @@
           "netMassKg": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "supplementaryQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -138910,16 +138910,16 @@
           "netMassKg": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "supplementaryQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -138967,34 +138967,34 @@
             "format": "int64"
           },
           "matchedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "orderPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "receiptPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoicePrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyDiff": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "priceDiffAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "result": {
             "$ref": "#/components/schemas/InvoiceMatchResult"
@@ -139061,8 +139061,8 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -139148,20 +139148,20 @@
           "pct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -139191,16 +139191,16 @@
           "pct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -139432,30 +139432,30 @@
             "type": "string"
           },
           "vatPercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatOperationType": {
             "type": "string"
           },
           "baseAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatCalculated": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatDocument": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "vatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -139478,8 +139478,8 @@
             ]
           },
           "vatDocument": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -142103,8 +142103,8 @@
             "$ref": "#/components/schemas/LandedCostComponent"
           },
           "amountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "status": {
             "type": "integer",
@@ -142451,12 +142451,12 @@
             "format": "int64"
           },
           "basisValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "amountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -142533,8 +142533,8 @@
             "format": "int16"
           },
           "actualDays": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "proposedDays": {
             "type": "integer",
@@ -144175,8 +144175,8 @@
             "format": "int64"
           },
           "amountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -147347,8 +147347,8 @@
             ]
           },
           "awardedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "quotationNumber": {
             "type": [
@@ -147360,12 +147360,12 @@
             "type": "string"
           },
           "comparablePriceRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "bestComparablePriceRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "bestSupplierName": {
             "type": "string"
@@ -148038,22 +148038,22 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "discountPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "priceReason": {
             "type": [
@@ -148121,44 +148121,44 @@
             "format": "int64"
           },
           "orderedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "confirmedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "receivedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "acceptedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "refusedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "returnedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "invoicedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "creditedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "invoicedRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "paidRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -148182,8 +148182,8 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -148243,8 +148243,8 @@
             "format": "date"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -150969,15 +150969,15 @@
             "format": "int32"
           },
           "invoicedRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "contractualDays": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "paidInvoices": {
             "type": "integer",
@@ -150986,9 +150986,9 @@
           "actualDays": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -151280,8 +151280,8 @@
             "format": "int32"
           },
           "valueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "level": {
             "type": "integer",
@@ -151557,9 +151557,9 @@
           "score": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "class": {
             "$ref": "#/components/schemas/SupplierClass"
@@ -151601,8 +151601,8 @@
             "format": "uint8"
           },
           "completeTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "scoreWeightDelivery": {
             "type": "integer",
@@ -151625,28 +151625,28 @@
             "format": "uint8"
           },
           "classAMin": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "classBMin": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minDeliveriesForScore": {
             "type": "integer",
             "format": "int16"
           },
           "leadTimeProposalDays": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "evaluationFrequencyMonths": {
             "type": "integer",
             "format": "uint8"
           },
           "evaluationMinSpendRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "autoWeightPct": {
             "type": "integer",
@@ -151657,8 +151657,8 @@
             "format": "uint8"
           },
           "singleSourceSharePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -151707,12 +151707,12 @@
             "format": "int32"
           },
           "receivedQtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "issueQtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discrepancyReports": {
             "type": "integer",
@@ -151727,12 +151727,12 @@
             "format": "int32"
           },
           "invoicedNetRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "priceDeviationRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "invoicesWithOrder": {
             "type": "integer",
@@ -151751,20 +151751,20 @@
             "format": "int32"
           },
           "confirmDaysSum": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "confirmations": {
             "type": "integer",
             "format": "int32"
           },
           "leadTimeDaysWeighted": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "leadTimeValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -153458,16 +153458,16 @@
             "format": "int32"
           },
           "minQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "validFrom": {
             "type": [
@@ -153747,16 +153747,16 @@
             "type": "string"
           },
           "minQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "validFrom": {
             "type": [
@@ -153891,19 +153891,19 @@
             "format": "int64"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPriceRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitCostRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -153966,12 +153966,12 @@
             "type": "string"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "since": {
             "type": "string",
@@ -153996,8 +153996,8 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -155955,15 +155955,15 @@
         "type": "object",
         "properties": {
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "currencyCode": {
             "type": "string"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "source": {
             "type": "integer",
@@ -156084,8 +156084,8 @@
             "format": "uint8"
           },
           "thresholdRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "basis": {
             "type": "integer",
@@ -156144,8 +156144,8 @@
             "format": "uint8"
           },
           "thresholdRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "basis": {
             "type": "integer",
@@ -156406,8 +156406,8 @@
             "$ref": "#/components/schemas/NeedOrigin"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "purchaseUomId": {
             "type": [
@@ -156417,50 +156417,50 @@
             "format": "int32"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "projectedMinQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "projectedAtHorizonQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "minQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "maxQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "reorderQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "onOrderQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "partnerId": {
             "type": [
@@ -156478,9 +156478,9 @@
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "currencyCode": {
             "type": [
@@ -156489,8 +156489,8 @@
             ]
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "priceSource": {
             "type": [
@@ -156578,8 +156578,8 @@
             "format": "int32"
           },
           "estimatedValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -156778,8 +156778,8 @@
             "format": "int16"
           },
           "advancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "incoterm": {
             "type": [
@@ -156859,27 +156859,27 @@
             "format": "date-time"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "approvedNetAmountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "requiredLevel": {
             "type": "integer",
@@ -157006,20 +157006,20 @@
             "type": "string"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "priceSource": {
             "$ref": "#/components/schemas/OrderPriceSource"
@@ -157034,9 +157034,9 @@
           "proposedUnitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "priceReason": {
             "type": [
@@ -157049,12 +157049,12 @@
             "format": "int32"
           },
           "vatPercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplierItemCode": {
             "type": [
@@ -157079,9 +157079,9 @@
           "confirmedUnitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "confirmationState": {
             "$ref": "#/components/schemas/OrderLineConfirmation"
@@ -157090,16 +157090,16 @@
             "type": "boolean"
           },
           "receivedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "invoicedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "closedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "schedules": {
             "type": "array",
@@ -157145,12 +157145,12 @@
             "type": "boolean"
           },
           "netAmountRonBefore": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRonAfter": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -157192,12 +157192,12 @@
             "type": "string"
           },
           "netAmountRonBefore": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRonAfter": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "requiredReapproval": {
             "type": "boolean"
@@ -157276,16 +157276,16 @@
             "type": "boolean"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "sentAt": {
             "type": [
@@ -157310,12 +157310,12 @@
             "format": "date"
           },
           "receivedPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "invoicedPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "isOverdue": {
             "type": "boolean"
@@ -157377,8 +157377,8 @@
             "format": "date"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "confirmedDate": {
             "type": [
@@ -157390,9 +157390,9 @@
           "confirmedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "expectedDate": {
             "type": "string",
@@ -157402,8 +157402,8 @@
             "type": "boolean"
           },
           "receivedQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -157444,12 +157444,12 @@
             "type": "string"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "deliveryWarehouseId": {
             "type": [
@@ -157499,8 +157499,8 @@
             "format": "uint8"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "partnerId": {
             "type": "integer",
@@ -157605,8 +157605,8 @@
             "format": "uint8"
           },
           "estimatedValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -157728,8 +157728,8 @@
             "$ref": "#/components/schemas/PurchaseRequestStatus"
           },
           "estimatedValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "requiredLevel": {
             "type": "integer",
@@ -157835,23 +157835,23 @@
             "type": "string"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "approvedQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "estimatedUnitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "estimatedPriceSource": {
             "$ref": "#/components/schemas/EstimatedPriceSource"
@@ -157951,15 +157951,15 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "estimatedUnitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "suggestedPartnerId": {
             "type": [
@@ -158061,8 +158061,8 @@
             "$ref": "#/components/schemas/PurchaseRequestStatus"
           },
           "estimatedValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "requiredLevel": {
             "type": "integer",
@@ -158102,12 +158102,12 @@
             "type": "boolean"
           },
           "receiptTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "underDeliveryAutoClosePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "requiresOrder": {
             "$ref": "#/components/schemas/RequiresOrderPolicy"
@@ -158115,9 +158115,9 @@
           "requiresOrderAboveAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "blindReceipt": {
             "type": "boolean"
@@ -158127,16 +158127,16 @@
             "format": "uint8"
           },
           "priceVarianceTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "priceVarianceToleranceAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyVarianceTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "eInvoiceAutoMatch": {
             "type": "boolean"
@@ -158180,8 +158180,8 @@
             "default": 1
           },
           "orderReapprovalTolerancePct": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           },
           "orderSendMode": {
@@ -158194,8 +158194,8 @@
             "default": false
           },
           "invoiceApprovalWithoutOrderAboveRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 5000
           },
           "paymentBlockOnDifferences": {
@@ -158208,8 +158208,8 @@
             "default": 1
           },
           "vatRoundingToleranceRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 1
           },
           "goodsInTransitReclass": {
@@ -158252,8 +158252,8 @@
             "format": "int32"
           },
           "landedCostAutoValidateBelowRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 500
           },
           "needReviewDays": {
@@ -158262,13 +158262,13 @@
             "default": 7
           },
           "rfqRequiredAboveRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 20000
           },
           "minQuotesAboveRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 20000
           },
           "minQuotesCount": {
@@ -158427,15 +158427,15 @@
             }
           },
           "awardedValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "incumbentValueRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -158567,15 +158567,15 @@
             ]
           },
           "freightAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minOrderAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "notes": {
             "type": [
@@ -158675,24 +158675,24 @@
             "type": "string"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "leadTimeDays": {
             "type": [
@@ -158760,20 +158760,20 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "leadTimeDays": {
             "type": [
@@ -158867,8 +158867,8 @@
             "format": "uint8"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -160679,8 +160679,8 @@
             "$ref": "#/components/schemas/DiscrepancyKind"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "decision": {
             "$ref": "#/components/schemas/DiscrepancyDecision"
@@ -160728,8 +160728,8 @@
             "format": "int64"
           },
           "amountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -160876,28 +160876,28 @@
           "retailPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "retailAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "retailVatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "markup": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "markupPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "missingPrice": {
             "type": "boolean"
@@ -160925,23 +160925,23 @@
             }
           },
           "retailAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "retailVatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "markup": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "markupPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -160969,13 +160969,13 @@
           "receiptCommitteeAboveRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "receiptMinShelfLifePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -161047,12 +161047,12 @@
             "format": "int16"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "lotCode": {
             "type": [
@@ -161129,8 +161129,8 @@
             "format": "int16"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "lotCode": {
             "type": [
@@ -161197,12 +161197,12 @@
             "format": "date"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -162689,9 +162689,9 @@
           "amountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "lastAt": {
             "type": "string",
@@ -165493,9 +165493,9 @@
           "advancePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "incoterm": {
             "type": [
@@ -165744,8 +165744,8 @@
             "type": "string"
           },
           "estimatedValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "status": {
             "type": "integer",
@@ -165839,12 +165839,12 @@
             "type": "string"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "neededBy": {
             "type": [
@@ -165883,9 +165883,9 @@
           "estimatedUnitPriceRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -165922,8 +165922,8 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "neededBy": {
             "type": [
@@ -165941,9 +165941,9 @@
           "estimatedUnitPriceRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -166003,8 +166003,8 @@
             "format": "int32"
           },
           "estimatedValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -174765,8 +174765,8 @@
             ]
           },
           "customsExchangeRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "customsRegime": {
             "type": [
@@ -174844,8 +174844,8 @@
             "format": "uint8"
           },
           "ratePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "proofOfOriginType": {
             "type": [
@@ -180171,8 +180171,8 @@
             "format": "uint8"
           },
           "completeTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "scoreWeightDelivery": {
             "type": "integer",
@@ -180195,28 +180195,28 @@
             "format": "uint8"
           },
           "classAMin": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "classBMin": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minDeliveriesForScore": {
             "type": "integer",
             "format": "int16"
           },
           "leadTimeProposalDays": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "evaluationFrequencyMonths": {
             "type": "integer",
             "format": "uint8"
           },
           "evaluationMinSpendRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "autoWeightPct": {
             "type": "integer",
@@ -180227,8 +180227,8 @@
             "format": "uint8"
           },
           "singleSourceSharePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -181037,8 +181037,8 @@
             "format": "int32"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "partnerId": {
             "type": [
@@ -181050,9 +181050,9 @@
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "currencyCode": {
             "type": [
@@ -181070,9 +181070,9 @@
           "uomFactor": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "action": {
             "$ref": "#/components/schemas/NeedAction"
@@ -181161,9 +181161,9 @@
           "advancePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "incoterm": {
             "type": [
@@ -181333,12 +181333,12 @@
             "type": "boolean"
           },
           "receiptTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "underDeliveryAutoClosePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "requiresOrder": {
             "$ref": "#/components/schemas/RequiresOrderPolicy"
@@ -181346,9 +181346,9 @@
           "requiresOrderAboveAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "blindReceipt": {
             "type": "boolean"
@@ -181358,16 +181358,16 @@
             "format": "uint8"
           },
           "priceVarianceTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "priceVarianceToleranceAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyVarianceTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "eInvoiceAutoMatch": {
             "type": "boolean"
@@ -181411,8 +181411,8 @@
             "default": 1
           },
           "orderReapprovalTolerancePct": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           },
           "orderSendMode": {
@@ -181425,8 +181425,8 @@
             "default": false
           },
           "invoiceApprovalWithoutOrderAboveRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 5000
           },
           "paymentBlockOnDifferences": {
@@ -181439,8 +181439,8 @@
             "default": 1
           },
           "vatRoundingToleranceRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 1
           },
           "goodsInTransitReclass": {
@@ -181483,8 +181483,8 @@
             "format": "int32"
           },
           "landedCostAutoValidateBelowRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 500
           },
           "needReviewDays": {
@@ -181497,16 +181497,16 @@
           "rfqRequiredAboveRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "minQuotesAboveRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "minQuotesCount": {
             "type": [
@@ -181990,13 +181990,13 @@
           "receiptCommitteeAboveRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "receiptMinShelfLifePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "rowVersion": {
             "type": "string",
@@ -184420,16 +184420,16 @@
           "minOrderQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "orderMultiple": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "leadTimeDays": {
             "type": [
@@ -184624,15 +184624,15 @@
             ]
           },
           "freightAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "minOrderAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "notes": {
             "type": [
@@ -184826,9 +184826,9 @@
           "minOrderAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "incoterm": {
             "type": [
@@ -184912,16 +184912,16 @@
           "receiptTolerancePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "receiptMinShelfLifePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "isBlocked": {
             "type": "boolean"
@@ -188163,9 +188163,9 @@
           "estimatedRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoiceId": {
             "type": [
@@ -188676,23 +188676,23 @@
             "type": "string"
           },
           "currentRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "previousRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "deltaRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "deltaPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -188719,24 +188719,24 @@
             "type": "string"
           },
           "spendRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "suppliers": {
             "type": "integer",
             "format": "int32"
           },
           "sharePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "cumulativePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "abcClass": {
             "type": "string"
@@ -188744,16 +188744,16 @@
           "score": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "otifPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -191250,16 +191250,16 @@
           "calculatedScore": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "finalScore": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "finalClass": {
             "type": "integer",
@@ -191540,8 +191540,8 @@
             "type": "string"
           },
           "exchangeRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "exchangeRateDate": {
             "type": [
@@ -191595,35 +191595,35 @@
             "$ref": "#/components/schemas/SupplierInvoiceStatus"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "supplierTotalAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "costCenterId": {
             "type": [
@@ -191774,32 +191774,32 @@
             "type": "string"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRateId": {
             "type": "integer",
@@ -191809,27 +191809,27 @@
             "type": "string"
           },
           "vatPercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatOperationType": {
             "type": "string"
           },
           "deductiblePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "receiptVatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "costCenterId": {
             "type": [
@@ -191896,8 +191896,8 @@
             ]
           },
           "receiptNetAmountRon": {
-            "type": "number",
-            "format": "double",
+            "type": "string",
+            "format": "decimal",
             "default": 0
           }
         }
@@ -191938,19 +191938,19 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "vatRateId": {
             "type": [
@@ -191968,9 +191968,9 @@
           "deductiblePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "costCenterId": {
             "type": [
@@ -192072,16 +192072,16 @@
             "type": "string"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "totalAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "matchStatus": {
             "type": "integer",
@@ -192157,8 +192157,8 @@
             "type": "string"
           },
           "totalAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "paymentBlockReason": {
             "type": [
@@ -192264,16 +192264,16 @@
           "minOrderQty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "orderMultiple": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "leadTimeDays": {
             "type": [
@@ -192294,9 +192294,9 @@
           "lastPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "lastPriceCurrency": {
             "type": [
@@ -192390,8 +192390,8 @@
             "type": "string"
           },
           "invoicedNetRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "score": {
             "$ref": "#/components/schemas/SupplierScoreDto"
@@ -192399,9 +192399,9 @@
           "previousScore": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -192500,8 +192500,8 @@
             "type": "string"
           },
           "exchangeRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "reasonId": {
             "type": [
@@ -192541,20 +192541,20 @@
             "$ref": "#/components/schemas/SupplierReturnStatus"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "costAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "validatedAt": {
             "type": [
@@ -192636,16 +192636,16 @@
             "type": "string"
           },
           "uomFactor": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "lotId": {
             "type": [
@@ -192701,46 +192701,46 @@
             ]
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "discountPct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatRateId": {
             "type": "integer",
             "format": "int32"
           },
           "vatPercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "unitCostRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "costAmountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "costCenterId": {
             "type": [
@@ -192797,8 +192797,8 @@
             "format": "int32"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "lotId": {
             "type": [
@@ -192817,9 +192817,9 @@
           "unitPrice": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "vatRateId": {
             "type": [
@@ -192880,16 +192880,16 @@
             "type": "string"
           },
           "netAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "vatAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "expectCreditNote": {
             "type": "boolean"
@@ -192939,12 +192939,12 @@
             "type": "string"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "costAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "stockMovementIds": {
             "type": "array",
@@ -192997,65 +192997,65 @@
           "otdPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "inFullPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "otifPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "qualityIssuePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "priceDeviationPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "invoiceMatchPct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "rfqResponsePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "actualLeadTimeDays": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "score": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "class": {
             "$ref": "#/components/schemas/SupplierClass"
@@ -193122,9 +193122,9 @@
           "minOrderAmount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "incoterm": {
             "type": [
@@ -193208,16 +193208,16 @@
           "receiptTolerancePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "receiptMinShelfLifePct": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "isBlocked": {
             "type": "boolean"
@@ -194578,16 +194578,16 @@
           "qty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "state": {
             "type": "integer",
@@ -194668,9 +194668,9 @@
           "valueRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "validatedByName": {
             "type": [
@@ -194693,9 +194693,9 @@
           "paidRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "isCancelled": {
             "type": "boolean"

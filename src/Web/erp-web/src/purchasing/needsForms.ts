@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import type { components } from '../api/schema';
 import type { ApprovalRuleInput } from './needsApi';
 import { parseDecimal } from './purchasingApi';
@@ -121,8 +122,8 @@ export function toSaveRequest(id: number | null, h: RequestHeader, lines: readon
         description: free ? optional(l.description) : null,
         itemKind: free ? l.itemKind : null,
         uomId: l.uomId,
-        qty: parseDecimal(l.qty),
-        estimatedUnitPrice: optionalNumber(l.price),
+        qty: decimalOf(parseDecimal(l.qty)),
+        estimatedUnitPrice: decimalOrNull(optionalNumber(l.price)),
         suggestedPartnerId: null,
         neededBy: null,
         warehouseId: null,
@@ -177,10 +178,10 @@ export function toSaveRfq(h: RfqHeader, lines: readonly FormLine[], suppliers: r
       itemVariantId: l.itemVariantId,
       description: l.itemVariantId === null ? optional(l.description) : null,
       uomId: l.uomId,
-      qty: parseDecimal(l.qty),
+      qty: decimalOf(parseDecimal(l.qty)),
       neededBy: null,
       specification: optional(l.notes),
-      estimatedUnitPriceRon: optionalNumber(l.price),
+      estimatedUnitPriceRon: decimalOrNull(optionalNumber(l.price)),
     })),
     suppliers: suppliers.map((s) => ({ partnerId: s.partnerId, contactEmail: optional(s.contactEmail), language: 'ro' })),
   };
@@ -239,8 +240,8 @@ export function toSaveQuotation(h: QuotationHeader, lines: readonly FormLine[]):
     leadTimeDays: int(h.leadTimeDays),
     incoterm: optional(h.incoterm),
     incotermPlace: optional(h.incotermPlace),
-    freightAmount: optionalNumber(h.freight) ?? 0,
-    minOrderAmount: optionalNumber(h.minOrder),
+    freightAmount: decimalOf(optionalNumber(h.freight) ?? 0),
+    minOrderAmount: decimalOrNull(optionalNumber(h.minOrder)),
     notes: optional(h.notes),
     register: true,
     replaceActive: false,
@@ -250,10 +251,10 @@ export function toSaveQuotation(h: QuotationHeader, lines: readonly FormLine[]):
       itemVariantId: l.itemVariantId,
       description: null,
       uomId: l.uomId,
-      qty: parseDecimal(l.qty),
-      minQty: 0,
-      unitPrice: parseDecimal(l.price),
-      discountPct: optionalNumber(l.discountPct) ?? 0,
+      qty: decimalOf(parseDecimal(l.qty)),
+      minQty: '0',
+      unitPrice: decimalOf(parseDecimal(l.price)),
+      discountPct: decimalOf(optionalNumber(l.discountPct) ?? 0),
       leadTimeDays: int(l.leadTimeDays),
       isAlternative: false,
       notes: optional(l.notes),
@@ -271,7 +272,7 @@ export function newRule(rows: readonly ApprovalRuleInput[]): ApprovalRuleInput {
   const last = general.reduce<ApprovalRuleInput | undefined>((best, r) => (best === undefined || r.level > best.level ? r : best), undefined);
   return {
     level: Math.min((last?.level ?? 0) + 1, 3),
-    thresholdRon: last?.thresholdRon ?? 0,
+    thresholdRon: last?.thresholdRon ?? '0',
     basis: 1,
     costCenterId: null,
     approverKind: 1,
@@ -294,7 +295,7 @@ export function ruleProblems(rows: readonly ApprovalRuleInput[]): ReadonlyMap<nu
     if (r.approverKind === 1 && r.approverRoleId === null) add(i, 'role');
     if (r.approverKind === 2 && (r.userIds?.length ?? 0) < r.minApprovers) add(i, 'users');
     if (!Number.isInteger(r.level) || r.level < 1 || r.level > 3) add(i, 'level');
-    if (!Number.isFinite(r.thresholdRon) || r.thresholdRon < 0) add(i, 'threshold');
+    if (!Number.isFinite(Number(r.thresholdRon)) || Number(r.thresholdRon) < 0) add(i, 'threshold');
     if (!Number.isInteger(r.minApprovers) || r.minApprovers < 1) add(i, 'min');
   });
   const general = rows
@@ -304,7 +305,7 @@ export function ruleProblems(rows: readonly ApprovalRuleInput[]): ReadonlyMap<nu
   general.forEach((x, k) => {
     if (x.r.level !== k + 1) add(x.i, 'level');
     const previous = general[k - 1];
-    if (previous !== undefined && x.r.thresholdRon <= previous.r.thresholdRon) add(x.i, 'threshold');
+    if (previous !== undefined && Number(x.r.thresholdRon) <= Number(previous.r.thresholdRon)) add(x.i, 'threshold');
   });
   return map;
 }

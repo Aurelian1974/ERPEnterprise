@@ -10,9 +10,9 @@ describe('rapoarte și trasabilitate (A7)', () => {
       partnerName: partnerId === 1 ? 'Ambalaje Vest' : 'Shenzhen Pack',
       docType: 'Purchasing.SupplierInvoice',
       docId: 1,
-      qtyBase: 10,
-      unitPriceRon,
-      unitCostRon,
+      qtyBase: '10',
+      unitPriceRon: String(unitPriceRon),
+      unitCostRon: unitCostRon === null ? null : String(unitCostRon),
     });
     const series = priceHistorySeries([
       point('2026-11-03', 3, 1, 3.6, null),

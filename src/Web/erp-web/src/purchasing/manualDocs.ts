@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { parseDecimal } from './purchasingApi';
 import type { DeliveryNoteLineInput, SaveDeliveryNote, SaveReceipt } from './receiptsApi';
 
@@ -115,9 +116,9 @@ export function toSaveManualReceipt(h: ManualHeader, lines: readonly ManualLine[
       id: null,
       itemVariantId: l.itemVariantId ?? 0,
       uomId: l.uomId,
-      countedQty: parseDecimal(l.qty),
+      countedQty: decimalOf(parseDecimal(l.qty)),
       refusedQty: null,
-      unitPrice: l.unitPrice.trim() === '' ? null : parseDecimal(l.unitPrice),
+      unitPrice: l.unitPrice.trim() === '' ? null : decimalOf(parseDecimal(l.unitPrice)),
       discountPct: null,
       vatRateId: null,
       costCenterId: null,
@@ -150,11 +151,11 @@ export function toSaveManualNote(h: ManualHeader, lines: readonly ManualLine[]):
     lines: lines.map<DeliveryNoteLineInput>((l) => ({
       itemVariantId: l.itemVariantId ?? 0,
       uomId: l.uomId,
-      qty: parseDecimal(l.qty),
+      qty: decimalOf(parseDecimal(l.qty)),
       supplierItemCode: null,
       declaredLotCode: optional(l.lot),
       declaredExpiryDate: optional(l.expiry),
-      unitPrice: l.unitPrice.trim() === '' ? null : parseDecimal(l.unitPrice),
+      unitPrice: l.unitPrice.trim() === '' ? null : decimalOf(parseDecimal(l.unitPrice)),
     })),
   };
 }

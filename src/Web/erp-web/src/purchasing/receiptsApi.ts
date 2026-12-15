@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
+import { sumAmounts } from '../format/money';
 import type { OrderRow } from './ordersApi';
 import { decimalText, parseDecimal } from './purchasingApi';
 
@@ -310,7 +311,7 @@ export const isEditable = (h: Pick<ReceiptHeader, 'status' | 'isReversal'>) =>
 
 /** Linia are lipsa sau plus fata de cantitatea de pe document: candidata la renumarare (A4 4.3 pct. 4). */
 export const hasDifference = (l: Pick<ReceiptLine, 'docQty' | 'countedQty'>) =>
-  l.docQty !== null && l.docQty !== undefined && Math.abs(l.docQty - l.countedQty) > 1e-9;
+  l.docQty !== null && l.docQty !== undefined && Math.abs(Number(l.docQty) - Number(l.countedQty)) > 1e-9;
 
 /** Formularul de tiparire cere valorile; in numarare ele nu exista, deci nu se tipareste. */
 export const canPrint = (h: Pick<ReceiptHeader, 'status' | 'number'>) =>
@@ -345,8 +346,8 @@ export function qtyPatch<T extends { counted: string; refused: string; tracking:
 }
 
 /** Suma pe monede a valorilor NIR-urilor (o suma intre monede diferite nu are sens). */
-export function netByCurrency(rows: readonly Pick<ReceiptRow, 'currencyCode' | 'netAmount'>[]): { currency: string; amount: number }[] {
-  const totals = new Map<string, number>();
-  for (const r of rows) totals.set(r.currencyCode, (totals.get(r.currencyCode) ?? 0) + r.netAmount);
+export function netByCurrency(rows: readonly Pick<ReceiptRow, 'currencyCode' | 'netAmount'>[]): { currency: string; amount: string }[] {
+  const totals = new Map<string, string>();
+  for (const r of rows) totals.set(r.currencyCode, sumAmounts([totals.get(r.currencyCode), r.netAmount]));
   return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
 }

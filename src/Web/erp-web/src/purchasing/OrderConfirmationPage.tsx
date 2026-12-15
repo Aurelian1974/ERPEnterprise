@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { decimalOf } from '../format/money';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { OrderScreen } from './OrderPage';
@@ -77,8 +78,8 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
     ),
   );
 
-  const tolerancePct = settings.data?.priceVarianceTolerancePct ?? 0;
-  const toleranceAmount = settings.data?.priceVarianceToleranceAmount ?? 0;
+  const tolerancePct = Number(settings.data?.priceVarianceTolerancePct ?? 0);
+  const toleranceAmount = Number(settings.data?.priceVarianceToleranceAmount ?? 0);
 
   const analysis = useMemo(
     () =>
@@ -86,15 +87,15 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
         .filter((l) => !l.isClosed)
         .map((line) => {
           const price = parseDecimal(lines[line.id]?.price ?? '');
-          const priceDiff = !Number.isNaN(price) && priceNeedsDecision(line.unitPrice, price, line.qty, tolerancePct, toleranceAmount);
+          const priceDiff = !Number.isNaN(price) && priceNeedsDecision(Number(line.unitPrice), price, Number(line.qty), tolerancePct, toleranceAmount);
           const rows = line.schedules.map((s) => {
             const st = schedules[s.id];
             const qty = parseDecimal(st?.qty ?? '');
             const diff = scheduleDiff(
-              { qty: s.qty, requestedDate: s.requestedDate },
+              { qty: Number(s.qty), requestedDate: s.requestedDate },
               { qty: Number.isNaN(qty) ? null : qty, date: st?.date === '' ? null : (st?.date ?? null) },
             );
-            return { schedule: s, qty, diff, invalid: Number.isNaN(qty) || qty < 0 || qty > s.qty };
+            return { schedule: s, qty, diff, invalid: Number.isNaN(qty) || qty < 0 || qty > Number(s.qty) };
           });
           return { line, price, priceDiff, rows };
         }),
@@ -124,7 +125,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
     try {
       const body: ConfirmLineInput[] = analysis.map(({ line, price, priceDiff, rows }) => ({
         lineId: line.id,
-        confirmedUnitPrice: price,
+        confirmedUnitPrice: decimalOf(price),
         priceDecision: priceDiff ? (lines[line.id]?.priceDecision ?? null) : null,
         schedules: rows.map(({ schedule, qty, diff }) => {
           const st = schedules[schedule.id] as ScheduleState;
@@ -132,7 +133,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
           const later = diff.daysDelta !== null && diff.daysDelta > 0;
           return {
             scheduleId: schedule.id,
-            confirmedQty: qty,
+            confirmedQty: decimalOf(qty),
             confirmedDate: st.date === '' ? null : st.date,
             qtyDecision: less ? st.qtyDecision : null,
             backlogDate: less && st.qtyDecision === 2 && st.backlogDate !== '' ? st.backlogDate : null,

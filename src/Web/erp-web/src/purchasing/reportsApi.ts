@@ -242,9 +242,9 @@ export function priceHistorySeries(points: readonly PricePoint[]): LineChartSeri
     series.set(key, s);
   };
   for (const p of [...points].sort((a, b) => a.date.localeCompare(b.date))) {
-    if (p.factType === 3) add(`p-${String(p.partnerId)}`, p.partnerName, false, p.date, p.unitPriceRon);
+    if (p.factType === 3) add(`p-${String(p.partnerId)}`, p.partnerName, false, p.date, Number(p.unitPriceRon));
     if (p.factType === 2 && p.unitCostRon !== null && p.unitCostRon !== undefined) {
-      add(`c-${String(p.partnerId)}`, t('purch.analysis.fullCostOf', { supplier: p.partnerName }), true, p.date, p.unitCostRon);
+      add(`c-${String(p.partnerId)}`, t('purch.analysis.fullCostOf', { supplier: p.partnerName }), true, p.date, Number(p.unitCostRon));
     }
   }
   return [...series.values()];

@@ -689,7 +689,7 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
           <strong>
             {priceText(result.unitPrice)} {result.currencyCode}
           </strong>
-          {result.discountPct > 0 && <> · {t('purch.price.discountOf', { pct: qtyText(result.discountPct) })}</>}
+          {Number(result.discountPct) > 0 && <> · {t('purch.price.discountOf', { pct: qtyText(result.discountPct) })}</>}
           {' · '}
           {t(`purch.price.source.${result.source}` as TextKey)}
           {result.priceDate !== null && <> · {isoToRo(result.priceDate)}</>}

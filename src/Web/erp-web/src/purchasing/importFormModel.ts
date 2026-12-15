@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
 import { decimalText, parseDecimal } from './purchasingApi';
@@ -15,7 +16,7 @@ type SaveDutyRate = components['schemas']['SaveCustomsDutyRate'];
 type SaveCountryGroup = components['schemas']['SaveCustomsCountryGroup'];
 type SaveShipment = components['schemas']['SaveImportShipment'];
 
-const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : decimalText(value));
+const text = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : decimalText(value));
 const code = (value: string) => (value.trim() === '' ? null : value.trim().toUpperCase());
 const optional = (value: string) => (value.trim() === '' ? null : value.trim());
 /** Număr opțional: gol → null, altfel valoarea (NaN dacă textul e invalid, prins de validare). */
@@ -180,7 +181,7 @@ export function customsPayload(id: number, d: CustomsDraft): SaveCustoms {
     preferenceCode: optional(d.preferenceCode),
     proofOfOriginType: optional(d.proofOfOriginType),
     proofOfOriginNo: optional(d.proofOfOriginNo),
-    customsExchangeRate: parseDecimal(d.customsExchangeRate),
+    customsExchangeRate: decimalOf(parseDecimal(d.customsExchangeRate)),
     customsRegime: optional(d.customsRegime),
     vatPaymentMode: d.vatPaymentMode,
     notes: optional(d.notes),
@@ -192,18 +193,18 @@ export function customsPayload(id: number, d: CustomsDraft): SaveCustoms {
       preferenceCode: optional(l.preferenceCode),
       proofOfOriginType: optional(l.proofOfOriginType),
       proofOfOriginNo: optional(l.proofOfOriginNo),
-      netMassKg: parseDecimal(l.netMassKg),
-      supplementaryQty: optionalNumber(l.supplementaryQty),
-      invoiceValueCurrency: parseDecimal(l.invoiceValueCurrency),
-      customsValueRon: parseDecimal(l.customsValueRon),
-      dutyRatePct: optionalNumber(l.dutyRatePct),
-      dutyRon: optionalNumber(l.dutyRon),
-      additionalDutyRatePct: optionalNumber(l.additionalDutyRatePct),
-      additionalDutyRon: optionalNumber(l.additionalDutyRon),
-      exciseRon: parseDecimal(l.exciseRon),
-      otherTaxesRon: parseDecimal(l.otherTaxesRon),
-      vatRatePct: parseDecimal(l.vatRatePct),
-      vatRon: optionalNumber(l.vatRon),
+      netMassKg: decimalOf(parseDecimal(l.netMassKg)),
+      supplementaryQty: decimalOrNull(optionalNumber(l.supplementaryQty)),
+      invoiceValueCurrency: decimalOf(parseDecimal(l.invoiceValueCurrency)),
+      customsValueRon: decimalOf(parseDecimal(l.customsValueRon)),
+      dutyRatePct: decimalOrNull(optionalNumber(l.dutyRatePct)),
+      dutyRon: decimalOrNull(optionalNumber(l.dutyRon)),
+      additionalDutyRatePct: decimalOrNull(optionalNumber(l.additionalDutyRatePct)),
+      additionalDutyRon: decimalOrNull(optionalNumber(l.additionalDutyRon)),
+      exciseRon: decimalOf(parseDecimal(l.exciseRon)),
+      otherTaxesRon: decimalOf(parseDecimal(l.otherTaxesRon)),
+      vatRatePct: decimalOf(parseDecimal(l.vatRatePct)),
+      vatRon: decimalOrNull(optionalNumber(l.vatRon)),
       invoiceLineIds: l.invoiceLineIds,
     })),
   };
@@ -276,8 +277,8 @@ export function tradePayload(d: TradeDraft): TradeSave {
       lineId: l.lineId,
       originCountryCode: code(l.originCountryCode),
       cnCode: l.cnCode.trim() === '' ? null : l.cnCode.replaceAll(' ', ''),
-      netMassKg: optionalNumber(l.netMassKg),
-      supplementaryQty: optionalNumber(l.supplementaryQty),
+      netMassKg: decimalOrNull(optionalNumber(l.netMassKg)),
+      supplementaryQty: decimalOrNull(optionalNumber(l.supplementaryQty)),
     })),
   };
 }
@@ -354,7 +355,7 @@ export function dutyRatePayload(d: DutyRateDraft): SaveDutyRate {
     countryGroupId: d.scope === 'group' ? d.countryGroupId : null,
     preferenceCode: optional(d.preferenceCode),
     measureType: d.measureType,
-    ratePct: parseDecimal(d.ratePct),
+    ratePct: decimalOf(parseDecimal(d.ratePct)),
     proofOfOriginType: optional(d.proofOfOriginType),
     validFrom: d.validFrom,
     validTo: d.validTo === '' ? null : d.validTo,
@@ -505,7 +506,7 @@ export function shipmentPayload(d: ShipmentDraft): SaveShipment {
       id: c.id,
       component: c.component,
       description: c.description.trim(),
-      estimatedRon: optionalNumber(c.estimatedRon),
+      estimatedRon: decimalOrNull(optionalNumber(c.estimatedRon)),
       invoiceId: c.invoiceId,
     })),
     rowVersion: d.rowVersion,

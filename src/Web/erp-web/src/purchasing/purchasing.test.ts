@@ -6,15 +6,15 @@ import { groupTotals, LinkState, trailSteps, type DocumentTrail, type TrailLink 
 
 const settings: PurchaseSettings = {
   allowInvoiceWithReceipt: true,
-  receiptTolerancePct: 2,
-  underDeliveryAutoClosePct: 0,
+  receiptTolerancePct: '2',
+  underDeliveryAutoClosePct: '0',
   requiresOrder: 1,
-  requiresOrderAboveAmount: 10000,
+  requiresOrderAboveAmount: '10000',
   blindReceipt: false,
   receiptDateRule: 1,
-  priceVarianceTolerancePct: 0.5,
-  priceVarianceToleranceAmount: 10,
-  qtyVarianceTolerancePct: 0,
+  priceVarianceTolerancePct: '0.5',
+  priceVarianceToleranceAmount: '10',
+  qtyVarianceTolerancePct: '0',
   eInvoiceAutoMatch: true,
   eInvoiceAutoLearn: true,
   eInvoiceAutoDraft: false,
@@ -24,13 +24,13 @@ const settings: PurchaseSettings = {
   orderConfirmationRequired: true,
   orderConfirmationReminderDays: 3,
   overdueReminderDays: 2,
-  orderReapprovalTolerancePct: 5,
+  orderReapprovalTolerancePct: '5',
   orderSendMode: 2,
   receiveServicesOnReceipt: true,
-  invoiceApprovalWithoutOrderAboveRon: 5000,
+  invoiceApprovalWithoutOrderAboveRon: '5000',
   paymentBlockOnDifferences: true,
   domesticEInvoiceRequired: 1,
-  vatRoundingToleranceRon: 1,
+  vatRoundingToleranceRon: '1',
   goodsInTransitReclass: true,
   inboxAssignment: 1,
   registrationDeadlineDays: 5,
@@ -39,10 +39,10 @@ const settings: PurchaseSettings = {
   waitForCostsOnImportReceipt: false,
   viesCheckOnInvoice: true,
   defaultCustomsBrokerId: null,
-  landedCostAutoValidateBelowRon: 500,
+  landedCostAutoValidateBelowRon: '500',
   needReviewDays: 7,
-  rfqRequiredAboveRon: 20000,
-  minQuotesAboveRon: 20000,
+  rfqRequiredAboveRon: '20000',
+  minQuotesAboveRon: '20000',
   minQuotesCount: 3,
   rfqResponseDays: 5,
   quoteComparisonBasis: 1,
@@ -89,7 +89,7 @@ describe('setările de achiziții (a1-06)', () => {
     expect(toSaveSettings({ ...base, quoteComparisonBasis: 2, needReviewDays: '14', minQuotesAboveRon: '30000,5' })).toMatchObject({
       quoteComparisonBasis: 2,
       needReviewDays: 14,
-      minQuotesAboveRon: 30000.5,
+      minQuotesAboveRon: '30000.5',
     });
   });
 });
@@ -119,9 +119,9 @@ const detail: PriceListDetail = {
       variantName: 'Apă',
       uomId: 2,
       uomCode: 'buc',
-      minQty: 0,
-      unitPrice: 1.21,
-      discountPct: 0,
+      minQty: '0',
+      unitPrice: '1.21',
+      discountPct: '0',
       validFrom: null,
       validTo: null,
     },
@@ -132,9 +132,9 @@ const detail: PriceListDetail = {
       variantName: 'Apă',
       uomId: 2,
       uomCode: 'buc',
-      minQty: 4800,
-      unitPrice: 1.18,
-      discountPct: 0,
+      minQty: '4800',
+      unitPrice: '1.18',
+      discountPct: '0',
       validFrom: null,
       validTo: null,
     },
@@ -145,8 +145,8 @@ describe('listele de prețuri (a1-05)', () => {
   it('lista citită se retrimite fără pierderi, cu pragurile ca numere', () => {
     const body = toSaveList(draftOfList(detail));
     expect(body.lines.map((l) => [l.minQty, l.unitPrice])).toEqual([
-      [0, 1.21],
-      [4800, 1.18],
+      ['0', '1.21'],
+      ['4800', '1.18'],
     ]);
     expect(body).toMatchObject({ id: 5, partnerId: 7, validTo: null, rowVersion: 'AAB=' });
   });
@@ -199,12 +199,12 @@ const row = (patch: Partial<SupplierItem>): SupplierItem => ({
   gtin: null,
   purchaseUomId: 2,
   purchaseUomCode: 'bax',
-  minOrderQty: 40,
-  orderMultiple: 1,
+  minOrderQty: '40',
+  orderMultiple: '1',
   leadTimeDays: 3,
   isPreferred: true,
   countryOfOriginCode: null,
-  lastPrice: 1.21,
+  lastPrice: '1.21',
   lastPriceCurrency: 'RON',
   lastPurchaseDate: null,
   source: ItemSource.manual,
@@ -247,7 +247,7 @@ describe('catalogul furnizorului (a1-04)', () => {
       minOrderQty: '40,5',
     };
     expect(validateItem(ok)).toEqual({});
-    expect(toSaveItem(ok, 7)).toMatchObject({ partnerId: 7, minOrderQty: 40.5, countryOfOriginCode: 'RO', source: ItemSource.manual, supplierName: null });
+    expect(toSaveItem(ok, 7)).toMatchObject({ partnerId: 7, minOrderQty: '40.5', countryOfOriginCode: 'RO', source: ItemSource.manual, supplierName: null });
   });
 
   it('UM-urile propuse sunt cele din setul articolului; fără set, toate', () => {

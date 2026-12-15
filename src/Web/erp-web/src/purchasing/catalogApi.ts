@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -142,7 +143,7 @@ export const emptyItem = (): ItemDraft => ({
   rowVersion: null,
 });
 
-const text = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
+const text = (value: number | string | null) => (value === null ? '' : String(value).replace('.', ','));
 
 export function draftOfItem(i: SupplierItem): ItemDraft {
   return {
@@ -193,8 +194,8 @@ export function toSaveItem(d: ItemDraft, partnerId: number): SaveSupplierItem {
     supplierName: opt(d.supplierName),
     gtin: opt(d.gtin),
     purchaseUomId: d.purchaseUomId ?? 0,
-    minOrderQty: d.minOrderQty.trim() === '' ? null : parseDecimal(d.minOrderQty),
-    orderMultiple: d.orderMultiple.trim() === '' ? null : parseDecimal(d.orderMultiple),
+    minOrderQty: d.minOrderQty.trim() === '' ? null : decimalOf(parseDecimal(d.minOrderQty)),
+    orderMultiple: d.orderMultiple.trim() === '' ? null : decimalOf(parseDecimal(d.orderMultiple)),
     leadTimeDays: d.leadTimeDays.trim() === '' ? null : Number(d.leadTimeDays),
     isPreferred: d.isPreferred,
     countryOfOriginCode: d.countryOfOriginCode.trim() === '' ? null : d.countryOfOriginCode.trim().toUpperCase(),

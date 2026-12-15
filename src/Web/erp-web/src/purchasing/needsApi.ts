@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
+import { decimalOf, decimalOrNull } from '../format/money';
 
 // Necesar și oferte (02.04 A2): referatele cu aprobarea pe niveluri, necesarul de aprovizionare, cererile de ofertă, ofertele furnizorilor,
 // compararea cu atribuirea și regulile de aprobare.
@@ -85,7 +86,7 @@ export const STATUS_PILL: Record<number, string> = {
 
 /** Valoarea estimată a referatului: cantitatea aprobată (sau cerută) × prețul estimat, fără liniile respinse (A2 3.1). */
 export function requestValue(lines: readonly RequestLine[]): number {
-  return lines.filter((l) => l.lineStatus === 1).reduce((sum, l) => sum + (l.approvedQty ?? l.qty) * l.estimatedUnitPrice, 0);
+  return lines.filter((l) => l.lineStatus === 1).reduce((sum, l) => sum + Number(l.approvedQty ?? l.qty) * Number(l.estimatedUnitPrice), 0);
 }
 
 /** Atribuirea implicită: cea mai bună ofertă pe fiecare linie, pentru toată cantitatea (punctul de plecare al ecranului a2-05). */
@@ -100,7 +101,9 @@ export function bestSelection(comparison: Comparison): AwardInput[] {
 /** Selecția salvată (cantitățile atribuite din comparare), sau cea mai bună ofertă dacă nu e nimic atribuit. */
 export function currentSelection(comparison: Comparison): AwardInput[] {
   const saved = comparison.lines.flatMap((l) =>
-    l.candidates.filter((c) => c.awardedQty > 0).map((c) => ({ rfqLineId: l.rfqLineId, quotationLineId: c.quotationLineId, qty: c.awardedQty, reason: null })),
+    l.candidates
+      .filter((c) => Number(c.awardedQty) > 0)
+      .map((c) => ({ rfqLineId: l.rfqLineId, quotationLineId: c.quotationLineId, qty: c.awardedQty, reason: null })),
   );
   return saved.length > 0 ? saved : bestSelection(comparison);
 }
@@ -245,9 +248,9 @@ export const needsApi = {
         body: {
           lineId: line.id,
           itemVariantId: line.itemVariantId ?? null,
-          qtyBase: changes.qtyBase ?? line.qtyBase,
+          qtyBase: changes.qtyBase === undefined ? line.qtyBase : decimalOf(changes.qtyBase),
           partnerId: changes.partnerId === undefined ? (line.partnerId ?? null) : changes.partnerId,
-          unitPrice: changes.unitPrice === undefined ? (line.unitPrice ?? null) : changes.unitPrice,
+          unitPrice: changes.unitPrice === undefined ? (line.unitPrice ?? null) : decimalOrNull(changes.unitPrice),
           currencyCode: line.currencyCode ?? null,
           purchaseUomId: line.purchaseUomId ?? null,
           uomFactor: line.uomFactor,

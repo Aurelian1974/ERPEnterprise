@@ -470,7 +470,8 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
 }
 
 /** Pretul si reducerea propuse, cu 2–4 zecimale, in formatul romanesc. */
-const proposedPriceText = (value: number) => new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
+const proposedPriceText = (value: number | string) =>
+  new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(value));
 
 /** De unde vine pretul propus (tooltip-ul campului de pret). */
 function proposalSource(p: ProposedPrice | null | undefined): string | undefined {

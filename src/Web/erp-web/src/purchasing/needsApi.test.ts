@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { bestSelection, currentSelection, pick, requestValue, type Comparison, type RequestLine } from './needsApi';
 
 const line = (id: number, qty: number, price: number, approvedQty: number | null = null, lineStatus = 1) =>
-  ({ id, qty, estimatedUnitPrice: price, approvedQty, lineStatus }) as unknown as RequestLine;
+  ({
+    id,
+    qty: String(qty),
+    estimatedUnitPrice: String(price),
+    approvedQty: approvedQty === null ? null : String(approvedQty),
+    lineStatus,
+  }) as unknown as RequestLine;
 
 const comparison = {
   rfqId: 1,
   number: 'CO 0056',
   basis: 1,
-  awardedValueRon: 0,
+  awardedValueRon: '0',
   incumbentValueRon: null,
   suppliers: [],
   lines: [
@@ -16,26 +22,26 @@ const comparison = {
       rfqLineId: 10,
       lineNumber: 1,
       label: 'FOLIE23',
-      qty: 480,
+      qty: '480',
       quotesReceived: 3,
       bestQuotationLineId: 201,
-      bestComparablePriceRon: 37.21,
+      bestComparablePriceRon: '37.21',
       candidates: [
-        { quotationLineId: 101, awardedQty: 0 },
-        { quotationLineId: 201, awardedQty: 0 },
+        { quotationLineId: 101, awardedQty: '0' },
+        { quotationLineId: 201, awardedQty: '0' },
       ],
     },
     {
       rfqLineId: 20,
       lineNumber: 2,
       label: 'BANDA48',
-      qty: 960,
+      qty: '960',
       quotesReceived: 3,
       bestQuotationLineId: 303,
-      bestComparablePriceRon: 4.02,
+      bestComparablePriceRon: '4.02',
       candidates: [
-        { quotationLineId: 103, awardedQty: 0 },
-        { quotationLineId: 303, awardedQty: 0 },
+        { quotationLineId: 103, awardedQty: '0' },
+        { quotationLineId: 303, awardedQty: '0' },
       ],
     },
   ],
@@ -48,27 +54,27 @@ describe('necesar și oferte (A2)', () => {
 
   it('pornește de la cea mai bună ofertă pe fiecare linie, pentru toată cantitatea', () => {
     expect(bestSelection(comparison)).toEqual([
-      { rfqLineId: 10, quotationLineId: 201, qty: 480, reason: null },
-      { rfqLineId: 20, quotationLineId: 303, qty: 960, reason: null },
+      { rfqLineId: 10, quotationLineId: 201, qty: '480', reason: null },
+      { rfqLineId: 20, quotationLineId: 303, qty: '960', reason: null },
     ]);
     expect(currentSelection(comparison)).toEqual(bestSelection(comparison));
   });
 
   it('alegerea altei oferte pe o linie păstrează motivul scris și celelalte linii', () => {
     const selection = [
-      { rfqLineId: 10, quotationLineId: 201, qty: 480, reason: null },
-      { rfqLineId: 20, quotationLineId: 303, qty: 960, reason: 'minim de comandă' },
+      { rfqLineId: 10, quotationLineId: 201, qty: '480', reason: null },
+      { rfqLineId: 20, quotationLineId: 303, qty: '960', reason: 'minim de comandă' },
     ];
     const line2 = comparison.lines[1];
     if (line2 === undefined) throw new Error('lipsește linia');
-    expect(pick(selection, line2, 103)).toEqual([selection[0], { rfqLineId: 20, quotationLineId: 103, qty: 960, reason: 'minim de comandă' }]);
+    expect(pick(selection, line2, 103)).toEqual([selection[0], { rfqLineId: 20, quotationLineId: 103, qty: '960', reason: 'minim de comandă' }]);
   });
 
   it('selecția salvată are prioritate față de cea mai bună ofertă', () => {
     const saved = {
       ...comparison,
-      lines: comparison.lines.map((l) => ({ ...l, candidates: l.candidates.map((c) => ({ ...c, awardedQty: c.quotationLineId === 103 ? 960 : 0 })) })),
+      lines: comparison.lines.map((l) => ({ ...l, candidates: l.candidates.map((c) => ({ ...c, awardedQty: c.quotationLineId === 103 ? '960' : '0' })) })),
     };
-    expect(currentSelection(saved)).toEqual([{ rfqLineId: 20, quotationLineId: 103, qty: 960, reason: null }]);
+    expect(currentSelection(saved)).toEqual([{ rfqLineId: 20, quotationLineId: 103, qty: '960', reason: null }]);
   });
 });

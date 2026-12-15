@@ -147,34 +147,34 @@ describe('reguli ale NIR-ului', () => {
   });
 
   it('diferenta apare doar cand cantitatea de pe document e cunoscuta si difera de numarata', () => {
-    expect(hasDifference({ docQty: 10, countedQty: 10 })).toBe(false);
-    expect(hasDifference({ docQty: 10, countedQty: 8 })).toBe(true);
-    expect(hasDifference({ docQty: null, countedQty: 8 })).toBe(false);
+    expect(hasDifference({ docQty: '10', countedQty: '10' })).toBe(false);
+    expect(hasDifference({ docQty: '10', countedQty: '8' })).toBe(true);
+    expect(hasDifference({ docQty: null, countedQty: '8' })).toBe(false);
   });
 
   it('totalurile tiparite iau doar liniile cu marfa acceptata', () => {
     const totals = printTotals({
       lines: [
-        { acceptedQty: 196, netAmountRon: 7546, vatAmountRon: 1433.74 },
-        { acceptedQty: 0, netAmountRon: 154, vatAmountRon: 29.26 },
-        { acceptedQty: 948, netAmountRon: 3886.8, vatAmountRon: 738.49 },
+        { acceptedQty: '196', netAmountRon: '7546.00', vatAmountRon: '1433.74' },
+        { acceptedQty: '0', netAmountRon: '154.00', vatAmountRon: '29.26' },
+        { acceptedQty: '948', netAmountRon: '3886.80', vatAmountRon: '738.49' },
       ] as never,
     });
-    expect(totals.net).toBeCloseTo(11432.8, 2);
-    expect(totals.vat).toBeCloseTo(2172.23, 2);
-    expect(totals.gross).toBeCloseTo(13605.03, 2);
+    expect(totals.net).toBe('11432.80');
+    expect(totals.vat).toBe('2172.23');
+    expect(totals.gross).toBe('13605.03');
   });
 
   it('valorile se aduna pe monede, nu intre monede', () => {
     expect(
       netByCurrency([
-        { currencyCode: 'RON', netAmount: 10 },
-        { currencyCode: 'EUR', netAmount: 5 },
-        { currencyCode: 'RON', netAmount: 2.5 },
+        { currencyCode: 'RON', netAmount: '10' },
+        { currencyCode: 'EUR', netAmount: '5' },
+        { currencyCode: 'RON', netAmount: '2.5' },
       ]),
     ).toEqual([
-      { currency: 'EUR', amount: 5 },
-      { currency: 'RON', amount: 12.5 },
+      { currency: 'EUR', amount: '5.00' },
+      { currency: 'RON', amount: '12.50' },
     ]);
   });
 });

@@ -63,7 +63,7 @@ export function returnPicks(receiptId: number, lines: readonly ReceiptLine[], qu
             sourceDocumentType: 'Purchasing.GoodsReceipt',
             sourceDocumentId: receiptId,
             sourceLineId: l.id,
-            qty: decimalOf(value * l.uomFactor),
+            qty: decimalOf(value * Number(l.uomFactor)),
             amount: null,
             amountRon: null,
           },
@@ -115,7 +115,7 @@ export function toSaveReturn(detail: ReturnDetail, quantities: Readonly<Record<n
     rowVersion: h.rowVersion,
     lines: detail.lines.map((l) => {
       const typed = quantities[l.id];
-      const qty = typed === undefined ? l.qty : Number(typed.replace(',', '.'));
+      const qty = typed === undefined ? l.qty : decimalOf(Number(typed.replace(',', '.')));
       return {
         sourceTrackingId: l.sourceTrackingId,
         itemVariantId: l.itemVariantId,
