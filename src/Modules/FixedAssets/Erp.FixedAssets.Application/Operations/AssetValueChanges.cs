@@ -489,7 +489,7 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
 {
     public async Task<SavedAssetValueChange> Handle(CreateAssetValueChange request, CancellationToken cancellationToken)
     {
-        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         var kind = tx.DocumentType == FixedAssetDocumentTypes.AssetValueChange ? ValueChangeKinds.Of(tx.Behavior) : null;
         if (kind is null)
         {

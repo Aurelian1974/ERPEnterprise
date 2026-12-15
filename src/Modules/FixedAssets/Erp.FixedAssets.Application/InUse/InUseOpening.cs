@@ -205,7 +205,7 @@ internal sealed class InUseOpeningHandlers(IInUseIssueStore store, IAssetOpening
 {
     public async Task<InUseOpeningImportDto> Handle(ImportInUseOpening request, CancellationToken cancellationToken)
     {
-        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         if (tx.DocumentType != FixedAssetDocumentTypes.InUseIssue || tx.Behavior != InUseBehaviors.OpeningBalance)
         {
             throw InUseRules.Invalid($"Tranzacția {tx.Code} nu este o preluare inițială în folosință.");

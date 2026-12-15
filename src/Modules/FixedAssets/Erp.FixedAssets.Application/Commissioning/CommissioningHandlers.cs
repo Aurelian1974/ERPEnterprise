@@ -123,7 +123,7 @@ internal sealed class GenerateAssetCommissioningHandler(CommissioningWorkflow wo
     public async Task<SavedCommissioning> Handle(GenerateAssetCommissioning request, CancellationToken cancellationToken)
     {
         // Sursele, starile si disponibilul (o fisa intr-un singur PIF activ) le-a verificat pipeline-ul (GenerateFromSourcesBehavior).
-        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         if (tx.DocumentType != FixedAssetDocumentTypes.AssetCommissioning)
         {
             throw CommissioningErrors.Invalid($"Tranzacția {tx.Code} nu creează un PIF.");

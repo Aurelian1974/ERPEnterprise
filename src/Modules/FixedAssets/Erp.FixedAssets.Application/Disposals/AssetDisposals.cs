@@ -771,7 +771,7 @@ internal sealed class AssetDisposalCommandHandlers(IAssetDisposalStore store, IT
 {
     public async Task<SavedAssetDisposal> Handle(CreateAssetDisposal request, CancellationToken cancellationToken)
     {
-        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         var kind = tx.DocumentType == FixedAssetDocumentTypes.AssetDisposal ? DisposalKinds.FromBehavior(tx.Behavior) : null;
         if (kind is null)
         {

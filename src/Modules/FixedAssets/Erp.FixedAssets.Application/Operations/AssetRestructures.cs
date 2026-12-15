@@ -301,7 +301,7 @@ internal sealed class AssetRestructureCommandHandlers(IAssetRestructureStore sto
 {
     public async Task<SavedAssetRestructure> Handle(CreateAssetRestructure request, CancellationToken cancellationToken)
     {
-        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         var kind = tx.Behavior switch
         {
             RestructureKinds.MergeBehavior => RestructureKinds.Merge,

@@ -71,7 +71,7 @@ internal sealed class GenerateInvoiceHandler(IInvoiceStore store, InvoiceBuilder
     public async Task<SalesDocumentSaved> Handle(GenerateInvoice request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
-        var transaction = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var transaction = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         var fromNotes = transaction.Behavior == InvoiceBuilder.FromDeliveryNotesBehavior;
         if (!fromNotes && transaction.Behavior != InvoiceBuilder.FromOrderBehavior)
         {

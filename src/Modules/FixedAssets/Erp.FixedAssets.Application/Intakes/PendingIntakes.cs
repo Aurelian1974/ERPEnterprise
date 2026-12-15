@@ -140,7 +140,7 @@ internal sealed class GenerateAssetIntakesFromInvoicesHandler(IAssetIntakeStore 
     public async Task<GeneratedIntakes> Handle(GenerateAssetIntakesFromInvoices request, CancellationToken cancellationToken)
     {
         // Tranzactia, sursele, starea facturii si disponibilul (50045) le-a verificat pipeline-ul (GenerateFromSourcesBehavior); aici: linia e de mijloc fix.
-        var tx = await transactions.GetAsync(request.TransactionTypeId, cancellationToken).ConfigureAwait(false);
+        var tx = await transactions.GetForCompanyAsync(request.TransactionTypeId, context.CompanyId, cancellationToken).ConfigureAwait(false);
         var sourceType = request.SourceDocumentType ?? FixedAssetBehaviors.SupplierInvoice;
         if (tx.DocumentType != FixedAssetDocumentTypes.AssetIntake || IntakeOperations.PurchaseSourceOf(tx.Behavior) != sourceType)
         {

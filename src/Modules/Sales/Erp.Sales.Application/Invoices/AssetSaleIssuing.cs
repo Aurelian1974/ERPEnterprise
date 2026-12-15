@@ -70,7 +70,7 @@ public sealed class AssetSaleScope(IInvoiceStore store, ITransactionTypeService 
     {
         if (transactionTypeId is { } id)
         {
-            return AssetSaleInvoicing.IsAssetSale((await transactions.GetAsync(id, ct).ConfigureAwait(false)).Behavior) ? id : throw NotAssetSale();
+            return AssetSaleInvoicing.IsAssetSale((await transactions.GetForCompanyAsync(id, context.CompanyId, ct).ConfigureAwait(false)).Behavior) ? id : throw NotAssetSale();
         }
 
         return (await VisibleAsync(ct).ConfigureAwait(false)).OrderByDescending(t => t.IsDefault).Select(t => (int?)t.Id).FirstOrDefault()

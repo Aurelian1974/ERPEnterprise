@@ -175,7 +175,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
         var companyId = context.CompanyId;
         var existing = request.Id is { } id ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound() : null;
         // Tranzacția manuală: factura (FF-MAN) sau nota de credit fără sursă (FS-MAN, reducerea comercială primită).
-        var requested = existing is null && request.TransactionTypeId is { } tid ? await transactions.GetAsync(tid, cancellationToken).ConfigureAwait(false) : null;
+        var requested = existing is null && request.TransactionTypeId is { } tid ? await transactions.GetForCompanyAsync(tid, companyId, cancellationToken).ConfigureAwait(false) : null;
         var kind = existing?.Header.DocKind
             ?? (requested?.DocumentType == PurchaseDocumentTypes.SupplierCreditNote ? SupplierInvoiceKind.CreditNote : SupplierInvoiceKind.Invoice);
         var transaction = existing is null

@@ -155,6 +155,22 @@ public interface ITransactionTypeService
     Task<TransactionTypeDto> GetAsync(int id, CancellationToken ct);
 }
 
+public static class TransactionTypeServiceExtensions
+{
+    /// <summary>
+    /// Tranzactia aleasa in cerere, refuzata daca e a altei firme (acelasi cod ca 50041, Nucleu 3.6.5; SP-25). Tranzactiile comune, fara firma,
+    /// trec. Nu verifica activitatea: un document existent poate avea o tranzactie dezactivata intre timp.
+    /// </summary>
+    public static async Task<TransactionTypeDto> GetForCompanyAsync(this ITransactionTypeService transactions, int id, int companyId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(transactions);
+        var transaction = await transactions.GetAsync(id, ct).ConfigureAwait(false);
+        return transaction.CompanyId is { } owner && owner != companyId
+            ? throw ErpException.Conflict(DocumentLinkErrorCodes.TransactionTypeInactive, $"Tranzacția {transaction.Code} nu aparține firmei curente.")
+            : transaction;
+    }
+}
+
 public sealed record DocumentRef(string Module, string DocumentType, long DocumentId);
 
 /// <summary>O linie sursa pe un grup de consum; LineId gol pentru sursele pe antet.</summary>

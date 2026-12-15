@@ -34,6 +34,7 @@ Plan de lucru pentru revizuirea de formă și concordanță a [Bunelor practici]
 | DR6 | `NET-13`: se activează `AnalysisMode` `Recommended` (pasul R10). |
 | DR7 | `UI-01`: Prettier se adaugă în `src/Web/erp-web` (pasul R11). |
 | DR8 | `NET-25`: toate câmpurile de sume, prețuri și cantități din contractul API trec la text, pe pași (pasul R13); regula rămâne neschimbată. |
+| DR9 | `core.usp_TransactionType_Get`: codul 50041 din Nucleu 3.6.5 se păstrează; procedura nu filtrează pe firmă, iar apelanții care iau tranzacția din cerere compară firma (pasul R14). |
 
 ## 3. Pași
 
@@ -54,12 +55,11 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | R11 | Prettier în `src/Web/erp-web` (`UI-01`, DR7): configurare, script, verificare în `ci-web.yml` și în pre-commit | Nu | Făcut, 15.12.2026: 517 fișiere reformatate într-un commit mecanic, trecut în `.git-blame-ignore-revs` |
 | R12 | `SP-25`: verificarea celor 157 de proceduri din secțiunea 5; fiecare primește `@CompanyId` sau comentariul de excepție, cu testele de integrare ale modulului | Nu | Făcut, 15.12.2026: 2 proceduri au primit `@CompanyId`, 155 comentariul de excepție (secțiunea 5) |
 | R13 | `NET-25` (DR8): câmpurile de sume, prețuri, cantități și cursuri din contractul API trec de la număr JSON la text, câte un modul pe pas (Nucleu, Finanțe, Stocuri, Achiziții, Vânzări, apoi celelalte), fiecare cu tipurile OpenAPI regenerate, interfața adaptată și testele modulului | Nu (DR8) | De făcut |
-| R14 | `SP-25`: verificarea pe codul apelant a celor 4 căutări după `Id` rămase din grupa „întorc firma rândului” (secțiunea 5) | Nu | Făcut, 15.12.2026: 2 au primit `@CompanyId`, una a rămas excepție (pas intern), una cere decizie (secțiunea 4) |
+| R14 | `SP-25`: verificarea pe codul apelant a celor 4 căutări după `Id` rămase din grupa „întorc firma rândului” (secțiunea 5) | Nu | Făcut, 15.12.2026: 2 au primit `@CompanyId`, una a rămas excepție (pas intern); la `core.TransactionType_Get` firma o compară apelanții (DR9) |
 
 ## 4. Rămase de făcut
 
 - R13: trecerea la text a circa 800 de câmpuri numerice din contractul OpenAPI (circa 260 sunt deja text), pe module. Până atunci câmpurile noi se declară text.
-- **Decizie cerută (Aurelian), `core.usp_TransactionType_Get`:** procedura întoarce și tranzacția altei firme. Validarea generării o refuză cu 50041 (`CORE_TRANSACTION_TYPE_INACTIVE`; Nucleu 3.6.5, cu teste), dar 14 apeluri din Mijloace fixe, Achiziții și Vânzări citesc tranzacția din cerere sau din document fără comparație de firmă. Filtrul pe firmă în procedură (încercat în R14 și retras) schimbă 50041 în 404, cum cere `SEC-07`. De hotărât: 404 peste tot (se schimbă codul din specificație și două teste) sau 50041 păstrat și comparația de firmă adăugată în cei 14 apelanți.
 - Testele end-to-end (Playwright) nu au fost rulate după R10–R12.
 
 ## 5. Inventarul `SP-25` (15.12.2026) și rezultatul R12
@@ -80,6 +80,6 @@ Din 1.623 de proceduri, 157 ating cel puțin o tabelă cu `CompanyId` fără să
 | Ecrane pe mai multe firme | 13 | Firmele vin din drepturile actorului (`@ActorId`, `core.fn_UserCompanies`) |
 | Firma în parametru cu alt nume (`@FromCompanyId`, `@ContextCompanyId`…) | 5 | Operație între firme sau nomenclator comun cu rânduri ale firmei |
 | Administrare la nivelul instalării sau al grupului (firme, utilizatori, plan alternativ, balanța de grup) | 15 | Lucrează peste firme prin definiție |
-| Căutări după `Id` pentru alte module sau pași interni | 5 | `core.DimensionValue_Get` și `sales.Invoice_Summary` întorc firma rândului, pe care o compară apelantul; `fin.JournalEntry_FirstError` e apelată numai din SQL; `fin.JournalEntry_Header` citește nota abia scrisă în aceeași tranzacție; `core.TransactionType_Get`: decizie cerută (secțiunea 4) |
+| Căutări după `Id` pentru alte module sau pași interni | 5 | `core.DimensionValue_Get` și `sales.Invoice_Summary` întorc firma rândului, pe care o compară apelantul; `fin.JournalEntry_FirstError` e apelată numai din SQL; `fin.JournalEntry_Header` citește nota abia scrisă în aceeași tranzacție; `core.TransactionType_Get` întoarce și tranzacția altei firme (DR9): cei 9 apelanți care o iau din cerere folosesc `GetForCompanyAsync`, care o refuză cu codul lui 50041; ceilalți o citesc de pe un document deja filtrat pe firmă |
 
 Regăsire: `Select-String -Path src -Recurse -Include *.sql -Pattern 'SP-25, exceptie'`.
