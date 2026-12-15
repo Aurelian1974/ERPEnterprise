@@ -29,7 +29,7 @@ internal sealed class TransactionBehavior<TRequest, TResponse>(
     {
         if (!RequestMetadata<TRequest>.IsCommand)
         {
-            return await next().ConfigureAwait(false);
+            return await next(cancellationToken).ConfigureAwait(false);
         }
 
         for (var attempt = 0; ; attempt++)
@@ -72,7 +72,7 @@ internal sealed class TransactionBehavior<TRequest, TResponse>(
                 }
             }
 
-            var response = await next().ConfigureAwait(false);
+            var response = await next(ct).ConfigureAwait(false);
             if (key is not null)
             {
                 await idempotency.CompleteAsync(context.UserId, key, JsonSerializer.Serialize(response, ResultJson), ct).ConfigureAwait(false);
@@ -108,12 +108,12 @@ internal sealed class AuditBehavior<TRequest, TResponse>(IAuditWriter writer, Au
         var action = RequestMetadata<TRequest>.AuditAction;
         if (action is null || !RequestMetadata<TRequest>.IsCommand)
         {
-            return await next().ConfigureAwait(false);
+            return await next(cancellationToken).ConfigureAwait(false);
         }
 
         // O reincercare dupa deadlock reia handler-ul: descrierile incercarii anterioare nu se pastreaza.
         scope.Reset();
-        var response = await next().ConfigureAwait(false);
+        var response = await next(cancellationToken).ConfigureAwait(false);
 
         var entries = scope.Entries.Count > 0
             ? scope.Entries.Select(e => new AuditRecord(action, e.EntityType, e.EntityId, e.Changes)).ToList()

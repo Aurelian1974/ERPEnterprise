@@ -19,7 +19,7 @@ internal sealed class CorrelationBehavior<TRequest, TResponse>(ICurrentContext c
             ["Request"] = RequestMetadata<TRequest>.Name,
             ["Module"] = RequestMetadata<TRequest>.Module ?? string.Empty,
         });
-        return await next().ConfigureAwait(false);
+        return await next(cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -55,7 +55,7 @@ internal sealed class LicenseBehavior<TRequest, TResponse>(ILicenseInfo license,
             }
         }
 
-        return next();
+        return next(cancellationToken);
     }
 }
 
@@ -79,7 +79,7 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(ICurrentContext
         {
             if (RequestMetadata<TRequest>.AnyAuthenticatedUser && !RequestMetadata<TRequest>.IsCommand)
             {
-                return next();
+                return next(cancellationToken);
             }
 
             log.LogError("Cererea {Request} nu declară o permisiune; este refuzată", RequestMetadata<TRequest>.Name);
@@ -92,7 +92,7 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(ICurrentContext
             throw Forbidden();
         }
 
-        return next();
+        return next(cancellationToken);
     }
 
     private static ErpException Forbidden() =>

@@ -33,3 +33,33 @@ csharp_new_line_before_open_brace = all
 dotnet_style_predefined_type_for_locals_parameters_members = true
 dotnet_style_predefined_type_for_member_access = true
 csharp_style_var_when_type_is_apparent = true
+
+# AnalysisMode = Recommended (NET-13, Directory.Build.props). Reguli dezactivate pentru ca ar contrazice conventiile proiectului:
+# CA1707: numele testelor spun scenariul cu underscore (TST-07).
+dotnet_diagnostic.CA1707.severity = none
+# CA1716, CA1711, CA1720: reguli de denumire pentru biblioteci publice (cuvinte rezervate in alte limbaje, sufixe, nume de tipuri);
+# numele vin din domeniu si din documentatie.
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1720.severity = none
+# CA1725: handler-ele isi numesc parametrul dupa rol (cmd, query), nu ca in interfata MediatR (request).
+dotnet_diagnostic.CA1725.severity = none
+# CA1848, CA1873: delegati LoggerMessage si garda IsEnabled la fiecare mesaj; jurnalele structurate raman apeluri directe (NET-18).
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+# CA1859, CA1861: micro-optimizari (tipuri concrete in semnaturi, tablouri constante ca argument); semnaturile raman pe interfete,
+# iar tablourile apar la tiparirea unui document, nu in bucle fierbinti.
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1861.severity = none
+# CA1822: proprietatile legate din XAML si Razor si membrii claselor injectate raman de instanta.
+dotnet_diagnostic.CA1822.severity = none
+# CA1826: FirstOrDefault() pe o lista ramane mai usor de citit decat verificarea lungimii si indexul.
+dotnet_diagnostic.CA1826.severity = none
+
+# Testele raman la nivelul implicit pentru regulile de mai jos: performanta nu conteaza, datele de test sunt numere intregi si
+# coduri (cultura nu le schimba), iar obiectele unei clase de test traiesc cat testul.
+[**/{*.Tests,Erp.Testing.Sql}/**.cs]
+dotnet_diagnostic.CA1869.severity = none
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1816.severity = none

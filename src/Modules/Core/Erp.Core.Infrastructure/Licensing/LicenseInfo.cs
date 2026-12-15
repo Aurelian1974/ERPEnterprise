@@ -94,7 +94,7 @@ public sealed class LicenseInfo(LicenseOptions options, TimeProvider time, ILogg
             if (next.License is { } license)
             {
                 log.LogInformation("Licența {LicenseId} ({CustomerName}): {Companies} CUI-uri, module {Modules}, valabilă până la {ValidUntil}",
-                    license.LicenseId, license.CustomerName, license.Companies, license.Modules, license.ValidUntil?.ToString() ?? "nelimitat");
+                    license.LicenseId, license.CustomerName, license.Companies, license.Modules, license.ValidUntil?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "nelimitat");
             }
             else if (options.Development)
             {

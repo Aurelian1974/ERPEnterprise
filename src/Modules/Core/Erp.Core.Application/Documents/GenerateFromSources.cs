@@ -154,7 +154,7 @@ internal sealed class GenerateFromSourcesBehavior<TRequest, TResponse>(Generatio
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
         await validator.ValidateAsync(context.CompanyId, request.TransactionTypeId, request.Picks, cancellationToken).ConfigureAwait(false);
-        return await next().ConfigureAwait(false);
+        return await next(cancellationToken).ConfigureAwait(false);
     }
 }
 

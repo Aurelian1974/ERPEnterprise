@@ -40,7 +40,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLE
 
 | ID | Nivel | Regulă |
 | --- | --- | --- |
-| `NET-13` | O | `<Nullable>enable</Nullable>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, analizoare .NET la nivel recomandat și un `.editorconfig` comun pentru toată soluția. |
+| `NET-13` | O | `<Nullable>enable</Nullable>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, analizoare .NET la nivel recomandat (`AnalysisMode` `Recommended` în `Directory.Build.props`) și un `.editorconfig` comun pentru toată soluția. O regulă de analiză se dezactivează numai în `.editorconfig`, cu motivul scris lângă ea; o excepție locală se face cu `SuppressMessage` și `Justification`. |
 | `NET-14` | O | Bani, prețuri, cantități, cursuri: doar `decimal`. Rotunjirea doar prin `IPrecisionService` (P7); niciun `Math.Round` împrăștiat prin cod. |
 | `NET-15` | O | Timpul vine din `TimeProvider` injectat, niciodată din `DateTime.Now`. Momentele în UTC (`DateTime` cu `Kind.Utc` sau `DateTimeOffset`), zilele ca `DateOnly`. |
 | `NET-16` | O | Tot I/O-ul e asincron, cu `CancellationToken` transmis până la Dapper; fără `.Result`, `.Wait()` sau `async void`. |

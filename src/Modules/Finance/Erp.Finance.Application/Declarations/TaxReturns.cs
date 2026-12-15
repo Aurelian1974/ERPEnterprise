@@ -143,6 +143,8 @@ public interface ITaxReturnFileGenerator
 public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IProfitTaxStore profitTax, IEnumerable<ITaxReturnFileGenerator> generators,
     IEnumerable<IStreamingTaxFileGenerator> streaming, IOutbox outbox, IEnumerable<ISaftAssetsQuery> assets)
 {
+    private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
     public static readonly string[] SupportedForms = ["D300", "D394", "D390", "D406", "D406A", "D100", "D101"];
 
     public Task<TaxReturnCalculation> ComputeAsync(int companyId, string formCode, DateOnly from, DateOnly to, CancellationToken ct) =>
@@ -247,7 +249,7 @@ public sealed class TaxReturnService(ITaxReturnStore store, ISaftStore saft, IPr
 
         var snapshot = JsonSerializer.SerializeToUtf8Bytes(new { taxReturn.FormCode, taxReturn.PeriodFrom, taxReturn.PeriodTo, taxReturn.AmountDue, taxReturn.AmountRefundable,
             Lines = taxReturn.Lines.Select(l => new { l.RowCode, l.ColumnCode, Value = l.ManualValue ?? l.CalculatedValue }) },
-            new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
+            SnapshotJson);
         return new TaxFile($"{taxReturn.FormCode}_{taxReturn.PeriodFrom:yyyy-MM}.json", snapshot);
     }
 

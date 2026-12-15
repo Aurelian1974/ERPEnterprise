@@ -30,7 +30,7 @@ public static class SetupLog
         return new LoggerConfiguration()
             .MinimumLevel.Is(minimumLevel)
             .Enrich.With<UtcTimestampEnricher>()
-            .WriteTo.File(files.TextPath, outputTemplate: TextTemplate, encoding: new System.Text.UTF8Encoding(false))
+            .WriteTo.File(files.TextPath, outputTemplate: TextTemplate, formatProvider: System.Globalization.CultureInfo.InvariantCulture, encoding: new System.Text.UTF8Encoding(false))
             .WriteTo.File(new CompactJsonFormatter(), files.ClefPath)
             .CreateLogger();
     }

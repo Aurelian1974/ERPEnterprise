@@ -529,7 +529,7 @@ internal sealed class SaveBillingPlanHandler(IBillingPlanStore store, ICurrentCo
                 throw BillingPlanErrors.State("Planul încheiat nu se mai modifică.");
             }
 
-            if (plan.Header.Status != BillingPlanStatus.Draft && (plan.Header.PartnerId != request.PartnerId || plan.Header.CurrencyCode != request.CurrencyCode.ToUpperInvariant()))
+            if (plan.Header.Status != BillingPlanStatus.Draft && (plan.Header.PartnerId != request.PartnerId || !string.Equals(plan.Header.CurrencyCode, request.CurrencyCode, StringComparison.OrdinalIgnoreCase)))
             {
                 throw BillingPlanErrors.State("Clientul și moneda planului activat nu se schimbă; încheiați planul și creați altul.");
             }

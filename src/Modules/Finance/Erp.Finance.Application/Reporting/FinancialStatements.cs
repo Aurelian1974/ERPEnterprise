@@ -325,13 +325,15 @@ internal sealed class FinancialStatementHandlers(IFinancialStatementStore store,
     }
 
     /// <summary>Fisierul situatiilor calculate pe definitiile dinainte de 2025 (fara structura ANAF curenta): JSON-ul liniilor.</summary>
+    private static readonly JsonSerializerOptions LegacyJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
     private static (string FileName, byte[] Content) LegacyFile(FinancialStatementDto s)
     {
         var content = JsonSerializer.SerializeToUtf8Bytes(new
         {
             s.Year, s.Kind, s.EntityCategory,
             Forms = s.Lines.GroupBy(l => l.FormCode).Select(g => new { Form = g.Key, Rows = g.Select(l => new { l.RowCode, l.CurrentYear, l.PriorYear }) }),
-        }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
+        }, LegacyJson);
         return (string.Create(CultureInfo.InvariantCulture, $"SF_{s.Year}_{s.Kind}.json"), content);
     }
 }

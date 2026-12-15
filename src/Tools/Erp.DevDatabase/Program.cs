@@ -19,7 +19,7 @@ if (options is null)
     return 3;
 }
 
-using var log = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console().CreateLogger();
+using var log = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture).CreateLogger();
 var ct = CancellationToken.None;
 var target = new SqlTarget(options.Server, options.Database, options.Instance, TrustServerCertificate: true);
 var sqlLogin = DevSqlConnection.FromEnvironment();

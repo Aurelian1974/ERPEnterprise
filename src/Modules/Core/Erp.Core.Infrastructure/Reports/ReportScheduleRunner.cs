@@ -50,7 +50,7 @@ public sealed class ReportScheduleRunner(IServiceScopeFactory scopes, TimeProvid
 
     private async Task<int> RunOneAsync(DueRow schedule, DateTimeOffset now, CancellationToken ct)
     {
-        ReportScheduleRules.TryParseTime(schedule.RunTime, out var runTime);
+        _ = ReportScheduleRules.TryParseTime(schedule.RunTime, out var runTime);
         var next = ReportScheduleRules.NextRunUtc(schedule.Frequency, runTime, schedule.DayOfWeek, schedule.DayOfMonth, now);
         await CompleteAsync(schedule, now, next, null, null, ct).ConfigureAwait(false);
 

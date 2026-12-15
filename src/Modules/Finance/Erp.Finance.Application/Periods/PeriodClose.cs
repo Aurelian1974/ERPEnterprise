@@ -156,7 +156,9 @@ public sealed class PeriodCloseService(IPeriodCloseStore store, IEnumerable<IPer
         return new ErpException(ErpErrorKind.Conflict, code, $"Luna nu se poate închide: {first.Name} — {first.Summary}");
     }
 
-    internal static string IssuesJson(IReadOnlyList<CloseCheckIssue> issues) => JsonSerializer.Serialize(issues, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+    internal static string IssuesJson(IReadOnlyList<CloseCheckIssue> issues) => JsonSerializer.Serialize(issues, WebJson);
 }
 
 /// <summary>Ultima rulare a listei pentru o luna (macheta c3-02); null daca lista nu a rulat inca.</summary>

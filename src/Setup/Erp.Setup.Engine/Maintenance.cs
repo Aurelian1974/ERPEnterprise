@@ -102,7 +102,7 @@ public static class DiagnosticPackage
             var server = await connection.QuerySingleAsync(new CommandDefinition(
                 "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)) AS Version, CAST(SERVERPROPERTY('Edition') AS nvarchar(200)) AS Edition, " +
                 "CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(200)) AS Collation;", cancellationToken: ct)).ConfigureAwait(false);
-            text.AppendLine($"SQL Server {server.Version}, {server.Edition}, collation {server.Collation}");
+            text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"SQL Server {server.Version}, {server.Edition}, collation {server.Collation}");
             Section(text, "Ultimele 20 de migrații", await connection.QueryAsync<string>(new CommandDefinition(
                 "SELECT TOP (20) CONCAT(ScriptName, N' · ', CONVERT(nvarchar(30), Applied, 120)) FROM core.SchemaVersion ORDER BY Id DESC;", cancellationToken: ct))
                 .ConfigureAwait(false));
@@ -122,7 +122,7 @@ public static class DiagnosticPackage
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            text.AppendLine($"Datele SQL nu au putut fi citite: {ex.Message}");
+            text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Datele SQL nu au putut fi citite: {ex.Message}");
         }
 
         return text.ToString();

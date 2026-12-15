@@ -118,7 +118,7 @@ internal sealed class SaveReportScheduleHandler(IReportScheduleStore store, ICur
 {
     public Task<int> Handle(SaveReportSchedule request, CancellationToken cancellationToken)
     {
-        ReportScheduleRules.TryParseTime(request.RunTime, out var runTime);
+        _ = ReportScheduleRules.TryParseTime(request.RunTime, out var runTime);
         DateTime? next = request.IsActive
             ? ReportScheduleRules.NextRunUtc(request.Frequency, runTime, request.DayOfWeek, request.DayOfMonth, time.GetUtcNow())
             : null;

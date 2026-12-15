@@ -29,6 +29,7 @@ public sealed record ComponentIdentities(SecurityIdentifier HostPool, SecurityId
         return new ComponentIdentities(VirtualAccountSid(82, PoolName(instance)), VirtualAccountSid(80, ServiceName(instance)));
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5350", Justification = "Algoritmul Windows pentru SID-ul conturilor virtuale foloseste SHA-1; nu e folosit ca protectie criptografica.")]
     public static SecurityIdentifier VirtualAccountSid(int authority, string name)
     {
         // NT SERVICE (80) foloseste numele cu majuscule, IIS AppPool (82) numele cu litere mici.

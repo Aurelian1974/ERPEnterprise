@@ -27,6 +27,7 @@ public sealed record DevSyncResult(SyncAction Action, string Reason, bool Succee
 /// aceiasi pasi SQL ca installer-ul (Erp.Setup.Sql: bootstrap, DbUp, jurnalul de versiuni core.ScriptVersion), si reface
 /// baza cand o migrare deja aplicata s-a modificat. O sincronizare ruleaza pe rand cu celelalte (pornire si observator).
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "O singura instanta, cat traieste procesul; semaforul nu foloseste WaitHandle.")]
 public sealed partial class DevDatabaseSync(SqlOperator sql, DevSyncOptions options)
 {
     /// <summary>Amprenta scripturilor de bootstrap, ca proprietate extinsa a bazei de dezvoltare (nu exista in kit).</summary>

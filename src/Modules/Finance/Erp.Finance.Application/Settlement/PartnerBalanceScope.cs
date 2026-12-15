@@ -73,7 +73,7 @@ public sealed class PartnerBalanceScopeBehavior<TRequest, TResponse>(PartnerBala
             throw new ErpException(ErpErrorKind.Forbidden, "FIN_PARTNER_SCOPE_DENIED", "Lista cere vizibilitatea tuturor partenerilor firmei.");
         }
 
-        return await next().ConfigureAwait(false);
+        return await next(cancellationToken).ConfigureAwait(false);
     }
 }
 

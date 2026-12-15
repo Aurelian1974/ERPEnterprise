@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NET-13: analizoarele .NET la nivel recomandat; regulile dezactivate, cu motiv, sunt in .editorconfig. -->
+    <AnalysisMode>Recommended</AnalysisMode>
     <Deterministic>true</Deterministic>
     <Company>ERP</Company>
     <Product>ERP</Product>

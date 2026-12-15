@@ -25,7 +25,7 @@ public static class DevDatabaseHosting
         var instance = configuration["Erp:Instance"] ?? "DEV";
         var trust = string.Equals(database["TrustServerCertificate"], "true", StringComparison.OrdinalIgnoreCase);
 
-        var log = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console().CreateLogger();
+        var log = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture).CreateLogger();
         var repoRoot = RepositoryScripts.FindRoot(contentRoot);
         var sql = new SqlOperator(new SqlTarget(server, name, instance, trust), log, DevSqlConnection.FromEnvironment());
         var sync = new DevDatabaseSync(sql, new DevSyncOptions(name, instance, repoRoot, configuration["DevDatabase:AdminPassword"],

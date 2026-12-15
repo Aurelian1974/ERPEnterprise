@@ -15,8 +15,8 @@ public static class InitialAdminSummary
         var text = new StringBuilder();
         text.AppendLine(Rule);
         text.AppendLine(" Instalarea s-a încheiat.");
-        text.AppendLine($" Adresa aplicației:   {applicationUrl}");
-        text.AppendLine($" Utilizator:          {userName}");
+        text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $" Adresa aplicației:   {applicationUrl}");
+        text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $" Utilizator:          {userName}");
         if (temporaryPassword is null)
         {
             text.AppendLine(" Administratorul există deja; parola lui nu se mai afișează.");
@@ -24,7 +24,7 @@ public static class InitialAdminSummary
         }
         else
         {
-            text.AppendLine($" Parolă temporară:    {temporaryPassword}   (afișată O SINGURĂ DATĂ)");
+            text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $" Parolă temporară:    {temporaryPassword}   (afișată O SINGURĂ DATĂ)");
             text.AppendLine();
             text.AppendLine(" La prima autentificare vi se cere o parolă nouă și activarea 2FA,");
             text.AppendLine(" apoi porniți asistentul de configurare (firme, AD, SMTP, ANAF).");

@@ -24,7 +24,7 @@ internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValid
                 .ToDictionary(g => g.Key, g => g.Select(f => f.ErrorMessage).Distinct(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal));
         }
 
-        return await next().ConfigureAwait(false);
+        return await next(cancellationToken).ConfigureAwait(false);
     }
 
     // Numele campurilor ca in JSON-ul API (camelCase), de exemplu Lines[0].Quantity -> lines[0].quantity.
@@ -45,6 +45,6 @@ internal sealed class PeriodLockBehavior<TRequest, TResponse>(IPeriodLock period
                 $"Perioada {dated.AccountingDate:MM.yyyy} este închisă; alegeți o dată dintr-o perioadă deschisă sau cereți redeschiderea.");
         }
 
-        return await next().ConfigureAwait(false);
+        return await next(cancellationToken).ConfigureAwait(false);
     }
 }

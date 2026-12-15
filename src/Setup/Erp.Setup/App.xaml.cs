@@ -10,6 +10,7 @@ namespace Erp.Setup;
 /// Pornirea ErpSetup.exe: o singura rulare pe calculator (mutexul comun cu linia de comanda, 5.2), verificarea installer-ului
 /// (Authenticode) si a kitului (C-05) inainte de orice ecran, apoi asistentul.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Mutexul si backend-ul se elibereaza in OnExit; Application nu e IDisposable.")]
 public partial class App : Application
 {
     private Mutex? mutex;
