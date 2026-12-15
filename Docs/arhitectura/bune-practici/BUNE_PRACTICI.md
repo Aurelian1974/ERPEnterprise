@@ -11,13 +11,13 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 | Parte | Prefix | Conține | Se citește când lucrezi la |
 | --- | --- | --- | --- |
 | [SQL: schemă și date](SQL_SCHEMA.md) | `SQL-01`–`SQL-25` | Denumiri, tipuri de date, chei, indecși, collation case sensitive | Tabele, coloane, indecși, orice SQL cu denumiri sau text |
-| [SQL: proceduri stocate](SQL_PROCEDURI.md) | `SP-01`–`SP-24` | Proceduri, tranzacții, concurență, securitatea bazei, șablonul de procedură, **plajele de coduri de eroare** | Proceduri, funcții, vederi, SQL din C#, `THROW` |
+| [SQL: proceduri stocate](SQL_PROCEDURI.md) | `SP-01`–`SP-25` | Proceduri, tranzacții, concurență, securitatea bazei, șablonul de procedură, **plajele de coduri de eroare** | Proceduri, funcții, vederi, SQL din C#, `THROW` |
 | [SQL: migrații DbUp](SQL_MIGRATII.md) | `MIG-01`–`MIG-07` | Locul și numele scripturilor, obiecte programabile, date livrate, compatibilitate | Scripturi din `Database/Migrations`, `Programmability`, `Seed` |
-| [Backend .NET](BACKEND_NET.md) | `NET-01`–`NET-24` | Structura modulelor, MediatR, Dapper, erori, cod C#, exemplu complet | C#, proiecte .NET, contracte, endpoint-uri |
+| [Backend .NET](BACKEND_NET.md) | `NET-01`–`NET-26` | Structura modulelor, MediatR, Dapper, erori, cod C#, exemplu complet | C#, proiecte .NET, contracte, endpoint-uri |
 | [Frontend React](FRONTEND_REACT.md) | `UI-01`–`UI-18` | Structură, date, formulare, comportamentul ecranelor, temă vizuală | TypeScript, React, CSS, Razor |
-| [Teste](TESTE.md) | `TST-01`–`TST-09` | Tipuri de teste, SQL real, collation în CI | Scrierea și rularea testelor |
+| [Teste](TESTE.md) | `TST-01`–`TST-10` | Tipuri de teste, SQL real, collation în CI | Scrierea și rularea testelor |
 | [Git și CI](GIT_CI.md) | `GIT-01`–`GIT-06` | Ramuri, mesaje de commit, revizuire, CI, versiuni, kit | Commit, pull request, workflow-uri, livrare |
-| [Securitate și GDPR](SECURITATE.md) | `SEC-01`–`SEC-05` | Intrări nesigure, secrete, date personale, dependențe, fișiere încărcate | Importuri, încărcări, date personale, dependențe |
+| [Securitate și GDPR](SECURITATE.md) | `SEC-01`–`SEC-07` | Intrări nesigure, secrete, date personale, dependențe, fișiere încărcate | Importuri, încărcări, date personale, dependențe |
 | [Checklist de revizuire](CHECKLIST_REVIZUIRE.md) | — | Verificările pentru o schimbare de cod și pentru un document de arhitectură | Revizuire (`GIT-03`), validarea unui document |
 
 [Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire.
@@ -78,6 +78,12 @@ Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Râ
 | Index | Tabelul [Stare și istoric](#stare-și-istoric) în locul paragrafului din antet; nota despre ordinea identificatorilor | Starea validărilor nu se putea citi |
 | `MIG-07`, `TST-09` | „În CI” devine „la integrarea SQL (`GIT-04`)”; `MIG-07` numește testul de actualizare | Din 09.12.2026 verificările backend rulează local, din `build/eod.ps1` |
 | `GIT-04`, `TST-03`, `TST-08` | Regula în câteva fraze; procedura de rulare mutată în secțiuni proprii (`GIT_CI.md` 2, `TESTE.md` 2 și 3), deciziile în `GIT_CI.md` 3. Niciun fapt scos, în afară de „scanare de dependențe vulnerabile” din lista verificărilor, care nu rulează (pasul R9 din plan) | Regulile erau celule de 400–1000 de cuvinte, cu „CI la fiecare push” contrazis de verificările locale din 09.12.2026 |
+| `SP-25`, `SEC-07` (propuse) | Izolarea pe firmă: `@CompanyId` din context în orice procedură pe tabele pe firmă; o înregistrare a altei firme e 404 | Invarianta din `AGENTS.md` nu avea regulă cu identificator; 1.280 din 1.611 proceduri au deja `@CompanyId` |
+| `NET-25` (propusă) | Sumele ca text zecimal în contractele API, serializare strictă | `UI-05` o cerea numai în interfață; practica e în `CoreApiRegistration`. De verificat: câteva câmpuri `amount: number` din `schema.d.ts` (plan, secțiunea 4) |
+| `NET-26` (R, propusă) | Convențiile rutelor și ale numelor de operații | Practica din `.Api` nu era scrisă |
+| `UI-12` | Precizarea despre DropDownList | Era numai în `frontend.instructions.md`, fără regulă-sursă |
+| `TST-10` (R, propusă) | Teste Vitest pentru interfață și Pester pentru scripturile de build | Rulează deja (`ci-web.yml`, `eod.ps1`), dar nicio regulă nu le numea |
+| `SEC-06` (propusă) | Antiforgery, 401/403 fără redirect, chei API | Regulile erau numai în 08, secțiunea 8, și în instrucțiunea de backend |
 | `SEC-04` (propusă) | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
 
 ## Revizuirea din 15.12.2026
