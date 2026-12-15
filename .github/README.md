@@ -67,7 +67,7 @@ Obiectiv: **consum cat mai mic de tokeni fara pierderea corectitudinii**. Limite
 - Fiecare agent: maximum 200 de cuvinte; fiecare skill: maximum 500.
 - Ghidul de fata si documentele-sursa nu se incarca integral la fiecare cerere. Exceptia de citire integrala pentru implementarea installer-ului este obligatorie.
 
-La modificari verifica frontmatter-ul, numele skill-ului egal cu folderul, legaturile locale, globurile si limitele de mai sus. Numararea cuvintelor separate prin spatii este doar o masura reproductibila a dimensiunii; numarul real de tokeni depinde de model si de contextul incarcat.
+La modificari ruleaza `./build/check-docs.ps1` (si din hook-ul pre-commit): verifica legaturile locale, intervalele de reguli din indexul Bunelor practici, limitele de mai sus, globurile puntilor si numele/descrierile skill-urilor. Frontmatter-ul si potrivirea globurilor pe un fisier pozitiv si unul negativ se verifica manual. Numararea cuvintelor separate prin spatii este doar o masura reproductibila a dimensiunii; numarul real de tokeni depinde de model si de contextul incarcat.
 
 Teste manuale in conversatii noi:
 

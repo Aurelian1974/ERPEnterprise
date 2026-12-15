@@ -2,6 +2,7 @@
 # Verificarile rapide inainte de commit (cateva secunde), pe fisierele puse in commit; restul ramane in CI si build/eod.ps1.
 # Activare o data pe clona: git config core.hooksPath .githooks
 #  - interfata: ESLint pe fisierele .ts/.tsx schimbate din src/Web/erp-web (aceleasi reguli ca `npm run lint` din ci-web.yml);
+#  - documente: concordanta Bunelor practici cu configurarea agentilor (linkuri, intervale de reguli, limite, punti), build/check-docs.ps1;
 #  - SQL: verificarile kitului (MIG-01, MIG-02 fata de ultima versiune livrata, CREATE OR ALTER, UTF-8 fara BOM), build/check-sql-scripts.ps1.
 set -e
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
@@ -16,4 +17,9 @@ fi
 if printf '%s\n' "$staged" | grep -qiE '\.sql$'; then
   echo "pre-commit: verificările scripturilor SQL"
   pwsh -NoProfile -File build/check-sql-scripts.ps1
+fi
+
+if printf '%s\n' "$staged" | grep -qE '^(Docs/arhitectura/bune-practici/.*\.md|\.github/.*\.md|\.claude/.*\.md|AGENTS\.md|CLAUDE\.md|build/check-docs\.ps1)$'; then
+  echo "pre-commit: concordanța documentelor"
+  pwsh -NoProfile -File build/check-docs.ps1
 fi
