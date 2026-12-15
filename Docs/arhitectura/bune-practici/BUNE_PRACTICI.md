@@ -10,9 +10,9 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 
 | Parte | Prefix | Conține | Se citește când lucrezi la |
 | --- | --- | --- | --- |
-| [SQL: schemă și date](SQL_SCHEMA.md) | `SQL-01`–`SQL-25` | Denumiri, tipuri de date, chei, indecși, collation case sensitive | Tabele, coloane, indecși, orice SQL cu denumiri sau text |
-| [SQL: proceduri stocate](SQL_PROCEDURI.md) | `SP-01`–`SP-25` | Proceduri, tranzacții, concurență, securitatea bazei, șablonul de procedură, **plajele de coduri de eroare** | Proceduri, funcții, vederi, SQL din C#, `THROW` |
-| [SQL: migrații DbUp](SQL_MIGRATII.md) | `MIG-01`–`MIG-07` | Locul și numele scripturilor, obiecte programabile, date livrate, compatibilitate | Scripturi din `Database/Migrations`, `Programmability`, `Seed` |
+| [SQL: schemă și date](01_SQLServer/DatabaseDesign.md) | `SQL-01`–`SQL-25` | [Denumiri](01_SQLServer/Naming.md), [tipuri de date](01_SQLServer/DataTypes.md), [chei, constrângeri și audit](01_SQLServer/DatabaseDesign.md), [indecși](01_SQLServer/IndexingStandard.md), [collation case sensitive](01_SQLServer/Collation.md); `SQL-20` e în [documente validate](05_ERP_Domain/Posting_Immutability.md) | Tabele, coloane, indecși, orice SQL cu denumiri sau text |
+| [SQL: proceduri stocate](01_SQLServer/StoredProcedures.md) | `SP-01`–`SP-25` | [Proceduri și șablonul de procedură](01_SQLServer/StoredProcedures.md), [scrierea interogărilor](01_SQLServer/TSQLCoding.md), [tranzacții, concurență, erori și **plajele de coduri de eroare**](01_SQLServer/Transactions_ErrorHandling.md), [securitatea bazei](01_SQLServer/Security.md); `SP-13` e în [bani și rotunjiri](05_ERP_Domain/Money_Rounding.md) | Proceduri, funcții, vederi, SQL din C#, `THROW` |
+| [SQL: migrații DbUp](01_SQLServer/Migrations.md) | `MIG-01`–`MIG-07` | Locul și numele scripturilor, obiecte programabile, date livrate, compatibilitate | Scripturi din `Database/Migrations`, `Programmability`, `Seed` |
 | [Backend .NET](BACKEND_NET.md) | `NET-01`–`NET-26` | Structura modulelor, MediatR, Dapper, erori, cod C#, exemplu complet | C#, proiecte .NET, contracte, endpoint-uri |
 | [Frontend React](FRONTEND_REACT.md) | `UI-01`–`UI-18` | Structură, date, formulare, comportamentul ecranelor, temă vizuală | TypeScript, React, CSS, Razor |
 | [Teste](TESTE.md) | `TST-01`–`TST-10` | Tipuri de teste, SQL real, collation în CI | Scrierea și rularea testelor |
@@ -34,11 +34,11 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 03.12.2026 | Împărțirea pe părți și [revizuirea din 03.12.2026](CHANGELOG.md#revizuirea-din-03122026) (Claude) | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Revizuirea din 15.12.2026](CHANGELOG.md#revizuirea-din-15122026) (Claude): `NET-22`–`NET-24`, `SP-22`–`SP-24`, `SQL-16`, `MIG-04` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Revizuirea de formă și concordanță](CHANGELOG.md#revizuirea-de-formă-și-concordanță-din-15122026) (Claude), după [plan](PLAN-REVIZUIRE.md) | Regulile noi și precizările (`SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-04`, `SEC-06`, `SEC-07`) validate de Aurelian, 15.12.2026; lucrul rămas e în plan |
-| 15.12.2026 | Restructurarea pe subiecte, după [plan](PLAN-STANDARDE.md): fundația (pasul T1: [șablonul regulii](_SABLON.md), [sursele](SURSE.md), [jurnalul modificărilor](CHANGELOG.md)); procesul (pasul T2: folderul `00_Proces`, cu `GIT-01`–`GIT-06` și checklist-ul mutate și cu revizuirea de către agent, propusă); regulile rămân neschimbate și în părțile de mai sus până la migrarea fiecărei arii | În lucru |
+| 15.12.2026 | Restructurarea pe subiecte, după [plan](PLAN-STANDARDE.md): fundația (pasul T1: [șablonul regulii](_SABLON.md), [sursele](SURSE.md), [jurnalul modificărilor](CHANGELOG.md)); SQL (pasul T3: folderul `01_SQLServer`, zece fișiere în locul celor trei părți, cu textul regulilor neschimbat și `SQL-16` împărțită în patru); procesul (pasul T2: folderul `00_Proces`, cu `GIT-01`–`GIT-06` și checklist-ul mutate și cu revizuirea de către agent, propusă); regulile rămân neschimbate și în părțile de mai sus până la migrarea fiecărei arii | În lucru |
 
 ## Cum se aplică
 
-**Fiecare regulă are un identificator** (de exemplu `SQL-07`, `NET-12`, `UI-03`, `TST-04`), ca documentele de arhitectură, revizuirile de cod și mesajele de commit să o poată referi scurt. Prefixul spune partea în care se găsește (tabelul de mai sus). În fiecare parte regulile sunt grupate pe teme, deci numerele nu sunt neapărat în ordine: o regulă se caută după identificator, nu după poziție.
+**Fiecare regulă are un identificator** (de exemplu `SQL-07`, `NET-12`, `UI-03`, `TST-04`), ca documentele de arhitectură, revizuirile de cod și mesajele de commit să o poată referi scurt. Prefixul spune partea în care se găsește (tabelul de mai sus). În fiecare parte regulile sunt grupate pe teme, deci numerele nu sunt neapărat în ordine: o regulă se caută după identificator, nu după poziție. În fișierele pe subiecte (ariile migrate: `00_Proces`, `01_SQLServer`) fiecare regulă e un bloc cu titlul `## <ID> — <enunț>` ([șablon](_SABLON.md)), deci se găsește căutând `## SQL-07`; o regulă împărțită are litere (`SQL-16a`–`SQL-16d`), iar trimiterea la `SQL-16` le cuprinde pe toate.
 
 **Două niveluri**, marcate în tabele cu **O** sau **R**:
 
@@ -60,10 +60,10 @@ Documentele scrise înainte de 03.12.2026 trimit la secțiunile documentului uni
 | Secțiune veche | Acum |
 | --- | --- |
 | 1 Cum se aplică | [Cum se aplică](#cum-se-aplică) (acest fișier) |
-| 2.1–2.4 Schemă, tipuri, chei, collation | [SQL_SCHEMA.md](SQL_SCHEMA.md), secțiunile 1–4 |
-| 3.1–3.3 Proceduri, tranzacții, securitate | [SQL_PROCEDURI.md](SQL_PROCEDURI.md), secțiunile 1–3 |
-| 3.4 Migrații DbUp | [SQL_MIGRATII.md](SQL_MIGRATII.md) |
-| 3.5 Șablon de procedură | [SQL_PROCEDURI.md](SQL_PROCEDURI.md#4-șablon-de-procedură), secțiunea 4 |
+| 2.1–2.4 Schemă, tipuri, chei, collation | Fostul `SQL_SCHEMA.md`: [Naming](01_SQLServer/Naming.md), [DataTypes](01_SQLServer/DataTypes.md), [DatabaseDesign](01_SQLServer/DatabaseDesign.md) și [IndexingStandard](01_SQLServer/IndexingStandard.md), [Collation](01_SQLServer/Collation.md) |
+| 3.1–3.3 Proceduri, tranzacții, securitate | Fostul `SQL_PROCEDURI.md`: [StoredProcedures](01_SQLServer/StoredProcedures.md) și [TSQLCoding](01_SQLServer/TSQLCoding.md), [Transactions_ErrorHandling](01_SQLServer/Transactions_ErrorHandling.md), [Security](01_SQLServer/Security.md) |
+| 3.4 Migrații DbUp | [Migrations](01_SQLServer/Migrations.md) (fostul `SQL_MIGRATII.md`) |
+| 3.5 Șablon de procedură | [StoredProcedures](01_SQLServer/StoredProcedures.md#șablon-de-procedură) (fostul `SQL_PROCEDURI.md`, secțiunea 4) |
 | 4.1–4.4 Backend .NET | [BACKEND_NET.md](BACKEND_NET.md), secțiunile 1–4 |
 | 4.5 Exemplu de caz de utilizare | [BACKEND_NET.md](BACKEND_NET.md#5-exemplu-de-caz-de-utilizare-complet), secțiunea 5 |
 | 5 Frontend | [FRONTEND_REACT.md](FRONTEND_REACT.md) |
@@ -71,4 +71,4 @@ Documentele scrise înainte de 03.12.2026 trimit la secțiunile documentului uni
 | 7.1 Git și revizuire | [00_Proces/Git_Livrare.md](00_Proces/Git_Livrare.md) (fostul `GIT_CI.md`) |
 | 7.2 Securitate și GDPR | [SECURITATE.md](SECURITATE.md) |
 | 8.1–8.2 Checklist | [00_Proces/DefinitionOfDone.md](00_Proces/DefinitionOfDone.md), secțiunile 2–3 (fostul `CHECKLIST_REVIZUIRE.md`) |
-| 8.3 Plaje de coduri de eroare | [SQL_PROCEDURI.md](SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul), secțiunea 5 |
+| 8.3 Plaje de coduri de eroare | [Transactions_ErrorHandling](01_SQLServer/Transactions_ErrorHandling.md#plaje-de-coduri-de-eroare-sql-per-modul) (fostul `SQL_PROCEDURI.md`, secțiunea 5) |

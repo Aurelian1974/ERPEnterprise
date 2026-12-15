@@ -1,6 +1,6 @@
 # Bune practici · Backend .NET (`NET-`)
 
-Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la cod C#, proiecte .NET, contracte și endpoint-uri. Reguli legate: [proceduri SQL](SQL_PROCEDURI.md) (erorile `THROW`, tranzacțiile), [securitate](SECURITATE.md), [teste](TESTE.md) (`TST-04`).
+Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la cod C#, proiecte .NET, contracte și endpoint-uri. Reguli legate: [tranzacții și erori SQL](01_SQLServer/Transactions_ErrorHandling.md) (erorile `THROW`, tranzacțiile), [securitate](SECURITATE.md), [teste](TESTE.md) (`TST-04`).
 
 Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLEU.md) (pipeline-ul comenzilor: flux 4.1); „08” = [Instalare și actualizare](../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md).
 

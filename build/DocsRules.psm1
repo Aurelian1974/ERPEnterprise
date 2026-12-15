@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 # Regulile din Bunele practici: unde sunt definite si daca indexul, blocurile si sursele se potrivesc (folosit de build/check-docs.ps1).
 # Citeste ambele forme: randul de tabel al partilor vechi (| `SQL-16` | O | ...) si blocul fisierelor pe subiecte
-# (## SQL-16a — enunt, cu Nivel, Motiv, Sursă, Verificare), din tot folderul, inclusiv subfolderele (PLAN-STANDARDE.md, pasul T1).
+# (## SQL-16a — enunt, apoi lista - Nivel, - Motiv, - Sursă, - Verificare), din tot folderul, inclusiv subfolderele (PLAN-STANDARDE.md, pasul T1).
 
 Set-StrictMode -Version Latest
 
@@ -68,11 +68,11 @@ function Test-ErpPracticeRules {
             $start = $blocks[$i].Index + $blocks[$i].Length
             $next = [regex]::Match($text.Substring($start), '(?m)^## ')
             $body = if ($next.Success) { $text.Substring($start, $next.Index) } else { $text.Substring($start) }
-            if ($body -notmatch '(?m)^Nivel: [OR]\s*$') { $problems.Add("${name}: $id nu are 'Nivel: O' sau 'Nivel: R'.") }
+            if ($body -notmatch '(?m)^- Nivel: [OR]\s*$') { $problems.Add("${name}: $id nu are '- Nivel: O' sau '- Nivel: R'.") }
             foreach ($field in $script:BlockFields) {
-                if ($body -notmatch "(?m)^${field}: +\S") { $problems.Add("${name}: $id nu are campul '${field}'.") }
+                if ($body -notmatch "(?m)^- ${field}: +\S") { $problems.Add("${name}: $id nu are campul '${field}'.") }
             }
-            $source = [regex]::Match($body, '(?m)^Sursă: +(.+?)\s*$')
+            $source = [regex]::Match($body, '(?m)^- Sursă: +(.+?)\s*$')
             if ($source.Success -and $source.Groups[1].Value -notmatch '^DECIZIE-PROPRIE') {
                 foreach ($sourceId in $source.Groups[1].Value -split '\s*,\s*' | Where-Object { $_ }) {
                     if (-not $sources.Contains($sourceId)) { $problems.Add("${name}: $id citeaza sursa $sourceId, care nu e in SURSE.md.") }

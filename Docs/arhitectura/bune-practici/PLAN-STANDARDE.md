@@ -51,7 +51,7 @@ build/prepare-review.ps1            scrie diff-ul și jurnalul verificărilor un
 
 ## 4. Formate
 
-**Regula** (`_SABLON.md`); fișierul are cel mult 150 de linii și începe cu „Se aplică la” și „Versiune țintă” (SQL Server 2022+, .NET 10, React 19, TypeScript 5.9):
+**Regula** (`_SABLON.md`; din T3 câmpurile sunt o listă cu liniuțe, `- Nivel: O`, ca să nu se lipească la afișare, și există câmpul opțional „Detalii”); fișierul are cel mult 150 de linii și începe cu „Se aplică la” și „Versiune țintă” (SQL Server 2022+, .NET 10, React 19, TypeScript 5.9):
 
 ```
 ## SQL-16a — <enunțul regulii, o propoziție>
@@ -163,7 +163,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | T0 | Inventarul și acest plan | Nu | Făcut, 15.12.2026 |
 | T1 | Fundația: `_SABLON.md`, `SURSE.md` (sursele din propunere, fiecare redeschisă), `CHANGELOG.md` scos din index, `check-docs.ps1` adaptat la blocuri și subfoldere | Nu | Făcut, 15.12.2026: 21 de surse deschise (două adrese corectate), restul `NEVERIFICAT`; verificatorul citește ambele forme de regulă prin `build/DocsRules.psm1`, cu 10 teste Pester; cere la fiecare bloc Nivel, Motiv, Sursă cunoscută și Verificare și limitează fișierele pe subiecte la 150 de linii |
 | T2 | `00_Proces`: cele nouă fișiere; `GIT-01`–`GIT-06` și checklist-ul mutate | Nu (conținut nou numai pentru revizuire) | Făcut, 15.12.2026: `GIT_CI.md` și `CHECKLIST_REVIZUIRE.md` au dispărut; regulile `GIT` au textul vechi în câmpul „Detalii”, adăugat șablonului; procedurile de rulare din `GIT_CI.md` și `TESTE.md` sunt în anexa `Verificari_Rulare.md`; trimiterile din `AGENTS.md`, `CLAUDE.md`, instrucțiuni și skill-uri actualizate |
-| T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | De făcut |
+| T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | Făcut, 15.12.2026: 57 de reguli în zece fișiere, cu textul vechi neschimbat în „Detalii” (mutat de un script, nu rescris); `SQL-16` împărțită în `SQL-16a`–`SQL-16d`; `SQL-20` și `SP-13` direct în `05_ERP_Domain` (fișiere în lucru până la T7); motivul, exemplele și verificarea fiecărei reguli sunt scrise de Claude și nu au fost încă validate; toate sursele sunt deocamdată `DECIZIE-PROPRIE` |
 | T4 | `01_SQLServer`: confruntarea cu bibliografia (Sommarskog, ghidurile Microsoft, OWASP, DbUp); raport cu confirmări, conflicte, propuneri | Numai ce aprobă Aurelian | De făcut |
 | T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | De făcut |
 | T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | De făcut |
@@ -175,7 +175,9 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 
 ## 7. Rămase de făcut
 
-- Pașii T3–T11.
+- Pașii T4–T11.
+- Din T3: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor SQL sunt formulate de Claude; Aurelian le validează sau le corectează odată cu raportul bibliografiei (T4). 47 din cele 60 de blocuri au la Verificare numai „manual la revizuire”.
+- Din T3: indecșii `IX_SalesOrder_Payer` și `IX_SDN_Payer` încep cu `PayerPartnerId`, nu cu `CompanyId` (`SQL-16c`); de verificat la T4 dacă sunt abateri sau servesc unificării pe toate firmele, apoi de trecut ca excepție ori de corectat printr-o migrare.
 - Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7. Părțile 2–3 și anexele lui Sommarskog se deschid la T4.
 - Din T2: revizuirea, severitățile și cerința pasului sunt scrise, dar se aplică abia de la T9 (agentul și `build/prepare-review.ps1`); încadrările pe severități sunt propuse și se ajustează după T10. Interdicția de scriere în fișierele de reguli (DS10) se pune în permisiuni la T8.
 - Din T2: 30 de comentarii `eslint-disable` din interfață nu au motiv scris; forma excepției pentru regulile ESLint se stabilește la T6.

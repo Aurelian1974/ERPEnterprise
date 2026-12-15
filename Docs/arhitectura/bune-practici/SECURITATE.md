@@ -1,6 +1,6 @@
 # Bune practici · Securitate și GDPR în cod (`SEC-`)
 
-Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la intrări de la utilizator, importuri, fișiere încărcate, date personale, secrete și dependențe. Securitatea bazei de date (login, criptare pe coloană, audit imuabil) e în [proceduri SQL](SQL_PROCEDURI.md), `SP-19`–`SP-21`; secretele din configurare în [backend](BACKEND_NET.md), `NET-17`, `NET-18`.
+Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la intrări de la utilizator, importuri, fișiere încărcate, date personale, secrete și dependențe. Securitatea bazei de date (login, criptare pe coloană, audit imuabil) e în [securitatea bazei](01_SQLServer/Security.md), `SP-19`–`SP-21`; secretele din configurare în [backend](BACKEND_NET.md), `NET-17`, `NET-18`.
 
 | ID | Nivel | Regulă |
 | --- | --- | --- |

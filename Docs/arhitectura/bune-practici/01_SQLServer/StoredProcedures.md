@@ -1,0 +1,85 @@
+# Bune practici · SQL Server: proceduri stocate (`SP-`)
+
+Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo.
+
+- Se aplică la: proceduri noi sau modificate și apelurile lor din C#.
+- Versiune țintă: SQL Server 2022+
+- Reguli legate: [scrierea interogărilor](TSQLCoding.md), [tranzacții și erori](Transactions_ErrorHandling.md), [denumiri](Naming.md) (`SQL-05`), calculele fiscale (`SP-13`, în [bani și rotunjiri](../05_ERP_Domain/Money_Rounding.md)).
+
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+
+## SP-01 — Orice scriere de date de business trece printr-o procedură stocată a modulului care deține tabelul
+- Nivel: O
+- Detalii: Orice scriere de date de business trece printr-o procedură stocată a modulului care deține tabelul (P1). Citirile simple pot fi SQL parametrizat în clasa de interogări a modulului; citirile complexe (rapoarte, căutări cu multe filtre) sunt tot proceduri.
+- Motiv: Modulul rămâne singurul care își schimbă datele (P1), iar regulile de scriere stau într-un singur loc.
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Verificare: manual la revizuire
+
+## SP-02 — Fiecare procedură începe cu `SET NOCOUNT ON; SET XACT_ABORT ON;`
+- Nivel: O
+- Motiv: Fără `XACT_ABORT`, unele erori lasă tranzacția deschisă și pe jumătate făcută; `NOCOUNT` scoate mesajele de numărare a rândurilor.
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Verificare: manual la revizuire
+
+## SP-07 — Listele se trimit ca parametru tabelă (TVP), nu ca text separat prin virgulă și nu prin apeluri repetate
+- Nivel: O
+- Detalii: Listele (linii de document, ID-uri) se trimit ca parametru tabelă (TVP, `<schemă>.<Nume>List`, `SQL-05`), nu ca text separat prin virgulă și nu prin apeluri repetate. Tipurile generice existente (`core.IdList`, `core.BigIdList`) se refolosesc.
+- Motiv: Un TVP e tipizat și ajunge la server într-un singur drum, pe când textul despărțit trebuie desfăcut și convertit.
+- Sursă: DECIZIE-PROPRIE: documentul inițial (14.11.2026), precizat la revizuirea din 03.12.2026
+- Corect: `@Lines sales.PriceChangeLineList READONLY`, `@Ids core.IdList READONLY`
+- Greșit: `@Ids nvarchar(max) = N'1,2,3'`; o procedură apelată o dată pentru fiecare linie
+- Verificare: manual la revizuire
+
+## SP-25 — Orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el
+- Nivel: O
+- Detalii: Izolarea pe firmă: orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el, inclusiv la citirea după `Id` (`WHERE Id = @Id AND CompanyId = @CompanyId`), deci un `Id` al altei firme dă „nu există” (404), nu date. Valoarea vine din contextul cererii (`SEC-07`). Excepție: procedurile care lucrează declarat pe toate firmele (joburi, unificarea dublurilor), cu un comentariu care o spune (`SQL-16`).
+- Motiv: Un `Id` al altei firme, ghicit sau trimis în cerere, nu trebuie să întoarcă date (`SEC-07`).
+- Sursă: DECIZIE-PROPRIE: invarianta din `AGENTS.md`, regulă validată de Aurelian pe 15.12.2026 (DR5)
+- Corect: `WHERE Id = @InvoiceId AND CompanyId = @CompanyId`
+- Greșit: `WHERE Id = @InvoiceId`
+- Verificare: manual la revizuire; excepțiile poartă comentariul `-- SP-25, exceptie: …` ([excepții](../00_Proces/Exceptii.md)), iar inventarul lor e în [planul revizuirii](../PLAN-REVIZUIRE.md), secțiunea 5
+
+## Șablon de procedură
+
+(Fostul „Bune practici 3.5”, referit așa din documentele de modul.)
+
+```sql
+CREATE OR ALTER PROCEDURE sales.usp_Invoice_Validate
+    @CompanyId      int,
+    @InvoiceId      int,
+    @RowVersion     binary(8),
+    @UserId         int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;                                          -- SP-02
+
+    -- Tranzacția e deschisă de TransactionBehavior (SP-03)
+    DECLARE @Status tinyint, @CurrentVersion binary(8);
+
+    SELECT @Status = Status, @CurrentVersion = RowVersion
+    FROM sales.Invoice WITH (UPDLOCK, ROWLOCK)                  -- SP-16
+    WHERE Id = @InvoiceId AND CompanyId = @CompanyId;           -- SP-25
+
+    IF @Status IS NULL                                          -- și factura altei firme „nu există”
+        THROW 52001, N'Factura nu există.', 1;                 -- SP-04
+    IF @CurrentVersion <> @RowVersion
+        THROW 52002, N'Factura a fost modificată de alt utilizator.', 1;  -- SP-18
+    IF @Status <> 1 /* Draft */
+        THROW 52003, N'Doar o ciornă poate fi validată.', 1;
+
+    UPDATE sales.Invoice
+    SET Status      = 2 /* Posted */,
+        ValidatedAt = SYSUTCDATETIME(),
+        ValidatedBy = @UserId,
+        ModifiedAt  = SYSUTCDATETIME(),
+        ModifiedBy  = @UserId
+    WHERE Id = @InvoiceId AND CompanyId = @CompanyId;
+
+    SELECT Id, Number, Status, RowVersion                        -- SP-05
+    FROM sales.Invoice
+    WHERE Id = @InvoiceId AND CompanyId = @CompanyId;
+END;
+```
+
+Numărul se alocă înainte, în aceeași tranzacție, prin `core.usp_NumberSeries_Next` (02.01, flux 4.2); evenimentul se scrie în outbox de handler, tot în aceeași tranzacție.

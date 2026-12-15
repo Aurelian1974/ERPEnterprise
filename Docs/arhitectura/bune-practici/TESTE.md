@@ -1,6 +1,6 @@
 # Bune practici · Teste (`TST-`)
 
-Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la scrierea sau rularea testelor. Reguli legate: [Git și livrare](00_Proces/Git_Livrare.md) (`GIT-04`), [migrații](SQL_MIGRATII.md) (`MIG-07`).
+Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la scrierea sau rularea testelor. Reguli legate: [Git și livrare](00_Proces/Git_Livrare.md) (`GIT-04`), [migrații](01_SQLServer/Migrations.md) (`MIG-07`).
 
 Trimitere: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLEU.md), secțiunea 12 (criteriile A1–A22); „08” = [Instalare și actualizare](../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md).
 

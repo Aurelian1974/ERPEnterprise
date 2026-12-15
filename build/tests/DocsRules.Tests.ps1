@@ -27,12 +27,12 @@ BeforeAll {
     function New-Block([string] $Id, [string] $Source = 'DECIZIE-PROPRIE: asa lucram') {
         @"
 ## $Id — Enuntul regulii
-Nivel: O
-Motiv: Un motiv.
-Sursă: $Source
-Corect:   ``x``
-Greșit:   ``y``
-Verificare: manual la revizuire
+- Nivel: O
+- Motiv: Un motiv.
+- Sursă: $Source
+- Corect: ``x``
+- Greșit: ``y``
+- Verificare: manual la revizuire
 
 "@
     }
@@ -95,7 +95,7 @@ Describe 'Test-ErpPracticeRules' {
     }
 
     It 'cere campurile blocului si o sursa cunoscuta' {
-        $block = "## SQL-03 — Enunt`nNivel: X`nMotiv: m`nSursă: NECUNOSCUTA, MS-INDEX`n"
+        $block = "## SQL-03 — Enunt`n- Nivel: X`n- Motiv: m`n- Sursă: NECUNOSCUTA, MS-INDEX`n"
         $problems = @(Get-Problems @{
             'BUNE_PRACTICI.md'      = $Index
             'SURSE.md'              = $Sources
@@ -103,7 +103,7 @@ Describe 'Test-ErpPracticeRules' {
             '01_SQLServer/Naming.md' = $block
         })
         $problems | Should -HaveCount 3
-        $problems | Should -Contain "01_SQLServer/Naming.md: SQL-03 nu are 'Nivel: O' sau 'Nivel: R'."
+        $problems | Should -Contain "01_SQLServer/Naming.md: SQL-03 nu are '- Nivel: O' sau '- Nivel: R'."
         $problems | Should -Contain "01_SQLServer/Naming.md: SQL-03 nu are campul 'Verificare'."
         $problems | Should -Contain '01_SQLServer/Naming.md: SQL-03 citeaza sursa NECUNOSCUTA, care nu e in SURSE.md.'
     }
@@ -112,7 +112,7 @@ Describe 'Test-ErpPracticeRules' {
         Get-Problems @{
             'BUNE_PRACTICI.md' = $Index
             'SQL.md'           = "| ``SQL-01`` | O | a |`n| ``SQL-02`` | O | b |`n| ``SQL-03`` | O | c |"
-            '_SABLON.md'       = "``````text`n## SQL-01 — <enunt>`nNivel: O | R`n```````n"
+            '_SABLON.md'       = "``````text`n## SQL-01 — <enunt>`n- Nivel: O | R`n```````n"
         } | Should -BeNullOrEmpty
     }
 

@@ -8,18 +8,19 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Forma fișierelor din folderele `00
 # Bune practici · <Titlu> (`<PREFIX>-`)
 
 Parte din Bune practici (cu link spre indexul `../BUNE_PRACTICI.md`).
-Se aplică la: <tipuri de fișiere sau situații>
-Versiune țintă: <SQL Server 2022+ | .NET 10 | React 19, TypeScript 5.9>
-Reguli legate: <fișiere sau ID-uri din alte fișiere, citate, nu repetate>
+
+- Se aplică la: <tipuri de fișiere sau situații>
+- Versiune țintă: <SQL Server 2022+ | .NET 10 | React 19, TypeScript 5.9>
+- Reguli legate: <fișiere sau ID-uri din alte fișiere, citate, nu repetate>
 
 ## SQL-16a — <enunțul regulii, o propoziție>
-Nivel: O
-Detalii: <textul complet al regulii, când enunțul nu îl cuprinde; opțional>
-Motiv: <o propoziție: ce se strică fără regulă>
-Sursă: <ID din SURSE.md, mai multe despărțite prin virgulă> | DECIZIE-PROPRIE: <motivul sau decizia, cu dată>
-Corect:   <exemplu scurt, din proiect dacă există>
-Greșit:   <exemplu scurt>
-Verificare: <analizor | regulă ESLint | test | script | manual la revizuire>
+- Nivel: O
+- Detalii: <textul complet al regulii, când enunțul nu îl cuprinde; opțional>
+- Motiv: <o propoziție: ce se strică fără regulă>
+- Sursă: <ID din SURSE.md, mai multe despărțite prin virgulă> | DECIZIE-PROPRIE: <motivul sau decizia, cu dată>
+- Corect: <exemplu scurt, din proiect dacă există>
+- Greșit: <exemplu scurt>
+- Verificare: <analizor | regulă ESLint | test | script | manual la revizuire>
 ```
 
 ## Reguli de formă
@@ -27,6 +28,7 @@ Verificare: <analizor | regulă ESLint | test | script | manual la revizuire>
 | Ce | Cum |
 | --- | --- |
 | Titlul blocului | `## <ID> — <enunț>`, cu linie lungă (—) între ID și enunț. O regulă pe bloc. |
+| Câmpurile | Câte unul pe linie, ca listă cu liniuță (`- Nivel: O`), ca să nu se lipească într-un paragraf la afișare. |
 | `Nivel` | `O` (obligatoriu) sau `R` (recomandat), cu sensul din [index](BUNE_PRACTICI.md#cum-se-aplică). |
 | `Detalii` | Opțional: restul textului regulii, pe o singură linie, când enunțul dintr-o propoziție nu îl cuprinde. La migrare, textul vechi al regulii se păstrează aici neschimbat. |
 | `Motiv`, `Sursă`, `Verificare` | Obligatorii. `Corect` și `Greșit` se pun când regula are un exemplu de cod; exemplele lungi merg într-un bloc de cod sub câmp. |
@@ -35,4 +37,4 @@ Verificare: <analizor | regulă ESLint | test | script | manual la revizuire>
 | Identificatorul | Cel existent se păstrează. O regulă împărțită primește litere (`SQL-16a`, `SQL-16b`), iar citarea `SQL-16` le cuprinde pe toate. O regulă nouă ia următorul număr liber al prefixului; una retrasă își păstrează numărul, marcat „retrasă”. |
 | O singură definiție | Regula stă într-un singur fișier; celelalte o citează prin ID. |
 | Lungimea | Cel mult 150 de linii pe fișier. Procedurile de rulare și tabelele lungi stau în anexe, nu în blocuri de reguli. |
-| Stări de lucru | O regulă propusă din bibliografie sau din cod poartă `Stare: PROPUS` ori `Stare: DE CONFIRMAT` sub `Nivel` și nu se aplică până la validarea lui Aurelian. |
+| Stări de lucru | O regulă propusă din bibliografie sau din cod poartă `- Stare: PROPUS` ori `- Stare: DE CONFIRMAT` sub `Nivel` și nu se aplică până la validarea lui Aurelian. |

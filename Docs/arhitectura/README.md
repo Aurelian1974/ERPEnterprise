@@ -10,7 +10,8 @@ arhitectura/
 ├── RAMASE-GENERALE.md                 punctele scoase din planurile modulelor, în așteptarea unei decizii
 ├── bune-practici/                     ✓ validat · reguli SQL și cod, un fișier per parte (revizuirile din 03.12 și 15.12.2026 validate pe 15.12.2026)
 │   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
-│   ├── SQL_SCHEMA.md · SQL_PROCEDURI.md · SQL_MIGRATII.md
+│   ├── 01_SQLServer/                  denumiri, tipuri, chei, indecși, collation, interogări, proceduri, tranzacții și erori, migrații, securitate
+│   ├── 05_ERP_Domain/                 reguli de domeniu peste SQL, backend și interfață (în lucru)
 │   ├── BACKEND_NET.md · FRONTEND_REACT.md · TESTE.md
 │   ├── SECURITATE.md · SURSE.md · CHANGELOG.md
 │   └── 00_Proces/                     Git și livrare, checklist-ul, cerința și revizuirea unui pas, excepții

@@ -4,7 +4,7 @@ applyTo: '**/*.sql,**/*.Infrastructure/**/*.cs'
 ---
 # SQL si DbUp
 
-Surse (citeste numai partea atinsa, inclusiv nivelul O/R): [schema](../../Docs/arhitectura/bune-practici/SQL_SCHEMA.md) (`SQL-*`), [proceduri si plajele de erori](../../Docs/arhitectura/bune-practici/SQL_PROCEDURI.md) (`SP-*`), [migratii](../../Docs/arhitectura/bune-practici/SQL_MIGRATII.md) (`MIG-*`).
+Surse (citeste numai fisierul atins, inclusiv nivelul O/R), in [01_SQLServer](../../Docs/arhitectura/bune-practici/01_SQLServer/DatabaseDesign.md): `Naming`, `DataTypes`, `DatabaseDesign`, `IndexingStandard`, `Collation` (`SQL-*`); `StoredProcedures`, `TSQLCoding`, `Transactions_ErrorHandling` (cu plajele de erori), `Security` (`SP-*`); `Migrations` (`MIG-*`). O regula se gaseste cautand `## <ID>`.
 
 - Schema modulului obligatorie; nimic propriu in `dbo`. Tabele singular/PascalCase, coloane PascalCase, PK `Id`, FK `<Entitate>Id`; constrangeri/indecsi numiti explicit.
 - Preturi/cantitati/cursuri `decimal(19,6)`, valori/TVA `decimal(19,2)`; zile `date`, momente `datetime2(3)` UTC. Audit si `RowVersion` pe tabelele aplicabile.
@@ -15,7 +15,7 @@ Surse (citeste numai partea atinsa, inclusiv nivelul O/R): [schema](../../Docs/a
 - Text in `#temp`: `COLLATE DATABASE_DEFAULT`. Coduri utilizator: `CodeKey AS UPPER(Code) PERSISTED` cu index unic; nume utilizator lowercase; coduri tehnice comparate exact.
 - Cautare nume: `NameSearch` calculat/persistat cu collation CI_AI si index, cautare prefix SARGable. Nu aplica functii/`COLLATE` coloanei in `WHERE`.
 - Scrieri prin `schema.usp_Entitate_Actiune`; `SET NOCOUNT ON; SET XACT_ABORT ON;`, tranzactia aplicatiei, coloane explicite, TVP `<schema>.<Nume>List` pentru liste, SQL parametrizat si operatii pe seturi.
-- `THROW` din sub-plaja partii, in plaja modulului (`SQL_PROCEDURI`, sectiunea 5); nu deduce plajele din ordinea modulelor. Verifica `RowVersion` si blocarea pentru actualizari concurente. Fara apeluri externe in tranzactie.
+- `THROW` din sub-plaja partii, in plaja modulului (`Transactions_ErrorHandling`, la sfarsit); nu deduce plajele din ordinea modulelor. Verifica `RowVersion` si blocarea pentru actualizari concurente. Fara apeluri externe in tranzactie.
 - Calculele fiscale sunt in C# cu `IPrecisionService`; SQL stocheaza/verifica, nu implementeaza alte rotunjiri.
 - Migrare noua in `Database/Migrations` (`AAAA.LL.NNN_Descriere.sql`), forward-only; nu edita scripturi livrate. `Programmability` separat cu `CREATE OR ALTER`; seed idempotent; modificari compatibile cu datele existente.
 - Valideaza pe SQL Server real: baza CS pe un server case sensitive cu alt collation (`SQL_Latin1_General_CP1_CS_AS`; serverele CI sunt refuzate, D33), instalare curata si upgrade. Nu substitui SQLite/in-memory.

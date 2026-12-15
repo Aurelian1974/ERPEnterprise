@@ -13,7 +13,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 ## 2. Pentru fiecare schimbare de cod
 
-**SQL** ([schema](../SQL_SCHEMA.md), [proceduri](../SQL_PROCEDURI.md), [migrații](../SQL_MIGRATII.md))
+**SQL** ([schemă](../01_SQLServer/DatabaseDesign.md), [proceduri](../01_SQLServer/StoredProcedures.md), [migrații](../01_SQLServer/Migrations.md); toate fișierele în [index](../BUNE_PRACTICI.md))
 
 - [ ] Schema nouă respectă denumirile, tipurile și cheile (`SQL-01`–`SQL-20`).
 - [ ] SQL-ul e scris pentru baza case sensitive: identificatori exacți, `COLLATE DATABASE_DEFAULT` în `#t`, unicitate pe `CodeKey`, căutare pe `NameSearch` (`SQL-21`–`SQL-25`, `NET-21`).
@@ -61,9 +61,9 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 (Fostul „Bune practici 8.2”.)
 
-- [ ] Tabelele din secțiunea 7 (Schema SQL) respectă `SQL-01`–`SQL-25`; exemplele `CREATE TABLE` și procedurile respectă [șablonul de procedură](../SQL_PROCEDURI.md#4-șablon-de-procedură).
+- [ ] Tabelele din secțiunea 7 (Schema SQL) respectă `SQL-01`–`SQL-25`; exemplele `CREATE TABLE` și procedurile respectă [șablonul de procedură](../01_SQLServer/StoredProcedures.md#șablon-de-procedură).
 - [ ] Contractele din secțiunea 6 respectă `NET-01`, `NET-05`, `NET-14`, `NET-15`.
-- [ ] Erorile de business ale modulului au sub-plaja de coduri SQL a fiecărei părți (din [plaja modulului](../SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul)) și codurile stabile listate (`SP-04`, `NET-09`).
+- [ ] Erorile de business ale modulului au sub-plaja de coduri SQL a fiecărei părți (din [plaja modulului](../01_SQLServer/Transactions_ErrorHandling.md#plaje-de-coduri-de-eroare-sql-per-modul)) și codurile stabile listate (`SP-04`, `NET-09`).
 - [ ] Vederile publicate pentru Raportare au prefixul `vw_` și sunt declarate ca contract (`SQL-05`).
 - [ ] Criteriile de acceptare pot fi testate automat (`TST-01`).
 - [ ] Abaterile de la Bune practici sunt scrise explicit, cu motiv ([cum se aplică](../BUNE_PRACTICI.md#cum-se-aplică)).
