@@ -34,6 +34,7 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS19 | B4 și B5 după recomandarea raportului: mecanismul de criptare din `SP-20` se alege la 06 Securitate, cu `MS-SQLSEC` în față; `SP-16` spune că „optimized locking” nu se activează fără reanalizarea regulii. Ceilalți șase indecși ai unificării partenerilor de pe tabele pe firmă primesc aceeași abatere de la `SQL-16c` ca în DS16. `SP-04` rămâne neschimbată; `fin.usp_JournalEntry_Insert` și `fin.usp_JournalEntry_ReverseFromEvent` rămân cum sunt, ca excepție marcată (`-- SP-04, exceptie:`), pentru că un `THROW` ar compromite tranzacția în care consumatorul pune nota respinsă în coadă (C2, 4.1). | Aurelian, 15.12.2026 |
 | DS20 | `SP-26` primește verificare automată în `check-sql-scripts`: un `THROW` fără argumente e precedat de `;` (sau de `BEGIN`, `CATCH`, `ELSE`). | Aurelian, 15.12.2026 |
 | DS21 | Propunerile din lectura integrală a lui Sommarskog: D2 (a cincea condiție la `SP-27`: SQL dinamic în `TRY…CATCH` care retrimite), D3 (precizarea despre punctele de salvare în `SP-03`), D5 (`SET NOCOUNT ON` în declanșatoarele noi, la `SP-02`). | Aurelian, 15.12.2026 |
+| DS22 | Câmpurile Motiv, Corect, Greșit și Verificare scrise de Claude la T3, T5 și T6 sunt validate fără corecturi, pe tabelul celor 133 de blocuri de reguli; motivul lui `UI-14` rămâne trimiterea la decizia din 20.11.2026. | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -188,13 +189,9 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 ## 7. Rămase de făcut
 
 - Pașii T5 și T6 (bibliografia fiecăruia) și T7–T11.
-- Din T6: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `UI` sunt formulate de Claude și nevalidate. Motivul lui `UI-14` (fără fundal alb) trimite numai la decizia din 20.11.2026, pentru că rațiunea ei nu e scrisă nicăieri; de completat de Aurelian.
-- Din T5: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `NET`, `SEC` și `TST` sunt formulate de Claude și nevalidate, ca la SQL (T3).
 - Din T4b: `core.usp_ItemVariant_Generate` e probată numai prin comandă (`GenerateItemVariants`); ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție, deci alte ramuri cu eroare ale serviciilor apelate așa nu sunt probate în tranzacție.
 - Din T4: Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20` se discută la documentul 06 Securitate.
-- Validarea câmpurilor scrise de Claude: tabelul de lucru e în `artifacts/validare-campuri/VALIDARE-CAMPURI.md` (15.12.2026, în afara depozitului); corecturile lui Aurelian se aplică în fișierele de reguli.
 - Din T4: anexele lui Sommarskog (servere legate, CLR, Service Broker) sunt necitite: tehnologii nefolosite în proiect. Părțile 1–3 sunt citite integral, iar constatările D1–D6 sunt închise ([raport](RAPORT-BIBLIOGRAFIE-SQL.md), secțiunea 7).
-- Din T3: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor SQL sunt formulate de Claude; Aurelian le validează sau le corectează odată cu raportul bibliografiei (T4). 47 din cele 60 de blocuri au la Verificare numai „manual la revizuire”.
 - Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7.
 - Din T2: revizuirea, severitățile și cerința pasului sunt scrise, dar se aplică abia de la T9 (agentul și `build/prepare-review.ps1`); încadrările pe severități sunt propuse și se ajustează după T10. Interdicția de scriere în fișierele de reguli (DS10) se pune în permisiuni la T8.
 - Din T2: 30 de comentarii `eslint-disable` din interfață nu au motiv scris; forma excepției pentru regulile ESLint se stabilește la T6.
