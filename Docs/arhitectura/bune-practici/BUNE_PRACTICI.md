@@ -30,7 +30,7 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 | 20.11.2026 | Tema vizuală (`UI-13`–`UI-17`), garda modificărilor nesalvate (`UI-18`), precizări la `MIG-02` și `MIG-04` despre versionarea automată a scripturilor | Validat de Aurelian, 20.11.2026 |
 | 03.12.2026 | Împărțirea pe părți și [revizuirea din 03.12.2026](#revizuirea-din-03122026) (Claude) | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Revizuirea din 15.12.2026](#revizuirea-din-15122026) (Claude): `NET-22`–`NET-24`, `SP-22`–`SP-24`, `SQL-16`, `MIG-04` | Validat de Aurelian, 15.12.2026 |
-| 15.12.2026 | [Revizuirea de formă și concordanță](#revizuirea-de-formă-și-concordanță-din-15122026) (Claude), după [plan](PLAN-REVIZUIRE.md) | În lucru; schimbările de conținut sunt **propuse, de validat de Aurelian** |
+| 15.12.2026 | [Revizuirea de formă și concordanță](#revizuirea-de-formă-și-concordanță-din-15122026) (Claude), după [plan](PLAN-REVIZUIRE.md) | Regulile noi și precizările (`SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-04`, `SEC-06`, `SEC-07`) validate de Aurelian, 15.12.2026; lucrul rămas e în plan |
 
 ## Cum se aplică
 
@@ -71,22 +71,22 @@ Documentele scrise înainte de 03.12.2026 trimit la secțiunile documentului uni
 
 ## Revizuirea de formă și concordanță din 15.12.2026
 
-Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Rândurile marcate „propusă” schimbă conținutul unei reguli și sunt **de validat de Aurelian**; celelalte îndreaptă numai forma sau o trimitere rămasă în urmă.
+Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Regulile noi și precizările de conținut au fost validate de Aurelian pe 15.12.2026; celelalte rânduri îndreaptă numai forma sau o trimitere rămasă în urmă.
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
 | Index | Tabelul [Stare și istoric](#stare-și-istoric) în locul paragrafului din antet; nota despre ordinea identificatorilor | Starea validărilor nu se putea citi |
 | `MIG-07`, `TST-09` | „În CI” devine „la integrarea SQL (`GIT-04`)”; `MIG-07` numește testul de actualizare | Din 09.12.2026 verificările backend rulează local, din `build/eod.ps1` |
 | `GIT-04`, `TST-03`, `TST-08` | Regula în câteva fraze; procedura de rulare mutată în secțiuni proprii (`GIT_CI.md` 2, `TESTE.md` 2 și 3), deciziile în `GIT_CI.md` 3. Niciun fapt scos, în afară de „scanare de dependențe vulnerabile” din lista verificărilor, care nu rulează (pasul R9 din plan) | Regulile erau celule de 400–1000 de cuvinte, cu „CI la fiecare push” contrazis de verificările locale din 09.12.2026 |
-| `SP-25`, `SEC-07` (propuse) | Izolarea pe firmă: `@CompanyId` din context în orice procedură pe tabele pe firmă; o înregistrare a altei firme e 404 | Invarianta din `AGENTS.md` nu avea regulă cu identificator; 1.280 din 1.611 proceduri au deja `@CompanyId` |
-| `NET-25` (propusă) | Sumele ca text zecimal în contractele API, serializare strictă | `UI-05` o cerea numai în interfață; practica e în `CoreApiRegistration`. De verificat: câteva câmpuri `amount: number` din `schema.d.ts` (plan, secțiunea 4) |
-| `NET-26` (R, propusă) | Convențiile rutelor și ale numelor de operații | Practica din `.Api` nu era scrisă |
+| `SP-25`, `SEC-07` | Izolarea pe firmă: `@CompanyId` din context în orice procedură pe tabele pe firmă; o înregistrare a altei firme e 404 | Invarianta din `AGENTS.md` nu avea regulă cu identificator; 1.280 din 1.611 proceduri au deja `@CompanyId` |
+| `NET-25` | Sumele ca text zecimal în contractele API, serializare strictă | `UI-05` o cerea numai în interfață; practica e în `CoreApiRegistration`. De verificat: câteva câmpuri `amount: number` din `schema.d.ts` (plan, secțiunea 4) |
+| `NET-26` (R) | Convențiile rutelor și ale numelor de operații | Practica din `.Api` nu era scrisă |
 | `UI-12` | Precizarea despre DropDownList | Era numai în `frontend.instructions.md`, fără regulă-sursă |
-| `TST-10` (R, propusă) | Teste Vitest pentru interfață și Pester pentru scripturile de build | Rulează deja (`ci-web.yml`, `eod.ps1`), dar nicio regulă nu le numea |
-| `SEC-06` (propusă) | Antiforgery, 401/403 fără redirect, chei API | Regulile erau numai în 08, secțiunea 8, și în instrucțiunea de backend |
-| Checklist | Punctele pentru `NET-06`, `NET-07`, `NET-16`, `UI-05`, `UI-07`, `SEC-03`, `SEC-04`, `TST-09`, regulile propuse și grupul „Livrare” (`GIT-02`, `GIT-04`, „Rămase de făcut”) | Reguli obligatorii fără punct de verificare |
+| `TST-10` (R) | Teste Vitest pentru interfață și Pester pentru scripturile de build | Rulează deja (`ci-web.yml`, `eod.ps1`), dar nicio regulă nu le numea |
+| `SEC-06` | Antiforgery, 401/403 fără redirect, chei API | Regulile erau numai în 08, secțiunea 8, și în instrucțiunea de backend |
+| Checklist | Punctele pentru `NET-06`, `NET-07`, `NET-16`, `UI-05`, `UI-07`, `SEC-03`, `SEC-04`, `TST-09`, regulile noi și grupul „Livrare” (`GIT-02`, `GIT-04`, „Rămase de făcut”) | Reguli obligatorii fără punct de verificare |
 | `NET-13` | Creat `.editorconfig` în rădăcina depozitului (DR3 din plan) | Regula îl cerea, dar fișierul nu exista |
-| `SEC-04` (propusă) | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
+| `SEC-04` | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
 
 ## Revizuirea din 15.12.2026
 

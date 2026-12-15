@@ -12,14 +12,14 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] Actualizările concurente blochează rândul și verifică `RowVersion` (`SP-16`, `SP-18`).
 - [ ] Fiecare coloană filtrată de o procedură are index, inclusiv coloanele de rol și cele spre `core`, cu `CompanyId` în față (`SQL-16`).
 - [ ] Mutările în masă exclud conflictele cu indecșii unici; CTE-urile recursive au gardă; rapoartele pe partener sau articol citesc înregistrarea efectivă (`SP-22`–`SP-24`).
-- [ ] Procedurile pe tabele pe firmă primesc `@CompanyId` și filtrează după el (`SP-25`, propusă).
+- [ ] Procedurile pe tabele pe firmă primesc `@CompanyId` și filtrează după el (`SP-25`).
 - [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`).
 
 **Backend** ([backend](BACKEND_NET.md))
 
 - [ ] Comanda are modul, permisiune și audit declarate; endpoint-ul e subțire (`NET-03`, `NET-04`).
 - [ ] Handler-ul nu conține SQL și nu deschide conexiuni; tot I/O-ul e asincron, cu `CancellationToken` (`NET-06`, `NET-07`, `NET-16`).
-- [ ] Sumele circulă în API ca text; firma și utilizatorul vin din context, nu din cerere (`NET-25`, `SEC-07`, propuse).
+- [ ] Sumele circulă în API ca text; firma și utilizatorul vin din context, nu din cerere (`NET-25`, `SEC-07`).
 - [ ] Banii și cantitățile sunt `decimal`, rotunjite doar prin `IPrecisionService` (`NET-14`, `UI-05`).
 - [ ] Evenimentele pleacă prin outbox, în aceeași tranzacție; nimic extern în tranzacție (`SP-15`).
 - [ ] Consumatorii cer tranzacția dispecerului și nu deschid alta; contractele evenimentelor se schimbă aditiv (`NET-22`, `NET-24`).

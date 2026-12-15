@@ -20,7 +20,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLE
 | `SP-10` | O | Paginare: keyset (`WHERE Id > @AfterId ORDER BY Id`) pentru liste mari și exporturi; `OFFSET/FETCH` doar pentru ecrane cu număr de pagină, cu limită maximă de 500 de rânduri pe pagină. |
 | `SP-11` | R | Procedurile de căutare cu multe filtre opționale folosesc `OPTION (RECOMPILE)` sau SQL dinamic parametrizat (`SP-06`), ca să evite planuri proaste din parameter sniffing. |
 | `SP-12` | R | O procedură face un singur lucru. Logica reutilizată din mai multe proceduri stă într-o procedură internă sau o funcție inline (`RETURNS TABLE`); fără funcții scalare în interogări pe multe rânduri. |
-| `SP-25` | O | Izolarea pe firmă (propusă, 15.12.2026): orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el, inclusiv la citirea după `Id` (`WHERE Id = @Id AND CompanyId = @CompanyId`), deci un `Id` al altei firme dă „nu există” (404), nu date. Valoarea vine din contextul cererii (`SEC-07`). Excepție: procedurile care lucrează declarat pe toate firmele (joburi, unificarea dublurilor), cu un comentariu care o spune (`SQL-16`). |
+| `SP-25` | O | Izolarea pe firmă: orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el, inclusiv la citirea după `Id` (`WHERE Id = @Id AND CompanyId = @CompanyId`), deci un `Id` al altei firme dă „nu există” (404), nu date. Valoarea vine din contextul cererii (`SEC-07`). Excepție: procedurile care lucrează declarat pe toate firmele (joburi, unificarea dublurilor), cu un comentariu care o spune (`SQL-16`). |
 | `SP-13` | O | Calculele fiscale și contabile (TVA, rotunjiri, totaluri) se fac într-un singur loc: în C#, în handler, cu `IPrecisionService`. Procedura stochează și verifică (de exemplu `CHECK` că totalul = suma liniilor), nu recalculează cu alte reguli. |
 
 ## 2. Tranzacții și concurență
@@ -50,6 +50,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLE
 
 ```sql
 CREATE OR ALTER PROCEDURE sales.usp_Invoice_Validate
+    @CompanyId      int,
     @InvoiceId      int,
     @RowVersion     binary(8),
     @UserId         int
@@ -59,13 +60,13 @@ BEGIN
     SET XACT_ABORT ON;                                          -- SP-02
 
     -- Tranzacția e deschisă de TransactionBehavior (SP-03)
-    DECLARE @Status tinyint, @CompanyId int, @CurrentVersion binary(8);
+    DECLARE @Status tinyint, @CurrentVersion binary(8);
 
-    SELECT @Status = Status, @CompanyId = CompanyId, @CurrentVersion = RowVersion
+    SELECT @Status = Status, @CurrentVersion = RowVersion
     FROM sales.Invoice WITH (UPDLOCK, ROWLOCK)                  -- SP-16
-    WHERE Id = @InvoiceId;
+    WHERE Id = @InvoiceId AND CompanyId = @CompanyId;           -- SP-25
 
-    IF @Status IS NULL
+    IF @Status IS NULL                                          -- și factura altei firme „nu există”
         THROW 52001, N'Factura nu există.', 1;                 -- SP-04
     IF @CurrentVersion <> @RowVersion
         THROW 52002, N'Factura a fost modificată de alt utilizator.', 1;  -- SP-18
@@ -78,11 +79,11 @@ BEGIN
         ValidatedBy = @UserId,
         ModifiedAt  = SYSUTCDATETIME(),
         ModifiedBy  = @UserId
-    WHERE Id = @InvoiceId;
+    WHERE Id = @InvoiceId AND CompanyId = @CompanyId;
 
     SELECT Id, Number, Status, RowVersion                        -- SP-05
     FROM sales.Invoice
-    WHERE Id = @InvoiceId;
+    WHERE Id = @InvoiceId AND CompanyId = @CompanyId;
 END;
 ```
 
