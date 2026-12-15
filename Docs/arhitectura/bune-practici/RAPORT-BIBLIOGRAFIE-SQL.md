@@ -47,7 +47,7 @@ Necitite, deci fără efect asupra regulilor: cărțile (Ben-Gan, Davidson, Ambl
 
 Numărate pe 15.12.2026 în `src`, după textul scripturilor (1.623 de proceduri).
 
-**Decizii (Aurelian, 15.12.2026):** C1 și C2 aplicate așa cum sunt recomandate (DS13, DS14 din [plan](PLAN-STANDARDE.md), pasul T4a); C3 se verifică prin teste, ca pas separat (DS15, T4b); C4 rămâne ca abatere scrisă (DS16). Tabelul păstrează constatările de la data numărării. Îndreptare la C2: condiția `@@TRANCOUNT` apare în 23 de proceduri, din care 10 au și `BEGIN TRANSACTION`; 4 proceduri conțin `ROLLBACK` (trei dintre cele de la C3 și `fin.usp_JournalEntry_Insert`, care anulează până la un punct de salvare).
+**Decizii (Aurelian, 15.12.2026):** C1 și C2 aplicate așa cum sunt recomandate (DS13, DS14 din [plan](PLAN-STANDARDE.md), pasul T4a); C3 se verifică prin teste, ca pas separat (DS15, T4b); C4 rămâne ca abatere scrisă (DS16). Rezultatul la C3 (pasul T4b): defect real în `core.usp_ItemVariant_Ensure` și `core.usp_ItemVariant_Generate`, corectat și acoperit de test; celelalte patru proceduri retrimit eroarea și sunt în regulă. Tabelul păstrează constatările de la data numărării. Îndreptare la C2: condiția `@@TRANCOUNT` apare în 23 de proceduri, din care 10 au și `BEGIN TRANSACTION`; 4 proceduri conțin `ROLLBACK` (trei dintre cele de la C3 și `fin.usp_JournalEntry_Insert`, care anulează până la un punct de salvare).
 
 | Nr. | Regulă | Constatare | Recomandare |
 | --- | --- | --- | --- |

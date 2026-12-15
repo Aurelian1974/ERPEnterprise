@@ -2,6 +2,7 @@ using Dapper;
 using Erp.Core.Application.Items;
 using Erp.Core.Contracts;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Core.Tests.Sql;
 
@@ -173,6 +174,42 @@ public sealed partial class PartnerIntegrationTests
         var variants = (await Send(new GetItemVariants(item.Id))).Variants;
         Assert.Equal(2, variants.Count);   // modul imediat: o varianta pentru fiecare combinatie permisa
         Assert.All(variants, v => Assert.Equal(sizes["L"], v.Axis1ValueId));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.3.1")]
+    [Trait("Regula", "SP-27")]
+    public async Task A_default_variant_still_referenced_stays_and_new_variants_are_created_inside_the_callers_transaction()
+    {
+        var (sizeList, sizes) = await NewList("Mărimi", "S", "M");
+        var sizeAxis = await NewAxis("Mărime", sizeList);
+        var family = await Send(new SaveItemFamily(null, "FAM" + Tag(), "Șepci", null, true, null, sizeAxis, null, null, 1, false, null, null));
+
+        // Varianta implicita primeste un cod de bare inainte ca articolul sa aiba axe: nefolosita (FirstUsedAt NULL), dar referita.
+        var item = await Send(await NewItem(ItemCode(), "Șapcă"));
+        await Send(new SaveItemBarcode(null, item.Id, NewEan13(), 1, null, true, null));
+        await Send(new SetItemFamily(item.Id, family.Id));
+        await Send(new SaveItemModel(item.Id, [], [new SlotValueInput(1, sizes["S"]), new SlotValueInput(1, sizes["M"])], true));
+
+        // In tranzactia apelantului (ca in conducta comenzilor): varianta implicita nu poate fi stearsa, iar varianta noua se creeaza totusi.
+        var ensured = await InTransaction<IItemVariantService, EnsuredVariant>(service => service.EnsureAsync(item.Id, sizes["S"], null, null, Ct));
+        Assert.True(ensured.Created);
+        Assert.Equal(1, await Send(new GenerateItemVariants(item.Id)));
+
+        var variants = (await Send(new GetItemVariants(item.Id))).Variants;
+        Assert.Equal(3, variants.Count);
+        Assert.Contains(variants, v => v.Axis1ValueId is null);
+    }
+
+    private async Task<T> InTransaction<TService, T>(Func<TService, Task<T>> action) where TService : notnull
+    {
+        using var provider = Services(null, []);
+        await using var scope = provider.CreateAsyncScope();
+        var unit = scope.ServiceProvider.GetRequiredService<Erp.Core.Application.Abstractions.IUnitOfWork>();
+        await unit.BeginAsync(Ct);
+        var result = await action(scope.ServiceProvider.GetRequiredService<TService>());
+        await unit.CommitAsync(Ct);
+        return result;
     }
 
     private Task<EnsuredVariant> Ensure(int itemId, int? v1, int? v2, int? v3) =>

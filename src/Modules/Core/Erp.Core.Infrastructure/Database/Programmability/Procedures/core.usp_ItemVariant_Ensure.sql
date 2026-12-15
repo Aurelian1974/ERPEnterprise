@@ -36,13 +36,23 @@ BEGIN
     END;
 
     -- Varianta implicita (fara valori de axa) face loc primei variante cu valori, daca nu are coduri de bare, stoc sau miscari.
+    -- SP-27, exceptie: stergerea e o incercare; referintele din alte module (eroarea 547) nu se pot verifica din core. XACT_ABORT e oprit numai pe durata ei,
+    -- ca eroarea prinsa sa nu compromita tranzactia apelantului (altfel scrierea urmatoare ar da 3930).
     IF EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @ItemId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL AND FirstUsedAt IS NULL)
-    BEGIN TRY
-        DELETE FROM core.ItemVariant WHERE ItemId = @ItemId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL AND FirstUsedAt IS NULL;
-    END TRY
-    BEGIN CATCH
-        IF ERROR_NUMBER() <> 547 THROW;
-    END CATCH;
+    BEGIN
+        SET XACT_ABORT OFF;
+        BEGIN TRY
+            DELETE FROM core.ItemVariant WHERE ItemId = @ItemId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL AND FirstUsedAt IS NULL;
+        END TRY
+        BEGIN CATCH
+            IF ERROR_NUMBER() <> 547
+            BEGIN
+                SET XACT_ABORT ON;
+                THROW;
+            END;
+        END CATCH;
+        SET XACT_ABORT ON;
+    END;
 
     DECLARE @Code nvarchar(50) = core.fn_ItemVariantText(@SkuT, @ItemId, @Value1, @Value2, @Value3, 1);
     DECLARE @Name nvarchar(250) = core.fn_ItemVariantText(@NameT, @ItemId, @Value1, @Value2, @Value3, 0);

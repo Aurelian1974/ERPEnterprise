@@ -32,13 +32,23 @@ BEGIN
     IF (SELECT COUNT(*) FROM @Combos) > 500
         THROW 50021, N'Combinațiile permise ar crea peste 500 de variante; restrângeți valorile permise.', 1;
 
+    -- SP-27, exceptie: stergerea e o incercare; referintele din alte module (eroarea 547) nu se pot verifica din core. XACT_ABORT e oprit numai pe durata ei,
+    -- ca eroarea prinsa sa nu compromita tranzactia apelantului (altfel scrierea urmatoare ar da 3930).
     IF EXISTS (SELECT 1 FROM @Combos) AND EXISTS (SELECT 1 FROM core.ItemVariant WHERE ItemId = @ItemId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL AND FirstUsedAt IS NULL)
-    BEGIN TRY
-        DELETE FROM core.ItemVariant WHERE ItemId = @ItemId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL AND FirstUsedAt IS NULL;
-    END TRY
-    BEGIN CATCH
-        IF ERROR_NUMBER() <> 547 THROW;
-    END CATCH;
+    BEGIN
+        SET XACT_ABORT OFF;
+        BEGIN TRY
+            DELETE FROM core.ItemVariant WHERE ItemId = @ItemId AND Axis1ValueId IS NULL AND Axis2ValueId IS NULL AND Axis3ValueId IS NULL AND FirstUsedAt IS NULL;
+        END TRY
+        BEGIN CATCH
+            IF ERROR_NUMBER() <> 547
+            BEGIN
+                SET XACT_ABORT ON;
+                THROW;
+            END;
+        END CATCH;
+        SET XACT_ABORT ON;
+    END;
 
     UPDATE @Combos SET Code = core.fn_ItemVariantText(@SkuT, @ItemId, V1, V2, V3, 1), Name = core.fn_ItemVariantText(@NameT, @ItemId, V1, V2, V3, 0);
     IF EXISTS (SELECT 1 FROM @Combos AS c JOIN core.ItemVariant AS v ON v.CodeKey = UPPER(c.Code))

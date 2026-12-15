@@ -22,4 +22,5 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Cum se marchează o abatere de l
 ## 3. Starea de azi (15.12.2026)
 
 - 153 de proceduri poartă `-- SP-25, exceptie: …`, pe grupele din [planul revizuirii](../PLAN-REVIZUIRE.md), secțiunea 5.
+- `core.usp_ItemVariant_Ensure` și `core.usp_ItemVariant_Generate` poartă `-- SP-27, exceptie: …` (ștergerea variantei implicite e o încercare; `XACT_ABORT` e oprit numai pe durata ei).
 - 33 de folosiri `SuppressMessage` în `src` și 30 de comentarii `eslint-disable` în interfață (aproape toate `react-hooks/exhaustive-deps`), acestea din urmă fără motiv scris. Forma excepției pentru regulile ESLint se stabilește la pasul T6.
