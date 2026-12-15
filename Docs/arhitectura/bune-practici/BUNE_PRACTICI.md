@@ -23,7 +23,7 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 
 Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [jurnalul modificărilor](CHANGELOG.md); bibliografia verificată, în [surse](SURSE.md); forma unei reguli în fișierele pe subiecte, în [șablon](_SABLON.md).
 
-[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) și [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md), (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
+[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) , [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md) și [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md), (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
 
 ## Stare și istoric
 
@@ -37,6 +37,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 15.12.2026 | Restructurarea pe subiecte, după [plan](PLAN-STANDARDE.md): fundația (pasul T1: [șablonul regulii](_SABLON.md), [sursele](SURSE.md), [jurnalul modificărilor](CHANGELOG.md)); interfață (pasul T6, prima parte: folderele `03_React` și `04_TypeScript`, cu `UI-03` împărțită în două; din acest pas toate cele 124 de reguli sunt în fișiere pe subiecte); backend, securitate și teste (pasul T5, prima parte: folderul `02_CSharp` și trei fișiere din `05_ERP_Domain`, cu textul regulilor neschimbat); SQL (pasul T3: folderul `01_SQLServer`, zece fișiere în locul celor trei părți, cu textul regulilor neschimbat și `SQL-16` împărțită în patru); procesul (pasul T2: folderul `00_Proces`, cu `GIT-01`–`GIT-06` și checklist-ul mutate și cu revizuirea de către agent, propusă); textul regulilor a rămas neschimbat la mutare | În lucru |
 | 15.12.2026 | [Modificări după bibliografia SQL](CHANGELOG.md#modificări-după-bibliografia-sql-din-15122026) (Claude): `SP-03` rescrisă, `SP-02`, `SP-25` și `SP-26` verificate automat, reguli noi `SP-26`–`SP-28`, `SQL-26`, `MIG-08`; precizări la `SP-02`, `SP-03`, `SP-27` după lectura integrală a lui Sommarskog | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Modificări după bibliografia C#](CHANGELOG.md#modificări-după-bibliografia-c-din-15122026) (Claude): surse la `NET-16`, `NET-10`, `TST-02`; `NET-10` aliniată la RFC 9457; `TST-07` rescrisă; `NET-15` verificată automat; regulile noi `NET-27`, `NET-28` | Validat de Aurelian, 15.12.2026 |
+| 15.12.2026 | [Surse confirmate la bibliografia React](CHANGELOG.md#surse-confirmate-la-bibliografia-react-din-15122026) (Claude): `UI-03a` și `UI-01` au primit sursă; enunțurile neschimbate | Propus de Claude; diferențele, abaterile și propunerile din [raport](RAPORT-BIBLIOGRAFIE-REACT.md) așteaptă decizia lui Aurelian |
 
 ## Cum se aplică
 

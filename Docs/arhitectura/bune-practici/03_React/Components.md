@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: React 19, TypeScript 5.9, Syncfusion pentru React
 - Reguli legate: [date de pe server](State_DataFetching.md), [formulare](Forms_Validation.md), [temă](UI_DesignSystem.md), tiparul ecranelor (`UI-08`, în [documente validate](../05_ERP_Domain/Posting_Immutability.md)).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „10” = [Interfață și temă vizuală](../../10-interfata-tema/INTERFATA_TEMA.md). Regulile au fost mutate pe 15.12.2026 din `FRONTEND_REACT.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la a doua parte a pasului T6 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „10” = [Interfață și temă vizuală](../../10-interfata-tema/INTERFATA_TEMA.md). Regulile au fost mutate pe 15.12.2026 din `FRONTEND_REACT.md`, cu textul neschimbat în „Detalii”; confruntarea cu sursele: [raportul bibliografiei React](../RAPORT-BIBLIOGRAFIE-REACT.md).
 
 ## UI-02 — Organizare pe module și funcționalități, oglindă a backend-ului; un modul nelicențiat nu apare în meniu și nu se încarcă
 - Nivel: O

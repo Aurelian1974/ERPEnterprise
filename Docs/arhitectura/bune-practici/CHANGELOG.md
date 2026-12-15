@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Surse confirmate la bibliografia React din 15.12.2026
+
+Făcute de Claude după [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) (pasul T6 din [plan](PLAN-STANDARDE.md)). Enunțurile nu s-au schimbat; diferențele, abaterile și propunerile din raport așteaptă decizia lui Aurelian.
+
+| Regulă | Schimbare | Motiv |
+| --- | --- | --- |
+| `UI-03a` | Sursa: `TKDODO-QUERY` în locul deciziei proprii | Sursa citită integral confirmă regula |
+| `UI-01` | Sursa: `TSESLINT-CONFIGS` în locul deciziei proprii | Sursa confirmă configurarea comună, interdicția lui `any` și Prettier; `strict: true` rămâne decizie proprie |
+
 ## Modificări după bibliografia C# din 15.12.2026
 
 Făcute de Claude după [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md) (pasul T5 din [plan](PLAN-STANDARDE.md)). Diferențele, abaterile și propunerile din raport au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS23).
