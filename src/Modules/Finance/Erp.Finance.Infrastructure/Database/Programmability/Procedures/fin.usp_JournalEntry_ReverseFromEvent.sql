@@ -13,6 +13,8 @@ BEGIN
     -- Documentul stornat la sursa (C2 4.2): nota de storno a notei automate a documentului original, cu aceleasi conturi (sume negative sau
     -- parti inversate), nu o contare noua cu modelul de azi. Nu arunca pentru motivele de coada: intoarce (ErrorCode, ErrorMessage) — 0 reusita,
     -- 51849 eveniment deja contat, 51848 luna inchisa, -1 originalul nu are nota (apelantul decide) — apoi antetul notei.
+    -- SP-04, exceptie: motivele de coada se intorc ca rezultat, nu cu THROW; un THROW ar compromite tranzactia consumatorului, in care nota respinsa
+    -- se pune in coada de contare (C2 4.1).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

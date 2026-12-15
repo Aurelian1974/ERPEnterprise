@@ -24,6 +24,8 @@ BEGIN
     -- description, resolvedFrom, sourceLineRef}]. In tranzactia apelantului (consumatorul) lucreaza pe un punct de salvare, ca o nota respinsa sa
     -- fie anulata fara sa anuleze punerea in coada care urmeaza. @IsReclassification: nota de reclasificare trimisa de un modul (SourceKind 3; repartizarea
     -- soldurilor mijloacelor fixe pe analitice, 02.15 M4.1c), care poate atinge un cont cu analitice, ca sa mute soldul pe ele (C1 3.4).
+    -- SP-04, exceptie: motivele de coada se intorc ca rezultat, nu cu THROW; un THROW ar compromite tranzactia consumatorului, in care nota respinsa
+    -- se pune in coada de contare (C2 4.1).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

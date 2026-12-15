@@ -31,7 +31,7 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS16 | `IX_SalesOrder_Payer` și `IX_SDN_Payer` rămân cum sunt, ca abatere scrisă de la `SQL-16c`. | Aurelian, 15.12.2026 |
 | DS17 | Regulile propuse P1–P5 sunt validate: `SP-26`, `SP-27`, `SQL-26` (cu `CompanyId` rămas primul), `SP-28` (restrânsă la joburi și migrații), `MIG-08`. | Aurelian, 15.12.2026 |
 | DS18 | Izolarea pe firmă rămâne prin `@CompanyId` (`SP-25`), nu prin Row-Level Security, cu verificare automată în `build/check-sql-scripts.ps1`; procedurile rămân fără `TRY…CATCH` general (`SP-27`). | Aurelian, 15.12.2026 |
-| DS19 | B4 și B5 după recomandarea raportului: mecanismul de criptare din `SP-20` se alege la 06 Securitate, cu `MS-SQLSEC` în față; `SP-16` spune că „optimized locking” nu se activează fără reanalizarea regulii. Ceilalți șase indecși ai unificării partenerilor de pe tabele pe firmă primesc aceeași abatere de la `SQL-16c` ca în DS16. `SP-04` rămâne neschimbată; `fin.usp_JournalEntry_Insert` se aliniază la ea. | Aurelian, 15.12.2026 |
+| DS19 | B4 și B5 după recomandarea raportului: mecanismul de criptare din `SP-20` se alege la 06 Securitate, cu `MS-SQLSEC` în față; `SP-16` spune că „optimized locking” nu se activează fără reanalizarea regulii. Ceilalți șase indecși ai unificării partenerilor de pe tabele pe firmă primesc aceeași abatere de la `SQL-16c` ca în DS16. `SP-04` rămâne neschimbată; `fin.usp_JournalEntry_Insert` și `fin.usp_JournalEntry_ReverseFromEvent` rămân cum sunt, ca excepție marcată (`-- SP-04, exceptie:`), pentru că un `THROW` ar compromite tranzacția în care consumatorul pune nota respinsă în coadă (C2, 4.1). | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -190,7 +190,6 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 - Din T5: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `NET`, `SEC` și `TST` sunt formulate de Claude și nevalidate, ca la SQL (T3).
 - Din T4b: `core.usp_ItemVariant_Generate` e probată numai prin comandă (`GenerateItemVariants`); ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție, deci alte ramuri cu eroare ale serviciilor apelate așa nu sunt probate în tranzacție.
 - Din T4: Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20` se discută la documentul 06 Securitate.
-- Din T4a: `fin.usp_JournalEntry_Insert` și `fin.usp_JournalEntry_ReverseFromEvent` întorc motivele de respingere ca rând (`ErrorCode`, `ErrorMessage`), nu cu `THROW`. Aurelian a hotărât alinierea la `SP-04` (DS19), dar felul în care se face cere o decizie: cu `XACT_ABORT ON`, un `THROW` compromite tranzacția consumatorului, în care C2 (4.1) cere ca nota respinsă să fie pusă în coadă. Întrebare pusă pe 15.12.2026; neimplementat până la răspuns.
 - Din T4c: `SP-26` (`;` înaintea lui `THROW`) nu are verificare automată; căutarea din T4 a fost aproximativă.
 - Din T4: părțile 2–3 ale lui Sommarskog sunt citite numai parțial (secțiunile „Retry Logic” și SQL dinamic lipsesc); anexele, necitite.
 - Din T3: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor SQL sunt formulate de Claude; Aurelian le validează sau le corectează odată cu raportul bibliografiei (T4). 47 din cele 60 de blocuri au la Verificare numai „manual la revizuire”.
