@@ -43,7 +43,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 
 ### 2.3 GitHub și verificările dinaintea commitului
 
-- `ci-web.yml` rulează automat la schimbările de UI (`npm audit` pentru vulnerabilități critice, lint, formatare Prettier, tipuri, Vitest). O schimbare numai de documentație nu rulează CI.
+- `ci-web.yml` rulează automat la schimbările de UI (`npm audit` pentru vulnerabilități critice, lint, formatare Prettier, tipuri, folosirile greșite ale zecimalelor text (`npm run check:decimal`, `UI-05`), Vitest). O schimbare numai de documentație nu rulează CI.
 - `ci.yml` (backend, installer, integrare SQL) rulează doar la cerere (`workflow_dispatch`).
 - Dependabot (`.github/dependabot.yml`) deschide săptămânal PR-uri grupate pentru NuGet și npm și lunar pentru acțiunile GitHub (`SEC-04`). MediatR rămâne la 12.x (licența); Hangfire se actualizează manual, cu scriptul lui.
 - Scanarea dependențelor vulnerabile (`SEC-04`): `build/check-vulnerabilities.ps1` rulează din `eod.ps1` înainte de commit, pe toate pachetele NuGet (directe și tranzitive) și npm. O vulnerabilitate critică oprește livrarea; cele mai mici se afișează ca avertisment. O scanare care nu poate rula (fără rețea) oprește și ea livrarea.

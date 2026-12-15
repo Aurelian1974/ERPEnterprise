@@ -2,6 +2,7 @@
 # Verificarile rapide inainte de commit (cateva secunde), pe fisierele puse in commit; restul ramane in CI si build/eod.ps1.
 # Activare o data pe clona: git config core.hooksPath .githooks
 #  - interfata: ESLint pe fisierele .ts/.tsx schimbate din src/Web/erp-web (aceleasi reguli ca `npm run lint` din ci-web.yml) si Prettier pe fisierele din src/Web/erp-web (`npm run format:check`, UI-01);
+#  - interfata: folosirile gresite ale zecimalelor text (adunare, comparatie, egalitate intre texte; UI-05), `npm run check:decimal`, cand se schimba un .ts/.tsx din src;
 #  - documente: concordanta Bunelor practici cu configurarea agentilor (linkuri, intervale de reguli, limite, punti), build/check-docs.ps1;
 #  - SQL: verificarile kitului (MIG-01, MIG-02 fata de ultima versiune livrata, CREATE OR ALTER, UTF-8 fara BOM), build/check-sql-scripts.ps1.
 # xargs -n 40: linia de comanda Windows e limitata; un commit cu sute de fisiere (de exemplu o reformatare) se imparte in loturi.
@@ -20,6 +21,11 @@ if [ -n "$fmt" ]; then
   echo "pre-commit: Prettier pe $(printf '%s\n' "$fmt" | wc -l | tr -d ' ') fișier(e)"
   (cd src/Web/erp-web && printf '%s\n' "$fmt" | xargs -n 40 npx --no-install prettier --check --ignore-unknown --log-level warn) || {
     echo "pre-commit: fișiere neformatate (rulați npm run format în src/Web/erp-web)."; exit 1; }
+fi
+
+if printf '%s\n' "$staged" | grep -qE '^src/Web/erp-web/src/.+\.(ts|tsx)$'; then
+  echo "pre-commit: zecimalele text (UI-05)"
+  (cd src/Web/erp-web && node scripts/check-decimal-text.mjs) || exit 1
 fi
 
 if printf '%s\n' "$staged" | grep -qiE '\.sql$'; then

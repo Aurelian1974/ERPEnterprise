@@ -50,5 +50,8 @@ jobs:
       - name: Tipuri
         run: npm run typecheck
 
+      - name: Zecimalele text (UI-05)
+        run: npm run check:decimal
+
       - name: Teste
         run: npm test

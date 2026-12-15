@@ -10,7 +10,7 @@ Surse: [Bune practici UI](../../Docs/arhitectura/bune-practici/FRONTEND_REACT.md
 - Componentele UI din Syncfusion pentru React (`@syncfusion/ej2-react-*`), folosite prin componente comune proprii. Cheia de licenta numai din `SYNCFUSION_LICENSE` (`npx syncfusion-license activate`); niciodata in cod, configurare sau Git.
 - Pentru aplicatia React: TypeScript strict, fara `any`; formatare cu Prettier (`npm run format`); TanStack Query, React Hook Form + Zod; client API si tipuri generate din OpenAPI.
 - Organizare pe module/functionalitati, componente comune reutilizate; module nelicentiate neincarcate si absente din meniu. Nu duplica datele serverului in stare globala.
-- Sume/preturi/cantitati in JSON ca string. Fara calcule monetare cu `number`; previzualizare de pe server sau biblioteca zecimala cu aceleasi reguli; valoarea salvata este calculata pe server.
+- Sume/preturi/cantitati in JSON ca string. Fara calcule monetare cu `number`; previzualizare de pe server sau biblioteca zecimala cu aceleasi reguli; valoarea salvata este calculata pe server. Doua texte zecimale nu se aduna, nu se compara si nu se testeaza direct (`npm run check:decimal` le refuza): `sumAmounts` sau `Number(...)`.
 - UI in romana cu diacritice, texte in resurse, format numeric romanesc, date `zz.ll.aaaa`, Europe/Bucharest. Erori actionable si erori 400 legate de campuri.
 - Flux listare/filtrare -> fisa cu tab-uri -> istoric. Documente validate doar citire; actiuni dupa stare si permisiuni. Serverul ramane autoritatea pentru drepturi/licenta.
 - Orice salvare, peste tot, are feedback: notificare de succes (`useNotifier`) sau de eroare plus erorile pe camp (`UI-11`).

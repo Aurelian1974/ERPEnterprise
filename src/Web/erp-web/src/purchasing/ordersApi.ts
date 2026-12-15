@@ -259,11 +259,11 @@ export const orderLabel = (number: string | null, id: number) => number ?? `#${i
 /** Valoarea estimata a liniei; pretul si reducerea goale se iau din propunerea serverului (ca la salvare). */
 export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>, proposed?: ProposedPrice | null): number | null {
   const qty = parse(l.qty);
-  const price = l.unitPrice.trim() === '' ? (proposed?.unitPrice ?? Number.NaN) : parse(l.unitPrice);
+  const price = l.unitPrice.trim() === '' ? Number(proposed?.unitPrice ?? Number.NaN) : parse(l.unitPrice);
   if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0) return null;
-  const discount = l.discountPct.trim() === '' ? (proposed?.discountPct ?? 0) : parse(l.discountPct);
-  if (Number.isNaN(discount) || Number(discount) < 0 || Number(discount) > 100) return null;
-  return Math.round(qty * Number(price) * (1 - Number(discount) / 100) * 100) / 100;
+  const discount = l.discountPct.trim() === '' ? Number(proposed?.discountPct ?? 0) : parse(l.discountPct);
+  if (Number.isNaN(discount) || discount < 0 || discount > 100) return null;
+  return Math.round(qty * price * (1 - discount / 100) * 100) / 100;
 }
 
 /** Totalul estimat al liniilor cu pret si numarul lor; valorile oficiale le calculeaza serverul. */
