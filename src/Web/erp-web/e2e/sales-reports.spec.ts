@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { signInFirstTime } from './helpers';
+import { ensureSalesSettings } from './sales-fixture';
 
 // Vanzari V7.1: rapoartele, tintele, comisioanele, drumul documentului, jurnalul de exceptii si setarile lor (v7-01…v7-08), firma EXD (1).
 const company = 1;
@@ -21,6 +22,7 @@ async function apiHeaders(page: Page) {
 }
 
 test('Rapoarte: tabloul de bord, vânzări și marjă, nivelul de servire, drumul documentului și jurnalul de excepții se deschid', async ({ page }) => {
+  await ensureSalesSettings(page);
   await page.goto('/vanzari/rapoarte');
   await expect(page.getByRole('heading', { name: 'Tablou de bord vânzări' })).toBeVisible();
   await expect(page.locator('.kpi-label').filter({ hasText: 'Vânzare netă, luna curentă' })).toBeVisible();

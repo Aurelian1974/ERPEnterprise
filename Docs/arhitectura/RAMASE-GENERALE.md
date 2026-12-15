@@ -19,8 +19,8 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | R3 | `AgentsPage.tsx`: numele agentului are `maxLength={100}`, coloana are 150 | Standarde §7 (T10) | Făcut (G1, 15.12.2026) |
 | R4 | `build/eod.ps1` judecă Pester după `FailedCount`: un fișier de test care nu se încarcă nu oprește livrarea | Standarde §7 (T9) | Făcut (G2, 15.12.2026) |
 | R5 | `build/ReviewChecks.psm1` nu rulează verificarea Prettier și nici testele E2E (jurnalul revizuirii nu le dovedește); ieșirea cu 2 fără cerință și șablonul `-Init` nu au test | Standarde §7 (T9, T11) | Făcut (G2, 15.12.2026: Prettier și testele; E2E e R82) |
-| R6 | Fișierele din `e2e` citesc răspunsurile cu tipuri scrise de mână, care pot contrazice contractul (sume declarate `number`) | Standarde §7 (T11) | De făcut |
-| R7 | `sales-pricing.spec.ts` și `sales-reports.spec.ts` pică rulate singure (depind de ordinea suitei) | Revizuire §4 | De făcut |
+| R6 | Fișierele din `e2e` citesc răspunsurile cu tipuri scrise de mână, care pot contrazice contractul (sume declarate `number`) | Standarde §7 (T11) | Făcut (G3, 15.12.2026: toate tipurile scrise de mână comparate cu contractul; nicio zecimală declarată `number`, fără schimbări de cod) |
+| R7 | `sales-pricing.spec.ts` și `sales-reports.spec.ts` pică rulate singure (depind de ordinea suitei) | Revizuire §4 | Făcut (G3, 15.12.2026: testele cer singure setările de vânzări) |
 | R8 | Verificarea automată a regulii `UI-03b`: regenerarea tipurilor API și compararea cu `schema.d.ts` în mediul E2E | Standarde §7 (DS26, F5) | De făcut |
 | R9 | Data UTC folosită ca „azi” nu e prinsă automat (`NET-29` verifică numai fusul) | Standarde §7 (T7) | De făcut |
 | R10 | Afișările și estimările din interfață care citesc încă zecimalele text cu `Number` (valoarea liniei înainte de salvare, procente) | Revizuire §4 | De făcut |
@@ -28,6 +28,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | R12 | Conversiile `String(...)` scoase la T11 se sprijină numai pe tipurile generate: de probat cu suita E2E completă | Standarde §7 (T11) | De făcut |
 | R81 | Din revizuirea G1: câmpul `Today` nefolosit în `SalesCreditIntegrationTests`; `SalesAnalysisIntegrationTests` citește `sales.SalesAgent` fără `CompanyId`; `DateTime.UtcNow` ca moment în `DeliveryLogisticsIntegrationTests` (de văzut dacă regula `TimeProvider` se aplică testelor) | Revizuirea G1 | De făcut |
 | R82 | Testele E2E nu intră în `prepare-review` (durează zeci de minute), deci jurnalul revizuirii nu le dovedește: lăsate în afară la G2, propunere aplicată; de revăzut de Aurelian | Standarde §7 (T11); G2 | De revăzut |
+| R83 | Tabloul de bord al vânzărilor rămâne pe „Se încarcă…” când serverul răspunde 409 „Vânzările nu sunt inițializate pentru firmă” (firmă creată fără evenimentul de firmă, cum e cea demonstrativă): de arătat eroarea sau de inițializat la citire | Pasul G3 | De făcut |
 | R70 | `eslint.config.js` ia regulile din `recommendedTypeChecked` prin ultimul element al setului: de legat de numele configurării, nu de poziție | Standarde §7 (T11) | De făcut |
 | R71 | `prepare-review.ps1` rulează din nou compilarea și testele pe care le rulează și `eod.ps1` (timpul unui pas cu cod crește cu durata lor) | Standarde §7 (T9) | De făcut |
 | R72 | Proba agentului de revizuire, cazurile neprobate: un defect fără model corect alături, `NET-14`, o migrare, un diff mare, o excepție cu motiv slab | Standarde §7 (T10) | De făcut |

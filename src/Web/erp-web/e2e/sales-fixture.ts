@@ -5,6 +5,15 @@ import { newFiscalCode } from './helpers';
 export const company = 1;
 export const toast = (page: Page, text: string | RegExp) => page.locator('.e-toast .e-toast-content').filter({ hasText: text });
 
+/**
+ * Vanzarile firmei, initializate: baza demonstrativa nu trece prin evenimentul de firma, deci setarile implicite, seriile si lista
+ * BAZA apar la prima citire a setarilor. Un test care are nevoie de ele le cere singur, ca sa nu depinda de ordinea suitei.
+ */
+export async function ensureSalesSettings(page: Page): Promise<void> {
+  const settings = await page.request.get('/api/sales/settings', { headers: { 'X-Company-Id': String(company) } });
+  expect(settings.ok(), await settings.text()).toBeTruthy();
+}
+
 /** Un client nou (persoana juridica din Cluj, cu conditiile de vanzare), creat prin API cu sesiunea paginii. */
 export async function newCustomer(page: Page): Promise<{ id: number; name: string; code: string }> {
   const code = `E2E${Date.now().toString(36).slice(-6).toUpperCase()}`;

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { signInFirstTime } from './helpers';
+import { ensureSalesSettings } from './sales-fixture';
 
 // Datele demonstrative ale bazei de dezvoltare (build/dev-sample-data.sql): firma EXD (1).
 const company = 1;
@@ -12,6 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare cu istoricul, iar prețul articolului arată lista găsită', async ({ page }) => {
   const code = `E2E${Date.now().toString(36).slice(-6).toUpperCase()}`;
+  await ensureSalesSettings(page);
   await page.goto('/vanzari/preturi');
   await expect(page.getByRole('heading', { name: 'Liste de prețuri', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^BAZA/ })).toBeVisible();
