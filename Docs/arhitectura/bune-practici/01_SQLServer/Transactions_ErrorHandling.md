@@ -79,7 +79,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Sursă: SOMMARSKOG-ERR
 - Corect: `ROLLBACK TRANSACTION; THROW;`
 - Greșit: `ROLLBACK TRANSACTION` urmat pe rândul următor de `THROW`
-- Verificare: manual la revizuire
+- Verificare: `build/check-sql-scripts.ps1`, din hook-ul pre-commit și din `eod.ps1`, pentru `THROW` fără argumente (retrimiterea, singura care se pierde în tăcere; cu argumente, greșeala dă eroare la crearea procedurii)
 
 ## SP-27 — Procedurile nu prind erori ca să continue și nu au `TRY…CATCH` general
 - Nivel: O

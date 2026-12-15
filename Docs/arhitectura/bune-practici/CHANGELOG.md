@@ -4,13 +4,14 @@ Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă,
 
 ## Modificări după bibliografia SQL din 15.12.2026
 
-Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS19).
+Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS20).
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
 | `SP-03` | Rescrisă: o procedură cu mai multe scrieri poate deschide tranzacție proprie, necondiționat, cu `XACT_ABORT ON`; nu face `ROLLBACK` al tranzacției apelantului; tiparul `@@TRANCOUNT` nu mai e cerut | Textul vechi interzicea tranzacțiile proprii, dar 172 de proceduri le au; `BEGIN`/`COMMIT` imbricate doar numără (`SOMMARSKOG-ERR`) |
 | `SP-02` | Verificare automată în `build/check-sql-scripts.ps1`; 867 de proceduri completate cu `SET XACT_ABORT ON` | Regula era respectată numai de 756 din 1.623 de proceduri |
 | `SP-26` | Nouă (R): instrucțiunea dinaintea lui `THROW` se încheie cu `;` | `SOMMARSKOG-ERR`; propunerea P1 |
+| `SP-26` | Verificare automată în `build/check-sql-scripts.ps1` pentru `THROW` fără argumente (DS20) | Căutarea precisă din 15.12.2026: 6 retrimiteri, toate corecte; verificarea le ține așa |
 | `SP-27` | Nouă (O): fără erori prinse ca să se continue și fără `TRY…CATCH` general; cele patru condiții care îl înlocuiesc | Propunerea P2 și diferența B1 față de `SOMMARSKOG-ERR` |
 | `SP-28` | Nouă (R): curățările și completările în masă din joburi lucrează în loturi | `MS-LOCKING`; propunerea P4, restrânsă la joburi și migrații |
 | `SQL-26` | Nouă (R): ordinea coloanelor într-un index compus | `MS-INDEX`; propunerea P3, cu `CompanyId` rămas primul |

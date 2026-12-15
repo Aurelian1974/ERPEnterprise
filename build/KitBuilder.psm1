@@ -143,6 +143,17 @@ function Test-KitScripts {
             $errors.Add("${relative}: o procedură începe cu SET NOCOUNT ON; SET XACT_ABORT ON; (SP-02).")
         }
 
+        # SP-26: THROW nu e cuvant rezervat; dupa o instructiune neincheiata, retrimiterea (THROW fara argumente) e citita ca parte a ei si se pierde.
+        if ($item.Kind -eq 'Programmability') {
+            foreach ($match in [regex]::Matches($code, '(?i)(\S+)\s+THROW(?=\s*(;|END\b|$))')) {
+                $previous = $match.Groups[1].Value
+                if (-not $previous.EndsWith(';') -and $previous -notmatch '(?i)^(BEGIN|CATCH|ELSE)$') {
+                    $errors.Add("${relative}: THROW fără argumente vine după o instrucțiune neîncheiată cu ';' (SP-26).")
+                    break
+                }
+            }
+        }
+
         if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and $companyTables.Count -gt 0 -and
             $code -notmatch '@CompanyId\b' -and $text -notmatch 'SP-25, exceptie') {
             foreach ($match in [regex]::Matches($code, '\b(\w+)\.\[?(\w+)\]?')) {

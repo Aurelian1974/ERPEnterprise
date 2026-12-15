@@ -83,6 +83,17 @@ Describe 'Test-KitScripts' {
         $errors[0] | Should -Match 'usp_A.*sales\.SalesOrder.*SP-25'
     }
 
+    It 'cere ; inaintea unui THROW fara argumente (SP-26)' {
+        $head = 'AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; BEGIN TRY SELECT 1; END TRY BEGIN CATCH'
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_A.sql" "CREATE OR ALTER PROCEDURE core.usp_A $head IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION`n THROW; END CATCH; END;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_B.sql" "CREATE OR ALTER PROCEDURE core.usp_B $head IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;`n THROW; END CATCH; END;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_C.sql" "CREATE OR ALTER PROCEDURE core.usp_C $head THROW; END CATCH; IF 1 = 0 THROW 50001, N'x', 1; END;"
+
+        $errors = Test-KitScripts -RepoRoot $repo
+        $errors.Count | Should -Be 1
+        $errors[0] | Should -Match 'usp_A.*SP-26'
+    }
+
     It 'refuza referintele la dbo. in afara msdb si master: <Sql>' -ForEach @(
         @{ Sql = 'SELECT * FROM dbo.Company;' }
         @{ Sql = 'SELECT * FROM [dbo].[Company];' }

@@ -32,6 +32,7 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS17 | Regulile propuse P1–P5 sunt validate: `SP-26`, `SP-27`, `SQL-26` (cu `CompanyId` rămas primul), `SP-28` (restrânsă la joburi și migrații), `MIG-08`. | Aurelian, 15.12.2026 |
 | DS18 | Izolarea pe firmă rămâne prin `@CompanyId` (`SP-25`), nu prin Row-Level Security, cu verificare automată în `build/check-sql-scripts.ps1`; procedurile rămân fără `TRY…CATCH` general (`SP-27`). | Aurelian, 15.12.2026 |
 | DS19 | B4 și B5 după recomandarea raportului: mecanismul de criptare din `SP-20` se alege la 06 Securitate, cu `MS-SQLSEC` în față; `SP-16` spune că „optimized locking” nu se activează fără reanalizarea regulii. Ceilalți șase indecși ai unificării partenerilor de pe tabele pe firmă primesc aceeași abatere de la `SQL-16c` ca în DS16. `SP-04` rămâne neschimbată; `fin.usp_JournalEntry_Insert` și `fin.usp_JournalEntry_ReverseFromEvent` rămân cum sunt, ca excepție marcată (`-- SP-04, exceptie:`), pentru că un `THROW` ar compromite tranzacția în care consumatorul pune nota respinsă în coadă (C2, 4.1). | Aurelian, 15.12.2026 |
+| DS20 | `SP-26` primește verificare automată în `check-sql-scripts`: un `THROW` fără argumente e precedat de `;` (sau de `BEGIN`, `CATCH`, `ELSE`). | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -190,7 +191,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 - Din T5: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `NET`, `SEC` și `TST` sunt formulate de Claude și nevalidate, ca la SQL (T3).
 - Din T4b: `core.usp_ItemVariant_Generate` e probată numai prin comandă (`GenerateItemVariants`); ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție, deci alte ramuri cu eroare ale serviciilor apelate așa nu sunt probate în tranzacție.
 - Din T4: Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20` se discută la documentul 06 Securitate.
-- Din T4c: `SP-26` (`;` înaintea lui `THROW`) nu are verificare automată; căutarea precisă din 15.12.2026 nu a găsit abateri ([raport](RAPORT-BIBLIOGRAFIE-SQL.md), 7.1). Verificarea automată în `check-sql-scripts` e propusă, la decizia lui Aurelian.
+- Validarea câmpurilor scrise de Claude: tabelul de lucru e în `artifacts/validare-campuri/VALIDARE-CAMPURI.md` (15.12.2026, în afara depozitului); corecturile lui Aurelian se aplică în fișierele de reguli.
 - Din T4: părțile 1–3 ale lui Sommarskog sunt citite integral (15.12.2026; [raport](RAPORT-BIBLIOGRAFIE-SQL.md), secțiunea 7); anexele (servere legate, CLR, Service Broker), necitite. Așteaptă decizia lui Aurelian propunerile D2 (SQL dinamic, a cincea condiție la `SP-27`), D3 (precizarea despre punctele de salvare în `SP-03`) și D5 (`SET NOCOUNT ON` în declanșatoare). De verificat (D6): apelurile `ExecuteScalar` din C# ale căror proceduri mai execută instrucțiuni după primul `SELECT`.
 - Din T3: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor SQL sunt formulate de Claude; Aurelian le validează sau le corectează odată cu raportul bibliografiei (T4). 47 din cele 60 de blocuri au la Verificare numai „manual la revizuire”.
 - Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7.
