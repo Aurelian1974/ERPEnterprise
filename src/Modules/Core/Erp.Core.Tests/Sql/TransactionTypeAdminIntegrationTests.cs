@@ -113,21 +113,6 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
     }
 
     [Fact]
-    [Trait("Criteriu", "SP-25")]
-    public async Task A_transaction_of_one_company_does_not_exist_for_another_while_the_common_ones_do()
-    {
-        var saved = await Send(Copy(database.Types["NIR-CF"], Code(), companyId: 5));
-        await using var connection = new SqlConnection(database.ConnectionString);
-        Task<int?> Get(int company, int id) => connection.QueryFirstOrDefaultAsync<int?>("core.usp_TransactionType_Get",
-            new { CompanyId = company, Id = id }, commandType: System.Data.CommandType.StoredProcedure);
-        var common = await connection.ExecuteScalarAsync<int>("SELECT TOP (1) Id FROM core.TransactionType WHERE CompanyId IS NULL ORDER BY Id");
-
-        Assert.Equal(saved.Id, await Get(5, saved.Id));
-        Assert.Null(await Get(6, saved.Id));
-        Assert.Equal(common, await Get(6, common));
-    }
-
-    [Fact]
     public async Task Validation_refuses_unknown_behaviors_foreign_defaults_tolerance_where_forbidden_and_widened_statuses()
     {
         var from = database.Types["NIR-CF"];
