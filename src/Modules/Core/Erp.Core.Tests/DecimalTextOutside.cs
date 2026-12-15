@@ -1,4 +1,4 @@
-namespace Erp.Elsewhere;
+namespace Elsewhere;
 
-/// <summary>Un tip din afara modulelor trecute la text (DecimalTextTests): namespace-ul testelor Nucleului ar fi socotit trecut.</summary>
+/// <summary>Un tip din afara spatiilor de nume ale aplicatiei (DecimalTextTests): zecimalele lui raman numere JSON.</summary>
 public sealed record Outside(decimal Value);

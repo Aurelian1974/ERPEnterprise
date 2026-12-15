@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Erp.Core.Api;
 using Erp.Core.Contracts;
-using Erp.Elsewhere;
+using Elsewhere;
 
 namespace Erp.Core.Tests;
 
@@ -18,7 +18,7 @@ public sealed class DecimalTextTests
 
     [Fact]
     [Trait("Criteriu", "NET-25")]
-    public void A_decimal_of_a_migrated_module_is_written_as_text_without_trailing_zeros()
+    public void A_decimal_of_the_application_is_written_as_text_without_trailing_zeros()
     {
         var json = JsonSerializer.Serialize(new GenerationPick("Purchasing.Order", 1, 2, 12.500000m, null, 1234567890123.40m), Options);
 
@@ -30,7 +30,7 @@ public sealed class DecimalTextTests
 
     [Fact]
     [Trait("Criteriu", "NET-25")]
-    public void A_decimal_of_a_migrated_module_is_read_from_text_and_refused_as_a_number()
+    public void A_decimal_of_the_application_is_read_from_text_and_refused_as_a_number()
     {
         const string Text = """{"sourceDocumentType":"Purchasing.Order","sourceDocumentId":1,"sourceLineId":2,"qty":"0.000001","amount":null,"amountRon":"-3.10"}""";
         var pick = JsonSerializer.Deserialize<GenerationPick>(Text, Options)!;
@@ -43,7 +43,7 @@ public sealed class DecimalTextTests
 
     [Fact]
     [Trait("Criteriu", "NET-25")]
-    public void Types_outside_the_migrated_modules_keep_the_json_number()
+    public void Types_outside_the_application_keep_the_json_number()
     {
         Assert.Equal("""{"value":1.5}""", JsonSerializer.Serialize(new Outside(1.5m), Options));
         Assert.False(DecimalText.Applies(typeof(Outside), typeof(decimal)));

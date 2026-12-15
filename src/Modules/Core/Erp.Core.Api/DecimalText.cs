@@ -7,22 +7,22 @@ namespace Erp.Core.Api;
 
 /// <summary>
 /// Sumele, preturile, cantitatile si cursurile circula in API ca text zecimal (NET-25): proprietatile <c>decimal</c> ale tipurilor din modulele
-/// trecute se scriu si se citesc ca sir cu punct zecimal, fara pierderea de precizie a numarului JSON. Trecerea se face modul cu modul
-/// (planul revizuirii, pasul R13): lista de mai jos creste cu fiecare pas, iar la sfarsit regula devine generala.
+/// aplicatiei se scriu si se citesc ca sir cu punct zecimal, fara pierderea de precizie a numarului JSON. Regula e generala: orice tip din
+/// spatiile de nume <c>Erp.*</c>, deci un camp <c>decimal</c> nou ajunge text fara alta lucrare (planul revizuirii, pasul R13).
 /// </summary>
 public static class DecimalText
 {
-    /// <summary>Prefixele de namespace ale modulelor al caror contract foloseste deja text pentru zecimale.</summary>
-    private static readonly string[] MigratedNamespaces = ["Erp.Core.", "Erp.Finance.", "Erp.FixedAssets.", "Erp.Integrations.", "Erp.Inventory.", "Erp.Purchasing.", "Erp.Sales."];
+    /// <summary>Prefixul spatiilor de nume ale aplicatiei; tipurile din afara lor (biblioteci, cadru) raman cum le scrie serializatorul.</summary>
+    private const string ApplicationNamespace = "Erp.";
 
     private static readonly Converter Value = new();
     private static readonly NullableConverter NullableValue = new();
 
-    /// <summary>Tipul apartine unui modul trecut la text.</summary>
+    /// <summary>Tipul apartine aplicatiei.</summary>
     public static bool IsMigrated(Type? declaringType) =>
-        declaringType?.Namespace is { } ns && MigratedNamespaces.Any(p => ns.StartsWith(p, StringComparison.Ordinal));
+        declaringType?.Namespace is { } ns && ns.StartsWith(ApplicationNamespace, StringComparison.Ordinal);
 
-    /// <summary>Proprietatea este o zecimala a unui tip trecut la text.</summary>
+    /// <summary>Proprietatea este o zecimala a unui tip al aplicatiei.</summary>
     public static bool Applies(Type? declaringType, Type propertyType) =>
         (propertyType == typeof(decimal) || propertyType == typeof(decimal?)) && IsMigrated(declaringType);
 
