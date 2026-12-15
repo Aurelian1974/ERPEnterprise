@@ -18,13 +18,14 @@ public sealed class DecimalTextTests
 
     [Fact]
     [Trait("Criteriu", "NET-25")]
-    public void A_decimal_of_a_migrated_module_is_written_as_text_with_its_scale()
+    public void A_decimal_of_a_migrated_module_is_written_as_text_without_trailing_zeros()
     {
-        var json = JsonSerializer.Serialize(new GenerationPick("Purchasing.Order", 1, 2, 12.500000m, null, 1234567890123.45m), Options);
+        var json = JsonSerializer.Serialize(new GenerationPick("Purchasing.Order", 1, 2, 12.500000m, null, 1234567890123.40m), Options);
 
-        Assert.Contains("\"qty\":\"12.500000\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"qty\":\"12.5\"", json, StringComparison.Ordinal);
         Assert.Contains("\"amount\":null", json, StringComparison.Ordinal);
-        Assert.Contains("\"amountRon\":\"1234567890123.45\"", json, StringComparison.Ordinal);
+        Assert.Equal(["0", "100", "-0.000001", "0.5"], new[] { 0.00m, 100.00m, -0.000001m, 0.50m }.Select(DecimalText.Format));
+        Assert.Contains("\"amountRon\":\"1234567890123.4\"", json, StringComparison.Ordinal);
     }
 
     [Fact]

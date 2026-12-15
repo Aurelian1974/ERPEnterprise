@@ -23,8 +23,8 @@ describe('pricing helpers (V2.1)', () => {
   });
 
   it('the rounding text shows the step, the ending and the direction', () => {
-    expect(roundingText({ roundingStep: 0.05, roundingEnding: null, roundingDirection: Direction.nearest })).toBe('0,05 ≈');
-    expect(roundingText({ roundingStep: 1, roundingEnding: 0.99, roundingDirection: Direction.up })).toBe('1 / ,99 ↑');
+    expect(roundingText({ roundingStep: '0.05', roundingEnding: null, roundingDirection: Direction.nearest })).toBe('0,05 ≈');
+    expect(roundingText({ roundingStep: '1', roundingEnding: '0.99', roundingDirection: Direction.up })).toBe('1 / ,99 ↑');
     expect(roundingText({ roundingStep: null, roundingEnding: null, roundingDirection: null })).toBeNull();
   });
 });

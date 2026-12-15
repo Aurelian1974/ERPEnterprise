@@ -13,7 +13,7 @@ interface Item {
   readonly partner: string;
   readonly agent: string | null;
   readonly date: string;
-  readonly amount: number;
+  readonly amount: string;
   readonly currency: string;
   readonly reason: string;
 }

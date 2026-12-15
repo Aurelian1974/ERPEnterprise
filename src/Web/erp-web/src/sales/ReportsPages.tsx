@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -52,7 +53,7 @@ import { NomenclatureKind, dateText, errorText, moneyText, numberText, parseNumb
 /** Dimensiunile pentru care serverul generează ținte din luna anterioară (echipa se ia din agenți). */
 const GENERATED_DIMENSIONS = [1, 2, 4, 5, 6] as const;
 
-const pct = (value: number | null | undefined) => (value == null ? '—' : `${numberText(value)} %`);
+const pct = (value: number | string | null | undefined) => (value == null ? '—' : `${numberText(value)} %`);
 const failed = (q: { isError: boolean; error: unknown; refetch: () => unknown }) =>
   q.isError ? (
     <LoadError message={errorText(q.error)} onRetry={() => void q.refetch()} />
@@ -103,7 +104,7 @@ function Kpi({
 export function SalesDashboardPage() {
   const dashboard = useSalesDashboard();
   const d = dashboard.data;
-  const change = d === undefined ? null : changePct(d.monthNetRon, d.prevNetRon);
+  const change = d === undefined ? null : changePct(Number(d.monthNetRon), Number(d.prevNetRon));
   return (
     <div className="page wide purchasing-page sales-panel">
       <Head title="menu.salesDashboard" subtitle="sales.an.dash.subtitle" />
@@ -121,7 +122,7 @@ export function SalesDashboardPage() {
             <Kpi
               label="sales.an.dash.target"
               value={pct(d.achievementPct)}
-              tone={d.achievementPct != null && d.achievementPct >= 100 ? 'ok' : undefined}
+              tone={d.achievementPct != null && Number(d.achievementPct) >= 100 ? 'ok' : undefined}
               note={d.targetValue == null ? t('sales.an.dash.noTarget') : t('sales.an.dash.targetOf', { target: moneyText(d.targetValue) })}
             />
             <Kpi label="sales.an.dash.customers" value={String(d.monthCustomers)} />
@@ -192,7 +193,7 @@ export function SalesDashboardPage() {
                         </td>
                         <td className="num">{moneyText(c.netAmountRon)}</td>
                         {d.showsMargin && <td className="num">{moneyText(c.marginRon)}</td>}
-                        <td className="num">{c.changePct == null ? '—' : `${c.changePct > 0 ? '+' : ''}${pct(c.changePct)}`}</td>
+                        <td className="num">{c.changePct == null ? '—' : `${Number(c.changePct) > 0 ? '+' : ''}${pct(c.changePct)}`}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -230,7 +231,11 @@ export function SalesDashboardPage() {
                       <td className="num">{moneyText(a.netAmountRon)}</td>
                       <td className="num">{a.targetValue == null ? '—' : moneyText(a.targetValue)}</td>
                       <td className="num">
-                        {a.achievementPct == null ? '—' : <span className={a.achievementPct >= 100 ? 'pill ok' : 'pill warn'}>{pct(a.achievementPct)}</span>}
+                        {a.achievementPct == null ? (
+                          '—'
+                        ) : (
+                          <span className={Number(a.achievementPct) >= 100 ? 'pill ok' : 'pill warn'}>{pct(a.achievementPct)}</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -422,11 +427,11 @@ export function SalesMarginPage() {
 /** Costul de la validare (provizoriu), marja lui și corecția venită din Stocuri până azi (macheta v7-02); doar cu dreptul de marjă. */
 function InitialCost({ row }: { readonly row: SalesMarginRowDto }) {
   const initial = row.provisionalCostRon ?? 0;
-  const correction = (row.costAmountRon ?? 0) - initial;
+  const correction = Number(row.costAmountRon ?? 0) - Number(initial);
   return (
     <>
       <td className="num">{moneyText(initial)}</td>
-      <td className="num">{moneyText(row.netAmountRon - initial)}</td>
+      <td className="num">{moneyText(Number(row.netAmountRon) - Number(initial))}</td>
       <td className="num">{correction === 0 ? '—' : moneyText(correction)}</td>
     </>
   );
@@ -465,7 +470,10 @@ export function SalesTargetsPage() {
 
   const add = () =>
     run(
-      () => analysisApi.saveTargets(year, month, [{ dimension: draft.dimension, dimensionId: dimensionId ?? 0, measure: draft.measure, targetValue: value }]),
+      () =>
+        analysisApi.saveTargets(year, month, [
+          { dimension: draft.dimension, dimensionId: dimensionId ?? 0, measure: draft.measure, targetValue: decimalOf(value) },
+        ]),
       t('sales.an.target.saved'),
       () => {
         setDraft({ ...draft, dimensionId: '', value: '' });
@@ -477,7 +485,7 @@ export function SalesTargetsPage() {
       () => analysisApi.saveTargets(year, month, [{ dimension: row.dimension, dimensionId: row.dimensionId, measure: row.measure, targetValue: null }]),
       t('sales.an.target.removed'),
     );
-  const measureValue = (row: SalesTargetRow, v: number) => (row.measure === 3 || row.measure === 4 ? numberText(v) : moneyText(v));
+  const measureValue = (row: SalesTargetRow, v: number | string) => (row.measure === 3 || row.measure === 4 ? numberText(v) : moneyText(v));
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -938,7 +946,7 @@ export function ServiceLevelPage() {
                 label="sales.an.svc.otif"
                 value={pct(r.otifPct)}
                 note={t('sales.an.svc.lines', { part: r.otif, all: r.lines })}
-                tone={r.otifPct != null && r.otifPct >= 95 ? 'ok' : undefined}
+                tone={r.otifPct != null && Number(r.otifPct) >= 95 ? 'ok' : undefined}
               />
               <Kpi label="sales.an.svc.onTime" value={pct(r.onTimePct)} note={t('sales.an.svc.lines', { part: r.onTime, all: r.lines })} />
               <Kpi label="sales.an.svc.complete" value={pct(r.completePct)} note={t('sales.an.svc.lines', { part: r.complete, all: r.lines })} />

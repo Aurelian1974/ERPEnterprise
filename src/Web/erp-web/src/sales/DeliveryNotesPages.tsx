@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -295,9 +296,9 @@ function toSave(d: NoteDraft, transactionTypeId: number, consignment: boolean): 
       salesOrderLineId: null,
       itemVariantId: l.variant?.id ?? 0,
       uomId: null,
-      qty: parseNumber(l.qty),
-      unitPrice: consignment ? null : optionalNumber(l.price),
-      discountPct: consignment ? null : optionalNumber(l.discount),
+      qty: decimalOf(parseNumber(l.qty)),
+      unitPrice: consignment ? null : decimalOrNull(optionalNumber(l.price)),
+      discountPct: consignment ? null : decimalOrNull(optionalNumber(l.discount)),
       customerItemCode: null,
       lots: null,
     })),
@@ -809,12 +810,12 @@ function LineRows({ line: l, lots, consignment }: { readonly line: NoteLine; rea
         {!consignment && (
           <td className="num">
             {moneyText(l.unitPrice)}
-            {l.discountPct > 0 && <div className="muted small">−{numberText(l.discountPct)}%</div>}
+            {Number(l.discountPct) > 0 && <div className="muted small">−{numberText(l.discountPct)}%</div>}
           </td>
         )}
         {!consignment && <td className="num">{moneyText(l.netAmount)}</td>}
-        <td className="num">{l.reversedQtyBase > 0 ? numberText(l.reversedQtyBase) : '—'}</td>
-        <td className="num">{l.invoicedQtyBase > 0 ? numberText(l.invoicedQtyBase) : '—'}</td>
+        <td className="num">{Number(l.reversedQtyBase) > 0 ? numberText(l.reversedQtyBase) : '—'}</td>
+        <td className="num">{Number(l.invoicedQtyBase) > 0 ? numberText(l.invoicedQtyBase) : '—'}</td>
         <td className="num">{l.receivedQtyBase == null ? '—' : numberText(l.receivedQtyBase)}</td>
       </tr>
       {lots.length > 0 && (
@@ -917,11 +918,11 @@ function ConfirmForm({
   const [reason, setReason] = useState<Record<number, number | undefined>>({});
   const [show, setShow] = useState(false);
   const received = Object.fromEntries(
-    note.lines.map((l) => [l.id, qty[l.id] === undefined || qty[l.id]?.trim() === '' ? l.qtyBase : parseNumber(qty[l.id] ?? '')]),
+    note.lines.map((l) => [l.id, qty[l.id] === undefined || qty[l.id]?.trim() === '' ? Number(l.qtyBase) : parseNumber(qty[l.id] ?? '')]),
   );
-  const invalid = note.lines.filter((l) => Number.isNaN(received[l.id]) || (received[l.id] ?? 0) < 0).map((l) => l.id);
+  const invalid = note.lines.filter((l) => Number.isNaN(received[l.id]) || Number(received[l.id] ?? 0) < 0).map((l) => l.id);
   const issues = receiptIssues(note.lines, received, reason);
-  const refused = note.lines.some((l) => (received[l.id] ?? l.qtyBase) < l.qtyBase);
+  const refused = note.lines.some((l) => (received[l.id] ?? Number(l.qtyBase)) < Number(l.qtyBase));
   const submit = () => {
     setShow(true);
     if (invalid.length > 0 || issues.over.length > 0 || issues.missingReason.length > 0 || at === '') return;
@@ -930,8 +931,8 @@ function ConfirmForm({
       by.trim() === '' ? null : by.trim(),
       note.lines.map((l) => ({
         lineId: l.id,
-        receivedQtyBase: received[l.id] ?? l.qtyBase,
-        reasonId: (received[l.id] ?? l.qtyBase) < l.qtyBase ? (reason[l.id] ?? null) : null,
+        receivedQtyBase: received[l.id] ?? Number(l.qtyBase),
+        reasonId: (received[l.id] ?? Number(l.qtyBase)) < Number(l.qtyBase) ? (reason[l.id] ?? null) : null,
       })),
     );
   };
@@ -961,7 +962,7 @@ function ConfirmForm({
         </thead>
         <tbody>
           {note.lines.map((l) => {
-            const short = (received[l.id] ?? l.qtyBase) < l.qtyBase;
+            const short = (received[l.id] ?? Number(l.qtyBase)) < Number(l.qtyBase);
             const bad = show && (invalid.includes(l.id) || issues.over.includes(l.id) || issues.missingReason.includes(l.id));
             return (
               <tr key={l.id} className={bad ? 'invalid' : ''}>
@@ -1043,7 +1044,7 @@ function ReverseForm({
   const bad = note.lines
     .filter((l) => {
       const v = values[l.id] ?? 0;
-      return Number.isNaN(v) || v < 0 || v > (l.reversibleQtyBase ?? 0);
+      return Number.isNaN(v) || v < 0 || v > Number(l.reversibleQtyBase ?? 0);
     })
     .map((l) => l.id);
   const nothing = Object.values(values).every((v) => !(v > 0));

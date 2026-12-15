@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
@@ -221,7 +222,7 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
           maxDays: Number(editing.maxDays),
           requiresApproval: editing.requiresApproval,
           approvalValidDays: Number(editing.approvalValidDays),
-          restockingFeePct: parseNumber(editing.restockingFeePct),
+          restockingFeePct: decimalOf(parseNumber(editing.restockingFeePct)),
           creditMode: editing.creditMode,
           isDefault: editing.isDefault,
           isActive: editing.isActive,

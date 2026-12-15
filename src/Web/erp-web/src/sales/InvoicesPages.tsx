@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
@@ -313,9 +314,9 @@ function toSave(d: InvoiceDraft, transactionTypeId: number | null, withDelivery:
       itemVariantId: assetSale ? null : (l.variant?.id ?? 0),
       serviceText: null,
       uomId: null,
-      qty: assetSale ? 1 : parseNumber(l.qty),
-      unitPrice: optionalNumber(l.price),
-      discountPct: optionalNumber(l.discount),
+      qty: decimalOf(assetSale ? 1 : parseNumber(l.qty)),
+      unitPrice: decimalOrNull(optionalNumber(l.price)),
+      discountPct: decimalOrNull(optionalNumber(l.discount)),
       vatRateId: null,
       customerItemCode: null,
       lots: null,
@@ -664,7 +665,7 @@ function AssetPreviewCells({
   return (
     <>
       <td className="num">{preview.data === undefined ? '—' : moneyText(preview.data.netBook)}</td>
-      <td className={preview.data !== undefined && preview.data.estimatedGainLoss < 0 ? 'num negative' : 'num'}>
+      <td className={preview.data !== undefined && Number(preview.data.estimatedGainLoss) < 0 ? 'num negative' : 'num'}>
         {preview.data === undefined ? '—' : moneyText(preview.data.estimatedGainLoss)}
         {preview.data?.propertyVatRegime != null && <div className="muted small">{t(propertyVatRegimeKey(preview.data.propertyVatRegime))}</div>}
       </td>
@@ -733,7 +734,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             { label: t('sales.doc.net'), value: h.netAmount, currency: h.currencyCode },
             { label: t('sales.doc.vat'), value: h.vatAmount },
             { label: t('sales.doc.total'), value: h.totalAmount },
-            ...(h.advanceSettledAmount === 0 ? [] : [{ label: t('sales.inv.advanceSettled'), value: h.advanceSettledAmount }]),
+            ...(Number(h.advanceSettledAmount) === 0 ? [] : [{ label: t('sales.inv.advanceSettled'), value: h.advanceSettledAmount }]),
             { label: t('sales.inv.amountDue'), value: h.amountDue },
             ...(h.currencyCode === 'RON' ? [] : [{ label: t('sales.inv.totalRon'), value: h.totalAmountRon, currency: 'RON' }]),
           ]}
@@ -968,7 +969,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
                 </td>
                 <td className="num">
                   {moneyText(l.unitPrice)}
-                  {l.discountPct > 0 && <div className="muted small">−{numberText(l.discountPct)}%</div>}
+                  {Number(l.discountPct) > 0 && <div className="muted small">−{numberText(l.discountPct)}%</div>}
                 </td>
                 <td className="num">
                   {numberText(l.vatPercent)}% <span className="muted small">{l.vatCategoryCode}</span>
@@ -1066,7 +1067,7 @@ function SettleForm({
   const h = invoice.header;
   const open = useOpenAdvances(h.partnerId);
   const [chosen, setChosen] = useState<number[]>([]);
-  const rows = (open.data ?? []).filter((a) => a.currencyCode === h.currencyCode && a.openBase > 0);
+  const rows = (open.data ?? []).filter((a) => a.currencyCode === h.currencyCode && Number(a.openBase) > 0);
   return (
     <div className="banner info">
       <h3>{t('sales.adv.open')}</h3>

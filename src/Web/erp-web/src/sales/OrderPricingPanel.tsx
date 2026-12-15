@@ -18,7 +18,7 @@ import { ApprovalPanel, useReasons, useRunner } from './DocumentParts';
 import { useApprovalHistory } from './documentsApi';
 import { errorText, moneyText, numberText } from './salesApi';
 
-const exceptionValue = (kind: number, value: number) =>
+const exceptionValue = (kind: number, value: number | string) =>
   kind === ExceptionKind.belowCost || kind === ExceptionKind.missingPrice ? numberText(value) : `${numberText(value)} %`;
 
 /**
@@ -233,7 +233,7 @@ function PricingBody({
                     </>
                   )}
                 </td>
-                <td className="num">{d.pct === 0 ? '—' : `${numberText(d.pct)} %`}</td>
+                <td className="num">{Number(d.pct) === 0 ? '—' : `${numberText(d.pct)} %`}</td>
                 <td className="num">{moneyText(d.amount)}</td>
                 <td>{d.bonusQtyBase == null ? '' : `${numberText(d.bonusQtyBase)} × ${d.bonusVariantCode ?? ''}`}</td>
               </tr>

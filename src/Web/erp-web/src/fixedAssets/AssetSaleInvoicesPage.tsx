@@ -305,7 +305,7 @@ export function AssetSaleInvoicePage() {
                 <td>{l.description ?? '—'}</td>
                 <td className="num">
                   {moneyText(l.unitPrice)}
-                  {l.discountPct > 0 && <div className="muted small">−{numberText(l.discountPct)}%</div>}
+                  {Number(l.discountPct) > 0 && <div className="muted small">−{numberText(l.discountPct)}%</div>}
                 </td>
                 <td className="num">
                   {numberText(l.vatPercent)}% <span className="muted small">{l.vatCategoryCode}</span>

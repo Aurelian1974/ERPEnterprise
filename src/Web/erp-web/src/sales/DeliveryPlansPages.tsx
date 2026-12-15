@@ -70,8 +70,8 @@ function Shell({
   );
 }
 
-function LoadBar({ kg, capacity }: { readonly kg: number; readonly capacity: number | null | undefined }) {
-  const pct = loadPct(kg, capacity);
+function LoadBar({ kg, capacity }: { readonly kg: number | string; readonly capacity: number | string | null | undefined }) {
+  const pct = loadPct(Number(kg), capacity == null ? null : Number(capacity));
   if (pct === null) return <span>{numberText(kg)} kg</span>;
   return (
     <span className={pct > 100 ? 'field-error' : ''}>

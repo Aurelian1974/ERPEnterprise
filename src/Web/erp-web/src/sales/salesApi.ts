@@ -226,13 +226,13 @@ export function parseNumber(text: string): number {
 }
 
 /** Textul unui numar optional pentru un camp de formular (format romanesc, fara grupare). */
-export const numberText = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value).replace('.', ','));
+export const numberText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value).replace('.', ','));
 
 /** Gol → null; altfel numarul sau NaN (eroare de camp). */
 export const optionalNumber = (text: string) => (text.trim() === '' ? null : parseNumber(text));
 
 const money = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const moneyText = (value: number | null | undefined) => (value === null || value === undefined ? '—' : money.format(value));
+export const moneyText = (value: number | string | null | undefined) => (value === null || value === undefined ? '—' : money.format(Number(value)));
 
 /** Data ISO (aaaa-ll-zz sau cu ora) afisata zz.ll.aaaa; ora adaugata cand withTime. */
 export function dateText(value: string | null | undefined, withTime = false): string {
@@ -257,7 +257,7 @@ export function checkPointLabels(points: number): TextKey[] {
 /** Procentul expunerii din limita, rotunjit; null fara limita. */
 export function exposurePct(exposure: Pick<CreditExposure, 'totalRon' | 'creditLimitAmount'>): number | null {
   const limit = exposure.creditLimitAmount;
-  return limit === null || limit === undefined || limit <= 0 ? null : Math.round((exposure.totalRon / limit) * 100);
+  return limit === null || limit === undefined || Number(limit) <= 0 ? null : Math.round((Number(exposure.totalRon) / Number(limit)) * 100);
 }
 
 /** Starea afisata a unei deblocari: cea de pe server, iar una deschisa trecuta de termen e expirata. */

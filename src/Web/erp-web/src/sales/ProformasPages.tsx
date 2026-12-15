@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -230,8 +231,8 @@ function toSave(d: Draft): SaveProforma {
     partnerId: d.partner?.id ?? 0,
     salesOrderId: d.salesOrderId,
     salesQuoteId: d.salesQuoteId,
-    advancePct: advance && d.basis === 'pct' ? optionalNumber(d.advancePct) : null,
-    advanceAmount: advance && d.basis === 'amount' ? optionalNumber(d.advanceAmount) : null,
+    advancePct: decimalOrNull(advance && d.basis === 'pct' ? optionalNumber(d.advancePct) : null),
+    advanceAmount: decimalOrNull(advance && d.basis === 'amount' ? optionalNumber(d.advanceAmount) : null),
     currencyCode: null,
     dueDate: d.dueDate,
     email: d.email.trim() === '' ? null : d.email.trim(),
@@ -240,8 +241,8 @@ function toSave(d: Draft): SaveProforma {
       ? d.lines.map((l) => ({
           itemVariantId: l.variant?.id ?? 0,
           uomId: null,
-          qty: parseNumber(l.qty),
-          unitPrice: parseNumber(l.price),
+          qty: decimalOf(parseNumber(l.qty)),
+          unitPrice: decimalOf(parseNumber(l.price)),
           description: l.description.trim() === '' ? null : l.description.trim(),
         }))
       : null,
@@ -268,7 +269,7 @@ export function NewProformaPage() {
   const fromOrder = order.data !== undefined;
   const draft: Draft = {
     id: null,
-    kind: fromOrder && (order.data?.header.advancePct ?? 0) > 0 ? ProformaKind.advance : ProformaKind.full,
+    kind: fromOrder && Number(order.data?.header.advancePct ?? 0) > 0 ? ProformaKind.advance : ProformaKind.full,
     docDate: todayIso(),
     dueDate: null,
     partner: h === undefined ? undefined : { id: h.partnerId, name: h.partnerName },

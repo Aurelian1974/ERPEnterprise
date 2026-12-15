@@ -79,11 +79,11 @@ describe('regulile de discount', () => {
   };
 
   it('au rezumatul din lista: felul, nivelul sau promotia si valoarea', () => {
-    expect(ruleSummary({ ...base, value: 5 })).toBe('Automat · linie · 5 %');
-    expect(ruleSummary({ ...base, isPromotion: true, value: 10 })).toBe('Automat · promoție · 10 %');
+    expect(ruleSummary({ ...base, value: '5' })).toBe('Automat · linie · 5 %');
+    expect(ruleSummary({ ...base, isPromotion: true, value: '10' })).toBe('Automat · promoție · 10 %');
     expect(ruleSummary({ ...base, tierCount: 3 })).toBe('Automat · linie · 3 praguri');
     expect(ruleSummary({ ...base, calc: DiscountCalc.freeGoods })).toBe('Automat · bonus în marfă');
-    expect(ruleSummary({ ...base, kind: DiscountKind.optional, level: DiscountLevel.document, maxValue: 3 })).toBe('Opțional · document · ≤ 3 %');
+    expect(ruleSummary({ ...base, kind: DiscountKind.optional, level: DiscountLevel.document, maxValue: '3' })).toBe('Opțional · document · ≤ 3 %');
   });
 
   it('au felurile de documente pe biti', () => {

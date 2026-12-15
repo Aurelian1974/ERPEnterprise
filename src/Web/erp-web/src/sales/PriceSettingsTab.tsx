@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -142,8 +143,8 @@ function SettingsForm({ initial, canSave }: { readonly initial: PriceSettings; r
                 async () => {
                   const saved = await discountsApi.saveSettings({
                     ...draft,
-                    maxTotalDiscountPct: parseNumber(texts.maxTotal),
-                    minMarginPct: parseNumber(texts.minMargin),
+                    maxTotalDiscountPct: decimalOf(parseNumber(texts.maxTotal)),
+                    minMarginPct: decimalOf(parseNumber(texts.minMargin)),
                   });
                   await queryClient.invalidateQueries({ queryKey: discountKeys.all });
                   return saved;
@@ -167,7 +168,7 @@ function LevelsCard() {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/approval-rules', { params: { query: { kind: 1 } }, signal })),
   });
   const rows = [...(rules.data ?? [])].filter((r) => r.isActive).sort((a, b) => a.level - b.level || a.roleName.localeCompare(b.roleName, 'ro'));
-  const pctOf = (v: number | null) => (v == null ? '—' : `${numberText(v)} %`);
+  const pctOf = (v: number | string | null) => (v == null ? '—' : `${numberText(v)} %`);
   return (
     <section className="card">
       <h2>{t('sales.pcfg.levels')}</h2>

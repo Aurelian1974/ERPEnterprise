@@ -556,7 +556,7 @@ function LineRows({
 }
 
 /** Valorile documentului (calculate pe server la salvare): fara TVA, TVA, total si, unde e cazul, valoarea maxima si cea aprobata. */
-export function TotalsRow({ items }: { readonly items: readonly { label: string; value: number | null | undefined; currency?: string }[] }) {
+export function TotalsRow({ items }: { readonly items: readonly { label: string; value: number | string | null | undefined; currency?: string }[] }) {
   return (
     <div className="kpi-row">
       {items.map((i) => (

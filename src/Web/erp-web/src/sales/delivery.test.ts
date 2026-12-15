@@ -65,7 +65,7 @@ describe('pregatirea dispozitiei (V4 3.3)', () => {
     const r = pickPayload(order, { qty: {}, reason: {} });
     expect(r.over).toEqual([]);
     expect(r.missingReason).toEqual([]);
-    expect(r.lines[0]?.picks.map((p) => p.qtyPicked)).toEqual([6, 4]);
+    expect(r.lines[0]?.picks.map((p) => p.qtyPicked)).toEqual(['6', '4']);
   });
 
   it('lipsa cere motiv, surplusul si valorile negative sunt refuzate', () => {
@@ -132,8 +132,8 @@ describe('planul, avizele nefacturate, consignatia', () => {
       name: 'Regula',
       scope: 1,
       cnCodePrefixes: null,
-      minGrossWeightKg: 0,
-      minValueRon: 0,
+      minGrossWeightKg: '0',
+      minValueRon: '0',
       thresholdBasis: 1,
       validFrom: '2026-01-01',
       validTo: null,

@@ -27,7 +27,7 @@ import { dateText, errorText, moneyText, numberText } from './salesApi';
 // Vânzări › Rapoarte › Alte rapoarte (02.03, V7 10): comenzile deschise, livrat nefacturat, clienții ABC, clienții inactivi și în scădere, istoricul
 // prețurilor pe client, promoțiile și discounturile. Fiecare filă își cere datele doar când e deschisă.
 
-const pct = (value: number | null | undefined) => (value == null ? '—' : `${numberText(value)} %`);
+const pct = (value: number | string | null | undefined) => (value == null ? '—' : `${numberText(value)} %`);
 const state = (q: { isError: boolean; error: unknown; refetch: () => unknown }) =>
   q.isError ? (
     <LoadError message={errorText(q.error)} onRetry={() => void q.refetch()} />

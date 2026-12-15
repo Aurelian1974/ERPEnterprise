@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -319,10 +320,10 @@ export const invoicesApi = {
     return unwrap(await api.POST('/api/sales/billing-plans/{id}/suspend', { ...byId(id), body: { id, reason, rowVersion } }));
   },
   async indexPlan(id: number, pct: number, effectiveFrom: string, rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/billing-plans/{id}/index', { ...byId(id), body: { id, pct, effectiveFrom, rowVersion } }));
+    return unwrap(await api.POST('/api/sales/billing-plans/{id}/index', { ...byId(id), body: { id, pct: decimalOf(pct), effectiveFrom, rowVersion } }));
   },
   async savePriceIndex(year: number, pct: number) {
-    return unwrap(await api.PUT('/api/sales/consumer-price-indexes/{year}', { params: { path: { year } }, body: { year, pct } }));
+    return unwrap(await api.PUT('/api/sales/consumer-price-indexes/{year}', { params: { path: { year } }, body: { year, pct: decimalOf(pct) } }));
   },
   async runDue(onDate: string | null) {
     return unwrap(await api.POST('/api/sales/billing-plans/run-due', { body: { onDate } }));
@@ -410,9 +411,9 @@ export function vatSummary(lines: readonly Pick<InvoiceLine, 'vatCategoryCode' |
   const map = new Map<string, { category: string; percent: number; base: number; vat: number }>();
   for (const l of lines) {
     const key = `${l.vatCategoryCode}|${l.vatPercent}`;
-    const g = map.get(key) ?? { category: l.vatCategoryCode, percent: l.vatPercent, base: 0, vat: 0 };
-    g.base = Math.round((g.base + l.netAmount) * 100) / 100;
-    g.vat = Math.round((g.vat + l.vatAmount) * 100) / 100;
+    const g = map.get(key) ?? { category: l.vatCategoryCode, percent: Number(l.vatPercent), base: 0, vat: 0 };
+    g.base = Math.round((g.base + Number(l.netAmount)) * 100) / 100;
+    g.vat = Math.round((g.vat + Number(l.vatAmount)) * 100) / 100;
     map.set(key, g);
   }
   return [...map.values()].sort((a, b) => b.percent - a.percent || a.category.localeCompare(b.category));
@@ -440,10 +441,13 @@ export function validSendTimes(text: string) {
 }
 
 /** Valoarea pe perioada a planului: suma cantitate × pret pe liniile valabile la data data (sau toate, fara data). */
-export function planPeriodAmount(lines: readonly { qty: number; unitPrice: number; validFrom?: string | null; validTo?: string | null }[], on?: string) {
+export function planPeriodAmount(
+  lines: readonly { qty: number | string; unitPrice: number | string; validFrom?: string | null; validTo?: string | null }[],
+  on?: string,
+) {
   return lines
     .filter((l) => on === undefined || ((l.validFrom == null || l.validFrom <= on) && (l.validTo == null || l.validTo >= on)))
-    .reduce((sum, l) => Math.round((sum + l.qty * l.unitPrice) * 100) / 100, 0);
+    .reduce((sum, l) => Math.round((sum + Number(l.qty) * Number(l.unitPrice)) * 100) / 100, 0);
 }
 
 /** Propunerile facturarii in masa care se pot rula: fara probleme blocante; selectia implicita le contine pe toate. */

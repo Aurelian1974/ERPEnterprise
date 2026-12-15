@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
@@ -224,7 +225,7 @@ export function toSaveTerms(source: CustomerTermsDetail, d: TermsDraft): SaveCus
     currencyCode: d.currencyCode,
     paymentTermDays: optionalNumber(d.paymentTermDays),
     paymentMethodId: d.paymentMethodId,
-    creditLimitAmount: optionalNumber(d.creditLimitAmount),
+    creditLimitAmount: decimalOrNull(optionalNumber(d.creditLimitAmount)),
     creditCheckMode: d.creditCheckMode,
     overdueBlockDays: optionalNumber(d.overdueBlockDays),
     cashOnly: d.cashOnly,
@@ -240,7 +241,7 @@ export function toSaveTerms(source: CustomerTermsDetail, d: TermsDraft): SaveCus
     printValuesOnDeliveryNote: d.printValuesOnDeliveryNote,
     allowPartialDelivery: d.allowPartialDelivery,
     reservationPriority: optionalNumber(d.reservationPriority) ?? 5,
-    requiredAdvancePct: optionalNumber(d.requiredAdvancePct),
+    requiredAdvancePct: decimalOrNull(optionalNumber(d.requiredAdvancePct)),
     // Campurile V3–V5 (consignatie, Incoterms, tranzactiile implicite) nu au inca control pe ecran: se pastreaza.
     consignmentReportFrequency: source.consignmentReportFrequency ?? null,
     incoterm: source.incoterm ?? null,
@@ -694,7 +695,7 @@ function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number;
     try {
       await salesApi.grantRelease({
         partnerId,
-        amount: value,
+        amount: decimalOf(value),
         reasonCodeId: reasonId,
         note: note.trim() === '' ? null : note.trim(),
         documentType: null,

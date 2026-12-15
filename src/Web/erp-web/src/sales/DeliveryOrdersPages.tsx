@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -239,7 +240,7 @@ interface PickDraft {
 export function pickPayload(order: OrderDetail, draft: PickDraft) {
   const value = (p: OrderPick) => {
     const text = draft.qty[p.id];
-    return text === undefined || text.trim() === '' ? (p.qtyPicked ?? p.qtyProposed) : parseNumber(text);
+    return text === undefined || text.trim() === '' ? Number(p.qtyPicked ?? p.qtyProposed) : parseNumber(text);
   };
   const lines: PickLineInput[] = [];
   const invalid: number[] = [];
@@ -248,20 +249,20 @@ export function pickPayload(order: OrderDetail, draft: PickDraft) {
   for (const line of order.lines) {
     const picks = order.picks.filter((p) => p.lineId === line.id);
     const values = picks.map((p) => ({ p, v: value(p) }));
-    if (values.some((x) => Number.isNaN(x.v) || x.v < 0)) invalid.push(line.id);
-    const total = values.reduce((sum, x) => sum + (Number.isNaN(x.v) ? 0 : x.v), 0);
-    if (total > line.qtyRequested) over.push(line.id);
+    if (values.some((x) => Number.isNaN(x.v) || Number(x.v) < 0)) invalid.push(line.id);
+    const total = values.reduce((sum, x) => sum + Number(Number.isNaN(x.v) ? 0 : x.v), 0);
+    if (total > Number(line.qtyRequested)) over.push(line.id);
     const reason = draft.reason[line.id] ?? line.differenceReasonId ?? undefined;
-    if (total < line.qtyRequested && reason === undefined) missingReason.push(line.id);
+    if (total < Number(line.qtyRequested) && reason === undefined) missingReason.push(line.id);
     lines.push({
       lineId: line.id,
-      differenceReasonId: total < line.qtyRequested ? (reason ?? null) : null,
+      differenceReasonId: total < Number(line.qtyRequested) ? (reason ?? null) : null,
       picks: values.map(({ p, v }) => ({
         lotId: p.lotId,
         serialId: p.serialId,
         lotCode: p.lotCode,
         expiryDate: p.expiryDate,
-        qtyPicked: Number.isNaN(v) ? 0 : v,
+        qtyPicked: decimalOf(Number.isNaN(v) ? 0 : v),
         lotOverrideReason: null,
       })),
     });
@@ -583,7 +584,7 @@ function LineRow({
       </td>
       <td className="num">
         {numberText(l.qtyPicked)}
-        {shortage > 0 && l.qtyPicked > 0 && <div className="field-error small">−{numberText(shortage)}</div>}
+        {shortage > 0 && Number(l.qtyPicked) > 0 && <div className="field-error small">−{numberText(shortage)}</div>}
       </td>
       <td>
         {editable ? (

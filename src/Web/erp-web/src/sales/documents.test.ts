@@ -106,10 +106,10 @@ describe('validateDraft si toSaveOrder', () => {
       lines: [{ ...emptyLine(), itemVariantId: 5, qty: '1.250,5', unitPrice: '' }],
     };
     const body = toSaveOrder(d);
-    expect(body.advancePct).toBe(10.5);
+    expect(body.advancePct).toBe('10.5');
     expect(body.paymentTermDays).toBeNull();
     expect(body.customerOrderRef).toBe('PO-7');
-    expect(body.lines[0]).toMatchObject({ qty: 1250.5, unitPrice: null, manualDiscountPct: 0 });
+    expect(body.lines[0]).toMatchObject({ qty: '1250.5', unitPrice: null, manualDiscountPct: '0' });
   });
 });
 
@@ -149,28 +149,33 @@ describe('withSplit (v3-06)', () => {
       { requestedDate: '2026-12-17', qty: '2050,5', promisedDate: null },
     ]);
     expect(next.lines[1]).toBe(d.lines[1]);
-    expect(toSaveOrder(next).lines[0]?.schedules?.map((s) => s.qty)).toEqual([1150, 2050.5]);
+    expect(toSaveOrder(next).lines[0]?.schedules?.map((s) => s.qty)).toEqual(['1150', '2050.5']);
   });
 });
 
 describe('confirmationChecks (v3-07)', () => {
-  const order = (over: Partial<SalesOrderDetail['header']>, prices: (number | null)[]) =>
+  const order = (over: Partial<SalesOrderDetail['header']>, prices: (string | null)[]) =>
     ({
-      header: { importMessageId: null, customerOrderRef: 'PO-1', advancePct: 0, totalAmountRon: 1000, ...over },
+      header: { importMessageId: null, customerOrderRef: 'PO-1', advancePct: '0', totalAmountRon: '1000', ...over },
       lines: prices.map((p, i) => ({ kind: LineKind.item, lineNo: i + 1, unitPrice: p, schedules: [{ requestedDate: '2026-12-10' }] })),
     }) as unknown as SalesOrderDetail;
 
   it('opreste confirmarea cand o linie n-are pret si avertizeaza peste limita de credit', () => {
-    const checks = confirmationChecks(order({}, [10, null]), '2026-12-04', { totalRon: 9500, creditLimitAmount: 10000, overdueRon: 0, maxOverdueDays: 0 });
+    const checks = confirmationChecks(order({}, ['10', null]), '2026-12-04', {
+      totalRon: '9500',
+      creditLimitAmount: '10000',
+      overdueRon: '0',
+      maxOverdueDays: 0,
+    });
     expect(checks.find((c) => c.key === 'prices')?.state).toBe('bad');
     expect(checks.find((c) => c.key === 'credit')?.state).toBe('warn');
   });
 
   it('totul in regula: referinta, date viitoare, preturi, credit sub limita, fara avans', () => {
-    const checks = confirmationChecks(order({}, [10]), '2026-12-04', { totalRon: 0, creditLimitAmount: 10000, overdueRon: 0, maxOverdueDays: 0 });
+    const checks = confirmationChecks(order({}, ['10']), '2026-12-04', { totalRon: '0', creditLimitAmount: '10000', overdueRon: '0', maxOverdueDays: 0 });
     expect(checks.every((c) => c.state === 'ok')).toBe(true);
     expect(
-      confirmationChecks(order({ customerOrderRef: null, advancePct: 30 }, [10]), '2026-12-20')
+      confirmationChecks(order({ customerOrderRef: null, advancePct: '30' }, ['10']), '2026-12-20')
         .filter((c) => c.state === 'warn')
         .map((c) => c.key),
     ).toEqual(['reference', 'warehouse', 'advance']);
@@ -216,13 +221,13 @@ describe('documentSettingsErrors (v3-12)', () => {
     promiseMode: 1,
     duplicateCustomerRefAction: 2,
     orderValueApproval: true,
-    reapprovalTolerancePct: 5,
+    reapprovalTolerancePct: '5',
     orderConfirmationSendMode: 1,
     autoProformaOnAdvance: true,
-    newCustomerAdvancePct: 30,
+    newCustomerAdvancePct: '30',
     proformaDueDays: 5,
     importAutoConfirm: false,
-    importPriceTolerancePct: 2,
+    importPriceTolerancePct: '2',
     rowVersion: 'AA==',
   };
   it('zilele intregi (valabilitatea cel putin 1), procentele intre 0 si 100', () => {

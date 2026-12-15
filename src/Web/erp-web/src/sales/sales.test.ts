@@ -21,8 +21,8 @@ import {
 const settings: SalesSettings = {
   allowInvoiceWithDelivery: true,
   allowAdvanceInvoices: true,
-  deliveryTolerancePct: 0,
-  underDeliveryAutoClosePct: 2.5,
+  deliveryTolerancePct: '0',
+  underDeliveryAutoClosePct: '2.5',
   reserveOnConfirm: true,
   reservationExpiryDays: 14,
   creditCheckMode: 2,
@@ -55,7 +55,7 @@ const terms: CustomerTermsDetail = {
   currencyCode: 'RON',
   paymentTermDays: null,
   paymentMethodId: null,
-  creditLimitAmount: 10000,
+  creditLimitAmount: '10000',
   creditCheckMode: null,
   overdueBlockDays: null,
   cashOnly: false,
@@ -134,7 +134,7 @@ describe('conditiile clientului (v1-03)', () => {
   it('pastreaza campurile fara control pe ecran si trimite golurile ca null (mostenite)', () => {
     const body = toSaveTerms(terms, { ...draftOfTerms(terms), paymentTermDays: '', creditLimitAmount: '12.500,00' });
     expect(body.paymentTermDays).toBeNull();
-    expect(body.creditLimitAmount).toBe(12500);
+    expect(body.creditLimitAmount).toBe('12500');
     expect([body.incoterm, body.defaultOrderTransactionTypeId, body.defaultInvoiceTransactionTypeId, body.rowVersion]).toEqual(['DAP', 11, 12, 'AQI=']);
   });
 
@@ -145,8 +145,8 @@ describe('conditiile clientului (v1-03)', () => {
   });
 
   it('calculeaza procentul expunerii doar cu limita', () => {
-    expect(exposurePct({ totalRon: 9702.1, creditLimitAmount: 10000 })).toBe(97);
-    expect(exposurePct({ totalRon: 100, creditLimitAmount: null })).toBeNull();
+    expect(exposurePct({ totalRon: '9702.1', creditLimitAmount: '10000' })).toBe(97);
+    expect(exposurePct({ totalRon: '100', creditLimitAmount: null })).toBeNull();
   });
 
   it('arata expirata o deblocare deschisa trecuta de termen', () => {

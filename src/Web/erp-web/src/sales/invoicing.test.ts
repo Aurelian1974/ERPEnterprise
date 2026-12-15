@@ -24,7 +24,7 @@ const header = (status: number, eInvoiceStatus: number, invoiceKind: number = In
   status,
   eInvoiceStatus,
   invoiceKind,
-  advanceSettledAmount: 0,
+  advanceSettledAmount: '0',
 });
 
 describe('actiunile facturii (V5 3.1, 3.9)', () => {
@@ -57,9 +57,9 @@ describe('actiunile facturii (V5 3.1, 3.9)', () => {
 describe('rezumatul TVA (v5-04)', () => {
   it('grupeaza pe categorie si cota si scade regularizarea avansului', () => {
     const rows = vatSummary([
-      { vatCategoryCode: 'S', vatPercent: 21, netAmount: 1392, vatAmount: 292.32 },
-      { vatCategoryCode: 'S', vatPercent: 21, netAmount: -696, vatAmount: -146.16 },
-      { vatCategoryCode: 'S', vatPercent: 11, netAmount: 100, vatAmount: 11 },
+      { vatCategoryCode: 'S', vatPercent: '21', netAmount: '1392', vatAmount: '292.32' },
+      { vatCategoryCode: 'S', vatPercent: '21', netAmount: '-696', vatAmount: '-146.16' },
+      { vatCategoryCode: 'S', vatPercent: '11', netAmount: '100', vatAmount: '11' },
     ]);
     expect(rows).toEqual([
       { category: 'S', percent: 21, base: 696, vat: 146.16 },
@@ -95,7 +95,7 @@ describe('facturarea intermediara si setarile (v5-09)', () => {
       uninvoicedVatAtMonthEnd: 1,
       publicAuthorityMaxTermDays: 60,
       cashPaymentLimitCheck: true,
-      cashPaymentLimitAmount: 5000,
+      cashPaymentLimitAmount: '5000',
       rowVersion: 'AA==',
     };
     const texts = { deadline: '5', publicTerm: '60', cashLimit: '5000' };

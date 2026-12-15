@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -130,7 +131,7 @@ export function PriceListsPage() {
 export function listSummary(l: PriceList): string {
   const parts = [l.name, `${l.currencyCode}${l.pricesIncludeVat ? ` · ${t('sales.pl.withVat')}` : ''}`];
   if (l.parentCode != null)
-    parts.push(t('sales.pl.parentAdj', { code: l.parentCode, pct: `${l.parentAdjustPct >= 0 ? '+' : ''}${numberText(l.parentAdjustPct)}` }));
+    parts.push(t('sales.pl.parentAdj', { code: l.parentCode, pct: `${Number(l.parentAdjustPct) >= 0 ? '+' : ''}${numberText(l.parentAdjustPct)}` }));
   if (l.partnerName != null) parts.push(l.partnerName);
   if (l.requiresApproval) parts.push(t('sales.pl.approval'));
   return parts.join(' · ');
@@ -204,7 +205,7 @@ function PriceListForm({
         currencyCode: retail ? 'RON' : d.currencyCode,
         pricesIncludeVat: retail ? true : d.pricesIncludeVat,
         parentPriceListId: d.parentPriceListId,
-        parentAdjustPct: adjust,
+        parentAdjustPct: decimalOf(adjust),
         roundingRuleId: d.roundingRuleId,
         precisionPolicyId: list?.precisionPolicyId ?? null,
         requiresApproval: d.requiresApproval,
@@ -549,9 +550,9 @@ function LineForm({ list, onDone }: { readonly list: PriceList; readonly onDone:
         priceListId: list.id,
         itemVariantId: d.wholeItem ? null : variant.id,
         itemId: d.wholeItem ? (variant.itemId ?? null) : null,
-        minQty,
-        price,
-        minPrice,
+        minQty: decimalOf(minQty),
+        price: decimalOf(price),
+        minPrice: decimalOrNull(minPrice),
         validFrom: d.validFrom,
         validTo: d.temporary ? d.validTo : null,
         isTemporary: d.temporary,

@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -145,8 +146,8 @@ const ruleDraft = (r: ETransportRule | undefined): RuleDraft => ({
           name: '',
           scope: 1,
           cnCodePrefixes: null,
-          minGrossWeightKg: 0,
-          minValueRon: 0,
+          minGrossWeightKg: '0',
+          minValueRon: '0',
           thresholdBasis: 1,
           validFrom: todayIso(),
           validTo: null,
@@ -328,8 +329,8 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
                       ...v,
                       code: v.code.trim(),
                       name: v.name.trim(),
-                      minGrossWeightKg: parseNumber(edit.weight),
-                      minValueRon: parseNumber(edit.amount),
+                      minGrossWeightKg: decimalOf(parseNumber(edit.weight)),
+                      minValueRon: decimalOf(parseNumber(edit.amount)),
                     }),
                   t('common.saved'),
                   () => setEdit(undefined),
@@ -506,7 +507,13 @@ function VehiclesCard({ canSave }: { readonly canSave: boolean }) {
               disabled={busy || invalid}
               onClick={() =>
                 void run(
-                  () => deliveryApi.saveVehicle({ ...v, plateNo: v.plateNo.trim(), capacityKg: optionalNumber(edit.kg), capacityM3: optionalNumber(edit.m3) }),
+                  () =>
+                    deliveryApi.saveVehicle({
+                      ...v,
+                      plateNo: v.plateNo.trim(),
+                      capacityKg: decimalOrNull(optionalNumber(edit.kg)),
+                      capacityM3: decimalOrNull(optionalNumber(edit.m3)),
+                    }),
                   t('common.saved'),
                   () => setEdit(undefined),
                 )

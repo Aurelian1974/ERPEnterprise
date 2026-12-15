@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -228,7 +229,7 @@ function AgentForm({
         agentKind: d.agentKind,
         managerAgentId: d.managerAgentId,
         defaultWarehouseId: d.defaultWarehouseId,
-        maxDiscountPct: discount,
+        maxDiscountPct: decimalOrNull(discount),
         commissionSchemeId: agent?.commissionSchemeId ?? null,
         validFrom: d.validFrom,
         validTo: d.validTo,

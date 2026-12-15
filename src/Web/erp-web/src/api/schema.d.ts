@@ -19843,16 +19843,16 @@ export interface components {
             salesOrderNumber: null | string;
             currencyCode: string;
             vatCategoryCode: string;
-            /** Format: double */
-            vatPercent: number;
-            /** Format: double */
-            base: number;
-            /** Format: double */
-            vat: number;
-            /** Format: double */
-            settledBase: number;
-            /** Format: double */
-            openBase: number;
+            /** Format: decimal */
+            vatPercent: string;
+            /** Format: decimal */
+            base: string;
+            /** Format: decimal */
+            vat: string;
+            /** Format: decimal */
+            settledBase: string;
+            /** Format: decimal */
+            openBase: string;
         };
         AdvanceLookupsDto: {
             employees: components["schemas"]["CashEmployeeOptionDto"][];
@@ -19870,8 +19870,8 @@ export interface components {
             bucket: number;
             /** Format: int32 */
             notes: number;
-            /** Format: double */
-            netAmountRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
         };
         AgentKind: number;
         AgentPortfolioDto: {
@@ -20219,12 +20219,12 @@ export interface components {
             code: string;
             level: components["schemas"]["DiscountLevel"];
             calc: components["schemas"]["DiscountCalc"];
-            /** Format: double */
-            pct: number;
-            /** Format: double */
-            amountPerUnit: number;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            pct: string;
+            /** Format: decimal */
+            amountPerUnit: string;
+            /** Format: decimal */
+            amount: string;
             /** Format: int16 */
             sequence: number;
             isPromotion: boolean;
@@ -20283,8 +20283,8 @@ export interface components {
             /** Format: uint8 */
             requiredLevel: number;
             action: components["schemas"]["ApprovalAction"];
-            /** Format: double */
-            netAmountRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
             /** Format: int16 */
             extraDays: number;
             comment: null | string;
@@ -21901,8 +21901,8 @@ export interface components {
             /** Format: int64 */
             assetId: number;
             inventoryNumber: string;
-            /** Format: double */
-            netAmountRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
         };
         AssetSourceDto: {
             /** Format: int64 */
@@ -22735,12 +22735,12 @@ export interface components {
             periodTo: string;
             /** Format: date */
             billingDate: string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            amountWithVat: number;
-            /** Format: double */
-            amountWithVatRon: null | number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            amountWithVat: string;
+            /** Format: decimal */
+            amountWithVatRon: null | string;
             /** Format: date */
             expectedReceiptDate: string;
         };
@@ -22772,8 +22772,8 @@ export interface components {
             lastBilledPeriodEnd: null | string;
             /** Format: uint8 */
             indexation: number;
-            /** Format: double */
-            indexationPct: null | number;
+            /** Format: decimal */
+            indexationPct: null | string;
             /** Format: date */
             nextIndexationDate: null | string;
             autoValidate: boolean;
@@ -22793,20 +22793,20 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             indexationCurrency?: null | string;
-            /** Format: double */
-            indexationBaseRate?: null | number;
+            /** Format: decimal */
+            indexationBaseRate?: null | string;
         };
         BillingPlanIndexationDto: {
             /** Format: date */
             effectiveFrom: string;
-            /** Format: double */
-            pct: number;
+            /** Format: decimal */
+            pct: string;
             /** Format: uint8 */
             source: number;
-            /** Format: double */
-            amountBefore: number;
-            /** Format: double */
-            amountAfter: number;
+            /** Format: decimal */
+            amountBefore: string;
+            /** Format: decimal */
+            amountAfter: string;
             /** Format: date-time */
             createdAt: string;
             reference?: null | string;
@@ -22821,8 +22821,8 @@ export interface components {
             periodFrom: string;
             /** Format: date */
             periodTo: string;
-            /** Format: double */
-            totalAmount: number;
+            /** Format: decimal */
+            totalAmount: string;
             status: components["schemas"]["SalesInvoiceStatus"];
         };
         BillingPlanLineDto: {
@@ -22838,10 +22838,10 @@ export interface components {
             /** Format: int32 */
             uomId: number;
             uomCode: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: string;
             /** Format: int32 */
             vatRateId: number;
             /** Format: date */
@@ -22861,10 +22861,10 @@ export interface components {
             lineText: null | string;
             /** Format: int32 */
             uomId: null | number;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: string;
             /** Format: int32 */
             vatRateId: number;
             /** Format: date */
@@ -22895,8 +22895,8 @@ export interface components {
             /** Format: date */
             nextBillingDate: null | string;
             status: components["schemas"]["BillingPlanStatus"];
-            /** Format: double */
-            periodAmount: number;
+            /** Format: decimal */
+            periodAmount: string;
             autoValidate: boolean;
             /**
              * Format: uint8
@@ -24160,10 +24160,10 @@ export interface components {
             name: string;
             /** Format: uint8 */
             basis: number;
-            /** Format: double */
-            ratePct: null | number;
-            /** Format: double */
-            targetBonusPct: null | number;
+            /** Format: decimal */
+            ratePct: null | string;
+            /** Format: decimal */
+            targetBonusPct: null | string;
             /** Format: uint8 */
             targetBonusBasis: null | number;
             /** Format: int16 */
@@ -24208,20 +24208,20 @@ export interface components {
             schemeName: string;
             /** Format: uint8 */
             basis: number;
-            /** Format: double */
-            ratePct: number;
-            /** Format: double */
-            achievementPct: null | number;
-            /** Format: double */
-            baseAmountRon: number;
-            /** Format: double */
-            commissionRon: number;
-            /** Format: double */
-            bonusRon: number;
-            /** Format: double */
-            adjustmentRon: number;
-            /** Format: double */
-            totalRon: number;
+            /** Format: decimal */
+            ratePct: string;
+            /** Format: decimal */
+            achievementPct: null | string;
+            /** Format: decimal */
+            baseAmountRon: string;
+            /** Format: decimal */
+            commissionRon: string;
+            /** Format: decimal */
+            bonusRon: string;
+            /** Format: decimal */
+            adjustmentRon: string;
+            /** Format: decimal */
+            totalRon: string;
             /** Format: uint8 */
             status: number;
             /** Format: date-time */
@@ -24243,22 +24243,22 @@ export interface components {
             /** Format: date */
             docDate: string;
             partnerName: string;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            marginAmountRon: number;
-            /** Format: double */
-            collectedRon: number;
-            /** Format: double */
-            baseAmountRon: number;
-            /** Format: double */
-            commissionRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            marginAmountRon: string;
+            /** Format: decimal */
+            collectedRon: string;
+            /** Format: decimal */
+            baseAmountRon: string;
+            /** Format: decimal */
+            commissionRon: string;
         };
         CommissionTierDto: {
-            /** Format: double */
-            fromAchievementPct: number;
-            /** Format: double */
-            ratePct: number;
+            /** Format: decimal */
+            fromAchievementPct: string;
+            /** Format: decimal */
+            ratePct: string;
         };
         CommitteeBody: {
             members: components["schemas"]["ReceiptCommitteeMemberDto"][];
@@ -24724,14 +24724,14 @@ export interface components {
             variantCode: string;
             variantName: string;
             uomCode: string;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
         };
         ConsignmentReportLineInput: {
             /** Format: int32 */
             itemVariantId: number;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
         };
         ConsignmentReportRow: {
             /** Format: int64 */
@@ -24753,8 +24753,8 @@ export interface components {
             source: number;
             /** Format: int32 */
             lineCount: number;
-            /** Format: double */
-            totalQtyBase: number;
+            /** Format: decimal */
+            totalQtyBase: string;
         };
         ConsignmentReportStatus: number;
         ConsignmentStockDto: {
@@ -24763,12 +24763,12 @@ export interface components {
             variantCode: string;
             variantName: string;
             uomCode: string;
-            /** Format: double */
-            onHandQtyBase: number;
-            /** Format: double */
-            reportedQtyBase: number;
-            /** Format: double */
-            availableQtyBase: number;
+            /** Format: decimal */
+            onHandQtyBase: string;
+            /** Format: decimal */
+            reportedQtyBase: string;
+            /** Format: decimal */
+            availableQtyBase: string;
         };
         ConstructionCostDto: {
             /** Format: int64 */
@@ -24928,8 +24928,8 @@ export interface components {
         ConsumerPriceIndexDto: {
             /** Format: int16 */
             year: number;
-            /** Format: double */
-            pct: number;
+            /** Format: decimal */
+            pct: string;
             /** Format: date-time */
             changedAt: string;
         };
@@ -25442,8 +25442,8 @@ export interface components {
         CreateValueCredit: {
             /** Format: int32 */
             partnerId: number;
-            /** Format: double */
-            netAmount: number;
+            /** Format: decimal */
+            netAmount: string;
             /** Format: int32 */
             reasonId: number;
             reasonNote: null | string;
@@ -25479,22 +25479,22 @@ export interface components {
         CreditExposure: {
             /** Format: int32 */
             partnerId: number;
-            /** Format: double */
-            balanceRon: number;
-            /** Format: double */
-            overdueRon: number;
+            /** Format: decimal */
+            balanceRon: string;
+            /** Format: decimal */
+            overdueRon: string;
             /** Format: int32 */
             maxOverdueDays: number;
-            /** Format: double */
-            uninvoicedDeliveriesRon: number;
-            /** Format: double */
-            openOrdersRon: number;
-            /** Format: double */
-            currentDocumentRon: number;
-            /** Format: double */
-            totalRon: number;
-            /** Format: double */
-            creditLimitAmount: null | number;
+            /** Format: decimal */
+            uninvoicedDeliveriesRon: string;
+            /** Format: decimal */
+            openOrdersRon: string;
+            /** Format: decimal */
+            currentDocumentRon: string;
+            /** Format: decimal */
+            totalRon: string;
+            /** Format: decimal */
+            creditLimitAmount: null | string;
             mode: components["schemas"]["CreditCheckMode"];
             /** Format: int16 */
             overdueBlockDays: number;
@@ -25505,8 +25505,8 @@ export interface components {
         CreditLineInput: {
             /** Format: int64 */
             invoiceLineId: number;
-            /** Format: double */
-            qtyBase?: null | number;
+            /** Format: decimal */
+            qtyBase?: null | string;
         };
         CreditReleaseDto: {
             /** Format: int64 */
@@ -25518,8 +25518,8 @@ export interface components {
             /** Format: int64 */
             documentId: null | number;
             documentRef: null | string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: date-time */
             validUntil: string;
             /** Format: int32 */
@@ -25597,14 +25597,14 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
-            /** Format: double */
-            classAPct: number;
-            /** Format: double */
-            classBPct: number;
+            /** Format: decimal */
+            classAPct: string;
+            /** Format: decimal */
+            classBPct: string;
             showsMargin: boolean;
             rows: components["schemas"]["CustomerAbcRow"][];
-            /** Format: double */
-            netAmountRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
             /** Format: int32 */
             classA: number;
             /** Format: int32 */
@@ -25616,14 +25616,14 @@ export interface components {
             /** Format: int32 */
             partnerId: number;
             partnerName: string;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            marginRon: null | number;
-            /** Format: double */
-            sharePct: number;
-            /** Format: double */
-            cumulativePct: number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            marginRon: null | string;
+            /** Format: decimal */
+            sharePct: string;
+            /** Format: decimal */
+            cumulativePct: string;
             class: string;
         };
         CustomerActivityReport: {
@@ -25633,8 +25633,8 @@ export interface components {
             to: string;
             /** Format: int16 */
             inactiveCustomerDays: number;
-            /** Format: double */
-            decliningCustomerPct: number;
+            /** Format: decimal */
+            decliningCustomerPct: string;
             rows: components["schemas"]["CustomerActivityRow"][];
         };
         CustomerActivityRow: {
@@ -25647,12 +25647,12 @@ export interface components {
             lastInvoiceDate: null | string;
             /** Format: int32 */
             daysInactive: null | number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            prevNetAmountRon: number;
-            /** Format: double */
-            changePct: null | number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            prevNetAmountRon: string;
+            /** Format: decimal */
+            changePct: null | string;
             isInactive: boolean;
             isDeclining: boolean;
         };
@@ -25662,10 +25662,10 @@ export interface components {
             customerCode: null | string;
             name: null | string;
             uomCode: null | string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: null | number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: null | string;
         };
         CustomerItemDto: {
             /** Format: int32 */
@@ -25684,8 +25684,8 @@ export interface components {
             /** Format: int32 */
             orderUomId: number;
             orderUomCode: string;
-            /** Format: double */
-            orderMultiple: null | number;
+            /** Format: decimal */
+            orderMultiple: null | string;
             isListed: boolean;
             /** Format: date */
             listedFrom: null | string;
@@ -25778,8 +25778,8 @@ export interface components {
             creditNoteId: null | number;
             creditNoteNumber: null | string;
             creditNoteStatus: null | components["schemas"]["SalesInvoiceStatus"];
-            /** Format: double */
-            costAmountRon: number;
+            /** Format: decimal */
+            costAmountRon: string;
             notes: null | string;
             /** Format: date-time */
             createdAt: string;
@@ -25806,35 +25806,35 @@ export interface components {
             /** Format: int32 */
             uomId: number;
             uomCode: string;
-            /** Format: double */
-            qtyAnnounced: number;
-            /** Format: double */
-            qtyReceived: number;
+            /** Format: decimal */
+            qtyAnnounced: string;
+            /** Format: decimal */
+            qtyReceived: string;
             /** Format: int32 */
             reasonId: null | number;
             disposition: components["schemas"]["ReturnDisposition"];
-            /** Format: double */
-            dispositionQty: null | number;
+            /** Format: decimal */
+            dispositionQty: null | string;
             dispositionByName: null | string;
             /** Format: date-time */
             dispositionAt: null | string;
             dispositionNote: null | string;
-            /** Format: double */
-            creditQty: number;
-            /** Format: double */
-            uninvoicedQty: number;
-            /** Format: double */
-            unitPrice: number;
-            /** Format: double */
-            discountPct: number;
+            /** Format: decimal */
+            creditQty: string;
+            /** Format: decimal */
+            uninvoicedQty: string;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: decimal */
+            discountPct: string;
             /** Format: int32 */
             vatRateId: number;
-            /** Format: double */
-            vatPercent: number;
-            /** Format: double */
-            unitCostRon: null | number;
-            /** Format: double */
-            costAmountRon: null | number;
+            /** Format: decimal */
+            vatPercent: string;
+            /** Format: decimal */
+            unitCostRon: null | string;
+            /** Format: decimal */
+            costAmountRon: null | string;
         };
         CustomerReturnLotDto: {
             /** Format: int64 */
@@ -25850,10 +25850,10 @@ export interface components {
             lotCode: null | string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyBase: number;
-            /** Format: double */
-            unitCostRon: null | number;
+            /** Format: decimal */
+            qtyBase: string;
+            /** Format: decimal */
+            unitCostRon: null | string;
             /** Format: int64 */
             stockMovementId: null | number;
         };
@@ -25872,14 +25872,14 @@ export interface components {
             deliveryNoteNumber: null | string;
             reasonName: string;
             status: components["schemas"]["CustomerReturnStatus"];
-            /** Format: double */
-            qtyAnnounced: number;
-            /** Format: double */
-            qtyReceived: number;
+            /** Format: decimal */
+            qtyAnnounced: string;
+            /** Format: decimal */
+            qtyReceived: string;
             /** Format: int32 */
             pendingLines: number;
-            /** Format: double */
-            costAmountRon: number;
+            /** Format: decimal */
+            costAmountRon: string;
             /** Format: date-time */
             receivedAt: null | string;
             /** Format: int64 */
@@ -25908,8 +25908,8 @@ export interface components {
             paymentTermDays: null | number;
             /** Format: int32 */
             paymentMethodId: null | number;
-            /** Format: double */
-            creditLimitAmount: null | number;
+            /** Format: decimal */
+            creditLimitAmount: null | string;
             creditCheckMode: null | components["schemas"]["CreditCheckMode"];
             /** Format: int16 */
             overdueBlockDays: null | number;
@@ -25932,8 +25932,8 @@ export interface components {
             allowPartialDelivery: boolean;
             /** Format: uint8 */
             reservationPriority: number;
-            /** Format: double */
-            requiredAdvancePct: null | number;
+            /** Format: decimal */
+            requiredAdvancePct: null | string;
             /** Format: uint8 */
             consignmentReportFrequency: null | number;
             incoterm: null | string;
@@ -25991,8 +25991,8 @@ export interface components {
             currencyCode: string;
             /** Format: int16 */
             paymentTermDays: null | number;
-            /** Format: double */
-            creditLimitAmount: null | number;
+            /** Format: decimal */
+            creditLimitAmount: null | string;
             creditCheckMode: null | components["schemas"]["CreditCheckMode"];
             cashOnly: boolean;
             /** Format: int32 */
@@ -26181,12 +26181,12 @@ export interface components {
             /** Format: int32 */
             agentId: number;
             agentName: string;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            targetValue: null | number;
-            /** Format: double */
-            achievementPct: null | number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            targetValue: null | string;
+            /** Format: decimal */
+            achievementPct: null | string;
         };
         DashboardAlert: {
             /** Format: uint8 */
@@ -26206,14 +26206,14 @@ export interface components {
             /** Format: int32 */
             partnerId: number;
             partnerName: string;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            marginRon: null | number;
-            /** Format: double */
-            prevYearNetRon: number;
-            /** Format: double */
-            changePct: null | number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            marginRon: null | string;
+            /** Format: decimal */
+            prevYearNetRon: string;
+            /** Format: decimal */
+            changePct: null | string;
             class: string;
         };
         DashboardKpis: {
@@ -26235,10 +26235,10 @@ export interface components {
         DashboardMonth: {
             /** Format: date */
             periodMonth: string;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            marginRon: null | number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            marginRon: null | string;
         };
         DecideCreditApproval: {
             /** Format: int64 */
@@ -26436,8 +26436,8 @@ export interface components {
             today: string;
             rows: components["schemas"]["UninvoicedDeliveryDto"][];
             buckets: components["schemas"]["AgeBucketRow"][];
-            /** Format: double */
-            netAmountRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
             /** Format: int32 */
             pastMonthNotes: number;
         };
@@ -26605,10 +26605,10 @@ export interface components {
             packagesCount: null | number;
             /** Format: int16 */
             palletsCount: null | number;
-            /** Format: double */
-            grossWeightKg: number;
-            /** Format: double */
-            volumeM3: null | number;
+            /** Format: decimal */
+            grossWeightKg: string;
+            /** Format: decimal */
+            volumeM3: null | string;
             noteToWarehouse: null | string;
             needsRework: boolean;
             orderChanged: boolean;
@@ -26645,28 +26645,28 @@ export interface components {
             variantName: string;
             isStockable: boolean;
             uomCode: string;
-            /** Format: double */
-            qtyRequested: number;
-            /** Format: double */
-            qtyPicked: number;
+            /** Format: decimal */
+            qtyRequested: string;
+            /** Format: decimal */
+            qtyPicked: string;
             /** Format: int32 */
             differenceReasonId: null | number;
             /** Format: int16 */
             minShelfLifeDays: null | number;
-            /** Format: double */
-            grossWeightKg: number;
-            /** Format: double */
-            deliveredQtyBase: number;
-            /** Format: double */
-            draftNoteQtyBase: number;
-            /** Format: double */
-            toDeliverQtyBase?: number;
+            /** Format: decimal */
+            grossWeightKg: string;
+            /** Format: decimal */
+            deliveredQtyBase: string;
+            /** Format: decimal */
+            draftNoteQtyBase: string;
+            /** Format: decimal */
+            toDeliverQtyBase?: string;
         };
         DeliveryOrderLineInput: {
             /** Format: int64 */
             salesOrderLineId: number;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
         };
         DeliveryOrderPickDto: {
             /** Format: int64 */
@@ -26680,20 +26680,20 @@ export interface components {
             lotCode: null | string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyProposed: number;
-            /** Format: double */
-            qtyPicked: null | number;
+            /** Format: decimal */
+            qtyProposed: string;
+            /** Format: decimal */
+            qtyPicked: null | string;
             /** Format: uint8 */
             lotOverrideReason: null | number;
             /** Format: int32 */
             pickedBy: null | number;
             /** Format: date-time */
             pickedAt: null | string;
-            /** Format: double */
-            deliveredQtyBase: number;
-            /** Format: double */
-            heldQtyBase?: number;
+            /** Format: decimal */
+            deliveredQtyBase: string;
+            /** Format: decimal */
+            heldQtyBase?: string;
         };
         DeliveryOrderRow: {
             /** Format: int64 */
@@ -26715,16 +26715,16 @@ export interface components {
             status: components["schemas"]["DeliveryOrderStatus"];
             needsRework: boolean;
             orderChanged: boolean;
-            /** Format: double */
-            grossWeightKg: number;
+            /** Format: decimal */
+            grossWeightKg: string;
             /** Format: int32 */
             lineCount: number;
             /** Format: int32 */
             customerCount: number;
-            /** Format: double */
-            qtyRequested: number;
-            /** Format: double */
-            qtyPicked: number;
+            /** Format: decimal */
+            qtyRequested: string;
+            /** Format: decimal */
+            qtyPicked: string;
         };
         DeliveryOrderStatus: number;
         DeliveryPickInput: {
@@ -26735,8 +26735,8 @@ export interface components {
             lotCode: null | string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyPicked: number;
+            /** Format: decimal */
+            qtyPicked: string;
             /** Format: uint8 */
             lotOverrideReason: null | number;
         };
@@ -26764,8 +26764,8 @@ export interface components {
             /** Format: int32 */
             vehicleId: null | number;
             plateNo: null | string;
-            /** Format: double */
-            capacityKg: null | number;
+            /** Format: decimal */
+            capacityKg: null | string;
             strictCapacity: null | boolean;
             /** Format: int32 */
             driverUserId: null | number;
@@ -26774,10 +26774,10 @@ export interface components {
             carrierPartnerId: null | number;
             trailerNo: null | string;
             status: components["schemas"]["DeliveryPlanStatus"];
-            /** Format: double */
-            totalGrossWeightKg: number;
-            /** Format: double */
-            totalValueRon: number;
+            /** Format: decimal */
+            totalGrossWeightKg: string;
+            /** Format: decimal */
+            totalValueRon: string;
             note: null | string;
             /** Format: date-time */
             dispatchedAt: null | string;
@@ -26796,10 +26796,10 @@ export interface components {
             /** Format: int32 */
             partnerId: number;
             status: components["schemas"]["SalesDeliveryNoteStatus"];
-            /** Format: double */
-            grossWeightKg: number;
-            /** Format: double */
-            totalAmountRon: number;
+            /** Format: decimal */
+            grossWeightKg: string;
+            /** Format: decimal */
+            totalAmountRon: string;
             /** Format: uint8 */
             eTransportStatus: number;
             uit: null | string;
@@ -26812,8 +26812,8 @@ export interface components {
             id: number;
             number: string;
             status: components["schemas"]["DeliveryOrderStatus"];
-            /** Format: double */
-            grossWeightKg: number;
+            /** Format: decimal */
+            grossWeightKg: string;
         };
         DeliveryPlanRow: {
             /** Format: int64 */
@@ -26826,14 +26826,14 @@ export interface components {
             /** Format: int32 */
             vehicleId: null | number;
             plateNo: null | string;
-            /** Format: double */
-            capacityKg: null | number;
+            /** Format: decimal */
+            capacityKg: null | string;
             driverName: null | string;
             status: components["schemas"]["DeliveryPlanStatus"];
-            /** Format: double */
-            totalGrossWeightKg: number;
-            /** Format: double */
-            totalValueRon: number;
+            /** Format: decimal */
+            totalGrossWeightKg: string;
+            /** Format: decimal */
+            totalValueRon: string;
             /** Format: int32 */
             stopCount: number;
             /** Format: int32 */
@@ -26888,8 +26888,8 @@ export interface components {
         DeliveryReceiptInput: {
             /** Format: int64 */
             lineId: number;
-            /** Format: double */
-            receivedQtyBase: number;
+            /** Format: decimal */
+            receivedQtyBase: string;
             /** Format: int32 */
             reasonId: null | number;
         };
@@ -27394,11 +27394,11 @@ export interface components {
             kind: components["schemas"]["DiscountKind"];
             level: components["schemas"]["DiscountLevel"];
             calc: components["schemas"]["DiscountCalc"];
-            /** Format: double */
-            value: null | number;
+            /** Format: decimal */
+            value: null | string;
             isEditable: boolean;
-            /** Format: double */
-            maxValue: null | number;
+            /** Format: decimal */
+            maxValue: null | string;
             /** Format: uint8 */
             tierBasis: null | number;
             currencyCode: null | string;
@@ -27411,17 +27411,17 @@ export interface components {
             documentTypes: number;
             /** Format: int32 */
             paymentMethodId: null | number;
-            /** Format: double */
-            minDocumentAmount: null | number;
-            /** Format: double */
-            buyQty: null | number;
+            /** Format: decimal */
+            minDocumentAmount: null | string;
+            /** Format: decimal */
+            buyQty: null | string;
             /** Format: int32 */
             freeItemVariantId: null | number;
             freeItemVariantCode: null | string;
-            /** Format: double */
-            freeQty: null | number;
-            /** Format: double */
-            maxFreeQty: null | number;
+            /** Format: decimal */
+            freeQty: null | string;
+            /** Format: decimal */
+            maxFreeQty: null | string;
             /** Format: uint8 */
             freeGoodsVatTreatment: null | number;
             /** Format: date */
@@ -27444,10 +27444,10 @@ export interface components {
             kind: components["schemas"]["DiscountKind"];
             level: components["schemas"]["DiscountLevel"];
             calc: components["schemas"]["DiscountCalc"];
-            /** Format: double */
-            value: null | number;
-            /** Format: double */
-            maxValue: null | number;
+            /** Format: decimal */
+            value: null | string;
+            /** Format: decimal */
+            maxValue: null | string;
             isPromotion: boolean;
             /** Format: int16 */
             priority: number;
@@ -27471,10 +27471,10 @@ export interface components {
             targetName?: null | string;
         };
         DiscountTier: {
-            /** Format: double */
-            threshold: number;
-            /** Format: double */
-            value: number;
+            /** Format: decimal */
+            threshold: string;
+            /** Format: decimal */
+            value: string;
         };
         DiscrepanciesBody: {
             items: components["schemas"]["DiscrepancyDecisionInput"][];
@@ -27612,15 +27612,15 @@ export interface components {
             calc: components["schemas"]["DiscountCalc"];
             /** Format: int16 */
             sequence: number;
-            /** Format: double */
-            pct: number;
-            /** Format: double */
-            amountPerUnit: number;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            pct: string;
+            /** Format: decimal */
+            amountPerUnit: string;
+            /** Format: decimal */
+            amount: string;
             isPromotion: boolean;
-            /** Format: double */
-            bonusQtyBase: null | number;
+            /** Format: decimal */
+            bonusQtyBase: null | string;
             /** Format: int32 */
             bonusVariantId: null | number;
             bonusVariantCode: null | string;
@@ -27628,21 +27628,21 @@ export interface components {
         DocumentPricedLineDto: {
             /** Format: int16 */
             lineNo: number;
-            /** Format: double */
-            ruleDiscountPct: number;
-            /** Format: double */
-            unitCostRon: null | number;
-            /** Format: double */
-            marginPct: null | number;
+            /** Format: decimal */
+            ruleDiscountPct: string;
+            /** Format: decimal */
+            unitCostRon: null | string;
+            /** Format: decimal */
+            marginPct: null | string;
         };
         DocumentPriceExceptionDto: {
             /** Format: int16 */
             lineNo: null | number;
             kind: components["schemas"]["PriceExceptionKind"];
-            /** Format: double */
-            value: number;
-            /** Format: double */
-            limit: number;
+            /** Format: decimal */
+            value: string;
+            /** Format: decimal */
+            limit: string;
             /** Format: uint8 */
             requiredLevel: number;
         };
@@ -27651,19 +27651,19 @@ export interface components {
             priceApprovalLevel: null | number;
             /** Format: uint8 */
             priceBlockKind: null | number;
-            /** Format: double */
-            pxManualPct: null | number;
-            /** Format: double */
-            pxTotalPct: null | number;
-            /** Format: double */
-            pxMinMarginPct: null | number;
+            /** Format: decimal */
+            pxManualPct: null | string;
+            /** Format: decimal */
+            pxTotalPct: null | string;
+            /** Format: decimal */
+            pxMinMarginPct: null | string;
             pxBelowCost: boolean;
-            /** Format: double */
-            approvedManualPct: null | number;
-            /** Format: double */
-            approvedTotalPct: null | number;
-            /** Format: double */
-            approvedMarginPct: null | number;
+            /** Format: decimal */
+            approvedManualPct: null | string;
+            /** Format: decimal */
+            approvedTotalPct: null | string;
+            /** Format: decimal */
+            approvedMarginPct: null | string;
             approvedBelowCost: boolean;
             /** Format: int32 */
             priceReasonId: null | number;
@@ -27817,10 +27817,10 @@ export interface components {
             /** Format: int64 */
             lineId: number;
             customerItemCode: null | string;
-            /** Format: double */
-            qty?: null | number;
-            /** Format: double */
-            unitPrice?: null | number;
+            /** Format: decimal */
+            qty?: null | string;
+            /** Format: decimal */
+            unitPrice?: null | string;
             /** Format: int32 */
             vatRateId?: null | number;
         };
@@ -28150,10 +28150,10 @@ export interface components {
             trailerNo: null | string;
             /** Format: date */
             transportDate: string;
-            /** Format: double */
-            grossWeightKg: number;
-            /** Format: double */
-            valueRon: number;
+            /** Format: decimal */
+            grossWeightKg: string;
+            /** Format: decimal */
+            valueRon: string;
             /** Format: date-time */
             submittedAt: null | string;
             /** Format: date-time */
@@ -28169,10 +28169,10 @@ export interface components {
             /** Format: uint8 */
             scope: number;
             cnCodePrefixes: null | string;
-            /** Format: double */
-            minGrossWeightKg: number;
-            /** Format: double */
-            minValueRon: number;
+            /** Format: decimal */
+            minGrossWeightKg: string;
+            /** Format: decimal */
+            minValueRon: string;
             /** Format: uint8 */
             thresholdBasis: number;
             /** Format: date */
@@ -29257,8 +29257,8 @@ export interface components {
             month: number;
             /** Format: uint8 */
             dimension: number;
-            /** Format: double */
-            growthPct: number;
+            /** Format: decimal */
+            growthPct: string;
         };
         GenerateSupplierCreditNote: {
             header: components["schemas"]["InvoiceHeaderInput"];
@@ -29676,8 +29676,8 @@ export interface components {
         GrantCreditRelease: {
             /** Format: int32 */
             partnerId: number;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: int32 */
             reasonCodeId: number;
             note: null | string;
@@ -30174,8 +30174,8 @@ export interface components {
         IndexBillingPlan: {
             /** Format: int64 */
             id: number;
-            /** Format: double */
-            pct: number;
+            /** Format: decimal */
+            pct: string;
             /** Format: date */
             effectiveFrom: string;
             /** Format: byte */
@@ -30983,20 +30983,20 @@ export interface components {
             /** Format: int64 */
             assetId: number;
             inventoryNumber: string;
-            /** Format: double */
-            grossBook: number;
-            /** Format: double */
-            accumulatedBook: number;
-            /** Format: double */
-            exitMonthDepreciation: number;
-            /** Format: double */
-            netBook: number;
-            /** Format: double */
-            netTax: number;
-            /** Format: double */
-            revaluationReserve: number;
-            /** Format: double */
-            estimatedGainLoss: number;
+            /** Format: decimal */
+            grossBook: string;
+            /** Format: decimal */
+            accumulatedBook: string;
+            /** Format: decimal */
+            exitMonthDepreciation: string;
+            /** Format: decimal */
+            netBook: string;
+            /** Format: decimal */
+            netTax: string;
+            /** Format: decimal */
+            revaluationReserve: string;
+            /** Format: decimal */
+            estimatedGainLoss: string;
             propertyVatRegime?: null | string;
         };
         InvoiceGrouping: number;
@@ -31200,8 +31200,8 @@ export interface components {
             salesOrderId: null | number;
             /** Format: int32 */
             partnerId: null | number;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: date */
             docDate: string;
             /** Format: date */
@@ -32103,10 +32103,10 @@ export interface components {
             number: null | string;
             /** Format: date */
             paymentDate: string;
-            /** Format: double */
-            amount: number;
-            /** Format: double */
-            amountRon: number;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            amountRon: string;
         };
         LinkState: number;
         LoadDeliveryPlan: {
@@ -32197,10 +32197,10 @@ export interface components {
             variantName: string;
             /** Format: int32 */
             lines: number;
-            /** Format: double */
-            lostQty: number;
-            /** Format: double */
-            lostAmountRon: number;
+            /** Format: decimal */
+            lostQty: string;
+            /** Format: decimal */
+            lostAmountRon: string;
         };
         LotAllocationDto: {
             /** Format: int32 */
@@ -32404,8 +32404,8 @@ export interface components {
         LotTraceReport: {
             lotCode: string;
             rows: components["schemas"]["LotTraceRow"][];
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
             /** Format: int32 */
             customers: number;
         };
@@ -32425,8 +32425,8 @@ export interface components {
             lotCode: null | string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
             /** Format: int64 */
             orderId: null | number;
             orderNumber: null | string;
@@ -32539,8 +32539,8 @@ export interface components {
         MarginCostChange: {
             /** Format: uint8 */
             adjustmentKind: number;
-            /** Format: double */
-            amountRon: number;
+            /** Format: decimal */
+            amountRon: string;
             /** Format: int32 */
             changes: number;
         };
@@ -32577,8 +32577,8 @@ export interface components {
         MassInvoicingPreview: {
             proposals: components["schemas"]["MassInvoicingProposal"][];
             excluded: components["schemas"]["MassInvoicingExcluded"][];
-            /** Format: double */
-            totalAmount?: number;
+            /** Format: decimal */
+            totalAmount?: string;
         };
         MassInvoicingProposal: {
             groupKey: string;
@@ -32590,8 +32590,8 @@ export interface components {
             periodEnd: string;
             noteIds: number[];
             noteNumbers: string[];
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             issues: string[];
         };
         MassInvoicingRunDto: {
@@ -32607,8 +32607,8 @@ export interface components {
             invoiceCount: number;
             /** Format: int32 */
             failedCount: number;
-            /** Format: double */
-            totalAmountRon: number;
+            /** Format: decimal */
+            totalAmountRon: string;
             /** Format: date-time */
             startedAt: string;
             startedByName: string;
@@ -32628,8 +32628,8 @@ export interface components {
             currencyCode: string;
             /** Format: int32 */
             noteCount: number;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
             /** Format: int64 */
             invoiceId: null | number;
             invoiceNumber: null | string;
@@ -33298,8 +33298,8 @@ export interface components {
             /** Format: date */
             today: string;
             rows: components["schemas"]["OrderBookRow"][];
-            /** Format: double */
-            openAmountRon: number;
+            /** Format: decimal */
+            openAmountRon: string;
             /** Format: int32 */
             lateOrders: number;
             /** Format: int32 */
@@ -33317,8 +33317,8 @@ export interface components {
             agentName: null | string;
             /** Format: int32 */
             openLines: number;
-            /** Format: double */
-            openAmountRon: number;
+            /** Format: decimal */
+            openAmountRon: string;
             /** Format: date */
             nextDate: null | string;
             isLate: boolean;
@@ -33358,10 +33358,10 @@ export interface components {
             customerCode: null | string;
             name: null | string;
             uomCode: null | string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: null | number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: null | string;
             /** Format: date */
             requestedDate: null | string;
             /** Format: int32 */
@@ -33371,8 +33371,8 @@ export interface components {
             uomId: null | number;
             matchStatus: components["schemas"]["ImportLineStatus"];
             matchStep: null | components["schemas"]["CustomerMatchStep"];
-            /** Format: double */
-            priceDiffPct: null | number;
+            /** Format: decimal */
+            priceDiffPct: null | string;
             /** Format: int64 */
             orderLineId: null | number;
             /** Format: date-time */
@@ -34210,8 +34210,8 @@ export interface components {
         };
         PaymentPurpose: number;
         PaymentScheduleLineDto: {
-            /** Format: double */
-            pct: number;
+            /** Format: decimal */
+            pct: string;
             /** Format: int16 */
             daysAfter: number;
         };
@@ -34752,8 +34752,8 @@ export interface components {
             /** Format: date */
             effectiveFrom: string;
             method: components["schemas"]["PriceChangeMethod"];
-            /** Format: double */
-            value: null | number;
+            /** Format: decimal */
+            value: null | string;
             /** Format: int32 */
             sourcePriceListId: null | number;
             /** Format: int32 */
@@ -34771,14 +34771,14 @@ export interface components {
             code: string;
             currencyCode: string;
             pricesIncludeVat: boolean;
-            /** Format: double */
-            parentAdjustPct: number;
+            /** Format: decimal */
+            parentAdjustPct: string;
             /** Format: uint8 */
             pricePrecision: null | number;
-            /** Format: double */
-            roundingStep: null | number;
-            /** Format: double */
-            roundingEnding: null | number;
+            /** Format: decimal */
+            roundingStep: null | string;
+            /** Format: decimal */
+            roundingEnding: null | string;
             /** Format: uint8 */
             roundingDirection: null | number;
         };
@@ -34802,8 +34802,8 @@ export interface components {
             /** Format: date */
             effectiveTo: null | string;
             method: components["schemas"]["PriceChangeMethod"];
-            /** Format: double */
-            value: null | number;
+            /** Format: decimal */
+            value: null | string;
             /** Format: int32 */
             sourcePriceListId: null | number;
             sourcePriceListCode: null | string;
@@ -34847,18 +34847,18 @@ export interface components {
             variantName: null | string;
             itemCode: string;
             itemName: string;
-            /** Format: double */
-            minQty: number;
-            /** Format: double */
-            oldPrice: null | number;
-            /** Format: double */
-            calculatedPrice: null | number;
-            /** Format: double */
-            newPrice: number;
-            /** Format: double */
-            minPrice: null | number;
-            /** Format: double */
-            unitCostRon: null | number;
+            /** Format: decimal */
+            minQty: string;
+            /** Format: decimal */
+            oldPrice: null | string;
+            /** Format: decimal */
+            calculatedPrice: null | string;
+            /** Format: decimal */
+            newPrice: string;
+            /** Format: decimal */
+            minPrice: null | string;
+            /** Format: decimal */
+            unitCostRon: null | string;
             isExcluded: boolean;
         };
         PriceChangeLineInput: {
@@ -34866,16 +34866,16 @@ export interface components {
             itemVariantId: null | number;
             /** Format: int32 */
             itemId: null | number;
-            /** Format: double */
-            minQty: number;
-            /** Format: double */
-            oldPrice: null | number;
-            /** Format: double */
-            calculatedPrice: null | number;
-            /** Format: double */
-            newPrice: number;
-            /** Format: double */
-            minPrice: null | number;
+            /** Format: decimal */
+            minQty: string;
+            /** Format: decimal */
+            oldPrice: null | string;
+            /** Format: decimal */
+            calculatedPrice: null | string;
+            /** Format: decimal */
+            newPrice: string;
+            /** Format: decimal */
+            minPrice: null | string;
             isExcluded: boolean;
         };
         PriceChangeMethod: number;
@@ -34885,40 +34885,40 @@ export interface components {
         PriceDifferenceInput: {
             /** Format: int64 */
             invoiceLineId: number;
-            /** Format: double */
-            priceDifference: number;
-            /** Format: double */
-            qtyBase?: null | number;
+            /** Format: decimal */
+            priceDifference: string;
+            /** Format: decimal */
+            qtyBase?: null | string;
         };
         PricedLineDto: {
             /** Format: int32 */
             lineKey: number;
             /** Format: int32 */
             parentLineKey: null | number;
-            /** Format: double */
-            listPrice: null | number;
+            /** Format: decimal */
+            listPrice: null | string;
             source: null | components["schemas"]["PriceSourceDto"];
             discounts: components["schemas"]["AppliedDiscountDto"][];
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            unitCostRon: null | number;
-            /** Format: double */
-            marginPct: null | number;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            unitCostRon: null | string;
+            /** Format: decimal */
+            marginPct: null | string;
             presentation: components["schemas"]["DiscountPresentation"];
             /** @default false */
             isPriceOverridden: boolean;
-            /** Format: double */
-            minPrice?: null | number;
+            /** Format: decimal */
+            minPrice?: null | string;
             /**
-             * Format: double
+             * Format: decimal
              * @default 0
              */
-            headerDiscountAmount: number;
-            /** Format: double */
-            qty?: null | number;
+            headerDiscountAmount: string;
+            /** Format: decimal */
+            qty?: null | string;
             /** Format: int32 */
             itemVariantId?: null | number;
         };
@@ -34950,17 +34950,17 @@ export interface components {
             itemVariantId: number;
             variantCode: string;
             variantName: string;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
             currencyCode: string;
-            /** Format: double */
-            unitPrice: number;
-            /** Format: double */
-            netPriceRon: number;
-            /** Format: double */
-            listPriceNow: null | number;
-            /** Format: double */
-            diffPct: null | number;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: decimal */
+            netPriceRon: string;
+            /** Format: decimal */
+            listPriceNow: null | string;
+            /** Format: decimal */
+            diffPct: null | string;
         };
         PriceLineInput: {
             /** Format: int32 */
@@ -35011,8 +35011,8 @@ export interface components {
             /** Format: int32 */
             parentPriceListId: null | number;
             parentCode: null | string;
-            /** Format: double */
-            parentAdjustPct: number;
+            /** Format: decimal */
+            parentAdjustPct: string;
             /** Format: int32 */
             roundingRuleId: null | number;
             roundingCode: null | string;
@@ -35137,10 +35137,10 @@ export interface components {
             id: number;
             code: string;
             name: string;
-            /** Format: double */
-            step: number;
-            /** Format: double */
-            ending: null | number;
+            /** Format: decimal */
+            step: string;
+            /** Format: decimal */
+            ending: null | string;
             direction: components["schemas"]["RoundingDirection"];
             isSystem: boolean;
             isActive: boolean;
@@ -35156,10 +35156,10 @@ export interface components {
             promotionsExclusive: boolean;
             /** Format: uint8 */
             defaultDiscountPresentation: number;
-            /** Format: double */
-            maxTotalDiscountPct: number;
-            /** Format: double */
-            minMarginPct: number;
+            /** Format: decimal */
+            maxTotalDiscountPct: string;
+            /** Format: decimal */
+            minMarginPct: string;
             /** Format: uint8 */
             belowMarginAction: number;
             /** Format: uint8 */
@@ -35177,19 +35177,19 @@ export interface components {
             level: components["schemas"]["PriceTargetKind"];
             /** Format: uint8 */
             depth: number;
-            /** Format: double */
-            cumulativeAdjustPct: number;
+            /** Format: decimal */
+            cumulativeAdjustPct: string;
             isConverted: boolean;
-            /** Format: double */
-            exchangeRate: null | number;
+            /** Format: decimal */
+            exchangeRate: null | string;
             /** Format: date */
             priceDate: string;
-            /** Format: double */
-            baseQty: number;
-            /** Format: double */
-            uomFactor: number;
-            /** Format: double */
-            vatPercent: null | number;
+            /** Format: decimal */
+            baseQty: string;
+            /** Format: decimal */
+            uomFactor: string;
+            /** Format: decimal */
+            vatPercent: null | string;
         };
         PriceTargetKind: number;
         PrintAssetLabels: {
@@ -35335,23 +35335,23 @@ export interface components {
             /** Format: int64 */
             salesQuoteId: null | number;
             salesQuoteNumber: null | string;
-            /** Format: double */
-            advancePct: null | number;
-            /** Format: double */
-            advanceAmount: null | number;
+            /** Format: decimal */
+            advancePct: null | string;
+            /** Format: decimal */
+            advanceAmount: null | string;
             currencyCode: string;
-            /** Format: double */
-            exchangeRate: number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            totalAmountRon: number;
-            /** Format: double */
-            paidAmount: number;
+            /** Format: decimal */
+            exchangeRate: string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            totalAmountRon: string;
+            /** Format: decimal */
+            paidAmount: string;
             status: components["schemas"]["ProformaStatus"];
             email: null | string;
             note: null | string;
@@ -35380,29 +35380,29 @@ export interface components {
             /** Format: int32 */
             uomId: null | number;
             uomCode: null | string;
-            /** Format: double */
-            qty: null | number;
-            /** Format: double */
-            unitPrice: null | number;
+            /** Format: decimal */
+            qty: null | string;
+            /** Format: decimal */
+            unitPrice: null | string;
             description: string;
             /** Format: int32 */
             vatRateId: null | number;
-            /** Format: double */
-            vatPercent: number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
+            /** Format: decimal */
+            vatPercent: string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
         };
         ProformaLineInput: {
             /** Format: int32 */
             itemVariantId: number;
             /** Format: int32 */
             uomId: null | number;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: string;
             description: null | string;
         };
         ProformaPaymentDto: {
@@ -35418,10 +35418,10 @@ export interface components {
             number: null | string;
             /** Format: date */
             paymentDate: string;
-            /** Format: double */
-            amount: number;
-            /** Format: double */
-            amountRon: number;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            amountRon: string;
             /** Format: uint8 */
             matchedBy: number;
             /** Format: date-time */
@@ -35443,10 +35443,10 @@ export interface components {
             salesOrderId: null | number;
             salesOrderNumber: null | string;
             currencyCode: string;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            paidAmount: number;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            paidAmount: string;
             status: components["schemas"]["ProformaStatus"];
         };
         ProformaState: {
@@ -35490,8 +35490,8 @@ export interface components {
         PromiseSplitPart: {
             /** Format: date */
             date: string;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
         };
         PromotionRow: {
             /** Format: int32 */
@@ -35501,14 +35501,14 @@ export interface components {
             isPromotion: boolean;
             /** Format: int32 */
             documents: number;
-            /** Format: double */
-            discountAmountRon: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            marginRon: null | number;
-            /** Format: double */
-            marginPct: null | number;
+            /** Format: decimal */
+            discountAmountRon: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            marginRon: null | string;
+            /** Format: decimal */
+            marginPct: null | string;
         };
         PromotionsReport: {
             /** Format: date */
@@ -35517,10 +35517,10 @@ export interface components {
             to: string;
             showsMargin: boolean;
             rows: components["schemas"]["PromotionRow"][];
-            /** Format: double */
-            discountAmountRon: number;
-            /** Format: double */
-            netAmountRon: number;
+            /** Format: decimal */
+            discountAmountRon: string;
+            /** Format: decimal */
+            netAmountRon: string;
         };
         PropertyDefinitionAdminDto: {
             /** Format: int32 */
@@ -36655,8 +36655,8 @@ export interface components {
             /** Format: int64 */
             lineId: number;
             isAccepted: boolean;
-            /** Format: double */
-            acceptedQty: null | number;
+            /** Format: decimal */
+            acceptedQty: null | string;
         };
         QuoteDetail: {
             header: components["schemas"]["QuoteHeaderDto"];
@@ -36716,22 +36716,22 @@ export interface components {
             status: components["schemas"]["QuoteStatus"];
             /** Format: int16 */
             revision: number;
-            /** Format: double */
-            listAmount: number;
-            /** Format: double */
-            discountAmount: number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            maxNetAmount: number;
-            /** Format: double */
-            maxNetAmountRon: number;
+            /** Format: decimal */
+            listAmount: string;
+            /** Format: decimal */
+            discountAmount: string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            maxNetAmount: string;
+            /** Format: decimal */
+            maxNetAmountRon: string;
             /** Format: date-time */
             sentAt: null | string;
             /** Format: date */
@@ -36775,34 +36775,34 @@ export interface components {
             /** Format: int32 */
             uomId: null | number;
             uomCode: null | string;
-            /** Format: double */
-            qty: null | number;
-            /** Format: double */
-            qtyBase: null | number;
+            /** Format: decimal */
+            qty: null | string;
+            /** Format: decimal */
+            qtyBase: null | string;
             description: null | string;
             alternativeGroup: null | string;
             isPrincipal: boolean;
             isOptional: boolean;
-            /** Format: double */
-            listPrice: null | number;
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            manualDiscountPct: number;
+            /** Format: decimal */
+            listPrice: null | string;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            manualDiscountPct: string;
             isPriceOverridden: boolean;
             /** Format: int32 */
             vatRateId: null | number;
-            /** Format: double */
-            vatPercent: null | number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
+            /** Format: decimal */
+            vatPercent: null | string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
             customerItemCode: null | string;
             leadTimeText: null | string;
             isAccepted: null | boolean;
-            /** Format: double */
-            acceptedQty: null | number;
+            /** Format: decimal */
+            acceptedQty: null | string;
             schedules: components["schemas"]["QuoteScheduleDto"][];
         };
         QuoteLineInput: {
@@ -36813,16 +36813,16 @@ export interface components {
             itemVariantId: null | number;
             /** Format: int32 */
             uomId: null | number;
-            /** Format: double */
-            qty: null | number;
+            /** Format: decimal */
+            qty: null | string;
             description: null | string;
             alternativeGroup: null | string;
             isPrincipal: boolean;
             isOptional: boolean;
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            manualDiscountPct: number;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            manualDiscountPct: string;
             leadTimeText: null | string;
             schedules: null | components["schemas"]["QuoteScheduleInput"][];
         };
@@ -36842,10 +36842,10 @@ export interface components {
             salesAgentId: null | number;
             salesAgentName: null | string;
             currencyCode: string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            maxNetAmount: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            maxNetAmount: string;
             /** Format: date */
             validUntil: string;
             status: components["schemas"]["QuoteStatus"];
@@ -36869,14 +36869,14 @@ export interface components {
             seq: number;
             /** Format: date */
             requestedDate: string;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
         };
         QuoteScheduleInput: {
             /** Format: date */
             requestedDate: string;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
         };
         QuoteState: {
             /** Format: int64 */
@@ -36921,14 +36921,14 @@ export interface components {
             periodEnd: string;
             /** Format: date */
             accrualDate: string;
-            /** Format: double */
-            turnover: number;
-            /** Format: double */
-            tierPct: number;
-            /** Format: double */
-            rebateAmount: number;
-            /** Format: double */
-            nextThreshold: null | number;
+            /** Format: decimal */
+            turnover: string;
+            /** Format: decimal */
+            tierPct: string;
+            /** Format: decimal */
+            rebateAmount: string;
+            /** Format: decimal */
+            nextThreshold: null | string;
         };
         RebateAgreementDto: {
             /** Format: int32 */
@@ -36989,16 +36989,16 @@ export interface components {
             periodFrom: string;
             /** Format: date */
             periodTo: string;
-            /** Format: double */
-            turnoverNet: number;
-            /** Format: double */
-            tierPct: number;
-            /** Format: double */
-            rebateAmount: number;
-            /** Format: double */
-            alreadyGranted: number;
-            /** Format: double */
-            toGrant: number;
+            /** Format: decimal */
+            turnoverNet: string;
+            /** Format: decimal */
+            tierPct: string;
+            /** Format: decimal */
+            rebateAmount: string;
+            /** Format: decimal */
+            alreadyGranted: string;
+            /** Format: decimal */
+            toGrant: string;
             status: components["schemas"]["RebateSettlementStatus"];
             /** Format: date-time */
             approvedAt: null | string;
@@ -37014,15 +37014,15 @@ export interface components {
         RebateVatDto: {
             /** Format: int32 */
             vatRateId: number;
-            /** Format: double */
-            vatPercent: number;
+            /** Format: decimal */
+            vatPercent: string;
             vatCategoryCode: string;
             /** Format: int32 */
             vatExemptionReasonId: null | number;
-            /** Format: double */
-            baseAmount: number;
-            /** Format: double */
-            rebateAmount: number;
+            /** Format: decimal */
+            baseAmount: string;
+            /** Format: decimal */
+            rebateAmount: string;
         };
         RecalculateAltMapping: {
             /** Format: int32 */
@@ -37864,20 +37864,20 @@ export interface components {
             recipients: components["schemas"]["ReportRecipientDto"][];
         };
         ReportSettingsDto: {
-            /** Format: double */
-            serviceCompleteTolerancePct: number;
+            /** Format: decimal */
+            serviceCompleteTolerancePct: string;
             /** Format: uint8 */
             serviceOnTimeLateDays: number;
             /** Format: uint8 */
             commissionCalcDay: number;
             /** Format: int16 */
             inactiveCustomerDays: number;
-            /** Format: double */
-            decliningCustomerPct: number;
-            /** Format: double */
-            classAPct: number;
-            /** Format: double */
-            classBPct: number;
+            /** Format: decimal */
+            decliningCustomerPct: string;
+            /** Format: decimal */
+            classAPct: string;
+            /** Format: decimal */
+            classBPct: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -38191,16 +38191,16 @@ export interface components {
             deliveryNoteLineId: null | number;
             /** Format: int32 */
             itemVariantId: null | number;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
             /** Format: int32 */
             reasonId?: null | number;
-            /** Format: double */
-            unitPrice?: null | number;
+            /** Format: decimal */
+            unitPrice?: null | string;
             /** Format: int32 */
             vatRateId?: null | number;
-            /** Format: double */
-            unitCostRon?: null | number;
+            /** Format: decimal */
+            unitCostRon?: null | string;
             lots?: null | components["schemas"]["ReturnLotInput"][];
         };
         ReturnLotInput: {
@@ -38208,8 +38208,8 @@ export interface components {
             deliveryNoteLotId: null | number;
             /** Format: int32 */
             lotId: null | number;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
         };
         ReturnPolicyDto: {
             /** Format: int32 */
@@ -38221,8 +38221,8 @@ export interface components {
             requiresApproval: boolean;
             /** Format: int16 */
             approvalValidDays: number;
-            /** Format: double */
-            restockingFeePct: number;
+            /** Format: decimal */
+            restockingFeePct: string;
             /** Format: uint8 */
             creditMode: number;
             isDefault: boolean;
@@ -38240,15 +38240,15 @@ export interface components {
         ReturnReceiptInput: {
             /** Format: int64 */
             lineId: number;
-            /** Format: double */
-            qtyReceived: number;
+            /** Format: decimal */
+            qtyReceived: string;
             lots?: null | components["schemas"]["ReturnReceivedLot"][];
         };
         ReturnReceivedLot: {
             /** Format: int64 */
             id: number;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
         };
         ReturnSettingsDto: {
             returnQualityCheck: boolean;
@@ -38792,8 +38792,8 @@ export interface components {
             managerName: null | string;
             /** Format: int32 */
             defaultWarehouseId: null | number;
-            /** Format: double */
-            maxDiscountPct: null | number;
+            /** Format: decimal */
+            maxDiscountPct: null | string;
             /** Format: int32 */
             commissionSchemeId: null | number;
             /** Format: date */
@@ -38810,10 +38810,10 @@ export interface components {
         SalesApprovalContextDto: {
             /** Format: uint8 */
             requiredLevel: null | number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            maxNetAmountRon: null | number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            maxNetAmountRon: null | string;
             /** Format: int16 */
             paymentTermDays: number;
             /** Format: int16 */
@@ -38826,8 +38826,8 @@ export interface components {
             /** Format: date-time */
             requestedAt: null | string;
             authorHasRule: boolean;
-            /** Format: double */
-            authorMaxNetAmountRon: null | number;
+            /** Format: decimal */
+            authorMaxNetAmountRon: null | string;
             /** Format: int16 */
             authorMaxExtraPaymentDays: null | number;
             valueExceeded: boolean;
@@ -38847,16 +38847,16 @@ export interface components {
             roleId: number;
             roleCode: string;
             roleName: string;
-            /** Format: double */
-            maxNetAmountRon: null | number;
+            /** Format: decimal */
+            maxNetAmountRon: null | string;
             /** Format: int16 */
             maxExtraPaymentDays: null | number;
-            /** Format: double */
-            maxManualDiscountPct: null | number;
-            /** Format: double */
-            maxTotalDiscountPct: null | number;
-            /** Format: double */
-            minMarginPct: null | number;
+            /** Format: decimal */
+            maxManualDiscountPct: null | string;
+            /** Format: decimal */
+            maxTotalDiscountPct: null | string;
+            /** Format: decimal */
+            minMarginPct: null | string;
             allowBelowCost: null | boolean;
             isActive: boolean;
             /** Format: byte */
@@ -38874,28 +38874,28 @@ export interface components {
             /** Format: date */
             today: string;
             showsMargin: boolean;
-            /** Format: double */
-            monthNetRon: number;
-            /** Format: double */
-            monthMarginRon: null | number;
-            /** Format: double */
-            monthMarginPct: null | number;
-            /** Format: double */
-            prevNetRon: number;
-            /** Format: double */
-            prevMarginRon: null | number;
+            /** Format: decimal */
+            monthNetRon: string;
+            /** Format: decimal */
+            monthMarginRon: null | string;
+            /** Format: decimal */
+            monthMarginPct: null | string;
+            /** Format: decimal */
+            prevNetRon: string;
+            /** Format: decimal */
+            prevMarginRon: null | string;
             /** Format: int32 */
             monthCustomers: number;
             /** Format: int32 */
             openOrders: number;
-            /** Format: double */
-            openOrdersRon: number;
+            /** Format: decimal */
+            openOrdersRon: string;
             /** Format: int32 */
             overdueInvoices: number;
-            /** Format: double */
-            targetValue: null | number;
-            /** Format: double */
-            achievementPct: null | number;
+            /** Format: decimal */
+            targetValue: null | string;
+            /** Format: decimal */
+            achievementPct: null | string;
             months: components["schemas"]["DashboardMonth"][];
             topCustomers: components["schemas"]["DashboardCustomer"][];
             agents: components["schemas"]["DashboardAgent"][];
@@ -38936,8 +38936,8 @@ export interface components {
             depotId: null | number;
             customerOrderRef: null | string;
             currencyCode: string;
-            /** Format: double */
-            exchangeRate: number;
+            /** Format: decimal */
+            exchangeRate: string;
             /** Format: int32 */
             shippingMethodId: null | number;
             /** Format: int32 */
@@ -38951,29 +38951,29 @@ export interface components {
             dispatchAt: null | string;
             /** Format: int16 */
             packagesCount: null | number;
-            /** Format: double */
-            netWeightKg: number;
-            /** Format: double */
-            grossWeightKg: number;
+            /** Format: decimal */
+            netWeightKg: string;
+            /** Format: decimal */
+            grossWeightKg: string;
             /** Format: uint8 */
             eTransportStatus: number;
             uit: null | string;
             /** Format: date */
             uitValidUntil: null | string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            vatAmountRon: number;
-            /** Format: double */
-            totalAmountRon: number;
-            /** Format: double */
-            costAmountRon: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            vatAmountRon: string;
+            /** Format: decimal */
+            totalAmountRon: string;
+            /** Format: decimal */
+            costAmountRon: string;
             printValues: boolean;
             status: components["schemas"]["SalesDeliveryNoteStatus"];
             noteToCustomer: null | string;
@@ -39024,54 +39024,54 @@ export interface components {
             /** Format: int32 */
             uomId: number;
             uomCode: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            qtyBase: number;
-            /** Format: double */
-            listPrice: null | number;
-            /** Format: double */
-            unitPrice: number;
-            /** Format: double */
-            discountPct: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            qtyBase: string;
+            /** Format: decimal */
+            listPrice: null | string;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: decimal */
+            discountPct: string;
             /** Format: int32 */
             vatRateId: number;
-            /** Format: double */
-            vatPercent: number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            vatAmountRon: number;
-            /** Format: double */
-            unitCostRon: null | number;
-            /** Format: double */
-            costAmountRon: null | number;
+            /** Format: decimal */
+            vatPercent: string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            vatAmountRon: string;
+            /** Format: decimal */
+            unitCostRon: null | string;
+            /** Format: decimal */
+            costAmountRon: null | string;
             customerItemCode: null | string;
             /** Format: int16 */
             minShelfLifeDays: null | number;
-            /** Format: double */
-            reversedQtyBase: number;
-            /** Format: double */
-            invoicedQtyBase: number;
+            /** Format: decimal */
+            reversedQtyBase: string;
+            /** Format: decimal */
+            invoicedQtyBase: string;
             /** Format: int64 */
             deliveryOrderLineId: null | number;
-            /** Format: double */
-            receivedQtyBase: null | number;
+            /** Format: decimal */
+            receivedQtyBase: null | string;
             /** Format: int32 */
             receiveDifferenceReasonId: null | number;
-            /** Format: double */
-            pendingReversalQtyBase: number;
-            /** Format: double */
-            unitGrossWeightKg: number;
-            /** Format: double */
-            unitNetWeightKg: number;
+            /** Format: decimal */
+            pendingReversalQtyBase: string;
+            /** Format: decimal */
+            unitGrossWeightKg: string;
+            /** Format: decimal */
+            unitNetWeightKg: string;
             cnCode: null | string;
-            /** Format: double */
-            reversibleQtyBase?: number;
+            /** Format: decimal */
+            reversibleQtyBase?: string;
         };
         SalesDeliveryNoteLineInput: {
             /** Format: int64 */
@@ -39080,12 +39080,12 @@ export interface components {
             itemVariantId: number;
             /** Format: int32 */
             uomId: null | number;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            discountPct: null | number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            discountPct: null | string;
             customerItemCode: null | string;
             lots: null | components["schemas"]["SalesDeliveryNoteLotInput"][];
         };
@@ -39101,18 +39101,18 @@ export interface components {
             lotCode: null | string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
             /** Format: int64 */
             reversalOfLotId: null | number;
             /** Format: int64 */
             stockMovementId: null | number;
-            /** Format: double */
-            unitCostRon: null | number;
-            /** Format: double */
-            costAmountRon: null | number;
-            /** Format: double */
-            reversedQtyBase: number;
+            /** Format: decimal */
+            unitCostRon: null | string;
+            /** Format: decimal */
+            costAmountRon: null | string;
+            /** Format: decimal */
+            reversedQtyBase: string;
             /** Format: int64 */
             deliveryOrderPickId: null | number;
         };
@@ -39124,8 +39124,8 @@ export interface components {
             lotCode: null | string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
         };
         SalesDeliveryNoteRow: {
             /** Format: int64 */
@@ -39143,12 +39143,12 @@ export interface components {
             /** Format: int32 */
             warehouseId: number;
             currencyCode: string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            totalAmountRon: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            totalAmountRon: string;
             status: components["schemas"]["SalesDeliveryNoteStatus"];
             /** Format: uint8 */
             eTransportStatus: number;
@@ -39173,8 +39173,8 @@ export interface components {
             eTransportCheck: number;
             /** Format: uint8 */
             eTransportRequestAt: number;
-            /** Format: double */
-            underDeliveryAutoClosePct: number;
+            /** Format: decimal */
+            underDeliveryAutoClosePct: string;
             /** Format: int16 */
             uninvoicedDeliveryAlertDays: number;
             /** Format: byte */
@@ -39231,18 +39231,18 @@ export interface components {
             /** Format: uint8 */
             duplicateCustomerRefAction: number;
             orderValueApproval: boolean;
-            /** Format: double */
-            reapprovalTolerancePct: number;
+            /** Format: decimal */
+            reapprovalTolerancePct: string;
             /** Format: uint8 */
             orderConfirmationSendMode: number;
             autoProformaOnAdvance: boolean;
-            /** Format: double */
-            newCustomerAdvancePct: number;
+            /** Format: decimal */
+            newCustomerAdvancePct: string;
             /** Format: int16 */
             proformaDueDays: number;
             importAutoConfirm: boolean;
-            /** Format: double */
-            importPriceTolerancePct: number;
+            /** Format: decimal */
+            importPriceTolerancePct: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -39272,8 +39272,8 @@ export interface components {
             /** Format: int32 */
             agentId: null | number;
             agentName: null | string;
-            /** Format: double */
-            amountRon: null | number;
+            /** Format: decimal */
+            amountRon: null | string;
             details: null | string;
             /** Format: int32 */
             requestedBy: number;
@@ -39294,8 +39294,8 @@ export interface components {
             seq: number;
             /** Format: date */
             dueDate: string;
-            /** Format: double */
-            amount: number;
+            /** Format: decimal */
+            amount: string;
         };
         SalesInvoiceHeaderDto: {
             /** Format: int64 */
@@ -39323,8 +39323,8 @@ export interface components {
             /** Format: int64 */
             internalDeliveryNoteId: null | number;
             currencyCode: string;
-            /** Format: double */
-            exchangeRate: number;
+            /** Format: decimal */
+            exchangeRate: string;
             /** Format: date */
             exchangeRateDate: null | string;
             vatOnCollection: boolean;
@@ -39345,24 +39345,24 @@ export interface components {
             costCenterId: null | number;
             /** Format: int32 */
             projectId: null | number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            advanceSettledAmount: number;
-            /** Format: double */
-            amountDue: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            vatAmountRon: number;
-            /** Format: double */
-            totalAmountRon: number;
-            /** Format: double */
-            costAmountRon: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            advanceSettledAmount: string;
+            /** Format: decimal */
+            amountDue: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            vatAmountRon: string;
+            /** Format: decimal */
+            totalAmountRon: string;
+            /** Format: decimal */
+            costAmountRon: string;
             eInvoiceStatus: components["schemas"]["SalesEInvoiceStatus"];
             /** Format: date */
             eInvoiceDeadline: null | string;
@@ -39413,10 +39413,10 @@ export interface components {
             /** Format: uint8 */
             requiredApprovalLevel?: null | number;
             /**
-             * Format: double
+             * Format: decimal
              * @default 0
              */
-            creditedAmount: number;
+            creditedAmount: string;
         };
         SalesInvoiceKind: number;
         SalesInvoiceLineDto: {
@@ -39443,40 +39443,40 @@ export interface components {
             /** Format: int32 */
             uomId: number;
             uomCode: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            qtyBase: number;
-            /** Format: double */
-            listPrice: null | number;
-            /** Format: double */
-            unitPrice: number;
-            /** Format: double */
-            discountPct: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            qtyBase: string;
+            /** Format: decimal */
+            listPrice: null | string;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: decimal */
+            discountPct: string;
             /** Format: int32 */
             vatRateId: number;
-            /** Format: double */
-            vatPercent: number;
+            /** Format: decimal */
+            vatPercent: string;
             vatCategoryCode: string;
             /** Format: int32 */
             vatExemptionReasonId: null | number;
             vatExemptionReasonCode: null | string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            vatAmountRon: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            vatAmountRon: string;
             customerItemCode: null | string;
             cnCode: null | string;
             /** Format: date */
             deliveryDate: null | string;
-            /** Format: double */
-            unitCostRon: null | number;
-            /** Format: double */
-            costAmountRon: null | number;
+            /** Format: decimal */
+            unitCostRon: null | string;
+            /** Format: decimal */
+            costAmountRon: null | string;
             serviceText: null | string;
             /** Format: int32 */
             deliveryPointId: null | number;
@@ -39506,12 +39506,12 @@ export interface components {
             serviceText: null | string;
             /** Format: int32 */
             uomId: null | number;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            discountPct: null | number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            discountPct: null | string;
             /** Format: int32 */
             vatRateId: null | number;
             customerItemCode: null | string;
@@ -39532,16 +39532,16 @@ export interface components {
             partnerId: number;
             partnerName: string;
             currencyCode: string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            amountDue: number;
-            /** Format: double */
-            totalAmountRon: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            amountDue: string;
+            /** Format: decimal */
+            totalAmountRon: string;
             /** Format: date */
             dueDate: string;
             status: components["schemas"]["SalesInvoiceStatus"];
@@ -39558,16 +39558,16 @@ export interface components {
         SalesInvoiceStatus: number;
         SalesInvoiceVatDto: {
             vatCategoryCode: string;
-            /** Format: double */
-            vatRate: number;
-            /** Format: double */
-            taxableAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            taxableAmountRon: number;
-            /** Format: double */
-            vatAmountRon: number;
+            /** Format: decimal */
+            vatRate: string;
+            /** Format: decimal */
+            taxableAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            taxableAmountRon: string;
+            /** Format: decimal */
+            vatAmountRon: string;
             exemptionReasonCode: null | string;
             exemptionReasonText: null | string;
         };
@@ -39589,8 +39589,8 @@ export interface components {
             /** Format: int16 */
             publicAuthorityMaxTermDays: number;
             cashPaymentLimitCheck: boolean;
-            /** Format: double */
-            cashPaymentLimitAmount: number;
+            /** Format: decimal */
+            cashPaymentLimitAmount: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -39616,20 +39616,20 @@ export interface components {
             /** Format: int32 */
             keyId: null | number;
             name: null | string;
-            /** Format: double */
-            qtyBase: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            costAmountRon: null | number;
-            /** Format: double */
-            marginRon: null | number;
-            /** Format: double */
-            marginPct: null | number;
-            /** Format: double */
-            provisionalCostRon: null | number;
-            /** Format: double */
-            collectedAmountRon: number;
+            /** Format: decimal */
+            qtyBase: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            costAmountRon: null | string;
+            /** Format: decimal */
+            marginRon: null | string;
+            /** Format: decimal */
+            marginPct: null | string;
+            /** Format: decimal */
+            provisionalCostRon: null | string;
+            /** Format: decimal */
+            collectedAmountRon: string;
             /** Format: int32 */
             rowsCount: number;
             /** Format: int32 */
@@ -39705,8 +39705,8 @@ export interface components {
             /** Format: date */
             customerOrderDate: null | string;
             currencyCode: string;
-            /** Format: double */
-            exchangeRate: number;
+            /** Format: decimal */
+            exchangeRate: string;
             /** Format: int32 */
             priceListId: null | number;
             priceListCode: null | string;
@@ -39727,32 +39727,32 @@ export interface components {
             allowPartialDelivery: boolean;
             /** Format: uint8 */
             reservationPriority: number;
-            /** Format: double */
-            advancePct: number;
-            /** Format: double */
-            advanceAmount: number;
+            /** Format: decimal */
+            advancePct: string;
+            /** Format: decimal */
+            advanceAmount: string;
             advanceHold: boolean;
             creditHold: boolean;
             creditHoldReason: null | components["schemas"]["CreditHoldReason"];
             status: components["schemas"]["SalesOrderStatus"];
             /** Format: int16 */
             revision: number;
-            /** Format: double */
-            listAmount: number;
-            /** Format: double */
-            discountAmount: number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
-            /** Format: double */
-            totalAmount: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            totalAmountRon: number;
-            /** Format: double */
-            approvedNetAmountRon: null | number;
+            /** Format: decimal */
+            listAmount: string;
+            /** Format: decimal */
+            discountAmount: string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            totalAmountRon: string;
+            /** Format: decimal */
+            approvedNetAmountRon: null | string;
             /** Format: int64 */
             approvalSourceQuoteId: null | number;
             /** Format: date-time */
@@ -39794,26 +39794,26 @@ export interface components {
             /** Format: int32 */
             uomId: null | number;
             uomCode: null | string;
-            /** Format: double */
-            qty: null | number;
-            /** Format: double */
-            qtyBase: null | number;
+            /** Format: decimal */
+            qty: null | string;
+            /** Format: decimal */
+            qtyBase: null | string;
             description: null | string;
-            /** Format: double */
-            listPrice: null | number;
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            manualDiscountPct: number;
+            /** Format: decimal */
+            listPrice: null | string;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            manualDiscountPct: string;
             isPriceOverridden: boolean;
             /** Format: int32 */
             vatRateId: null | number;
-            /** Format: double */
-            vatPercent: null | number;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            vatAmount: number;
+            /** Format: decimal */
+            vatPercent: null | string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
             /** Format: int32 */
             warehouseId: null | number;
             /** Format: int64 */
@@ -39821,21 +39821,21 @@ export interface components {
             customerItemCode: null | string;
             /** Format: int16 */
             minShelfLifeDays: null | number;
-            /** Format: double */
-            closedQtyBase: number;
+            /** Format: decimal */
+            closedQtyBase: string;
             /** Format: int32 */
             closedReasonId: null | number;
-            /** Format: double */
-            deliveredQtyBase: number;
-            /** Format: double */
-            reversedQtyBase: number;
-            /** Format: double */
-            draftDeliveryQtyBase: number;
-            /** Format: double */
-            preparingQtyBase: number;
+            /** Format: decimal */
+            deliveredQtyBase: string;
+            /** Format: decimal */
+            reversedQtyBase: string;
+            /** Format: decimal */
+            draftDeliveryQtyBase: string;
+            /** Format: decimal */
+            preparingQtyBase: string;
             schedules: components["schemas"]["SalesOrderScheduleDto"][];
-            /** Format: double */
-            openQtyBase?: number;
+            /** Format: decimal */
+            openQtyBase?: string;
         };
         SalesOrderLineInput: {
             /** Format: int16 */
@@ -39845,13 +39845,13 @@ export interface components {
             itemVariantId: null | number;
             /** Format: int32 */
             uomId: null | number;
-            /** Format: double */
-            qty: null | number;
+            /** Format: decimal */
+            qty: null | string;
             description: null | string;
-            /** Format: double */
-            unitPrice: null | number;
-            /** Format: double */
-            manualDiscountPct: number;
+            /** Format: decimal */
+            unitPrice: null | string;
+            /** Format: decimal */
+            manualDiscountPct: string;
             /** Format: int32 */
             warehouseId: null | number;
             /** Format: int16 */
@@ -39877,24 +39877,24 @@ export interface components {
             orderLineId: number;
             variantCode: null | string;
             variantName: null | string;
-            /** Format: double */
-            quotedQty: number;
-            /** Format: double */
-            orderedQty: number;
-            /** Format: double */
-            deliveredQty: number;
-            /** Format: double */
-            returnedQty: number;
-            /** Format: double */
-            invoicedQty: number;
-            /** Format: double */
-            creditedQty: number;
-            /** Format: double */
-            closedQty: number;
-            /** Format: double */
-            invoicedRon: number;
-            /** Format: double */
-            collectedRon: number;
+            /** Format: decimal */
+            quotedQty: string;
+            /** Format: decimal */
+            orderedQty: string;
+            /** Format: decimal */
+            deliveredQty: string;
+            /** Format: decimal */
+            returnedQty: string;
+            /** Format: decimal */
+            invoicedQty: string;
+            /** Format: decimal */
+            creditedQty: string;
+            /** Format: decimal */
+            closedQty: string;
+            /** Format: decimal */
+            invoicedRon: string;
+            /** Format: decimal */
+            collectedRon: string;
         };
         SalesOrderRow: {
             /** Format: int64 */
@@ -39910,10 +39910,10 @@ export interface components {
             salesAgentName: null | string;
             customerOrderRef: null | string;
             currencyCode: string;
-            /** Format: double */
-            netAmount: number;
-            /** Format: double */
-            totalAmount: number;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
             status: components["schemas"]["SalesOrderStatus"];
             /** Format: int16 */
             revision: number;
@@ -39934,10 +39934,10 @@ export interface components {
             seq: number;
             /** Format: date */
             requestedDate: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            qtyBase: string;
             /** Format: date */
             promisedDate: null | string;
             isPromiseManual: boolean;
@@ -39948,8 +39948,8 @@ export interface components {
         SalesOrderScheduleInput: {
             /** Format: date */
             requestedDate: string;
-            /** Format: double */
-            qty: number;
+            /** Format: decimal */
+            qty: string;
             /** Format: date */
             promisedDate?: null | string;
         };
@@ -39960,12 +39960,12 @@ export interface components {
             seq: number;
             /** Format: date */
             requestedDate: string;
-            /** Format: double */
-            qty: number;
-            /** Format: double */
-            availableQty: number;
-            /** Format: double */
-            shortQty: number;
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            availableQty: string;
+            /** Format: decimal */
+            shortQty: string;
             /** Format: date */
             coveredOn: null | string;
             /** Format: date */
@@ -40000,12 +40000,12 @@ export interface components {
             itemCode: string;
             itemName: string;
             targetKind: components["schemas"]["PriceTargetKind"];
-            /** Format: double */
-            minQty: number;
-            /** Format: double */
-            price: number;
-            /** Format: double */
-            minPrice: null | number;
+            /** Format: decimal */
+            minQty: string;
+            /** Format: decimal */
+            price: string;
+            /** Format: decimal */
+            minPrice: null | string;
             /** Format: date */
             validFrom: string;
             /** Format: date */
@@ -40034,10 +40034,10 @@ export interface components {
             changedAt: string;
             changedByName: string;
             reason: string;
-            /** Format: double */
-            netAmountRonBefore: number;
-            /** Format: double */
-            netAmountRonAfter: number;
+            /** Format: decimal */
+            netAmountRonBefore: string;
+            /** Format: decimal */
+            netAmountRonAfter: string;
             requiredReapproval: boolean;
         };
         SalesSaved: {
@@ -40069,10 +40069,10 @@ export interface components {
         SalesSettingsDto: {
             allowInvoiceWithDelivery: boolean;
             allowAdvanceInvoices: boolean;
-            /** Format: double */
-            deliveryTolerancePct: number;
-            /** Format: double */
-            underDeliveryAutoClosePct: number;
+            /** Format: decimal */
+            deliveryTolerancePct: string;
+            /** Format: decimal */
+            underDeliveryAutoClosePct: string;
             reserveOnConfirm: boolean;
             /** Format: int16 */
             reservationExpiryDays: number;
@@ -40112,8 +40112,8 @@ export interface components {
             dimensionId: number;
             /** Format: uint8 */
             measure: number;
-            /** Format: double */
-            targetValue: null | number;
+            /** Format: decimal */
+            targetValue: null | string;
         };
         SalesTargetRow: {
             /** Format: int32 */
@@ -40125,21 +40125,21 @@ export interface components {
             name: null | string;
             /** Format: uint8 */
             measure: number;
-            /** Format: double */
-            targetValue: number;
-            /** Format: double */
-            realized: number;
-            /** Format: double */
-            achievementPct: null | number;
+            /** Format: decimal */
+            targetValue: string;
+            /** Format: decimal */
+            realized: string;
+            /** Format: decimal */
+            achievementPct: null | string;
             /** Format: date */
             reachedOn: null | string;
         };
         SalesTraceLinkDto: {
             consumptionGroup: string;
-            /** Format: double */
-            qty: null | number;
-            /** Format: double */
-            amount: null | number;
+            /** Format: decimal */
+            qty: null | string;
+            /** Format: decimal */
+            amount: null | string;
             /** Format: uint8 */
             state: number;
         };
@@ -40158,13 +40158,13 @@ export interface components {
             /** Format: uint8 */
             status: null | number;
             partnerName: null | string;
-            /** Format: double */
-            valueRon: null | number;
+            /** Format: decimal */
+            valueRon: null | string;
             validatedByName: null | string;
             pending: null | string;
             links: components["schemas"]["SalesTraceLinkDto"][];
-            /** Format: double */
-            collectedRon: null | number;
+            /** Format: decimal */
+            collectedRon: null | string;
             isCancelled: boolean;
         };
         SalesZoneDto: {
@@ -40509,8 +40509,8 @@ export interface components {
             endDate: null | string;
             /** Format: uint8 */
             indexation: number;
-            /** Format: double */
-            indexationPct: null | number;
+            /** Format: decimal */
+            indexationPct: null | string;
             autoValidate: boolean;
             /** Format: int16 */
             paymentTermDays: null | number;
@@ -40673,10 +40673,10 @@ export interface components {
             name: string;
             /** Format: uint8 */
             basis: number;
-            /** Format: double */
-            ratePct: null | number;
-            /** Format: double */
-            targetBonusPct: null | number;
+            /** Format: decimal */
+            ratePct: null | string;
+            /** Format: decimal */
+            targetBonusPct: null | string;
             /** Format: uint8 */
             targetBonusBasis: null | number;
             /** Format: int16 */
@@ -40873,8 +40873,8 @@ export interface components {
         SaveConsumerPriceIndex: {
             /** Format: int16 */
             year: number;
-            /** Format: double */
-            pct: number;
+            /** Format: decimal */
+            pct: string;
         };
         SaveCustomerItem: {
             /** Format: int32 */
@@ -40888,8 +40888,8 @@ export interface components {
             customerName: null | string;
             /** Format: int32 */
             orderUomId: number;
-            /** Format: double */
-            orderMultiple: null | number;
+            /** Format: decimal */
+            orderMultiple: null | string;
             isListed: boolean;
             /** Format: date */
             listedFrom: null | string;
@@ -40912,8 +40912,8 @@ export interface components {
             paymentTermDays: null | number;
             /** Format: int32 */
             paymentMethodId: null | number;
-            /** Format: double */
-            creditLimitAmount: null | number;
+            /** Format: decimal */
+            creditLimitAmount: null | string;
             creditCheckMode: null | components["schemas"]["CreditCheckMode"];
             /** Format: int16 */
             overdueBlockDays: null | number;
@@ -40936,8 +40936,8 @@ export interface components {
             allowPartialDelivery: boolean;
             /** Format: uint8 */
             reservationPriority: number;
-            /** Format: double */
-            requiredAdvancePct: null | number;
+            /** Format: decimal */
+            requiredAdvancePct: null | string;
             /** Format: uint8 */
             consignmentReportFrequency: null | number;
             incoterm: null | string;
@@ -41099,10 +41099,10 @@ export interface components {
             delegateIdDocument: null | string;
             /** Format: int16 */
             packagesCount: null | number;
-            /** Format: double */
-            netWeightKg: null | number;
-            /** Format: double */
-            grossWeightKg: null | number;
+            /** Format: decimal */
+            netWeightKg: null | string;
+            /** Format: decimal */
+            grossWeightKg: null | string;
             printValues: boolean;
             noteToCustomer: null | string;
             lines: components["schemas"]["SalesDeliveryNoteLineInput"][];
@@ -41124,10 +41124,10 @@ export interface components {
             packagesCount: null | number;
             /** Format: int16 */
             palletsCount: null | number;
-            /** Format: double */
-            grossWeightKg: null | number;
-            /** Format: double */
-            volumeM3: null | number;
+            /** Format: decimal */
+            grossWeightKg: null | string;
+            /** Format: decimal */
+            volumeM3: null | string;
             noteToWarehouse: null | string;
             lines: null | components["schemas"]["DeliveryOrderLineInput"][];
             /** Format: byte */
@@ -41287,11 +41287,11 @@ export interface components {
             kind: components["schemas"]["DiscountKind"];
             level: components["schemas"]["DiscountLevel"];
             calc: components["schemas"]["DiscountCalc"];
-            /** Format: double */
-            value: null | number;
+            /** Format: decimal */
+            value: null | string;
             isEditable: boolean;
-            /** Format: double */
-            maxValue: null | number;
+            /** Format: decimal */
+            maxValue: null | string;
             /** Format: uint8 */
             tierBasis: null | number;
             currencyCode: null | string;
@@ -41304,16 +41304,16 @@ export interface components {
             documentTypes: number;
             /** Format: int32 */
             paymentMethodId: null | number;
-            /** Format: double */
-            minDocumentAmount: null | number;
-            /** Format: double */
-            buyQty: null | number;
+            /** Format: decimal */
+            minDocumentAmount: null | string;
+            /** Format: decimal */
+            buyQty: null | string;
             /** Format: int32 */
             freeItemVariantId: null | number;
-            /** Format: double */
-            freeQty: null | number;
-            /** Format: double */
-            maxFreeQty: null | number;
+            /** Format: decimal */
+            freeQty: null | string;
+            /** Format: decimal */
+            maxFreeQty: null | string;
             /** Format: uint8 */
             freeGoodsVatTreatment: null | number;
             /** Format: date */
@@ -41387,10 +41387,10 @@ export interface components {
             /** Format: uint8 */
             scope: number;
             cnCodePrefixes: null | string;
-            /** Format: double */
-            minGrossWeightKg: number;
-            /** Format: double */
-            minValueRon: number;
+            /** Format: decimal */
+            minGrossWeightKg: string;
+            /** Format: decimal */
+            minValueRon: string;
             /** Format: uint8 */
             thresholdBasis: number;
             /** Format: date */
@@ -42438,8 +42438,8 @@ export interface components {
             /** Format: date */
             effectiveTo: null | string;
             method: components["schemas"]["PriceChangeMethod"];
-            /** Format: double */
-            value: null | number;
+            /** Format: decimal */
+            value: null | string;
             /** Format: int32 */
             sourcePriceListId: null | number;
             /** Format: int32 */
@@ -42463,8 +42463,8 @@ export interface components {
             pricesIncludeVat: boolean;
             /** Format: int32 */
             parentPriceListId: null | number;
-            /** Format: double */
-            parentAdjustPct: number;
+            /** Format: decimal */
+            parentAdjustPct: string;
             /** Format: int32 */
             roundingRuleId: null | number;
             /** Format: int32 */
@@ -42491,12 +42491,12 @@ export interface components {
             itemVariantId: null | number;
             /** Format: int32 */
             itemId: null | number;
-            /** Format: double */
-            minQty: number;
-            /** Format: double */
-            price: number;
-            /** Format: double */
-            minPrice: null | number;
+            /** Format: decimal */
+            minQty: string;
+            /** Format: decimal */
+            price: string;
+            /** Format: decimal */
+            minPrice: null | string;
             /** Format: date */
             validFrom: string;
             /** Format: date */
@@ -42513,10 +42513,10 @@ export interface components {
             id: null | number;
             code: string;
             name: string;
-            /** Format: double */
-            step: number;
-            /** Format: double */
-            ending: null | number;
+            /** Format: decimal */
+            step: string;
+            /** Format: decimal */
+            ending: null | string;
             direction: components["schemas"]["RoundingDirection"];
             isActive: boolean;
             /** Format: byte */
@@ -42530,10 +42530,10 @@ export interface components {
             promotionsExclusive: boolean;
             /** Format: uint8 */
             defaultDiscountPresentation: number;
-            /** Format: double */
-            maxTotalDiscountPct: number;
-            /** Format: double */
-            minMarginPct: number;
+            /** Format: decimal */
+            maxTotalDiscountPct: string;
+            /** Format: decimal */
+            minMarginPct: string;
             /** Format: uint8 */
             belowMarginAction: number;
             /** Format: uint8 */
@@ -42565,10 +42565,10 @@ export interface components {
             salesOrderId: null | number;
             /** Format: int64 */
             salesQuoteId: null | number;
-            /** Format: double */
-            advancePct: null | number;
-            /** Format: double */
-            advanceAmount: null | number;
+            /** Format: decimal */
+            advancePct: null | string;
+            /** Format: decimal */
+            advanceAmount: null | string;
             currencyCode: null | string;
             /** Format: date */
             dueDate: null | string;
@@ -42964,20 +42964,20 @@ export interface components {
             rowVersion: null | string;
         };
         SaveReportSettings: {
-            /** Format: double */
-            serviceCompleteTolerancePct: number;
+            /** Format: decimal */
+            serviceCompleteTolerancePct: string;
             /** Format: uint8 */
             serviceOnTimeLateDays: number;
             /** Format: uint8 */
             commissionCalcDay: number;
             /** Format: int16 */
             inactiveCustomerDays: number;
-            /** Format: double */
-            decliningCustomerPct: number;
-            /** Format: double */
-            classAPct: number;
-            /** Format: double */
-            classBPct: number;
+            /** Format: decimal */
+            decliningCustomerPct: string;
+            /** Format: decimal */
+            classAPct: string;
+            /** Format: decimal */
+            classBPct: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -43056,8 +43056,8 @@ export interface components {
             requiresApproval: boolean;
             /** Format: int16 */
             approvalValidDays: number;
-            /** Format: double */
-            restockingFeePct: number;
+            /** Format: decimal */
+            restockingFeePct: string;
             /** Format: uint8 */
             creditMode: number;
             isDefault: boolean;
@@ -43131,8 +43131,8 @@ export interface components {
             managerAgentId: null | number;
             /** Format: int32 */
             defaultWarehouseId: null | number;
-            /** Format: double */
-            maxDiscountPct: null | number;
+            /** Format: decimal */
+            maxDiscountPct: null | string;
             /** Format: int32 */
             commissionSchemeId: null | number;
             /** Format: date */
@@ -43154,16 +43154,16 @@ export interface components {
             level: number;
             /** Format: int32 */
             roleId: number;
-            /** Format: double */
-            maxNetAmountRon: null | number;
+            /** Format: decimal */
+            maxNetAmountRon: null | string;
             /** Format: int16 */
             maxExtraPaymentDays: null | number;
-            /** Format: double */
-            maxManualDiscountPct: null | number;
-            /** Format: double */
-            maxTotalDiscountPct: null | number;
-            /** Format: double */
-            minMarginPct: null | number;
+            /** Format: decimal */
+            maxManualDiscountPct: null | string;
+            /** Format: decimal */
+            maxTotalDiscountPct: null | string;
+            /** Format: decimal */
+            minMarginPct: null | string;
             allowBelowCost: null | boolean;
             isActive: boolean;
             /** Format: byte */
@@ -43204,18 +43204,18 @@ export interface components {
             /** Format: uint8 */
             duplicateCustomerRefAction: number;
             orderValueApproval: boolean;
-            /** Format: double */
-            reapprovalTolerancePct: number;
+            /** Format: decimal */
+            reapprovalTolerancePct: string;
             /** Format: uint8 */
             orderConfirmationSendMode: number;
             autoProformaOnAdvance: boolean;
-            /** Format: double */
-            newCustomerAdvancePct: number;
+            /** Format: decimal */
+            newCustomerAdvancePct: string;
             /** Format: int16 */
             proformaDueDays: number;
             importAutoConfirm: boolean;
-            /** Format: double */
-            importPriceTolerancePct: number;
+            /** Format: decimal */
+            importPriceTolerancePct: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -43237,8 +43237,8 @@ export interface components {
             /** Format: int16 */
             publicAuthorityMaxTermDays: number;
             cashPaymentLimitCheck: boolean;
-            /** Format: double */
-            cashPaymentLimitAmount: number;
+            /** Format: decimal */
+            cashPaymentLimitAmount: string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -43297,8 +43297,8 @@ export interface components {
             allowPartialDelivery: null | boolean;
             /** Format: uint8 */
             reservationPriority: null | number;
-            /** Format: double */
-            advancePct: null | number;
+            /** Format: decimal */
+            advancePct: null | string;
             noteToCustomer: null | string;
             noteToWarehouse: null | string;
             internalNote: null | string;
@@ -43309,10 +43309,10 @@ export interface components {
         SaveSalesSettings: {
             allowInvoiceWithDelivery: boolean;
             allowAdvanceInvoices: boolean;
-            /** Format: double */
-            deliveryTolerancePct: number;
-            /** Format: double */
-            underDeliveryAutoClosePct: number;
+            /** Format: decimal */
+            deliveryTolerancePct: string;
+            /** Format: decimal */
+            underDeliveryAutoClosePct: string;
             reserveOnConfirm: boolean;
             /** Format: int16 */
             reservationExpiryDays: number;
@@ -43909,10 +43909,10 @@ export interface components {
             id: null | number;
             plateNo: string;
             name: null | string;
-            /** Format: double */
-            capacityKg: null | number;
-            /** Format: double */
-            capacityM3: null | number;
+            /** Format: decimal */
+            capacityKg: null | string;
+            /** Format: decimal */
+            capacityM3: null | string;
             defaultTrailerNo: null | string;
             strictCapacity: boolean;
             isActive: boolean;
@@ -44096,10 +44096,10 @@ export interface components {
             partnerName: string;
             /** Format: int32 */
             lines: number;
-            /** Format: double */
-            otifPct: null | number;
-            /** Format: double */
-            fillRatePct: null | number;
+            /** Format: decimal */
+            otifPct: null | string;
+            /** Format: decimal */
+            fillRatePct: null | string;
         };
         ServiceLevelReport: {
             /** Format: date */
@@ -44116,16 +44116,16 @@ export interface components {
             complete: number;
             /** Format: int32 */
             promisedAsRequested: number;
-            /** Format: double */
-            otifPct: null | number;
-            /** Format: double */
-            onTimePct: null | number;
-            /** Format: double */
-            completePct: null | number;
-            /** Format: double */
-            fillRatePct: null | number;
-            /** Format: double */
-            lostAmountRon: number;
+            /** Format: decimal */
+            otifPct: null | string;
+            /** Format: decimal */
+            onTimePct: null | string;
+            /** Format: decimal */
+            completePct: null | string;
+            /** Format: decimal */
+            fillRatePct: null | string;
+            /** Format: decimal */
+            lostAmountRon: string;
             lost: components["schemas"]["LostSaleRow"][];
             customers: components["schemas"]["ServiceCustomerRow"][];
         };
@@ -46723,12 +46723,12 @@ export interface components {
             deliveredAt: null | string;
             /** Format: int32 */
             ageDays: number;
-            /** Format: double */
-            netAmountRon: number;
-            /** Format: double */
-            vatAmountRon: number;
-            /** Format: double */
-            totalAmountRon: number;
+            /** Format: decimal */
+            netAmountRon: string;
+            /** Format: decimal */
+            vatAmountRon: string;
+            /** Format: decimal */
+            totalAmountRon: string;
             /** Format: date */
             legalDeadline: string;
             /** Format: uint8 */
@@ -47428,10 +47428,10 @@ export interface components {
             id: number;
             plateNo: string;
             name: null | string;
-            /** Format: double */
-            capacityKg: null | number;
-            /** Format: double */
-            capacityM3: null | number;
+            /** Format: decimal */
+            capacityKg: null | string;
+            /** Format: decimal */
+            capacityM3: null | string;
             defaultTrailerNo: null | string;
             strictCapacity: boolean;
             isActive: boolean;

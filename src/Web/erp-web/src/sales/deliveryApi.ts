@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { decimalOf, decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -273,7 +273,14 @@ export const deliveryApi = {
     return unwrap(
       await api.POST('/api/sales/delivery-notes/{id}/confirm', {
         ...byId(id),
-        body: { id, deliveredAt, receivedByName, podAttachmentId: null, lines: [...lines], rowVersion },
+        body: {
+          id,
+          deliveredAt,
+          receivedByName,
+          podAttachmentId: null,
+          lines: lines.map((l) => ({ ...l, receivedQtyBase: decimalOf(l.receivedQtyBase) })),
+          rowVersion,
+        },
       }),
     );
   },
@@ -320,7 +327,15 @@ export const deliveryApi = {
     return unwrap(
       await api.PUT('/api/sales/delivery-orders/{id}', {
         ...byId(id),
-        body: { id, assignedToUserId: null, volumeM3: null, ...body, rowVersion },
+        body: {
+          id,
+          assignedToUserId: null,
+          volumeM3: null,
+          ...body,
+          grossWeightKg: decimalOrNull(body.grossWeightKg),
+          lines: body.lines?.map((l) => ({ ...l, qtyBase: decimalOf(l.qtyBase) })) ?? null,
+          rowVersion,
+        },
       }),
     );
   },
@@ -392,13 +407,13 @@ export const deliveryApi = {
 // ---------- Regulile ecranelor (testate in delivery.test.ts) ----------
 
 /** Restul liber al liniei comenzii: deschis, fara avizele in ciorna si fara ce e in pregatire pe dispozitii. */
-export const freeQty = (l: { openQtyBase?: number; draftDeliveryQtyBase: number; preparingQtyBase: number }) =>
-  Math.max(0, Math.round(((l.openQtyBase ?? 0) - l.draftDeliveryQtyBase - l.preparingQtyBase) * 1e6) / 1e6);
+export const freeQty = (l: { openQtyBase?: number | string; draftDeliveryQtyBase: number | string; preparingQtyBase: number | string }) =>
+  Math.max(0, Math.round((Number(l.openQtyBase ?? 0) - Number(l.draftDeliveryQtyBase) - Number(l.preparingQtyBase)) * 1e6) / 1e6);
 
 /** Liniile de articol ale comenzii cu rest liber, ca alegeri pentru aviz sau dispozitie (cantitatea in UM de baza). */
 export function orderPicks(
   orderId: number,
-  lines: readonly { id: number; kind: number; openQtyBase?: number; draftDeliveryQtyBase: number; preparingQtyBase: number }[],
+  lines: readonly { id: number; kind: number; openQtyBase?: number | string; draftDeliveryQtyBase: number | string; preparingQtyBase: number | string }[],
 ): GenPick[] {
   return lines
     .filter((l) => l.kind === 1 && freeQty(l) > 0)
@@ -416,8 +431,8 @@ export function orderPicks(
 export function reversalPicks(noteId: number, lines: readonly NoteLine[], qty: Readonly<Record<number, number>>): GenPick[] {
   return lines.flatMap((l) => {
     const value = qty[l.id] ?? 0;
-    const max = l.reversibleQtyBase ?? l.qtyBase - l.reversedQtyBase;
-    return value > 0 && value <= max
+    const max = l.reversibleQtyBase ?? Number(l.qtyBase) - Number(l.reversedQtyBase);
+    return value > 0 && value <= Number(max)
       ? [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: noteId, sourceLineId: l.id, qty: decimalOf(value), amount: null, amountRon: null }]
       : [];
   });
@@ -426,13 +441,13 @@ export function reversalPicks(noteId: number, lines: readonly NoteLine[], qty: R
 /** Confirmarea livrarii: o linie primita sub livrat cere motiv; peste livrat e eroare. */
 export function receiptIssues(lines: readonly NoteLine[], received: Readonly<Record<number, number>>, reasons: Readonly<Record<number, number | undefined>>) {
   return {
-    over: lines.filter((l) => (received[l.id] ?? l.qtyBase) > l.qtyBase).map((l) => l.id),
-    missingReason: lines.filter((l) => (received[l.id] ?? l.qtyBase) < l.qtyBase && reasons[l.id] === undefined).map((l) => l.id),
+    over: lines.filter((l) => (received[l.id] ?? Number(l.qtyBase)) > Number(l.qtyBase)).map((l) => l.id),
+    missingReason: lines.filter((l) => (received[l.id] ?? Number(l.qtyBase)) < Number(l.qtyBase) && reasons[l.id] === undefined).map((l) => l.id),
   };
 }
 
 /** Diferenta de pregatire a liniei dispozitiei: cerut minus pregatit (pozitiv = lipsa). */
-export const pickShortage = (line: Pick<OrderLine, 'qtyRequested' | 'qtyPicked'>) => line.qtyRequested - line.qtyPicked;
+export const pickShortage = (line: Pick<OrderLine, 'qtyRequested' | 'qtyPicked'>) => Number(line.qtyRequested) - Number(line.qtyPicked);
 
 /** Incarcatura planului fata de capacitatea vehiculului, in procente (null fara capacitate). */
 export function loadPct(totalKg: number, capacityKg: number | null | undefined): number | null {
@@ -445,7 +460,7 @@ export function uninvoicedByCustomer(rows: readonly Uninvoiced[]) {
   for (const r of rows) {
     const g = groups.get(r.partnerId) ?? { partnerId: r.partnerId, partnerName: r.partnerName, rows: [], totalRon: 0, alert: 0 };
     g.rows.push(r);
-    g.totalRon = Math.round((g.totalRon + r.totalAmountRon) * 100) / 100;
+    g.totalRon = Math.round((g.totalRon + Number(r.totalAmountRon)) * 100) / 100;
     g.alert = Math.max(g.alert, r.alertKind);
     groups.set(r.partnerId, g);
   }

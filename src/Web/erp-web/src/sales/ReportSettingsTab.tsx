@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -65,7 +66,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReportSettings; 
     run(
       () =>
         analysisApi.saveSettings({
-          ...(Object.fromEntries(KEYS.map((k) => [k, parseNumber(texts[k])])) as Record<NumberKey, number>),
+          ...(Object.fromEntries(KEYS.map((k) => [k, LIMITS[k][2] ? parseNumber(texts[k]) : decimalOf(parseNumber(texts[k]))])) as Pick<
+            Parameters<typeof analysisApi.saveSettings>[0],
+            NumberKey
+          >),
           rowVersion: initial.rowVersion,
         }),
       t('sales.rcfg.saved'),
@@ -288,14 +292,16 @@ function SchemeEditor({
           code: d.code.trim(),
           name: d.name.trim(),
           basis: d.basis,
-          ratePct: keepsTiers ? null : rate,
-          targetBonusPct: bonus,
+          ratePct: decimalOrNull(keepsTiers ? null : rate),
+          targetBonusPct: decimalOrNull(bonus),
           targetBonusBasis: bonus === null ? null : d.bonusBasis,
           lateCollectionDays: lateDays,
           validFrom: d.validFrom,
           validTo: scheme?.validTo ?? null,
           isActive: d.isActive,
-          tiers: [...parsedTiers].sort((a, b) => a.fromAchievementPct - b.fromAchievementPct),
+          tiers: [...parsedTiers]
+            .sort((a, b) => a.fromAchievementPct - b.fromAchievementPct)
+            .map((x) => ({ fromAchievementPct: decimalOf(x.fromAchievementPct), ratePct: decimalOf(x.ratePct) })),
           excludedGroupIds: [...excluded],
           rowVersion: scheme?.rowVersion ?? null,
         }),

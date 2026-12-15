@@ -8,9 +8,9 @@ const header = (status: number, currencyCode = 'RON', amountDue = 1331) => ({
   status,
   eInvoiceStatus: EInvStatus.toSend,
   invoiceKind: InvoiceKind.standard,
-  advanceSettledAmount: 0,
+  advanceSettledAmount: '0',
   currencyCode,
-  amountDue,
+  amountDue: String(amountDue),
 });
 
 describe('trimiterea si incasarea facturii (V5.6)', () => {
@@ -23,7 +23,7 @@ describe('trimiterea si incasarea facturii (V5.6)', () => {
   });
 
   it('chitanta din factura poarta clientul, restul de plata si factura, iar documentul de casa le citeste', () => {
-    const path = cashReceiptPath({ id: 42, number: 'FV 10247', partnerId: 9, partnerName: 'Market & Co SRL', amountDue: 1331.5 });
+    const path = cashReceiptPath({ id: 42, number: 'FV 10247', partnerId: 9, partnerName: 'Market & Co SRL', amountDue: '1331.5' });
     expect(path.startsWith('/finante/trezorerie/casa/document?')).toBe(true);
     const params = new URLSearchParams(path.split('?')[1]);
     expect(Object.fromEntries(params)).toMatchObject({

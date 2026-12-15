@@ -117,7 +117,7 @@ export function PriceQuotePage() {
                   <li key={c.priceListId} className={found ? 'current' : ''}>
                     <strong>{c.code}</strong> · {c.currencyCode}
                     {c.pricesIncludeVat ? ` · ${t('sales.pl.withVat')}` : ''}
-                    {c.parentAdjustPct !== 0 && ` · ${t('sales.pq.adjust', { pct: numberText(c.parentAdjustPct) })}`}
+                    {Number(c.parentAdjustPct) !== 0 && ` · ${t('sales.pq.adjust', { pct: numberText(c.parentAdjustPct) })}`}
                     {rounding !== null && ` · ${t('sales.pq.rounding', { rule: rounding })}`}
                     {found && <span className="pill ok">{t('sales.pq.found')}</span>}
                   </li>
@@ -132,8 +132,8 @@ export function PriceQuotePage() {
                 <ul className="price-facts">
                   <li>{t(s.level === TargetKind.item ? 'sales.pq.levelItem' : 'sales.pq.levelVariant')}</li>
                   {s.depth > 0 && <li>{t('sales.pq.inherited', { depth: s.depth, pct: numberText(s.cumulativeAdjustPct) })}</li>}
-                  {s.uomFactor !== 1 && <li>{t('sales.pq.uom', { factor: numberText(s.uomFactor) })}</li>}
-                  {s.baseQty > 0 && <li>{t('sales.pq.baseQty', { qty: numberText(s.baseQty) })}</li>}
+                  {Number(s.uomFactor) !== 1 && <li>{t('sales.pq.uom', { factor: numberText(s.uomFactor) })}</li>}
+                  {Number(s.baseQty) > 0 && <li>{t('sales.pq.baseQty', { qty: numberText(s.baseQty) })}</li>}
                   {s.isConverted && <li>{t('sales.pq.converted', { rate: numberText(s.exchangeRate ?? 0) })}</li>}
                   {s.vatPercent != null && <li>{t('sales.pq.vat', { pct: numberText(s.vatPercent) })}</li>}
                   <li>{t('sales.pq.priceDate', { date: dateText(s.priceDate) })}</li>

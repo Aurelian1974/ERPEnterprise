@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -257,7 +258,7 @@ export const analysisApi = {
     return unwrap(await api.POST('/api/sales/targets/import', { body: { year, month, fileName, fileBase64, confirm } }));
   },
   async generateTargets(year: number, month: number, dimension: number, growthPct: number) {
-    return unwrap(await api.POST('/api/sales/targets/generate', { body: { year, month, dimension, growthPct } }));
+    return unwrap(await api.POST('/api/sales/targets/generate', { body: { year, month, dimension, growthPct: decimalOf(growthPct) } }));
   },
   async saveScheme(body: SaveCommissionScheme) {
     return body.id == null
@@ -307,13 +308,14 @@ export function previousMonth(iso: string): { year: number; month: number } {
 export const monthText = (year: number, month: number) => `${pad(month)}.${year}`;
 
 /** Culoarea realizarii: verde de la 100 %, galben de la 80 %, altfel rosu; fara tinta, neutra. */
-export function achievementPill(pct: number | null | undefined): string {
-  if (pct == null) return 'pill';
+export function achievementPill(value: number | string | null | undefined): string {
+  if (value == null) return 'pill';
+  const pct = Number(value);
   return pct >= 100 ? 'pill ok' : pct >= 80 ? 'pill warn' : 'pill off';
 }
 
 /** Latimea barei de realizare, plafonata la 100 %. */
-export const achievementWidth = (pct: number | null | undefined) => `${Math.max(0, Math.min(100, pct ?? 0))}%`;
+export const achievementWidth = (pct: number | string | null | undefined) => `${Math.max(0, Math.min(100, Number(pct ?? 0)))}%`;
 
 /** Nodurile drumului in ordinea afisarii: sursele de la cea mai indepartata, documentul cerut, apoi cele generate din el. */
 export function orderTrace<T extends { readonly depth: number }>(nodes: readonly T[]): T[] {

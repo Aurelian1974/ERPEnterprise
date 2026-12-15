@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -37,7 +38,7 @@ import {
 import { dateText, errorText, moneyText, numberText, parseNumber } from './salesApi';
 
 const label = (number: string | null | undefined, id: number) => docLabel('OV', number, id);
-const totalsText = (rows: readonly { currencyCode: string; netAmount: number }[]) =>
+const totalsText = (rows: readonly { currencyCode: string; netAmount: string }[]) =>
   totalsByCurrency(rows)
     .map((x) => `${moneyText(x.amount)} ${x.currency}`)
     .join(' + ');
@@ -57,7 +58,7 @@ export function QuotesPage() {
   const pending = useQuotes({ status: QuoteStatus.pending });
   const rows = quotes.data ?? [];
 
-  const kpi = (key: QuoteViewKey, list: readonly { currencyCode: string; netAmount: number }[] | undefined, tone?: string) => (
+  const kpi = (key: QuoteViewKey, list: readonly { currencyCode: string; netAmount: string }[] | undefined, tone?: string) => (
     <button type="button" className={`kpi link-card ${tone ?? ''}`} aria-pressed={view === key} onClick={() => setView(key)}>
       <span className="kpi-label">{t(`sales.quote.view.${key}` as TextKey)}</span>
       <span className="kpi-value">{list?.length ?? '…'}</span>
@@ -164,7 +165,7 @@ export function QuotesPage() {
                   <td className="num">
                     {moneyText(r.netAmount)} <span className="muted small">{r.currencyCode}</span>
                   </td>
-                  <td className="num">{r.maxNetAmount === r.netAmount ? '' : moneyText(r.maxNetAmount)}</td>
+                  <td className="num">{Number(r.maxNetAmount) === Number(r.netAmount) ? '' : moneyText(r.maxNetAmount)}</td>
                   <td>{dateText(r.validUntil)}</td>
                   <td className="small">
                     {r.expiringSoon && <span className="pill warn">{t('sales.quote.expiresIn', { count: r.daysToExpiry ?? 0 })}</span>}
@@ -582,7 +583,7 @@ function QuoteLinesTable({ quote }: { readonly quote: QuoteDetail }) {
                 {moneyText(l.unitPrice)}
                 {l.isPriceOverridden && <span className="pill warn">{t('sales.doc.manualPrice')}</span>}
               </td>
-              <td className="num">{l.manualDiscountPct === 0 ? '' : `${numberText(l.manualDiscountPct)} %`}</td>
+              <td className="num">{Number(l.manualDiscountPct) === 0 ? '' : `${numberText(l.manualDiscountPct)} %`}</td>
               <td className="num">{moneyText(l.netAmount)}</td>
               <td>
                 {l.alternativeGroup == null ? '' : `${l.alternativeGroup}${l.isPrincipal ? ' ★' : ''}`}
@@ -616,7 +617,7 @@ function AcceptForm({ quote, onDone }: { readonly quote: QuoteDetail; readonly o
     acceptedAt,
     acceptedByContact: by.trim() === '' ? null : by.trim(),
     acceptanceRef: reference.trim() === '' ? null : reference.trim(),
-    lines: rows.map((r) => ({ lineId: r.lineId, isAccepted: r.accepted, acceptedQty: r.accepted ? parseNumber(r.qty) : null })),
+    lines: rows.map((r) => ({ lineId: r.lineId, isAccepted: r.accepted, acceptedQty: r.accepted ? decimalOf(parseNumber(r.qty)) : null })),
     rowVersion: h.rowVersion,
   });
   return (

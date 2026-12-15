@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
@@ -67,7 +68,10 @@ export function salesSettingsErrors(d: SalesSettingsDraft): Partial<Record<Numbe
 }
 
 export function toSaveSalesSettings(d: SalesSettingsDraft): SaveSalesSettings {
-  const numbers = Object.fromEntries(NUMBER_KEYS.map((k) => [k, parseNumber(d[k])])) as Record<NumberKey, number>;
+  const numbers = Object.fromEntries(NUMBER_KEYS.map((k) => [k, INTEGER_KEYS.has(k) ? parseNumber(d[k]) : decimalOf(parseNumber(d[k]))])) as Pick<
+    SaveSalesSettings,
+    NumberKey
+  >;
   return { ...d, ...numbers };
 }
 

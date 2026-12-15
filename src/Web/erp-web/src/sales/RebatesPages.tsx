@@ -1,3 +1,4 @@
+import { decimalOf, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -33,7 +34,7 @@ import { dateText, errorText, moneyText, numberText, parseNumber } from './sales
 
 const statusPill: Record<number, string> = { 1: 'pill', 2: 'pill ok', 3: 'pill off' };
 const settlementPill: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok' };
-const measure = (basis: number, value: number) => (basis === RebateBasis.quantity ? numberText(value) : moneyText(value));
+const measure = (basis: number, value: number | string) => (basis === RebateBasis.quantity ? numberText(value) : moneyText(value));
 
 /** Vânzări › Prețuri › Rabaturi pe rulaj (02.03, V2 3.11; macheta v2-07): acordurile, rulajul la zi, rabatul estimat și deconturile perioadelor. */
 export function RebatesPage() {
@@ -111,7 +112,7 @@ export function RebatesPage() {
                       </div>
                     </td>
                     <td className="num">{a.accrual == null ? '—' : measure(a.basis, a.accrual.turnover)}</td>
-                    <td className="num">{a.accrual == null || a.accrual.tierPct === 0 ? '—' : `${numberText(a.accrual.tierPct)} %`}</td>
+                    <td className="num">{a.accrual == null || Number(a.accrual.tierPct) === 0 ? '—' : `${numberText(a.accrual.tierPct)} %`}</td>
                     <td className="num">{a.accrual == null ? '—' : moneyText(a.accrual.rebateAmount)}</td>
                   </tr>
                 ))}
@@ -214,7 +215,7 @@ function AgreementEditor({
         validTo: d.validTo,
         notes: d.notes.trim() === '' ? null : d.notes.trim(),
         targets: d.targets.map((x) => ({ targetKind: x.targetKind, targetId: x.targetId, isExcluded: x.isExcluded, targetName: null })),
-        tiers,
+        tiers: tiers.map((x) => ({ threshold: decimalOf(x.threshold), value: decimalOf(x.value) })),
         rowVersion: a?.rowVersion ?? null,
       });
       guard.markClean();
@@ -239,7 +240,7 @@ function AgreementEditor({
   });
 
   const accrual = a?.accrual ?? null;
-  const estimate = accrual === null || tiersInvalid ? null : rebateFor(accrual.turnover, tiers, d.isRetroactive);
+  const estimate = accrual === null || tiersInvalid ? null : rebateFor(Number(accrual.turnover), tiers, d.isRetroactive);
 
   return (
     <>
@@ -267,7 +268,7 @@ function AgreementEditor({
             </div>
             <div className="kpi">
               <div className="kpi-label">{t('sales.rb.kpi.tier')}</div>
-              <div className="kpi-value">{accrual.tierPct === 0 ? '—' : `${numberText(accrual.tierPct)} %`}</div>
+              <div className="kpi-value">{Number(accrual.tierPct) === 0 ? '—' : `${numberText(accrual.tierPct)} %`}</div>
             </div>
             <div className="kpi">
               <div className="kpi-label">{t('sales.rb.kpi.estimated')}</div>
@@ -276,7 +277,9 @@ function AgreementEditor({
             </div>
             <div className="kpi">
               <div className="kpi-label">{t('sales.rb.kpi.next')}</div>
-              <div className="kpi-value">{accrual.nextThreshold == null ? '—' : measure(a.basis, accrual.nextThreshold - accrual.turnover)}</div>
+              <div className="kpi-value">
+                {accrual.nextThreshold == null ? '—' : measure(a.basis, Number(accrual.nextThreshold) - Number(accrual.turnover))}
+              </div>
               {accrual.nextThreshold != null && (
                 <div className="muted small">{t('sales.rb.kpi.nextAt', { threshold: measure(a.basis, accrual.nextThreshold) })}</div>
               )}
@@ -404,7 +407,7 @@ function AgreementEditor({
         )}
         {estimate !== null && estimate.next !== null && accrual !== null && (
           <p className="muted small">
-            {t('sales.rb.nextHelp', { missing: measure(d.basis, estimate.next - accrual.turnover), threshold: measure(d.basis, estimate.next) })}
+            {t('sales.rb.nextHelp', { missing: measure(d.basis, estimate.next - Number(accrual.turnover)), threshold: measure(d.basis, estimate.next) })}
           </p>
         )}
         <TargetsEditor targets={d.targets} editable={editable} itemOnly onChange={(targets) => set({ targets })} />
@@ -568,9 +571,9 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
       fail(e);
     }
   });
-  const vatOf = (v: { rebateAmount: number; vatPercent: number }) => Math.round(v.rebateAmount * v.vatPercent) / 100;
+  const vatOf = (v: { rebateAmount: string; vatPercent: string }) => Math.round(Number(v.rebateAmount) * Number(v.vatPercent)) / 100;
   const totalVat = s.vat.reduce((sum, v) => sum + vatOf(v), 0);
-  const base = s.vat.reduce((sum, v) => sum + v.baseAmount, 0);
+  const base = sumAmounts(s.vat.map((v) => v.baseAmount));
   return (
     <>
       <div className="head">
@@ -642,10 +645,10 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
                 <tr key={`${v.vatRateId}-${v.vatCategoryCode}`}>
                   <td className="num">{numberText(v.vatPercent)} %</td>
                   <td className="num">{moneyText(v.baseAmount)}</td>
-                  <td className="num">{base === 0 ? '—' : `${numberText(Math.round((v.baseAmount / base) * 10000) / 100)} %`}</td>
-                  <td className="num">{moneyText(-v.rebateAmount)}</td>
+                  <td className="num">{Number(base) === 0 ? '—' : `${numberText(Math.round((Number(v.baseAmount) / Number(base)) * 10000) / 100)} %`}</td>
+                  <td className="num">{moneyText(-Number(v.rebateAmount))}</td>
                   <td className="num">{moneyText(-vatOf(v))}</td>
-                  <td className="num">{moneyText(-(v.rebateAmount + vatOf(v)))}</td>
+                  <td className="num">{moneyText(-(Number(v.rebateAmount) + vatOf(v)))}</td>
                 </tr>
               ))}
               <tr className="total-row">
@@ -654,9 +657,9 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
                 </th>
                 <td className="num">{moneyText(base)}</td>
                 <td className="num">100 %</td>
-                <td className="num">{moneyText(-s.toGrant)}</td>
+                <td className="num">{moneyText(-Number(s.toGrant))}</td>
                 <td className="num">{moneyText(-totalVat)}</td>
-                <td className="num">{moneyText(-(s.toGrant + totalVat))}</td>
+                <td className="num">{moneyText(-(Number(s.toGrant) + totalVat))}</td>
               </tr>
             </tbody>
           </table>
@@ -673,7 +676,7 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
               {t('sales.rs.approve')}
             </button>
           )}
-          {s.status === SettlementStatus.approved && s.toGrant > 0 && permissions.includes('Sales.CreditNote.Edit') && (
+          {s.status === SettlementStatus.approved && Number(s.toGrant) > 0 && permissions.includes('Sales.CreditNote.Edit') && (
             <>
               <select
                 className="cell-input"

@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -349,7 +350,7 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
   const { busy, error, run } = useRunner();
   const dirty = reasonId !== undefined || reasonNote !== '' || customerDocRef !== '' || Object.values(drafts).some((d) => d.qty !== '');
   const { markClean } = useUnsavedChanges(dirty);
-  const left = (l: (typeof lines)[number]) => l.qtyBase - l.reversedQtyBase;
+  const left = (l: (typeof lines)[number]) => Number(l.qtyBase) - Number(l.reversedQtyBase);
   const errors = returnLineErrors(lines.map((l) => ({ lineId: l.id, qty: drafts[l.id]?.qty ?? '', max: left(l) })));
   const save = () => {
     setShow(true);
@@ -372,7 +373,7 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
           notes: null,
           lines: lines
             .filter((l) => (drafts[l.id]?.qty ?? '').trim() !== '')
-            .map((l) => ({ deliveryNoteLineId: l.id, itemVariantId: null, qty: parseNumber(drafts[l.id]?.qty ?? '') })),
+            .map((l) => ({ deliveryNoteLineId: l.id, itemVariantId: null, qty: decimalOf(parseNumber(drafts[l.id]?.qty ?? '')) })),
           rowVersion: null,
         }),
       (r) => (r.warnings.length > 0 ? `${t('common.saved')} ${r.warnings.join(' ')}` : t('common.saved')),
@@ -554,8 +555,8 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
           lines: filled.map((l) => ({
             deliveryNoteLineId: null,
             itemVariantId: l.variant?.id ?? null,
-            qty: parseNumber(l.qty),
-            ...(deposit || l.cost.trim() === '' ? {} : { unitCostRon: parseNumber(l.cost) }),
+            qty: decimalOf(parseNumber(l.qty)),
+            ...(deposit || l.cost.trim() === '' ? {} : { unitCostRon: decimalOf(parseNumber(l.cost)) }),
           })),
           rowVersion: null,
         }),
@@ -745,13 +746,13 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
   const [received, setReceived] = useState<Record<number, string>>({});
   const [decisions, setDecisions] = useState<Record<number, { disposition: number; note: string }>>({});
   const [show, setShow] = useState(false);
-  const waiting = detail.lines.filter((l) => l.disposition === Disposition.pending && l.qtyReceived > 0);
+  const waiting = detail.lines.filter((l) => l.disposition === Disposition.pending && Number(l.qtyReceived) > 0);
   const badReceived = detail.lines
     .filter((l) => {
       const text = received[l.id];
       if (text === undefined || text.trim() === '') return false;
       const v = parseNumber(text);
-      return Number.isNaN(v) || v < 0 || v > l.qtyAnnounced;
+      return Number.isNaN(v) || v < 0 || v > Number(l.qtyAnnounced);
     })
     .map((l) => l.id);
   const receive = () => {
@@ -947,10 +948,10 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
                   <td className="num">{l.unitCostRon == null ? '—' : numberText(l.unitCostRon)}</td>
                   <td className="num">
                     {numberText(l.creditQty)}
-                    {l.uninvoicedQty > 0 && <div className="muted small">{t('sales.ret.uninvoiced', { qty: numberText(l.uninvoicedQty) })}</div>}
+                    {Number(l.uninvoicedQty) > 0 && <div className="muted small">{t('sales.ret.uninvoiced', { qty: numberText(l.uninvoicedQty) })}</div>}
                   </td>
                   <td>
-                    {actions.decide && can('Sales.Return.Disposition') && l.disposition === Disposition.pending && l.qtyReceived > 0 ? (
+                    {actions.decide && can('Sales.Return.Disposition') && l.disposition === Disposition.pending && Number(l.qtyReceived) > 0 ? (
                       <>
                         <select
                           className="cell-input"

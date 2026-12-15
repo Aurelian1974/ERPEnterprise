@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
@@ -71,7 +72,7 @@ export function documentSettingsErrors(d: Draft): Partial<Record<NumberKey, true
 const toSave = (d: Draft, s: DocumentSettings): SaveDocumentSettings => ({
   ...s,
   ...d,
-  ...(Object.fromEntries(NUMBERS.map((k) => [k, parseNumber(d[k])])) as Record<NumberKey, number>),
+  ...(Object.fromEntries(NUMBERS.map((k) => [k, PERCENTS.has(k) ? decimalOf(parseNumber(d[k])) : parseNumber(d[k])])) as Pick<SaveDocumentSettings, NumberKey>),
   rowVersion: s.rowVersion,
 });
 
@@ -392,7 +393,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
               disabled={busy || v.roleId === 0 || amountBad || daysBad}
               onClick={() =>
                 void run(
-                  () => docsApi.saveRule({ ...v, maxNetAmountRon: optionalNumber(edit.amount), maxExtraPaymentDays: optionalNumber(edit.days) }),
+                  () => docsApi.saveRule({ ...v, maxNetAmountRon: decimalOrNull(optionalNumber(edit.amount)), maxExtraPaymentDays: optionalNumber(edit.days) }),
                   t('common.saved'),
                   () => setEdit(undefined),
                 )

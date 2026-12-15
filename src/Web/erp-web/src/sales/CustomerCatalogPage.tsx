@@ -1,3 +1,4 @@
+import { decimalOrNull } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -252,7 +253,7 @@ function CustomerItemForm({ partnerId, row, onDone }: { readonly partnerId: numb
       customerCode: d.customerCode.trim() || null,
       customerName: d.customerName.trim() || null,
       orderUomId: d.orderUomId,
-      orderMultiple: multiple,
+      orderMultiple: decimalOrNull(multiple),
       isListed: d.isListed,
       listedFrom: d.listedFrom,
       listedTo: d.listedTo,

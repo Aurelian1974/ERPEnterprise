@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -110,7 +111,7 @@ export function MassInvoicingPage() {
         setChosen(runnable(r.proposals));
       },
     );
-  const total = preview?.data.proposals.filter((p) => chosen.includes(p.groupKey)).reduce((s, p) => Math.round((s + p.amount) * 100) / 100, 0) ?? 0;
+  const total = preview?.data.proposals.filter((p) => chosen.includes(p.groupKey)).reduce((s, p) => Math.round((s + Number(p.amount)) * 100) / 100, 0) ?? 0;
   return (
     <Page
       title={t('sales.mass.title')}
@@ -478,7 +479,7 @@ function AdvanceForm({
           transactionTypeId: null,
           salesOrderId: order,
           partnerId: partner?.id ?? null,
-          amount: value,
+          amount: decimalOf(value),
           docDate,
           collectionDate,
           vatRateId: vatRateId ?? null,
@@ -1070,7 +1071,7 @@ function toSavePlan(d: PlanDraft, id: number | null, rowVersion: string | null):
     startDate: d.startDate,
     endDate: d.endDate === '' ? null : d.endDate,
     indexation: d.indexation,
-    indexationPct: d.indexation === 1 ? optionalNumber(d.indexationPct) : null,
+    indexationPct: decimalOrNull(d.indexation === 1 ? optionalNumber(d.indexationPct) : null),
     autoValidate: d.autoValidate,
     paymentTermDays: optionalNumber(d.paymentTermDays),
     paymentMethodId: null,
@@ -1082,8 +1083,8 @@ function toSavePlan(d: PlanDraft, id: number | null, rowVersion: string | null):
       itemVariantId: l.variant?.id ?? null,
       lineText: text(l.text),
       uomId: l.variant === undefined ? (l.uomId ?? null) : null,
-      qty: parseNumber(l.qty),
-      unitPrice: parseNumber(l.price),
+      qty: decimalOf(parseNumber(l.qty)),
+      unitPrice: decimalOf(parseNumber(l.price)),
       vatRateId: l.vatRateId ?? 0,
       validFrom: l.validFrom === '' ? null : l.validFrom,
       validTo: l.validTo === '' ? null : l.validTo,

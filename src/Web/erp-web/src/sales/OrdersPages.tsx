@@ -1,3 +1,4 @@
+import { sumAmounts } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -75,7 +76,7 @@ export function SalesOrdersPage() {
   const drafts = useSalesOrders({ status: OrderStatus.draft });
   const rows = orders.data ?? [];
 
-  const kpi = (key: OrderViewKey, list: readonly { currencyCode: string; netAmount: number }[] | undefined, tone?: string) => (
+  const kpi = (key: OrderViewKey, list: readonly { currencyCode: string; netAmount: string }[] | undefined, tone?: string) => (
     <button type="button" className={`kpi link-card ${tone ?? ''}`} aria-pressed={view === key} onClick={() => setView(key)}>
       <span className="kpi-label">{t(`sales.order.view.${key}` as TextKey)}</span>
       <span className="kpi-value">{list?.length ?? '…'}</span>
@@ -324,7 +325,7 @@ export function SalesOrderPage() {
   return <OrderScreen>{(o) => <OrderBody order={o} />}</OrderScreen>;
 }
 
-const openQty = (l: SalesOrderLine) => Math.max(0, (l.qtyBase ?? 0) - l.closedQtyBase);
+const openQty = (l: SalesOrderLine) => Math.max(0, Number(l.qtyBase ?? 0) - Number(l.closedQtyBase));
 
 function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
   const h = order.header;
@@ -351,7 +352,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             { label: t('sales.doc.net'), value: h.netAmount, currency: h.currencyCode },
             { label: t('sales.doc.vat'), value: h.vatAmount },
             { label: t('sales.doc.total'), value: h.totalAmount },
-            ...(h.advanceAmount > 0 ? [{ label: t('sales.order.advance', { pct: numberText(h.advancePct) }), value: h.advanceAmount }] : []),
+            ...(Number(h.advanceAmount) > 0 ? [{ label: t('sales.order.advance', { pct: numberText(h.advancePct) }), value: h.advanceAmount }] : []),
             ...(h.approvedNetAmountRon == null ? [] : [{ label: t('sales.order.approvedValue'), value: h.approvedNetAmountRon, currency: 'RON' }]),
           ]}
         />
@@ -424,7 +425,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               {t((sends.data?.length ?? 0) > 0 ? 'sales.order.resendConfirmation' : 'sales.order.sendConfirmation')}
             </button>
           )}
-          {confirmed && h.advanceAmount > 0 && can('Sales.Proforma.Edit') && (
+          {confirmed && Number(h.advanceAmount) > 0 && can('Sales.Proforma.Edit') && (
             <Link className="btn" to={`/vanzari/proforme/nou?comanda=${h.id}`}>
               {t('sales.order.newProforma')}
             </Link>
@@ -717,7 +718,7 @@ function OrderLinesTable({
               <td className="num">{moneyText(l.netAmount)}</td>
               <td className="num">
                 {numberText(openQty(l))}
-                {l.closedQtyBase > 0 && <div className="muted small">{t('sales.order.closedQty', { qty: numberText(l.closedQtyBase) })}</div>}
+                {Number(l.closedQtyBase) > 0 && <div className="muted small">{t('sales.order.closedQty', { qty: numberText(l.closedQtyBase) })}</div>}
               </td>
               <td className="small">
                 {l.schedules.map((s) => (
@@ -740,7 +741,7 @@ function OrderLinesTable({
                     {t('sales.order.closeLine')}
                   </button>
                 )}
-                {canClose && l.closedQtyBase > 0 && (
+                {canClose && Number(l.closedQtyBase) > 0 && (
                   <button type="button" className="btn ghost small" disabled={busy} onClick={() => onReopen(l.id)}>
                     {t('sales.order.reopenLine')}
                   </button>
@@ -853,7 +854,7 @@ function PromiseAnalysis({ order, line, canEdit }: { readonly order: SalesOrderD
       </p>
     );
   if (!a.hasStockData) return <p className="muted small">{t('sales.order.promise.noData')}</p>;
-  const apply = (scheduleId: number, parts: readonly { date: string; qty: number }[]) => {
+  const apply = (scheduleId: number, parts: readonly { date: string; qty: number | string }[]) => {
     const index = line.schedules.findIndex((s) => s.id === scheduleId);
     const body = toSaveOrder(withSplit(draftOfOrder(order), line.lineNo, index, parts));
     void run(
@@ -884,11 +885,11 @@ function PromiseAnalysis({ order, line, canEdit }: { readonly order: SalesOrderD
         </thead>
         <tbody>
           {a.schedules.map((s) => (
-            <tr key={s.scheduleId} className={s.shortQty > 0 ? 'invalid' : ''}>
+            <tr key={s.scheduleId} className={Number(s.shortQty) > 0 ? 'invalid' : ''}>
               <td>{dateText(s.requestedDate)}</td>
               <td className="num">{numberText(s.qty)}</td>
               <td className="num">{numberText(s.availableQty)}</td>
-              <td className="num">{s.shortQty > 0 ? numberText(s.shortQty) : '—'}</td>
+              <td className="num">{Number(s.shortQty) > 0 ? numberText(s.shortQty) : '—'}</td>
               <td>{s.coveredOn == null ? t('sales.order.promise.beyond', { days: a.promiseHorizonDays }) : dateText(s.coveredOn)}</td>
               <td>
                 {dateText(s.promisedDate)}
@@ -931,7 +932,7 @@ type Check = { readonly key: string; readonly state: 'ok' | 'warn' | 'bad'; read
 export function confirmationChecks(
   order: SalesOrderDetail,
   today: string,
-  exposure?: { totalRon: number; creditLimitAmount: number | null; overdueRon: number; maxOverdueDays: number },
+  exposure?: { totalRon: string; creditLimitAmount: string | null; overdueRon: string; maxOverdueDays: number },
 ): Check[] {
   const h = order.header;
   const items = order.lines.filter((l) => l.kind === LineKind.item);
@@ -948,11 +949,11 @@ export function confirmationChecks(
     },
   ];
   if (exposure !== undefined) {
-    const after = exposure.totalRon + h.totalAmountRon;
-    const over = exposure.creditLimitAmount != null && after > exposure.creditLimitAmount;
+    const after = sumAmounts([exposure.totalRon, h.totalAmountRon]);
+    const over = exposure.creditLimitAmount != null && Number(after) > Number(exposure.creditLimitAmount);
     checks.push({
       key: 'credit',
-      state: over || exposure.overdueRon > 0 ? 'warn' : 'ok',
+      state: over || Number(exposure.overdueRon) > 0 ? 'warn' : 'ok',
       text: t('sales.order.check.credit', {
         exposure: moneyText(after),
         limit: exposure.creditLimitAmount == null ? '—' : moneyText(exposure.creditLimitAmount),
@@ -963,8 +964,8 @@ export function confirmationChecks(
   }
   checks.push({
     key: 'advance',
-    state: h.advancePct > 0 ? 'warn' : 'ok',
-    text: h.advancePct > 0 ? t('sales.order.check.advance', { pct: numberText(h.advancePct) }) : t('sales.order.check.noAdvance'),
+    state: Number(h.advancePct) > 0 ? 'warn' : 'ok',
+    text: Number(h.advancePct) > 0 ? t('sales.order.check.advance', { pct: numberText(h.advancePct) }) : t('sales.order.check.noAdvance'),
   });
   return checks;
 }

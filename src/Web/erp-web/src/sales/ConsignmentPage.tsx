@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -34,7 +35,7 @@ export function reportLines(stock: readonly ConsignmentStock[], qty: Readonly<Re
     const text = qty[s.itemVariantId]?.trim() ?? '';
     if (text === '') continue;
     const value = parseNumber(text);
-    if (Number.isNaN(value) || value <= 0 || value > s.availableQtyBase) bad.push(s.itemVariantId);
+    if (Number.isNaN(value) || value <= 0 || value > Number(s.availableQtyBase)) bad.push(s.itemVariantId);
     else lines.push({ itemVariantId: s.itemVariantId, qtyBase: value });
   }
   return { lines, bad };
@@ -75,7 +76,7 @@ export function ConsignmentPage() {
           periodTo: period.to,
           source: 1,
           note: null,
-          lines: draft.lines,
+          lines: draft.lines.map((l) => ({ ...l, qtyBase: decimalOf(l.qtyBase) })),
           rowVersion: null,
         }),
       t('common.saved'),

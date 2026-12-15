@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -122,11 +123,11 @@ interface Row {
   readonly itemVariantId: number | null;
   readonly itemId: number | null;
   readonly label: string;
-  readonly minQty: number;
-  readonly oldPrice: number | null;
-  readonly calculatedPrice: number | null;
+  readonly minQty: string;
+  readonly oldPrice: string | null;
+  readonly calculatedPrice: string | null;
   readonly newPrice: string;
-  readonly minPrice: number | null;
+  readonly minPrice: string | null;
   readonly isExcluded: boolean;
 }
 
@@ -217,7 +218,7 @@ function ChangeEditor({
         priceListId: d.priceListId,
         effectiveFrom: d.effectiveFrom,
         method: d.method,
-        value: needsValue ? value : null,
+        value: decimalOrNull(needsValue ? value : null),
         sourcePriceListId: d.method === ChangeMethod.copy ? d.sourcePriceListId : null,
         roundingRuleId: d.roundingRuleId,
         filterItemGroupId: null,
@@ -241,7 +242,7 @@ function ChangeEditor({
         effectiveFrom: d.effectiveFrom,
         effectiveTo: d.temporary ? d.effectiveTo : null,
         method: d.method,
-        value: needsValue ? value : null,
+        value: decimalOrNull(needsValue ? value : null),
         sourcePriceListId: d.method === ChangeMethod.copy ? d.sourcePriceListId : null,
         roundingRuleId: d.roundingRuleId,
         filterItemGroupId: null,
@@ -253,7 +254,7 @@ function ChangeEditor({
           minQty: r.minQty,
           oldPrice: r.oldPrice,
           calculatedPrice: r.calculatedPrice,
-          newPrice: parseNumber(r.newPrice),
+          newPrice: decimalOf(parseNumber(r.newPrice)),
           minPrice: r.minPrice,
           isExcluded: r.isExcluded,
         })),
@@ -289,7 +290,7 @@ function ChangeEditor({
         itemVariantId: adding.id,
         itemId: null,
         label: adding.label,
-        minQty: 0,
+        minQty: '0',
         oldPrice: null,
         calculatedPrice: null,
         newPrice: '',
@@ -474,7 +475,7 @@ function ChangeEditor({
           <tbody>
             {rows.map((r) => {
               const p = parseNumber(r.newPrice);
-              const pct = Number.isNaN(p) ? null : changePct(r.oldPrice, p);
+              const pct = Number.isNaN(p) ? null : changePct(r.oldPrice === null ? null : Number(r.oldPrice), p);
               return (
                 <tr key={r.key} className={r.isExcluded ? 'muted' : ''}>
                   <td>{r.label}</td>

@@ -224,21 +224,22 @@ export function freeGoodsEffectivePct(qty: number, free: number): number {
 /** Pragul atins de un rulaj si rabatul lui (V2 3.11): retroactiv pe tot rulajul, altfel in trepte, doar peste fiecare prag. */
 export function rebateFor(
   turnover: number,
-  tiers: readonly Pick<DiscountTier, 'threshold' | 'value'>[],
+  tiers: readonly { threshold: number | string; value: number | string }[],
   retroactive: boolean,
 ): { pct: number; amount: number; next: number | null } {
-  const sorted = [...tiers].sort((a, b) => a.threshold - b.threshold);
-  const reached = sorted.filter((x) => x.threshold <= turnover);
-  const next = sorted.find((x) => x.threshold > turnover)?.threshold ?? null;
+  const sorted = [...tiers].sort((a, b) => Number(a.threshold) - Number(b.threshold));
+  const reached = sorted.filter((x) => Number(x.threshold) <= turnover);
+  const nextTier = sorted.find((x) => Number(x.threshold) > turnover);
+  const next = nextTier === undefined ? null : Number(nextTier.threshold);
   const last = reached[reached.length - 1];
   if (last === undefined) return { pct: 0, amount: 0, next };
-  if (retroactive) return { pct: last.value, amount: round2((turnover * last.value) / 100), next };
+  if (retroactive) return { pct: Number(last.value), amount: round2((turnover * Number(last.value)) / 100), next };
   let total = 0;
   reached.forEach((tier, i) => {
     const upper = reached[i + 1]?.threshold ?? turnover;
-    total += ((upper - tier.threshold) * tier.value) / 100;
+    total += ((Number(upper) - Number(tier.threshold)) * Number(tier.value)) / 100;
   });
-  return { pct: last.value, amount: round2(total), next };
+  return { pct: Number(last.value), amount: round2(total), next };
 }
 
 /** Perioada calendaristica (luna, trimestru, an) dinaintea zilei date, in ISO: perioada incheiata cea mai recenta a unui acord. */

@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull, sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -515,7 +516,7 @@ export function draftOfQuote(q: QuoteDetail): DocDraft {
       qty: numberText(l.qty),
       description: l.description ?? '',
       unitPrice: l.isPriceOverridden ? numberText(l.unitPrice) : '',
-      discountPct: l.manualDiscountPct === 0 ? '' : numberText(l.manualDiscountPct),
+      discountPct: Number(l.manualDiscountPct) === 0 ? '' : numberText(l.manualDiscountPct),
       alternativeGroup: l.alternativeGroup ?? '',
       isPrincipal: l.isPrincipal,
       isOptional: l.isOptional,
@@ -542,7 +543,7 @@ export function draftOfOrder(o: SalesOrderDetail): DocDraft {
     warehouseId: h.warehouseId,
     requestedDate: h.requestedDate,
     validUntil: null,
-    advancePct: h.advancePct === 0 ? '' : numberText(h.advancePct),
+    advancePct: Number(h.advancePct) === 0 ? '' : numberText(h.advancePct),
     reservationPriority: numberText(h.reservationPriority),
     quoteKind: QuoteKind.standard,
     quoteEmail: '',
@@ -562,7 +563,7 @@ export function draftOfOrder(o: SalesOrderDetail): DocDraft {
       qty: numberText(l.qty),
       description: l.description ?? '',
       unitPrice: l.isPriceOverridden ? numberText(l.unitPrice) : '',
-      discountPct: l.manualDiscountPct === 0 ? '' : numberText(l.manualDiscountPct),
+      discountPct: Number(l.manualDiscountPct) === 0 ? '' : numberText(l.manualDiscountPct),
       alternativeGroup: '',
       isPrincipal: true,
       isOptional: false,
@@ -577,7 +578,12 @@ export function draftOfOrder(o: SalesOrderDetail): DocDraft {
  * Comanda cu impartirea propusa aplicata (v3-06): livrarea `scheduleIndex` a liniei `lineNo` devine partile propuse de server
  * (cantitatile vin calculate de server; interfata doar le copiaza). Celelalte livrari si linii raman neschimbate.
  */
-export function withSplit(d: DocDraft, lineNo: number, scheduleIndex: number, parts: readonly { readonly date: string; readonly qty: number }[]): DocDraft {
+export function withSplit(
+  d: DocDraft,
+  lineNo: number,
+  scheduleIndex: number,
+  parts: readonly { readonly date: string; readonly qty: number | string }[],
+): DocDraft {
   return {
     ...d,
     lines: d.lines.map((l) =>
@@ -639,15 +645,15 @@ export function toSaveQuote(d: DocDraft): SaveQuote {
       kind: l.kind,
       itemVariantId: l.kind === LineKind.item ? l.itemVariantId : null,
       uomId: l.kind === LineKind.item ? l.uomId : null,
-      qty: l.kind === LineKind.item ? parseNumber(l.qty) : null,
+      qty: l.kind === LineKind.item ? decimalOf(parseNumber(l.qty)) : null,
       description: text(l.description),
       alternativeGroup: text(l.alternativeGroup)?.toUpperCase() ?? null,
       isPrincipal: l.alternativeGroup.trim() === '' ? true : l.isPrincipal,
       isOptional: l.isOptional,
-      unitPrice: optionalNumber(l.unitPrice),
-      manualDiscountPct: optionalNumber(l.discountPct) ?? 0,
+      unitPrice: decimalOrNull(optionalNumber(l.unitPrice)),
+      manualDiscountPct: decimalOf(optionalNumber(l.discountPct) ?? 0),
       leadTimeText: text(l.leadTimeText),
-      schedules: schedulesOf(l)?.map((s) => ({ requestedDate: s.requestedDate, qty: s.qty })) ?? null,
+      schedules: schedulesOf(l)?.map((s) => ({ requestedDate: s.requestedDate, qty: decimalOf(s.qty) })) ?? null,
     })),
   };
 }
@@ -674,7 +680,7 @@ export function toSaveOrder(d: DocDraft): SaveSalesOrder {
     requestedDate: d.requestedDate,
     allowPartialDelivery: null,
     reservationPriority: intOrNull(d.reservationPriority),
-    advancePct: optionalNumber(d.advancePct),
+    advancePct: decimalOrNull(optionalNumber(d.advancePct)),
     noteToCustomer: text(d.noteToCustomer),
     noteToWarehouse: text(d.noteToWarehouse),
     internalNote: text(d.internalNote),
@@ -684,14 +690,14 @@ export function toSaveOrder(d: DocDraft): SaveSalesOrder {
       kind: l.kind,
       itemVariantId: l.kind === LineKind.item ? l.itemVariantId : null,
       uomId: l.kind === LineKind.item ? l.uomId : null,
-      qty: l.kind === LineKind.item ? parseNumber(l.qty) : null,
+      qty: l.kind === LineKind.item ? decimalOf(parseNumber(l.qty)) : null,
       description: text(l.description),
-      unitPrice: optionalNumber(l.unitPrice),
-      manualDiscountPct: optionalNumber(l.discountPct) ?? 0,
+      unitPrice: decimalOrNull(optionalNumber(l.unitPrice)),
+      manualDiscountPct: decimalOf(optionalNumber(l.discountPct) ?? 0),
       warehouseId: null,
       minShelfLifeDays: null,
       quoteLineId: l.quoteLineId,
-      schedules: schedulesOf(l),
+      schedules: schedulesOf(l)?.map((s) => ({ ...s, qty: decimalOf(s.qty) })) ?? null,
     })),
   };
 }
@@ -813,9 +819,9 @@ export function quoteViewFilter(view: QuoteViewKey): Pick<QuoteFilter, 'status' 
 }
 
 /** Sumele pe monede (o suma intre monede diferite nu are sens). */
-export function totalsByCurrency(rows: readonly { currencyCode: string; netAmount: number }[]): { currency: string; amount: number }[] {
-  const totals = new Map<string, number>();
-  for (const r of rows) totals.set(r.currencyCode, (totals.get(r.currencyCode) ?? 0) + r.netAmount);
+export function totalsByCurrency(rows: readonly { currencyCode: string; netAmount: string }[]): { currency: string; amount: string }[] {
+  const totals = new Map<string, string>();
+  for (const r of rows) totals.set(r.currencyCode, sumAmounts([totals.get(r.currencyCode), r.netAmount]));
   return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
 }
 

@@ -1,3 +1,4 @@
+import { decimalOf, decimalOrNull } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -270,9 +271,9 @@ function RuleEditor({
         kind: d.kind,
         level: freeGoods ? DiscountLevel.line : d.level,
         calc: d.calc,
-        value: freeGoods || hasTiers || d.isEditable ? null : numbers.value,
+        value: decimalOrNull(freeGoods || hasTiers || d.isEditable ? null : numbers.value),
         isEditable: !freeGoods && d.kind === DiscountKind.optional && d.isEditable,
-        maxValue: !freeGoods && d.isEditable ? numbers.maxValue : null,
+        maxValue: decimalOrNull(!freeGoods && d.isEditable ? numbers.maxValue : null),
         tierBasis: hasTiers ? (d.tierBasis ?? (d.level === DiscountLevel.document ? 2 : 1)) : null,
         currencyCode: percent || freeGoods ? null : d.currencyCode.trim().toUpperCase(),
         isPromotion: d.isPromotion,
@@ -281,17 +282,17 @@ function RuleEditor({
         presentation: d.presentation,
         documentTypes: d.documentTypes,
         paymentMethodId: rule?.paymentMethodId ?? null,
-        minDocumentAmount: d.level === DiscountLevel.document ? numbers.minDocumentAmount : null,
-        buyQty: freeGoods ? numbers.buyQty : null,
+        minDocumentAmount: decimalOrNull(d.level === DiscountLevel.document ? numbers.minDocumentAmount : null),
+        buyQty: decimalOrNull(freeGoods ? numbers.buyQty : null),
         freeItemVariantId: freeGoods ? d.freeItemVariantId : null,
-        freeQty: freeGoods ? numbers.freeQty : null,
-        maxFreeQty: freeGoods ? numbers.maxFreeQty : null,
+        freeQty: decimalOrNull(freeGoods ? numbers.freeQty : null),
+        maxFreeQty: decimalOrNull(freeGoods ? numbers.maxFreeQty : null),
         freeGoodsVatTreatment: freeGoods ? d.freeGoodsVatTreatment : null,
         validFrom: d.validFrom,
         validTo: d.validTo,
         notes: d.notes.trim() === '' ? null : d.notes.trim(),
         targets: d.targets.map((x) => ({ targetKind: x.targetKind, targetId: x.targetId, isExcluded: x.isExcluded, targetName: null })),
-        tiers: freeGoods ? [] : d.tiers.map((x) => ({ threshold: parseNumber(x.threshold), value: parseNumber(x.value) })),
+        tiers: freeGoods ? [] : d.tiers.map((x) => ({ threshold: decimalOf(parseNumber(x.threshold)), value: decimalOf(parseNumber(x.value)) })),
         roleIds: d.kind === DiscountKind.optional ? d.roleIds : [],
         rowVersion: rule?.rowVersion ?? null,
       });

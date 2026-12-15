@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -218,7 +219,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: InvoicingSetting
                     massInvoicingTime: draft.massInvoicingTime.trim(),
                     eInvoiceSendDeadlineDays: Number(texts.deadline),
                     publicAuthorityMaxTermDays: Number(texts.publicTerm),
-                    cashPaymentLimitAmount: parseNumber(texts.cashLimit),
+                    cashPaymentLimitAmount: decimalOf(parseNumber(texts.cashLimit)),
                   }),
                 t('common.saved'),
                 markClean,
@@ -618,7 +619,7 @@ function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
                       name: edit.name.trim(),
                       isActive: edit.isActive,
                       rowVersion: edit.rowVersion,
-                      lines: edit.lines.map((l) => ({ pct: Number(l.pct.replace(',', '.')), daysAfter: Number(l.days) })),
+                      lines: edit.lines.map((l) => ({ pct: decimalOf(Number(l.pct.replace(',', '.'))), daysAfter: Number(l.days) })),
                     }),
                   t('common.saved'),
                   () => setEdit(undefined),

@@ -15,7 +15,7 @@ import {
 // Vanzari V6.2: regulile ecranelor de retur si de note de credit (v6-01…v6-08).
 describe('returul de la client', () => {
   it('se primeste din ciorna sau autorizat, asteapta deciziile cand e receptionat si nota cand e verificat', () => {
-    expect(returnActions({ status: ReturnStatus.draft, creditNoteId: null }, [{ creditQty: 12 }])).toEqual({
+    expect(returnActions({ status: ReturnStatus.draft, creditNoteId: null }, [{ creditQty: '12' }])).toEqual({
       approve: true,
       receive: true,
       cancel: true,
@@ -23,18 +23,18 @@ describe('returul de la client', () => {
       credit: false,
     });
     expect(returnActions({ status: ReturnStatus.approved, creditNoteId: null }, [])).toMatchObject({ approve: false, receive: true, cancel: true });
-    expect(returnActions({ status: ReturnStatus.received, creditNoteId: null }, [{ creditQty: 12 }])).toMatchObject({
+    expect(returnActions({ status: ReturnStatus.received, creditNoteId: null }, [{ creditQty: '12' }])).toMatchObject({
       receive: false,
       decide: true,
       credit: false,
     });
-    expect(returnActions({ status: ReturnStatus.verified, creditNoteId: null }, [{ creditQty: 12 }]).credit).toBe(true);
+    expect(returnActions({ status: ReturnStatus.verified, creditNoteId: null }, [{ creditQty: '12' }]).credit).toBe(true);
   });
 
   it('nu propune nota de credit pentru marfa nefacturata sau cand nota exista deja (V6-A9)', () => {
-    expect(returnActions({ status: ReturnStatus.verified, creditNoteId: null }, [{ creditQty: 0 }]).credit).toBe(false);
-    expect(returnActions({ status: ReturnStatus.verified, creditNoteId: 7 }, [{ creditQty: 12 }]).credit).toBe(false);
-    expect(returnActions({ status: ReturnStatus.closed, creditNoteId: null }, [{ creditQty: 12 }])).toEqual({
+    expect(returnActions({ status: ReturnStatus.verified, creditNoteId: null }, [{ creditQty: '0' }]).credit).toBe(false);
+    expect(returnActions({ status: ReturnStatus.verified, creditNoteId: 7 }, [{ creditQty: '12' }]).credit).toBe(false);
+    expect(returnActions({ status: ReturnStatus.closed, creditNoteId: null }, [{ creditQty: '12' }])).toEqual({
       approve: false,
       receive: false,
       cancel: false,

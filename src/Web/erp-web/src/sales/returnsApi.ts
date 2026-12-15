@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -123,7 +124,12 @@ export const returnsApi = {
     return unwrap(await api.POST('/api/sales/returns/{id}/cancel', { ...byId(id), body: { id, rowVersion } }));
   },
   async receive(id: number, lines: readonly { lineId: number; qtyReceived: number }[] | null, rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/returns/{id}/receive', { ...byId(id), body: { id, lines: lines === null ? null : [...lines], rowVersion } }));
+    return unwrap(
+      await api.POST('/api/sales/returns/{id}/receive', {
+        ...byId(id),
+        body: { id, lines: lines === null ? null : lines.map((l) => ({ ...l, qtyReceived: decimalOf(l.qtyReceived) })), rowVersion },
+      }),
+    );
   },
   async decide(id: number, lines: readonly { lineId: number; disposition: number; note: string | null }[], rowVersion: string) {
     return unwrap(
@@ -148,7 +154,7 @@ export const returnsApi = {
     return unwrap(
       await api.POST('/api/sales/invoices/{id}/reversal', {
         ...byId(invoiceId),
-        body: { invoiceId, reasonId, reasonNote, lines: lines === null ? null : [...lines] },
+        body: { invoiceId, reasonId, reasonNote, lines: lines === null ? null : lines.map((l) => ({ ...l, qtyBase: decimalOf(l.qtyBase) })) },
       }),
     );
   },
@@ -182,7 +188,7 @@ export function returnActions(h: Pick<ReturnHeader, 'status' | 'creditNoteId'>, 
     receive: open,
     cancel: open,
     decide: h.status === ReturnStatus.received,
-    credit: h.status === ReturnStatus.verified && h.creditNoteId == null && lines.some((l) => l.creditQty > 0),
+    credit: h.status === ReturnStatus.verified && h.creditNoteId == null && lines.some((l) => Number(l.creditQty) > 0),
   };
 }
 

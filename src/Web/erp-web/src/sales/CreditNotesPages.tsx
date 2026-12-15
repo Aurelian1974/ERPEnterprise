@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -188,14 +189,14 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
   const visible =
     h.isReversal ||
     h.replacesInvoiceId != null ||
-    h.creditedAmount !== 0 ||
+    Number(h.creditedAmount) !== 0 ||
     (canEdit && (actions.reverse || actions.reinvoice)) ||
     (actions.decide && can('Sales.Credit.Approve'));
   if (!visible) return null;
   const text = comment.trim() === '' ? null : comment.trim();
   const originals = creditOriginals(invoice);
   // Fara lista goala pe factura care doar poate fi stornata.
-  const hasFacts = h.isReversal || originals.length > 0 || h.replacesInvoiceId != null || h.creditedAmount !== 0;
+  const hasFacts = h.isReversal || originals.length > 0 || h.replacesInvoiceId != null || Number(h.creditedAmount) !== 0;
   return (
     <section className="card" aria-labelledby={`credit-${h.id}`}>
       <h2 id={`credit-${h.id}`}>
@@ -261,7 +262,7 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
               </dd>
             </>
           )}
-          {!h.isReversal && h.creditedAmount !== 0 && (
+          {!h.isReversal && Number(h.creditedAmount) !== 0 && (
             <>
               <dt>{t('sales.cn.credited')}</dt>
               <dd>
@@ -402,15 +403,15 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
   const h = invoice.header;
   const navigate = useNavigate();
   const reasons = useReasons(ReasonKind.reversal);
-  const lines = invoice.lines.filter((l) => l.qtyBase > 0 && l.unitPrice > 0);
+  const lines = invoice.lines.filter((l) => Number(l.qtyBase) > 0 && Number(l.unitPrice) > 0);
   const [reasonId, setReasonId] = useState<number | undefined>();
   const [reasonNote, setReasonNote] = useState('');
   const [diffs, setDiffs] = useState<Record<number, string>>({});
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const bad = lines.filter((l) => priceDifferenceError(diffs[l.id] ?? '', l.unitPrice)).map((l) => l.id);
+  const bad = lines.filter((l) => priceDifferenceError(diffs[l.id] ?? '', Number(l.unitPrice))).map((l) => l.id);
   const chosen = lines.filter((l) => (diffs[l.id] ?? '').trim() !== '');
-  const net = priceDifferenceNet(lines.map((l) => ({ qty: l.qtyBase, difference: diffs[l.id] ?? '' })));
+  const net = priceDifferenceNet(lines.map((l) => ({ qty: Number(l.qtyBase), difference: diffs[l.id] ?? '' })));
   const save = () => {
     setShow(true);
     if (reasonId === undefined || chosen.length === 0 || bad.length > 0) return;
@@ -420,7 +421,7 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
           h.id,
           reasonId,
           reasonNote.trim() === '' ? null : reasonNote.trim(),
-          chosen.map((l) => ({ invoiceLineId: l.id, priceDifference: parseNumber(diffs[l.id] ?? '') })),
+          chosen.map((l) => ({ invoiceLineId: l.id, priceDifference: decimalOf(parseNumber(diffs[l.id] ?? '')) })),
         ),
       t('sales.cn.created'),
       (r) => void navigate(`/vanzari/facturi/${r.id}`),
@@ -501,7 +502,7 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
                     </span>
                   )}
                 </td>
-                <td className="num">{text.trim() === '' || invalid ? '—' : numberText(Math.round((l.unitPrice - value) * 10000) / 10000)}</td>
+                <td className="num">{text.trim() === '' || invalid ? '—' : numberText(Math.round((Number(l.unitPrice) - value) * 10000) / 10000)}</td>
               </tr>
             );
           })}
@@ -549,7 +550,7 @@ export function ValueCreditPage() {
       () =>
         returnsApi.valueCredit({
           partnerId: partner.id,
-          netAmount: value,
+          netAmount: decimalOf(value),
           reasonId,
           reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
           invoiceIds: chosen,
