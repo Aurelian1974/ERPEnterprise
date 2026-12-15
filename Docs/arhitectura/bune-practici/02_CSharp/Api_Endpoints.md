@@ -19,10 +19,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## NET-10 — API-ul întoarce erorile ca ProblemDetails, cu statusul potrivit
 - Nivel: O
-- Detalii: API-ul întoarce erorile ca ProblemDetails (RFC 9457): 400 validare (cu erorile pe câmp), 403 drepturi sau licență, 404 inexistent, 409 conflict (perioadă închisă, `RowVersion`, stare greșită), 500 doar pentru erori neprevăzute, fără detalii tehnice către client.
-- Motiv: Interfața leagă eroarea de câmp și alege mesajul după un format și un status stabile.
+- Detalii: API-ul întoarce erorile ca ProblemDetails (RFC 9457): 400 validare (cu erorile pe câmp), 401 neautentificat, 403 drepturi sau licență, 404 inexistent, 409 conflict (perioadă închisă, `RowVersion`, stare greșită), 503 serviciu indisponibil, 500 doar pentru erori neprevăzute, fără detalii tehnice către client. Mesajul erorii stă în `detail`; `type` e `about:blank`, deci `title` e numele statusului HTTP, același la fiecare apariție; codul stabil (`NET-09`) e extensia `code`, alături de `correlationId` și `errors`. Interfața afișează `detail`.
+- Motiv: Interfața leagă eroarea de câmp și alege mesajul după un format și un status stabile; un client care cunoaște numai RFC-ul găsește fiecare membru acolo unde îl așteaptă.
 - Sursă: RFC-9457
-- Verificare: manual la revizuire
+- Corect: `{ "type": "about:blank", "title": "Conflict", "status": 409, "detail": "Perioada este închisă.", "code": "FIN_PERIOD_CLOSED" }`
+- Greșit: mesajul erorii în `title`; în `type`, o adresă pe care nu o controlăm
+- Verificare: testul `CoreApiTests` (forma răspunsului); încadrarea pe statusuri, manual la revizuire
 
 ## NET-26 — Rutele sunt `/api/<modul>/<resursă>`, cu litere mici, cratimă și plural
 - Nivel: R

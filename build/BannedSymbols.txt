@@ -1,0 +1,5 @@
+P:System.DateTime.Now;NET-15: ora curenta vine din TimeProvider injectat
+P:System.DateTime.UtcNow;NET-15: ora curenta vine din TimeProvider injectat
+P:System.DateTime.Today;NET-15: ora curenta vine din TimeProvider injectat
+P:System.DateTimeOffset.Now;NET-15: ora curenta vine din TimeProvider injectat
+P:System.DateTimeOffset.UtcNow;NET-15: ora curenta vine din TimeProvider injectat

@@ -40,7 +40,7 @@ public sealed class SaftAssetsFileGeneratorTests
     [Trait("Criteriu", "02.15-M7-A7")]
     public async Task The_annual_assets_file_validates_with_the_official_schema_and_links_the_entries()
     {
-        var generator = new SaftAssetsFileGenerator(new EntriesStore(), [new FixedQuery()], new Directory(), new Settings("Maria Popescu"));
+        var generator = new SaftAssetsFileGenerator(new EntriesStore(), [new FixedQuery()], new Directory(), new Settings("Maria Popescu"), TimeProvider.System);
         using var output = new MemoryStream();
         await generator.WriteAsync(output, 1, Company, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), TestContext.Current.CancellationToken);
 
@@ -82,7 +82,7 @@ public sealed class SaftAssetsFileGeneratorTests
     [Fact]
     public async Task Without_the_fixed_assets_module_the_form_is_refused()
     {
-        var generator = new SaftAssetsFileGenerator(new EntriesStore(), [], new Directory(), new Settings("Maria Popescu"));
+        var generator = new SaftAssetsFileGenerator(new EntriesStore(), [], new Directory(), new Settings("Maria Popescu"), TimeProvider.System);
         using var output = new MemoryStream();
         var error = await Assert.ThrowsAsync<ErpException>(() => generator.WriteAsync(output, 1, Company, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31),
             TestContext.Current.CancellationToken));
@@ -92,7 +92,7 @@ public sealed class SaftAssetsFileGeneratorTests
     [Fact]
     public async Task Without_a_contact_person_the_file_is_not_written()
     {
-        var generator = new SaftAssetsFileGenerator(new EntriesStore(), [new FixedQuery()], new Directory(), new Settings(null));
+        var generator = new SaftAssetsFileGenerator(new EntriesStore(), [new FixedQuery()], new Directory(), new Settings(null), TimeProvider.System);
         using var output = new MemoryStream();
         var error = await Assert.ThrowsAsync<ErpException>(() => generator.WriteAsync(output, 1, Company, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31),
             TestContext.Current.CancellationToken));

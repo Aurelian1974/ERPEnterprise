@@ -9,12 +9,12 @@ Fișier în lucru: are regulile mutate din SQL, backend și interfață (T3, T5,
 
 ## NET-15 — Timpul vine din `TimeProvider` injectat; momentele în UTC, zilele ca `DateOnly`
 - Nivel: O
-- Detalii: Timpul vine din `TimeProvider` injectat, niciodată din `DateTime.Now`. Momentele în UTC (`DateTime` cu `Kind.Utc` sau `DateTimeOffset`), zilele ca `DateOnly`.
+- Detalii: Timpul vine din `TimeProvider` injectat, niciodată din `DateTime.Now`, `UtcNow` sau `Today` (nici din `DateTimeOffset.Now`, `UtcNow`). Momentele în UTC (`DateTime` cu `Kind.Utc` sau `DateTimeOffset`), zilele ca `DateOnly`. Duratele se măsoară cu `Stopwatch`. Testele pot citi ceasul direct.
 - Motiv: Codul care citește ceasul direct nu se poate testa, iar ora locală a serverului nu e ora utilizatorului.
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Corect: `clock.GetUtcNow()` pe un `TimeProvider` injectat, `DateOnly DocumentDate`
 - Greșit: `DateTime.Now`, `DateTime.Today` pentru data documentului
-- Verificare: manual la revizuire
+- Verificare: automată la compilare: analizorul de API-uri interzise (`RS0030`, lista din `build/BannedSymbols.txt`), în toate proiectele în afara celor de teste
 
 ## NET-19 — Cod și identificatori în engleză; termenii fiscali românești păstrează numele din glosar; mesajele pentru utilizator în română, în resurse
 - Nivel: R

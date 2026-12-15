@@ -247,7 +247,8 @@ public interface IPaperDepositSlipPrinter
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
 public sealed record PrintPaperDepositSlip(int Id) : IQuery<DownloadedFile>;
 
-internal sealed class PrintPaperDepositSlipHandler(ICommercialPaperStore store, IPaperDepositSlipPrinter printer, ICompanyDirectory companies, ICurrentContext context)
+internal sealed class PrintPaperDepositSlipHandler(ICommercialPaperStore store, IPaperDepositSlipPrinter printer, ICompanyDirectory companies, ICurrentContext context,
+    TimeProvider time)
     : IQueryHandler<PrintPaperDepositSlip, DownloadedFile>
 {
     public async Task<DownloadedFile> Handle(PrintPaperDepositSlip request, CancellationToken cancellationToken)
@@ -258,7 +259,7 @@ internal sealed class PrintPaperDepositSlipHandler(ICommercialPaperStore store, 
             throw ErpException.Conflict("FIN_COMMERCIAL_PAPER_NOT_DEPOSITED", "Borderoul se tipărește numai pentru efecte primite și depuse la bancă.");
         }
 
-        var date = paper.Events.Where(e => e.Status == PaperStatus.Deposited).Select(e => e.EventDate).DefaultIfEmpty(DateOnly.FromDateTime(DateTime.UtcNow)).Max();
+        var date = paper.Events.Where(e => e.Status == PaperStatus.Deposited).Select(e => e.EventDate).DefaultIfEmpty(BusinessDay.Today(time)).Max();
         var list = await store.ListAsync(context.CompanyId, PaperDirection.Received, true, null, null, cancellationToken).ConfigureAwait(false);
         var papers = new List<CommercialPaperDetailDto>();
         foreach (var item in list.Items.Where(i => i.Status == PaperStatus.Deposited && string.Equals(i.TreasuryAccountCode, paper.TreasuryAccountCode, StringComparison.Ordinal))
@@ -270,7 +271,7 @@ internal sealed class PrintPaperDepositSlipHandler(ICommercialPaperStore store, 
             }
         }
 
-        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, date, cancellationToken).ConfigureAwait(false);
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, time, context.CompanyId, date, cancellationToken).ConfigureAwait(false);
         return new DownloadedFile($"Borderou depunere {paper.TreasuryAccountCode} {date:yyyy-MM-dd}.pdf", "application/pdf", printer.Print(papers, company, date));
     }
 }

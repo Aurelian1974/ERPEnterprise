@@ -33,7 +33,8 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 - [ ] Evenimentele pleacă prin outbox, în aceeași tranzacție; nimic extern în tranzacție (`SP-15`).
 - [ ] Consumatorii cer tranzacția dispecerului și nu deschid alta; contractele evenimentelor se schimbă aditiv (`NET-22`, `NET-24`).
 - [ ] Niciun ID literal de utilizator, firmă sau rol; utilizatorul vine din context sau din eveniment (`NET-23`).
-- [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect (`NET-09`, `NET-10`).
+- [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect și mesajul în `detail` (`NET-09`, `NET-10`).
+- [ ] Lucrul de fundal își creează scope propriu și nu folosește `HttpContext` sau serviciile cererii; ora vine din `TimeProvider` (`NET-27`, `NET-15`).
 
 **Interfață** ([componente](../03_React/Components.md), [formulare](../03_React/Forms_Validation.md), [temă](../03_React/UI_DesignSystem.md), [TypeScript](../04_TypeScript/Types.md))
 

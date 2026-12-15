@@ -81,7 +81,7 @@ public static class InvoiceTradeErrorCodes
 /// (daca setarea o cere si factura n-are una) si exigibilitatea TVA a liniilor intracomunitare; la validare, taxarea inversa cu un cod invalid cere motivul (53660).
 /// Ruleaza in tranzactia comenzii care salveaza factura.
 /// </summary>
-public sealed class InvoiceTradeService(IInvoiceTradeStore store, IViesClient vies, IPurchaseSettingsProvider settings, ICurrentContext context)
+public sealed class InvoiceTradeService(IInvoiceTradeStore store, IViesClient vies, IPurchaseSettingsProvider settings, ICurrentContext context, TimeProvider time)
 {
     public async Task<InvoiceTradeDto?> EnsureAsync(long invoiceId, int partnerId, CancellationToken ct)
     {
@@ -127,7 +127,7 @@ public sealed class InvoiceTradeService(IInvoiceTradeStore store, IViesClient vi
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
-            result = new ViesResult(null, DateOnly.FromDateTime(DateTime.Today), null, null, null, "Serviciul VIES nu răspunde: " + e.Message);
+            result = new ViesResult(null, DateOnly.FromDateTime(time.GetLocalNow().DateTime), null, null, null, "Serviciul VIES nu răspunde: " + e.Message);
         }
 
         var id = await store.AddViesCheckAsync(context.CompanyId, partner.PartnerId, country, number, result, context.UserId, ct).ConfigureAwait(false);

@@ -3,7 +3,7 @@ import { t } from '../i18n';
 /** Antetul firmei pe care se verifica permisiunile; 0 = nivelul instalarii (grupuri si firme noi). */
 export const companyHeader = 'X-Company-Id';
 
-/** Eroarea unui apel API, din ProblemDetails (NET-10): mesajul in „title”, codul stabil, erorile pe camp. */
+/** Eroarea unui apel API, din ProblemDetails (NET-10): mesajul in „detail” (RFC 9457), codul stabil, erorile pe camp. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
@@ -11,7 +11,8 @@ export class ApiError extends Error {
 
   constructor(status: number, problem: unknown) {
     const body = typeof problem === 'object' && problem !== null ? (problem as Record<string, unknown>) : {};
-    super(typeof body.title === 'string' ? body.title : t('app.loadError'));
+    // „title” e numele statusului HTTP; ramane rezerva pentru raspunsurile fara „detail”.
+    super(typeof body.detail === 'string' ? body.detail : typeof body.title === 'string' ? body.title : t('app.loadError'));
     this.status = status;
     this.code = typeof body.code === 'string' ? body.code : undefined;
     this.fieldErrors = typeof body.errors === 'object' && body.errors !== null ? (body.errors as Record<string, string[]>) : {};

@@ -27,8 +27,9 @@ public sealed class AgentJobRunner(SqlOperator sql)
         var startedAfter = await SqlOperator.ScalarAsync<DateTime>(msdb, "SELECT DATEADD(SECOND, -1, GETDATE());", ct).ConfigureAwait(false);
         await sql.ExecuteAsync(msdb, $"Pornire job {jobName}", "EXEC dbo.sp_start_job @job_name = @Name;", ct, Name(jobName)).ConfigureAwait(false);
 
-        var deadline = DateTime.UtcNow + (timeout ?? DefaultTimeout);
-        while (DateTime.UtcNow < deadline)
+        // NET-15: durata se masoara cu ceasul monoton, nu cu ora sistemului.
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (System.Diagnostics.Stopwatch.GetElapsedTime(started) < (timeout ?? DefaultTimeout))
         {
             await Task.Delay(pollInterval ?? DefaultPollInterval, ct).ConfigureAwait(false);
             var historyId = await FinishedRunAsync(msdb, jobName, startedAfter, ct).ConfigureAwait(false);

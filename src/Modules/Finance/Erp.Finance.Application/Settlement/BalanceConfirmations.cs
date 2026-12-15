@@ -179,7 +179,7 @@ internal sealed class GenerateBalanceConfirmationsHandler(IBalanceConfirmationSt
         var number = (await numbers.NextAsync(context.CompanyId, ConfirmationRules.DocumentType, request.AsOf, cancellationToken).ConfigureAwait(false)).Formatted;
         var (batchId, items) = await store.GenerateAsync(context.CompanyId, number, request.AsOf, request.Role, Money.ParseOptional(request.MinBalance) ?? 0,
             request.PartnerIds is { Count: > 0 } ? request.PartnerIds : null, context.UserId, cancellationToken).ConfigureAwait(false);
-        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, request.AsOf, cancellationToken).ConfigureAwait(false);
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, time, context.CompanyId, request.AsOf, cancellationToken).ConfigureAwait(false);
         foreach (var confirmation in items)
         {
             var lines = await store.OpenItemsAsOfAsync(context.CompanyId, confirmation.PartnerId, confirmation.Role, request.AsOf, cancellationToken)
@@ -211,7 +211,7 @@ public sealed record BalanceConfirmationsSent(int Sent, IReadOnlyList<string> Wi
 public sealed record SendBalanceConfirmations(int BatchId, bool OnlyUnanswered, IReadOnlyList<int>? Ids = null) : ICommand<BalanceConfirmationsSent>;
 
 internal sealed class SendBalanceConfirmationsHandler(IBalanceConfirmationStore store, IEmailOutbox email, ICompanyDirectory companies, ICurrentContext context,
-    IAuditScope audit) : ICommandHandler<SendBalanceConfirmations, BalanceConfirmationsSent>
+    TimeProvider time, IAuditScope audit) : ICommandHandler<SendBalanceConfirmations, BalanceConfirmationsSent>
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
 
@@ -226,7 +226,7 @@ internal sealed class SendBalanceConfirmationsHandler(IBalanceConfirmationStore 
         var targets = items.Where(c => c.Status is ConfirmationStatus.Generated or ConfirmationStatus.Sent or ConfirmationStatus.NoAnswer
                 && (!request.OnlyUnanswered || c.Status != ConfirmationStatus.Generated) && (request.Ids is null || request.Ids.Contains(c.Id)))
             .ToList();
-        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, items[0].AsOfDate, cancellationToken).ConfigureAwait(false);
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, time, context.CompanyId, items[0].AsOfDate, cancellationToken).ConfigureAwait(false);
         var withoutEmail = new List<string>();
         var sent = 0;
         foreach (var c in targets)

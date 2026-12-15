@@ -1,6 +1,6 @@
 # Bune practici · Raportul bibliografiei C# (pasul T5)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T5, 15.12.2026. Confruntă regulile `NET`, `SEC` și `TST` din [02_CSharp](02_CSharp/Architecture.md) și din [05_ERP_Domain](05_ERP_Domain/Money_Rounding.md) cu sursele deschise din [SURSE.md](SURSE.md) și cu codul. Nu e o parte cu reguli: se retrage când deciziile din secțiunile 3–5 sunt luate. Confirmările (secțiunea 2) sunt aplicate; restul așteaptă decizia lui Aurelian (DS5).
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T5, 15.12.2026. Confruntă regulile `NET`, `SEC` și `TST` din [02_CSharp](02_CSharp/Architecture.md) și din [05_ERP_Domain](05_ERP_Domain/Money_Rounding.md) cu sursele deschise din [SURSE.md](SURSE.md) și cu codul. Nu e o parte cu reguli: se retrage când deciziile din secțiunile 3–5 sunt luate. **Stare: închis.** Confirmările (secțiunea 2) sunt aplicate; punctele din secțiunile 3–5 au fost aprobate de Aurelian pe 15.12.2026 cu recomandările de mai jos și sunt aplicate (decizia DS23; schimbările pe reguli, în [jurnal](CHANGELOG.md#modificări-după-bibliografia-c-din-15122026)). La B5 a rămas obiceiul, fără regulă. La C1, analizorul a mai găsit un loc pe care căutarea în fișierele `.cs` nu îl văzuse: pagina Razor `_AccountLayout.cshtml`.
 
 ## 1. Ce s-a citit
 

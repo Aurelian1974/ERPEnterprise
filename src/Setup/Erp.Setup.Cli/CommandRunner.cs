@@ -87,6 +87,8 @@ internal sealed class CommandRunner(TimeProvider time)
         console.Info($"Kit verificat: {manifest.Product} {manifest.Version}.");
         var context = new CommandContext(invocation, kitRoot, manifest, log, console, time, Path.GetDirectoryName(logFiles.TextPath)!);
 
+        // NET-16, exceptie: intrarea aplicatiei de consola (System.CommandLine cheama Run sincron) asteapta aici comanda asincrona;
+        // un singur fir, fara context de sincronizare, deci fara blocaj. Comenzile raman asincrone cap-coada.
         // La check, drepturile de administrator sunt verificarea C-01, raportata impreuna cu celelalte.
         if (invocation.Command == "check")
         {

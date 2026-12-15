@@ -68,6 +68,12 @@ public sealed class CoreApiTests
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(CoreErrorCodes.Unauthenticated, body.RootElement.GetProperty("code").GetString());
         Assert.Equal(correlation, body.RootElement.GetProperty("correlationId").GetGuid());
+
+        // RFC 9457: mesajul aparitiei sta in „detail”; cu tipul „about:blank”, „title” e numele statusului, acelasi la fiecare aparitie.
+        Assert.Equal("about:blank", body.RootElement.GetProperty("type").GetString());
+        Assert.Equal("Unauthorized", body.RootElement.GetProperty("title").GetString());
+        Assert.Equal(401, body.RootElement.GetProperty("status").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("detail").GetString()));
         Assert.Equal(correlation.ToString(), Assert.Single(response.Headers.GetValues(CurrentContextMiddleware.CorrelationHeader)));
     }
 

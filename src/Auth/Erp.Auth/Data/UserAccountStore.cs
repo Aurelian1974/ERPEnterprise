@@ -14,7 +14,7 @@ namespace Erp.Auth.Data;
 /// proceduri (SP-01); concurenta pe ConcurrencyStamp (64003). Cheia TOTP se pastreaza criptata cu Data Protection,
 /// codurile de rezerva doar ca SHA-256. Crearea si stergerea conturilor apartin administrarii utilizatorilor (Nucleu, 3.4).
 /// </summary>
-public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider dataProtection, IdentityErrorDescriber errors) :
+public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider dataProtection, IdentityErrorDescriber errors, TimeProvider time) :
     IUserPasswordStore<UserAccount>,
     IUserEmailStore<UserAccount>,
     IUserSecurityStampStore<UserAccount>,
@@ -108,7 +108,7 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
     public Task SetPasswordHashAsync(UserAccount user, string? passwordHash, CancellationToken cancellationToken)
     {
         user.PasswordHash = passwordHash;
-        user.PasswordChangedAt = DateTime.UtcNow;
+        user.PasswordChangedAt = time.GetUtcNow().UtcDateTime;
         return Task.CompletedTask;
     }
 

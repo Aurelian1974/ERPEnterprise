@@ -1,5 +1,6 @@
 @using Erp.Core.Contracts
 @inject ILicenseInfo License
+@inject TimeProvider Time
 <!doctype html>
 <html lang="ro">
 <head>
@@ -140,8 +141,8 @@
             @RenderBody()
         </div>
         <div class="footer"><span>@(ProductInfo.InstalledVersion is { } version
-            ? T["Footer.Version", DateTime.UtcNow.Year, Branding.ProductName, version]
-            : T["Footer.DevVersion", DateTime.UtcNow.Year, Branding.ProductName])</span></div>
+            ? T["Footer.Version", Time.GetUtcNow().Year, Branding.ProductName, version]
+            : T["Footer.DevVersion", Time.GetUtcNow().Year, Branding.ProductName])</span></div>
     </main>
 </div>
 <script>

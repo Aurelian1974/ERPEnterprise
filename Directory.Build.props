@@ -11,6 +11,12 @@
     <Product>ERP</Product>
   </PropertyGroup>
 
+  <!-- NET-15: ora curenta numai prin TimeProvider; simbolurile din build/BannedSymbols.txt sunt erori (RS0030) in afara proiectelor de teste. -->
+  <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests')) And '$(MSBuildProjectName)' != 'Erp.Testing.Sql'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.txt" Link="BannedSymbols.txt" />
+  </ItemGroup>
+
   <!-- 10.5: versiunea produsului si ultima migrare, incorporate la build (package-kit.ps1 le da cu -p:Version si -p:ErpLastMigration). -->
   <ItemGroup>
     <AssemblyMetadata Include="ErpVersion" Value="$(ErpProductVersion)" Condition="'$(ErpProductVersion)' != ''" />

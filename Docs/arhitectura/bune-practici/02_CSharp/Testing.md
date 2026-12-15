@@ -44,12 +44,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Verificare: manual la revizuire
 
-## TST-07 — Datele de test se construiesc cu builder-e, iar numele testului spune scenariul
+## TST-07 — Numele testului spune scenariul și rezultatul, iar datele de test se construiesc cu metode ajutătoare
 - Nivel: R
-- Detalii: Datele de test se construiesc cu builder-e (`APartner().WithVatPayer().Build()`), nu cu scripturi SQL lungi copiate. Numele testului spune scenariul: `Validate_WhenPeriodClosed_Returns409`.
+- Detalii: Numele testului e o propoziție în engleză, cu `_` între cuvinte, care spune scenariul și rezultatul așteptat. Datele de test se construiesc cu metode ajutătoare ale clasei sau ale fixture-ului (`Copy(…)`, `Update(…)`), nu cu scripturi SQL lungi copiate. Forma în trei părți din `MS-UNITTEST` (metoda, scenariul, rezultatul) nu se folosește: testele trec prin MediatR, deci numele metodei testate nu spune nimic în plus.
 - Motiv: Un test se citește ca o specificație numai dacă pregătirea e scurtă și numele spune ce se așteaptă.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
-- Corect: `APartner().WithVatPayer().Build()`; `Validate_WhenPeriodClosed_Returns409`
+- Sursă: MS-UNITTEST
+- Corect: `Saving_needs_the_current_version`; `await Send(Copy(existing) with { Name = "Alt nume" })`
 - Greșit: Scripturi SQL lungi copiate între teste; `Test1`
 - Verificare: manual la revizuire
 

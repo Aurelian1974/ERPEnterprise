@@ -335,18 +335,18 @@ public interface ICompensationPrinter
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
 public sealed record PrintCompensation(int Id) : IQuery<DownloadedFile>;
 
-internal sealed class PrintCompensationHandler(ICompensationStore store, ICompensationPrinter printer, ICompanyDirectory companies, ICurrentContext context)
+internal sealed class PrintCompensationHandler(ICompensationStore store, ICompensationPrinter printer, ICompanyDirectory companies, ICurrentContext context, TimeProvider time)
     : IQueryHandler<PrintCompensation, DownloadedFile>
 {
     public async Task<DownloadedFile> Handle(PrintCompensation request, CancellationToken cancellationToken)
     {
         var compensation = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw CompensationRules.NotFound();
-        var company = await CompanyAtAsync(companies, context.CompanyId, compensation.DocumentDate, cancellationToken).ConfigureAwait(false);
+        var company = await CompanyAtAsync(companies, time, context.CompanyId, compensation.DocumentDate, cancellationToken).ConfigureAwait(false);
         return new DownloadedFile($"PV compensare {compensation.Number ?? $"ciorna {compensation.Id}"}.pdf", "application/pdf", printer.Print(compensation, company));
     }
 
     /// <summary>Datele firmei la data documentului; pentru un document dinaintea primei versiuni a firmei in sistem, datele ei actuale.</summary>
-    internal static async Task<CompanySnapshotDto> CompanyAtAsync(ICompanyDirectory companies, int companyId, DateOnly date, CancellationToken ct)
+    internal static async Task<CompanySnapshotDto> CompanyAtAsync(ICompanyDirectory companies, TimeProvider time, int companyId, DateOnly date, CancellationToken ct)
     {
         try
         {
@@ -354,7 +354,7 @@ internal sealed class PrintCompensationHandler(ICompensationStore store, ICompen
         }
         catch (ErpException e) when (e.Kind == ErpErrorKind.NotFound)
         {
-            return await companies.GetAtAsync(companyId, DateOnly.FromDateTime(DateTime.UtcNow), ct).ConfigureAwait(false);
+            return await companies.GetAtAsync(companyId, BusinessDay.Today(time), ct).ConfigureAwait(false);
         }
     }
 }

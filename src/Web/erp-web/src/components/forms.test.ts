@@ -5,7 +5,7 @@ import { applyServerErrors, money } from './forms';
 describe('formulare', () => {
   it('erorile 400 ajung pe câmpuri, fără banner când toate sunt ale formularului', () => {
     const setError = vi.fn();
-    const error = new ApiError(400, { title: 'Datele trimise nu sunt valide.', code: 'CORE_VALIDATION', errors: { fiscalCode: ['CUI-ul nu este valid.'] } });
+    const error = new ApiError(400, { detail: 'Datele trimise nu sunt valide.', code: 'CORE_VALIDATION', errors: { fiscalCode: ['CUI-ul nu este valid.'] } });
 
     const banner = applyServerErrors(error, setError, ['fiscalCode', 'name']);
 
@@ -15,21 +15,26 @@ describe('formulare', () => {
 
   it('erorile fără câmp în formular apar în banner cu textul lor', () => {
     const error = new ApiError(400, {
-      title: 'Datele trimise nu sunt valide.',
+      detail: 'Datele trimise nu sunt valide.',
       code: 'CORE_VALIDATION',
       errors: { 'lines[0].factorToBase': ['UM de bază are factorul 1.'] },
     });
     expect(applyServerErrors(error, vi.fn(), ['code'])).toBe('UM de bază are factorul 1.');
   });
 
+  it('mesajul erorii vine din „detail”; „title” (numele statusului) e numai rezervă', () => {
+    expect(new ApiError(409, { type: 'about:blank', title: 'Conflict', detail: 'Perioada este închisă.' }).message).toBe('Perioada este închisă.');
+    expect(new ApiError(404, { title: 'Not Found' }).message).toBe('Not Found');
+  });
+
   it('un conflict 409 devine mesajul de sus', () => {
-    const banner = applyServerErrors(new ApiError(409, { title: 'Codul firmei există deja.', code: 'CORE_DUPLICATE_CODE' }), vi.fn(), ['code']);
+    const banner = applyServerErrors(new ApiError(409, { detail: 'Codul firmei există deja.', code: 'CORE_DUPLICATE_CODE' }), vi.fn(), ['code']);
     expect(banner).toBe('Codul firmei există deja.');
   });
 
   it('localitatea negăsită în SIRUTA ajunge pe câmpul localitate (N1.9)', () => {
     const setError = vi.fn();
-    const error = new ApiError(400, { title: 'Alegeți localitatea din nomenclatorul SIRUTA al județului.', code: 'CORE_CITY_REQUIRED' });
+    const error = new ApiError(400, { detail: 'Alegeți localitatea din nomenclatorul SIRUTA al județului.', code: 'CORE_CITY_REQUIRED' });
 
     expect(applyServerErrors(error, setError, ['city', 'countyCode'])).toBeUndefined();
     expect(setError).toHaveBeenCalledWith('city', { type: 'server', message: 'Alegeți localitatea din nomenclatorul SIRUTA al județului.' });

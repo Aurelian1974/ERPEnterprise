@@ -131,7 +131,7 @@ internal static class CashRegisterLoader
 /// inchiderea la cerere, si jobul de la miezul noptii; o zi redeschisa intre timp sau cu PDF-ul deja legat se sare (reluarea nu dubleaza).
 /// </summary>
 public sealed class CashRegisterPdf(ICashRegisterStore store, ITreasuryAccountStore accounts, ICashRegisterPrinter printer, ICompanyDirectory companies,
-    IAttachmentStore attachments, ICurrentContext context)
+    IAttachmentStore attachments, ICurrentContext context, TimeProvider time)
 {
     public const string EntityType = "Finance.CashRegisterDay";
 
@@ -154,7 +154,7 @@ public sealed class CashRegisterPdf(ICashRegisterStore store, ITreasuryAccountSt
             Money.Format(d.ClosingBalance), d.IsClosed, d.FirstPageNo, d.LastPageNo, d.ClosedAt, d.ClosedByName, d.ReopenedAt, d.ReopenedByName, d.ReopenReason,
             d.DraftCount)).ToList();
         var register = new CashRegisterDto(treasuryAccountId, day, day, days, CashRegisterRules.Entries(data.Value.Days, data.Value.Documents));
-        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, day, ct).ConfigureAwait(false);
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, time, context.CompanyId, day, ct).ConfigureAwait(false);
         using var pdf = new MemoryStream(printer.Print(register, account, company), writable: false);
         var attachment = await attachments.SaveAsync(EntityType, target.Id, $"Registru de casa {account.Code} {day:yyyy-MM-dd}.pdf", "application/pdf", pdf, ct)
             .ConfigureAwait(false);
@@ -199,7 +199,7 @@ internal sealed class PrintCashRegisterHandler(ICashRegisterStore store, ICashDo
             cancellationToken).ConfigureAwait(false);
         var account = await accounts.GetAsync(context.CompanyId, request.TreasuryAccountId, cancellationToken).ConfigureAwait(false)
             ?? throw ErpException.NotFound(FinanceErrorCodes.TreasuryAccountNotFound, "Casa nu există în firma curentă.");
-        var company = await PrintCompensationHandler.CompanyAtAsync(companies, context.CompanyId, register.To, cancellationToken).ConfigureAwait(false);
+        var company = await PrintCompensationHandler.CompanyAtAsync(companies, time, context.CompanyId, register.To, cancellationToken).ConfigureAwait(false);
         return new DownloadedFile($"Registru de casa {account.Code} {register.From:yyyy-MM-dd} {register.To:yyyy-MM-dd}.pdf", "application/pdf",
             printer.Print(register, account, company));
     }

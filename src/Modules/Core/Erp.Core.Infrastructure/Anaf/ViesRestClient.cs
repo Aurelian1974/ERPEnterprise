@@ -9,14 +9,14 @@ namespace Erp.Core.Infrastructure.Anaf;
 /// Verificarea VIES prin serviciul REST public al Comisiei Europene (check-vat-number), pana cand modulul Integrari (02.14) preia apelul pe acelasi port.
 /// Raspunsul neasteptat sau lipsa raspunsului lasa verificarea nedecisa (IsValid null), cu motivul. Folosita de Achizitii (A6 4.1) si Vanzari (V5 3.4).
 /// </summary>
-public sealed class ViesRestClient : IViesClient
+public sealed class ViesRestClient(TimeProvider time) : IViesClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     public async Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct)
     {
         var url = new Uri($"https://ec.europa.eu/taxation_customs/vies/rest-api/ms/{Uri.EscapeDataString(countryCode)}/vat/{Uri.EscapeDataString(vatNumber)}");
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
         try
         {
             using var response = await Http.GetAsync(url, ct).ConfigureAwait(false);

@@ -187,7 +187,7 @@ function remapPropertyErrors(error: unknown): unknown {
     const match = /^properties\.(\d+)$/.exec(field);
     remapped[match === null ? field : `props.${propKey(Number(match[1]))}`] = messages;
   }
-  return new ApiError(error.status, { title: error.message, code: error.code, errors: remapped });
+  return new ApiError(error.status, { detail: error.message, code: error.code, errors: remapped });
 }
 
 export type PartnerSection = 'general' | 'properties';

@@ -16,7 +16,7 @@ namespace Erp.Finance.Infrastructure.Declarations;
 /// Fin.Saft.SegmentLines linii de nota (o nota nu se rupe): primul segment are nomenclatoarele, ultimul documentele sursa. Progresul se raporteaza
 /// pe parcurs. Validarea cu DUKIntegrator vine de la Integrari (02.14).
 /// </summary>
-public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, ICompanyDirectory companies, IVatSettingsStore settings) : IStreamingTaxFileGenerator
+public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, ICompanyDirectory companies, IVatSettingsStore settings, TimeProvider time) : IStreamingTaxFileGenerator
 {
     public const string Namespace = "mfp:anaf:dgti:d406:declaratie:v1";
 
@@ -97,7 +97,7 @@ public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, 
         using var xml = XmlWriter.Create(output, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, Async = false });
         xml.WriteStartDocument();
         xml.WriteStartElement("AuditFile", Namespace);
-        WriteHeader(xml, c.Company, c.From, c.To, segment, total);
+        WriteHeader(xml, c.Company, c.From, c.To, segment, total, Today(time));
         if (segment == 1)
         {
             WriteMasterFiles(xml, c);
@@ -141,18 +141,22 @@ public sealed class SaftFileGenerator(ISaftStore store, IBalanceQuery balances, 
         xml.Flush();
     }
 
+    /// <summary>Ziua crearii fisierului (AuditFileDateCreated): ziua de lucru din Romania, din ceasul injectat (NET-15).</summary>
+    internal static DateOnly Today(TimeProvider time) => Application.Treasury.BusinessDay.Today(time);
+
     /// <summary>
     /// Antetul D406; comment = tipul declaratiei (L lunara, T trimestriala, A anuala), implicit dupa lungimea perioadei; contact = persoana de contact,
     /// telefonul si conturile bancare ale firmei (Contact si BankAccount, cerute de schema 2.4.9; D406 active le scrie, D406 lunar inca nu, RAMAS 4.3).
     /// </summary>
-    internal static void WriteHeader(XmlWriter xml, CompanySnapshotDto company, DateOnly from, DateOnly to, int segment, int total, string? comment = null,
+    internal static void WriteHeader(XmlWriter xml, CompanySnapshotDto company, DateOnly from, DateOnly to, int segment, int total, DateOnly created,
+        string? comment = null,
         (string Person, SaftCompanyContact Company)? contact = null)
     {
         var months = (to.Year - from.Year) * 12 + to.Month - from.Month + 1;
         xml.WriteStartElement("Header", Namespace);
         Element(xml, "AuditFileVersion", "2.4.8");
         Element(xml, "AuditFileCountry", "RO");
-        Element(xml, "AuditFileDateCreated", DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Element(xml, "AuditFileDateCreated", created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Element(xml, "SoftwareCompanyName", "ERPEnterprise");
         Element(xml, "SoftwareID", "ERPEnterprise");
         Element(xml, "SoftwareVersion", "1.0");

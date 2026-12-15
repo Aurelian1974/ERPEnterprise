@@ -2,15 +2,21 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
-## Surse confirmate la bibliografia C# din 15.12.2026
+## Modificări după bibliografia C# din 15.12.2026
 
-Făcute de Claude după [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md) (pasul T5 din [plan](PLAN-STANDARDE.md)). Enunțurile nu s-au schimbat; diferențele, abaterile și propunerile din raport așteaptă decizia lui Aurelian.
+Făcute de Claude după [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md) (pasul T5 din [plan](PLAN-STANDARDE.md)). Diferențele, abaterile și propunerile din raport au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS23).
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
 | `NET-16` | Sursa: `FOWLER-ASYNC` în locul deciziei proprii | Sursa citită integral confirmă regula |
 | `NET-10` | Sursa: `RFC-9457` în locul deciziei proprii | Formatul e cel din RFC; încadrarea pe statusuri rămâne a noastră (diferențele B1 și B2 din raport) |
 | `TST-02` | Sursa: `MS-UNITTEST` în locul deciziei proprii | Sursa citită integral confirmă regula |
+| `NET-10` | Mesajul erorii în `detail`, `type` = `about:blank`, `title` = numele statusului; adăugate 401 și 503; aplicată în `ErpExceptionHandler` și în interfață (`problem.ts`) | `RFC-9457`, 3.1 și 4.2.1; diferențele B1 și B2 |
+| `TST-07` | Rescrisă după practică: nume-propoziție și metode ajutătoare, în locul formei în trei părți și al builder-elor | 1.718 din 1.797 de teste au nume-propoziție și niciun builder nu există; diferența B3 |
+| `NET-15` | Verificare automată la compilare (`RS0030`, `build/BannedSymbols.txt`); corectate 9 locuri (8 în C#, unul într-o pagină Razor) | Abaterea C1 și propunerea P3 |
+| `NET-16` | Adăugat `GetAwaiter().GetResult()` între formele interzise; excepția marcată din `Erp.Setup.Cli/CommandRunner.cs` | Abaterea C2 |
+| `NET-27` | Nouă (O): lucrul de fundal nu folosește `HttpContext` și nici serviciile cererii, ci scope propriu | `FOWLER-ASPNET`; propunerea P1 |
+| `NET-28` | Nouă (R): `CancellationTokenSource` de timeout în `using`; `TaskCompletionSource` cu `RunContinuationsAsynchronously` | `FOWLER-ASYNC`; propunerea P2 |
 
 ## Modificări după bibliografia SQL din 15.12.2026
 

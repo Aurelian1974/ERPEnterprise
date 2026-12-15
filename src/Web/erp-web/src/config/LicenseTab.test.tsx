@@ -98,7 +98,7 @@ describe('Configurare › Licență', () => {
   });
 
   it('afișează mesajul serverului când fișierul încărcat nu e o licență', async () => {
-    upload.mockRejectedValue(new ApiError(400, { title: 'Datele trimise nu sunt valide.', errors: { fileBase64: ['Fișierul nu este o licență ERP.'] } }));
+    upload.mockRejectedValue(new ApiError(400, { detail: 'Datele trimise nu sunt valide.', errors: { fileBase64: ['Fișierul nu este o licență ERP.'] } }));
     renderTab();
 
     fireEvent.change(screen.getByLabelText('Fișierul de licență (.lic)'), { target: { files: [new File(['x'], 'a.lic')] } });

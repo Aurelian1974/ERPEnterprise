@@ -35,6 +35,7 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS20 | `SP-26` primește verificare automată în `check-sql-scripts`: un `THROW` fără argumente e precedat de `;` (sau de `BEGIN`, `CATCH`, `ELSE`). | Aurelian, 15.12.2026 |
 | DS21 | Propunerile din lectura integrală a lui Sommarskog: D2 (a cincea condiție la `SP-27`: SQL dinamic în `TRY…CATCH` care retrimite), D3 (precizarea despre punctele de salvare în `SP-03`), D5 (`SET NOCOUNT ON` în declanșatoarele noi, la `SP-02`). | Aurelian, 15.12.2026 |
 | DS22 | Câmpurile Motiv, Corect, Greșit și Verificare scrise de Claude la T3, T5 și T6 sunt validate fără corecturi, pe tabelul celor 133 de blocuri de reguli; motivul lui `UI-14` rămâne trimiterea la decizia din 20.11.2026. | Aurelian, 15.12.2026 |
+| DS23 | Raportul bibliografiei C# (T5): toate punctele aprobate cu recomandările lui Claude. B1 și B2: `NET-10` aliniată la RFC 9457 (mesajul în `detail`, `type` = `about:blank`), cu 401 și 503. B3: `TST-07` rescrisă după practică. B4 și B6: nicio schimbare. B5: `ConfigureAwait(false)` rămâne obicei, fără regulă (recomandarea lăsa alegerea deschisă; Claude a ales varianta fără schimbare, de revăzut dacă Aurelian vrea regulă). C1 și P3: `NET-15` corectată și verificată la compilare. C2: excepție marcată în `CommandRunner`. P1 și P2: regulile `NET-27` (O) și `NET-28` (R). | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -98,7 +99,7 @@ Repartizare de lucru; se confirmă la pasul fiecărei arii. O regulă are o sing
 | `01_SQLServer/Migrations` | `MIG-01`–`MIG-08` | |
 | `01_SQLServer/Security` | `SP-19`, `SP-20`, `SP-21` | |
 | `02_CSharp/Architecture` | `NET-01`, `NET-02`, `NET-04`, `NET-05`, `NET-13`, `NET-20`, `NET-24` | Exemplul de caz de utilizare |
-| `02_CSharp/Async` | `NET-16` | |
+| `02_CSharp/Async` | `NET-16`, `NET-27`, `NET-28` | |
 | `02_CSharp/DataAccess` | `NET-06`, `NET-07`, `NET-08`, `NET-22` | |
 | `02_CSharp/Api_Endpoints` | `NET-03`, `NET-10`, `NET-26` | |
 | `02_CSharp/ErrorHandling_Logging` | `NET-09`, `NET-11`, `NET-12`, `NET-18` | |
@@ -178,7 +179,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | T4a | Corecturile aprobate după T4: `SET XACT_ABORT ON` în cele 867 de proceduri fără el, verificarea în `build/check-sql-scripts.ps1`, `SP-03` rescrisă, abaterea de la `SQL-16c` pentru doi indecși (DS13, DS14, DS16) | Da (`SP-03`, validată) | Făcut, 15.12.2026 |
 | T4c | Regulile validate după T4: `SP-26`, `SP-27`, `SP-28`, `SQL-26`, `MIG-08`; verificarea automată a lui `SP-25` (DS17, DS18) | Da (reguli noi, validate) | Făcut, 15.12.2026: 129 de reguli; verificarea `SP-25` a trecut fără nicio corectură (1.273 de proceduri cu `@CompanyId`, 153 cu excepția marcată) |
 | T4b | Teste de integrare pentru cele 6 proceduri cu `TRY…CATCH`: ramura cu eroarea prinsă, în tranzacția pipeline-ului, urmată de o scriere; corectură unde defectul e real (DS15) | Nu | Făcut, 15.12.2026: patru proceduri (`fin.usp_PaymentProposal_Save` și cele trei `…_Ensure` de setări) doar traduc sau retrimit eroarea, deci nu au defect; `core.usp_ItemVariant_Ensure` și `core.usp_ItemVariant_Generate` înghițeau eroarea 547 și picau cu 3930 în tranzacția apelantului când varianta implicită era încă referită (test nou, picat înainte de corectură). Corectate: `XACT_ABORT` oprit numai pe durata ștergerii, cu `-- SP-27, exceptie:` |
-| T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | Migrarea făcută, 15.12.2026: 43 de reguli (`NET`, `SEC`, `TST`) în șapte fișiere din `02_CSharp` și trei din `05_ERP_Domain` (`Money_Rounding`, `Localization`, `Fiscal_eFactura_SAFT`), cu textul vechi în „Detalii”; `BACKEND_NET.md`, `SECURITATE.md` și `TESTE.md` au dispărut. Bibliografia făcută, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-CSHARP.md](RAPORT-BIBLIOGRAFIE-CSHARP.md)): cele 4 surse citite integral; 3 reguli au primit sursă; 6 diferențe față de surse (B1–B6), 2 abateri ale codului (C1–C2) și 3 propuneri (P1–P3) așteaptă decizia lui Aurelian |
+| T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | Migrarea făcută, 15.12.2026: 43 de reguli (`NET`, `SEC`, `TST`) în șapte fișiere din `02_CSharp` și trei din `05_ERP_Domain` (`Money_Rounding`, `Localization`, `Fiscal_eFactura_SAFT`), cu textul vechi în „Detalii”; `BACKEND_NET.md`, `SECURITATE.md` și `TESTE.md` au dispărut. Bibliografia făcută, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-CSHARP.md](RAPORT-BIBLIOGRAFIE-CSHARP.md)): cele 4 surse citite integral; 3 reguli au primit sursă; cele 6 diferențe, 2 abateri și 3 propuneri aprobate și aplicate (DS23). **Încheiat** |
 | T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | Migrarea făcută, 15.12.2026: 18 reguli `UI` în șase fișiere, `UI-03` împărțită în `UI-03a` și `UI-03b`, `UI-05`, `UI-06` și `UI-08` în `05_ERP_Domain`; `FRONTEND_REACT.md` a dispărut, deci toate cele 124 de reguli sunt în structura nouă. Bibliografia: de făcut |
 | T7 | `05_ERP_Domain`: hărțile, regulile mutate, candidatele `DE CONFIRMAT` din cod; sursele fiscale de nivel 1 citite efectiv | Numai ce aprobă Aurelian | De făcut |
 | T8 | Rutarea: indexul complet, `AGENTS.md`, instrucțiunile, regulile `.claude`, `.github/README.md`; verificare că regulile globale se încarcă o singură dată | Nu | De făcut |
@@ -189,7 +190,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 ## 7. Rămase de făcut
 
 - Pasul T6 (bibliografia) și T7–T11.
-- Din T5: deciziile lui Aurelian la [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md): B1–B6, C1–C2, P1–P3. Regulile `SEC` nu au nicio sursă citită în bibliografie (OWASP are numai pagina de SQL injection).
+- Din T5: regulile `SEC` nu au nicio sursă citită în bibliografie (OWASP are numai pagina de SQL injection).
 - Din T4b: `core.usp_ItemVariant_Generate` e probată numai prin comandă (`GenerateItemVariants`); ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție, deci alte ramuri cu eroare ale serviciilor apelate așa nu sunt probate în tranzacție.
 - Din T4: Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20` se discută la documentul 06 Securitate.
 - Din T4: anexele lui Sommarskog (servere legate, CLR, Service Broker) sunt necitite: tehnologii nefolosite în proiect. Părțile 1–3 sunt citite integral, iar constatările D1–D6 sunt închise ([raport](RAPORT-BIBLIOGRAFIE-SQL.md), secțiunea 7).

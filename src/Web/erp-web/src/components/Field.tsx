@@ -298,7 +298,7 @@ export function SwitchField<T extends FieldValues>({ control, name, label, disab
   );
 }
 
-/** Mesajul unei erori de salvare sau incarcare (ProblemDetails.title). */
+/** Mesajul unei erori de salvare sau incarcare (ProblemDetails.detail). */
 export function ErrorBanner({ message }: { readonly message: string | undefined }) {
   return message === undefined ? null : (
     <div className="banner error" role="alert">

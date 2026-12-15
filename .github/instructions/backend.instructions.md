@@ -4,7 +4,7 @@ applyTo: '**/*.cs,**/*.csproj,**/*.props,**/*.razor,**/*.cshtml'
 ---
 # Backend
 
-Surse: [02_CSharp](../../Docs/arhitectura/bune-practici/02_CSharp/Architecture.md) (`NET-01`-`NET-26`: `Architecture`, `Api_Endpoints`, `DataAccess`, `ErrorHandling_Logging`, `Async`; o regula se gaseste cautand `## <ID>`), [securitate](../../Docs/arhitectura/bune-practici/02_CSharp/Security.md) (`SEC-*`), [bani](../../Docs/arhitectura/bune-practici/05_ERP_Domain/Money_Rounding.md) si [timp/text](../../Docs/arhitectura/bune-practici/05_ERP_Domain/Localization.md); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunile 4-6.
+Surse: [02_CSharp](../../Docs/arhitectura/bune-practici/02_CSharp/Architecture.md) (`NET-01`-`NET-28`: `Architecture`, `Api_Endpoints`, `DataAccess`, `ErrorHandling_Logging`, `Async`; o regula se gaseste cautand `## <ID>`), [securitate](../../Docs/arhitectura/bune-practici/02_CSharp/Security.md) (`SEC-*`), [bani](../../Docs/arhitectura/bune-practici/05_ERP_Domain/Money_Rounding.md) si [timp/text](../../Docs/arhitectura/bune-practici/05_ERP_Domain/Localization.md); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunile 4-6.
 
 - Proiecte `Erp.<Modul>.Contracts`, `.Domain`, `.Application`, `.Infrastructure`, `.Api`; organizare vertical slice. Nu aplica mecanic acest sablon proiectelor tehnice Auth/Setup/Shared.
 - Endpoint-uri subtiri -> MediatR. `Application` nu contine SQL/Dapper; handler-ele folosesc interfete de store/query, implementate in `Infrastructure`, cu `IDbSession` comun.
@@ -12,8 +12,8 @@ Surse: [02_CSharp](../../Docs/arhitectura/bune-practici/02_CSharp/Architecture.m
 - Pastreaza ordinea din Nucleu 4.1: corelare, licenta, autorizare, validare, perioada, tranzactie, handler, audit, commit. Query-urile trec prin primii patru pasi (validarea formei, daca au validator), fara tranzactie de scriere.
 - `TransactionBehavior` detine tranzactia si idempotenta; document, numar, outbox si audit se salveaza atomic. Fara HTTP/fisiere in tranzactie. Consumatori cu inbox/idempotenta, retry si esec vizibil; lucreaza in tranzactia dispecerului (`RequireTransaction`), iar contractele evenimentelor evolueaza aditiv (`NET-22`, `NET-24`).
 - Fara ID-uri literale de utilizator, firma sau rol: vin din `ICurrentContext` sau din eveniment (`NET-23`). Firma nu se ia din cerere (`SEC-07`); sumele circula in API ca text (`NET-25`).
-- FluentValidation pentru forma; handler pentru reguli cu date; integritate si in SQL. ProblemDetails: 400/403/404/409 conform `NET-10`, 500 numai neprevazut. Mapeaza erorile SQL la coduri stabile per modul.
-- `Nullable` si warnings-as-errors; I/O async cu `CancellationToken`; `TimeProvider`, UTC si `DateOnly`; rotunjire numai prin `IPrecisionService`.
+- FluentValidation pentru forma; handler pentru reguli cu date; integritate si in SQL. ProblemDetails: 400/401/403/404/409/503 conform `NET-10`, mesajul in `detail`, 500 numai neprevazut. Mapeaza erorile SQL la coduri stabile per modul.
+- `Nullable` si warnings-as-errors; I/O async cu `CancellationToken`; `TimeProvider` (`DateTime.Now`/`UtcNow` sunt erori de compilare), UTC si `DateOnly`; lucru de fundal cu scope propriu, fara `HttpContext` (`NET-27`); rotunjire numai prin `IPrecisionService`.
 - Compara coduri tehnice cu `Ordinal`, coduri utilizator normalizate cu `OrdinalIgnoreCase`. Options validate la pornire; Serilog cu corelare, fara date sensibile.
 
 ## Autentificare

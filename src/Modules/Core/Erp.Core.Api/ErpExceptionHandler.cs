@@ -3,13 +3,15 @@ using Erp.Core.Contracts;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Erp.Core.Api;
 
 /// <summary>
-/// Erorile API ca ProblemDetails (RFC 9457, NET-10): codul stabil in extensia „code”, corelarea in „correlationId”,
+/// Erorile API ca ProblemDetails (RFC 9457, NET-10): mesajul erorii in „detail”; „type” e „about:blank”, deci „title” e numele
+/// statusului HTTP (RFC 9457, 4.2.1); codul stabil in extensia „code”, corelarea in „correlationId”,
 /// erorile pe camp in „errors”. Erorile neprevazute devin 500 fara detalii tehnice; detaliile raman in jurnal.
 /// </summary>
 public sealed class ErpExceptionHandler(
@@ -43,8 +45,9 @@ public sealed class ErpExceptionHandler(
         var details = new ProblemDetails
         {
             Status = status,
-            Title = error?.Message ?? "A apărut o eroare neprevăzută. Reîncercați sau contactați administratorul.",
-            Type = $"https://httpstatuses.io/{status}",
+            Type = "about:blank",
+            Title = ReasonPhrases.GetReasonPhrase(status),
+            Detail = error?.Message ?? "A apărut o eroare neprevăzută. Reîncercați sau contactați administratorul.",
         };
         details.Extensions["code"] = error?.Code ?? UnexpectedCode;
         details.Extensions["correlationId"] = context.CorrelationId;

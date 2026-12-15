@@ -16,7 +16,8 @@ namespace Erp.Finance.Infrastructure.Declarations;
 /// (clarificarea ANAF din 14.11.2022). Antetul are persoana de contact (setarea Fin.Saft.ContactPerson), telefonul si conturile IBAN ale firmei, cerute
 /// de schema; lipsa lor opreste generarea (FIN_SAFT_CONTACT_MISSING).
 /// </summary>
-public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftAssetsQuery> assets, ICompanyDirectory companies, IVatSettingsStore settings)
+public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftAssetsQuery> assets, ICompanyDirectory companies, IVatSettingsStore settings,
+    TimeProvider time)
     : IStreamingTaxFileGenerator
 {
     public const string Code = "D406A";
@@ -66,7 +67,7 @@ public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftA
         using var xml = XmlWriter.Create(output, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true });
         xml.WriteStartDocument();
         xml.WriteStartElement("AuditFile", Namespace);
-        WriteHeader(xml, company, from, to, 1, 1, "A", contact);
+        WriteHeader(xml, company, from, to, 1, 1, Today(time), "A", contact);
         xml.WriteStartElement("MasterFiles", Namespace);
         foreach (var empty in (string[])["GeneralLedgerAccounts", "Customers", "Suppliers", "TaxTable", "UOMTable", "AnalysisTypeTable", "MovementTypeTable",
             "Products", "Owners"])
