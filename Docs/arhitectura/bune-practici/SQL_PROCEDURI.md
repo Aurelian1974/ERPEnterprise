@@ -31,6 +31,9 @@ Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLE
 | `SP-16` | O | Citirea care precede o actualizare a aceluiași rând (sold, stoc, serie) folosește `WITH (UPDLOCK, ROWLOCK)` sau se face direct prin `UPDATE ... OUTPUT`. Ordinea de blocare e mereu aceeași (de exemplu articole sortate după `ItemId`), ca să evităm deadlock-urile. |
 | `SP-17` | O | Deadlock-ul (eroarea 1205) și expirarea de blocare se reîncearcă automat de 3 ori în pipeline, cu așteptare scurtă; după aceea eroarea ajunge la utilizator ca „resursă ocupată, reîncercați”. |
 | `SP-18` | O | Concurența la editare se verifică prin `RowVersion` (`SQL-11`): procedura de salvare primește versiunea citită și refuză (cod 409) dacă rândul s-a schimbat între timp. |
+| `SP-22` | O | O mutare în masă (`UPDATE` pe o coloană dintr-un index unic, inclusiv filtrat, de exemplu partenerul sau articolul la unificare) exclude explicit rândurile care ar intra în conflict (`NOT EXISTS` pe cheia unică) și spune ce se întâmplă cu ele (rămân pe vechea înregistrare); nu se bazează pe eroarea 2601/2627. |
+| `SP-23` | R | CTE-urile recursive pe date (lanțuri `MergedIntoId`, ierarhii) au gardă de adâncime explicită (`Depth < 50`), ca un ciclu în date să nu ducă la eroarea 530 sau la o interogare fără sfârșit. Fără gardă numai unde salvarea refuză ciclurile sau numărul de niveluri e fix (lunile unui an), spus într-un comentariu. |
+| `SP-24` | O | Rapoartele, soldurile și căutările pe partener sau articol citesc înregistrarea efectivă după unificare (D6, NUCLEU §5 și §7): filtrul pe grup prin `core.fn_PartnerMembers` / `core.fn_ItemMembers`, gruparea prin `core.v_PartnerEffective`, `core.v_ItemEffective` și `core.v_ItemVariantEffective`, cu `LEFT JOIN` și `COALESCE`. Documentele validate nu se rescriu. |
 
 ## 3. Securitate în baza de date
 

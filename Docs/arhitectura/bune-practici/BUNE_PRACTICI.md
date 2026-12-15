@@ -1,6 +1,6 @@
 # ERP · Bune practici (SQL și cod)
 
-14 noiembrie 2026 · Aurelian · **Validat (14.11.2026); completat pe 14.11.2026 cu regulile pentru baza case sensitive (`SQL-21`–`SQL-25`, `NET-21`, `TST-09`), validat 14.11.2026; completat pe 20.11.2026 cu regulile temei vizuale (`UI-13`–`UI-17`), validat 20.11.2026, și cu garda modificărilor nesalvate (`UI-18`), validată 20.11.2026; precizări la `MIG-02` și `MIG-04` despre versionarea automată a scripturilor, 20.11.2026.** Împărțit pe părți și revizuit pe 03.12.2026 (Claude): modificările de conținut din [revizuirea din 03.12.2026](#revizuirea-din-03122026) sunt **propuse, de validat de Aurelian**. · Versiune editabilă (anterioară împărțirii): https://claude.ai/artifact/JP7yeX8cA7AP8PRRMJGiTA
+14 noiembrie 2026 · Aurelian · **Validat (14.11.2026); completat pe 14.11.2026 cu regulile pentru baza case sensitive (`SQL-21`–`SQL-25`, `NET-21`, `TST-09`), validat 14.11.2026; completat pe 20.11.2026 cu regulile temei vizuale (`UI-13`–`UI-17`), validat 20.11.2026, și cu garda modificărilor nesalvate (`UI-18`), validată 20.11.2026; precizări la `MIG-02` și `MIG-04` despre versionarea automată a scripturilor, 20.11.2026.** Împărțit pe părți și revizuit pe 03.12.2026 (Claude): modificările de conținut din [revizuirea din 03.12.2026](#revizuirea-din-03122026) sunt **propuse, de validat de Aurelian**; la fel și regulile din [revizuirea din 15.12.2026](#revizuirea-din-15122026). · Versiune editabilă (anterioară împărțirii): https://claude.ai/artifact/JP7yeX8cA7AP8PRRMJGiTA
 
 Acest document strânge regulile de scriere pentru tot codul ERP-ului: baza de date SQL Server, backend-ul .NET, frontend-ul React, testele și fluxul de lucru Git. E un document transversal: nu aparține unei secțiuni, ci se aplică tuturor. Pornește de la principiile P1–P10 din [01 Scop și principii](../01-scop-si-principii/SCOP_SI_PRINCIPII.md) și de la deciziile deja luate: Dapper și proceduri stocate fără ORM, SQL Server 2022, .NET 10, modular monolith, o bază de date per grup de client.
 
@@ -11,9 +11,9 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 | Parte | Prefix | Conține | Se citește când lucrezi la |
 | --- | --- | --- | --- |
 | [SQL: schemă și date](SQL_SCHEMA.md) | `SQL-01`–`SQL-25` | Denumiri, tipuri de date, chei, indecși, collation case sensitive | Tabele, coloane, indecși, orice SQL cu denumiri sau text |
-| [SQL: proceduri stocate](SQL_PROCEDURI.md) | `SP-01`–`SP-21` | Proceduri, tranzacții, concurență, securitatea bazei, șablonul de procedură, **plajele de coduri de eroare** | Proceduri, funcții, vederi, SQL din C#, `THROW` |
+| [SQL: proceduri stocate](SQL_PROCEDURI.md) | `SP-01`–`SP-24` | Proceduri, tranzacții, concurență, securitatea bazei, șablonul de procedură, **plajele de coduri de eroare** | Proceduri, funcții, vederi, SQL din C#, `THROW` |
 | [SQL: migrații DbUp](SQL_MIGRATII.md) | `MIG-01`–`MIG-07` | Locul și numele scripturilor, obiecte programabile, date livrate, compatibilitate | Scripturi din `Database/Migrations`, `Programmability`, `Seed` |
-| [Backend .NET](BACKEND_NET.md) | `NET-01`–`NET-21` | Structura modulelor, MediatR, Dapper, erori, cod C#, exemplu complet | C#, proiecte .NET, contracte, endpoint-uri |
+| [Backend .NET](BACKEND_NET.md) | `NET-01`–`NET-24` | Structura modulelor, MediatR, Dapper, erori, cod C#, exemplu complet | C#, proiecte .NET, contracte, endpoint-uri |
 | [Frontend React](FRONTEND_REACT.md) | `UI-01`–`UI-18` | Structură, date, formulare, comportamentul ecranelor, temă vizuală | TypeScript, React, CSS, Razor |
 | [Teste](TESTE.md) | `TST-01`–`TST-09` | Tipuri de teste, SQL real, collation în CI | Scrierea și rularea testelor |
 | [Git și CI](GIT_CI.md) | `GIT-01`–`GIT-06` | Ramuri, mesaje de commit, revizuire, CI, versiuni, kit | Commit, pull request, workflow-uri, livrare |
@@ -56,6 +56,22 @@ Documentele scrise înainte de 03.12.2026 trimit la secțiunile documentului uni
 | 7.2 Securitate și GDPR | [SECURITATE.md](SECURITATE.md) |
 | 8.1–8.2 Checklist | [CHECKLIST_REVIZUIRE.md](CHECKLIST_REVIZUIRE.md) |
 | 8.3 Plaje de coduri de eroare | [SQL_PROCEDURI.md](SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul), secțiunea 5 |
+
+## Revizuirea din 15.12.2026
+
+Propusă de Claude, **de validat de Aurelian**. Punctele `NET-22`, `NET-23` și precizarea `SQL-16` vin din constatările lui Aurelian la revizuirea consumatorului `MergePartnerFinance` (N5.4, 14.12.2026): atomicitatea, utilizatorul `1` scris ca o constantă și indecșii pe `PartnerId`. Celelalte vin din lucrul la unificarea dublurilor (N5.3–N5.7).
+
+| Regulă | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-22` | Consumatorii lucrează în tranzacția dispecerului și o cer explicit (`RequireTransaction`) | Atomicitatea mutărilor depindea tacit de apelant; garda e în C#, nu `@@TRANCOUNT` + `THROW` în SQL, pentru că lipsa tranzacției e o greșeală de programare |
+| `NET-23` | Fără ID-uri literale; utilizatorul vine din context sau din eveniment, cu un test pe eveniment | `MergedBy > 0 ? MergedBy : 1` ascundea utilizatorul și un eveniment publicat fără el; încălcările rămase sunt în PLAN-NUCLEU, N14.10 |
+| `SQL-16` | Indexul cuprinde coloanele de rol și coloanele spre `core` filtrate de proceduri, cu `CompanyId` în față | Coloanele plătitor, transportator, comisionar și altele nu aveau index, deși unificarea le filtrează |
+| `NET-24` | Contractele de evenimente evoluează aditiv | `MergedBy` a fost adăugat cu valoarea implicită 0, iar mesajele vechi din outbox trebuie tratate |
+| `SP-22` | Mutările în masă exclud explicit conflictele cu indecșii unici | Ofertele mutate la unificare loveau `UX_SupplierQuotation_Active` |
+| `SP-23` (R) | Gardă de adâncime la CTE-urile recursive | Lanțurile `MergedIntoId` (N5.6); 12 CTE-uri recursive fără gardă, de revăzut în N14.11 |
+| `SP-24` | Rapoartele și soldurile se citesc pe înregistrarea efectivă | Decizia D6 (13.12.2026), aplicată în N5.6–N5.7 |
+| `MIG-04` | Ordinea de rulare din `Programmability` și dependențele dintre obiecte | O funcție nu poate folosi o vedere, pentru că funcțiile rulează înaintea vederilor |
+| Checklist | Punctele pentru `NET-22`–`NET-24`, `SQL-16`, `SP-22`–`SP-24` | Reguli fără punct de verificare |
 
 ## Revizuirea din 03.12.2026
 

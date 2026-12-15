@@ -10,6 +10,8 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] SQL-ul e scris pentru baza case sensitive: identificatori exacți, `COLLATE DATABASE_DEFAULT` în `#t`, unicitate pe `CodeKey`, căutare pe `NameSearch` (`SQL-21`–`SQL-25`, `NET-21`).
 - [ ] Procedurile au `NOCOUNT`, `XACT_ABORT`, erori cu `THROW` din plaja modulului, fără `SELECT *`, condiții SARGable (`SP-02`, `SP-04`, `SP-05`, `SP-09`).
 - [ ] Actualizările concurente blochează rândul și verifică `RowVersion` (`SP-16`, `SP-18`).
+- [ ] Fiecare coloană filtrată de o procedură are index, inclusiv coloanele de rol și cele spre `core`, cu `CompanyId` în față (`SQL-16`).
+- [ ] Mutările în masă exclud conflictele cu indecșii unici; CTE-urile recursive au gardă; rapoartele pe partener sau articol citesc înregistrarea efectivă (`SP-22`–`SP-24`).
 - [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`).
 
 **Backend** ([backend](BACKEND_NET.md))
@@ -17,6 +19,8 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] Comanda are modul, permisiune și audit declarate; endpoint-ul e subțire (`NET-03`, `NET-04`).
 - [ ] Banii și cantitățile sunt `decimal`, rotunjite doar prin `IPrecisionService` (`NET-14`, `UI-05`).
 - [ ] Evenimentele pleacă prin outbox, în aceeași tranzacție; nimic extern în tranzacție (`SP-15`).
+- [ ] Consumatorii cer tranzacția dispecerului și nu deschid alta; contractele evenimentelor se schimbă aditiv (`NET-22`, `NET-24`).
+- [ ] Niciun ID literal de utilizator, firmă sau rol; utilizatorul vine din context sau din eveniment (`NET-23`).
 - [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect (`NET-09`, `NET-10`).
 
 **Interfață** ([frontend](FRONTEND_REACT.md))
