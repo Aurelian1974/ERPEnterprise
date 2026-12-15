@@ -1,6 +1,7 @@
 // Preia documentul OpenAPI de la Erp.Host pornit in Development (MapOpenApi), din care openapi-typescript genereaza tipurile
 // clientului (UI-03). Certificatul de dezvoltare de pe localhost poate sa nu fie de incredere; doar pentru localhost se accepta.
 import { writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import https from 'node:https';
 
 const url = new URL(process.env.ERP_OPENAPI_URL ?? 'https://localhost:7180/openapi/v1.json');
@@ -28,5 +29,7 @@ document.info.version = 'dev';
 delete document.servers;
 // Contractul interfetei: doar API-ul (/api/*), nu health-check-urile sau pagina provizorie.
 document.paths = Object.fromEntries(Object.entries(document.paths ?? {}).filter(([path]) => path.startsWith('/api/')));
-await writeFile(new URL('../openapi/erp-api.json', import.meta.url), JSON.stringify(document, null, 2) + '\n');
-console.log(`OpenAPI: ${Object.keys(document.paths ?? {}).length} rute salvate în openapi/erp-api.json`);
+// Verificarea contractului (check-api.mjs) scrie in alt loc, ca sa nu atinga fisierul din depozit.
+const target = process.env.ERP_OPENAPI_OUT ? pathToFileURL(process.env.ERP_OPENAPI_OUT) : new URL('../openapi/erp-api.json', import.meta.url);
+await writeFile(target, JSON.stringify(document, null, 2) + '\n');
+console.log(`OpenAPI: ${Object.keys(document.paths ?? {}).length} rute salvate în ${process.env.ERP_OPENAPI_OUT ?? 'openapi/erp-api.json'}`);

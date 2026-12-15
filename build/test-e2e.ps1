@@ -13,7 +13,8 @@
        indreapta SMTP-ul instalarii spre Mailpit si serviciul ANAF spre simulator.
     3. Construieste interfata (npm run build, in wwwroot) si solutia, apoi porneste Erp.Host (https://localhost:7190) si Erp.Worker cu baza ERP_E2E.
        Conexiunea foloseste loginul SQL al containerului (ERP_DEV_SQL_PASSWORD), care exista doar in build-ul Debug.
-    4. Ruleaza Playwright cu ERP_E2E_BASE_URL, ERP_E2E_SQL_SERVER, ERP_E2E_DATABASE si ERP_E2E_MAILPIT_URL; utilizatorii E2E se reseteaza in global-setup.
+    4. Verifica intai contractul API (npm run check:api, UI-03b): daca fisierele din depozit difera de cele generate de la acest Host sau
+       verificarea nu se poate face, testele nu mai ruleaza. Apoi ruleaza Playwright cu ERP_E2E_BASE_URL, ERP_E2E_SQL_SERVER, ERP_E2E_DATABASE si ERP_E2E_MAILPIT_URL; utilizatorii E2E se reseteaza in global-setup.
     5. Opreste Host-ul si Worker-ul si sterge containerele (cu -Keep raman, pentru investigatii: interfata Mailpit, baza).
     Jurnalele: artifacts/test-e2e/.
 
@@ -141,8 +142,17 @@ try {
     $env:ERP_E2E_ANAF_SIMULATOR = '1'
     Push-Location $web
     try {
-        npx playwright test @Spec --reporter=list
-        $failed = $LASTEXITCODE -ne 0
+        # UI-03b: contractul din depozit e cel generat de la acest Host; altfel testele ar rula pe tipuri ramase in urma.
+        $env:ERP_OPENAPI_URL = "$hostUrl/openapi/v1.json"
+        npm run check:api
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'Verificarea contractului API a esuat (vezi mesajul de mai sus); testele Playwright nu mai ruleaza.' -ForegroundColor Red
+            $failed = $true
+        }
+        else {
+            npx playwright test @Spec --reporter=list
+            $failed = $LASTEXITCODE -ne 0
+        }
     }
     finally { Pop-Location }
 }
@@ -157,7 +167,7 @@ finally {
     }
     foreach ($name in 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS',
         'Integrations__Anaf__OAuthBaseUrl', 'Integrations__Anaf__ApiBaseUrl', 'Integrations__Anaf__PublicServicesBaseUrl',
-        'ERP_E2E_BASE_URL', 'ERP_E2E_SQL_SERVER', 'ERP_E2E_DATABASE', 'ERP_E2E_MAILPIT_URL', 'ERP_E2E_ANAF_SIMULATOR') {
+        'ERP_OPENAPI_URL', 'ERP_E2E_BASE_URL', 'ERP_E2E_SQL_SERVER', 'ERP_E2E_DATABASE', 'ERP_E2E_MAILPIT_URL', 'ERP_E2E_ANAF_SIMULATOR') {
         Remove-Item "env:$name" -ErrorAction SilentlyContinue
     }
 }
