@@ -77,6 +77,7 @@ Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Râ
 | --- | --- | --- |
 | Index | Tabelul [Stare și istoric](#stare-și-istoric) în locul paragrafului din antet; nota despre ordinea identificatorilor | Starea validărilor nu se putea citi |
 | `MIG-07`, `TST-09` | „În CI” devine „la integrarea SQL (`GIT-04`)”; `MIG-07` numește testul de actualizare | Din 09.12.2026 verificările backend rulează local, din `build/eod.ps1` |
+| `GIT-04`, `TST-03`, `TST-08` | Regula în câteva fraze; procedura de rulare mutată în secțiuni proprii (`GIT_CI.md` 2, `TESTE.md` 2 și 3), deciziile în `GIT_CI.md` 3. Niciun fapt scos, în afară de „scanare de dependențe vulnerabile” din lista verificărilor, care nu rulează (pasul R9 din plan) | Regulile erau celule de 400–1000 de cuvinte, cu „CI la fiecare push” contrazis de verificările locale din 09.12.2026 |
 | `SEC-04` (propusă) | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
 
 ## Revizuirea din 15.12.2026

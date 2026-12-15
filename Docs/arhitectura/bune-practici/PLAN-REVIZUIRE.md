@@ -40,14 +40,15 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | --- | --- | --- | --- |
 | R1 | Concordanță: `MIG-07`, `TST-09`, `SEC-04`, intervalul `NET` din instrucțiuni, agentul Implementer | Numai `SEC-04` (precizare, propusă) | Făcut, 15.12.2026 |
 | R3 | Indexul: tabel de stare și istoric, validările DR4, nota despre ordinea ID-urilor | Nu | Făcut, 15.12.2026 (livrat cu R1) |
-| R2 | `GIT-04`, `TST-03`, `TST-08`: regula în câteva fraze, secțiuni separate „Cum rulează” și istoricul deciziilor | Nu, doar forma | De făcut |
+| R2 | `GIT-04`, `TST-03`, `TST-08`: regula în câteva fraze, secțiuni separate „Cum rulează” și istoricul deciziilor | Nu, doar forma | Făcut, 15.12.2026 |
 | R4 | Reguli noi sau precizate, propuse: `CompanyId`, JSON zecimal pe server, convenții de API, DropDownList în `UI-12`, teste de interfață și Pester, completări `SEC` | Da, de validat | De făcut |
 | R5 | Checklist-ul completat cu regulile obligatorii fără punct de verificare | Nu | De făcut |
 | R6 | `.github` și `.claude`: trimiteri la `SECURITATE`, `GIT_CI` și checklist; glob pentru SQL din C#; regulile noi în instrucțiuni; `erp-vertical-slice` completat; `AGENTS.md`, `CLAUDE.md` și `erp-autonomous` sub limită | Nu | De făcut |
 | R7 | Verificare automată în pre-commit (`build/check-docs.ps1`): linkuri, intervalele de ID-uri din index față de regulile definite, limitele de cuvinte, paritatea `applyTo` ↔ `paths` | Nu | De făcut |
 | R8 | `.editorconfig` comun (`NET-13`, DR3), cu avertismentele de compilare pe care le scoate | Nu | De făcut |
+| R9 | Scanarea dependențelor vulnerabile la livrare (`dotnet list package --vulnerable`, `npm audit`), cerută de `SEC-04` și de vechiul `GIT-04`, dar nerulată nicăieri (constatat la R2) | Nu | De făcut |
 
 ## 4. Rămase de făcut
 
-- R2, R4, R5, R6, R7, R8 (tabelul de mai sus).
+- R4, R5, R6, R7, R8, R9 (tabelul de mai sus).
 - Validarea lui Aurelian pentru regulile propuse în R1 (`SEC-04`) și R4.
