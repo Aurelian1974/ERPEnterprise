@@ -10,6 +10,7 @@ Surse: [index](../../Docs/arhitectura/README.md), [Module principale](../../Docs
 - Specificatiile de modul urmeaza cele 12 sectiuni comune. Citeaza ID-uri P/SQL/SP/MIG/NET/UI/TST/SEC/GIT si criterii A/IA in locul copierii regulilor.
 - La contradictii, arata sursele si impactul; cere decizia necesara inainte de cod. Nu corecta tacut politici fiscale/comerciale sau exemple contradictorii.
 - Modifica numai documentele/legaturile direct afectate, inclusiv indexul cand adaugi o specificatie. Pastreaza cai cu majusculele reale (`Docs`, nu `docs`).
+- La o regula noua sau schimbata in Bune practici actualizeaza si: randul din tabelul reviziei si intervalul din index, punctul din checklist, instructiunea de domeniu care o citeaza.
 - Machetele HTML/PNG completeaza specificatia; valorile demonstrative nu sunt configuratii obligatorii.
 - Regulile globale se mentin numai in [AGENTS.md](../../AGENTS.md). Fisierele de compatibilitate doar trimit la acesta; instructiunile pe domenii nu repeta intregul nucleu.
 - Instructiuni = reguli declarative; agenti = roluri; skill-uri = proceduri reutilizabile cu declansator precis. Imbunatateste un fisier existent inainte de a crea unul suprapus.

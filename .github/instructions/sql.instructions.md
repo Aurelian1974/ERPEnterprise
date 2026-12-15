@@ -1,6 +1,6 @@
 ---
 description: 'Reguli SQL Server case sensitive, proceduri stocate si migratii DbUp.'
-applyTo: '**/*.sql'
+applyTo: '**/*.sql,**/*.Infrastructure/**/*.cs'
 ---
 # SQL si DbUp
 
@@ -8,6 +8,8 @@ Surse (citeste numai partea atinsa, inclusiv nivelul O/R): [schema](../../Docs/a
 
 - Schema modulului obligatorie; nimic propriu in `dbo`. Tabele singular/PascalCase, coloane PascalCase, PK `Id`, FK `<Entitate>Id`; constrangeri/indecsi numiti explicit.
 - Preturi/cantitati/cursuri `decimal(19,6)`, valori/TVA `decimal(19,2)`; zile `date`, momente `datetime2(3)` UTC. Audit si `RowVersion` pe tabelele aplicabile.
+- Index pe fiecare coloana filtrata de proceduri, inclusiv coloanele de rol si cele spre `core`, cu `CompanyId` in fata (`SQL-16`); procedurile pe tabele pe firma filtreaza dupa `@CompanyId` (`SP-25`).
+- Mutarile in masa exclud conflictele cu indecsii unici; CTE-urile recursive au garda de adancime; rapoartele citesc inregistrarea efectiva (`SP-22`-`SP-24`).
 - PK clustered `int`/`bigint IDENTITY` dupa volum; GUID extern ca identificator unic separat, nu clustered. FK declarate/indexate; fara cascada pe date business, exceptia ciornelor conform `SQL-15`.
 - Baza: `Latin1_General_100_CS_AS_SC_UTF8`, neschimbabil dupa creare; `READ_COMMITTED_SNAPSHOT ON`. Respecta exact majusculele, inclusiv `core.[User]` si parametrii.
 - Text in `#temp`: `COLLATE DATABASE_DEFAULT`. Coduri utilizator: `CodeKey AS UPPER(Code) PERSISTED` cu index unic; nume utilizator lowercase; coduri tehnice comparate exact.

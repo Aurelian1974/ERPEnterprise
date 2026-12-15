@@ -6,14 +6,14 @@ description: 'Lucru autonom pe mai multi pasi, fara intrebari in timpul sesiunii
 
 ## Intrare si cadru
 
-Cererea da obiectivul si criteriile de acceptare. Aplica [AGENTS.md](../../../AGENTS.md); fiecare pas urmeaza skill-ul potrivit ([erp-vertical-slice](../erp-vertical-slice/SKILL.md), [erp-module-spec](../erp-module-spec/SKILL.md), [erp-installer](../erp-installer/SKILL.md)); aici e doar cadrul sesiunii.
+Cererea da obiectivul si criteriile de acceptare. Aplica [AGENTS.md](../../../AGENTS.md); fiecare pas urmeaza skill-ul potrivit ([erp-vertical-slice](../erp-vertical-slice/SKILL.md), [erp-module-spec](../erp-module-spec/SKILL.md), [erp-installer](../erp-installer/SKILL.md)).
 
 Fisierele sesiunii, in `.claude/work/` (ignorat de Git, fara secrete): `PLAN.md`, `PROGRESS.md` (pas, `FACUT`/`BLOCAT`, commit, integrarea SQL, ce a ramas), `DECISIONS.md` (context, variante, alegere, motiv, de revazut). La reluare citeste-le si `git log`. La fiecare pas verifica si actualizeaza lista „Ramase de facut” a partii (regula din `AGENTS.md`, Lucru si verificare).
 
 ## Faza 0 - recunoastere
 
-1. `git pull --ff-only origin main`. Lucrul necomis al utilizatorului ramane neatins. Noteaza commitul de pornire in `PROGRESS.md` (punct de revenire; fara tag, `GIT-06`).
-2. Referinta: `artifacts/test-sql/integrare.json`; daca e `failed`, repararea e primul pas. `dotnet build Erp.slnx -c Release` trebuie sa treaca (avertismentele sunt erori).
+1. `git pull --ff-only origin main`. Lucrul necomis al utilizatorului ramane neatins. Noteaza commitul de pornire in `PROGRESS.md` (punct de revenire, fara tag).
+2. Referinta: `artifacts/test-sql/integrare.json`; daca e `failed`, repararea e primul pas. `dotnet build Erp.slnx -c Release` trebuie sa treaca.
 3. Citeste sectiunile atinse din specificatie si codul similar; schema SQL din scripturile `Database/` ale modulului, nu din C#.
 
 ## Faza 1 - plan
@@ -23,7 +23,7 @@ Pasi mici, livrabili si verificabili independent: fisiere, obiecte SQL, criterii
 ## Faza 2 - fiecare pas
 
 1. Implementeaza minimul necesar.
-2. Verificarea tintita: build Release, testele proiectelor atinse; la `.sql` si `./build/check-sql-scripts.ps1`; la UI `npm run lint`, `npm run typecheck`, `npm test`. SQL-ul se valideaza prin integrarea pe SQL Server real.
+2. Verificarea tintita: build Release, testele proiectelor atinse; la `.sql` si `./build/check-sql-scripts.ps1`; la UI `npm run lint`, `npm run typecheck`, `npm test`.
 3. Livrare: `./build/eod.ps1 -Message "<Modul>: ..."` (`GIT-02`), cu `-WaitSql` cand pasul atinge SQL sau store-uri; migrarea intra in commitul codului care depinde de ea.
 4. Asteapta integrarea (`integrare.json` diferit de `running`) fara alte compilari sau teste; la `failed` repari intai. Actualizeaza `PROGRESS.md`.
 

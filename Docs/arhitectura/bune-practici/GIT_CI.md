@@ -38,6 +38,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 - **Selecția proiectelor** (`build/SqlTestSelection.psm1`), față de ultima integrare trecută: o schimbare într-un modul rulează testele lui și ale modulelor care depind de el în cod; Nucleul și fișierele comune de build le rulează pe toate; un script `.sql` adaugă testele installer-ului; documentația, interfața React, configurările și scripturile de livrare nu rulează nimic.
 - **Limita selecției:** nu vede efectul unei schimbări SQL asupra testelor unui modul care nu depinde în cod de cel schimbat (aceeași bază, vederile `rpt`, evenimente). De aceea toate proiectele rulează obligatoriu la orice kit și, la cerere, cu `-AllSql` sau `-FullSql`.
 - **Testele de volum** (`Category=Volume`: luna de 2 milioane de linii `02.02-C1-A10`, importul a 10.000 de parteneri `02.01-A18`, importul a 50.000 de facturi `02.02-F3-A13`) rulează la orice kit, cu `-AllSql` și cu `-FullSql`, nu la livrarea obișnuită. Criteriile și pragurile lor rămân neschimbate.
+- **Durate orientative:** 1–3 minute pentru un modul, ~8 minute pentru toate proiectele.
 - **Testele cu praguri de timp strânse** (`Category=Performance`, de exemplu `02.02-C1-A10` sub 100 ms) rulează la final, pe rând, nu în paralel cu celelalte containere.
 
 ### 2.3 GitHub și verificările dinaintea commitului

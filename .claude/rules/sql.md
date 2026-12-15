@@ -1,6 +1,7 @@
 ---
 paths:
   - "**/*.sql"
+  - "**/*.Infrastructure/**/*.cs"
 ---
 # SQL si DbUp
 
