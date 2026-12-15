@@ -84,7 +84,7 @@ public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database
         Permissions.UnionWith([FixedAssetsPermissions.InUseView, FixedAssetsPermissions.ThirdPartyManage]);
         var owner = await Owner();
         var hall = await Location();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = RomaniaTime.Today(TimeProvider.System);
 
         // Chirie: nota „8031” debit 48.000; restituirea credit 48.000.
         var press = await Send(new SaveThirdPartyAsset(null, ThirdPartyKinds.Rented, "BT-001", "Presă hidraulică", owner, "CT-12/2026", Received,

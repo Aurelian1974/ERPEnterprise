@@ -298,7 +298,7 @@ public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) 
             byte kind = 0;
             // Pragul livrat începe la activarea modulului (precizarea M2.2): propunerea se face la data de azi, nu la data documentelor din test.
             await InTransaction(async sp => kind = await sp.GetRequiredService<IAssetLineKindProposer>()
-                .ProposeAsync(Database.CompanyId, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), itemId, value, null, Ct));
+                .ProposeAsync(Database.CompanyId, RomaniaTime.Today(TimeProvider.System).AddDays(1), itemId, value, null, Ct));
             return kind;
         });
 

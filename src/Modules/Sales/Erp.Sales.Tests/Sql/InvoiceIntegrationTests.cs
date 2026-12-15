@@ -17,7 +17,7 @@ public sealed class FakeVies : IViesClient
     public static bool? Valid { get; set; } = true;
 
     public Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct) =>
-        Task.FromResult(new ViesResult(Valid, DateOnly.FromDateTime(DateTime.Today), "Kunde GmbH", null, Valid is null ? null : "WAPIAAAA", null));
+        Task.FromResult(new ViesResult(Valid, RomaniaTime.Today(TimeProvider.System), "Kunde GmbH", null, Valid is null ? null : "WAPIAAAA", null));
 }
 
 /// <summary>

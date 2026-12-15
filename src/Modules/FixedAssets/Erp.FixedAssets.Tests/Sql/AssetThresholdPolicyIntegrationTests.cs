@@ -8,7 +8,7 @@ namespace Erp.FixedAssets.Tests.Sql;
 [Trait("Category", "Integration")]
 public sealed class AssetThresholdPolicyIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = Erp.Core.Contracts.RomaniaTime.Today(TimeProvider.System);
 
     [Fact]
     [Trait("Criteriu", "02.15-M1-A7")]
@@ -21,7 +21,8 @@ public sealed class AssetThresholdPolicyIntegrationTests(FixedAssetsDatabase dat
         {
             var policy = services.GetRequiredService<IAssetThresholdPolicy>();
             threshold = await policy.GetThresholdAsync(Database.CompanyId, Today, Ct);
-            before = await policy.GetThresholdAsync(Database.CompanyId, Today.AddDays(-1), Ct);
+            // Pragul livrat incepe in ziua UTC a activarii (fa.usp_FixedAssetCompany_Ensure): „inainte” se socoteste fata de ea.
+            before = await policy.GetThresholdAsync(Database.CompanyId, Erp.Testing.Sql.SqlServerDay.UtcToday.AddDays(-1), Ct);
             above = await policy.ProposeAsync(Request(5_890m, itGroupId), Ct);
             below = await policy.ProposeAsync(Request(4_990m, itGroupId), Ct);
         });

@@ -18,7 +18,7 @@ public sealed class ApproverSubstituteIntegrationTests(NotificationDatabase data
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = RomaniaTime.Today(TimeProvider.System);
 
     private readonly FakeLicense license = new() { ValidUntil = new DateOnly(2099, 12, 31) };
 

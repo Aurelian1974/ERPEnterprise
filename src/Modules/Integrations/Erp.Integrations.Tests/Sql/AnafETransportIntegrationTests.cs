@@ -24,7 +24,7 @@ public sealed class AnafETransportIntegrationTests(IntegrationsDatabase database
     private const string Callback = "https://erp.exemplu.ro/api/integrations/anaf/callback";
 
     private static readonly DateOnly Today =
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest")));
+        RomaniaTime.Today(TimeProvider.System);
 
     [Fact]
     [Trait("Criteriu", "02.14-I6-A1")]

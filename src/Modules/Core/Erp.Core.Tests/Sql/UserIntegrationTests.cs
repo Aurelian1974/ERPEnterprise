@@ -134,7 +134,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
             database.PartnerId, database.AdminId, "Auditul situațiilor financiare 2026", from ?? Today, until ?? Today.AddDays(30), "ro", null, true,
             null);
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => RomaniaTime.Today(TimeProvider.System);
 
     private async Task<T> Query<T>(string sql, object? parameters = null)
     {
@@ -484,7 +484,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
 
         var newEmail = $"{Unique("radu")}@exemplu.ro";
         await Send(new SaveEmployee(employeeId, employee.CompanyId, null, employee.EmployeeNo, "Radu", "Dobrescu", employee.Department,
-            employee.JobTitle, newEmail, employee.Phone, employee.HireDate, Today, true, employee.RowVersion));
+            employee.JobTitle, newEmail, employee.Phone, employee.HireDate, Erp.Testing.Sql.SqlServerDay.UtcToday, true, employee.RowVersion));
 
         var user = await Send(new GetUser(created.Id));
         Assert.Equal(("Radu Dobrescu", newEmail), (user.DisplayName, user.Email));

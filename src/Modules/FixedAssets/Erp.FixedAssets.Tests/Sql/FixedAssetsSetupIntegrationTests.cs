@@ -95,7 +95,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
 
         var threshold = await Query<(DateTime ValidFrom, decimal Amount)>(
             "SELECT ValidFrom, Amount FROM fa.AssetThreshold WHERE CompanyId = @CompanyId", new { Database.CompanyId });
-        Assert.Equal((DateTime.UtcNow.Date, 5000m), threshold);
+        Assert.Equal((Erp.Testing.Sql.SqlServerDay.UtcToday.ToDateTime(TimeOnly.MinValue), 5000m), threshold);
         Assert.Equal("MF", await Query<string>(
             "SELECT Prefix FROM fa.InventoryNumberSeries WHERE CompanyId = @CompanyId AND Kind = 1 AND IsDefault = 1", new { Database.CompanyId }));
         var settings = await Query<(byte IntakeMode, bool ConservationTax, bool ConservationBook, string Approval)>("""

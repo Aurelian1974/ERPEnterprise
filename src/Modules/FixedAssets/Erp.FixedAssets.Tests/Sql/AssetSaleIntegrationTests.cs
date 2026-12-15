@@ -528,6 +528,6 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
     private sealed class ValidVies : IViesClient
     {
         public Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct) =>
-            Task.FromResult(new ViesResult(true, DateOnly.FromDateTime(DateTime.Today), null, null, null, null));
+            Task.FromResult(new ViesResult(true, RomaniaTime.Today(TimeProvider.System), null, null, null, null));
     }
 }

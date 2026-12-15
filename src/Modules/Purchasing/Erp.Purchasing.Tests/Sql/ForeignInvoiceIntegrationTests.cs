@@ -85,7 +85,7 @@ public sealed class ForeignInvoiceIntegrationTests(PurchasingDatabase database) 
         var trade = (await Send(new GetSupplierInvoiceTrade(saved.Id)))!;
         Assert.Equal(("FCA", "3", "11", "DE"), (trade.Incoterm, trade.TransportModeCode, trade.TransactionNatureCode, trade.DispatchCountryCode));
         Assert.Equal(date, trade.VatExigibilityDate);
-        Assert.Equal((false, DateOnly.FromDateTime(DateTime.Today), "DE"), (trade.ViesCheck!.IsValid, trade.ViesCheck.RequestDate, trade.ViesCheck.CountryCode));
+        Assert.Equal((false, RomaniaTime.Today(TimeProvider.System), "DE"), (trade.ViesCheck!.IsValid, trade.ViesCheck.RequestDate, trade.ViesCheck.CountryCode));
         Assert.Single(await Send(new ListViesChecks(supplier)));
 
         // Fără motiv aprobat, validarea e refuzată (53660); motivul cere dreptul Purch.Invoice.EditVat.

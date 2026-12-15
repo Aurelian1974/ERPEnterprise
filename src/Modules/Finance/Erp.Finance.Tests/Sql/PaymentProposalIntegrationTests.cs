@@ -39,7 +39,7 @@ public sealed class PaymentProposalIntegrationTests : BankTestBase, IClassFixtur
     [Trait("Criteriu", "02.02-F5-A8")]
     public async Task A_proposal_excludes_blocked_invoices_needs_three_ordered_approvers_and_generates_validated_orders()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = RomaniaTime.Today(TimeProvider.System);
         var (account, iban) = await NewBank("RON", Company);
         await Import(account, StatementFiles.Camt053(iban, "RON", 250_000m, [new TestEntry(today.AddDays(-1), 0.01m, Unique("SOLD"))], "1"), companyId: Company);
         var (author, chief, financial, general, stranger) = (await NewUser("autor"), await NewUser("sef", "CONTABIL_SEF"), await NewUser("df", "DIRECTOR_FINANCIAR"),
@@ -130,7 +130,7 @@ public sealed class PaymentProposalIntegrationTests : BankTestBase, IClassFixtur
     [Trait("Criteriu", "02.02-F5-4.2")]
     public async Task Approvers_are_notified_per_level_reminded_after_a_day_and_the_administrator_is_alerted_when_nobody_can_approve()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = RomaniaTime.Today(TimeProvider.System);
         var (account, _) = await NewBank("RON", Company);
         var (author, chief, financial, admin) = (await NewUser("autor"), await NewUser("sef", "CONTABIL_SEF"), await NewUser("df", "DIRECTOR_FINANCIAR"), await NewUser("adm", "ADMIN"));
         await As(author, new SavePaymentApprovalRules([new ApprovalRuleInput(1, "0", 1, await RoleId("CONTABIL_SEF")), new ApprovalRuleInput(2, "50000", 1, await RoleId("DIRECTOR_FINANCIAR"))]));

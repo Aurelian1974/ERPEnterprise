@@ -209,7 +209,7 @@ public sealed class FakeVies : Erp.Core.Contracts.IViesClient
     public Task<Erp.Core.Contracts.ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct)
     {
         Calls++;
-        return Task.FromResult(new Erp.Core.Contracts.ViesResult(Valid, DateOnly.FromDateTime(DateTime.Today), Valid == true ? "Test GmbH" : null, null,
+        return Task.FromResult(new Erp.Core.Contracts.ViesResult(Valid, RomaniaTime.Today(TimeProvider.System), Valid == true ? "Test GmbH" : null, null,
             Valid is null ? null : "WAPI" + Calls, Valid is null ? "VIES nu răspunde (test)." : null));
     }
 }

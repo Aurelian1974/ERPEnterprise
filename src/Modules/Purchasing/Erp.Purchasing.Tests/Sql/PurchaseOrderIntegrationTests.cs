@@ -283,7 +283,7 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
             INSERT INTO core.ApproverSubstitute (CompanyId, UserId, SubstituteUserId, ValidFrom, ValidTo, CreatedBy)
             VALUES (@CompanyId, @Principal, @Substitute, @From, @To, 1);
             """;
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = RomaniaTime.Today(TimeProvider.System);
         await QueryList<int>(insert + " SELECT 1;", new { Database.CompanyId, Principal = Database.ChiefBuyerId, Substitute = substitute, From = today.AddDays(-10).ToDateTime(TimeOnly.MinValue), To = today.AddDays(-5).ToDateTime(TimeOnly.MinValue) });
         Assert.DoesNotContain(await Send(new GetPendingApprovals(), substitute), p => p.DocumentId == id);
 
@@ -310,7 +310,7 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
         var supplier = await NewSupplier();
         var (variant, baseUom, _) = await NewVariant();
         var substitute = await Database.CreateUser("inloc2", "CONTABIL_FURNIZORI");
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = RomaniaTime.Today(TimeProvider.System);
         await QueryList<int>("""
             INSERT INTO core.ApproverSubstitute (CompanyId, UserId, SubstituteUserId, ValidFrom, ValidTo, CreatedBy) VALUES (@CompanyId, @Principal, @Substitute, @From, @To, 1);
             SELECT 1;
@@ -360,7 +360,7 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
     {
         var supplier = await NewSupplier();
         var (variant, baseUom, _) = await NewVariant();
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = RomaniaTime.Today(TimeProvider.System);
         var withSubstitute = await Database.CreateUser("apr1", "CONTABIL_FURNIZORI");
         var alone = await Database.CreateUser("apr2", "CONTABIL_FURNIZORI");
         var substitute = await Database.CreateUser("inloc3", "CONTABIL_FURNIZORI");
