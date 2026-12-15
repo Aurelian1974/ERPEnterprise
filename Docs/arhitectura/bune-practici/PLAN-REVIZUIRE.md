@@ -42,7 +42,7 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | R3 | Indexul: tabel de stare și istoric, validările DR4, nota despre ordinea ID-urilor | Nu | Făcut, 15.12.2026 (livrat cu R1) |
 | R2 | `GIT-04`, `TST-03`, `TST-08`: regula în câteva fraze, secțiuni separate „Cum rulează” și istoricul deciziilor | Nu, doar forma | Făcut, 15.12.2026 |
 | R4 | Reguli noi sau precizate, propuse: `CompanyId`, JSON zecimal pe server, convenții de API, DropDownList în `UI-12`, teste de interfață și Pester, completări `SEC` | Da, de validat | Făcut, 15.12.2026: `SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-06`, `SEC-07`, precizarea `UI-12` |
-| R5 | Checklist-ul completat cu regulile obligatorii fără punct de verificare | Nu | De făcut |
+| R5 | Checklist-ul completat cu regulile obligatorii fără punct de verificare | Nu | Făcut, 15.12.2026 |
 | R6 | `.github` și `.claude`: trimiteri la `SECURITATE`, `GIT_CI` și checklist; glob pentru SQL din C#; regulile noi în instrucțiuni; `erp-vertical-slice` completat; `AGENTS.md`, `CLAUDE.md` și `erp-autonomous` sub limită | Nu | De făcut |
 | R7 | Verificare automată în pre-commit (`build/check-docs.ps1`): linkuri, intervalele de ID-uri din index față de regulile definite, limitele de cuvinte, paritatea `applyTo` ↔ `paths` | Nu | De făcut |
 | R8 | `.editorconfig` comun (`NET-13`, DR3), cu avertismentele de compilare pe care le scoate | Nu | De făcut |
@@ -50,7 +50,7 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 
 ## 4. Rămase de făcut
 
-- R5, R6, R7, R8, R9 (tabelul de mai sus).
+- R6, R7, R8, R9 (tabelul de mai sus).
 - După validarea lui `SP-25`: șablonul de procedură din `SQL_PROCEDURI.md` 4 primește `@CompanyId`; inventarul procedurilor pe tabele pe firmă fără `@CompanyId` (331 de proceduri nu îl au; multe sunt pe nomenclatoare comune).
 - `NET-25`: de verificat câmpurile `amount: number` din `src/Web/erp-web/src/api/schema.d.ts` (sume ca număr JSON sau alt fel de valoare).
 - Validarea lui Aurelian pentru regulile propuse în R1 (`SEC-04`) și R4 (`SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-06`, `SEC-07`).
