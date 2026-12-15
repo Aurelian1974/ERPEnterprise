@@ -80,7 +80,7 @@ internal sealed class ValidateInvoiceHandler(
 {
     public async Task<ValidateInvoiceResult> Handle(ValidateInvoice cmd, CancellationToken ct)
     {
-        var invoice = await invoices.GetForValidationAsync(cmd.InvoiceId, ct)
+        var invoice = await invoices.GetForValidationAsync(context.CompanyId, cmd.InvoiceId, ct)   // firma din context (SP-25, SEC-07)
             ?? throw new NotFoundError("SALES_INVOICE_NOT_FOUND");
 
         invoice.EnsureCanValidate();                       // reguli de business, în domeniu
@@ -88,7 +88,7 @@ internal sealed class ValidateInvoiceHandler(
         var number = await numbers.NextAsync(
             context.CompanyId, DocumentTypes.SalesInvoice, invoice.DocumentDate, ct);
 
-        var result = await invoices.ValidateAsync(cmd.InvoiceId, number, cmd.RowVersion, ct);
+        var result = await invoices.ValidateAsync(context.CompanyId, cmd.InvoiceId, number, cmd.RowVersion, ct);
 
         await outbox.EnqueueAsync(new FacturaValidata
         {

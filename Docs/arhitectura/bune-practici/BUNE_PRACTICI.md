@@ -79,14 +79,16 @@ Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Reg
 | `MIG-07`, `TST-09` | „În CI” devine „la integrarea SQL (`GIT-04`)”; `MIG-07` numește testul de actualizare | Din 09.12.2026 verificările backend rulează local, din `build/eod.ps1` |
 | `GIT-04`, `TST-03`, `TST-08` | Regula în câteva fraze; procedura de rulare mutată în secțiuni proprii (`GIT_CI.md` 2, `TESTE.md` 2 și 3), deciziile în `GIT_CI.md` 3. Niciun fapt scos, în afară de „scanare de dependențe vulnerabile” din lista verificărilor, care nu rulează (pasul R9 din plan) | Regulile erau celule de 400–1000 de cuvinte, cu „CI la fiecare push” contrazis de verificările locale din 09.12.2026 |
 | `SP-25`, `SEC-07` | Izolarea pe firmă: `@CompanyId` din context în orice procedură pe tabele pe firmă; o înregistrare a altei firme e 404 | Invarianta din `AGENTS.md` nu avea regulă cu identificator; 1.280 din 1.611 proceduri au deja `@CompanyId` |
-| `NET-25` | Sumele ca text zecimal în contractele API, serializare strictă | `UI-05` o cerea numai în interfață; practica e în `CoreApiRegistration`. De verificat: câteva câmpuri `amount: number` din `schema.d.ts` (plan, secțiunea 4) |
+| `NET-25` | Sumele ca text zecimal în contractele API, serializare strictă | `UI-05` o cerea numai în interfață; practica e în `CoreApiRegistration`. Contractul are însă circa 800 de câmpuri de sume ca număr JSON: decizie cerută în plan, secțiunea 4 |
 | `NET-26` (R) | Convențiile rutelor și ale numelor de operații | Practica din `.Api` nu era scrisă |
 | `UI-12` | Precizarea despre DropDownList | Era numai în `frontend.instructions.md`, fără regulă-sursă |
 | `TST-10` (R) | Teste Vitest pentru interfață și Pester pentru scripturile de build | Rulează deja (`ci-web.yml`, `eod.ps1`), dar nicio regulă nu le numea |
 | `SEC-06` | Antiforgery, 401/403 fără redirect, chei API | Regulile erau numai în 08, secțiunea 8, și în instrucțiunea de backend |
 | Checklist | Punctele pentru `NET-06`, `NET-07`, `NET-16`, `UI-05`, `UI-07`, `SEC-03`, `SEC-04`, `TST-09`, regulile noi și grupul „Livrare” (`GIT-02`, `GIT-04`, „Rămase de făcut”) | Reguli obligatorii fără punct de verificare |
 | `NET-13` | Creat `.editorconfig` în rădăcina depozitului (DR3 din plan); activat `AnalysisMode` `Recommended` (DR6), cu regulile dezactivate și motivele lor în `.editorconfig`; regula spune acum unde se dezactivează o regulă de analiză | Regula cerea ambele, dar fișierul nu exista, iar nivelul nu era setat |
-| `UI-01` | Adăugat Prettier în `src/Web/erp-web` (DR7): configurare, `npm run format`, verificare în `ci-web.yml` și în pre-commit; tot codul UI reformatat o dată | Regula îl cerea, dar proiectul avea numai ESLint | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
+| `UI-01` | Adăugat Prettier în `src/Web/erp-web` (DR7): configurare, `npm run format`, verificare în `ci-web.yml` și în pre-commit; tot codul UI reformatat o dată | Regula îl cerea, dar proiectul avea numai ESLint |
+| `SEC-04` | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
+| `SEC-04`, `GIT-04` | Scanarea dependențelor vulnerabile la fiecare livrare (`build/check-vulnerabilities.ps1`, pasul R9) și `npm audit` în `ci-web.yml`; reparate `cross-spawn` (critică) și `minimatch` în `package-lock.json` | Regula cerea blocarea livrării, dar nimic nu căuta vulnerabilitățile; prima rulare a găsit una critică |
 
 ## Revizuirea din 15.12.2026
 

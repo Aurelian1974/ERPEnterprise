@@ -38,6 +38,9 @@ jobs:
           SYNCFUSION_LICENSE: ${{ secrets.SYNCFUSION_LICENSE }}
         run: npm ci --no-audit --no-fund
 
+      - name: Vulnerabilități critice (SEC-04)
+        run: npm audit --audit-level=critical
+
       - name: Lint
         run: npm run lint
 

@@ -4,8 +4,8 @@
 .DESCRIPTION
     Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
     Livrarea obisnuita (fara -Kit), la fiecare task:
-    1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET si testele Pester ale
-       build-ului de kit; orice esec opreste inainte de commit;
+    1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET, testele Pester ale
+       build-ului de kit si scanarea dependentelor vulnerabile (check-vulnerabilities.ps1, SEC-04); orice esec opreste inainte de commit;
     2. commit (daca exista modificari) si push pe branch-ul curent; fara kit si fara tag; reporneste serviciile dev;
     3. porneste in fundal integrarea SQL in Docker pentru commitul livrat (build/eod-sql.ps1 -> build/test-sql.ps1 -Server ci, SQL Server
        2022, versiunea minima suportata, SQL_Latin1_General_CP1_CS_AS). Starea e in artifacts/test-sql/integrare.json
@@ -108,6 +108,10 @@ if (-not $SkipTests) {
     $pester.Run.PassThru = $true
     $pester.Output.Verbosity = 'Normal'
     if ((Invoke-Pester -Configuration $pester).FailedCount -gt 0) { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
+
+    # SEC-04: o vulnerabilitate critica cunoscuta intr-o dependenta NuGet sau npm opreste livrarea.
+    & (Join-Path $PSScriptRoot 'check-vulnerabilities.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'Dependente cu vulnerabilitati critice (SEC-04); nu se face commit.' }
 
     # Ce facea jobul „sql-integration” din ci.yml: aceleasi proiecte, in Docker; solutia e deja compilata (Debug). Implicit dupa livrare, in
     # fundal (build/eod-sql.ps1), pe SQL Server 2022 (versiunea minima: prinde ce exista doar in 2025, versiunea serverului de dezvoltare);
