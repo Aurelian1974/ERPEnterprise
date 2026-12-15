@@ -6,8 +6,17 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { searchVariants, useStockMovements, type VariantOption } from './documentsApi';
 import {
-  allocationBasisLabel, landedSourceLabel, moneyForApi, moneyToRo, useLandedCost, useLandedCosts, valuationApi, valuationKeys, valuationStatusLabel,
-  ValuationStatus, type LandedCost,
+  allocationBasisLabel,
+  landedSourceLabel,
+  moneyForApi,
+  moneyToRo,
+  useLandedCost,
+  useLandedCosts,
+  valuationApi,
+  valuationKeys,
+  valuationStatusLabel,
+  ValuationStatus,
+  type LandedCost,
 } from './valuationApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
@@ -25,13 +34,17 @@ export function LandedCostsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.valuation')} › {t('menu.landedCosts')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.valuation')} › {t('menu.landedCosts')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.landedCosts')}</h1>
           <div className="sub2">{t('inv.landed.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('inv.landed.new')}</button>
+        <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          {t('inv.landed.new')}
+        </button>
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.landedCosts')}>
@@ -42,7 +55,8 @@ export function LandedCostsPage() {
               </button>
             ))}
           </div>
-          {list.data === undefined && (list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
+          {list.data === undefined &&
+            (list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
           {list.data?.length === 0 && <p className="muted">{t('inv.landed.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -93,10 +107,14 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
   const [date, setDate] = useState(document?.accountingDate ?? todayIso());
   const [amount, setAmount] = useState(document?.amount.replace('.', ',') ?? '');
   const [notes, setNotes] = useState(document?.notes ?? '');
-  const [targets, setTargets] = useState<Target[]>(() => (document?.lines ?? []).map((l) => ({
-    movementId: l.movementId, label: `${l.sourceDocumentType} ${l.sourceDocumentNumber ?? ''} · ${l.variantCode} · ${l.warehouseCode}`,
-    manual: l.manualAmount?.replace('.', ',') ?? '', allocated: l.allocatedAmount,
-  })));
+  const [targets, setTargets] = useState<Target[]>(() =>
+    (document?.lines ?? []).map((l) => ({
+      movementId: l.movementId,
+      label: `${l.sourceDocumentType} ${l.sourceDocumentNumber ?? ''} · ${l.variantCode} · ${l.warehouseCode}`,
+      manual: l.manualAmount?.replace('.', ',') ?? '',
+      allocated: l.allocatedAmount,
+    })),
+  );
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<VariantOption[]>([]);
   const [variant, setVariant] = useState<VariantOption | undefined>();
@@ -118,9 +136,17 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
       throw new Error(t('inv.landed.amountInvalid'));
     }
     return valuationApi.saveLandedCost({
-      id: document?.id ?? null, documentDate: date, accountingDate: date, sourceKind, supplierInvoiceId: document?.supplierInvoiceId ?? null,
-      partnerId: document?.partnerId ?? null, amount: value, allocationBasis: basis, notes: notes.trim() === '' ? null : notes,
-      lines: targets.map((x) => ({ movementId: x.movementId, manualAmount: basis === 5 ? moneyForApi(x.manual) : null })), rowVersion: document?.rowVersion ?? null,
+      id: document?.id ?? null,
+      documentDate: date,
+      accountingDate: date,
+      sourceKind,
+      supplierInvoiceId: document?.supplierInvoiceId ?? null,
+      partnerId: document?.partnerId ?? null,
+      amount: value,
+      allocationBasis: basis,
+      notes: notes.trim() === '' ? null : notes,
+      lines: targets.map((x) => ({ movementId: x.movementId, manualAmount: basis === 5 ? moneyForApi(x.manual) : null })),
+      rowVersion: document?.rowVersion ?? null,
     });
   };
 
@@ -134,13 +160,21 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
           <label className="field">
             <span className="label">{t('inv.landed.kind')}</span>
             <select className="cell-input" value={sourceKind} onChange={(e) => setSourceKind(Number(e.target.value))}>
-              {[1, 2, 3].map((k) => <option key={k} value={k}>{t(landedSourceLabel(k))}</option>)}
+              {[1, 2, 3].map((k) => (
+                <option key={k} value={k}>
+                  {t(landedSourceLabel(k))}
+                </option>
+              ))}
             </select>
           </label>
           <label className="field">
             <span className="label">{t('inv.landed.basis')}</span>
             <select className="cell-input" value={basis} onChange={(e) => setBasis(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5].map((b) => <option key={b} value={b}>{t(allocationBasisLabel(b))}</option>)}
+              {[1, 2, 3, 4, 5].map((b) => (
+                <option key={b} value={b}>
+                  {t(allocationBasisLabel(b))}
+                </option>
+              ))}
             </select>
           </label>
           <label className="field">
@@ -162,7 +196,9 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
           <tr>
             <th scope="col">{t('inv.landed.receipt')}</th>
             {basis === 5 && <th scope="col">{t('inv.landed.manual')}</th>}
-            <th scope="col" className="num">{t('inv.landed.allocated')}</th>
+            <th scope="col" className="num">
+              {t('inv.landed.allocated')}
+            </th>
             {draft && <th scope="col" />}
           </tr>
         </thead>
@@ -172,13 +208,22 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
               <td>{x.label}</td>
               {basis === 5 && (
                 <td>
-                  <input className="cell-input num" value={x.manual} disabled={!draft} aria-label={t('inv.landed.manual')}
-                    onChange={(e) => setTargets(targets.map((r, i) => (i === index ? { ...r, manual: e.target.value } : r)))} />
+                  <input
+                    className="cell-input num"
+                    value={x.manual}
+                    disabled={!draft}
+                    aria-label={t('inv.landed.manual')}
+                    onChange={(e) => setTargets(targets.map((r, i) => (i === index ? { ...r, manual: e.target.value } : r)))}
+                  />
                 </td>
               )}
               <td className="num">{moneyToRo(x.allocated)}</td>
               {draft && (
-                <td><button type="button" className="btn ghost small" onClick={() => setTargets(targets.filter((_, i) => i !== index))}><X size={14} aria-hidden="true" /></button></td>
+                <td>
+                  <button type="button" className="btn ghost small" onClick={() => setTargets(targets.filter((_, i) => i !== index))}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </td>
               )}
             </tr>
           ))}
@@ -189,27 +234,59 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
       )}
       {draft && (
         <div className="chips-row">
-          <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
-            onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
+          <input
+            className="cell-input"
+            placeholder={t('inv.doc.searchVariant')}
+            aria-label={t('inv.doc.searchVariant')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              void searchVariants(search, undefined).then(setOptions, (e: unknown) => {
+                setOptions([]);
+                notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
+              })
+            }
+          >
             {t('inv.doc.find')}
           </button>
           {options.map((o) => (
-            <button key={o.id} type="button" className={`chip${variant?.id === o.id ? ' on' : ''}`} onClick={() => setVariant(o)}>{`${o.code} · ${o.name}`}</button>
+            <button
+              key={o.id}
+              type="button"
+              className={`chip${variant?.id === o.id ? ' on' : ''}`}
+              onClick={() => setVariant(o)}
+            >{`${o.code} · ${o.name}`}</button>
           ))}
         </div>
       )}
       {draft && variant !== undefined && (
         <ul className="plain-list">
-          {(receipts.data ?? []).filter((m) => !m.qtyBase.startsWith('-') && m.reversalOfId == null && !targets.some((x) => x.movementId === m.id)).map((m) => (
-            <li key={m.id}>
-              <button type="button" className="btn ghost small" onClick={() => setTargets([...targets, {
-                movementId: m.id, label: `${m.sourceDocumentType} ${m.sourceDocumentNumber ?? ''} · ${m.variantCode} · ${m.warehouseCode}`, manual: '',
-              }])}>
-                {`+ ${isoToRo(m.movementDate)} · ${m.sourceDocumentType} ${m.sourceDocumentNumber ?? ''} · ${m.warehouseCode} · ${m.qtyBase.replace('.', ',')} · ${moneyToRo(m.costAmount)}`}
-              </button>
-            </li>
-          ))}
+          {(receipts.data ?? [])
+            .filter((m) => !m.qtyBase.startsWith('-') && m.reversalOfId == null && !targets.some((x) => x.movementId === m.id))
+            .map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() =>
+                    setTargets([
+                      ...targets,
+                      {
+                        movementId: m.id,
+                        label: `${m.sourceDocumentType} ${m.sourceDocumentNumber ?? ''} · ${m.variantCode} · ${m.warehouseCode}`,
+                        manual: '',
+                      },
+                    ])
+                  }
+                >
+                  {`+ ${isoToRo(m.movementDate)} · ${m.sourceDocumentType} ${m.sourceDocumentNumber ?? ''} · ${m.warehouseCode} · ${m.qtyBase.replace('.', ',')} · ${moneyToRo(m.costAmount)}`}
+                </button>
+              </li>
+            ))}
         </ul>
       )}
       {draft && (
@@ -221,11 +298,19 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => void run(save)}>{t('common.save')}</button>
-            <button type="button" className="btn primary" onClick={() => void run(async () => {
-              const saved = await save();
-              return valuationApi.validateLandedCost(saved.id, saved.rowVersion);
-            })}>
+            <button type="button" className="btn ghost" onClick={() => void run(save)}>
+              {t('common.save')}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() =>
+                void run(async () => {
+                  const saved = await save();
+                  return valuationApi.validateLandedCost(saved.id, saved.rowVersion);
+                })
+              }
+            >
               {t('inv.doc.validate')}
             </button>
           </div>

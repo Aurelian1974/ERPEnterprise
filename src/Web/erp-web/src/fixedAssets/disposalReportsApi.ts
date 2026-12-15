@@ -24,13 +24,20 @@ export function useDisposalRegister(from: string, to: string, assetGroupId: numb
     queryKey: disposalReportKeys.register(from, to, assetGroupId, transactionTypeId),
     enabled: from !== '' && to !== '',
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/disposals', {
-      params: {
-        query: {
-          from, to, ...(assetGroupId == null ? {} : { assetGroupId }), ...(transactionTypeId == null ? {} : { transactionTypeId }),
-        },
-      }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/disposals', {
+          params: {
+            query: {
+              from,
+              to,
+              ...(assetGroupId == null ? {} : { assetGroupId }),
+              ...(transactionTypeId == null ? {} : { transactionTypeId }),
+            },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -47,9 +54,13 @@ export function useDisposalCharges(from: string, to: string, employeeId: number 
     queryKey: disposalReportKeys.charges(from, to, employeeId),
     enabled: from !== '' && to !== '',
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/charges', {
-      params: { query: employeeId == null ? { from, to } : { from, to, employeeId } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/charges', {
+          params: { query: employeeId == null ? { from, to } : { from, to, employeeId } },
+          signal,
+        }),
+      ),
   });
 }
 

@@ -56,7 +56,10 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
-  const transactions = useQuery({ queryKey: ['core', 'generation', 'transactions', documentType], queryFn: ({ signal }) => transactionApi.forDocument(documentType, signal) });
+  const transactions = useQuery({
+    queryKey: ['core', 'generation', 'transactions', documentType],
+    queryFn: ({ signal }) => transactionApi.forDocument(documentType, signal),
+  });
   // Implicit: tranzactia implicita a rolului, altfel prima; pana la prima alegere explicita.
   const transactionId = chosenTransaction ?? (transactions.data?.find((x) => x.isDefault) ?? transactions.data?.[0])?.id;
 
@@ -71,12 +74,17 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
   const documents = useQueries({
     queries: sourceTypes.map((s) => ({
       queryKey: ['core', 'generation', 'sources', transactionId, s.sourceDocumentType, header?.partnerId, header?.warehouseId, header?.currencyCode],
-      queryFn: ({ signal }: { signal: AbortSignal }) => transactionApi.sources({
-        transactionTypeId: transactionId as number, sourceDocumentType: s.sourceDocumentType,
-        ...(header?.partnerId === undefined ? {} : { partnerId: header.partnerId }),
-        ...(header?.warehouseId === undefined ? {} : { warehouseId: header.warehouseId }),
-        ...(header?.currencyCode === undefined ? {} : { currencyCode: header.currencyCode }),
-      }, signal),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        transactionApi.sources(
+          {
+            transactionTypeId: transactionId as number,
+            sourceDocumentType: s.sourceDocumentType,
+            ...(header?.partnerId === undefined ? {} : { partnerId: header.partnerId }),
+            ...(header?.warehouseId === undefined ? {} : { warehouseId: header.warehouseId }),
+            ...(header?.currencyCode === undefined ? {} : { currencyCode: header.currencyCode }),
+          },
+          signal,
+        ),
       enabled: step === 2 && transaction !== undefined,
     })),
   });
@@ -92,7 +100,8 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
   });
 
   const lines: { spec: (typeof sourceTypes)[number]; line: GenerationLine }[] = sourceTypes.flatMap((spec, i) =>
-    (lineQueries[i]?.data ?? []).map((line) => ({ spec, line })));
+    (lineQueries[i]?.data ?? []).map((line) => ({ spec, line })),
+  );
   const keyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => `${spec.sourceDocumentType}|${lineKey(line)}`;
   const qtyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => parseQty(quantities[keyOf(spec, line)] ?? String(line.available));
 
@@ -124,13 +133,20 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
     setBusy(true);
     setError(undefined);
     try {
-      await onGenerate(transaction, selected.map(({ spec, line }) => {
-        const value = qtyOf(spec, line);
-        return {
-          sourceDocumentType: spec.sourceDocumentType, sourceDocumentId: line.documentId, sourceLineId: line.lineId,
-          qty: spec.measure === 1 ? value : null, amount: spec.measure === 2 ? value : null, amountRon: spec.measure === 3 ? value : null,
-        };
-      }));
+      await onGenerate(
+        transaction,
+        selected.map(({ spec, line }) => {
+          const value = qtyOf(spec, line);
+          return {
+            sourceDocumentType: spec.sourceDocumentType,
+            sourceDocumentId: line.documentId,
+            sourceLineId: line.lineId,
+            qty: spec.measure === 1 ? value : null,
+            amount: spec.measure === 2 ? value : null,
+            amountRon: spec.measure === 3 ? value : null,
+          };
+        }),
+      );
     } catch (e) {
       setError(message(e));
     } finally {
@@ -145,45 +161,61 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
     <section className="card generation-wizard" role="dialog" aria-modal="false" aria-labelledby="wizard-title">
       <div className="role-editor-head">
         <h2 id="wizard-title">{t('wizard.title')}</h2>
-        <button type="button" className="btn ghost small" onClick={onClose}>{t('wizard.close')}</button>
+        <button type="button" className="btn ghost small" onClick={onClose}>
+          {t('wizard.close')}
+        </button>
       </div>
       {header?.label !== undefined && <p className="muted">{header.label}</p>}
       <ol className="wizard-steps" aria-label={t('wizard.title')}>
         {([1, 2, 3] as const).map((n) => (
-          <li key={n} aria-current={step === n ? 'step' : undefined} className={step === n ? 'on' : step > n ? 'done' : ''}>{t(`wizard.step.${n}` as 'wizard.step.1')}</li>
+          <li key={n} aria-current={step === n ? 'step' : undefined} className={step === n ? 'on' : step > n ? 'done' : ''}>
+            {t(`wizard.step.${n}` as 'wizard.step.1')}
+          </li>
         ))}
       </ol>
       <ErrorBanner message={error ?? (transactions.isError ? message(transactions.error) : detail.isError ? message(detail.error) : undefined)} />
 
-      {step === 1 && (
-        transactions.data === undefined
-          ? <p className="muted" role="status">{t('app.loading')}</p>
-          : transactions.data.length === 0
-            ? <p className="banner warn">{t('wizard.noTransactions')}</p>
-            : (
-              <fieldset className="wizard-transactions">
-                <legend className="sr-only">{t('wizard.step.1')}</legend>
-                {transactions.data.map((x) => (
-                  <label key={x.id} className="check">
-                    <input type="radio" name="transaction" checked={transactionId === x.id} onChange={() => setTransactionId(x.id)} />
-                    <strong>{x.code}</strong> {x.name}
-                    {x.isDefault && <span className="pill info">{t('wizard.default')}</span>}
-                    {x.mode === 1 && <span className="pill">{t('tx.mode.manual')}</span>}
-                  </label>
-                ))}
-              </fieldset>
-            )
-      )}
+      {step === 1 &&
+        (transactions.data === undefined ? (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        ) : transactions.data.length === 0 ? (
+          <p className="banner warn">{t('wizard.noTransactions')}</p>
+        ) : (
+          <fieldset className="wizard-transactions">
+            <legend className="sr-only">{t('wizard.step.1')}</legend>
+            {transactions.data.map((x) => (
+              <label key={x.id} className="check">
+                <input type="radio" name="transaction" checked={transactionId === x.id} onChange={() => setTransactionId(x.id)} />
+                <strong>{x.code}</strong> {x.name}
+                {x.isDefault && <span className="pill info">{t('wizard.default')}</span>}
+                {x.mode === 1 && <span className="pill">{t('tx.mode.manual')}</span>}
+              </label>
+            ))}
+          </fieldset>
+        ))}
 
-      {step === 2 && (
-        transaction === undefined
-          ? <p className="muted" role="status">{t('app.loading')}</p>
-          : sourceTypes.map((spec, i) => (
-            <SourceDocuments key={spec.sourceDocumentType} title={spec.sourceDocumentType} primary={spec.isPrimary} required={spec.isRequired}
-              rows={documents[i]?.data} loading={documents[i]?.isLoading === true} error={documents[i]?.isError === true ? message(documents[i]?.error) : undefined}
-              chosen={chosen[spec.sourceDocumentType] ?? []} onToggle={(id, on) => toggleDocument(spec.sourceDocumentType, id, on)} />
+      {step === 2 &&
+        (transaction === undefined ? (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        ) : (
+          sourceTypes.map((spec, i) => (
+            <SourceDocuments
+              key={spec.sourceDocumentType}
+              title={spec.sourceDocumentType}
+              primary={spec.isPrimary}
+              required={spec.isRequired}
+              rows={documents[i]?.data}
+              loading={documents[i]?.isLoading === true}
+              error={documents[i]?.isError === true ? message(documents[i]?.error) : undefined}
+              chosen={chosen[spec.sourceDocumentType] ?? []}
+              onToggle={(id, on) => toggleDocument(spec.sourceDocumentType, id, on)}
+            />
           ))
-      )}
+        ))}
 
       {step === 3 && (
         <>
@@ -193,11 +225,21 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
                 <th scope="col" />
                 <th scope="col">{t('wizard.col.line')}</th>
                 <th scope="col">{t('wizard.col.unit')}</th>
-                <th scope="col" className="num">{t('wizard.col.total')}</th>
-                <th scope="col" className="num">{t('wizard.col.consumed')}</th>
-                <th scope="col" className="num">{t('wizard.col.inDraft')}</th>
-                <th scope="col" className="num">{t('wizard.col.available')}</th>
-                <th scope="col" className="num">{t('wizard.col.take')}</th>
+                <th scope="col" className="num">
+                  {t('wizard.col.total')}
+                </th>
+                <th scope="col" className="num">
+                  {t('wizard.col.consumed')}
+                </th>
+                <th scope="col" className="num">
+                  {t('wizard.col.inDraft')}
+                </th>
+                <th scope="col" className="num">
+                  {t('wizard.col.available')}
+                </th>
+                <th scope="col" className="num">
+                  {t('wizard.col.take')}
+                </th>
                 <th scope="col">{t('wizard.col.note')}</th>
               </tr>
             </thead>
@@ -210,8 +252,22 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
                 return (
                   <tr key={key} className={on ? status.state : 'muted'}>
                     <td>
-                      <input type="checkbox" checked={on} aria-label={line.label ?? key}
-                        onChange={(e) => setSkipped((s) => { const n = new Set(s); if (e.target.checked) { n.delete(key); } else { n.add(key); } return n; })} />
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        aria-label={line.label ?? key}
+                        onChange={(e) =>
+                          setSkipped((s) => {
+                            const n = new Set(s);
+                            if (e.target.checked) {
+                              n.delete(key);
+                            } else {
+                              n.add(key);
+                            }
+                            return n;
+                          })
+                        }
+                      />
                     </td>
                     <td>{line.label ?? key}</td>
                     <td>{line.unit ?? ''}</td>
@@ -220,18 +276,34 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
                     <td className="num">{number(line.inDraft)}</td>
                     <td className="num">{number(line.available)}</td>
                     <td className="num">
-                      <input className="cell-input num" inputMode="decimal" disabled={!on} aria-label={`${t('wizard.col.take')}: ${line.label ?? key}`}
-                        value={quantities[key] ?? String(line.available)} onChange={(e) => setQuantities((q) => ({ ...q, [key]: e.target.value }))} />
+                      <input
+                        className="cell-input num"
+                        inputMode="decimal"
+                        disabled={!on}
+                        aria-label={`${t('wizard.col.take')}: ${line.label ?? key}`}
+                        value={quantities[key] ?? String(line.available)}
+                        onChange={(e) => setQuantities((q) => ({ ...q, [key]: e.target.value }))}
+                      />
                     </td>
                     <td className="small">
-                      {on && status.state === 'tolerance' && t('wizard.inTolerance', { excess: number(status.excess), pct: status.excessPct.toFixed(2).replace('.', ','), tolerance: number(line.overTolerancePct) })}
+                      {on &&
+                        status.state === 'tolerance' &&
+                        t('wizard.inTolerance', {
+                          excess: number(status.excess),
+                          pct: status.excessPct.toFixed(2).replace('.', ','),
+                          tolerance: number(line.overTolerancePct),
+                        })}
                       {on && status.state === 'over' && <strong>{t('wizard.overMax', { max: number(line.maxTakeable ?? 0) })}</strong>}
                     </td>
                   </tr>
                 );
               })}
               {lines.length === 0 && (
-                <tr><td colSpan={9} className="muted">{lineQueries.some((q) => q.isLoading) ? t('app.loading') : t('wizard.noLines')}</td></tr>
+                <tr>
+                  <td colSpan={9} className="muted">
+                    {lineQueries.some((q) => q.isLoading) ? t('app.loading') : t('wizard.noLines')}
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -243,19 +315,42 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
       <div className="form-footer">
         <span className="muted small">{step === 3 ? t('wizard.selected', { count: selected.length, total: lines.length }) : ''}</span>
         <div className="actions">
-          {step > 1 && <button type="button" className="btn ghost" disabled={busy} onClick={() => setStep((s) => (s === 3 ? 2 : 1))}>{t('wizard.back')}</button>}
-          {step < 3 && (
-            <button type="button" className="btn primary" disabled={transactionId === undefined || (step === 2 && (missingRequired.length > 0 || Object.values(chosen).every((v) => v.length === 0)))}
-              onClick={next}>{t('wizard.next')}</button>
+          {step > 1 && (
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => setStep((s) => (s === 3 ? 2 : 1))}>
+              {t('wizard.back')}
+            </button>
           )}
-          {step === 3 && <button type="button" className="btn primary" disabled={busy || selected.length === 0 || anyOver} onClick={() => void generate()}>{t('wizard.generate')}</button>}
+          {step < 3 && (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={transactionId === undefined || (step === 2 && (missingRequired.length > 0 || Object.values(chosen).every((v) => v.length === 0)))}
+              onClick={next}
+            >
+              {t('wizard.next')}
+            </button>
+          )}
+          {step === 3 && (
+            <button type="button" className="btn primary" disabled={busy || selected.length === 0 || anyOver} onClick={() => void generate()}>
+              {t('wizard.generate')}
+            </button>
+          )}
         </div>
       </div>
     </section>
   );
 }
 
-function SourceDocuments({ title, primary, required, rows, loading, error, chosen, onToggle }: {
+function SourceDocuments({
+  title,
+  primary,
+  required,
+  rows,
+  loading,
+  error,
+  chosen,
+  onToggle,
+}: {
   readonly title: string;
   readonly primary: boolean;
   readonly required: boolean;
@@ -267,9 +362,15 @@ function SourceDocuments({ title, primary, required, rows, loading, error, chose
 }) {
   return (
     <div className="wizard-sources">
-      <h3 className="section">{title} {primary && <span className="pill info">{t('tx.src.primary')}</span>} {required && <span className="muted small">{t('wizard.required')}</span>}</h3>
+      <h3 className="section">
+        {title} {primary && <span className="pill info">{t('tx.src.primary')}</span>} {required && <span className="muted small">{t('wizard.required')}</span>}
+      </h3>
       <ErrorBanner message={error} />
-      {loading ? <p className="muted" role="status">{t('app.loading')}</p> : (
+      {loading ? (
+        <p className="muted" role="status">
+          {t('app.loading')}
+        </p>
+      ) : (
         <table className="simple">
           <thead>
             <tr>
@@ -283,14 +384,27 @@ function SourceDocuments({ title, primary, required, rows, loading, error, chose
           <tbody>
             {(rows ?? []).map((r) => (
               <tr key={r.documentId}>
-                <td><input type="checkbox" aria-label={r.number} checked={chosen.includes(r.documentId)} onChange={(e) => onToggle(r.documentId, e.target.checked)} /></td>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={r.number}
+                    checked={chosen.includes(r.documentId)}
+                    onChange={(e) => onToggle(r.documentId, e.target.checked)}
+                  />
+                </td>
                 <td>{r.number}</td>
                 <td>{formatDate(asDate(r.documentDate))}</td>
                 <td>{r.partnerName ?? ''}</td>
                 <td>{r.currencyCode ?? ''}</td>
               </tr>
             ))}
-            {(rows ?? []).length === 0 && <tr><td colSpan={5} className="muted">{t('wizard.noSources')}</td></tr>}
+            {(rows ?? []).length === 0 && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  {t('wizard.noSources')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       )}

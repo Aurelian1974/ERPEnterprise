@@ -20,8 +20,9 @@ vi.mock('../api/client', () => ({
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 vi.mock('../components/DateInput', () => ({
-  DateInput: ({ value, onChange, ...aria }: { value: string; onChange: (v: string) => void; 'aria-label'?: string }) =>
-    <input value={value} aria-label={aria['aria-label']} onChange={(e) => onChange(e.target.value)} />,
+  DateInput: ({ value, onChange, ...aria }: { value: string; onChange: (v: string) => void; 'aria-label'?: string }) => (
+    <input value={value} aria-label={aria['aria-label']} onChange={(e) => onChange(e.target.value)} />
+  ),
 }));
 
 vi.mock('../api/session', () => ({
@@ -37,27 +38,89 @@ function at<T>(list: readonly T[], index: number): T {
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const messages = [
-  { id: 11, anafId: 3001, kind: 'P', uploadIndex: 5001, issuerCif: '14399840', buyerCif: '18547290', createdAtAnaf: '2026-12-08T08:15:00Z', details: null,
-    downloadedAt: '2026-12-08T09:00:00Z', zipAttachmentId: 70, handedOverAt: '2026-12-08T09:00:00Z', status: 3, requestId: null, sourceModule: null,
-    sourceDocumentType: null, sourceDocumentId: null },
-  { id: 12, anafId: 3002, kind: 'T', uploadIndex: 5002, issuerCif: '18547290', buyerCif: '14399840', createdAtAnaf: '2026-12-08T08:20:00Z', details: null,
-    downloadedAt: null, zipAttachmentId: null, handedOverAt: null, status: 1, requestId: 'a1b2c3d4-0000-0000-0000-000000000001', sourceModule: 'Sales',
-    sourceDocumentType: 'Sales.Invoice', sourceDocumentId: 9102 },
+  {
+    id: 11,
+    anafId: 3001,
+    kind: 'P',
+    uploadIndex: 5001,
+    issuerCif: '14399840',
+    buyerCif: '18547290',
+    createdAtAnaf: '2026-12-08T08:15:00Z',
+    details: null,
+    downloadedAt: '2026-12-08T09:00:00Z',
+    zipAttachmentId: 70,
+    handedOverAt: '2026-12-08T09:00:00Z',
+    status: 3,
+    requestId: null,
+    sourceModule: null,
+    sourceDocumentType: null,
+    sourceDocumentId: null,
+  },
+  {
+    id: 12,
+    anafId: 3002,
+    kind: 'T',
+    uploadIndex: 5002,
+    issuerCif: '18547290',
+    buyerCif: '14399840',
+    createdAtAnaf: '2026-12-08T08:20:00Z',
+    details: null,
+    downloadedAt: null,
+    zipAttachmentId: null,
+    handedOverAt: null,
+    status: 1,
+    requestId: 'a1b2c3d4-0000-0000-0000-000000000001',
+    sourceModule: 'Sales',
+    sourceDocumentType: 'Sales.Invoice',
+    sourceDocumentId: 9102,
+  },
 ];
 const requests = [
-  { id: 21, requestId: 'a1b2c3d4-0000-0000-0000-000000000002', kind: 1, sourceModule: 'Sales', sourceDocumentType: 'Sales.Invoice', sourceDocumentId: 9103,
-    sourceAttempt: 1, status: 5, uploadIndex: null, downloadId: null, attempts: 3, nextAttemptAt: '2026-12-08T10:00:00Z', lastError: 'ANAF indisponibil',
-    createdAt: '2026-12-08T08:00:00Z', responseMessageId: null, responseZipAttachmentId: null },
-  { id: 22, requestId: 'a1b2c3d4-0000-0000-0000-000000000003', kind: 1, sourceModule: 'Sales', sourceDocumentType: 'Sales.Invoice', sourceDocumentId: 9104,
-    sourceAttempt: 2, status: 3, uploadIndex: 5004, downloadId: 9004, attempts: 1, nextAttemptAt: null, lastError: null,
-    createdAt: '2026-12-08T08:05:00Z', responseMessageId: 13, responseZipAttachmentId: 71 },
+  {
+    id: 21,
+    requestId: 'a1b2c3d4-0000-0000-0000-000000000002',
+    kind: 1,
+    sourceModule: 'Sales',
+    sourceDocumentType: 'Sales.Invoice',
+    sourceDocumentId: 9103,
+    sourceAttempt: 1,
+    status: 5,
+    uploadIndex: null,
+    downloadId: null,
+    attempts: 3,
+    nextAttemptAt: '2026-12-08T10:00:00Z',
+    lastError: 'ANAF indisponibil',
+    createdAt: '2026-12-08T08:00:00Z',
+    responseMessageId: null,
+    responseZipAttachmentId: null,
+  },
+  {
+    id: 22,
+    requestId: 'a1b2c3d4-0000-0000-0000-000000000003',
+    kind: 1,
+    sourceModule: 'Sales',
+    sourceDocumentType: 'Sales.Invoice',
+    sourceDocumentId: 9104,
+    sourceAttempt: 2,
+    status: 3,
+    uploadIndex: 5004,
+    downloadId: 9004,
+    attempts: 1,
+    nextAttemptAt: null,
+    lastError: null,
+    createdAt: '2026-12-08T08:05:00Z',
+    responseMessageId: 13,
+    responseZipAttachmentId: 71,
+  },
 ];
 
 function renderPage() {
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <NotifierProvider><SpvMessagesPage /></NotifierProvider>
+        <NotifierProvider>
+          <SpvMessagesPage />
+        </NotifierProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );

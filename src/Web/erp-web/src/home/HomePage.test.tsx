@@ -26,8 +26,17 @@ const user: CurrentUser = {
 };
 
 const period = (periodNo: number, status: number) => ({
-  id: periodNo, periodNo, startDate: `2026-${String(periodNo).padStart(2, '0')}-01`, endDate: `2026-${String(periodNo).padStart(2, '0')}-28`, status,
-  isImported: false, softClosedAt: null, softClosedByName: null, closedAt: null, closedByName: null, rowVersion: 'AA==',
+  id: periodNo,
+  periodNo,
+  startDate: `2026-${String(periodNo).padStart(2, '0')}-01`,
+  endDate: `2026-${String(periodNo).padStart(2, '0')}-28`,
+  status,
+  isImported: false,
+  softClosedAt: null,
+  softClosedByName: null,
+  closedAt: null,
+  closedByName: null,
+  rowVersion: 'AA==',
 });
 
 function renderHome(current: CurrentUser) {

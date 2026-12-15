@@ -14,14 +14,41 @@ vi.mock('../api/client', () => ({
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const responses: Record<string, unknown> = {
-  '/api/core/cn-codes': [{
-    key: '38011010', code: '38011010', kind: 5, parentKey: '380110', dashLevel: 2, nameRo: 'Grafit artificial, sub formă de pulbere', nameEn: 'Powder',
-    supplementaryUom: null, validFrom: '2026-01-01', validTo: null, hasChildren: false,
-  }],
+  '/api/core/cn-codes': [
+    {
+      key: '38011010',
+      code: '38011010',
+      kind: 5,
+      parentKey: '380110',
+      dashLevel: 2,
+      nameRo: 'Grafit artificial, sub formă de pulbere',
+      nameEn: 'Powder',
+      supplementaryUom: null,
+      validFrom: '2026-01-01',
+      validTo: null,
+      hasChildren: false,
+    },
+  ],
   '/api/core/cn-codes/review': [],
   '/api/core/cn-codes/{key}/history': [
-    { code: '38011010', nameRo: 'Grafit artificial, sub formă de pulbere', nameEn: 'Powder', supplementaryUom: null, validFrom: '2026-01-01', validTo: null, sourceVersion: 2026 },
-    { code: '38011010', nameRo: 'Grafit artificial', nameEn: 'Artificial graphite', supplementaryUom: 'kg', validFrom: '2025-01-01', validTo: '2025-12-31', sourceVersion: 2025 },
+    {
+      code: '38011010',
+      nameRo: 'Grafit artificial, sub formă de pulbere',
+      nameEn: 'Powder',
+      supplementaryUom: null,
+      validFrom: '2026-01-01',
+      validTo: null,
+      sourceVersion: 2026,
+    },
+    {
+      code: '38011010',
+      nameRo: 'Grafit artificial',
+      nameEn: 'Artificial graphite',
+      supplementaryUom: 'kg',
+      validFrom: '2025-01-01',
+      validTo: '2025-12-31',
+      sourceVersion: 2025,
+    },
   ],
 };
 

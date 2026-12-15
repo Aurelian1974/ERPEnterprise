@@ -27,7 +27,9 @@ export function RetailDischargePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.valuation')} › {t('menu.retailDischarge')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.valuation')} › {t('menu.retailDischarge')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.retailDischarge')}</h1>
@@ -38,7 +40,9 @@ export function RetailDischargePage() {
         <section className="card list-card" aria-label={t('menu.retailDischarge')}>
           <div className="chips-row">
             <select className="chip" aria-label={t('inv.col.warehouse')} value={current ?? ''} onChange={(e) => setWarehouse(Number(e.target.value))}>
-              {stores.map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+              {stores.map((w) => (
+                <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+              ))}
             </select>
             <input className="chip" type="month" aria-label={t('inv.da.month')} value={month} onChange={(e) => setMonth(e.target.value)} />
           </div>
@@ -59,11 +63,13 @@ export function RetailDischargePage() {
         </section>
         <section className="card detail-card">
           {current === undefined && <p className="muted empty-detail">{t('inv.da.noStores')}</p>}
-          {current !== undefined && shown === undefined && (
-            simulation.isError
-              ? <LoadError message={simulation.error.message} onRetry={() => void simulation.refetch()} />
-              : <p role="status">{t('app.loading')}</p>
-          )}
+          {current !== undefined &&
+            shown === undefined &&
+            (simulation.isError ? (
+              <LoadError message={simulation.error.message} onRetry={() => void simulation.refetch()} />
+            ) : (
+              <p role="status">{t('app.loading')}</p>
+            ))}
           {current !== undefined && shown !== undefined && (
             <div className="node-form">
               <h2 className="form-title">
@@ -79,15 +85,21 @@ export function RetailDischargePage() {
                 <div className="form-footer">
                   <span className="muted">{t('inv.da.hint')}</span>
                   <div className="actions">
-                    <button type="button" className="btn primary" onClick={() => void (async () => {
-                      try {
-                        await valuationApi.validateDischarge(current, periodStart);
-                        await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
-                        notify(t('common.saved'));
-                      } catch (e) {
-                        notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() =>
+                        void (async () => {
+                          try {
+                            await valuationApi.validateDischarge(current, periodStart);
+                            await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
+                            notify(t('common.saved'));
+                          } catch (e) {
+                            notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+                          }
+                        })()
                       }
-                    })()}>
+                    >
                       {t('inv.doc.validate')}
                     </button>
                   </div>
@@ -125,8 +137,12 @@ function DischargeTable({ discharge }: { readonly discharge: RetailDischarge }) 
           </tr>
         ))}
         <tr>
-          <td><strong>K</strong></td>
-          <td className="num"><strong>{discharge.k.toFixed(6).replace('.', ',')}</strong></td>
+          <td>
+            <strong>K</strong>
+          </td>
+          <td className="num">
+            <strong>{discharge.k.toFixed(6).replace('.', ',')}</strong>
+          </td>
         </tr>
       </tbody>
     </table>

@@ -4,8 +4,12 @@ import { agingShares, balanceParams, overdueDays, pairAllocations, proposeCombin
 describe('balanceParams', () => {
   it('maps the screen filter to the API query', () => {
     expect(balanceParams({ asOf: '2026-11-13', filter: 'customers', search: '' })).toEqual({ asOf: '2026-11-13', role: Role.Customer });
-    expect(balanceParams({ asOf: '2026-11-13', filter: 'overdue', search: ' mega ' })).toEqual({ asOf: '2026-11-13', search: 'mega', role: Role.Customer,
-      onlyOverdue: true });
+    expect(balanceParams({ asOf: '2026-11-13', filter: 'overdue', search: ' mega ' })).toEqual({
+      asOf: '2026-11-13',
+      search: 'mega',
+      role: Role.Customer,
+      onlyOverdue: true,
+    });
     expect(balanceParams({ asOf: '2026-11-13', filter: 'suppliers', search: '' })).toEqual({ asOf: '2026-11-13', role: Role.Supplier });
     expect(balanceParams({ asOf: '2026-11-13', filter: 'both', search: '' })).toEqual({ asOf: '2026-11-13', bothRoles: true });
     expect(balanceParams({ asOf: '2026-11-13', filter: 'unallocated', search: '' })).toEqual({ asOf: '2026-11-13', onlyUnallocated: true });
@@ -30,10 +34,34 @@ describe('overdueDays', () => {
 
 describe('pairAllocations', () => {
   it('pairs debits and credits in order, cent-exact, leaving the surplus', () => {
-    expect(pairAllocations([{ id: 1, amount: 2300 }, { id: 2, amount: 8000 }], [{ id: 10, amount: 2296.5 }, { id: 11, amount: 8000 }])).toEqual([
-      { debitId: 1, creditId: 10, amount: 2296.5 }, { debitId: 1, creditId: 11, amount: 3.5 }, { debitId: 2, creditId: 11, amount: 7996.5 }]);
-    expect(pairAllocations([{ id: 1, amount: 100 }], [{ id: 10, amount: 0.1 }, { id: 11, amount: 0.2 }])).toEqual([
-      { debitId: 1, creditId: 10, amount: 0.1 }, { debitId: 1, creditId: 11, amount: 0.2 }]);
+    expect(
+      pairAllocations(
+        [
+          { id: 1, amount: 2300 },
+          { id: 2, amount: 8000 },
+        ],
+        [
+          { id: 10, amount: 2296.5 },
+          { id: 11, amount: 8000 },
+        ],
+      ),
+    ).toEqual([
+      { debitId: 1, creditId: 10, amount: 2296.5 },
+      { debitId: 1, creditId: 11, amount: 3.5 },
+      { debitId: 2, creditId: 11, amount: 7996.5 },
+    ]);
+    expect(
+      pairAllocations(
+        [{ id: 1, amount: 100 }],
+        [
+          { id: 10, amount: 0.1 },
+          { id: 11, amount: 0.2 },
+        ],
+      ),
+    ).toEqual([
+      { debitId: 1, creditId: 10, amount: 0.1 },
+      { debitId: 1, creditId: 11, amount: 0.2 },
+    ]);
   });
 });
 
@@ -48,7 +76,8 @@ describe('smallRemainders', () => {
 });
 
 describe('proposeCombinations', () => {
-  const item = (id: number, open: string, due = '2026-01-01', extra: object = {}) => ({ openItemId: id, documentNo: `D-${String(id)}`, openAmount: open, dueDate: due, currencyCode: 'RON', isDisputed: false, ...extra }) as never;
+  const item = (id: number, open: string, due = '2026-01-01', extra: object = {}) =>
+    ({ openItemId: id, documentNo: `D-${String(id)}`, openAmount: open, dueDate: due, currencyCode: 'RON', isDisputed: false, ...extra }) as never;
 
   it('alege cea mai scurta combinatie care da exact suma platii', () => {
     const items = [item(1, '100.00'), item(2, '250.50'), item(3, '149.50'), item(4, '400.00'), item(9, '-400.00')];

@@ -23,16 +23,20 @@ export const dimensionKeys = {
 export function useDimensions(filter: DimensionFilter) {
   return useQuery({
     queryKey: dimensionKeys.list(filter),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/dimensions', {
-      params: {
-        query: {
-          Type: filter.type, IncludeInactive: filter.includeInactive,
-          ...(filter.companyId === undefined ? {} : { CompanyId: filter.companyId }),
-          ...(filter.search.trim() === '' ? {} : { Search: filter.search.trim() }),
-        },
-      },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/core/dimensions', {
+          params: {
+            query: {
+              Type: filter.type,
+              IncludeInactive: filter.includeInactive,
+              ...(filter.companyId === undefined ? {} : { CompanyId: filter.companyId }),
+              ...(filter.search.trim() === '' ? {} : { Search: filter.search.trim() }),
+            },
+          },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }

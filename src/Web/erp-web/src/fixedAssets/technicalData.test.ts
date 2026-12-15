@@ -19,9 +19,14 @@ describe('Mijloace fixe › datele tehnice (M2.7e)', () => {
 
   it('formularul pleacă din valorile salvate și trimite doar ce e completat', () => {
     const draft = technicalDraftOf({
-      definitions, options: [], users: [],
-      values: [{ ...none, propertyDefinitionId: 1, valueNumber: '37.5' }, { ...none, propertyDefinitionId: 3, valueOptionId: 7 },
-        { ...none, propertyDefinitionId: 3, valueOptionId: 8 }],
+      definitions,
+      options: [],
+      users: [],
+      values: [
+        { ...none, propertyDefinitionId: 1, valueNumber: '37.5' },
+        { ...none, propertyDefinitionId: 3, valueOptionId: 7 },
+        { ...none, propertyDefinitionId: 3, valueOptionId: 8 },
+      ],
     });
     expect(draft).toEqual({ 1: '37,5', 2: '', 3: ['7', '8'], 4: '' });
     expect(technicalValues({ ...draft, 2: ' Atlas ', 4: 'false' }, definitions)).toEqual([

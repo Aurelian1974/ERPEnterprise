@@ -17,9 +17,30 @@ async function customer(page: Page, headers: Record<string, string>): Promise<{ 
   const name = `Client Retur E2E ${Date.now().toString(36).toUpperCase()} SRL`;
   const created = await page.request.post('/api/core/partners', {
     headers,
-    data: { id: null, code: null, name, partnerType: 1, fiscalCode: newFiscalCode(), isCustomer: true, isSupplier: false, partnerGroupId: null,
-      vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Horea 3', city: 'Cluj-Napoca', countyCode: 'CJ',
-      countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: null,
+      name,
+      partnerType: 1,
+      fiscalCode: newFiscalCode(),
+      isCustomer: true,
+      isSupplier: false,
+      partnerGroupId: null,
+      vatPayer: true,
+      vatOnCollection: false,
+      anafInactive: false,
+      tradeRegisterNo: null,
+      address: 'Str. Horea 3',
+      city: 'Cluj-Napoca',
+      countyCode: 'CJ',
+      countryCode: 'RO',
+      postalCode: null,
+      phone: null,
+      email: null,
+      intraGroupCompanyId: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   return { id: ((await created.json()) as { id: number }).id, name };
@@ -34,9 +55,22 @@ async function returnWarehouse(page: Page, headers: Record<string, string>, ware
   if (returnId === undefined) {
     const created = await page.request.post('/api/inventory/warehouses', {
       headers,
-      data: { id: null, code: 'E2E-RET', name: 'Retururi E2E', locationId: list.lookups.locations[0]?.id ?? null, kind: 1, valuationBasis: 1,
-        retailPriceListId: null, thirdPartyId: null, negativeStockPolicy: null, defaultCostCenterId: null, deliveryOrderMode: 0, returnWarehouseId: null,
-        purpose: 2, rowVersion: null },
+      data: {
+        id: null,
+        code: 'E2E-RET',
+        name: 'Retururi E2E',
+        locationId: list.lookups.locations[0]?.id ?? null,
+        kind: 1,
+        valuationBasis: 1,
+        retailPriceListId: null,
+        thirdPartyId: null,
+        negativeStockPolicy: null,
+        defaultCostCenterId: null,
+        deliveryOrderMode: 0,
+        returnWarehouseId: null,
+        purpose: 2,
+        rowVersion: null,
+      },
     });
     expect(created.ok(), await created.text()).toBeTruthy();
     returnId = ((await created.json()) as { id: number }).id;
@@ -47,10 +81,22 @@ async function returnWarehouse(page: Page, headers: Record<string, string>, ware
   if (w.returnWarehouseId === returnId) return;
   const saved = await page.request.put(`/api/inventory/warehouses/${warehouseId}`, {
     headers,
-    data: { id: warehouseId, code: w.code, name: w.name, locationId: w.locationId, kind: w.kind, valuationBasis: w.valuationBasis,
-      retailPriceListId: w.retailPriceListId, thirdPartyId: w.thirdPartyId, negativeStockPolicy: w.negativeStockPolicy,
-      defaultCostCenterId: w.defaultCostCenterId, deliveryOrderMode: w.deliveryOrderMode, returnWarehouseId: returnId, purpose: w.purpose,
-      rowVersion: w.rowVersion },
+    data: {
+      id: warehouseId,
+      code: w.code,
+      name: w.name,
+      locationId: w.locationId,
+      kind: w.kind,
+      valuationBasis: w.valuationBasis,
+      retailPriceListId: w.retailPriceListId,
+      thirdPartyId: w.thirdPartyId,
+      negativeStockPolicy: w.negativeStockPolicy,
+      defaultCostCenterId: w.defaultCostCenterId,
+      deliveryOrderMode: w.deliveryOrderMode,
+      returnWarehouseId: returnId,
+      purpose: w.purpose,
+      rowVersion: w.rowVersion,
+    },
   });
   expect(saved.ok(), await saved.text()).toBeTruthy();
 }
@@ -79,12 +125,17 @@ async function approveReceiveRestock(page: Page) {
   await expect(toast(page, 'Returul a fost autorizat.')).toBeVisible();
   await page.getByRole('button', { name: 'Recepționează' }).click();
   await expect(page.getByText('Recepționat la')).toBeVisible();
-  await page.getByLabel(/^Decizie /).first().selectOption({ label: 'Repune în stoc' });
+  await page
+    .getByLabel(/^Decizie /)
+    .first()
+    .selectOption({ label: 'Repune în stoc' });
   await page.getByRole('button', { name: 'Salvează deciziile' }).click();
   await expect(toast(page, /Deciziile (de calitate )?au fost salvate/)).toBeVisible();
 }
 
-test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se recepționează, se repune în stoc și se generează nota de credit', async ({ page }) => {
+test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se recepționează, se repune în stoc și se generează nota de credit', async ({
+  page,
+}) => {
   await page.goto('/');
   const data = await purchasingData(page);
   await validatedReceipt(page, data, 10, 20);
@@ -97,11 +148,32 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
   const saved = await page.request.post('/api/sales/delivery-notes', {
     headers,
-    data: { id: null, transactionTypeId: null, docDate: today, partnerId: client.id, deliveryPointId: null, warehouseId: data.warehouse, currencyCode: 'RON',
-      customerOrderRef: null, shippingMethodId: null, carrierPartnerId: null, vehicleNo: null, trailerNo: null, driverName: null, delegateName: null,
-      delegateIdDocument: null, packagesCount: null, netWeightKg: null, grossWeightKg: null, printValues: true, noteToCustomer: null,
-      lines: [{ salesOrderLineId: null, itemVariantId: data.variant, uomId: null, qty: 4, unitPrice: 50, discountPct: null, customerItemCode: null, lots: null }],
-      rowVersion: null },
+    data: {
+      id: null,
+      transactionTypeId: null,
+      docDate: today,
+      partnerId: client.id,
+      deliveryPointId: null,
+      warehouseId: data.warehouse,
+      currencyCode: 'RON',
+      customerOrderRef: null,
+      shippingMethodId: null,
+      carrierPartnerId: null,
+      vehicleNo: null,
+      trailerNo: null,
+      driverName: null,
+      delegateName: null,
+      delegateIdDocument: null,
+      packagesCount: null,
+      netWeightKg: null,
+      grossWeightKg: null,
+      printValues: true,
+      noteToCustomer: null,
+      lines: [
+        { salesOrderLineId: null, itemVariantId: data.variant, uomId: null, qty: 4, unitPrice: 50, discountPct: null, customerItemCode: null, lots: null },
+      ],
+      rowVersion: null,
+    },
   });
   expect(saved.ok(), await saved.text()).toBeTruthy();
   const note = (await saved.json()) as { id: number; rowVersion: string };
@@ -111,16 +183,22 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
   // Avizul se factureaza (FV-AV): nota de credit se face numai pentru cantitatea facturata; cea nefacturata inchide returul fara nota.
   const types = await page.request.get('/api/core/transaction-types', { headers });
   expect(types.ok(), await types.text()).toBeTruthy();
-  const fvAv = ((await types.json()) as { transactions: { id: number; code: string; isActive: boolean }[] }).transactions
-    .find((x) => x.code === 'FV-AV' && x.isActive);
+  const fvAv = ((await types.json()) as { transactions: { id: number; code: string; isActive: boolean }[] }).transactions.find(
+    (x) => x.code === 'FV-AV' && x.isActive,
+  );
   expect(fvAv, 'tranzacția FV-AV').toBeDefined();
   const detail = await page.request.get(`/api/sales/delivery-notes/${note.id}`, { headers });
   expect(detail.ok(), await detail.text()).toBeTruthy();
   const noteLine = ((await detail.json()) as { lines: { id: number }[] }).lines[0]?.id;
   const generated = await page.request.post('/api/sales/invoices/generate', {
     headers,
-    data: { transactionTypeId: fvAv?.id, picks: [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: note.id, sourceLineId: noteLine, qty: 4,
-      amount: null, amountRon: null }], docDate: null, invoiceId: null, rowVersion: null },
+    data: {
+      transactionTypeId: fvAv?.id,
+      picks: [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: note.id, sourceLineId: noteLine, qty: 4, amount: null, amountRon: null }],
+      docDate: null,
+      invoiceId: null,
+      rowVersion: null,
+    },
   });
   expect(generated.ok(), await generated.text()).toBeTruthy();
   const invoice = (await generated.json()) as { id: number; rowVersion: string };
@@ -134,12 +212,18 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
   await expect(page).toHaveURL(new RegExp(`/vanzari/retururi/nou\\?aviz=${note.id}$`));
 
   // Fara motiv si cantitate peste rest: erorile apar si nimic nu se trimite.
-  await page.getByLabel(/^Cantitate returnată /).first().fill('5');
+  await page
+    .getByLabel(/^Cantitate returnată /)
+    .first()
+    .fill('5');
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page.getByText('Câmpul este obligatoriu.')).toBeVisible();
   await expect(page.getByText(/Cantitate între 0 și 4/)).toBeVisible();
   await chooseReason(page);
-  await page.getByLabel(/^Cantitate returnată /).first().fill('2');
+  await page
+    .getByLabel(/^Cantitate returnată /)
+    .first()
+    .fill('2');
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page).toHaveURL(/\/vanzari\/retururi\/\d+$/);
 

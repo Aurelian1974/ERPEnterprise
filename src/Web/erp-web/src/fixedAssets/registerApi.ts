@@ -97,7 +97,10 @@ export const descriptiveOf = (asset: AssetDetail): DescriptiveDraft => ({
 });
 
 /** Erorile de forma ale campurilor descriptive (aceleasi reguli ca validatorul de pe server). */
-export function descriptiveErrors(draft: DescriptiveDraft, serialRequired: boolean): Partial<Record<keyof DescriptiveDraft, 'fa.asset.nameRequired' | 'fa.asset.serialRequired' | 'fa.asset.yearInvalid'>> {
+export function descriptiveErrors(
+  draft: DescriptiveDraft,
+  serialRequired: boolean,
+): Partial<Record<keyof DescriptiveDraft, 'fa.asset.nameRequired' | 'fa.asset.serialRequired' | 'fa.asset.yearInvalid'>> {
   const errors: Partial<Record<keyof DescriptiveDraft, 'fa.asset.nameRequired' | 'fa.asset.serialRequired' | 'fa.asset.yearInvalid'>> = {};
   if (draft.name.trim() === '') {
     errors.name = 'fa.asset.nameRequired';
@@ -116,17 +119,19 @@ const blank = (text: string) => (text.trim() === '' ? null : text.trim());
 
 export const registerApi = {
   async saveDescriptive(asset: AssetDetail, draft: DescriptiveDraft) {
-    return unwrap(await api.PUT('/api/fixed-assets/assets/{id}/descriptive', {
-      params: { path: { id: asset.id } },
-      body: {
-        id: asset.id,
-        name: draft.name.trim(),
-        serialNumber: blank(draft.serialNumber),
-        manufactureYear: blank(draft.manufactureYear) === null ? null : Number(draft.manufactureYear.trim()),
-        warrantyUntil: blank(draft.warrantyUntil),
-        notes: blank(draft.notes),
-        rowVersion: asset.rowVersion,
-      },
-    }));
+    return unwrap(
+      await api.PUT('/api/fixed-assets/assets/{id}/descriptive', {
+        params: { path: { id: asset.id } },
+        body: {
+          id: asset.id,
+          name: draft.name.trim(),
+          serialNumber: blank(draft.serialNumber),
+          manufactureYear: blank(draft.manufactureYear) === null ? null : Number(draft.manufactureYear.trim()),
+          warrantyUntil: blank(draft.warrantyUntil),
+          notes: blank(draft.notes),
+          rowVersion: asset.rowVersion,
+        },
+      }),
+    );
   },
 };

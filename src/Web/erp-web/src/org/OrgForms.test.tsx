@@ -24,10 +24,17 @@ vi.mock('./CityField', async () => {
   const { Controller } = await import('react-hook-form');
   return {
     CityField: ({ form, label }: { form: { control: never }; label: string }) => (
-      <Controller control={form.control} name="city" render={({ field, fieldState }) => (
-        <label>{label}<input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} />
-          {fieldState.error === undefined ? null : <span role="alert">{fieldState.error.message}</span>}</label>
-      )} />
+      <Controller
+        control={form.control}
+        name="city"
+        render={({ field, fieldState }) => (
+          <label>
+            {label}
+            <input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} />
+            {fieldState.error === undefined ? null : <span role="alert">{fieldState.error.message}</span>}
+          </label>
+        )}
+      />
     ),
   };
 });
@@ -39,20 +46,46 @@ vi.mock('../components/Field', async () => {
   return {
     ErrorBanner: ({ message }: { message: string | undefined }) => (message === undefined ? null : <div role="alert">{message}</div>),
     TextField: ({ control, name, label }: Props) => (
-      <Controller control={control} name={name} render={({ field, fieldState }) => (
-        <label>{label}<input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} /><Error message={fieldState.error?.message} /></label>
-      )} />
+      <Controller
+        control={control}
+        name={name}
+        render={({ field, fieldState }) => (
+          <label>
+            {label}
+            <input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} />
+            <Error message={fieldState.error?.message} />
+          </label>
+        )}
+      />
     ),
     SelectField: ({ control, name, label }: Props) => (
-      <Controller control={control} name={name} render={({ field, fieldState }) => (
-        <label>{label}<input aria-label={label} value={String(field.value ?? '')} readOnly /><Error message={fieldState.error?.message} /></label>
-      )} />
+      <Controller
+        control={control}
+        name={name}
+        render={({ field, fieldState }) => (
+          <label>
+            {label}
+            <input aria-label={label} value={String(field.value ?? '')} readOnly />
+            <Error message={fieldState.error?.message} />
+          </label>
+        )}
+      />
     ),
     SwitchField: ({ control, name, label, disabled }: Props) => (
-      <Controller control={control} name={name} render={({ field }) => (
-        <input type="checkbox" role="switch" aria-label={label} checked={field.value === true} disabled={disabled === true}
-          onChange={(e) => field.onChange(e.target.checked)} />
-      )} />
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label={label}
+            checked={field.value === true}
+            disabled={disabled === true}
+            onChange={(e) => field.onChange(e.target.checked)}
+          />
+        )}
+      />
     ),
   };
 });
@@ -84,7 +117,8 @@ const company = (changes: Partial<CompanyDetail> = {}): CompanyDetail => ({
   tradeRegisterNo: 'J40/1234/2015',
   shareCapital: '200.00',
   address: 'Str. Exemplului nr. 10',
-  city: 'Sectorul 1', citySirutaCode: 179132,
+  city: 'Sectorul 1',
+  citySirutaCode: 179132,
   countyCode: 'B',
   countryCode: 'RO',
   postalCode: '010101',
@@ -165,9 +199,23 @@ describe('formularul firmei', () => {
 
 describe('regulile adresei', () => {
   const companyValues = {
-    code: 'EXD', name: 'Exemplu', fiscalCode: 'RO12345674', tradeRegisterNo: 'J40/1234/2015', shareCapital: '200,00', groupId: null,
-    vatPayer: true, vatOnCollection: false, address: 'Str. X 1', city: 'Sectorul 1', citySirutaCode: 179132, postalCode: null, phone: null, email: null, defaultPrecisionPolicyId: 1,
-    includeInConsolidation: true, isActive: true,
+    code: 'EXD',
+    name: 'Exemplu',
+    fiscalCode: 'RO12345674',
+    tradeRegisterNo: 'J40/1234/2015',
+    shareCapital: '200,00',
+    groupId: null,
+    vatPayer: true,
+    vatOnCollection: false,
+    address: 'Str. X 1',
+    city: 'Sectorul 1',
+    citySirutaCode: 179132,
+    postalCode: null,
+    phone: null,
+    email: null,
+    defaultPrecisionPolicyId: 1,
+    includeInConsolidation: true,
+    isActive: true,
   };
 
   it('județul e obligatoriu pentru România și opțional în rest, la firmă și la punctul de lucru', () => {
@@ -179,8 +227,23 @@ describe('regulile adresei', () => {
     expect(unlinked.error?.issues.map((i) => i.path[0])).toEqual(['city']);
     expect(companySchema.safeParse({ ...companyValues, countryCode: 'DE', countyCode: null, citySirutaCode: null }).success).toBe(true);
 
-    const branch = { code: 'PL-CJ', name: 'Cluj', address: 'Str. Y 2', city: 'Cluj-Napoca', citySirutaCode: 54984, postalCode: null, phone: null, email: null, isActive: true,
-      branchKind: 2, parentBranchId: null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 3, isDesignatedSeat: false };
+    const branch = {
+      code: 'PL-CJ',
+      name: 'Cluj',
+      address: 'Str. Y 2',
+      city: 'Cluj-Napoca',
+      citySirutaCode: 54984,
+      postalCode: null,
+      phone: null,
+      email: null,
+      isActive: true,
+      branchKind: 2,
+      parentBranchId: null,
+      fiscalCode: null,
+      tradeRegisterNo: null,
+      employeeCount: 3,
+      isDesignatedSeat: false,
+    };
     const missing = branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: null });
     expect(missing.success).toBe(false);
     expect(missing.error?.issues[0]?.path).toEqual(['countyCode']);
@@ -189,11 +252,25 @@ describe('regulile adresei', () => {
     // Sucursala are CUI si numar ORC proprii.
     const subsidiary = branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: 'CJ', branchKind: 1 });
     expect(subsidiary.error?.issues.map((i) => i.path[0])).toEqual(['fiscalCode', 'tradeRegisterNo']);
-    expect(branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: 'CJ', branchKind: 1, fiscalCode: '12345674', tradeRegisterNo: 'J12/1/2020' }).success).toBe(true);
+    expect(
+      branchSchema.safeParse({ ...branch, countryCode: 'RO', countyCode: 'CJ', branchKind: 1, fiscalCode: '12345674', tradeRegisterNo: 'J12/1/2020' }).success,
+    ).toBe(true);
   });
 
   it('la locație adresa e opțională, dar dacă s-a ales România se cere județul', () => {
-    const location = { code: 'DEP-1', name: 'Depozit', branchId: null, locationType: 2, address: null,     city: null, postalCode: null, phone: null, email: null, isActive: true, isInUseStorage: false };
+    const location = {
+      code: 'DEP-1',
+      name: 'Depozit',
+      branchId: null,
+      locationType: 2,
+      address: null,
+      city: null,
+      postalCode: null,
+      phone: null,
+      email: null,
+      isActive: true,
+      isInUseStorage: false,
+    };
     expect(locationSchema.safeParse({ ...location, countryCode: null, countyCode: null }).success).toBe(true);
     expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: null }).success).toBe(false);
     expect(locationSchema.safeParse({ ...location, countryCode: 'RO', countyCode: 'CJ' }).success).toBe(false);

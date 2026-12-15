@@ -19,9 +19,22 @@ vi.mock('../components/Field', () => ({
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const job = (changes: Record<string, unknown> = {}) => ({
-  id: 12, entityType: 'Partner', fileName: 'parteneri_initial.xlsx', status: 1, anafCheck: true, totalRows: 1250, validRows: 1231, errorRows: 19,
-  warningRows: 42, importedRows: 0, lastError: null, createdAt: '2026-11-20T08:00:00Z', createdByName: 'Andrei Matei', completedAt: null,
-  rowVersion: 'AA==', errors: [{ row: 14, column: 'CUI', value: 'RO1234567', message: 'CUI-ul nu este valid (cifra de control greșită).' }],
+  id: 12,
+  entityType: 'Partner',
+  fileName: 'parteneri_initial.xlsx',
+  status: 1,
+  anafCheck: true,
+  totalRows: 1250,
+  validRows: 1231,
+  errorRows: 19,
+  warningRows: 42,
+  importedRows: 0,
+  lastError: null,
+  createdAt: '2026-11-20T08:00:00Z',
+  createdByName: 'Andrei Matei',
+  completedAt: null,
+  rowVersion: 'AA==',
+  errors: [{ row: 14, column: 'CUI', value: 'RO1234567', message: 'CUI-ul nu este valid (cifra de control greșită).' }],
   warnings: [{ row: 58, column: 'CUI', value: 'RO18547290', message: 'Există deja partenerul „Logistic Partner SRL” (LP); se actualizează.' }],
   ...changes,
 });

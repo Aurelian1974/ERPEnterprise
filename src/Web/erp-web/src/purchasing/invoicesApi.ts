@@ -14,13 +14,21 @@ export type InboxDetail = components['schemas']['InboxItemDetail'];
 /** Starea facturii de furnizor (A5 3.4). */
 export const InvoiceStatus = { draft: 1, inApproval: 2, validated: 3, reversed: 4, cancelled: 9 } as const;
 export const INVOICE_STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.invoice.status.1', 2: 'purch.invoice.status.2', 3: 'purch.invoice.status.3', 4: 'purch.invoice.status.4', 9: 'purch.invoice.status.9',
+  1: 'purch.invoice.status.1',
+  2: 'purch.invoice.status.2',
+  3: 'purch.invoice.status.3',
+  4: 'purch.invoice.status.4',
+  9: 'purch.invoice.status.9',
 };
 export const INVOICE_STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 9: 'pill bad' };
 /** Felul documentului: factură, avans, notă de credit. */
 /** Felul liniei (A5 regula 3, A6 4.3); doar liniile de serviciu (2, 3, 6) își schimbă felul în ciornă. */
 export const LINE_KIND_LABEL: Record<number, TextKey> = {
-  1: 'purch.invoice.lineKind.1', 2: 'purch.invoice.lineKind.2', 3: 'purch.invoice.lineKind.3', 4: 'purch.invoice.lineKind.4', 5: 'purch.invoice.lineKind.5',
+  1: 'purch.invoice.lineKind.1',
+  2: 'purch.invoice.lineKind.2',
+  3: 'purch.invoice.lineKind.3',
+  4: 'purch.invoice.lineKind.4',
+  5: 'purch.invoice.lineKind.5',
   6: 'purch.invoice.lineKind.6',
 };
 export const SERVICE_LINE_KINDS = [2, 3, 6] as const;
@@ -28,16 +36,29 @@ export const SERVICE_LINE_KINDS = [2, 3, 6] as const;
 export const INVOICE_KIND_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.kind.1', 2: 'purch.invoice.kind.2', 3: 'purch.invoice.kind.3' };
 /** Motivul blocării la plată (A5 3.2). */
 export const BLOCK_REASON_LABEL: Record<number, TextKey> = {
-  1: 'purch.invoice.block.1', 2: 'purch.invoice.block.2', 3: 'purch.invoice.block.3', 4: 'purch.invoice.block.4',
+  1: 'purch.invoice.block.1',
+  2: 'purch.invoice.block.2',
+  3: 'purch.invoice.block.3',
+  4: 'purch.invoice.block.4',
 };
 /** Rezultatul potrivirii pe linie (A5 3.3). */
 export const MATCH_RESULT_LABEL: Record<number, TextKey> = {
-  1: 'purch.invoice.match.1', 2: 'purch.invoice.match.2', 3: 'purch.invoice.match.3', 4: 'purch.invoice.match.4', 5: 'purch.invoice.match.5', 6: 'purch.invoice.match.6',
+  1: 'purch.invoice.match.1',
+  2: 'purch.invoice.match.2',
+  3: 'purch.invoice.match.3',
+  4: 'purch.invoice.match.4',
+  5: 'purch.invoice.match.5',
+  6: 'purch.invoice.match.6',
 };
 export const MATCH_DECISION_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.decision.1', 2: 'purch.invoice.decision.2', 3: 'purch.invoice.decision.3' };
 /** Starea elementului din inbox (A5 3.1). */
 export const INBOX_STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.inbox.status.1', 2: 'purch.inbox.status.2', 3: 'purch.inbox.status.3', 4: 'purch.inbox.status.4', 8: 'purch.inbox.status.8', 9: 'purch.inbox.status.9',
+  1: 'purch.inbox.status.1',
+  2: 'purch.inbox.status.2',
+  3: 'purch.inbox.status.3',
+  4: 'purch.inbox.status.4',
+  8: 'purch.inbox.status.8',
+  9: 'purch.inbox.status.9',
 };
 export const INBOX_STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 8: 'pill off', 9: 'pill bad' };
 
@@ -62,7 +83,8 @@ export const invoiceKeys = {
 export function useInvoices(status?: number) {
   return useQuery({
     queryKey: invoiceKeys.list(status),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/invoices', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/invoices', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
   });
 }
 
@@ -77,7 +99,8 @@ export function useInvoice(id: number | undefined) {
 export function useInbox(status?: number) {
   return useQuery({
     queryKey: invoiceKeys.inbox(status),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/inbox', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/inbox', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
   });
 }
 
@@ -113,9 +136,12 @@ export const invoiceApi = {
     return unwrap(await api.POST('/api/purchasing/inbox/{id}/ignore', { params: { path: { id } }, body: { id, reason: reason.trim(), reject } }));
   },
   async setLineKind(invoiceId: number, lineId: number, lineKind: number) {
-    return unwrap(await api.POST('/api/purchasing/invoices/{id}/lines/{lineId}/kind', {
-      params: { path: { id: invoiceId, lineId } }, body: { invoiceId, lineId, lineKind },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/invoices/{id}/lines/{lineId}/kind', {
+        params: { path: { id: invoiceId, lineId } },
+        body: { invoiceId, lineId, lineKind },
+      }),
+    );
   },
   async validate(id: number) {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/validate', { params: { path: { id } } }));
@@ -133,9 +159,12 @@ export const invoiceApi = {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/approval', { params: { path: { id } }, body: { id, decision, comment } }));
   },
   async decide(id: number, matchId: number, decision: number, reason: string | null) {
-    return unwrap(await api.POST('/api/purchasing/invoices/{id}/matches/{matchId}/decide', {
-      params: { path: { id, matchId } }, body: { invoiceId: id, matchId, decision, reason },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/invoices/{id}/matches/{matchId}/decide', {
+        params: { path: { id, matchId } },
+        body: { invoiceId: id, matchId, decision, reason },
+      }),
+    );
   },
   async setBlock(id: number, blocked: boolean) {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/payment-block', { params: { path: { id } }, body: { id, blocked } }));

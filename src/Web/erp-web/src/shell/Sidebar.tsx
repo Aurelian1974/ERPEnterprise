@@ -100,7 +100,13 @@ export function Sidebar({ user, groups = menuGroups }: { readonly user: CurrentU
       })}
 
       <button type="button" className="side-foot" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-        {collapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <><PanelLeftClose size={16} aria-hidden="true" /> {t('menu.collapse')}</>}
+        {collapsed ? (
+          <PanelLeftOpen size={16} aria-hidden="true" />
+        ) : (
+          <>
+            <PanelLeftClose size={16} aria-hidden="true" /> {t('menu.collapse')}
+          </>
+        )}
         {collapsed && <span className="sr-only">{t('menu.expand')}</span>}
       </button>
     </nav>

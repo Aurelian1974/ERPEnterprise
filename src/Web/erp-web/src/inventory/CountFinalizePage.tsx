@@ -5,8 +5,19 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { CountSelect } from './CountPickers';
 import {
-  CommissionRole, countKeys, countsApi, CountStatus, countStatusLabel, countStatusTone, finalizeChecks, imputationTotals, roleLabel, saveInventoryFile,
-  useCount, useDifferences, useSettlement,
+  CommissionRole,
+  countKeys,
+  countsApi,
+  CountStatus,
+  countStatusLabel,
+  countStatusTone,
+  finalizeChecks,
+  imputationTotals,
+  roleLabel,
+  saveInventoryFile,
+  useCount,
+  useDifferences,
+  useSettlement,
 } from './countsApi';
 import { qtyToRo } from './lotsApi';
 import { useExclusive } from '../components/useExclusive';
@@ -40,7 +51,10 @@ export function CountFinalizePage() {
   });
   const upload = async (file: File | undefined) => {
     if (file === undefined || c === undefined) return;
-    await run(async () => countsApi.attach(c.id, 2, file.name, file.type === '' ? 'application/pdf' : file.type, await fileToBase64(file)), 'inv.count.attached');
+    await run(
+      async () => countsApi.attach(c.id, 2, file.name, file.type === '' ? 'application/pdf' : file.type, await fileToBase64(file)),
+      'inv.count.attached',
+    );
   };
   const checks = c !== undefined && s !== undefined ? finalizeChecks(c, s, c.minutesFileId != null) : [];
   const minusRows = rows.filter((d) => Number(d.diffQty) < 0 && Number(d.diffQty) + Number(d.lotCorrectionQty) < 0);
@@ -49,7 +63,9 @@ export function CountFinalizePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.countSection')} › {t('menu.counts')} › {t('inv.count.finalizeTitle')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.countSection')} › {t('menu.counts')} › {t('inv.count.finalizeTitle')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('inv.count.finalizeTitle')}</h1>
@@ -58,23 +74,38 @@ export function CountFinalizePage() {
         {c !== undefined && (
           <div className="actions">
             {c.status >= CountStatus.CountingClosed && (
-              <button type="button" className="btn ghost" onClick={() => void run(async () => saveInventoryFile(await countsApi.printMinutes(c.id)), 'inv.count.printed')}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void run(async () => saveInventoryFile(await countsApi.printMinutes(c.id)), 'inv.count.printed')}
+              >
                 {t('inv.count.printMinutes')}
               </button>
             )}
             {c.status === CountStatus.Settled && (
-              <button type="button" className="btn" disabled={checks.some((x) => !x.ok)}
-                onClick={() => void run(async () => {
-                  const r = await countsApi.finalize(c.id, c.rowVersion);
-                  if (r.warning != null) notify(r.warning);
-                }, 'inv.fin.done')}>{t('inv.fin.finalize')}</button>
+              <button
+                type="button"
+                className="btn"
+                disabled={checks.some((x) => !x.ok)}
+                onClick={() =>
+                  void run(async () => {
+                    const r = await countsApi.finalize(c.id, c.rowVersion);
+                    if (r.warning != null) notify(r.warning);
+                  }, 'inv.fin.done')
+                }
+              >
+                {t('inv.fin.finalize')}
+              </button>
             )}
           </div>
         )}
       </div>
       <div className="chips-row">
-        <CountSelect value={countId} onChange={(id) => setParams(id === undefined ? {} : { count: String(id) }, { replace: true })}
-          minStatus={CountStatus.CountingClosed} />
+        <CountSelect
+          value={countId}
+          onChange={(id) => setParams(id === undefined ? {} : { count: String(id) }, { replace: true })}
+          minStatus={CountStatus.CountingClosed}
+        />
         {c !== undefined && <span className={`pill ${countStatusTone(c.status)}`}>{t(countStatusLabel(c.status))}</span>}
       </div>
       {c !== undefined && s !== undefined && (
@@ -82,17 +113,25 @@ export function CountFinalizePage() {
           <section className="card">
             <div className="node-form">
               <h2 className="form-title">{`${c.number} · ${c.warehouseCode}`}</h2>
-              <p className="muted small">
-                {c.commission.map((m) => `${m.name} (${t(roleLabel(m.role))})`).join(' · ')}
-              </p>
+              <p className="muted small">{c.commission.map((m) => `${m.name} (${t(roleLabel(m.role))})`).join(' · ')}</p>
               <h3>{t('inv.fin.checks')}</h3>
               <ul className="check-list">
-                {checks.map((x) => <li key={x.key} className={x.ok ? 'ok' : 'bad'}>{`${x.ok ? '✓' : '✗'} ${t(x.key, { threshold: money(s.summary.approvalThreshold ?? 0) })}`}</li>)}
+                {checks.map((x) => (
+                  <li
+                    key={x.key}
+                    className={x.ok ? 'ok' : 'bad'}
+                  >{`${x.ok ? '✓' : '✗'} ${t(x.key, { threshold: money(s.summary.approvalThreshold ?? 0) })}`}</li>
+                ))}
               </ul>
               {c.status !== CountStatus.Finalized && (
                 <label className="picker">
                   <span className="muted small">{t(c.minutesFileId == null ? 'inv.fin.attachMinutes' : 'inv.fin.replaceMinutes')}</span>
-                  <input type="file" accept="application/pdf,image/*" aria-label={t('inv.fin.attachMinutes')} onChange={(e) => void upload(e.target.files?.[0])} />
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    aria-label={t('inv.fin.attachMinutes')}
+                    onChange={(e) => void upload(e.target.files?.[0])}
+                  />
                 </label>
               )}
               <h3>{t('inv.fin.signatures')}</h3>
@@ -101,7 +140,10 @@ export function CountFinalizePage() {
                   {c.commission.map((m) => (
                     <tr key={m.employeeId}>
                       <td>{m.name}</td>
-                      <td>{t(roleLabel(m.role))}{m.role === CommissionRole.Attends ? ` · ${t('inv.fin.keeperSigns')}` : ''}</td>
+                      <td>
+                        {t(roleLabel(m.role))}
+                        {m.role === CommissionRole.Attends ? ` · ${t('inv.fin.keeperSigns')}` : ''}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -110,13 +152,17 @@ export function CountFinalizePage() {
           </section>
           <section className="card">
             <div className="node-form">
-              <h2 className="form-title">{t('inv.fin.generated', { date: c.referenceAt == null ? '' : new Date(c.referenceAt).toLocaleDateString('ro-RO') })}</h2>
+              <h2 className="form-title">
+                {t('inv.fin.generated', { date: c.referenceAt == null ? '' : new Date(c.referenceAt).toLocaleDateString('ro-RO') })}
+              </h2>
               <table className="inline-table">
                 <thead>
                   <tr>
                     <th scope="col">{t('inv.fin.document')}</th>
                     <th scope="col">{t('inv.fin.content')}</th>
-                    <th scope="col" className="num">{t('inv.diff.value')}</th>
+                    <th scope="col" className="num">
+                      {t('inv.diff.value')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -150,9 +196,11 @@ export function CountFinalizePage() {
                   ))}
                 </tbody>
               </table>
-              {c.status === CountStatus.Finalized
-                ? <div className="banner">{t('inv.fin.finalized', { di: c.differenceNumber ?? '—', date: c.accountingDate ?? '' })}</div>
-                : <div className="banner dashed">{t('inv.fin.hint')}</div>}
+              {c.status === CountStatus.Finalized ? (
+                <div className="banner">{t('inv.fin.finalized', { di: c.differenceNumber ?? '—', date: c.accountingDate ?? '' })}</div>
+              ) : (
+                <div className="banner dashed">{t('inv.fin.hint')}</div>
+              )}
             </div>
           </section>
         </div>

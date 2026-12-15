@@ -72,7 +72,9 @@ export function useDiscountRule(id: number | undefined) {
 /** Rolurile care pot primi dreptul de a adauga o regula optionala. */
 export function useDiscountRoles(enabled = true) {
   return useQuery({
-    queryKey: [...discountKeys.all, 'roles'] as const, enabled, staleTime: 5 * 60_000,
+    queryKey: [...discountKeys.all, 'roles'] as const,
+    enabled,
+    staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/discount-roles', { signal })),
   });
 }
@@ -96,9 +98,10 @@ export function useDraftPricing(kind: DraftPricingKind, id: number | undefined) 
   return useQuery({
     queryKey: discountKeys.draftPricing(kind, id ?? 0),
     enabled: id !== undefined,
-    queryFn: async ({ signal }) => (kind === 'proforma'
-      ? unwrap(await api.GET('/api/sales/proformas/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal }))
-      : unwrap(await api.GET('/api/sales/invoices/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal }))),
+    queryFn: async ({ signal }) =>
+      kind === 'proforma'
+        ? unwrap(await api.GET('/api/sales/proformas/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal }))
+        : unwrap(await api.GET('/api/sales/invoices/{id}/pricing', { params: { path: { id: id ?? 0 } }, signal })),
   });
 }
 
@@ -188,16 +191,24 @@ export const discountsApi = {
     return unwrap(await api.POST('/api/sales/rebate-settlements/{id}/approve', { params: { path: { id } }, body: { id, rowVersion } }));
   },
   async rebateCredit(settlementId: number, reasonId: number, reasonNote: string | null, rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/rebate-settlements/{id}/credit-note', {
-      params: { path: { id: settlementId } }, body: { settlementId, reasonId, reasonNote, rowVersion, docDate: null },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/rebate-settlements/{id}/credit-note', {
+        params: { path: { id: settlementId } },
+        body: { settlementId, reasonId, reasonNote, rowVersion, docDate: null },
+      }),
+    );
   },
 };
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /** Bonusul in marfa al unei cantitati (V2 3.6.1): doar multiplii intregi ai cantitatii de cumparat, cu plafonul pe document. */
-export function freeGoodsQty(qty: number, buyQty: number, freeQty: number, maxFreeQty: number | null | undefined): { times: number; free: number; capped: boolean } {
+export function freeGoodsQty(
+  qty: number,
+  buyQty: number,
+  freeQty: number,
+  maxFreeQty: number | null | undefined,
+): { times: number; free: number; capped: boolean } {
   if (buyQty <= 0 || freeQty <= 0 || qty <= 0) return { times: 0, free: 0, capped: false };
   const times = Math.floor(qty / buyQty);
   const raw = times * freeQty;
@@ -211,7 +222,11 @@ export function freeGoodsEffectivePct(qty: number, free: number): number {
 }
 
 /** Pragul atins de un rulaj si rabatul lui (V2 3.11): retroactiv pe tot rulajul, altfel in trepte, doar peste fiecare prag. */
-export function rebateFor(turnover: number, tiers: readonly Pick<DiscountTier, 'threshold' | 'value'>[], retroactive: boolean): { pct: number; amount: number; next: number | null } {
+export function rebateFor(
+  turnover: number,
+  tiers: readonly Pick<DiscountTier, 'threshold' | 'value'>[],
+  retroactive: boolean,
+): { pct: number; amount: number; next: number | null } {
   const sorted = [...tiers].sort((a, b) => a.threshold - b.threshold);
   const reached = sorted.filter((x) => x.threshold <= turnover);
   const next = sorted.find((x) => x.threshold > turnover)?.threshold ?? null;

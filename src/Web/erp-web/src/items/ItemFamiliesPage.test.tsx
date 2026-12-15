@@ -21,12 +21,52 @@ vi.mock('./CnCodePicker', () => ({
 }));
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
-const family = { id: 3, code: 'APA', name: 'Apă', cnCode: '22011011', isActive: true, activeItems: 5, followingItems: 4, rowVersion: 'AAAA', axes: 'Mărime', variantCreationMode: 1, isLocked: false };
-const detail = {
-  id: 3, code: 'APA', name: 'Apă', cnCode: '22011011', isActive: true, rowVersion: 'AAAA', axis1AttributeId: 7, axis2AttributeId: null, axis3AttributeId: null, variantCreationMode: 1,
-  collapseSingleGroup: false, nameTemplate: null, skuTemplate: '{ITEM}-{AX1}', lockedAt: null, activeItems: 5, followingItems: 4, attributes: [], stockLevels: [], defaults: [],
+const family = {
+  id: 3,
+  code: 'APA',
+  name: 'Apă',
+  cnCode: '22011011',
+  isActive: true,
+  activeItems: 5,
+  followingItems: 4,
+  rowVersion: 'AAAA',
+  axes: 'Mărime',
+  variantCreationMode: 1,
+  isLocked: false,
 };
-const sizeAttribute = { id: 7, code: 'MARIME', name: 'Mărime', dataType: 3, valueListId: 2, valueListName: 'Mărimi', isActive: true, sortOrder: 10, axisFamilies: 1, rowVersion: 'CCCC' };
+const detail = {
+  id: 3,
+  code: 'APA',
+  name: 'Apă',
+  cnCode: '22011011',
+  isActive: true,
+  rowVersion: 'AAAA',
+  axis1AttributeId: 7,
+  axis2AttributeId: null,
+  axis3AttributeId: null,
+  variantCreationMode: 1,
+  collapseSingleGroup: false,
+  nameTemplate: null,
+  skuTemplate: '{ITEM}-{AX1}',
+  lockedAt: null,
+  activeItems: 5,
+  followingItems: 4,
+  attributes: [],
+  stockLevels: [],
+  defaults: [],
+};
+const sizeAttribute = {
+  id: 7,
+  code: 'MARIME',
+  name: 'Mărime',
+  dataType: 3,
+  valueListId: 2,
+  valueListName: 'Mărimi',
+  isActive: true,
+  sortOrder: 10,
+  axisFamilies: 1,
+  rowVersion: 'CCCC',
+};
 
 function renderPage(permissions: string[]) {
   const user = { permissions } as unknown as CurrentUser;
@@ -43,12 +83,23 @@ describe('familiile de articole', () => {
     get.mockReset();
     put.mockReset();
     put.mockResolvedValue(ok({ id: 3, rowVersion: 'BBBB', updatedItems: 4 }));
-    get.mockImplementation((path: string) => Promise.resolve(
-      path === '/api/core/item-families' ? ok([family])
-        : path === '/api/core/item-families/{id}' ? ok(detail)
-          : path === '/api/core/item-attributes' ? ok([sizeAttribute])
-            : path === '/api/core/value-lists/{id}' ? ok({ list: { id: 2, code: 'MARIMI', name: 'Mărimi', isActive: true, groups: 0, vals: 1, rowVersion: 'D' }, groups: [], values: [{ id: 9, valueListId: 2, code: 'M', name: 'M', isActive: true, sortOrder: 1, rowVersion: 'E' }] })
-              : ok({ willChange: 4, keepOwn: 1 })));
+    get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/api/core/item-families'
+          ? ok([family])
+          : path === '/api/core/item-families/{id}'
+            ? ok(detail)
+            : path === '/api/core/item-attributes'
+              ? ok([sizeAttribute])
+              : path === '/api/core/value-lists/{id}'
+                ? ok({
+                    list: { id: 2, code: 'MARIMI', name: 'Mărimi', isActive: true, groups: 0, vals: 1, rowVersion: 'D' },
+                    groups: [],
+                    values: [{ id: 9, valueListId: 2, code: 'M', name: 'M', isActive: true, sortOrder: 1, rowVersion: 'E' }],
+                  })
+                : ok({ willChange: 4, keepOwn: 1 }),
+      ),
+    );
   });
 
   it('arată familiile cu câte articole urmează codul NC8', async () => {
@@ -68,7 +119,18 @@ describe('familiile de articole', () => {
     await userEvent.type(screen.getByLabelText('Șablon SKU'), '{{ITEM}-{{AX1}');
     await userEvent.click(screen.getByRole('button', { name: 'Salvează' }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-    expect(put.mock.calls[0]?.[1]).toMatchObject({ body: { id: null, code: 'TRICOU', axis1AttributeId: 7, variantCreationMode: 2, skuTemplate: '{ITEM}-{AX1}', attributes: [], stockLevels: [], defaults: [] } });
+    expect(put.mock.calls[0]?.[1]).toMatchObject({
+      body: {
+        id: null,
+        code: 'TRICOU',
+        axis1AttributeId: 7,
+        variantCreationMode: 2,
+        skuTemplate: '{ITEM}-{AX1}',
+        attributes: [],
+        stockLevels: [],
+        defaults: [],
+      },
+    });
   });
 
   it('un cod NC8 schimbat arată întâi efectul și se salvează abia la confirmare', async () => {

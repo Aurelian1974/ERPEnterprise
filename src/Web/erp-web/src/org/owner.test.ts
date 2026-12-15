@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ownerFields, ownerFilters, ownerKey, ownerQuery, type OwnerOptions } from './owner';
 
 const options = (manageWholeCompany: boolean): OwnerOptions => ({
-  companyId: 3, companyName: 'Exemplu SRL', viewWholeCompany: manageWholeCompany, manageWholeCompany,
+  companyId: 3,
+  companyName: 'Exemplu SRL',
+  viewWholeCompany: manageWholeCompany,
+  manageWholeCompany,
   nodes: [
     { branchId: 5, locationId: null, parentBranchId: null, code: 'N', name: 'Punct Nord', isActive: true, canView: true, canManage: true },
     { branchId: null, locationId: 9, parentBranchId: 5, code: 'M', name: 'Magazin', isActive: true, canView: true, canManage: true },
@@ -12,7 +15,12 @@ const options = (manageWholeCompany: boolean): OwnerOptions => ({
 
 describe('proprietarul articolelor și partenerilor', () => {
   it('cheia trece în câmpurile comenzii și înapoi', () => {
-    for (const [level, node] of [[0, null], [1, null], [2, 5], [3, 9]] as const) {
+    for (const [level, node] of [
+      [0, null],
+      [1, null],
+      [2, 5],
+      [3, 9],
+    ] as const) {
       const fields = ownerFields(ownerKey(level, node));
       expect([fields.ownerLevel, fields.ownerNodeId]).toEqual([level, node]);
     }

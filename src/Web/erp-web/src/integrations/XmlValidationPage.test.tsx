@@ -23,13 +23,16 @@ vi.mock('../api/download', () => ({
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
-const creditNote = '<?xml version="1.0"?><CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"><cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode></CreditNote>';
+const creditNote =
+  '<?xml version="1.0"?><CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"><cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode></CreditNote>';
 
 function renderPage() {
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
-        <NotifierProvider><XmlValidationPage /></NotifierProvider>
+        <NotifierProvider>
+          <XmlValidationPage />
+        </NotifierProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );
@@ -67,7 +70,10 @@ describe('XmlValidationPage (i4-01)', () => {
     expect(screen.getByLabelText('Validator')).toHaveValue('1');
     await userEvent.click(screen.getByRole('button', { name: 'PDF fără validare' }));
     await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(pdf, 'FA-1-nevalidat.pdf'));
-    expect(post).toHaveBeenCalledWith('/api/integrations/anaf/xml/pdf', expect.objectContaining({ body: expect.objectContaining({ standard: 1, validate: false }) }));
+    expect(post).toHaveBeenCalledWith(
+      '/api/integrations/anaf/xml/pdf',
+      expect.objectContaining({ body: expect.objectContaining({ standard: 1, validate: false }) }),
+    );
   });
 
   it('detects the standard from the root element', () => {

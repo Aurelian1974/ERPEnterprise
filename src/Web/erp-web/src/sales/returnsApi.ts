@@ -126,9 +126,12 @@ export const returnsApi = {
     return unwrap(await api.POST('/api/sales/returns/{id}/receive', { ...byId(id), body: { id, lines: lines === null ? null : [...lines], rowVersion } }));
   },
   async decide(id: number, lines: readonly { lineId: number; disposition: number; note: string | null }[], rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/returns/{id}/disposition', {
-      ...byId(id), body: { id, lines: lines.map((l) => ({ ...l, disposition: l.disposition as S['ReturnDisposition'] })), rowVersion },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/returns/{id}/disposition', {
+        ...byId(id),
+        body: { id, lines: lines.map((l) => ({ ...l, disposition: l.disposition as S['ReturnDisposition'] })), rowVersion },
+      }),
+    );
   },
   async creditNote(id: number) {
     return unwrap(await api.POST('/api/sales/returns/{id}/credit-note', { ...byId(id), body: { returnId: id } }));
@@ -142,9 +145,12 @@ export const returnsApi = {
     return unwrap(await api.PUT('/api/sales/return-settings', { body }));
   },
   async reverse(invoiceId: number, reasonId: number, reasonNote: string | null, lines: readonly { invoiceLineId: number; qtyBase: number }[] | null = null) {
-    return unwrap(await api.POST('/api/sales/invoices/{id}/reversal', {
-      ...byId(invoiceId), body: { invoiceId, reasonId, reasonNote, lines: lines === null ? null : [...lines] },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/invoices/{id}/reversal', {
+        ...byId(invoiceId),
+        body: { invoiceId, reasonId, reasonNote, lines: lines === null ? null : [...lines] },
+      }),
+    );
   },
   async reverseAndReinvoice(invoiceId: number, reasonId: number, reasonNote: string | null) {
     return unwrap(await api.POST('/api/sales/invoices/{id}/reverse-and-reinvoice', { ...byId(invoiceId), body: { invoiceId, reasonId, reasonNote } }));
@@ -153,7 +159,9 @@ export const returnsApi = {
     return unwrap(await api.POST('/api/sales/invoices/{id}/reinvoice', byId(invoiceId)));
   },
   async priceDifference(invoiceId: number, reasonId: number, reasonNote: string | null, lines: readonly PriceDifferenceInput[]) {
-    return unwrap(await api.POST('/api/sales/invoices/{id}/price-difference', { ...byId(invoiceId), body: { invoiceId, reasonId, reasonNote, lines: [...lines] } }));
+    return unwrap(
+      await api.POST('/api/sales/invoices/{id}/price-difference', { ...byId(invoiceId), body: { invoiceId, reasonId, reasonNote, lines: [...lines] } }),
+    );
   },
   async valueCredit(body: CreateValueCredit) {
     return unwrap(await api.POST('/api/sales/credit-notes/value', { body }));
@@ -205,12 +213,21 @@ export function creditOriginals(invoice: {
   return [...found].map(([id, number]) => ({ id, number }));
 }
 
-export interface ReturnLineDraft { readonly lineId: number; readonly qty: string; readonly max: number }
+export interface ReturnLineDraft {
+  readonly lineId: number;
+  readonly qty: string;
+  readonly max: number;
+}
 
 /** Liniile alese ale unui retur din aviz: cantitate pozitiva, cel mult ce a ramas de returnat; macar o linie. */
 export function returnLineErrors(lines: readonly ReturnLineDraft[]) {
   const chosen = lines.filter((l) => l.qty.trim() !== '');
-  const bad = chosen.filter((l) => { const v = parseNumber(l.qty); return Number.isNaN(v) || v <= 0 || v > l.max; }).map((l) => l.lineId);
+  const bad = chosen
+    .filter((l) => {
+      const v = parseNumber(l.qty);
+      return Number.isNaN(v) || v <= 0 || v > l.max;
+    })
+    .map((l) => l.lineId);
   return { none: chosen.length === 0, bad };
 }
 
@@ -223,7 +240,10 @@ export function priceDifferenceError(text: string, unitPrice: number) {
 
 /** Valoarea creditata de o diferenta de pret, pentru previzualizare (valoarea salvata e calculata pe server). */
 export function priceDifferenceNet(lines: readonly { qty: number; difference: string }[]) {
-  return lines.reduce((sum, l) => { const v = parseNumber(l.difference); return l.difference.trim() === '' || Number.isNaN(v) ? sum : sum + Math.round(l.qty * v * 100) / 100; }, 0);
+  return lines.reduce((sum, l) => {
+    const v = parseNumber(l.difference);
+    return l.difference.trim() === '' || Number.isNaN(v) ? sum : sum + Math.round(l.qty * v * 100) / 100;
+  }, 0);
 }
 
 /** Erorile politicii de retur: cod si nume, 1–3650 zile, valabilitatea autorizarii 1–365, taxa 0–100 %. */

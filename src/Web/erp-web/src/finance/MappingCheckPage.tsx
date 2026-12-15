@@ -31,37 +31,81 @@ export function MappingCheckPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.mappingCheck')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.mappingCheck')}
+      </div>
       <div className="head">
-        <div><h1>{t('check.title')}</h1><div className="sub2">{t('check.subtitle')}</div></div>
-        <div className="actions"><ChartPicker value={chartId} onChange={setPicked} /></div>
+        <div>
+          <h1>{t('check.title')}</h1>
+          <div className="sub2">{t('check.subtitle')}</div>
+        </div>
+        <div className="actions">
+          <ChartPicker value={chartId} onChange={setPicked} />
+        </div>
       </div>
       {check.isError && <LoadError message={check.error.message} onRetry={() => void check.refetch()} />}
-      {charts.data !== undefined && charts.data.length === 0 ? <p className="muted">{t('map.noCharts')}</p> : c !== undefined && (
-        <>
-          <div className="kpi-row">
-            <div className="kpi"><div className="kpi-label">{t('check.dead')}</div><div className="kpi-value">{dead.length}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('check.overlaps')}</div><div className="kpi-value">{other.length}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('check.withoutSource')}</div><div className="kpi-value">{c.accountsWithoutSource.length}</div>
-              <div className="muted small">{t('check.informative')}</div></div>
-          </div>
-          <section className="card" aria-label={t('check.dead')}>
-            <h2>{t('check.dead')}</h2>
-            {dead.length === 0 ? <p className="muted">{t('check.noDead')}</p> : (
-              <ul>{dead.map((o) => <li key={`${o.winnerId}-${o.loserId}`}>{t('check.deadLine', { loser: o.loserPriority, winner: o.winnerPriority, accounts: o.commonAccounts.join(', ') })}</li>)}</ul>
-            )}
-            <h2>{t('check.overlaps')}</h2>
-            {other.length === 0 ? <p className="muted">{t('check.noOverlaps')}</p> : (
-              <ul>{other.map((o) => <li key={`${o.winnerId}-${o.loserId}`}>{t('check.overlapLine', { winner: o.winnerPriority, loser: o.loserPriority, accounts: o.commonAccounts.slice(0, 12).join(', ') })}</li>)}</ul>
-            )}
-            <h2>{t('check.withoutSource')}</h2>
-            {c.accountsWithoutSource.length === 0 ? <p className="muted">{t('check.allHaveSource')}</p> : (
-              <ul>{c.accountsWithoutSource.map((a) => <li key={a.id}><span className="mono">{a.code}</span> {a.name}</li>)}</ul>
-            )}
-            <p className="muted small">{t('check.laterHint')}</p>
-          </section>
-          {canManage && chartId !== undefined && <AltRecalculationSection chartId={chartId} />}
-        </>
+      {charts.data !== undefined && charts.data.length === 0 ? (
+        <p className="muted">{t('map.noCharts')}</p>
+      ) : (
+        c !== undefined && (
+          <>
+            <div className="kpi-row">
+              <div className="kpi">
+                <div className="kpi-label">{t('check.dead')}</div>
+                <div className="kpi-value">{dead.length}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('check.overlaps')}</div>
+                <div className="kpi-value">{other.length}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('check.withoutSource')}</div>
+                <div className="kpi-value">{c.accountsWithoutSource.length}</div>
+                <div className="muted small">{t('check.informative')}</div>
+              </div>
+            </div>
+            <section className="card" aria-label={t('check.dead')}>
+              <h2>{t('check.dead')}</h2>
+              {dead.length === 0 ? (
+                <p className="muted">{t('check.noDead')}</p>
+              ) : (
+                <ul>
+                  {dead.map((o) => (
+                    <li key={`${o.winnerId}-${o.loserId}`}>
+                      {t('check.deadLine', { loser: o.loserPriority, winner: o.winnerPriority, accounts: o.commonAccounts.join(', ') })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h2>{t('check.overlaps')}</h2>
+              {other.length === 0 ? (
+                <p className="muted">{t('check.noOverlaps')}</p>
+              ) : (
+                <ul>
+                  {other.map((o) => (
+                    <li key={`${o.winnerId}-${o.loserId}`}>
+                      {t('check.overlapLine', { winner: o.winnerPriority, loser: o.loserPriority, accounts: o.commonAccounts.slice(0, 12).join(', ') })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h2>{t('check.withoutSource')}</h2>
+              {c.accountsWithoutSource.length === 0 ? (
+                <p className="muted">{t('check.allHaveSource')}</p>
+              ) : (
+                <ul>
+                  {c.accountsWithoutSource.map((a) => (
+                    <li key={a.id}>
+                      <span className="mono">{a.code}</span> {a.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="muted small">{t('check.laterHint')}</p>
+            </section>
+            {canManage && chartId !== undefined && <AltRecalculationSection chartId={chartId} />}
+          </>
+        )
       )}
     </div>
   );

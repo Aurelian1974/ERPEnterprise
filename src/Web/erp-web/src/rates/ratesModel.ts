@@ -67,12 +67,19 @@ export function rateRows(data: Pick<ExchangeRates, 'from' | 'to' | 'bnrRates' | 
   const days = daysDesc(data.from, data.to);
   return days.map((day) => {
     const rates = byDay.get(day) ?? new Map<string, BnrRate>();
-    const earlier = [...byDay.keys()].filter((d) => d < day).sort().at(-1) ?? previous;
+    const earlier =
+      [...byDay.keys()]
+        .filter((d) => d < day)
+        .sort()
+        .at(-1) ?? previous;
     return {
       day,
       rates,
       documentsRateDay: earlier,
-      importedAt: [...rates.values()].map((r) => r.importedAt).sort().at(-1),
+      importedAt: [...rates.values()]
+        .map((r) => r.importedAt)
+        .sort()
+        .at(-1),
     };
   });
 }

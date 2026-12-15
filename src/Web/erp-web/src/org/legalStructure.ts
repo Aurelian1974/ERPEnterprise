@@ -33,24 +33,34 @@ export function controllingHolder(tree: OrgTree, companyId: number): Shareholdin
 }
 
 const normalizeAddress = (text: string) =>
-  text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleUpperCase('ro-RO').replace(/[^A-Z0-9]/g, '');
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleUpperCase('ro-RO')
+    .replace(/[^A-Z0-9]/g, '');
 
 /** Cheia adresei fizice: localitatea (codul SIRUTA sau numele) si adresa fara majuscule, diacritice, spatii si punctuatie. */
 export const addressKey = (address: string, city: string, citySirutaCode: number | null) =>
   `${citySirutaCode ?? normalizeAddress(city)}|${normalizeAddress(address)}`;
 
-interface Place { readonly key: string; readonly id: string; readonly text: string }
+interface Place {
+  readonly key: string;
+  readonly id: string;
+  readonly text: string;
+}
 
 /** Toate sediile cu adresa (sediile sociale si sediile secundare active), pentru notele „aceeasi adresa cu ...”. */
 function places(tree: OrgTree): Map<string, Place[]> {
   const companyName = new Map(tree.companies.map((c) => [c.id, c.name]));
   const all: Place[] = [
     ...tree.companies.map((c) => ({ key: addressKey(c.address, c.city, c.citySirutaCode), id: `c-${c.id}`, text: t('legal.same.seat', { company: c.name }) })),
-    ...tree.branches.filter((b) => b.isActive).map((b) => ({
-      key: addressKey(b.address, b.city, b.citySirutaCode),
-      id: `b-${b.id}`,
-      text: t(b.branchKind === 1 ? 'legal.same.subsidiary' : 'legal.same.workPoint', { name: b.name, company: companyName.get(b.companyId) ?? '' }),
-    })),
+    ...tree.branches
+      .filter((b) => b.isActive)
+      .map((b) => ({
+        key: addressKey(b.address, b.city, b.citySirutaCode),
+        id: `b-${b.id}`,
+        text: t(b.branchKind === 1 ? 'legal.same.subsidiary' : 'legal.same.workPoint', { name: b.name, company: companyName.get(b.companyId) ?? '' }),
+      })),
   ];
   const byKey = new Map<string, Place[]>();
   for (const place of all) {
@@ -67,25 +77,35 @@ const shortVariant = (status: number | null) => (status === null ? '' : t(`legal
 
 /** Textul statusului fiscal, cu numele explicit al CIF-ului folosit (al firmei, al sucursalei, al sediului desemnat sau propriu). */
 export function fiscalStatusText(status: FiscalStatus, branch: Branch, company: Company, branches: ReadonlyMap<number, Branch>): string {
-  const cifName = status.cifBranchId === null ? '' : branches.get(status.cifBranchId)?.name ?? '';
+  const cifName = status.cifBranchId === null ? '' : (branches.get(status.cifBranchId)?.name ?? '');
   const parent = branch.parentBranchId === null ? undefined : branches.get(branch.parentBranchId);
   const newSince = status.newSince === null ? '' : t('legal.newSince', { year: status.newSince.slice(0, 4) });
   switch (status.status) {
-    case 1: return t('legal.status.1', { name: branch.name });
-    case 2: return branch.employeeCount === 0 ? t('legal.status.2zero') : t('legal.status.2', { count: branch.employeeCount });
-    case 3: return t('legal.status.3', { company: company.name });
-    case 4: return t('legal.status.4', { name: cifName });
-    case 5: return t('legal.status.5', { name: cifName }) + newSince;
-    case 6: return t('legal.status.6', { city: branch.city, name: cifName }) + newSince;
-    case 7: return t('legal.status.7', { name: cifName });
-    case 8: return t('legal.status.8', { city: branch.city });
-    case 9: return t('legal.status.9', {
-      company: company.name,
-      parent: parent?.name ?? '',
-      a: shortVariant(status.companyVariantStatus),
-      b: shortVariant(status.branchVariantStatus),
-    });
-    default: return t('legal.status.10');
+    case 1:
+      return t('legal.status.1', { name: branch.name });
+    case 2:
+      return branch.employeeCount === 0 ? t('legal.status.2zero') : t('legal.status.2', { count: branch.employeeCount });
+    case 3:
+      return t('legal.status.3', { company: company.name });
+    case 4:
+      return t('legal.status.4', { name: cifName });
+    case 5:
+      return t('legal.status.5', { name: cifName }) + newSince;
+    case 6:
+      return t('legal.status.6', { city: branch.city, name: cifName }) + newSince;
+    case 7:
+      return t('legal.status.7', { name: cifName });
+    case 8:
+      return t('legal.status.8', { city: branch.city });
+    case 9:
+      return t('legal.status.9', {
+        company: company.name,
+        parent: parent?.name ?? '',
+        a: shortVariant(status.companyVariantStatus),
+        b: shortVariant(status.branchVariantStatus),
+      });
+    default:
+      return t('legal.status.10');
   }
 }
 
@@ -109,15 +129,23 @@ export function buildLegalStructure(tree: OrgTree, companyId: number): LegalNode
   const branchNode = (b: Branch, c: Company): LegalNode => {
     const parent = b.parentBranchId === null ? undefined : branches.get(b.parentBranchId);
     const status = statuses.get(b.id);
-    const tag = b.branchKind === 1
-      ? t('legal.tag.subsidiary', { company: c.name })
-      : parent === undefined ? t('legal.tag.workPoint', { company: c.name }) : t('legal.tag.subsidiaryWorkPoint', { parent: parent.name, company: c.name });
-    const detail = b.branchKind === 1
-      ? [b.city, b.tradeRegisterNo === null ? undefined : t('legal.tradeRegister', { no: b.tradeRegisterNo })].filter(Boolean).join(' — ')
-      : `${b.city}, ${employees(b)}`;
-    const children = b.branchKind === 1
-      ? tree.branches.filter((p) => p.isActive && p.parentBranchId === b.id).sort(byName).map((p) => branchNode(p, c))
-      : [];
+    const tag =
+      b.branchKind === 1
+        ? t('legal.tag.subsidiary', { company: c.name })
+        : parent === undefined
+          ? t('legal.tag.workPoint', { company: c.name })
+          : t('legal.tag.subsidiaryWorkPoint', { parent: parent.name, company: c.name });
+    const detail =
+      b.branchKind === 1
+        ? [b.city, b.tradeRegisterNo === null ? undefined : t('legal.tradeRegister', { no: b.tradeRegisterNo })].filter(Boolean).join(' — ')
+        : `${b.city}, ${employees(b)}`;
+    const children =
+      b.branchKind === 1
+        ? tree.branches
+            .filter((p) => p.isActive && p.parentBranchId === b.id)
+            .sort(byName)
+            .map((p) => branchNode(p, c))
+        : [];
     return {
       key: `b-${b.id}`,
       tag,
@@ -142,10 +170,20 @@ export function buildLegalStructure(tree: OrgTree, companyId: number): LegalNode
       children: [],
     };
     const own = tree.branches.filter((b) => b.isActive && b.companyId === c.id && b.parentBranchId === null);
-    const workPoints = own.filter((b) => b.branchKind === 2).sort(byName).map((b) => branchNode(b, c));
-    const subsidiaryBranches = own.filter((b) => b.branchKind === 1).sort(byName).map((b) => branchNode(b, c));
-    const held = tree.shareholdings.filter((s) => s.holderCompanyId === c.id).sort((a, b) => percentValue(b) - percentValue(a) || a.heldCompanyName.localeCompare(b.heldCompanyName, 'ro'));
-    const subsidiaries = held.filter(isControl).map((s) => companyNode(s.heldCompanyId, s.heldCompanyName, t('legal.tag.subsidiaryCompany', { mother: c.name, percent: percentText(s) })));
+    const workPoints = own
+      .filter((b) => b.branchKind === 2)
+      .sort(byName)
+      .map((b) => branchNode(b, c));
+    const subsidiaryBranches = own
+      .filter((b) => b.branchKind === 1)
+      .sort(byName)
+      .map((b) => branchNode(b, c));
+    const held = tree.shareholdings
+      .filter((s) => s.holderCompanyId === c.id)
+      .sort((a, b) => percentValue(b) - percentValue(a) || a.heldCompanyName.localeCompare(b.heldCompanyName, 'ro'));
+    const subsidiaries = held
+      .filter(isControl)
+      .map((s) => companyNode(s.heldCompanyId, s.heldCompanyName, t('legal.tag.subsidiaryCompany', { mother: c.name, percent: percentText(s) })));
     const participations = held.filter((s) => !isControl(s)).map((s) => participationNode(s, c.name));
     return [seat, ...workPoints, ...subsidiaryBranches, ...subsidiaries, ...participations];
   };
@@ -163,9 +201,10 @@ export function buildLegalStructure(tree: OrgTree, companyId: number): LegalNode
 
   function participationNode(s: Shareholding, holderName: string): LegalNode {
     const mother = controllingHolder(tree, s.heldCompanyId);
-    const notes = mother === undefined
-      ? [t('legal.notSubsidiary', { percent: percentText(s) })]
-      : [t('legal.notSubsidiaryOf', { holder: holderName, held: s.heldCompanyName, mother: mother.holderName, percent: percentText(mother) })];
+    const notes =
+      mother === undefined
+        ? [t('legal.notSubsidiary', { percent: percentText(s) })]
+        : [t('legal.notSubsidiaryOf', { holder: holderName, held: s.heldCompanyName, mother: mother.holderName, percent: percentText(mother) })];
     // Firma detinuta fara firma-mama in instalare isi arata aici structura (altfel apare sub firma-mama).
     const node = mother === undefined ? companyNode(s.heldCompanyId, s.heldCompanyName, '') : undefined;
     return {
@@ -181,39 +220,42 @@ export function buildLegalStructure(tree: OrgTree, companyId: number): LegalNode
   }
 
   const mother = controllingHolder(tree, companyId);
-  const rootTag = mother === undefined
-    ? t('legal.tag.mother')
-    : t('legal.tag.subsidiaryCompany', { mother: mother.holderName, percent: percentText(mother) });
+  const rootTag = mother === undefined ? t('legal.tag.mother') : t('legal.tag.subsidiaryCompany', { mother: mother.holderName, percent: percentText(mother) });
   const root = companyNode(companyId, company.name, rootTag);
 
   // Societatile din afara grupului care detin parti din firmele afisate.
   const external = tree.shareholdings.filter((s) => s.holderCompanyId === null && shown.has(s.heldCompanyId));
-  const outside = [...new Set(external.map((s) => s.holderName))].sort((a, b) => a.localeCompare(b, 'ro')).map((holder): LegalNode => {
-    const own = external.filter((s) => s.holderName === holder);
-    const country = own[0]?.externalHolderCountryCode ?? '';
-    return {
-      key: `x-${holder}`,
-      tag: t('legal.tag.outside'),
-      name: holder,
-      detail: country,
-      status: undefined,
-      warning: false,
-      notes: [],
-      children: own.map((s) => {
-        const heldMother = controllingHolder(tree, s.heldCompanyId);
-        return {
-          key: `p-${s.id}`,
-          tag: t('legal.tag.participation', { percent: percentText(s), holder }),
-          name: s.heldCompanyName,
-          detail: undefined,
-          status: undefined,
-          warning: false,
-          notes: heldMother === undefined ? [] : [t('legal.remainsSubsidiary', { held: s.heldCompanyName, mother: heldMother.holderName, percent: percentText(heldMother) })],
-          children: [],
-        };
-      }),
-    };
-  });
+  const outside = [...new Set(external.map((s) => s.holderName))]
+    .sort((a, b) => a.localeCompare(b, 'ro'))
+    .map((holder): LegalNode => {
+      const own = external.filter((s) => s.holderName === holder);
+      const country = own[0]?.externalHolderCountryCode ?? '';
+      return {
+        key: `x-${holder}`,
+        tag: t('legal.tag.outside'),
+        name: holder,
+        detail: country,
+        status: undefined,
+        warning: false,
+        notes: [],
+        children: own.map((s) => {
+          const heldMother = controllingHolder(tree, s.heldCompanyId);
+          return {
+            key: `p-${s.id}`,
+            tag: t('legal.tag.participation', { percent: percentText(s), holder }),
+            name: s.heldCompanyName,
+            detail: undefined,
+            status: undefined,
+            warning: false,
+            notes:
+              heldMother === undefined
+                ? []
+                : [t('legal.remainsSubsidiary', { held: s.heldCompanyName, mother: heldMother.holderName, percent: percentText(heldMother) })],
+            children: [],
+          };
+        }),
+      };
+    });
   return [root, ...outside];
 }
 

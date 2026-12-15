@@ -13,7 +13,17 @@ import { GenerationWizard, type GenerationPickInput } from '../transactions/Gene
 import { OrderView, moneyText, pctText, useOrders } from './ordersApi';
 import { problemText } from './purchasingApi';
 import {
-  ReceiptStatus, STATUS_LABEL, STATUS_PILL, netByCurrency, receiptKeys, receiptApi, receiptLabel, todayRows, useDeliveryNotes, useReceipts, type TodayRow,
+  ReceiptStatus,
+  STATUS_LABEL,
+  STATUS_PILL,
+  netByCurrency,
+  receiptKeys,
+  receiptApi,
+  receiptLabel,
+  todayRows,
+  useDeliveryNotes,
+  useReceipts,
+  type TodayRow,
 } from './receiptsApi';
 import { todayIso } from '../format/date';
 
@@ -25,15 +35,23 @@ const today = () => todayIso();
 
 const matches = (row: TodayRow, filter: Filter) => {
   switch (filter) {
-    case 'overdue': return row.state === 'overdue';
-    case 'notes': return row.state === 'noteArrived';
-    case 'working': return row.state === 'counting' || row.state === 'draft';
-    default: return true;
+    case 'overdue':
+      return row.state === 'overdue';
+    case 'notes':
+      return row.state === 'noteArrived';
+    case 'working':
+      return row.state === 'counting' || row.state === 'draft';
+    default:
+      return true;
   }
 };
 
 const STATE_PILL: Record<TodayRow['state'], string> = {
-  overdue: 'pill bad', expected: 'pill info', noteArrived: 'pill warn', counting: 'pill info', draft: 'pill warn',
+  overdue: 'pill bad',
+  expected: 'pill info',
+  noteArrived: 'pill warn',
+  counting: 'pill info',
+  draft: 'pill warn',
 };
 
 /**
@@ -59,12 +77,15 @@ export function PurchaseReceiptsPage() {
     return all.filter((r) => matches(r, filter) && (needle === '' || r.search.includes(needle)));
   }, [all, filter, search]);
 
-  const warehouseName = (id: number | null) => (id === null ? '—' : warehouses.data?.warehouses.find((w) => w.id === id)?.code ?? `#${id}`);
+  const warehouseName = (id: number | null) => (id === null ? '—' : (warehouses.data?.warehouses.find((w) => w.id === id)?.code ?? `#${id}`));
   const validatedToday = (receipts.data ?? []).filter((r) => r.status === ReceiptStatus.validated && r.receiptDate === day);
   const working = all.filter((r) => r.state === 'counting' || r.state === 'draft');
   const recent = useMemo(
-    () => (receipts.data ?? []).filter((r) => r.status === ReceiptStatus.validated || r.status === ReceiptStatus.reversed)
-      .sort((a, b) => b.receiptDate.localeCompare(a.receiptDate) || b.id - a.id).slice(0, 10),
+    () =>
+      (receipts.data ?? [])
+        .filter((r) => r.status === ReceiptStatus.validated || r.status === ReceiptStatus.reversed)
+        .sort((a, b) => b.receiptDate.localeCompare(a.receiptDate) || b.id - a.id)
+        .slice(0, 10),
     [receipts.data],
   );
   const expected = all.filter((r) => r.state === 'overdue' || r.state === 'expected');
@@ -74,15 +95,25 @@ export function PurchaseReceiptsPage() {
 
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › {t('menu.receipts.purch')}</div>
+      <div className="crumb">
+        {t('module.Purchasing')} › {t('menu.receipts.purch')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('purch.receipt.today.title')}</h1>
           <div className="sub2">{t('purch.receipt.today.subtitle')}</div>
         </div>
         <div className="actions">
-          {can('Purch.DeliveryNote.Manage') && <button type="button" className="btn" onClick={() => setWizard('note')}>{t('purch.receipt.today.newNote')}</button>}
-          {can('Purch.Receipt.Edit') && <button type="button" className="btn primary" onClick={() => setWizard('receipt')}>{t('purch.receipt.today.newReceipt')}</button>}
+          {can('Purch.DeliveryNote.Manage') && (
+            <button type="button" className="btn" onClick={() => setWizard('note')}>
+              {t('purch.receipt.today.newNote')}
+            </button>
+          )}
+          {can('Purch.Receipt.Edit') && (
+            <button type="button" className="btn primary" onClick={() => setWizard('receipt')}>
+              {t('purch.receipt.today.newReceipt')}
+            </button>
+          )}
         </div>
       </div>
       <div className="kpi-row compact">
@@ -94,7 +125,12 @@ export function PurchaseReceiptsPage() {
         <button type="button" className="kpi link-card" onClick={() => setFilter('notes')}>
           <span className="kpi-label">{t('purch.receipt.today.kpi.notes')}</span>
           <span className="kpi-value">{notesRows.length}</span>
-          <span className="muted small">{notesRows.slice(0, 2).map((r) => r.noteNumber).join(' · ') || t('purch.receipt.today.kpi.none')}</span>
+          <span className="muted small">
+            {notesRows
+              .slice(0, 2)
+              .map((r) => r.noteNumber)
+              .join(' · ') || t('purch.receipt.today.kpi.none')}
+          </span>
         </button>
         <button type="button" className="kpi link-card" onClick={() => setFilter('working')}>
           <span className="kpi-label">{t('purch.receipt.today.kpi.working')}</span>
@@ -104,7 +140,13 @@ export function PurchaseReceiptsPage() {
         <div className="kpi">
           <span className="kpi-label">{t('purch.receipt.today.kpi.validated')}</span>
           <span className="kpi-value">{validatedToday.length}</span>
-          <span className="muted small">{validatedToday.length === 0 ? t('purch.receipt.today.kpi.none') : netByCurrency(validatedToday).map((x) => `${moneyText(x.amount)} ${x.currency}`).join(' + ')}</span>
+          <span className="muted small">
+            {validatedToday.length === 0
+              ? t('purch.receipt.today.kpi.none')
+              : netByCurrency(validatedToday)
+                  .map((x) => `${moneyText(x.amount)} ${x.currency}`)
+                  .join(' + ')}
+          </span>
         </div>
       </div>
 
@@ -112,8 +154,14 @@ export function PurchaseReceiptsPage() {
 
       <section className="card">
         <div className="toolbar-row">
-          <input className="cell-input search" type="search" value={search} placeholder={t('purch.receipt.today.search')} aria-label={t('purch.receipt.today.search')}
-            onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className="cell-input search"
+            type="search"
+            value={search}
+            placeholder={t('purch.receipt.today.search')}
+            aria-label={t('purch.receipt.today.search')}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <div className="chips-row" role="group" aria-label={t('purch.receipt.today.filters')}>
             {FILTERS.map((key) => (
               <button key={key} type="button" className={filter === key ? 'chip on' : 'chip'} aria-pressed={filter === key} onClick={() => setFilter(key)}>
@@ -122,14 +170,26 @@ export function PurchaseReceiptsPage() {
             ))}
           </div>
         </div>
-        {loading && <p className="muted" role="status">{failure !== null && failure !== undefined ? problemText(failure) : t('app.loading')}</p>}
+        {loading && (
+          <p className="muted" role="status">
+            {failure !== null && failure !== undefined ? problemText(failure) : t('app.loading')}
+          </p>
+        )}
         {!loading && rows.length === 0 && (
           <div className="empty-state">
             <p>{t(all.length === 0 ? 'purch.receipt.today.empty' : 'purch.receipt.today.none')}</p>
             {all.length === 0 && (
               <div className="actions">
-                {can('Purch.DeliveryNote.Manage') && <button type="button" className="btn" onClick={() => setWizard('note')}>{t('purch.receipt.today.newNote')}</button>}
-                {can('Purch.Receipt.Edit') && <button type="button" className="btn primary" onClick={() => setWizard('receipt')}>{t('purch.receipt.today.newReceipt')}</button>}
+                {can('Purch.DeliveryNote.Manage') && (
+                  <button type="button" className="btn" onClick={() => setWizard('note')}>
+                    {t('purch.receipt.today.newNote')}
+                  </button>
+                )}
+                {can('Purch.Receipt.Edit') && (
+                  <button type="button" className="btn primary" onClick={() => setWizard('receipt')}>
+                    {t('purch.receipt.today.newReceipt')}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -150,17 +210,29 @@ export function PurchaseReceiptsPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key} className="clickable" onClick={() => void navigate(rowLink(r))}>
-                  <td><strong>{r.orderNumber ?? '—'}</strong></td>
+                  <td>
+                    <strong>{r.orderNumber ?? '—'}</strong>
+                  </td>
                   <td>{r.partnerName}</td>
                   <td>{warehouseName(r.warehouseId)}</td>
                   <td>{r.noteNumber ?? '—'}</td>
                   <td>{r.kind === 'receipt' ? receiptLabel(r.receiptNumber, r.id) : '—'}</td>
-                  <td><span className={STATE_PILL[r.state]}>{t(`purch.receipt.today.state.${r.state}`)}</span></td>
+                  <td>
+                    <span className={STATE_PILL[r.state]}>{t(`purch.receipt.today.state.${r.state}`)}</span>
+                  </td>
                   <td className="small">
                     {r.state === 'overdue' && t('purch.receipt.today.lateDays', { count: r.daysLate })}
                     {r.state === 'expected' && r.expectedDate !== null && t('purch.receipt.today.dueOn', { date: isoToRo(r.expectedDate) })}
-                    {r.kind !== 'order' && <Link to={rowLink(r)} onClick={(e) => e.stopPropagation()}>{t('purch.receipt.today.open')}</Link>}
-                    {r.kind === 'order' && <Link to={rowLink(r)} onClick={(e) => e.stopPropagation()}>{t('purch.receipt.today.openOrder')}</Link>}
+                    {r.kind !== 'order' && (
+                      <Link to={rowLink(r)} onClick={(e) => e.stopPropagation()}>
+                        {t('purch.receipt.today.open')}
+                      </Link>
+                    )}
+                    {r.kind === 'order' && (
+                      <Link to={rowLink(r)} onClick={(e) => e.stopPropagation()}>
+                        {t('purch.receipt.today.openOrder')}
+                      </Link>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -168,37 +240,57 @@ export function PurchaseReceiptsPage() {
           </table>
         )}
         <p className="muted small">{t('purch.receipt.today.count', { rows: rows.length, notes: notesRows.length, orders: expected.length })}</p>
-        <p className="muted small">{t('purch.receipt.today.note')} <Link to="/stocuri/loturi">{t('purch.receipt.today.lots')}</Link></p>
+        <p className="muted small">
+          {t('purch.receipt.today.note')} <Link to="/stocuri/loturi">{t('purch.receipt.today.lots')}</Link>
+        </p>
       </section>
 
       <section className="card" aria-labelledby="recent-title">
         <h2 id="recent-title">{t('purch.receipt.today.recent')}</h2>
-        {recent.length === 0
-          ? <p className="muted">{t('purch.receipt.today.recentNone')}</p>
-          : (
-            <table className="simple">
-              <thead>
-                <tr>
-                  <th scope="col">{t('purch.receipt.today.col.receipt')}</th><th scope="col">{t('purch.receipt.today.col.supplier')}</th>
-                  <th scope="col">{t('purch.receipt.today.col.warehouse')}</th><th scope="col">{t('purch.receipt.today.col.note')}</th>
-                  <th scope="col">{t('purch.receipt.today.col.date')}</th><th scope="col" className="num">{t('purch.receipt.col.value')}</th>
-                  <th scope="col" className="num">{t('purch.receipt.today.col.invoiced')}</th><th scope="col">{t('purch.receipt.today.col.state')}</th>
+        {recent.length === 0 ? (
+          <p className="muted">{t('purch.receipt.today.recentNone')}</p>
+        ) : (
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('purch.receipt.today.col.receipt')}</th>
+                <th scope="col">{t('purch.receipt.today.col.supplier')}</th>
+                <th scope="col">{t('purch.receipt.today.col.warehouse')}</th>
+                <th scope="col">{t('purch.receipt.today.col.note')}</th>
+                <th scope="col">{t('purch.receipt.today.col.date')}</th>
+                <th scope="col" className="num">
+                  {t('purch.receipt.col.value')}
+                </th>
+                <th scope="col" className="num">
+                  {t('purch.receipt.today.col.invoiced')}
+                </th>
+                <th scope="col">{t('purch.receipt.today.col.state')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((r) => (
+                <tr key={r.id} className="clickable" onClick={() => void navigate(`/achizitii/receptii/${r.id}`)}>
+                  <td>
+                    <Link to={`/achizitii/receptii/${r.id}`} onClick={(e) => e.stopPropagation()}>
+                      <strong>{receiptLabel(r.number, r.id)}</strong>
+                    </Link>
+                  </td>
+                  <td>{r.partnerName}</td>
+                  <td>{warehouseName(r.warehouseId)}</td>
+                  <td>{r.supplierDocNo ?? '—'}</td>
+                  <td className="small">{isoToRo(r.receiptDate)}</td>
+                  <td className="num">
+                    {moneyText(r.netAmount)} <span className="muted small">{r.currencyCode}</span>
+                  </td>
+                  <td className="num">{pctText(r.invoicedPct)}</td>
+                  <td>
+                    <span className={STATUS_PILL[r.status] ?? 'pill'}>{t(STATUS_LABEL[r.status] ?? 'purch.receipt.status.3')}</span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {recent.map((r) => (
-                  <tr key={r.id} className="clickable" onClick={() => void navigate(`/achizitii/receptii/${r.id}`)}>
-                    <td><Link to={`/achizitii/receptii/${r.id}`} onClick={(e) => e.stopPropagation()}><strong>{receiptLabel(r.number, r.id)}</strong></Link></td>
-                    <td>{r.partnerName}</td><td>{warehouseName(r.warehouseId)}</td><td>{r.supplierDocNo ?? '—'}</td>
-                    <td className="small">{isoToRo(r.receiptDate)}</td>
-                    <td className="num">{moneyText(r.netAmount)} <span className="muted small">{r.currencyCode}</span></td>
-                    <td className="num">{pctText(r.invoicedPct)}</td>
-                    <td><span className={STATUS_PILL[r.status] ?? 'pill'}>{t(STATUS_LABEL[r.status] ?? 'purch.receipt.status.3')}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );
@@ -225,9 +317,19 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
 
   const generate = async (transaction: { id: number }, picks: readonly GenerationPickInput[]) => {
     setError(undefined);
-    if (missingDoc) { setError(t('purch.receipt.wizard.docRequired')); return; }
+    if (missingDoc) {
+      setError(t('purch.receipt.wizard.docRequired'));
+      return;
+    }
     try {
-      const body = picks.map((p) => ({ sourceDocumentType: p.sourceDocumentType, sourceDocumentId: p.sourceDocumentId, sourceLineId: p.sourceLineId, qty: p.qty, amount: p.amount, amountRon: p.amountRon }));
+      const body = picks.map((p) => ({
+        sourceDocumentType: p.sourceDocumentType,
+        sourceDocumentId: p.sourceDocumentId,
+        sourceLineId: p.sourceLineId,
+        qty: p.qty,
+        amount: p.amount,
+        amountRon: p.amountRon,
+      }));
       if (isNote) {
         const created = await receiptApi.generateNote(transaction.id, body, docNo.trim(), docDate, warehouseId ?? null);
         notify(t('purch.receipt.wizard.noteCreated'));
@@ -247,16 +349,19 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
   return (
     <section className="card">
       <div className="form-row">
-        <label className="stacked">{t('purch.receipt.wizard.warehouse')}
+        <label className="stacked">
+          {t('purch.receipt.wizard.warehouse')}
           <WarehouseSelect allowAll={false} value={warehouseId} onChange={setWarehouseId} />
           <span className="muted small">{t('purch.receipt.wizard.warehouseHint')}</span>
         </label>
         {isNote && (
           <>
-            <label className="stacked">{t('purch.receipt.wizard.docNo')}
+            <label className="stacked">
+              {t('purch.receipt.wizard.docNo')}
               <input className="cell-input" value={docNo} maxLength={50} onChange={(e) => setDocNo(e.target.value)} />
             </label>
-            <label className="stacked">{t('purch.receipt.wizard.docDate')}
+            <label className="stacked">
+              {t('purch.receipt.wizard.docDate')}
               <DateInput value={docDate} onChange={setDocDate} />
             </label>
           </>

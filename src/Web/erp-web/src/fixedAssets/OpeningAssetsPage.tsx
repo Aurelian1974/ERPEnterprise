@@ -18,10 +18,32 @@ type ExportedFile = components['schemas']['ExportedFile'];
 
 /** Coloanele sablonului, in ordinea serverului (OpeningAssetSheet.Columns); obligatorii = cele cerute de import. */
 export const OPENING_COLUMNS = [
-  ['InventoryNumber', true], ['Name', true], ['Group', true], ['Classification', false], ['IntakeDate', true], ['CommissioningDate', true],
-  ['BookValue', true], ['TaxValue', false], ['BookDepreciation', true], ['BookMonths', true], ['TaxDepreciation', true], ['TaxMonths', true],
-  ['BookMethod', true], ['BookLife', true], ['TaxMethod', true], ['TaxLife', true], ['Reserve', false], ['Impairment', false], ['Location', false],
-  ['Responsible', false], ['CostCenter', false], ['Serial', false], ['ManufactureYear', false], ['Supplier', false], ['Parent', false], ['Custody', false],
+  ['InventoryNumber', true],
+  ['Name', true],
+  ['Group', true],
+  ['Classification', false],
+  ['IntakeDate', true],
+  ['CommissioningDate', true],
+  ['BookValue', true],
+  ['TaxValue', false],
+  ['BookDepreciation', true],
+  ['BookMonths', true],
+  ['TaxDepreciation', true],
+  ['TaxMonths', true],
+  ['BookMethod', true],
+  ['BookLife', true],
+  ['TaxMethod', true],
+  ['TaxLife', true],
+  ['Reserve', false],
+  ['Impairment', false],
+  ['Location', false],
+  ['Responsible', false],
+  ['CostCenter', false],
+  ['Serial', false],
+  ['ManufactureYear', false],
+  ['Supplier', false],
+  ['Parent', false],
+  ['Custody', false],
 ] as const satisfies readonly (readonly [string, boolean])[];
 
 /** Data de deschidere: ultima zi a lunii dinaintea primei luni gestionate in ERP (aaaa-ll), ca aaaa-ll-zz. */
@@ -80,25 +102,26 @@ export function OpeningAssetsPage() {
     }
   };
 
-  const send = (confirm: boolean) => run(async () => {
-    const manual = source === 'manual';
-    const body = manual
-      ? { openingDate, fileName: t('fa.open.manualName'), fileBase64: '', confirm, rows: typedRows(rows) }
-      : { openingDate, fileName: picked?.name ?? '', fileBase64: picked === undefined ? '' : await fileToBase64(picked), confirm };
-    const outcome = unwrap(await api.POST('/api/fixed-assets/opening-assets/import', { body }));
-    setResult(outcome);
-    if (confirm) {
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t('fa.open.imported', { rows: outcome.importedRows, intakes: outcome.intakeIds.length }));
-      if (outcome.errorRows === 0) {
-        setPicked(undefined);
-        setRows([emptyRow()]);
-        if (fileInput.current !== null) fileInput.current.value = '';
+  const send = (confirm: boolean) =>
+    run(async () => {
+      const manual = source === 'manual';
+      const body = manual
+        ? { openingDate, fileName: t('fa.open.manualName'), fileBase64: '', confirm, rows: typedRows(rows) }
+        : { openingDate, fileName: picked?.name ?? '', fileBase64: picked === undefined ? '' : await fileToBase64(picked), confirm };
+      const outcome = unwrap(await api.POST('/api/fixed-assets/opening-assets/import', { body }));
+      setResult(outcome);
+      if (confirm) {
+        await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
+        notify(t('fa.open.imported', { rows: outcome.importedRows, intakes: outcome.intakeIds.length }));
+        if (outcome.errorRows === 0) {
+          setPicked(undefined);
+          setRows([emptyRow()]);
+          if (fileInput.current !== null) fileInput.current.value = '';
+        }
+      } else {
+        notify(t('fa.open.checked', { valid: outcome.validRows, errors: outcome.errorRows }));
       }
-    } else {
-      notify(t('fa.open.checked', { valid: outcome.validRows, errors: outcome.errorRows }));
-    }
-  });
+    });
 
   const setCell = (row: number, column: number, value: string) =>
     setRows((current) => current.map((r, i) => (i === row ? r.map((v, j) => (j === column ? value : v)) : r)));
@@ -107,7 +130,9 @@ export function OpeningAssetsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faOpening')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faOpening')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faOpening')}</h1>
@@ -115,30 +140,76 @@ export function OpeningAssetsPage() {
         </div>
         {canImport && (
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy}
-              onClick={() => void run(async () => download(unwrap(await api.GET('/api/fixed-assets/opening-assets/template'))))}>{t('fa.open.template')}</button>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() => void run(async () => download(unwrap(await api.GET('/api/fixed-assets/opening-assets/template'))))}
+            >
+              {t('fa.open.template')}
+            </button>
           </div>
         )}
       </div>
-      {!canImport ? <p className="muted">{t('fa.open.noRight')}</p> : (
+      {!canImport ? (
+        <p className="muted">{t('fa.open.noRight')}</p>
+      ) : (
         <>
           <section className="card">
             <h3>{t('fa.open.step1')}</h3>
             <div className="actions">
-              <label>{t('fa.open.firstMonth')}
-                <input type="month" className="cell-input" value={firstMonth} onChange={(e) => { setFirstMonth(e.target.value); setResult(undefined); }} />
+              <label>
+                {t('fa.open.firstMonth')}
+                <input
+                  type="month"
+                  className="cell-input"
+                  value={firstMonth}
+                  onChange={(e) => {
+                    setFirstMonth(e.target.value);
+                    setResult(undefined);
+                  }}
+                />
               </label>
               {openingDate !== '' && <span className="muted">{t('fa.open.openingDate', { date: dateText(openingDate) })}</span>}
             </div>
             <div className="actions" role="radiogroup" aria-label={t('fa.open.source')}>
-              <label><input type="radio" name="fa-open-source" checked={source === 'file'} onChange={() => { setSource('file'); setResult(undefined); }} />
-                {t('fa.open.fromFile')}</label>
-              <label><input type="radio" name="fa-open-source" checked={source === 'manual'} onChange={() => { setSource('manual'); setResult(undefined); }} />
-                {t('fa.open.manual')}</label>
+              <label>
+                <input
+                  type="radio"
+                  name="fa-open-source"
+                  checked={source === 'file'}
+                  onChange={() => {
+                    setSource('file');
+                    setResult(undefined);
+                  }}
+                />
+                {t('fa.open.fromFile')}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="fa-open-source"
+                  checked={source === 'manual'}
+                  onChange={() => {
+                    setSource('manual');
+                    setResult(undefined);
+                  }}
+                />
+                {t('fa.open.manual')}
+              </label>
             </div>
             {source === 'file' ? (
-              <label>{t('fa.open.file')}
-                <input ref={fileInput} type="file" accept=".xlsx" onChange={(e) => { setPicked(e.target.files?.[0]); setResult(undefined); }} />
+              <label>
+                {t('fa.open.file')}
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".xlsx"
+                  onChange={(e) => {
+                    setPicked(e.target.files?.[0]);
+                    setResult(undefined);
+                  }}
+                />
               </label>
             ) : (
               <div className="table-scroll">
@@ -147,9 +218,14 @@ export function OpeningAssetsPage() {
                     <tr>
                       <th scope="col">#</th>
                       {OPENING_COLUMNS.map(([key, required]) => (
-                        <th key={key} scope="col">{t(`fa.open.col.${key}` as TextKey)}{required ? ' *' : ''}</th>
+                        <th key={key} scope="col">
+                          {t(`fa.open.col.${key}` as TextKey)}
+                          {required ? ' *' : ''}
+                        </th>
                       ))}
-                      <th scope="col"><span className="sr-only">{t('fa.open.removeRow')}</span></th>
+                      <th scope="col">
+                        <span className="sr-only">{t('fa.open.removeRow')}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -158,26 +234,46 @@ export function OpeningAssetsPage() {
                         <td className="muted">{r + 1}</td>
                         {OPENING_COLUMNS.map(([key], i) => (
                           <td key={key}>
-                            <input className="cell-input" value={row[i] ?? ''} aria-label={`${t(`fa.open.col.${key}` as TextKey)} ${r + 1}`}
-                              onChange={(e) => setCell(r, i, e.target.value)} />
+                            <input
+                              className="cell-input"
+                              value={row[i] ?? ''}
+                              aria-label={`${t(`fa.open.col.${key}` as TextKey)} ${r + 1}`}
+                              onChange={(e) => setCell(r, i, e.target.value)}
+                            />
                           </td>
                         ))}
                         <td>
-                          <button type="button" className="btn ghost small" disabled={rows.length === 1}
-                            onClick={() => setRows((current) => current.filter((_, i) => i !== r))}>{t('fa.open.removeRow')}</button>
+                          <button
+                            type="button"
+                            className="btn ghost small"
+                            disabled={rows.length === 1}
+                            onClick={() => setRows((current) => current.filter((_, i) => i !== r))}
+                          >
+                            {t('fa.open.removeRow')}
+                          </button>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <button type="button" className="btn ghost small" onClick={() => setRows((current) => [...current, emptyRow()])}>{t('fa.open.addRow')}</button>
+                <button type="button" className="btn ghost small" onClick={() => setRows((current) => [...current, emptyRow()])}>
+                  {t('fa.open.addRow')}
+                </button>
                 <p className="muted small">{t('fa.open.manualHint')}</p>
               </div>
             )}
             <div className="actions">
-              <button type="button" className="btn" disabled={busy || !ready} onClick={() => void send(false)}>{t('fa.open.verify')}</button>
-              <button type="button" className="btn primary" disabled={busy || !ready || result === undefined || result.validRows === 0}
-                onClick={() => void send(true)}>{t('fa.open.import')}</button>
+              <button type="button" className="btn" disabled={busy || !ready} onClick={() => void send(false)}>
+                {t('fa.open.verify')}
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy || !ready || result === undefined || result.validRows === 0}
+                onClick={() => void send(true)}
+              >
+                {t('fa.open.import')}
+              </button>
             </div>
             <ErrorBanner message={error} />
           </section>
@@ -187,15 +283,21 @@ export function OpeningAssetsPage() {
               <h3>{t('fa.open.step2')}</h3>
               <p>{t('fa.open.summary', { total: result.totalRows, valid: result.validRows, errors: result.errorRows, imported: result.importedRows })}</p>
               {result.intakeIds.length > 0 && (
-                <p>{t('fa.open.drafts', { count: result.intakeIds.length })}{' '}
-                  {result.intakeIds.map((id) => <Link key={id} to={`/mijloace-fixe/intrari?id=${id}`} className="btn ghost small">{`#${id}`}</Link>)}</p>
+                <p>
+                  {t('fa.open.drafts', { count: result.intakeIds.length })}{' '}
+                  {result.intakeIds.map((id) => (
+                    <Link key={id} to={`/mijloace-fixe/intrari?id=${id}`} className="btn ghost small">{`#${id}`}</Link>
+                  ))}
+                </p>
               )}
               {result.errors.length > 0 && (
                 <>
                   <table className="simple">
                     <thead>
                       <tr>
-                        <th scope="col" className="num">{t('fa.open.row')}</th>
+                        <th scope="col" className="num">
+                          {t('fa.open.row')}
+                        </th>
                         <th scope="col">{t('fa.open.col.InventoryNumber')}</th>
                         <th scope="col">{t('fa.open.reason')}</th>
                       </tr>
@@ -211,8 +313,15 @@ export function OpeningAssetsPage() {
                     </tbody>
                   </table>
                   {result.errorFile != null && (
-                    <button type="button" className="btn ghost small" onClick={() => { if (result.errorFile != null) download(result.errorFile); }}>
-                      {t('fa.open.errorFile')}</button>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() => {
+                        if (result.errorFile != null) download(result.errorFile);
+                      }}
+                    >
+                      {t('fa.open.errorFile')}
+                    </button>
                   )}
                 </>
               )}
@@ -222,7 +331,11 @@ export function OpeningAssetsPage() {
           {openingDate !== '' && (
             <section className="card">
               <h3>{t('fa.open.step3')}</h3>
-              {c === undefined ? <p className="muted" role="status">{check.isError ? problemMessage(check.error) : t('app.loading')}</p> : (
+              {c === undefined ? (
+                <p className="muted" role="status">
+                  {check.isError ? problemMessage(check.error) : t('app.loading')}
+                </p>
+              ) : (
                 <>
                   <p>
                     <span className={c.balanced ? 'pill ok' : 'pill warn'}>{t(c.balanced ? 'fa.open.balanced' : 'fa.open.unbalanced')}</span>{' '}
@@ -234,9 +347,15 @@ export function OpeningAssetsPage() {
                         <tr>
                           <th scope="col">{t('fa.open.account')}</th>
                           <th scope="col">{t('fa.open.kind')}</th>
-                          <th scope="col" className="num">{t('fa.open.register')}</th>
-                          <th scope="col" className="num">{t('fa.open.ledger')}</th>
-                          <th scope="col" className="num">{t('fa.open.difference')}</th>
+                          <th scope="col" className="num">
+                            {t('fa.open.register')}
+                          </th>
+                          <th scope="col" className="num">
+                            {t('fa.open.ledger')}
+                          </th>
+                          <th scope="col" className="num">
+                            {t('fa.open.difference')}
+                          </th>
                           <th scope="col">{t('fa.open.groups')}</th>
                         </tr>
                       </thead>
@@ -254,8 +373,9 @@ export function OpeningAssetsPage() {
                       </tbody>
                     </table>
                   )}
-                  <p className="muted small">{t('fa.open.validateHint')}{' '}
-                    <Link to="/mijloace-fixe/intrari">{t('menu.faIntakes')}</Link></p>
+                  <p className="muted small">
+                    {t('fa.open.validateHint')} <Link to="/mijloace-fixe/intrari">{t('menu.faIntakes')}</Link>
+                  </p>
                 </>
               )}
             </section>

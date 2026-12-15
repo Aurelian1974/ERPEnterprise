@@ -7,8 +7,24 @@ import { apiHeaders, company, purchasingData, validatedReceipt, type PurchasingD
 async function catalogCode(page: Page, data: PurchasingData, uomId: number, code: string) {
   const saved = await page.request.post('/api/purchasing/supplier-items', {
     headers: await apiHeaders(page),
-    data: { id: null, partnerId: data.supplier.id, itemVariantId: data.variant, allCompanies: false, supplierCode: code, supplierName: 'Lanternă LED', gtin: null, purchaseUomId: uomId,
-      minOrderQty: null, orderMultiple: null, leadTimeDays: null, isPreferred: false, countryOfOriginCode: null, source: 1, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      partnerId: data.supplier.id,
+      itemVariantId: data.variant,
+      allCompanies: false,
+      supplierCode: code,
+      supplierName: 'Lanternă LED',
+      gtin: null,
+      purchaseUomId: uomId,
+      minOrderQty: null,
+      orderMultiple: null,
+      leadTimeDays: null,
+      isPreferred: false,
+      countryOfOriginCode: null,
+      source: 1,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(saved.ok(), await saved.text()).toBeTruthy();
 }
@@ -47,7 +63,9 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   // Inbox-ul (a5-01): încărcarea XML-ului creează elementul „Gata”, cu articolul găsit sigur și NIR-ul propus.
   await page.goto('/achizitii/facturi/inbox');
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox e-Factura' })).toBeVisible();
-  await page.getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)').setInputFiles({ name: 'factura.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
+  await page
+    .getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)')
+    .setInputFiles({ name: 'factura.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
   await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost adăugată în inbox.' })).toBeVisible();
   const detail = page.getByRole('region', { name: `Factura ${number}` });
   await expect(detail.getByText('Gata', { exact: true })).toBeVisible();
@@ -55,7 +73,9 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   await expect(detail.getByRole('row', { name: /Lanternă LED/ })).toContainText('NIR');
 
   // Aceeași factură încărcată a doua oară e refuzată (53402).
-  await page.getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)').setInputFiles({ name: 'alt-nume.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
+  await page
+    .getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)')
+    .setInputFiles({ name: 'alt-nume.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
   await expect(page.getByText(/deja în inbox/)).toBeVisible();
 
   // Înregistrarea deschide fișa facturii (a5-06), în ciornă, cu sursa NIR și indexul SPV.

@@ -6,8 +6,11 @@ const permission = (id: number, code: string) => ({ id, code, moduleCode: code.s
 describe('matricea de drepturi', () => {
   it('grupează catalogul pe module și resurse, cu acțiunile în ordinea coloanelor', () => {
     const groups = groupPermissions([
-      permission(1, 'Core.Partner.ViewPersonalData'), permission(2, 'Core.Partner.Manage'), permission(3, 'Core.Partner.View'),
-      permission(4, 'Core.Import.Run'), permission(5, 'Sales.Invoice.View'),
+      permission(1, 'Core.Partner.ViewPersonalData'),
+      permission(2, 'Core.Partner.Manage'),
+      permission(3, 'Core.Partner.View'),
+      permission(4, 'Core.Import.Run'),
+      permission(5, 'Sales.Invoice.View'),
     ]);
     expect(groups.map((g) => g.module)).toEqual(['Core', 'Sales']);
     expect(groups[0]?.resources.map((r) => r.code)).toEqual(['Core.Partner', 'Core.Import']);

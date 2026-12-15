@@ -2,8 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { fileToBase64, invoiceLabel, needsDecision, type InvoiceMatch } from './invoicesApi';
 
 const match = (result: number, decision: number | null): InvoiceMatch => ({
-  id: 1, lineId: 1, orderLineId: null, receiptLineId: 2, matchedQty: 196, orderPrice: null, receiptPrice: 38.5, invoicePrice: 38.5, qtyDiff: 4, priceDiffAmountRon: 0,
-  result, decision, reason: null, decidedBy: null, decidedAt: null, landedCostId: null,
+  id: 1,
+  lineId: 1,
+  orderLineId: null,
+  receiptLineId: 2,
+  matchedQty: 196,
+  orderPrice: null,
+  receiptPrice: 38.5,
+  invoicePrice: 38.5,
+  qtyDiff: 4,
+  priceDiffAmountRon: 0,
+  result,
+  decision,
+  reason: null,
+  decidedBy: null,
+  decidedAt: null,
+  landedCostId: null,
 });
 
 describe('facturile de furnizor (a5-02, a5-06)', () => {

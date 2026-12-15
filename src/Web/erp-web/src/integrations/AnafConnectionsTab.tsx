@@ -9,13 +9,29 @@ import { useNotifier } from '../components/Notifier';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
-  AnafStatus, browser, callbackUrl, integrationsKeys, saveAnafCompany, saveAnafConnection, saveIntegrationSettings, setAnafConnectionEnabled,
-  startAnafAuthorization, useAnafCompanies, useAnafConnections, useIntegrationSettings,
-  type AnafConnection, type AnafServedCompany, type IntegrationSettings,
+  AnafStatus,
+  browser,
+  callbackUrl,
+  integrationsKeys,
+  saveAnafCompany,
+  saveAnafConnection,
+  saveIntegrationSettings,
+  setAnafConnectionEnabled,
+  startAnafAuthorization,
+  useAnafCompanies,
+  useAnafConnections,
+  useIntegrationSettings,
+  type AnafConnection,
+  type AnafServedCompany,
+  type IntegrationSettings,
 } from './integrationsApi';
 
 const statusLabels: Record<number, TextKey> = {
-  1: 'intg.status.1', 2: 'intg.status.2', 3: 'intg.status.3', 4: 'intg.status.4', 5: 'intg.status.5',
+  1: 'intg.status.1',
+  2: 'intg.status.2',
+  3: 'intg.status.3',
+  4: 'intg.status.4',
+  5: 'intg.status.5',
 };
 
 const date = (value: string | null) => (value === null ? '—' : formatDate(new Date(value)));
@@ -43,23 +59,34 @@ export function AnafConnectionsTab({ user }: { readonly user: CurrentUser }) {
   const outcome = params.get('anaf');
 
   if (connections.data === undefined) {
-    return connections.isError
-      ? <LoadError message={connections.error.message} onRetry={() => void connections.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return connections.isError ? (
+      <LoadError message={connections.error.message} onRetry={() => void connections.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
 
-  const dismiss = () => setParams((p) => {
-    p.delete('anaf');
-    p.delete('code');
-    p.delete('connection');
-    return p;
-  }, { replace: true });
+  const dismiss = () =>
+    setParams(
+      (p) => {
+        p.delete('anaf');
+        p.delete('code');
+        p.delete('connection');
+        return p;
+      },
+      { replace: true },
+    );
 
   return (
     <section aria-label={t('intg.title')}>
       {outcome === 'ok' && (
         <div className="banner info" role="status">
-          {t('intg.oauth.ok')} <button type="button" className="btn link" onClick={dismiss}>{t('intg.oauth.dismiss')}</button>
+          {t('intg.oauth.ok')}{' '}
+          <button type="button" className="btn link" onClick={dismiss}>
+            {t('intg.oauth.dismiss')}
+          </button>
         </div>
       )}
       {outcome === 'error' && <ErrorBanner message={callbackMessage(params.get('code'))} />}
@@ -89,23 +116,30 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
     }
   };
 
-  const toggle = (c: AnafConnection) => run(async () => {
-    const saved = await setAnafConnectionEnabled(c.id, c.status === AnafStatus.Disabled);
-    queryClient.setQueryData(integrationsKeys.connections, connections.map((x) => (x.id === saved.id ? saved : x)));
-    notify(t(saved.status === AnafStatus.Disabled ? 'intg.connection.disabled' : 'intg.connection.enabled'));
-  });
+  const toggle = (c: AnafConnection) =>
+    run(async () => {
+      const saved = await setAnafConnectionEnabled(c.id, c.status === AnafStatus.Disabled);
+      queryClient.setQueryData(
+        integrationsKeys.connections,
+        connections.map((x) => (x.id === saved.id ? saved : x)),
+      );
+      notify(t(saved.status === AnafStatus.Disabled ? 'intg.connection.disabled' : 'intg.connection.enabled'));
+    });
 
-  const authorize = (c: AnafConnection) => run(async () => {
-    const start = await startAnafAuthorization(c.id);
-    browser.go(start.authorizeUrl);
-  });
+  const authorize = (c: AnafConnection) =>
+    run(async () => {
+      const start = await startAnafAuthorization(c.id);
+      browser.go(start.authorizeUrl);
+    });
 
   return (
     <fieldset>
       <legend>{t('intg.connections')}</legend>
       <p className="muted small">{t('intg.connections.hint')}</p>
       <ErrorBanner message={error} />
-      {connections.length === 0 ? <p className="muted">{t('intg.connections.empty')}</p> : (
+      {connections.length === 0 ? (
+        <p className="muted">{t('intg.connections.empty')}</p>
+      ) : (
         <table className="simple">
           <thead>
             <tr>
@@ -131,9 +165,13 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
                 <td className="num">{c.companyCount}</td>
                 {canManage && (
                   <td className="actions">
-                    <button type="button" className="btn small" disabled={busy} onClick={() => setEditing(c)}>{t('common.edit')}</button>
+                    <button type="button" className="btn small" disabled={busy} onClick={() => setEditing(c)}>
+                      {t('common.edit')}
+                    </button>
                     {c.status !== AnafStatus.Disabled && (
-                      <button type="button" className="btn small primary" disabled={busy} onClick={() => void authorize(c)}>{t('intg.connection.authorize')}</button>
+                      <button type="button" className="btn small primary" disabled={busy} onClick={() => void authorize(c)}>
+                        {t('intg.connection.authorize')}
+                      </button>
                     )}
                     <button type="button" className="btn small" disabled={busy} onClick={() => void toggle(c)}>
                       {t(c.status === AnafStatus.Disabled ? 'intg.connection.enable' : 'intg.connection.disable')}
@@ -147,18 +185,25 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
       )}
       {canManage && editing === undefined && (
         <div className="actions">
-          <button type="button" className="btn" onClick={() => setEditing('new')}>{t('intg.connection.add')}</button>
+          <button type="button" className="btn" onClick={() => setEditing('new')}>
+            {t('intg.connection.add')}
+          </button>
         </div>
       )}
       {editing !== undefined && (
-        <ConnectionForm key={editing === 'new' ? 'new' : editing.rowVersion} connection={editing === 'new' ? undefined : editing}
+        <ConnectionForm
+          key={editing === 'new' ? 'new' : editing.rowVersion}
+          connection={editing === 'new' ? undefined : editing}
           onDone={(saved) => {
             setEditing(undefined);
             if (saved !== undefined) {
-              queryClient.setQueryData(integrationsKeys.connections,
-                connections.some((x) => x.id === saved.id) ? connections.map((x) => (x.id === saved.id ? saved : x)) : [...connections, saved]);
+              queryClient.setQueryData(
+                integrationsKeys.connections,
+                connections.some((x) => x.id === saved.id) ? connections.map((x) => (x.id === saved.id ? saved : x)) : [...connections, saved],
+              );
             }
-          }} />
+          }}
+        />
       )}
     </fieldset>
   );
@@ -182,7 +227,12 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
     setBusy(true);
     try {
       const saved = await saveAnafConnection({
-        id: connection?.id ?? null, name, environment, clientId, clientSecret: secret === '' ? null : secret, redirectUri,
+        id: connection?.id ?? null,
+        name,
+        environment,
+        clientId,
+        clientSecret: secret === '' ? null : secret,
+        redirectUri,
         rowVersion: connection?.rowVersion ?? null,
       });
       notify(t('intg.connection.saved'));
@@ -203,18 +253,31 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
       <ErrorBanner message={error} />
       <fieldset disabled={busy}>
         <label className="setting-row">
-          <span><strong>{t('intg.connection.name')}</strong></span>
-          <input className="cell-input" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={fieldError('Name') !== undefined} />
+          <span>
+            <strong>{t('intg.connection.name')}</strong>
+          </span>
+          <input
+            className="cell-input"
+            value={name}
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={fieldError('Name') !== undefined}
+          />
         </label>
         <label className="setting-row">
-          <span><strong>{t('intg.connection.environment')}</strong><span className="muted small block">{t('intg.connection.environmentHelp')}</span></span>
+          <span>
+            <strong>{t('intg.connection.environment')}</strong>
+            <span className="muted small block">{t('intg.connection.environmentHelp')}</span>
+          </span>
           <select className="cell-input" value={environment} onChange={(e) => setEnvironment(Number(e.target.value))}>
             <option value={1}>{t('intg.env.1')}</option>
             <option value={2}>{t('intg.env.2')}</option>
           </select>
         </label>
         <label className="setting-row">
-          <span><strong>{t('intg.connection.clientId')}</strong></span>
+          <span>
+            <strong>{t('intg.connection.clientId')}</strong>
+          </span>
           <input className="cell-input" value={clientId} maxLength={200} onChange={(e) => setClientId(e.target.value)} />
         </label>
         <label className="setting-row">
@@ -222,29 +285,58 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
             <strong>{t('intg.connection.secret')}</strong>
             <span className="muted small block">{t(connection === undefined ? 'intg.connection.secretHelp' : 'intg.connection.secretKeep')}</span>
           </span>
-          <input className="cell-input" type="password" autoComplete="new-password" value={secret} maxLength={500} onChange={(e) => setSecret(e.target.value)} />
+          <input
+            className="cell-input"
+            type="password"
+            autoComplete="new-password"
+            value={secret}
+            maxLength={500}
+            onChange={(e) => setSecret(e.target.value)}
+          />
         </label>
         <label className="setting-row">
-          <span><strong>{t('intg.connection.callback')}</strong><span className="muted small block">{t('intg.connection.callbackHelp')}</span></span>
+          <span>
+            <strong>{t('intg.connection.callback')}</strong>
+            <span className="muted small block">{t('intg.connection.callbackHelp')}</span>
+          </span>
           <input className="cell-input" value={redirectUri} maxLength={400} onChange={(e) => setRedirectUri(e.target.value)} />
         </label>
-        {[fieldError('Name'), fieldError('ClientId'), fieldError('ClientSecret'), fieldError('RedirectUri')].filter((m) => m !== undefined)
-          .map((m) => <p key={m} className="field-error">{m}</p>)}
+        {[fieldError('Name'), fieldError('ClientId'), fieldError('ClientSecret'), fieldError('RedirectUri')]
+          .filter((m) => m !== undefined)
+          .map((m) => (
+            <p key={m} className="field-error">
+              {m}
+            </p>
+          ))}
       </fieldset>
       <div className="actions">
-        <button type="button" className="btn" disabled={busy}
-          onClick={() => void navigator.clipboard?.writeText(redirectUri).then(() => notify(t('intg.connection.copied')))}>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => void navigator.clipboard?.writeText(redirectUri).then(() => notify(t('intg.connection.copied')))}
+        >
           {t('intg.connection.copy')}
         </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => onDone()}>{t('common.cancel')}</button>
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{t('common.save')}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => onDone()}>
+          {t('common.cancel')}
+        </button>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
+          {t('common.save')}
+        </button>
       </div>
     </div>
   );
 }
 
-function CompaniesSection({ connections, canManage, companyId }: {
-  readonly connections: readonly AnafConnection[]; readonly canManage: boolean; readonly companyId: number;
+function CompaniesSection({
+  connections,
+  canManage,
+  companyId,
+}: {
+  readonly connections: readonly AnafConnection[];
+  readonly canManage: boolean;
+  readonly companyId: number;
 }) {
   const companies = useAnafCompanies();
   if (companies.data === undefined) {
@@ -290,8 +382,15 @@ function services(c: AnafServedCompany): string {
   return c.connectionId === null || on.length === 0 ? '—' : on.join(' · ');
 }
 
-function CompanyForm({ company, companies, connections, canManage }: {
-  readonly company: AnafServedCompany; readonly companies: readonly AnafServedCompany[]; readonly connections: readonly AnafConnection[];
+function CompanyForm({
+  company,
+  companies,
+  connections,
+  canManage,
+}: {
+  readonly company: AnafServedCompany;
+  readonly companies: readonly AnafServedCompany[];
+  readonly connections: readonly AnafConnection[];
   readonly canManage: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -302,17 +401,27 @@ function CompanyForm({ company, companies, connections, canManage }: {
   const [transport, setTransport] = useState(company.eTransportEnabled);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const dirty = connectionId !== company.connectionId || send !== company.eInvoiceSendEnabled || inbox !== company.eInvoiceInboxEnabled
-    || transport !== company.eTransportEnabled;
+  const dirty =
+    connectionId !== company.connectionId ||
+    send !== company.eInvoiceSendEnabled ||
+    inbox !== company.eInvoiceInboxEnabled ||
+    transport !== company.eTransportEnabled;
 
   const save = async () => {
     setError(undefined);
     setBusy(true);
     try {
       const saved = await saveAnafCompany({
-        connectionId, eInvoiceSendEnabled: send, eInvoiceInboxEnabled: inbox, eTransportEnabled: transport, rowVersion: company.rowVersion,
+        connectionId,
+        eInvoiceSendEnabled: send,
+        eInvoiceInboxEnabled: inbox,
+        eTransportEnabled: transport,
+        rowVersion: company.rowVersion,
       });
-      queryClient.setQueryData(integrationsKeys.companies, companies.map((c) => (c.companyId === saved.companyId ? saved : c)));
+      queryClient.setQueryData(
+        integrationsKeys.companies,
+        companies.map((c) => (c.companyId === saved.companyId ? saved : c)),
+      );
       notify(t('intg.company.saved'));
     } catch (e) {
       setError(problemMessage(e));
@@ -334,10 +443,16 @@ function CompanyForm({ company, companies, connections, canManage }: {
       <ErrorBanner message={error} />
       <fieldset disabled={!canManage || busy}>
         <label className="setting-row">
-          <span><strong>{t('intg.company.connection')}</strong></span>
+          <span>
+            <strong>{t('intg.company.connection')}</strong>
+          </span>
           <select className="cell-input" value={connectionId ?? ''} onChange={(e) => setConnectionId(e.target.value === '' ? null : Number(e.target.value))}>
             <option value="">{t('intg.company.manual')}</option>
-            {connections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {connections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
           </select>
         </label>
         {check('intg.company.send', send, setSend)}
@@ -346,7 +461,9 @@ function CompanyForm({ company, companies, connections, canManage }: {
       </fieldset>
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </div>
@@ -387,14 +504,25 @@ function SettingsForm({ initial, canManage }: { readonly initial: IntegrationSet
 
   const number = (label: TextKey, help: TextKey, key: NumberKey) => (
     <label className="setting-row">
-      <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>
+      <span>
+        <strong>{t(label)}</strong>
+        <span className="muted small block">{t(help)}</span>
+      </span>
       <input className="cell-input num" type="number" min={1} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })} />
     </label>
   );
   const text = (label: TextKey, help: TextKey, key: 'javaPath' | 'dukIntegratorFolder') => (
     <label className="setting-row">
-      <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>
-      <input className="cell-input" value={draft[key] ?? ''} maxLength={400} onChange={(e) => setDraft({ ...draft, [key]: e.target.value === '' ? null : e.target.value })} />
+      <span>
+        <strong>{t(label)}</strong>
+        <span className="muted small block">{t(help)}</span>
+      </span>
+      <input
+        className="cell-input"
+        value={draft[key] ?? ''}
+        maxLength={400}
+        onChange={(e) => setDraft({ ...draft, [key]: e.target.value === '' ? null : e.target.value })}
+      />
     </label>
   );
 
@@ -413,8 +541,12 @@ function SettingsForm({ initial, canManage }: { readonly initial: IntegrationSet
       </fieldset>
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || busy} onClick={() => setDraft(initial)}>{t('common.cancel')}</button>
-          <button type="button" className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn" disabled={!dirty || busy} onClick={() => setDraft(initial)}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </fieldset>

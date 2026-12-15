@@ -35,7 +35,9 @@ export function MyInUsePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faMyItems')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faMyItems')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faMyItems')}</h1>
@@ -43,16 +45,26 @@ export function MyInUsePage() {
         </div>
         {open.length > 0 && (
           <div className="actions">
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void confirm(null)}>{t('fa.mine.confirmAll')}</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void confirm(null)}>
+              {t('fa.mine.confirmAll')}
+            </button>
           </div>
         )}
       </div>
       <ErrorBanner message={error} />
       {mine.isError && mine.data === undefined && <LoadError message={mine.error.message} onRetry={() => void mine.refetch()} />}
       {mine.data !== undefined && (
-        <SheetBody sheet={mine.data} busy={mine.isFetching} actions={(id, confirmed) => confirmed === null && (
-          <button type="button" className="btn ghost sm" disabled={busy} onClick={() => void confirm([id])}>{t('fa.mine.confirm')}</button>
-        )} />
+        <SheetBody
+          sheet={mine.data}
+          busy={mine.isFetching}
+          actions={(id, confirmed) =>
+            confirmed === null && (
+              <button type="button" className="btn ghost sm" disabled={busy} onClick={() => void confirm([id])}>
+                {t('fa.mine.confirm')}
+              </button>
+            )
+          }
+        />
       )}
     </div>
   );

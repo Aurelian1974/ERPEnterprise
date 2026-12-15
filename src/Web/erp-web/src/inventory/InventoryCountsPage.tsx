@@ -9,8 +9,24 @@ import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { EmployeePicker } from './CountPickers';
 import {
-  CommissionRole, commissionComplete, countKeys, countProgress, countsApi, CountStatus, countStatusLabel, countStatusTone, CountType, countTypeLabel,
-  FreezeMode, freezeModeLabel, needsDecision, roleLabel, saveInventoryFile, useCount, useCounts, type CountDetail,
+  CommissionRole,
+  commissionComplete,
+  countKeys,
+  countProgress,
+  countsApi,
+  CountStatus,
+  countStatusLabel,
+  countStatusTone,
+  CountType,
+  countTypeLabel,
+  FreezeMode,
+  freezeModeLabel,
+  needsDecision,
+  roleLabel,
+  saveInventoryFile,
+  useCount,
+  useCounts,
+  type CountDetail,
 } from './countsApi';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { LoadError } from '../components/LoadError';
@@ -35,20 +51,36 @@ export function InventoryCountsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.countSection')} › {t('menu.counts')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.countSection')} › {t('menu.counts')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.counts')}</h1>
           <div className="sub2">{t('inv.count.subtitle')}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn" onClick={() => { setCreating(true); select(undefined); }}>{t('inv.count.new')}</button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setCreating(true);
+              select(undefined);
+            }}
+          >
+            {t('inv.count.new')}
+          </button>
         </div>
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.counts')}>
-          <input className="cell-input" placeholder={t('inv.count.search')} aria-label={t('inv.count.search')} value={search}
-            onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className="cell-input"
+            placeholder={t('inv.count.search')}
+            aria-label={t('inv.count.search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <div className="chips-row">
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
             <button type="button" className={`chip${openOnly ? ' on' : ''}`} aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)}>
@@ -60,12 +92,24 @@ export function InventoryCountsPage() {
           <table className="partner-list">
             <tbody>
               {rows.map((c) => (
-                <tr key={c.id} className={selected === c.id ? 'selected' : undefined} onClick={() => { setCreating(false); select(c.id); }}>
+                <tr
+                  key={c.id}
+                  className={selected === c.id ? 'selected' : undefined}
+                  onClick={() => {
+                    setCreating(false);
+                    select(c.id);
+                  }}
+                >
                   <td>
                     <strong>{c.number}</strong> <span className={`pill ${countStatusTone(c.status)}`}>{t(countStatusLabel(c.status))}</span>
                     <div className="muted small">
-                      {[c.warehouseCode, t(countTypeLabel(c.countType)), c.referenceAt == null ? null : `${t('inv.count.ref')} ${formatDate(new Date(c.referenceAt))}`]
-                        .filter(Boolean).join(' · ')}
+                      {[
+                        c.warehouseCode,
+                        t(countTypeLabel(c.countType)),
+                        c.referenceAt == null ? null : `${t('inv.count.ref')} ${formatDate(new Date(c.referenceAt))}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </div>
                   </td>
                   <td className="num">{c.status >= CountStatus.Counting ? `${c.countedKeys}/${c.bookKeys}` : c.bookKeys}</td>
@@ -76,8 +120,18 @@ export function InventoryCountsPage() {
           <p className="muted small">{t('inv.count.footer', { total: rows.length, open: unfinished })}</p>
         </section>
         <section className="card detail-card">
-          {creating ? <NewCountForm onCreated={(id) => { setCreating(false); select(id); }} />
-            : selected === undefined ? <p className="muted empty-detail">{t('inv.count.select')}</p> : <CountPanel key={selected} id={selected} />}
+          {creating ? (
+            <NewCountForm
+              onCreated={(id) => {
+                setCreating(false);
+                select(id);
+              }}
+            />
+          ) : selected === undefined ? (
+            <p className="muted empty-detail">{t('inv.count.select')}</p>
+          ) : (
+            <CountPanel key={selected} id={selected} />
+          )}
         </section>
       </div>
     </div>
@@ -119,20 +173,39 @@ function CountCard({ count }: { readonly count: CountDetail }) {
         {count.number} <span className={`pill ${countStatusTone(count.status)}`}>{t(countStatusLabel(count.status))}</span>
       </h2>
       <p className="muted small">
-        {[`${count.warehouseCode} ${count.warehouseName}`, count.decisionNo == null ? null
-          : t('inv.count.decision', { no: count.decisionNo, date: count.decisionDate == null ? '' : isoToRo(count.decisionDate) }),
-        count.referenceAt == null ? null : `${t('inv.count.ref')} ${formatDate(new Date(count.referenceAt))}`].filter(Boolean).join(' · ')}
+        {[
+          `${count.warehouseCode} ${count.warehouseName}`,
+          count.decisionNo == null
+            ? null
+            : t('inv.count.decision', { no: count.decisionNo, date: count.decisionDate == null ? '' : isoToRo(count.decisionDate) }),
+          count.referenceAt == null ? null : `${t('inv.count.ref')} ${formatDate(new Date(count.referenceAt))}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
       <dl className="facts">
-        <dt>{t('inv.count.type')}</dt><dd>{t(countTypeLabel(count.countType))}</dd>
+        <dt>{t('inv.count.type')}</dt>
+        <dd>{t(countTypeLabel(count.countType))}</dd>
         <dt>{t('inv.count.scope')}</dt>
         <dd>{count.scope.length === 0 ? t('inv.count.scopeAll') : count.scope.map((s) => s.itemGroupName ?? s.variantCode ?? s.binPrefix).join(', ')}</dd>
-        <dt>{t('inv.count.freeze')}</dt><dd>{t(freezeModeLabel(count.freezeMode))}</dd>
-        <dt>{t('inv.count.counting')}</dt><dd>{t(count.isBlind ? 'inv.count.blind' : 'inv.count.open')}</dd>
+        <dt>{t('inv.count.freeze')}</dt>
+        <dd>{t(freezeModeLabel(count.freezeMode))}</dd>
+        <dt>{t('inv.count.counting')}</dt>
+        <dd>{t(count.isBlind ? 'inv.count.blind' : 'inv.count.open')}</dd>
         <dt>{t('inv.count.commission')}</dt>
         <dd>{[...president.map((n) => `${n} (${t('inv.count.role.presidentShort')})`), ...members].join(', ') || '—'}</dd>
-        {attends.length > 0 && <><dt>{t('inv.count.role.attends')}</dt><dd>{attends.join(', ')}</dd></>}
-        {count.notes != null && <><dt>{t('inv.count.notes')}</dt><dd>{count.notes}</dd></>}
+        {attends.length > 0 && (
+          <>
+            <dt>{t('inv.count.role.attends')}</dt>
+            <dd>{attends.join(', ')}</dd>
+          </>
+        )}
+        {count.notes != null && (
+          <>
+            <dt>{t('inv.count.notes')}</dt>
+            <dd>{count.notes}</dd>
+          </>
+        )}
       </dl>
 
       {count.status === CountStatus.Draft && <CommissionEditor count={count} />}
@@ -145,8 +218,12 @@ function CountCard({ count }: { readonly count: CountDetail }) {
               <tr>
                 <th scope="col">{t('inv.count.list')}</th>
                 <th scope="col">{t('inv.count.listName')}</th>
-                <th scope="col" className="num">{t('inv.count.keys')}</th>
-                <th scope="col" className="num">{t('inv.count.scans')}</th>
+                <th scope="col" className="num">
+                  {t('inv.count.keys')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.count.scans')}
+                </th>
                 <th scope="col">{t('inv.count.state')}</th>
                 <th scope="col" />
               </tr>
@@ -154,14 +231,21 @@ function CountCard({ count }: { readonly count: CountDetail }) {
             <tbody>
               {count.lists.map((l) => (
                 <tr key={l.id}>
-                  <td><Link to={`/stocuri/inventar/lista?count=${count.id}&list=${l.listNo}`}>{`L${String(l.listNo).padStart(2, '0')}`}</Link></td>
+                  <td>
+                    <Link to={`/stocuri/inventar/lista?count=${count.id}&list=${l.listNo}`}>{`L${String(l.listNo).padStart(2, '0')}`}</Link>
+                  </td>
                   <td>{l.name}</td>
                   <td className="num">{`${l.countedKeys}/${l.bookKeys}`}</td>
                   <td className="num">{l.scans}</td>
                   <td>{t(l.status === 2 ? 'inv.count.listClosed' : l.scans === 0 ? 'inv.count.listNotStarted' : 'inv.count.listWorking')}</td>
                   <td>
-                    <button type="button" className="btn ghost" onClick={() => void run(async () => saveInventoryFile(await countsApi.printList(count.id, l.listNo)),
-                      'inv.count.printed')}>{t('inv.count.print')}</button>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => void run(async () => saveInventoryFile(await countsApi.printList(count.id, l.listNo)), 'inv.count.printed')}
+                    >
+                      {t('inv.count.print')}
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -172,10 +256,21 @@ function CountCard({ count }: { readonly count: CountDetail }) {
 
       {count.status === CountStatus.Draft && (
         <div className="form-grid">
-          <input className="cell-input" aria-label={t('inv.count.declaration')} placeholder={t('inv.count.declaration')} value={declaration}
-            onChange={(e) => setDeclaration(e.target.value)} />
-          <button type="button" className="btn" disabled={!commissionComplete(count.commission)}
-            onClick={() => void run(() => countsApi.start(count.id, declaration.trim() === '' ? null : declaration.trim(), count.rowVersion), 'inv.count.started')}>
+          <input
+            className="cell-input"
+            aria-label={t('inv.count.declaration')}
+            placeholder={t('inv.count.declaration')}
+            value={declaration}
+            onChange={(e) => setDeclaration(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn"
+            disabled={!commissionComplete(count.commission)}
+            onClick={() =>
+              void run(() => countsApi.start(count.id, declaration.trim() === '' ? null : declaration.trim(), count.rowVersion), 'inv.count.started')
+            }
+          >
             {t('inv.count.start')}
           </button>
           {!commissionComplete(count.commission) && <p className="muted small">{t('inv.count.commissionHint')}</p>}
@@ -190,18 +285,40 @@ function CountCard({ count }: { readonly count: CountDetail }) {
       )}
       {count.status >= CountStatus.CountingClosed && count.status <= CountStatus.Finalized && (
         <div className="chips-row">
-          <Link className="btn ghost" to={`/stocuri/inventar/diferente?count=${count.id}`}>{t('menu.countDifferences')}</Link>
-          {count.status >= CountStatus.Settled && <Link className="btn ghost" to={`/stocuri/inventar/finalizare?count=${count.id}`}>{t('inv.count.finalizeTitle')}</Link>}
-          <button type="button" className="btn ghost" onClick={() => void run(async () => saveInventoryFile(await countsApi.printMinutes(count.id)),
-            'inv.count.printed')}>{t('inv.count.printMinutes')}</button>
+          <Link className="btn ghost" to={`/stocuri/inventar/diferente?count=${count.id}`}>
+            {t('menu.countDifferences')}
+          </Link>
+          {count.status >= CountStatus.Settled && (
+            <Link className="btn ghost" to={`/stocuri/inventar/finalizare?count=${count.id}`}>
+              {t('inv.count.finalizeTitle')}
+            </Link>
+          )}
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void run(async () => saveInventoryFile(await countsApi.printMinutes(count.id)), 'inv.count.printed')}
+          >
+            {t('inv.count.printMinutes')}
+          </button>
         </div>
       )}
       {count.status <= CountStatus.Settled && (
         <label className="picker">
-          <input className="cell-input" placeholder={t('inv.count.cancelReason')} aria-label={t('inv.count.cancelReason')} value={reason}
-            onChange={(e) => setReason(e.target.value)} />
-          <button type="button" className="btn danger" disabled={reason.trim() === ''}
-            onClick={() => void run(() => countsApi.cancel(count.id, reason.trim(), count.rowVersion), 'inv.count.cancelled')}>{t('inv.count.cancel')}</button>
+          <input
+            className="cell-input"
+            placeholder={t('inv.count.cancelReason')}
+            aria-label={t('inv.count.cancelReason')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn danger"
+            disabled={reason.trim() === ''}
+            onClick={() => void run(() => countsApi.cancel(count.id, reason.trim(), count.rowVersion), 'inv.count.cancelled')}
+          >
+            {t('inv.count.cancel')}
+          </button>
         </label>
       )}
       {count.status === CountStatus.Counting && count.freezeMode !== FreezeMode.None && (
@@ -221,7 +338,10 @@ function CommissionEditor({ count }: { readonly count: CountDetail }) {
   const [role, setRole] = useState<number>(CommissionRole.Member);
   const save = exclusive(async () => {
     try {
-      await countsApi.commission(count.id, members.map((m) => ({ employeeId: m.employeeId, role: m.role })));
+      await countsApi.commission(
+        count.id,
+        members.map((m) => ({ employeeId: m.employeeId, role: m.role })),
+      );
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
       notify(t('inv.count.commissionSaved'));
     } catch (e) {
@@ -239,13 +359,28 @@ function CommissionEditor({ count }: { readonly count: CountDetail }) {
       ))}
       <EmployeePicker value={person} onChange={setPerson} placeholder={t('inv.count.addMember')} />
       <select className="chip" aria-label={t('inv.count.role')} value={role} onChange={(e) => setRole(Number(e.target.value))}>
-        {[CommissionRole.President, CommissionRole.Member, CommissionRole.Attends].map((r) => <option key={r} value={r}>{t(roleLabel(r))}</option>)}
+        {[CommissionRole.President, CommissionRole.Member, CommissionRole.Attends].map((r) => (
+          <option key={r} value={r}>
+            {t(roleLabel(r))}
+          </option>
+        ))}
       </select>
-      <button type="button" className="btn ghost" disabled={person === undefined || members.some((m) => m.employeeId === person.id)}
-        onClick={() => { if (person !== undefined) { setMembers([...members, { employeeId: person.id, name: person.name, role }]); setPerson(undefined); } }}>
+      <button
+        type="button"
+        className="btn ghost"
+        disabled={person === undefined || members.some((m) => m.employeeId === person.id)}
+        onClick={() => {
+          if (person !== undefined) {
+            setMembers([...members, { employeeId: person.id, name: person.name, role }]);
+            setPerson(undefined);
+          }
+        }}
+      >
         {t('inv.count.add')}
       </button>
-      <button type="button" className="btn" onClick={() => void save()}>{t('inv.count.saveCommission')}</button>
+      <button type="button" className="btn" onClick={() => void save()}>
+        {t('inv.count.saveCommission')}
+      </button>
     </div>
   );
 }
@@ -292,10 +427,19 @@ function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void 
     const selection = wholeOnly ? [] : variants;
     try {
       const saved = await countsApi.save({
-        id: null, warehouseId: warehouse, depotId: null, countType: type, scopeKind: selection.length === 0 ? 1 : 2,
-        freezeMode: type === CountType.Handover ? FreezeMode.Warehouse : freeze, isBlind: blind, decisionNo: decisionNo.trim() === '' ? null : decisionNo.trim(),
-        decisionDate: decisionDate === '' ? null : decisionDate, handoverId: null, notes: notes.trim() === '' ? null : notes.trim(),
-        scope: selection.map((v) => ({ itemGroupId: null, itemVariantId: v.id, binPrefix: null })), rowVersion: null,
+        id: null,
+        warehouseId: warehouse,
+        depotId: null,
+        countType: type,
+        scopeKind: selection.length === 0 ? 1 : 2,
+        freezeMode: type === CountType.Handover ? FreezeMode.Warehouse : freeze,
+        isBlind: blind,
+        decisionNo: decisionNo.trim() === '' ? null : decisionNo.trim(),
+        decisionDate: decisionDate === '' ? null : decisionDate,
+        handoverId: null,
+        notes: notes.trim() === '' ? null : notes.trim(),
+        scope: selection.map((v) => ({ itemGroupId: null, itemVariantId: v.id, binPrefix: null })),
+        rowVersion: null,
       });
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
       notify(t('inv.count.created', { number: saved.number }));
@@ -312,35 +456,69 @@ function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void 
         <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
         <select className="chip" aria-label={t('inv.count.type')} value={type} onChange={(e) => setType(Number(e.target.value))}>
           {[CountType.Annual, CountType.Periodic, CountType.Handover, CountType.Unannounced, CountType.Event].map((v) => (
-            <option key={v} value={v}>{t(countTypeLabel(v))}</option>
+            <option key={v} value={v}>
+              {t(countTypeLabel(v))}
+            </option>
           ))}
         </select>
-        <select className="chip" aria-label={t('inv.count.freeze')} value={type === CountType.Handover ? FreezeMode.Warehouse : freeze}
-          disabled={type === CountType.Handover} onChange={(e) => setFreeze(Number(e.target.value))}>
-          {[FreezeMode.Warehouse, FreezeMode.ScopeItems, FreezeMode.None].map((v) => <option key={v} value={v}>{t(freezeModeLabel(v))}</option>)}
+        <select
+          className="chip"
+          aria-label={t('inv.count.freeze')}
+          value={type === CountType.Handover ? FreezeMode.Warehouse : freeze}
+          disabled={type === CountType.Handover}
+          onChange={(e) => setFreeze(Number(e.target.value))}
+        >
+          {[FreezeMode.Warehouse, FreezeMode.ScopeItems, FreezeMode.None].map((v) => (
+            <option key={v} value={v}>
+              {t(freezeModeLabel(v))}
+            </option>
+          ))}
         </select>
         <label className="chip">
           <input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /> {t('inv.count.blind')}
         </label>
-        <input className="cell-input" placeholder={t(needsDecision(type) ? 'inv.count.decisionNoRequired' : 'inv.count.decisionNo')}
-          aria-label={t('inv.count.decisionNo')} value={decisionNo} onChange={(e) => setDecisionNo(e.target.value)} />
+        <input
+          className="cell-input"
+          placeholder={t(needsDecision(type) ? 'inv.count.decisionNoRequired' : 'inv.count.decisionNo')}
+          aria-label={t('inv.count.decisionNo')}
+          value={decisionNo}
+          onChange={(e) => setDecisionNo(e.target.value)}
+        />
         <label className="picker">
           <span className="muted small">{t('inv.count.decisionDate')}</span>
           <DateInput value={decisionDate} onChange={setDecisionDate} />
         </label>
-        <input className="cell-input" placeholder={t('inv.count.notes')} aria-label={t('inv.count.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <input
+          className="cell-input"
+          placeholder={t('inv.count.notes')}
+          aria-label={t('inv.count.notes')}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </div>
       {!wholeOnly && (
         <div className="form-grid">
           <span className="muted small">{t('inv.count.scopeHint')}</span>
           {variants.map((v) => (
-            <button key={v.id} type="button" className="chip on" onClick={() => setVariants(variants.filter((x) => x.id !== v.id))}>{v.label} ✕</button>
+            <button key={v.id} type="button" className="chip on" onClick={() => setVariants(variants.filter((x) => x.id !== v.id))}>
+              {v.label} ✕
+            </button>
           ))}
-          <VariantPicker value={variant} onChange={(v) => { if (v !== undefined && !variants.some((x) => x.id === v.id)) { setVariants([...variants, v]); } setVariant(undefined); }} />
+          <VariantPicker
+            value={variant}
+            onChange={(v) => {
+              if (v !== undefined && !variants.some((x) => x.id === v.id)) {
+                setVariants([...variants, v]);
+              }
+              setVariant(undefined);
+            }}
+          />
         </div>
       )}
       <div className="chips-row">
-        <button type="button" className="btn" disabled={!ready} onClick={() => void save()}>{t('inv.count.create')}</button>
+        <button type="button" className="btn" disabled={!ready} onClick={() => void save()}>
+          {t('inv.count.create')}
+        </button>
       </div>
       <div className="banner dashed">{t('inv.count.newHint')}</div>
     </div>

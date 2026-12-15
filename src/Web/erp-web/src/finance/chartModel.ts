@@ -32,8 +32,8 @@ export function visibleRows(accounts: readonly GlAccountItem[], expanded: Readon
   const term = search.trim().toLocaleLowerCase('ro');
   const filtering = term.length > 0 || filter !== 'all';
   const matches = (a: GlAccountItem) =>
-    (term.length === 0 || a.code.toLocaleLowerCase('ro').startsWith(term) || a.name.toLocaleLowerCase('ro').includes(term))
-    && (filter === 'all' || (filter === 'analytics' && !a.isSystem) || (filter === 'inactive' && !a.isActive));
+    (term.length === 0 || a.code.toLocaleLowerCase('ro').startsWith(term) || a.name.toLocaleLowerCase('ro').includes(term)) &&
+    (filter === 'all' || (filter === 'analytics' && !a.isSystem) || (filter === 'inactive' && !a.isActive));
 
   const keep = new Map<number, boolean>();
   const visit = (a: GlAccountItem): boolean => {

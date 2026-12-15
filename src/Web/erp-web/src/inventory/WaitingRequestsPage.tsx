@@ -35,7 +35,9 @@ export function WaitingRequestsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.waitingRequests')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stock')} › {t('menu.waitingRequests')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.waitingRequests')}</h1>
@@ -56,8 +58,12 @@ export function WaitingRequestsPage() {
               <th scope="col">{t('inv.res.customer')}</th>
               <th scope="col">{t('inv.wait.sku')}</th>
               <th scope="col">{t('inv.col.warehouse')}</th>
-              <th scope="col" className="num">{t('inv.wait.missing')}</th>
-              <th scope="col" className="num">{t('inv.wait.priority')}</th>
+              <th scope="col" className="num">
+                {t('inv.wait.missing')}
+              </th>
+              <th scope="col" className="num">
+                {t('inv.wait.priority')}
+              </th>
               <th scope="col">{t('inv.res.required')}</th>
               <th scope="col">{t('inv.res.statusCol')}</th>
               <th scope="col" />
@@ -66,23 +72,49 @@ export function WaitingRequestsPage() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td><Link to={`/stocuri/rezervari?id=${r.id}`}>{sourceLabel(r, t('inv.res.manual'))}</Link></td>
-                <td>{r.partnerName ?? '—'}</td>
-                <td><code>{r.variantCode}</code>{r.lotCode != null && <div className="muted small">{t('inv.lot.lot')} {r.lotCode}</div>}</td>
-                <td>{r.warehouseCode}</td>
-                <td className="num"><strong>{qtyToRo(r.qtyWaiting)}</strong></td>
-                <td className="num">{r.priority}</td>
-                <td>{isoToRo(r.requiredDate)} {r.requiredDate < today && <span className="pill bad">{t('inv.wait.late')}</span>}</td>
-                <td><span className={`pill ${reservationStatusTone(r.status)}`}>{t(reservationStatusLabel(r.status))}</span></td>
                 <td>
-                  <button type="button" className="btn ghost" onClick={() => void allocate(r.id)}>{t('inv.res.allocate')}</button>{' '}
-                  <Link className="btn ghost" to={`/stocuri/disponibil/proiectat?warehouse=${r.warehouseId}&variant=${r.itemVariantId}&code=${encodeURIComponent(r.variantCode)}`}>
+                  <Link to={`/stocuri/rezervari?id=${r.id}`}>{sourceLabel(r, t('inv.res.manual'))}</Link>
+                </td>
+                <td>{r.partnerName ?? '—'}</td>
+                <td>
+                  <code>{r.variantCode}</code>
+                  {r.lotCode != null && (
+                    <div className="muted small">
+                      {t('inv.lot.lot')} {r.lotCode}
+                    </div>
+                  )}
+                </td>
+                <td>{r.warehouseCode}</td>
+                <td className="num">
+                  <strong>{qtyToRo(r.qtyWaiting)}</strong>
+                </td>
+                <td className="num">{r.priority}</td>
+                <td>
+                  {isoToRo(r.requiredDate)} {r.requiredDate < today && <span className="pill bad">{t('inv.wait.late')}</span>}
+                </td>
+                <td>
+                  <span className={`pill ${reservationStatusTone(r.status)}`}>{t(reservationStatusLabel(r.status))}</span>
+                </td>
+                <td>
+                  <button type="button" className="btn ghost" onClick={() => void allocate(r.id)}>
+                    {t('inv.res.allocate')}
+                  </button>{' '}
+                  <Link
+                    className="btn ghost"
+                    to={`/stocuri/disponibil/proiectat?warehouse=${r.warehouseId}&variant=${r.itemVariantId}&code=${encodeURIComponent(r.variantCode)}`}
+                  >
                     {t('menu.projected')}
                   </Link>
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && !list.isFetching && <tr><td colSpan={9} className="muted">{t('inv.wait.empty')}</td></tr>}
+            {rows.length === 0 && !list.isFetching && (
+              <tr>
+                <td colSpan={9} className="muted">
+                  {t('inv.wait.empty')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </section>

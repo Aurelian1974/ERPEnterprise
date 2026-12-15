@@ -10,7 +10,9 @@ const kindLetter: Record<NodeKind, string> = { group: 'G', company: 'F', branch:
 function nodeTemplate(data: TreeNode) {
   return (
     <span className={data.isActive ? 'tree-node' : 'tree-node inactive'}>
-      <span className={`kind kind-${data.kind}`} aria-hidden="true">{kindLetter[data.kind]}</span>
+      <span className={`kind kind-${data.kind}`} aria-hidden="true">
+        {kindLetter[data.kind]}
+      </span>
       <span className="tree-name">{data.name}</span>
       {data.isGroupParent && <span className="tag">{t('org.parentBadge')}</span>}
       <span className="tree-detail">{data.detail}</span>
@@ -26,7 +28,13 @@ export interface OrgTreeHandle {
  * Arborele structurii (Syncfusion TreeView). Se redeseneaza doar cand se schimba nodurile (date sau filtre); selectia se
  * reaplica dupa fiecare redesenare, iar nodurile stranse de utilizator raman stranse (collapsed).
  */
-export const OrgTreeView = memo(function OrgTreeView({ nodes, selectedId, onSelect, collapsed, handle }: {
+export const OrgTreeView = memo(function OrgTreeView({
+  nodes,
+  selectedId,
+  onSelect,
+  collapsed,
+  handle,
+}: {
   readonly nodes: TreeNode[];
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string) => void;
@@ -42,7 +50,14 @@ export const OrgTreeView = memo(function OrgTreeView({ nodes, selectedId, onSele
   }, [selectedId, onSelect]);
 
   const fields = useMemo(
-    () => ({ dataSource: nodes as unknown as { [key: string]: object }[], id: 'id', parentID: 'parentId', text: 'name', hasChildren: 'hasChildren', expanded: 'expanded' }),
+    () => ({
+      dataSource: nodes as unknown as { [key: string]: object }[],
+      id: 'id',
+      parentID: 'parentId',
+      text: 'name',
+      hasChildren: 'hasChildren',
+      expanded: 'expanded',
+    }),
     [nodes],
   );
 

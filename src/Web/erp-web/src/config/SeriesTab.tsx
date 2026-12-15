@@ -33,8 +33,13 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
       (series.data ?? [])
         .filter((s) => year === undefined || s.year === year)
         .filter((s) => !onlyFiscal || s.isFiscal)
-        .map((s) => ({ ...s, branchText: s.branchName ?? t('series.headquarters'), next: format(s.prefix, s.year, s.nextNumber, s.padding), fiscalText: fiscalPill(s),
-          statusText: s.closedAt === null ? t('series.open') : t('series.closed') })),
+        .map((s) => ({
+          ...s,
+          branchText: s.branchName ?? t('series.headquarters'),
+          next: format(s.prefix, s.year, s.nextNumber, s.padding),
+          fiscalText: fiscalPill(s),
+          statusText: s.closedAt === null ? t('series.open') : t('series.closed'),
+        })),
     [series.data, year, onlyFiscal],
   );
 
@@ -48,9 +53,16 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
     <div className="split series">
       <section className="card" aria-labelledby="series-title">
         <div className="card-head">
-          <h2 id="series-title">{t('series.title')} {company === undefined ? '' : `· ${company.name}`}</h2>
+          <h2 id="series-title">
+            {t('series.title')} {company === undefined ? '' : `· ${company.name}`}
+          </h2>
           <div className="chips-row">
-            <select aria-label={t('series.year')} value={year ?? ''} onChange={(e) => setYear(e.target.value === '' ? undefined : Number(e.target.value))} className="chip">
+            <select
+              aria-label={t('series.year')}
+              value={year ?? ''}
+              onChange={(e) => setYear(e.target.value === '' ? undefined : Number(e.target.value))}
+              className="chip"
+            >
               <option value="">{t('series.allYears')}</option>
               {years.map((y) => (
                 <option key={y} value={y}>{`${t('series.year')}: ${y}`}</option>
@@ -86,7 +98,12 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
       </section>
       <section className="card detail-card">
         {lookups.isError || tree.isError ? (
-          <LoadError onRetry={() => { void lookups.refetch(); void tree.refetch(); }} />
+          <LoadError
+            onRetry={() => {
+              void lookups.refetch();
+              void tree.refetch();
+            }}
+          />
         ) : selected === undefined || lookups.data === undefined || tree.data === undefined ? (
           <p className="muted empty-detail">{t('org.selectNode')}</p>
         ) : (
@@ -101,8 +118,12 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
         )}
       </section>
       {companyId !== undefined && tree.data !== undefined && lookups.data !== undefined && (
-        <SeriesRules companyId={companyId} series={series.data ?? []} tree={tree.data}
-          documentTypes={lookups.data.documentTypes.map((d) => ({ value: d.code, text: d.name }))} />
+        <SeriesRules
+          companyId={companyId}
+          series={series.data ?? []}
+          tree={tree.data}
+          documentTypes={lookups.data.documentTypes.map((d) => ({ value: d.code, text: d.name }))}
+        />
       )}
     </div>
   );
@@ -123,7 +144,13 @@ const seriesSchema = z.object({
 });
 type SeriesValues = z.infer<typeof seriesSchema>;
 
-function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
+function SeriesForm({
+  companyId,
+  series,
+  documentTypes,
+  branches,
+  onDone,
+}: {
   readonly companyId: number;
   readonly series: NumberSeries | undefined;
   readonly documentTypes: { value: string; text: string }[];
@@ -133,10 +160,30 @@ function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: SeriesValues = series === undefined
-    ? { documentTypeCode: '', branchId: null, prefix: '', year: new Date().getFullYear(), nextNumber: 1, padding: 6, isFiscal: true, isDefault: true, autoRollover: false }
-    : { documentTypeCode: series.documentTypeCode, branchId: series.branchId, prefix: series.prefix, year: series.year, nextNumber: series.nextNumber,
-        padding: series.padding, isFiscal: series.isFiscal, isDefault: series.isDefault, autoRollover: series.autoRollover };
+  const defaults: SeriesValues =
+    series === undefined
+      ? {
+          documentTypeCode: '',
+          branchId: null,
+          prefix: '',
+          year: new Date().getFullYear(),
+          nextNumber: 1,
+          padding: 6,
+          isFiscal: true,
+          isDefault: true,
+          autoRollover: false,
+        }
+      : {
+          documentTypeCode: series.documentTypeCode,
+          branchId: series.branchId,
+          prefix: series.prefix,
+          year: series.year,
+          nextNumber: series.nextNumber,
+          padding: series.padding,
+          isFiscal: series.isFiscal,
+          isDefault: series.isDefault,
+          autoRollover: series.autoRollover,
+        };
   const form = useForm<SeriesValues>({ resolver: zodResolver(seriesSchema) as Resolver<SeriesValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [series?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [prefix, year, nextNumber, padding] = useWatch({ control: form.control, name: ['prefix', 'year', 'nextNumber', 'padding'] });
@@ -149,20 +196,23 @@ function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
     await queryClient.invalidateQueries({ queryKey: orgKeys.series(companyId) });
   }
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await orgApi.saveSeries({ ...values, id: series?.id ?? null, companyId, rowVersion: series?.rowVersion ?? null });
-      guard.markClean();
-      await refresh();
-      notify(t('common.saved'));
-      onDone(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await orgApi.saveSeries({ ...values, id: series?.id ?? null, companyId, rowVersion: series?.rowVersion ?? null });
+        guard.markClean();
+        await refresh();
+        notify(t('common.saved'));
+        onDone(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   async function close() {
     if (series === undefined || !window.confirm(t('series.closeConfirm', { name: `${series.prefix} ${series.year}` }))) {
@@ -192,7 +242,15 @@ function SeriesForm({ companyId, series, documentTypes, branches, onDone }: {
       <div className="form-body">
         <div className="grid g2">
           <SelectField control={form.control} name="documentTypeCode" label={t('series.documentType')} options={documentTypes} disabled={locked} />
-          <SelectField control={form.control} name="branchId" label={t('series.branch')} options={branches} allowEmpty={t('series.headquarters')} numeric disabled={locked} />
+          <SelectField
+            control={form.control}
+            name="branchId"
+            label={t('series.branch')}
+            options={branches}
+            allowEmpty={t('series.headquarters')}
+            numeric
+            disabled={locked}
+          />
           <TextField control={form.control} name="prefix" label={t('series.prefix')} upper disabled={locked} />
           <NumberField control={form.control} name="year" label={t('series.year')} min={2000} max={2999} grouping={false} disabled={locked} />
           <NumberField control={form.control} name="padding" label={t('series.padding')} min={1} max={12} disabled={closed} />

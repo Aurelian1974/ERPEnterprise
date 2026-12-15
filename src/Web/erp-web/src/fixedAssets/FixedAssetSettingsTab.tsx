@@ -9,9 +9,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
-import {
-  amountText, fixedAssetApi, fixedAssetKeys, parseAmount, useAssetThresholds, useFixedAssetSettings, type FixedAssetSettings,
-} from './fixedAssetsApi';
+import { amountText, fixedAssetApi, fixedAssetKeys, parseAmount, useAssetThresholds, useFixedAssetSettings, type FixedAssetSettings } from './fixedAssetsApi';
 import { AnalyticAllocationSection } from './AnalyticAllocationSection';
 import { handoverApi, handoverKeys, useMinimumWages } from './handoverApi';
 import { money } from './DocumentParts';
@@ -19,14 +17,38 @@ import { money } from './DocumentParts';
 /** Documentele care pot trece prin „De aprobat” (M1 3.11 RequireApprovalKinds), in ordinea ecranului. */
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
 
-type ToggleKey = 'ifrsBookEnabled' | 'autoCommissionOnIntake' | 'depreciationByCostCenter' | 'conservationSuspendsBook' | 'conservationSuspendsTax'
-  | 'autoInUseFromStockIssue' | 'inUseIndividualNumbers' | 'countRequiresScan' | 'capitalizeBorrowingCostsInBook' | 'custodyAccountAnalytics'
-  | 'inUsePersonAnalytics' | 'openingRequiresBalance' | 'contributionReserveTaxable';
-type ChoiceKey = 'intakeFromInvoiceMode' | 'depreciationPostingDetail' | 'revaluationMethod' | 'revaluationSurplusTransfer' | 'belowThresholdPolicy'
-  | 'inUseTracking' | 'componentDefault' | 'placementAccountAnalytics';
+type ToggleKey =
+  | 'ifrsBookEnabled'
+  | 'autoCommissionOnIntake'
+  | 'depreciationByCostCenter'
+  | 'conservationSuspendsBook'
+  | 'conservationSuspendsTax'
+  | 'autoInUseFromStockIssue'
+  | 'inUseIndividualNumbers'
+  | 'countRequiresScan'
+  | 'capitalizeBorrowingCostsInBook'
+  | 'custodyAccountAnalytics'
+  | 'inUsePersonAnalytics'
+  | 'openingRequiresBalance'
+  | 'contributionReserveTaxable';
+type ChoiceKey =
+  | 'intakeFromInvoiceMode'
+  | 'depreciationPostingDetail'
+  | 'revaluationMethod'
+  | 'revaluationSurplusTransfer'
+  | 'belowThresholdPolicy'
+  | 'inUseTracking'
+  | 'componentDefault'
+  | 'placementAccountAnalytics';
 
 /** Lista de aprobari („DISPOSAL,REVALUATION”) ca multime, si inapoi in ordinea fixa. */
-export const approvalSet = (text: string) => new Set(text.split(',').map((k) => k.trim()).filter((k) => k !== ''));
+export const approvalSet = (text: string) =>
+  new Set(
+    text
+      .split(',')
+      .map((k) => k.trim())
+      .filter((k) => k !== ''),
+  );
 export const approvalText = (kinds: ReadonlySet<string>) => APPROVAL_KINDS.filter((k) => kinds.has(k)).join(',');
 
 /** Configurare › Mijloace fixe (02.15 M1 3.11, 3.4; macheta m1-05): setarile firmei pe sectiuni si pragul de capitalizare cu istoricul. */
@@ -34,9 +56,13 @@ export function FixedAssetSettingsTab({ user }: { readonly user: CurrentUser }) 
   const settings = useFixedAssetSettings();
   const canSave = user.permissions.includes('FixedAssets.Configuration.Manage');
   if (settings.data === undefined) {
-    return settings.isError
-      ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return settings.isError ? (
+      <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return (
     <>
@@ -67,8 +93,12 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
     setSaving(true);
     try {
       // Textul gol se trimite gol (sters pe server); null ar insemna „neschimbat”.
-      await fixedAssetApi.saveSettings({ ...draft, depreciationRunDay: day, revaluationPolicyText: draft.revaluationPolicyText ?? '',
-        labelLinkBaseUrl: draft.labelLinkBaseUrl ?? '' });
+      await fixedAssetApi.saveSettings({
+        ...draft,
+        depreciationRunDay: day,
+        revaluationPolicyText: draft.revaluationPolicyText ?? '',
+        labelLinkBaseUrl: draft.labelLinkBaseUrl ?? '',
+      });
       // Activarea IFRS se fixeaza pe server (IfrsEnabledAt): citirea noua aduce data si versiunea; datele vechi raman pe ecran pana atunci (UI-12).
       await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.settings });
       notify(t('fa.cfg.saved'));
@@ -82,14 +112,24 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
   const toggle = (label: TextKey, help: TextKey, key: ToggleKey, disabled = false) => (
     <label className="check setting-row">
       <input type="checkbox" checked={draft[key]} disabled={!canSave || disabled} onChange={(e) => set({ [key]: e.target.checked })} />
-      <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>
+      <span>
+        <strong>{t(label)}</strong>
+        <span className="muted small block">{t(help)}</span>
+      </span>
     </label>
   );
   const choice = (label: TextKey, help: TextKey, key: ChoiceKey, options: readonly (readonly [number, TextKey])[]) => (
     <label className="setting-row">
-      <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>
+      <span>
+        <strong>{t(label)}</strong>
+        <span className="muted small block">{t(help)}</span>
+      </span>
       <select className="cell-input" value={draft[key]} disabled={!canSave} onChange={(e) => set({ [key]: Number(e.target.value) })}>
-        {options.map(([v, text]) => <option key={v} value={v}>{t(text)}</option>)}
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {t(text)}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -118,48 +158,108 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
           )}
           {toggle('fa.cfg.interestInBook', 'fa.cfg.interestInBookHelp', 'capitalizeBorrowingCostsInBook')}
           <h3 className="sec-h">{t('fa.cfg.intake')}</h3>
-          {choice('fa.cfg.intakeMode', 'fa.cfg.intakeModeHelp', 'intakeFromInvoiceMode',
-            [[1, 'fa.cfg.intakeMode.1'], [2, 'fa.cfg.intakeMode.2'], [3, 'fa.cfg.intakeMode.3']])}
+          {choice('fa.cfg.intakeMode', 'fa.cfg.intakeModeHelp', 'intakeFromInvoiceMode', [
+            [1, 'fa.cfg.intakeMode.1'],
+            [2, 'fa.cfg.intakeMode.2'],
+            [3, 'fa.cfg.intakeMode.3'],
+          ])}
           {toggle('fa.cfg.autoCommission', 'fa.cfg.autoCommissionHelp', 'autoCommissionOnIntake')}
           {toggle('fa.cfg.openingBalance', 'fa.cfg.openingBalanceHelp', 'openingRequiresBalance')}
-          {choice('fa.cfg.componentDefault', 'fa.cfg.componentDefaultHelp', 'componentDefault',
-            [[0, 'fa.component.0'], [1, 'fa.component.1'], [2, 'fa.component.2']])}
+          {choice('fa.cfg.componentDefault', 'fa.cfg.componentDefaultHelp', 'componentDefault', [
+            [0, 'fa.component.0'],
+            [1, 'fa.component.1'],
+            [2, 'fa.component.2'],
+          ])}
           <h3 className="sec-h">{t('fa.cfg.depreciation')}</h3>
           <label className="setting-row">
-            <span><strong>{t('fa.cfg.runDay')}</strong><span className="muted small block">{t('fa.cfg.runDayHelp')}</span></span>
-            <input className="cell-input num" inputMode="numeric" value={runDay} disabled={!canSave} aria-invalid={dayInvalid}
-              onChange={(e) => setRunDay(e.target.value)} />
-            {dayInvalid && <span className="field-error" role="alert">{t('fa.cfg.runDayInvalid')}</span>}
+            <span>
+              <strong>{t('fa.cfg.runDay')}</strong>
+              <span className="muted small block">{t('fa.cfg.runDayHelp')}</span>
+            </span>
+            <input
+              className="cell-input num"
+              inputMode="numeric"
+              value={runDay}
+              disabled={!canSave}
+              aria-invalid={dayInvalid}
+              onChange={(e) => setRunDay(e.target.value)}
+            />
+            {dayInvalid && (
+              <span className="field-error" role="alert">
+                {t('fa.cfg.runDayInvalid')}
+              </span>
+            )}
           </label>
           {toggle('fa.cfg.byCostCenter', 'fa.cfg.byCostCenterHelp', 'depreciationByCostCenter')}
-          {choice('fa.cfg.postingDetail', 'fa.cfg.postingDetailHelp', 'depreciationPostingDetail', [[1, 'fa.cfg.postingDetail.1'], [2, 'fa.cfg.postingDetail.2']])}
+          {choice('fa.cfg.postingDetail', 'fa.cfg.postingDetailHelp', 'depreciationPostingDetail', [
+            [1, 'fa.cfg.postingDetail.1'],
+            [2, 'fa.cfg.postingDetail.2'],
+          ])}
           <h3 className="sec-h">{t('fa.cfg.analytics')}</h3>
-          {choice('fa.cfg.placementAnalytics', 'fa.cfg.placementAnalyticsHelp', 'placementAccountAnalytics',
-            [[0, 'fa.cfg.placementAnalytics.0'], [1, 'fa.cfg.placementAnalytics.1'], [2, 'fa.cfg.placementAnalytics.2']])}
+          {choice('fa.cfg.placementAnalytics', 'fa.cfg.placementAnalyticsHelp', 'placementAccountAnalytics', [
+            [0, 'fa.cfg.placementAnalytics.0'],
+            [1, 'fa.cfg.placementAnalytics.1'],
+            [2, 'fa.cfg.placementAnalytics.2'],
+          ])}
           {toggle('fa.cfg.custodyAnalytics', 'fa.cfg.custodyAnalyticsHelp', 'custodyAccountAnalytics')}
         </fieldset>
         <fieldset>
           <legend>{t('fa.cfg.conservation')}</legend>
           {toggle('fa.cfg.suspendsTax', 'fa.cfg.suspendsTaxHelp', 'conservationSuspendsTax')}
           {toggle('fa.cfg.suspendsBook', 'fa.cfg.suspendsBookHelp', 'conservationSuspendsBook')}
-          {choice('fa.cfg.revaluationMethod', 'fa.cfg.revaluationMethodHelp', 'revaluationMethod', [[1, 'fa.cfg.revaluationMethod.1'], [2, 'fa.cfg.revaluationMethod.2']])}
-          {choice('fa.cfg.surplus', 'fa.cfg.surplusHelp', 'revaluationSurplusTransfer', [[1, 'fa.cfg.surplus.1'], [2, 'fa.cfg.surplus.2']])}
+          {choice('fa.cfg.revaluationMethod', 'fa.cfg.revaluationMethodHelp', 'revaluationMethod', [
+            [1, 'fa.cfg.revaluationMethod.1'],
+            [2, 'fa.cfg.revaluationMethod.2'],
+          ])}
+          {choice('fa.cfg.surplus', 'fa.cfg.surplusHelp', 'revaluationSurplusTransfer', [
+            [1, 'fa.cfg.surplus.1'],
+            [2, 'fa.cfg.surplus.2'],
+          ])}
           {toggle('fa.cfg.contributionReserve', 'fa.cfg.contributionReserveHelp', 'contributionReserveTaxable')}
           <label className="setting-row block">
-            <span><strong>{t('fa.cfg.policyText')}</strong><span className="muted small block">{t('fa.cfg.policyTextHelp')}</span></span>
-            <textarea className="cell-input" rows={3} maxLength={2000} value={draft.revaluationPolicyText ?? ''} disabled={!canSave}
-              onChange={(e) => set({ revaluationPolicyText: e.target.value === '' ? null : e.target.value })} />
+            <span>
+              <strong>{t('fa.cfg.policyText')}</strong>
+              <span className="muted small block">{t('fa.cfg.policyTextHelp')}</span>
+            </span>
+            <textarea
+              className="cell-input"
+              rows={3}
+              maxLength={2000}
+              value={draft.revaluationPolicyText ?? ''}
+              disabled={!canSave}
+              onChange={(e) => set({ revaluationPolicyText: e.target.value === '' ? null : e.target.value })}
+            />
           </label>
           <label className="setting-row block">
-            <span><strong>{t('fa.cfg.labelLink')}</strong><span className="muted small block">{t('fa.cfg.labelLinkHelp')}</span></span>
-            <input className="cell-input" type="url" maxLength={300} value={draft.labelLinkBaseUrl ?? ''} disabled={!canSave} placeholder="https://"
-              onChange={(e) => set({ labelLinkBaseUrl: e.target.value === '' ? null : e.target.value })} />
+            <span>
+              <strong>{t('fa.cfg.labelLink')}</strong>
+              <span className="muted small block">{t('fa.cfg.labelLinkHelp')}</span>
+            </span>
+            <input
+              className="cell-input"
+              type="url"
+              maxLength={300}
+              value={draft.labelLinkBaseUrl ?? ''}
+              disabled={!canSave}
+              placeholder="https://"
+              onChange={(e) => set({ labelLinkBaseUrl: e.target.value === '' ? null : e.target.value })}
+            />
           </label>
           <h3 className="sec-h">{t('fa.cfg.inventoryObjects')}</h3>
-          {choice('fa.cfg.belowThreshold', 'fa.cfg.belowThresholdHelp', 'belowThresholdPolicy',
-            [[1, 'fa.cfg.belowThreshold.1'], [2, 'fa.cfg.belowThreshold.2'], [3, 'fa.cfg.belowThreshold.3']])}
-          {choice('fa.cfg.inUseTracking', 'fa.cfg.inUseTrackingHelp', 'inUseTracking', [[1, 'fa.cfg.inUseTracking.1'], [0, 'fa.cfg.inUseTracking.0']])}
-          {draft.inUseTracking === 0 && <div className="banner warn" role="alert">{t('fa.cfg.inUseTrackingWarning')}</div>}
+          {choice('fa.cfg.belowThreshold', 'fa.cfg.belowThresholdHelp', 'belowThresholdPolicy', [
+            [1, 'fa.cfg.belowThreshold.1'],
+            [2, 'fa.cfg.belowThreshold.2'],
+            [3, 'fa.cfg.belowThreshold.3'],
+          ])}
+          {choice('fa.cfg.inUseTracking', 'fa.cfg.inUseTrackingHelp', 'inUseTracking', [
+            [1, 'fa.cfg.inUseTracking.1'],
+            [0, 'fa.cfg.inUseTracking.0'],
+          ])}
+          {draft.inUseTracking === 0 && (
+            <div className="banner warn" role="alert">
+              {t('fa.cfg.inUseTrackingWarning')}
+            </div>
+          )}
           {toggle('fa.cfg.autoInUse', 'fa.cfg.autoInUseHelp', 'autoInUseFromStockIssue')}
           {toggle('fa.cfg.individualNumbers', 'fa.cfg.individualNumbersHelp', 'inUseIndividualNumbers')}
           {toggle('fa.cfg.inUsePersonAnalytics', 'fa.cfg.inUsePersonAnalyticsHelp', 'inUsePersonAnalytics')}
@@ -181,10 +281,20 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => { setDraft(initial); setRunDay(String(initial.depreciationRunDay)); }}>
+          <button
+            type="button"
+            className="btn"
+            disabled={!dirty || saving}
+            onClick={() => {
+              setDraft(initial);
+              setRunDay(String(initial.depreciationRunDay));
+            }}
+          >
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || dayInvalid} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn primary" disabled={!dirty || saving || dayInvalid} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </section>
@@ -227,20 +337,41 @@ function MinimumWagesSection({ canSave }: { readonly canSave: boolean }) {
       {wages.isError && <LoadError message={wages.error.message} onRetry={() => void wages.refetch()} />}
       <table className="simple">
         <thead>
-          <tr><th scope="col">{t('fa.threshold.validFrom')}</th><th scope="col" className="num">{t('fa.threshold.amount')}</th><th scope="col">{t('fa.threshold.reference')}</th></tr>
+          <tr>
+            <th scope="col">{t('fa.threshold.validFrom')}</th>
+            <th scope="col" className="num">
+              {t('fa.threshold.amount')}
+            </th>
+            <th scope="col">{t('fa.threshold.reference')}</th>
+          </tr>
         </thead>
         <tbody>
           {(wages.data ?? []).map((r) => (
-            <tr key={r.id}><td>{formatDate(new Date(`${r.validFrom}T12:00:00`))}</td><td className="num">{money(r.amount)}</td><td>{r.legalReference}</td></tr>
+            <tr key={r.id}>
+              <td>{formatDate(new Date(`${r.validFrom}T12:00:00`))}</td>
+              <td className="num">{money(r.amount)}</td>
+              <td>{r.legalReference}</td>
+            </tr>
           ))}
         </tbody>
       </table>
       {canSave && (
         <div className="form-grid">
-          <label>{t('fa.threshold.validFrom')}<DateInput value={validFrom} onChange={setValidFrom} aria-label={t('fa.threshold.validFrom')} /></label>
-          <label>{t('fa.threshold.amount')}<input className="cell-input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-          <label>{t('fa.threshold.reference')}<input className="cell-input" maxLength={200} value={reference} onChange={(e) => setReference(e.target.value)} /></label>
-          <button type="button" className="btn" disabled={saving || invalid} onClick={() => void add()}>{t('fa.cfg.wageAdd')}</button>
+          <label>
+            {t('fa.threshold.validFrom')}
+            <DateInput value={validFrom} onChange={setValidFrom} aria-label={t('fa.threshold.validFrom')} />
+          </label>
+          <label>
+            {t('fa.threshold.amount')}
+            <input className="cell-input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
+          <label>
+            {t('fa.threshold.reference')}
+            <input className="cell-input" maxLength={200} value={reference} onChange={(e) => setReference(e.target.value)} />
+          </label>
+          <button type="button" className="btn" disabled={saving || invalid} onClick={() => void add()}>
+            {t('fa.cfg.wageAdd')}
+          </button>
         </div>
       )}
       <ErrorBanner message={error} />
@@ -291,12 +422,21 @@ function ThresholdsSection({ canSave }: { readonly canSave: boolean }) {
       {thresholds.isError && <LoadError message={thresholds.error.message} onRetry={() => void thresholds.refetch()} />}
       <table className="simple">
         <thead>
-          <tr><th scope="col">{t('fa.threshold.validFrom')}</th><th scope="col" className="num">{t('fa.threshold.amount')}</th><th scope="col">{t('fa.threshold.reference')}</th></tr>
+          <tr>
+            <th scope="col">{t('fa.threshold.validFrom')}</th>
+            <th scope="col" className="num">
+              {t('fa.threshold.amount')}
+            </th>
+            <th scope="col">{t('fa.threshold.reference')}</th>
+          </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.id}>
-              <td>{formatDate(new Date(`${r.validFrom}T12:00:00`))}{i === 0 && <span className="pill ok">{t('fa.threshold.current')}</span>}</td>
+              <td>
+                {formatDate(new Date(`${r.validFrom}T12:00:00`))}
+                {i === 0 && <span className="pill ok">{t('fa.threshold.current')}</span>}
+              </td>
               <td className="num">{amountText(r.amount)}</td>
               <td>{r.legalReference}</td>
             </tr>
@@ -305,20 +445,40 @@ function ThresholdsSection({ canSave }: { readonly canSave: boolean }) {
       </table>
       {canSave && (
         <div className="toolbar wrap">
-          <label className="stacked">{t('fa.threshold.validFrom')}
+          <label className="stacked">
+            {t('fa.threshold.validFrom')}
             <DateInput value={validFrom} onChange={setValidFrom} invalid={touched && errors.validFrom !== undefined} aria-label={t('fa.threshold.validFrom')} />
           </label>
-          <label className="stacked">{t('fa.threshold.amount')}
-            <input className="cell-input num" inputMode="decimal" value={amount} aria-invalid={touched && errors.amount !== undefined} onChange={(e) => setAmount(e.target.value)} />
+          <label className="stacked">
+            {t('fa.threshold.amount')}
+            <input
+              className="cell-input num"
+              inputMode="decimal"
+              value={amount}
+              aria-invalid={touched && errors.amount !== undefined}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </label>
-          <label className="stacked grow">{t('fa.threshold.reference')}
-            <input className="cell-input" value={reference} maxLength={200} aria-invalid={touched && errors.reference !== undefined}
-              onChange={(e) => setReference(e.target.value)} />
+          <label className="stacked grow">
+            {t('fa.threshold.reference')}
+            <input
+              className="cell-input"
+              value={reference}
+              maxLength={200}
+              aria-invalid={touched && errors.reference !== undefined}
+              onChange={(e) => setReference(e.target.value)}
+            />
           </label>
-          <button type="button" className="btn primary" disabled={!touched || invalid || saving} onClick={() => void add()}>{t('fa.threshold.add')}</button>
+          <button type="button" className="btn primary" disabled={!touched || invalid || saving} onClick={() => void add()}>
+            {t('fa.threshold.add')}
+          </button>
         </div>
       )}
-      {touched && invalid && <p className="field-error" role="alert">{Object.values(errors).find((e) => e !== undefined)}</p>}
+      {touched && invalid && (
+        <p className="field-error" role="alert">
+          {Object.values(errors).find((e) => e !== undefined)}
+        </p>
+      )}
       <ErrorBanner message={error} />
     </section>
   );

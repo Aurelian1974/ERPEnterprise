@@ -7,7 +7,15 @@ import { isoToRo } from '../partners/partnerModel';
 import { searchVariants, type VariantOption } from './documentsApi';
 import { methodLabel, ValuationMethod } from './inventoryApi';
 import {
-  monthStart, moneyToRo, useValuationChange, useValuationChanges, valuationApi, valuationKeys, valuationStatusLabel, ValuationStatus, type ValuationChange,
+  monthStart,
+  moneyToRo,
+  useValuationChange,
+  useValuationChanges,
+  valuationApi,
+  valuationKeys,
+  valuationStatusLabel,
+  ValuationStatus,
+  type ValuationChange,
 } from './valuationApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
@@ -23,13 +31,17 @@ export function ValuationChangePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.valuation')} › {t('menu.valuationChange')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.valuation')} › {t('menu.valuationChange')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.valuationChange')}</h1>
           <div className="sub2">{t('inv.sm.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('inv.sm.new')}</button>
+        <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          {t('inv.sm.new')}
+        </button>
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.valuationChange')}>
@@ -88,22 +100,33 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
   });
-  const save = () => valuationApi.saveValuationChange({
-    id: document?.id ?? null, newMethod: method as ValuationChange['newMethod'], effectiveDate: monthStart(month), reason, itemIds: items.map((i) => i.id),
-    rowVersion: document?.rowVersion ?? null,
-  });
+  const save = () =>
+    valuationApi.saveValuationChange({
+      id: document?.id ?? null,
+      newMethod: method as ValuationChange['newMethod'],
+      effectiveDate: monthStart(month),
+      reason,
+      itemIds: items.map((i) => i.id),
+      rowVersion: document?.rowVersion ?? null,
+    });
 
   return (
     <div className="node-form">
-      <h2 className="form-title">{`SM ${document?.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(valuationStatusLabel(document?.status ?? 1))}</span></h2>
-      {document !== undefined && <div className="muted small">{t('inv.sm.created', { name: document.createdByName ?? '', date: isoToRo(document.createdAt.slice(0, 10)) })}</div>}
+      <h2 className="form-title">
+        {`SM ${document?.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(valuationStatusLabel(document?.status ?? 1))}</span>
+      </h2>
+      {document !== undefined && (
+        <div className="muted small">{t('inv.sm.created', { name: document.createdByName ?? '', date: isoToRo(document.createdAt.slice(0, 10)) })}</div>
+      )}
       <fieldset className="form-body plain" disabled={!draft}>
         <div className="grid g3">
           <label className="field">
             <span className="label">{t('inv.sm.newMethod')}</span>
             <select className="cell-input" value={method} onChange={(e) => setMethod(Number(e.target.value))}>
               {[ValuationMethod.Fifo, ValuationMethod.WeightedAverage, ValuationMethod.Lifo, ValuationMethod.SpecificIdentification].map((m) => (
-                <option key={m} value={m}>{t(methodLabel(m))}</option>
+                <option key={m} value={m}>
+                  {t(methodLabel(m))}
+                </option>
               ))}
             </select>
           </label>
@@ -133,25 +156,54 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
           {items.map((i) => (
             <tr key={i.id}>
               <td>{i.label}</td>
-              <td>{(() => {
-                const saved = document?.items.find((x) => x.itemId === i.id);
-                return saved === undefined ? '—' : `${t(methodLabel(saved.oldMethod))} → ${t(methodLabel(method))}`;
-              })()}</td>
-              {draft && <td><button type="button" className="btn ghost small" onClick={() => setItems(items.filter((x) => x.id !== i.id))}><X size={14} aria-hidden="true" /></button></td>}
+              <td>
+                {(() => {
+                  const saved = document?.items.find((x) => x.itemId === i.id);
+                  return saved === undefined ? '—' : `${t(methodLabel(saved.oldMethod))} → ${t(methodLabel(method))}`;
+                })()}
+              </td>
+              {draft && (
+                <td>
+                  <button type="button" className="btn ghost small" onClick={() => setItems(items.filter((x) => x.id !== i.id))}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
       {draft && (
         <div className="chips-row">
-          <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
-            onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, undefined).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
+          <input
+            className="cell-input"
+            placeholder={t('inv.doc.searchVariant')}
+            aria-label={t('inv.doc.searchVariant')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              void searchVariants(search, undefined).then(setOptions, (e: unknown) => {
+                setOptions([]);
+                notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
+              })
+            }
+          >
             {t('inv.doc.find')}
           </button>
-          {options.filter((o, index, all) => all.findIndex((x) => x.itemId === o.itemId) === index && !items.some((i) => i.id === o.itemId)).map((o) => (
-            <button key={o.itemId} type="button" className="chip" onClick={() => setItems([...items, { id: o.itemId, label: o.name }])}>{`+ ${o.name}`}</button>
-          ))}
+          {options
+            .filter((o, index, all) => all.findIndex((x) => x.itemId === o.itemId) === index && !items.some((i) => i.id === o.itemId))
+            .map((o) => (
+              <button
+                key={o.itemId}
+                type="button"
+                className="chip"
+                onClick={() => setItems([...items, { id: o.itemId, label: o.name }])}
+              >{`+ ${o.name}`}</button>
+            ))}
         </div>
       )}
       {document !== undefined && document.preview.length > 0 && (
@@ -162,10 +214,18 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
               <tr>
                 <th scope="col">{t('inv.item.variant')}</th>
                 <th scope="col">{t('inv.col.warehouse')}</th>
-                <th scope="col" className="num">{t('inv.sm.stock')}</th>
-                <th scope="col" className="num">{t('inv.sm.layers')}</th>
-                <th scope="col" className="num">{t('inv.sm.value')}</th>
-                <th scope="col" className="num">{t('inv.sm.average')}</th>
+                <th scope="col" className="num">
+                  {t('inv.sm.stock')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.sm.layers')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.sm.value')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.sm.average')}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -193,11 +253,20 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => void run(save)}>{t('common.save')}</button>
-            <button type="button" className="btn primary" disabled={document === undefined} onClick={() => void run(async () => {
-              const saved = await save();
-              return valuationApi.validateValuationChange(saved.id, saved.rowVersion);
-            })}>
+            <button type="button" className="btn ghost" onClick={() => void run(save)}>
+              {t('common.save')}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={document === undefined}
+              onClick={() =>
+                void run(async () => {
+                  const saved = await save();
+                  return valuationApi.validateValuationChange(saved.id, saved.rowVersion);
+                })
+              }
+            >
               {t('inv.doc.validate')}
             </button>
           </div>

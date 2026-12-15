@@ -9,17 +9,43 @@ import { useExclusive } from '../components/useExclusive';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { t, type TextKey } from '../i18n';
 import {
-  CheckPoint, INVOICE_GROUPINGS, errorText, numberText, parseNumber, salesApi, salesKeys, usePaymentMethods, useSalesSettings,
-  type SalesSettings, type SaveSalesSettings,
+  CheckPoint,
+  INVOICE_GROUPINGS,
+  errorText,
+  numberText,
+  parseNumber,
+  salesApi,
+  salesKeys,
+  usePaymentMethods,
+  useSalesSettings,
+  type SalesSettings,
+  type SaveSalesSettings,
 } from './salesApi';
 
-type NumberKey = 'deliveryTolerancePct' | 'underDeliveryAutoClosePct' | 'reservationExpiryDays' | 'overdueBlockDays' | 'creditReleaseValidHours'
-  | 'quoteValidityDays' | 'uninvoicedDeliveryAlertDays' | 'maxPaymentTermDays' | 'eInvoiceSendDeadlineDays';
+type NumberKey =
+  | 'deliveryTolerancePct'
+  | 'underDeliveryAutoClosePct'
+  | 'reservationExpiryDays'
+  | 'overdueBlockDays'
+  | 'creditReleaseValidHours'
+  | 'quoteValidityDays'
+  | 'uninvoicedDeliveryAlertDays'
+  | 'maxPaymentTermDays'
+  | 'eInvoiceSendDeadlineDays';
 type ToggleKey = 'allowInvoiceWithDelivery' | 'allowAdvanceInvoices' | 'reserveOnConfirm' | 'creditExposureIncludesOrders' | 'requiresCustomerOrderRef';
 type ChoiceKey = 'defaultInvoiceGrouping' | 'creditCheckMode' | 'eInvoiceDeadlineKind' | 'eInvoiceCreditNoteFormat';
 
-const NUMBER_KEYS: readonly NumberKey[] = ['deliveryTolerancePct', 'underDeliveryAutoClosePct', 'reservationExpiryDays', 'overdueBlockDays',
-  'creditReleaseValidHours', 'quoteValidityDays', 'uninvoicedDeliveryAlertDays', 'maxPaymentTermDays', 'eInvoiceSendDeadlineDays'];
+const NUMBER_KEYS: readonly NumberKey[] = [
+  'deliveryTolerancePct',
+  'underDeliveryAutoClosePct',
+  'reservationExpiryDays',
+  'overdueBlockDays',
+  'creditReleaseValidHours',
+  'quoteValidityDays',
+  'uninvoicedDeliveryAlertDays',
+  'maxPaymentTermDays',
+  'eInvoiceSendDeadlineDays',
+];
 const INTEGER_KEYS = new Set<NumberKey>(NUMBER_KEYS.filter((k) => !k.endsWith('Pct')));
 
 /** Formularul: numerele raman text (format romanesc) pana la trimitere; restul ca pe server. */
@@ -49,9 +75,13 @@ export function toSaveSalesSettings(d: SalesSettingsDraft): SaveSalesSettings {
 export function SalesSettingsTab({ user }: { readonly user: CurrentUser }) {
   const settings = useSalesSettings();
   if (settings.data === undefined) {
-    return settings.isError
-      ? <LoadError message={errorText(settings.error)} onRetry={() => void settings.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return settings.isError ? (
+      <LoadError message={errorText(settings.error)} onRetry={() => void settings.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={user.permissions.includes('Sales.Settings.Manage')} />;
 }
@@ -90,7 +120,12 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
     }
   });
 
-  const head = (label: TextKey, help: TextKey) => <span><strong>{t(label)}</strong><span className="muted small block">{t(help)}</span></span>;
+  const head = (label: TextKey, help: TextKey) => (
+    <span>
+      <strong>{t(label)}</strong>
+      <span className="muted small block">{t(help)}</span>
+    </span>
+  );
   const toggle = (label: TextKey, help: TextKey, key: ToggleKey) => (
     <label className="check setting-row">
       <input type="checkbox" checked={draft[key]} disabled={!canSave} onChange={(e) => set({ [key]: e.target.checked })} />
@@ -101,25 +136,43 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
     <label className="setting-row">
       {head(label, help)}
       <span className="with-unit">
-        <input className="cell-input num" inputMode="decimal" value={draft[key]} disabled={!canSave} aria-invalid={errors[key] === true}
-          onChange={(e) => set({ [key]: e.target.value })} />
+        <input
+          className="cell-input num"
+          inputMode="decimal"
+          value={draft[key]}
+          disabled={!canSave}
+          aria-invalid={errors[key] === true}
+          onChange={(e) => set({ [key]: e.target.value })}
+        />
         <span className="muted">{unit}</span>
       </span>
-      {errors[key] === true && <span className="field-error" role="alert">{t('sales.cfg.invalidNumber')}</span>}
+      {errors[key] === true && (
+        <span className="field-error" role="alert">
+          {t('sales.cfg.invalidNumber')}
+        </span>
+      )}
     </label>
   );
   const choice = (label: TextKey, help: TextKey, key: ChoiceKey, options: readonly (readonly [number, TextKey])[]) => (
     <label className="setting-row">
       {head(label, help)}
       <select className="cell-input" value={draft[key]} disabled={!canSave} onChange={(e) => set({ [key]: Number(e.target.value) })}>
-        {options.map(([v, text]) => <option key={v} value={v}>{t(text)}</option>)}
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {t(text)}
+          </option>
+        ))}
       </select>
     </label>
   );
   const point = (bit: number, label: TextKey) => (
     <label className="check inline">
-      <input type="checkbox" checked={(draft.creditCheckPoints & bit) !== 0} disabled={!canSave}
-        onChange={(e) => set({ creditCheckPoints: e.target.checked ? draft.creditCheckPoints | bit : draft.creditCheckPoints & ~bit })} />
+      <input
+        type="checkbox"
+        checked={(draft.creditCheckPoints & bit) !== 0}
+        disabled={!canSave}
+        onChange={(e) => set({ creditCheckPoints: e.target.checked ? draft.creditCheckPoints | bit : draft.creditCheckPoints & ~bit })}
+      />
       {t(label)}
     </label>
   );
@@ -135,24 +188,47 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
           {toggle('sales.cfg.advanceInvoices', 'sales.cfg.advanceInvoicesHelp', 'allowAdvanceInvoices')}
           {number('sales.cfg.deliveryTolerance', 'sales.cfg.deliveryToleranceHelp', 'deliveryTolerancePct', '%')}
           {number('sales.cfg.underDelivery', 'sales.cfg.underDeliveryHelp', 'underDeliveryAutoClosePct', '%')}
-          {choice('sales.cfg.grouping', 'sales.cfg.groupingHelp', 'defaultInvoiceGrouping', INVOICE_GROUPINGS.map((g) => [g, `sales.grouping.${g}` as TextKey] as const))}
+          {choice(
+            'sales.cfg.grouping',
+            'sales.cfg.groupingHelp',
+            'defaultInvoiceGrouping',
+            INVOICE_GROUPINGS.map((g) => [g, `sales.grouping.${g}` as TextKey] as const),
+          )}
           {number('sales.cfg.uninvoicedAlert', 'sales.cfg.uninvoicedAlertHelp', 'uninvoicedDeliveryAlertDays', t('sales.unit.days'))}
           <label className="setting-row">
             {head('sales.cfg.warehouse', 'sales.cfg.warehouseHelp')}
-            <select className="cell-input" value={draft.defaultDeliveryWarehouseId ?? ''} disabled={!canSave}
-              onChange={(e) => set({ defaultDeliveryWarehouseId: e.target.value === '' ? null : Number(e.target.value) })}>
+            <select
+              className="cell-input"
+              value={draft.defaultDeliveryWarehouseId ?? ''}
+              disabled={!canSave}
+              onChange={(e) => set({ defaultDeliveryWarehouseId: e.target.value === '' ? null : Number(e.target.value) })}
+            >
               <option value="">{t('common.none')}</option>
-              {(warehouses.data?.warehouses ?? []).filter((w) => w.isActive || w.id === draft.defaultDeliveryWarehouseId)
-                .map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
+              {(warehouses.data?.warehouses ?? [])
+                .filter((w) => w.isActive || w.id === draft.defaultDeliveryWarehouseId)
+                .map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} · {w.name}
+                  </option>
+                ))}
             </select>
           </label>
           <label className="setting-row">
             {head('sales.cfg.paymentMethod', 'sales.cfg.paymentMethodHelp')}
-            <select className="cell-input" value={draft.defaultPaymentMethodId ?? ''} disabled={!canSave}
-              onChange={(e) => set({ defaultPaymentMethodId: e.target.value === '' ? null : Number(e.target.value) })}>
+            <select
+              className="cell-input"
+              value={draft.defaultPaymentMethodId ?? ''}
+              disabled={!canSave}
+              onChange={(e) => set({ defaultPaymentMethodId: e.target.value === '' ? null : Number(e.target.value) })}
+            >
               <option value="">{t('common.none')}</option>
-              {(methods.data?.methods ?? []).filter((m) => m.isActive || m.id === draft.defaultPaymentMethodId)
-                .map((m) => <option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}
+              {(methods.data?.methods ?? [])
+                .filter((m) => m.isActive || m.id === draft.defaultPaymentMethodId)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.code} · {m.name}
+                  </option>
+                ))}
             </select>
           </label>
           <h3 className="sec-h">{t('sales.cfg.orders')}</h3>
@@ -162,7 +238,12 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
           {toggle('sales.cfg.orderRef', 'sales.cfg.orderRefHelp', 'requiresCustomerOrderRef')}
           <label className="setting-row">
             {head('sales.cfg.priceDate', 'sales.cfg.priceDateHelp')}
-            <select className="cell-input" value={draft.priceDateBasis ?? 1} disabled={!canSave} onChange={(e) => set({ priceDateBasis: Number(e.target.value) })}>
+            <select
+              className="cell-input"
+              value={draft.priceDateBasis ?? 1}
+              disabled={!canSave}
+              onChange={(e) => set({ priceDateBasis: Number(e.target.value) })}
+            >
               <option value={1}>{t('sales.cfg.priceDate.1')}</option>
               <option value={2}>{t('sales.cfg.priceDate.2')}</option>
             </select>
@@ -170,7 +251,11 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
         </fieldset>
         <fieldset>
           <legend>{t('sales.cfg.credit')}</legend>
-          {choice('sales.cfg.creditMode', 'sales.cfg.creditModeHelp', 'creditCheckMode', [[0, 'sales.mode.0'], [1, 'sales.mode.1'], [2, 'sales.mode.2']])}
+          {choice('sales.cfg.creditMode', 'sales.cfg.creditModeHelp', 'creditCheckMode', [
+            [0, 'sales.mode.0'],
+            [1, 'sales.mode.1'],
+            [2, 'sales.mode.2'],
+          ])}
           <div className="setting-row">
             {head('sales.cfg.points', 'sales.cfg.pointsHelp')}
             <span className="chips-row">
@@ -185,16 +270,26 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
           <h3 className="sec-h">{t('sales.cfg.terms')}</h3>
           {number('sales.cfg.maxTerm', 'sales.cfg.maxTermHelp', 'maxPaymentTermDays', t('sales.unit.days'))}
           {number('sales.cfg.eInvoiceDeadline', 'sales.cfg.eInvoiceDeadlineHelp', 'eInvoiceSendDeadlineDays', t('sales.unit.days'))}
-          {choice('sales.cfg.deadlineKind', 'sales.cfg.deadlineKindHelp', 'eInvoiceDeadlineKind', [[1, 'sales.cfg.deadlineKind.1'], [2, 'sales.cfg.deadlineKind.2']])}
-          {choice('sales.cfg.creditNote', 'sales.cfg.creditNoteHelp', 'eInvoiceCreditNoteFormat', [[381, 'sales.cfg.creditNote.381'], [380, 'sales.cfg.creditNote.380']])}
+          {choice('sales.cfg.deadlineKind', 'sales.cfg.deadlineKindHelp', 'eInvoiceDeadlineKind', [
+            [1, 'sales.cfg.deadlineKind.1'],
+            [2, 'sales.cfg.deadlineKind.2'],
+          ])}
+          {choice('sales.cfg.creditNote', 'sales.cfg.creditNoteHelp', 'eInvoiceCreditNoteFormat', [
+            [381, 'sales.cfg.creditNote.381'],
+            [380, 'sales.cfg.creditNote.380'],
+          ])}
         </fieldset>
       </div>
       <p className="muted small">{t('sales.cfg.precedence')}</p>
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>{t('common.cancel')}</button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || invalid} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn primary" disabled={!dirty || saving || invalid} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </section>

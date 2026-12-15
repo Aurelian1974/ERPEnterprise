@@ -26,7 +26,10 @@ describe('parseLineAmount', () => {
 describe('draftInputs', () => {
   const lines = [receivable, payable] as never;
   it('sends the kept lines with the edited amounts', () => {
-    expect(draftInputs(lines, { 2: '1200' }, new Set())).toEqual([{ openItemId: 10, amount: '1530.00' }, { openItemId: 20, amount: '-1200.00' }]);
+    expect(draftInputs(lines, { 2: '1200' }, new Set())).toEqual([
+      { openItemId: 10, amount: '1530.00' },
+      { openItemId: 20, amount: '-1200.00' },
+    ]);
     expect(draftInputs(lines, {}, new Set([2]))).toEqual([{ openItemId: 10, amount: '1530.00' }]);
   });
   it('gives nothing when an edited amount is invalid or no line remains', () => {

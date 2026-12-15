@@ -19,7 +19,11 @@ export const RecurrenceValue = { once: 0, monthly: 1, weekly: 2, quarterly: 3, y
 export const FlowDirection = { in: 1, out: 2 } as const;
 
 export const recurrenceLabels: Readonly<Record<number, TextKey>> = {
-  0: 'cf.rec.once', 1: 'cf.rec.monthly', 2: 'cf.rec.weekly', 3: 'cf.rec.quarterly', 4: 'cf.rec.yearly',
+  0: 'cf.rec.once',
+  1: 'cf.rec.monthly',
+  2: 'cf.rec.weekly',
+  3: 'cf.rec.quarterly',
+  4: 'cf.rec.yearly',
 };
 
 export const cashFlowKeys = { all: ['finance', 'cash-flow'] as const };
@@ -63,7 +67,7 @@ export function buildChart(base: readonly CashFlowPeriod[], prudent: readonly Ca
   const min = all.reduce((a, b) => (b < a ? b : a));
   const span = max === min ? 1n : max - min;
   const { left, right, top, bottom } = chartBox;
-  const yOf = (value: bigint) => bottom - Number(((value - min) * 1000n) / span) * (bottom - top) / 1000;
+  const yOf = (value: bigint) => bottom - (Number(((value - min) * 1000n) / span) * (bottom - top)) / 1000;
   const xOf = (index: number, count: number) => (count <= 1 ? left : left + ((right - left) * index) / (count - 1));
   const toPoints = (values: readonly bigint[]) => values.map((value, index) => ({ x: xOf(index, values.length), y: yOf(value) }));
   const ticks = [0, 1, 2, 3, 4].map((i) => {
@@ -71,7 +75,12 @@ export function buildChart(base: readonly CashFlowPeriod[], prudent: readonly Ca
     return { y: yOf(value), value };
   });
 
-  return { base: toPoints(series[0] ?? []), prudent: toPoints(series[1] ?? []), thresholdY: thresholdValue === undefined ? undefined : yOf(thresholdValue), ticks };
+  return {
+    base: toPoints(series[0] ?? []),
+    prudent: toPoints(series[1] ?? []),
+    thresholdY: thresholdValue === undefined ? undefined : yOf(thresholdValue),
+    ticks,
+  };
 }
 
 export const pointsAttribute = (points: readonly ChartPoint[]) => points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');

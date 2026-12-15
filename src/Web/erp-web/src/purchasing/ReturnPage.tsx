@@ -34,8 +34,24 @@ export function ReturnPage() {
   const [busy, setBusy] = useState(false);
   // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
   const running = useRef(false);
-  if (!valid) return <div className="page"><p className="muted">{t('purch.return.notFound')}</p></div>;
-  if (detail.data === undefined) return <div className="page">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
+  if (!valid)
+    return (
+      <div className="page">
+        <p className="muted">{t('purch.return.notFound')}</p>
+      </div>
+    );
+  if (detail.data === undefined)
+    return (
+      <div className="page">
+        {detail.isError ? (
+          <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )}
+      </div>
+    );
   const ret = detail.data;
   const h = ret.header;
   const draft = h.status === ReturnStatus.draft;
@@ -65,7 +81,9 @@ export function ReturnPage() {
 
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › <Link to="/achizitii/retururi">{t('menu.returns.purch')}</Link> › {returnLabel(h.number, h.id)}</div>
+      <div className="crumb">
+        {t('module.Purchasing')} › <Link to="/achizitii/retururi">{t('menu.returns.purch')}</Link> › {returnLabel(h.number, h.id)}
+      </div>
       <div className="head">
         <div>
           <h1>{t('purch.return.heading', { number: returnLabel(h.number, h.id) })}</h1>
@@ -76,9 +94,20 @@ export function ReturnPage() {
       </div>
       <section className="card">
         <div className="kpi-row compact">
-          <div className="kpi"><span className="kpi-label">{t('purch.return.net')}</span><span className="kpi-value">{moneyText(h.netAmount)} {h.currencyCode}</span></div>
-          <div className="kpi"><span className="kpi-label">{t('purch.return.vat')}</span><span className="kpi-value">{moneyText(h.vatAmountRon)}</span></div>
-          <div className="kpi"><span className="kpi-label">{t('purch.return.cost')}</span><span className="kpi-value">{moneyText(h.costAmountRon)}</span></div>
+          <div className="kpi">
+            <span className="kpi-label">{t('purch.return.net')}</span>
+            <span className="kpi-value">
+              {moneyText(h.netAmount)} {h.currencyCode}
+            </span>
+          </div>
+          <div className="kpi">
+            <span className="kpi-label">{t('purch.return.vat')}</span>
+            <span className="kpi-value">{moneyText(h.vatAmountRon)}</span>
+          </div>
+          <div className="kpi">
+            <span className="kpi-label">{t('purch.return.cost')}</span>
+            <span className="kpi-value">{moneyText(h.costAmountRon)}</span>
+          </div>
         </div>
         <p className="muted small">
           {t('purch.return.meta', { warehouse: warehouse?.code ?? `#${h.warehouseId}`, date: isoToRo(h.returnDate), transaction: h.transactionCode })}
@@ -88,50 +117,106 @@ export function ReturnPage() {
         <ErrorBanner message={error} />
         <div className="actions">
           {draft && permissions.includes('Purch.Return.Edit') && (
-            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void run(save, t('purch.return.saved'))}>{t('purch.return.act.save')}</button>
+            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void run(save, t('purch.return.saved'))}>
+              {t('purch.return.act.save')}
+            </button>
           )}
           {draft && permissions.includes('Purch.Return.Validate') && (
-            <button type="button" className="btn primary" disabled={busy}
-              onClick={() => void run(async () => { if (dirty) await save(); await returnApi.validate(h.id); }, t('purch.return.validated'))}>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  if (dirty) await save();
+                  await returnApi.validate(h.id);
+                }, t('purch.return.validated'))
+              }
+            >
               {t('purch.return.act.validate')}
             </button>
           )}
           {draft && permissions.includes('Purch.Return.Edit') && (
-            <button type="button" className="btn danger" disabled={busy}
-              onClick={() => void run(() => returnApi.cancel(h.id), t('purch.return.cancelled'), () => void navigate('/achizitii/retururi'))}>{t('purch.return.act.cancel')}</button>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => returnApi.cancel(h.id),
+                  t('purch.return.cancelled'),
+                  () => void navigate('/achizitii/retururi'),
+                )
+              }
+            >
+              {t('purch.return.act.cancel')}
+            </button>
           )}
         </div>
         <table className="simple">
           <thead>
             <tr>
-              <th scope="col">#</th><th scope="col">{t('purch.receipt.col.item')}</th><th scope="col">{t('purch.return.col.lot')}</th><th scope="col">{t('purch.receipt.col.uom')}</th>
-              <th scope="col" className="num">{t('purch.return.col.qty')}</th><th scope="col" className="num">{t('purch.return.col.price')}</th>
-              <th scope="col" className="num">{t('purch.return.col.net')}</th><th scope="col" className="num">{t('purch.return.col.cost')}</th><th scope="col">{t('purch.return.col.receipt')}</th>
+              <th scope="col">#</th>
+              <th scope="col">{t('purch.receipt.col.item')}</th>
+              <th scope="col">{t('purch.return.col.lot')}</th>
+              <th scope="col">{t('purch.receipt.col.uom')}</th>
+              <th scope="col" className="num">
+                {t('purch.return.col.qty')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.return.col.price')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.return.col.net')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.return.col.cost')}
+              </th>
+              <th scope="col">{t('purch.return.col.receipt')}</th>
             </tr>
           </thead>
           <tbody>
             {ret.lines.map((l) => (
               <tr key={l.id}>
                 <td>{l.lineNumber}</td>
-                <td><strong>{l.variantCode}</strong> {l.variantName}</td>
+                <td>
+                  <strong>{l.variantCode}</strong> {l.variantName}
+                </td>
                 <td className="small">{[l.lotCode, l.serialNo].filter(Boolean).join(' · ') || '—'}</td>
                 <td>{l.uomCode}</td>
                 <td className="num">
-                  {draft && permissions.includes('Purch.Return.Edit')
-                    ? <input className="cell-input num" aria-label={t('purch.return.qtyOf', { item: l.variantCode })} inputMode="decimal" value={quantities[l.id] ?? qtyText(l.qty)}
-                        onChange={(e) => setQuantities({ ...quantities, [l.id]: e.target.value })} />
-                    : qtyText(l.qty)}
+                  {draft && permissions.includes('Purch.Return.Edit') ? (
+                    <input
+                      className="cell-input num"
+                      aria-label={t('purch.return.qtyOf', { item: l.variantCode })}
+                      inputMode="decimal"
+                      value={quantities[l.id] ?? qtyText(l.qty)}
+                      onChange={(e) => setQuantities({ ...quantities, [l.id]: e.target.value })}
+                    />
+                  ) : (
+                    qtyText(l.qty)
+                  )}
                 </td>
                 <td className="num">{priceText(l.unitPrice)}</td>
                 <td className="num">{moneyText(l.netAmountRon)}</td>
                 <td className="num">{l.costAmountRon === null ? '—' : moneyText(l.costAmountRon)}</td>
-                <td>{l.sourceReceiptId === null ? '—' : <Link to={`/achizitii/receptii/${l.sourceReceiptId}`}>{receiptLabel(l.sourceReceiptNumber, l.sourceReceiptId)}</Link>}</td>
+                <td>
+                  {l.sourceReceiptId === null ? (
+                    '—'
+                  ) : (
+                    <Link to={`/achizitii/receptii/${l.sourceReceiptId}`}>{receiptLabel(l.sourceReceiptNumber, l.sourceReceiptId)}</Link>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
-      {!draft && <section className="card"><DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.SupplierReturn', documentId: h.id }} /></section>}
+      {!draft && (
+        <section className="card">
+          <DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.SupplierReturn', documentId: h.id }} />
+        </section>
+      )}
     </div>
   );
 }
@@ -141,34 +226,56 @@ export function ReturnsPage() {
   const returns = useReturns();
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › {t('menu.returns.purch')}</div>
-      <div className="head"><div><h1>{t('purch.return.list.title')}</h1><div className="sub2">{t('purch.return.list.subtitle')}</div></div></div>
+      <div className="crumb">
+        {t('module.Purchasing')} › {t('menu.returns.purch')}
+      </div>
+      <div className="head">
+        <div>
+          <h1>{t('purch.return.list.title')}</h1>
+          <div className="sub2">{t('purch.return.list.subtitle')}</div>
+        </div>
+      </div>
       <section className="card">
-        {returns.data === undefined
-          ? (returns.isError ? <LoadError message={problemText(returns.error)} onRetry={() => void returns.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)
-          : returns.data.length === 0
-            ? <p className="muted">{t('purch.return.list.empty')}</p>
-            : (
-              <table className="simple">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('purch.return.col.number')}</th><th scope="col">{t('purch.return.col.date')}</th><th scope="col">{t('purch.return.col.partner')}</th>
-                    <th scope="col">{t('purch.return.col.status')}</th><th scope="col" className="num">{t('purch.return.col.net')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {returns.data.map((r) => (
-                    <tr key={r.id}>
-                      <td><Link to={`/achizitii/retururi/${r.id}`}>{returnLabel(r.number, r.id)}</Link></td>
-                      <td>{isoToRo(r.returnDate)}</td>
-                      <td>{r.partnerName}</td>
-                      <td><span className={RETURN_STATUS_PILL[r.status] ?? 'pill'}>{t(RETURN_STATUS_LABEL[r.status] ?? 'purch.return.status.1')}</span></td>
-                      <td className="num">{moneyText(r.netAmountRon)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+        {returns.data === undefined ? (
+          returns.isError ? (
+            <LoadError message={problemText(returns.error)} onRetry={() => void returns.refetch()} />
+          ) : (
+            <p className="muted" role="status">
+              {t('app.loading')}
+            </p>
+          )
+        ) : returns.data.length === 0 ? (
+          <p className="muted">{t('purch.return.list.empty')}</p>
+        ) : (
+          <table className="simple">
+            <thead>
+              <tr>
+                <th scope="col">{t('purch.return.col.number')}</th>
+                <th scope="col">{t('purch.return.col.date')}</th>
+                <th scope="col">{t('purch.return.col.partner')}</th>
+                <th scope="col">{t('purch.return.col.status')}</th>
+                <th scope="col" className="num">
+                  {t('purch.return.col.net')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {returns.data.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <Link to={`/achizitii/retururi/${r.id}`}>{returnLabel(r.number, r.id)}</Link>
+                  </td>
+                  <td>{isoToRo(r.returnDate)}</td>
+                  <td>{r.partnerName}</td>
+                  <td>
+                    <span className={RETURN_STATUS_PILL[r.status] ?? 'pill'}>{t(RETURN_STATUS_LABEL[r.status] ?? 'purch.return.status.1')}</span>
+                  </td>
+                  <td className="num">{moneyText(r.netAmountRon)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );

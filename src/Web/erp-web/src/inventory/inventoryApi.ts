@@ -50,16 +50,20 @@ export const usesThirdParty = (kind: number) => kind === WarehouseKind.Custody |
 export const allowsNegativeStock = (kind: number) => kind === WarehouseKind.Depot || kind === WarehouseKind.Store || kind === WarehouseKind.AtThirdParty;
 
 export const methodLabel = (method: number): TextKey =>
-  (({ 1: 'inv.method.fifo', 2: 'inv.method.average', 3: 'inv.method.lifo', 4: 'inv.method.specific' }) as Record<number, TextKey>)[method]
-  ?? 'inv.method.average';
+  (({ 1: 'inv.method.fifo', 2: 'inv.method.average', 3: 'inv.method.lifo', 4: 'inv.method.specific' }) as Record<number, TextKey>)[method] ??
+  'inv.method.average';
 
 export const trackingLabel = (mode: number): TextKey =>
-  (({ 0: 'inv.tracking.none', 1: 'inv.tracking.lot', 2: 'inv.tracking.lotExpiry', 3: 'inv.tracking.serial', 4: 'inv.tracking.serialLot' }) as Record<number, TextKey>)[mode]
-  ?? 'inv.tracking.none';
+  (
+    ({ 0: 'inv.tracking.none', 1: 'inv.tracking.lot', 2: 'inv.tracking.lotExpiry', 3: 'inv.tracking.serial', 4: 'inv.tracking.serialLot' }) as Record<
+      number,
+      TextKey
+    >
+  )[mode] ?? 'inv.tracking.none';
 
 export const handoverStatusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.handover.draft', 2: 'inv.handover.counting', 3: 'inv.handover.completed', 4: 'inv.handover.cancelled' }) as Record<number, TextKey>)[status]
-  ?? 'inv.handover.draft';
+  (({ 1: 'inv.handover.draft', 2: 'inv.handover.counting', 3: 'inv.handover.completed', 4: 'inv.handover.cancelled' }) as Record<number, TextKey>)[status] ??
+  'inv.handover.draft';
 
 /** Filtrul listei de gestiuni (chip-urile machetei s1-01). */
 export type WarehouseFilter = 'all' | 'active' | 'blocked' | 'inactive';
@@ -99,10 +103,13 @@ export const inventoryKeys = {
 export function useWarehouses(search: string) {
   return useQuery({
     queryKey: inventoryKeys.warehouses(search),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/warehouses', {
-      params: { query: { IncludeInactive: true, ...(search.trim() === '' ? {} : { Search: search.trim() }) } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/warehouses', {
+          params: { query: { IncludeInactive: true, ...(search.trim() === '' ? {} : { Search: search.trim() }) } },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }
@@ -168,9 +175,12 @@ export const inventoryApi = {
       : unwrap(await api.PUT('/api/inventory/warehouses/{id}/keepers/{keeperId}', { params: { path: { id: warehouseId, keeperId: body.id } }, body }));
   },
   async startHandover(warehouseId: number, handoverDate: string, toEmployeeId: number, notes: string | null) {
-    return unwrap(await api.POST('/api/inventory/warehouses/{id}/handovers', {
-      params: { path: { id: warehouseId } }, body: { warehouseId, handoverDate, toEmployeeId, notes },
-    }));
+    return unwrap(
+      await api.POST('/api/inventory/warehouses/{id}/handovers', {
+        params: { path: { id: warehouseId } },
+        body: { warehouseId, handoverDate, toEmployeeId, notes },
+      }),
+    );
   },
   async completeHandover(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/inventory/handovers/{id}/complete', { params: { path: { id } }, body: { rowVersion } }));

@@ -48,7 +48,9 @@ export function TwoFactorPage() {
 
   return (
     <div className="page">
-      <div className="crumb">{t('user.account')} › {t('twoFactor.title')}</div>
+      <div className="crumb">
+        {t('user.account')} › {t('twoFactor.title')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('twoFactor.title')}</h1>
@@ -67,12 +69,29 @@ export function TwoFactorPage() {
               ))}
             </div>
             <div className="actions">
-              <button type="button" className="btn secondary" onClick={() => downloadCodes(codes)}>{t('twoFactor.download')}</button>
-              <button type="button" className="btn primary" onClick={() => { setCodes(undefined); void refresh(); }}>{t('twoFactor.done')}</button>
+              <button type="button" className="btn secondary" onClick={() => downloadCodes(codes)}>
+                {t('twoFactor.download')}
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  setCodes(undefined);
+                  void refresh();
+                }}
+              >
+                {t('twoFactor.done')}
+              </button>
             </div>
           </div>
         ) : data === undefined ? (
-          status.isPending ? <p className="muted" role="status">{t('app.loading')}</p> : <LoadError onRetry={() => void status.refetch()} />
+          status.isPending ? (
+            <p className="muted" role="status">
+              {t('app.loading')}
+            </p>
+          ) : (
+            <LoadError onRetry={() => void status.refetch()} />
+          )
         ) : data.enabled ? (
           <DisableForm required={data.required} onDone={refresh} />
         ) : (
@@ -88,19 +107,22 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
   const [error, setError] = useState<string | undefined>();
   const form = useForm<EnableValues>({ resolver: zodResolver(enableSchema) as Resolver<EnableValues>, defaultValues: { password: '', code: '' } });
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      const result = unwrap(await api.POST('/api/account/two-factor/enable', { body: values }));
-      notify(t('twoFactor.enabledNotice'));
-      onEnabled(result.codes);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, ['password', 'code']);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-      form.resetField('password');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        const result = unwrap(await api.POST('/api/account/two-factor/enable', { body: values }));
+        notify(t('twoFactor.enabledNotice'));
+        onEnabled(result.codes);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, ['password', 'code']);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+        form.resetField('password');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
@@ -109,7 +131,9 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
         <h3 className="section">{t('twoFactor.scan')}</h3>
         {/* SVG generat de server din cheia contului curent. */}
         <div className="qr" role="img" aria-label={t('twoFactor.scan')} dangerouslySetInnerHTML={{ __html: status.qrSvg ?? '' }} />
-        <p className="muted">{t('twoFactor.manualKey')} <code>{status.sharedKey}</code></p>
+        <p className="muted">
+          {t('twoFactor.manualKey')} <code>{status.sharedKey}</code>
+        </p>
         <h3 className="section">{t('twoFactor.confirm')}</h3>
         <div className="grid g2">
           <TextField control={form.control} name="password" label={t('twoFactor.password')} password autoComplete="current-password" />
@@ -119,7 +143,9 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
       <div className="form-footer">
         <span className="muted" />
         <div className="actions">
-          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>{t('twoFactor.enable')}</button>
+          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+            {t('twoFactor.enable')}
+          </button>
         </div>
       </div>
     </form>
@@ -131,26 +157,29 @@ function DisableForm({ required: mandatory, onDone }: { readonly required: boole
   const [error, setError] = useState<string | undefined>();
   const form = useForm<DisableValues>({ resolver: zodResolver(disableSchema) as Resolver<DisableValues>, defaultValues: { password: '' } });
 
-  const submit = form.handleSubmit(async (values) => {
-    if (!window.confirm(t('twoFactor.disableConfirm'))) {
-      return;
-    }
-    setError(undefined);
-    try {
-      const result = await api.POST('/api/account/two-factor/disable', { body: values });
-      if (!result.response.ok) {
-        throw new ApiError(result.response.status, (result as { error?: unknown }).error);
+  const submit = form.handleSubmit(
+    async (values) => {
+      if (!window.confirm(t('twoFactor.disableConfirm'))) {
+        return;
       }
-      notify(t('twoFactor.disabledNotice'));
-      form.reset();
-      await onDone();
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, ['password']);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-      form.resetField('password');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+      setError(undefined);
+      try {
+        const result = await api.POST('/api/account/two-factor/disable', { body: values });
+        if (!result.response.ok) {
+          throw new ApiError(result.response.status, (result as { error?: unknown }).error);
+        }
+        notify(t('twoFactor.disabledNotice'));
+        form.reset();
+        await onDone();
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, ['password']);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+        form.resetField('password');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   if (mandatory) {
     return <div className="banner warn">{t('twoFactor.required')}</div>;
@@ -168,7 +197,9 @@ function DisableForm({ required: mandatory, onDone }: { readonly required: boole
       <div className="form-footer">
         <span className="muted" />
         <div className="actions">
-          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>{t('twoFactor.disable')}</button>
+          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+            {t('twoFactor.disable')}
+          </button>
         </div>
       </div>
     </form>

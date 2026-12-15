@@ -24,7 +24,10 @@ const userActions = [
 ];
 
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter((part) => part.length > 0);
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((part) => part.length > 0);
   const first = parts[0]?.charAt(0) ?? '';
   const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? '') : '';
   return (first + last).toLocaleUpperCase('ro-RO') || '?';
@@ -72,10 +75,7 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   const queryClient = useQueryClient();
   // Banda de sub antet poarta accentul modulului ecranului deschis (10, secțiunea 5).
   const { pathname } = useLocation();
-  const accent = useMemo(
-    () => ({ '--accent': `var(${moduleAccent(moduleForPath(menuGroups, pathname))})` }) as CSSProperties,
-    [pathname],
-  );
+  const accent = useMemo(() => ({ '--accent': `var(${moduleAccent(moduleForPath(menuGroups, pathname))})` }) as CSSProperties, [pathname]);
   // Lista stabila (TanStack Query pastreaza referinta cand datele nu se schimba): fara relegarea selectorului la randare (UI-12).
   const companyOptions = useMemo(() => user.companies.map((c) => ({ value: c.id, text: c.name })), [user.companies]);
   // Firma aleasa se afiseaza imediat (din companyStore), nu abia dupa raspunsul /me: altfel selectorul ar primi valoarea
@@ -111,15 +111,18 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   // Nodul din antet (21.11.2026): decide proprietarul articolelor si partenerilor noi si filtreaza listele lor.
   const nodeOptions = useMemo(() => contextOptions(user), [user]);
   const currentNode = useContextNode(user);
-  const onNodeChange = useCallback(async (key: string) => {
-    if (!(await unsavedChanges.confirmDiscard())) {
-      setRevision((r) => r + 1);
-      return;
-    }
-    nodeStore.set(user.companyId, key);
-    void queryClient.invalidateQueries({ queryKey: ['core', 'items'] });
-    void queryClient.invalidateQueries({ queryKey: ['core', 'partners'] });
-  }, [queryClient, user.companyId]);
+  const onNodeChange = useCallback(
+    async (key: string) => {
+      if (!(await unsavedChanges.confirmDiscard())) {
+        setRevision((r) => r + 1);
+        return;
+      }
+      nodeStore.set(user.companyId, key);
+      void queryClient.invalidateQueries({ queryKey: ['core', 'items'] });
+      void queryClient.invalidateQueries({ queryKey: ['core', 'partners'] });
+    },
+    [queryClient, user.companyId],
+  );
   const onCompanySelect = useCallback((args: { itemData: { value?: unknown } | null }) => {
     const companyId = Number(args.itemData?.value);
     pendingCompany.current = Number.isInteger(companyId) && companyId > 0 ? companyId : null;
@@ -139,12 +142,16 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   return (
     <header className="top" style={accent}>
       <a className="brand" href="/">
-        <span className="mark" aria-hidden="true">E</span>
+        <span className="mark" aria-hidden="true">
+          E
+        </span>
         {t('app.name')}
       </a>
       <div className="top-right">
         <div className="company">
-          <span className="company-label" aria-hidden="true">{t('header.company')}</span>
+          <span className="company-label" aria-hidden="true">
+            {t('header.company')}
+          </span>
           <DropDownListComponent
             // Syncfusion nu mai proceseaza alegerea dupa relegarea listei; o lista noua (firma adaugata) recreeaza selectorul.
             key={`${companyOptions.map((c) => c.value).join(',')}#${revision}`}
@@ -162,9 +169,20 @@ export function Header({ user }: { readonly user: CurrentUser }) {
             width="240px"
           />
           {user.companyId > 0 && nodeOptions.length > 0 && (
-            <select key={`node#${revision}`} className="node-select" aria-label={t('header.node')} title={t('header.node')} value={currentNode}
-              disabled={nodeOptions.length < 2} onChange={(e) => void onNodeChange(e.target.value)}>
-              {nodeOptions.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+            <select
+              key={`node#${revision}`}
+              className="node-select"
+              aria-label={t('header.node')}
+              title={t('header.node')}
+              value={currentNode}
+              disabled={nodeOptions.length < 2}
+              onChange={(e) => void onNodeChange(e.target.value)}
+            >
+              {nodeOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.text}
+                </option>
+              ))}
             </select>
           )}
         </div>
@@ -176,7 +194,9 @@ export function Header({ user }: { readonly user: CurrentUser }) {
           // Componenta nu transmite aria-label; eticheta accesibila se pune pe butonul creat.
           ref={(button: DropDownButtonComponent | null) => button?.element.setAttribute('aria-label', t('header.userMenu'))}
         >
-          <span className="avatar" aria-hidden="true">{initials(user.displayName)}</span>
+          <span className="avatar" aria-hidden="true">
+            {initials(user.displayName)}
+          </span>
           <span className="user-name">{user.displayName}</span>
         </DropDownButtonComponent>
       </div>

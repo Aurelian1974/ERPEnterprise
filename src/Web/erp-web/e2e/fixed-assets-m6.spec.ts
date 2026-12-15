@@ -27,9 +27,30 @@ async function owner(page: Page, headers: Record<string, string>): Promise<{ id:
   const name = `Leasing Utilaje E2E ${suffix} SRL`;
   const created = await page.request.post('/api/core/partners', {
     headers,
-    data: { id: null, code: `BT${suffix}`, name, partnerType: 1, fiscalCode: newFiscalCode(), isCustomer: false, isSupplier: true, partnerGroupId: null,
-      vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Lungă 7', city: 'Brașov', countyCode: 'BV',
-      countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: `BT${suffix}`,
+      name,
+      partnerType: 1,
+      fiscalCode: newFiscalCode(),
+      isCustomer: false,
+      isSupplier: true,
+      partnerGroupId: null,
+      vatPayer: true,
+      vatOnCollection: false,
+      anafInactive: false,
+      tradeRegisterNo: null,
+      address: 'Str. Lungă 7',
+      city: 'Brașov',
+      countyCode: 'BV',
+      countryCode: 'RO',
+      postalCode: null,
+      phone: null,
+      email: null,
+      intraGroupCompanyId: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   return { id: ((await created.json()) as { id: number }).id, code: `BT${suffix}`, name };
@@ -76,9 +97,14 @@ test('bunul unui terț se înregistrează pe 8031 și se restituie; ecranele M6 
   await expect(page.getByRole('row').filter({ hasText: assetName })).toContainText('Restituit');
 
   // m6-01…m6-04 și „Bunurile mele”, pentru verificarea vizuală.
-  for (const [path, shot] of [['/mijloace-fixe/obiecte-folosinta', 'm6-01-obiecte-folosinta'], ['/mijloace-fixe/dare-folosinta', 'm6-02-dare-folosinta'],
-    ['/mijloace-fixe/miscari-folosinta', 'm6-miscari-folosinta'], ['/mijloace-fixe/fisa-folosinta', 'm6-03-fisa-persoana'],
-    ['/mijloace-fixe/predari-plecare', 'm6-04-predari-plecare'], ['/mijloace-fixe/bunurile-mele', 'm6-bunurile-mele']] as const) {
+  for (const [path, shot] of [
+    ['/mijloace-fixe/obiecte-folosinta', 'm6-01-obiecte-folosinta'],
+    ['/mijloace-fixe/dare-folosinta', 'm6-02-dare-folosinta'],
+    ['/mijloace-fixe/miscari-folosinta', 'm6-miscari-folosinta'],
+    ['/mijloace-fixe/fisa-folosinta', 'm6-03-fisa-persoana'],
+    ['/mijloace-fixe/predari-plecare', 'm6-04-predari-plecare'],
+    ['/mijloace-fixe/bunurile-mele', 'm6-bunurile-mele'],
+  ] as const) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     await page.waitForLoadState('networkidle');

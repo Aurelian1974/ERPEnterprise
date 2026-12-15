@@ -27,10 +27,17 @@ function monthStart(offset: number): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 10);
 }
 
-interface Lookups { transactions: { id: number; code: string }[]; locations: { id: number }[]; employees: { id: number }[] }
+interface Lookups {
+  transactions: { id: number; code: string }[];
+  locations: { id: number }[];
+  employees: { id: number }[];
+}
 
 /** O fisa noua in grupa IT, intrata si pusa in functiune pe 15 ale lunii trecute; intoarce id-ul, numarul de inventar si nomenclatoarele. */
-async function commissionedAsset(page: Page, name: string): Promise<{ id: number; inventoryNumber: string; lookups: Lookups; headers: Record<string, string> }> {
+async function commissionedAsset(
+  page: Page,
+  name: string,
+): Promise<{ id: number; inventoryNumber: string; lookups: Lookups; headers: Record<string, string> }> {
   const headers = await apiHeaders(page);
   const l = (await (await page.request.get('/api/fixed-assets/document-lookups', { headers })).json()) as Lookups;
   const groups = (await (await page.request.get('/api/fixed-assets/groups', { headers })).json()) as { id: number; code: string }[];
@@ -52,8 +59,22 @@ async function commissionedAsset(page: Page, name: string): Promise<{ id: number
   if (employee === undefined) {
     const created = await page.request.post('/api/core/employees', {
       headers,
-      data: { id: null, companyId: company, branchId: null, employeeNo: `E2E-M5-${suffix}`, firstName: 'Ana', lastName: 'Gestionar', department: null,
-        jobTitle: 'Administrator patrimoniu', workEmail: null, phone: null, hireDate: null, leaveDate: null, isActive: true, rowVersion: null },
+      data: {
+        id: null,
+        companyId: company,
+        branchId: null,
+        employeeNo: `E2E-M5-${suffix}`,
+        firstName: 'Ana',
+        lastName: 'Gestionar',
+        department: null,
+        jobTitle: 'Administrator patrimoniu',
+        workEmail: null,
+        phone: null,
+        hireDate: null,
+        leaveDate: null,
+        isActive: true,
+        rowVersion: null,
+      },
     });
     expect(created.ok(), await created.text()).toBeTruthy();
     employee = ((await created.json()) as { id: number }).id;
@@ -63,31 +84,62 @@ async function commissionedAsset(page: Page, name: string): Promise<{ id: number
   const intake = await page.request.post('/api/fixed-assets/intakes', {
     headers,
     data: {
-      id: null, transactionTypeId: intakeTx?.id, documentDate: day, accountingDate: null, partnerId: null, sourceDocumentRef: 'PV E2E M5', currencyCode: null,
-      exchangeRate: null, commissionImmediately: false, notes: null, rowVersion: null,
-      lines: [{ name, assetGroupId: group?.id, classificationId: null, intakeValue: 9600, pieces: 1, locationId: l.locations[0]?.id,
-        responsibleEmployeeId: employee, costCenterId: null, warrantyUntil: null }],
+      id: null,
+      transactionTypeId: intakeTx?.id,
+      documentDate: day,
+      accountingDate: null,
+      partnerId: null,
+      sourceDocumentRef: 'PV E2E M5',
+      currencyCode: null,
+      exchangeRate: null,
+      commissionImmediately: false,
+      notes: null,
+      rowVersion: null,
+      lines: [
+        {
+          name,
+          assetGroupId: group?.id,
+          classificationId: null,
+          intakeValue: 9600,
+          pieces: 1,
+          locationId: l.locations[0]?.id,
+          responsibleEmployeeId: employee,
+          costCenterId: null,
+          warrantyUntil: null,
+        },
+      ],
     },
   });
   expect(intake.ok(), await intake.text()).toBeTruthy();
   const draft = (await intake.json()) as { id: number; rowVersion: string };
-  const validated = await page.request.post(`/api/fixed-assets/intakes/${String(draft.id)}/validate`, { headers, data: { id: draft.id, rowVersion: draft.rowVersion } });
+  const validated = await page.request.post(`/api/fixed-assets/intakes/${String(draft.id)}/validate`, {
+    headers,
+    data: { id: draft.id, rowVersion: draft.rowVersion },
+  });
   expect(validated.ok(), await validated.text()).toBeTruthy();
-  const detail = (await (await page.request.get(`/api/fixed-assets/intakes/${String(draft.id)}`, { headers })).json()) as { lines: { id: number; assetId: number }[] };
+  const detail = (await (await page.request.get(`/api/fixed-assets/intakes/${String(draft.id)}`, { headers })).json()) as {
+    lines: { id: number; assetId: number }[];
+  };
   const line = detail.lines[0];
   expect(line).toBeDefined();
 
   const pif = await page.request.post('/api/fixed-assets/commissionings', {
     headers,
     data: {
-      transactionTypeId: pifTx?.id, commissioningDate: day, notes: 'Recepție E2E', findings: null,
+      transactionTypeId: pifTx?.id,
+      commissioningDate: day,
+      notes: 'Recepție E2E',
+      findings: null,
       picks: [{ sourceDocumentType: 'FixedAssets.AssetIntake', sourceDocumentId: draft.id, sourceLineId: line?.id, qty: 1, amount: null, amountRon: null }],
       members: [{ employeeId: employee, isChairman: true, role: 'Președinte' }],
     },
   });
   expect(pif.ok(), await pif.text()).toBeTruthy();
   const saved = (await pif.json()) as { id: number; rowVersion: string };
-  const done = await page.request.post(`/api/fixed-assets/commissionings/${String(saved.id)}/validate`, { headers, data: { id: saved.id, rowVersion: saved.rowVersion } });
+  const done = await page.request.post(`/api/fixed-assets/commissionings/${String(saved.id)}/validate`, {
+    headers,
+    data: { id: saved.id, rowVersion: saved.rowVersion },
+  });
   expect(done.ok(), await done.text()).toBeTruthy();
   const asset = (await (await page.request.get(`/api/fixed-assets/assets/${String(line?.assetId ?? 0)}`, { headers })).json()) as { inventoryNumber: string };
   return { id: line?.assetId ?? 0, inventoryNumber: asset.inventoryNumber, lookups: l, headers };
@@ -103,8 +155,13 @@ test('Lipsa neimputabilă validată din „Ieșiri” → registrul ieșirilor �
   const created = await page.request.post('/api/fixed-assets/disposals', {
     headers: asset.headers,
     data: {
-      transactionTypeId: shortageTx?.id, documentDate: today, reasonId: null, partnerId: null, notes: 'Lipsă E2E la inventar',
-      lines: [{ assetId: asset.id, incomeAmount: null, sourceLineId: null }], members: null,
+      transactionTypeId: shortageTx?.id,
+      documentDate: today,
+      reasonId: null,
+      partnerId: null,
+      notes: 'Lipsă E2E la inventar',
+      lines: [{ assetId: asset.id, incomeAmount: null, sourceLineId: null }],
+      members: null,
       charges: [{ assetId: asset.id, treatment: 2 }],
     },
   });
@@ -127,8 +184,11 @@ test('Lipsa neimputabilă validată din „Ieșiri” → registrul ieșirilor �
   await expect(page.getByRole('cell', { name: new RegExp(asset.inventoryNumber) })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'IMF-LIP', exact: true })).toBeVisible();
   await page.screenshot({ path: `${shots}/m5-05-registru-iesiri.png`, fullPage: true });
-  for (const [tab, shot] of [['Rezultatul din cedări', 'rapoarte-cedari'], ['Imputări', 'rapoarte-imputari'],
-    ['Materiale recuperate', 'rapoarte-materiale']] as const) {
+  for (const [tab, shot] of [
+    ['Rezultatul din cedări', 'rapoarte-cedari'],
+    ['Imputări', 'rapoarte-imputari'],
+    ['Materiale recuperate', 'rapoarte-materiale'],
+  ] as const) {
     await page.getByRole('tab', { name: tab }).click();
     await page.waitForLoadState('networkidle');
     await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: true });

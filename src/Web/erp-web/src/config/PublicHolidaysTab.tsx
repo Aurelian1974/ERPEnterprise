@@ -45,37 +45,88 @@ export function PublicHolidaysTab({ canSave }: { readonly canSave: boolean }) {
     <section className="card" aria-labelledby="holidays-title">
       <div className="card-head">
         <h2 id="holidays-title">{t('holiday.title')}</h2>
-        <label className="inline">{t('holiday.year')}
+        <label className="inline">
+          {t('holiday.year')}
           <select className="cell-input" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {Array.from({ length: 7 }, (_, i) => currentYear() - 2 + i).map((y) => <option key={y} value={y}>{y}</option>)}
+            {Array.from({ length: 7 }, (_, i) => currentYear() - 2 + i).map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
           </select>
         </label>
       </div>
       <p className="muted small">{t('holiday.help')}</p>
-      {holidays.data === undefined
-        ? holidays.isError ? <LoadError message={problemMessage(holidays.error)} onRetry={() => void holidays.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>
-        : holidays.data.length === 0 ? <p className="muted">{t('holiday.empty')}</p> : (
-          <table className="simple">
-            <thead><tr><th scope="col">{t('holiday.date')}</th><th scope="col">{t('holiday.name')}</th><th scope="col" /></tr></thead>
-            <tbody>{holidays.data.map((h) => (
+      {holidays.data === undefined ? (
+        holidays.isError ? (
+          <LoadError message={problemMessage(holidays.error)} onRetry={() => void holidays.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )
+      ) : holidays.data.length === 0 ? (
+        <p className="muted">{t('holiday.empty')}</p>
+      ) : (
+        <table className="simple">
+          <thead>
+            <tr>
+              <th scope="col">{t('holiday.date')}</th>
+              <th scope="col">{t('holiday.name')}</th>
+              <th scope="col" />
+            </tr>
+          </thead>
+          <tbody>
+            {holidays.data.map((h) => (
               <tr key={h.holidayDate}>
-                <td>{dateText(h.holidayDate)}</td><td>{h.name}</td>
-                <td>{canSave && <button type="button" className="btn ghost small" disabled={busy} aria-label={t('holiday.deleteOf', { name: h.name })}
-                  onClick={() => void run(() => nomenclatureApi.deleteHoliday(h.holidayDate.slice(0, 10)))}>{t('common.delete')}</button>}</td>
+                <td>{dateText(h.holidayDate)}</td>
+                <td>{h.name}</td>
+                <td>
+                  {canSave && (
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      disabled={busy}
+                      aria-label={t('holiday.deleteOf', { name: h.name })}
+                      onClick={() => void run(() => nomenclatureApi.deleteHoliday(h.holidayDate.slice(0, 10)))}
+                    >
+                      {t('common.delete')}
+                    </button>
+                  )}
+                </td>
               </tr>
-            ))}</tbody>
-          </table>
-        )}
+            ))}
+          </tbody>
+        </table>
+      )}
       {canSave && (
         <div className="reason-form">
           <div className="form-grid">
-            <label>{t('holiday.date')} *<DateInput value={date} required onChange={setDate} aria-label={t('holiday.date')} /></label>
-            <label>{t('holiday.name')} *<input className="cell-input" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} /></label>
+            <label>
+              {t('holiday.date')} *<DateInput value={date} required onChange={setDate} aria-label={t('holiday.date')} />
+            </label>
+            <label>
+              {t('holiday.name')} *<input className="cell-input" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} />
+            </label>
           </div>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn primary" disabled={busy || invalid}
-              onClick={() => void run(() => nomenclatureApi.saveHoliday(date, name.trim()), () => { setDate(''); setName(''); })}>{t('holiday.add')}</button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || invalid}
+              onClick={() =>
+                void run(
+                  () => nomenclatureApi.saveHoliday(date, name.trim()),
+                  () => {
+                    setDate('');
+                    setName('');
+                  },
+                )
+              }
+            >
+              {t('holiday.add')}
+            </button>
           </div>
         </div>
       )}

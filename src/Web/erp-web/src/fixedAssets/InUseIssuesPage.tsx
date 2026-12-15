@@ -15,8 +15,22 @@ import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
-  IN_USE_DOCUMENT_TYPE, IN_USE_OPENING_BEHAVIOR, inUseApi, inUseErrors, inUseKeys, OPENING_CSV_HEADER, OPENING_MISMATCH, pendingLines, splitLine,
-  useInUseIssue, useInUseIssues, useInUseItems, useInUseOpeningCheck, type InUseDraft, type InUseIssue, type InUseLineDraft,
+  IN_USE_DOCUMENT_TYPE,
+  IN_USE_OPENING_BEHAVIOR,
+  inUseApi,
+  inUseErrors,
+  inUseKeys,
+  OPENING_CSV_HEADER,
+  OPENING_MISMATCH,
+  pendingLines,
+  splitLine,
+  useInUseIssue,
+  useInUseIssues,
+  useInUseItems,
+  useInUseOpeningCheck,
+  type InUseDraft,
+  type InUseIssue,
+  type InUseLineDraft,
 } from './inUseApi';
 import { operationPill, operationStatusKey } from './transfersApi';
 
@@ -48,7 +62,9 @@ export function InUseIssuesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faInUseIssues')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faInUseIssues')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faInUseIssues')}</h1>
@@ -56,8 +72,12 @@ export function InUseIssuesPage() {
         </div>
         {canIssue && (
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setParams({ import: '1' })}>{t('fa.inuse.importOpening')}</button>
-            <button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>{t('fa.inuse.newOpening')}</button>
+            <button type="button" className="btn ghost" onClick={() => setParams({ import: '1' })}>
+              {t('fa.inuse.importOpening')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>
+              {t('fa.inuse.newOpening')}
+            </button>
           </div>
         )}
       </div>
@@ -65,7 +85,13 @@ export function InUseIssuesPage() {
         <section className="card list-card" aria-label={t('menu.faInUseIssues')}>
           <div className="chips-row">
             {FILTERS.map((f) => (
-              <button key={f.key} type="button" className={filter === f.key ? 'chip on' : 'chip'} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+              <button
+                key={f.key}
+                type="button"
+                className={filter === f.key ? 'chip on' : 'chip'}
+                aria-pressed={filter === f.key}
+                onClick={() => setFilter(f.key)}
+              >
                 {t(f.label)}
               </button>
             ))}
@@ -86,10 +112,15 @@ export function InUseIssuesPage() {
                   return (
                     <tr key={x.id} className={isCurrent ? 'current' : undefined} onClick={() => setParams({ id: String(x.id) })}>
                       <td>
-                        <button type="button" className="row-link" aria-current={isCurrent ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          setParams({ id: String(x.id) });
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={isCurrent ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setParams({ id: String(x.id) });
+                          }}
+                        >
                           {x.transactionCode} {x.number ?? t('fa.doc.draftNumber')}
                         </button>
                         <div className="muted small">
@@ -98,7 +129,9 @@ export function InUseIssuesPage() {
                           {x.status === 1 && x.pendingCount > 0 ? ` · ${t('fa.inuse.pendingCount', { count: x.pendingCount })}` : ''}
                         </div>
                       </td>
-                      <td><span className={operationPill(x.status)}>{t(operationStatusKey(x.status))}</span></td>
+                      <td>
+                        <span className={operationPill(x.status)}>{t(operationStatusKey(x.status))}</span>
+                      </td>
                     </tr>
                   );
                 })}
@@ -107,15 +140,23 @@ export function InUseIssuesPage() {
           )}
         </section>
         <section className="card detail-card">
-          {lookups.data === undefined
-            ? (lookups.isError ? <LoadError message={t('app.loadError')} onRetry={() => void lookups.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)
-            : importing && canIssue
-              ? <OpeningImport lookups={lookups.data} onImported={(id) => setParams({ id: String(id) })} />
-              : creating && canIssue
-              ? <InUseForm key="new" lookups={lookups.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
-              : selected === undefined
-                ? <p className="muted empty-detail">{t('fa.mvm.select')}</p>
-                : <InUsePanel key={selected} id={selected} lookups={lookups.data} canIssue={canIssue} />}
+          {lookups.data === undefined ? (
+            lookups.isError ? (
+              <LoadError message={t('app.loadError')} onRetry={() => void lookups.refetch()} />
+            ) : (
+              <p className="muted" role="status">
+                {t('app.loading')}
+              </p>
+            )
+          ) : importing && canIssue ? (
+            <OpeningImport lookups={lookups.data} onImported={(id) => setParams({ id: String(id) })} />
+          ) : creating && canIssue ? (
+            <InUseForm key="new" lookups={lookups.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
+          ) : selected === undefined ? (
+            <p className="muted empty-detail">{t('fa.mvm.select')}</p>
+          ) : (
+            <InUsePanel key={selected} id={selected} lookups={lookups.data} canIssue={canIssue} />
+          )}
         </section>
       </div>
     </div>
@@ -125,23 +166,35 @@ export function InUseIssuesPage() {
 function InUsePanel({ id, lookups, canIssue }: { readonly id: number; readonly lookups: Lookups; readonly canIssue: boolean }) {
   const doc = useInUseIssue(id);
   if (doc.data === undefined) {
-    return doc.isError ? <LoadError message={doc.error.message} onRetry={() => void doc.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return doc.isError ? (
+      <LoadError message={doc.error.message} onRetry={() => void doc.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const data = doc.data;
   return (
     <div className="company-panel">
       <div className="panel-head">
         <div>
-          <h2>{data.transactionCode} {data.number ?? t('fa.doc.draftNumber')} <span className={operationPill(data.status)}>{t(operationStatusKey(data.status))}</span></h2>
+          <h2>
+            {data.transactionCode} {data.number ?? t('fa.doc.draftNumber')}{' '}
+            <span className={operationPill(data.status)}>{t(operationStatusKey(data.status))}</span>
+          </h2>
           <div className="muted">
-            {dateText(data.documentDate)}{data.sourceNumber == null ? '' : ` · ${t('fa.inuse.source', { number: data.sourceNumber })}`} · {money(data.amount)}
+            {dateText(data.documentDate)}
+            {data.sourceNumber == null ? '' : ` · ${t('fa.inuse.source', { number: data.sourceNumber })}`} · {money(data.amount)}
           </div>
           <div className="muted small">{t(data.postsOffBalance ? 'fa.inuse.postsOffBalance' : 'fa.inuse.noPosting')}</div>
         </div>
       </div>
-      {data.status === 1
-        ? <InUseForm key={data.rowVersion} document={data} lookups={lookups} canSave={canIssue} onSaved={() => undefined} />
-        : <InUseLines document={data} />}
+      {data.status === 1 ? (
+        <InUseForm key={data.rowVersion} document={data} lookups={lookups} canSave={canIssue} onSaved={() => undefined} />
+      ) : (
+        <InUseLines document={data} />
+      )}
       <InUseActions document={data} canIssue={canIssue} />
     </div>
   );
@@ -154,8 +207,12 @@ function InUseLines({ document }: { readonly document: InUseIssue }) {
         <tr>
           <th scope="col">#</th>
           <th scope="col">{t('fa.inuse.col.item')}</th>
-          <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
-          <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+          <th scope="col" className="num">
+            {t('fa.inuse.col.quantity')}
+          </th>
+          <th scope="col" className="num">
+            {t('fa.inuse.col.value')}
+          </th>
           <th scope="col">{t('fa.inuse.person')}</th>
           <th scope="col">{t('fa.inuse.location')}</th>
           <th scope="col">{t('fa.inuse.col.number')}</th>
@@ -167,11 +224,18 @@ function InUseLines({ document }: { readonly document: InUseIssue }) {
           return (
             <tr key={l.id}>
               <td>{l.lineNumber}</td>
-              <td><span className="mono">{l.itemCode}</span> {l.itemName}</td>
-              <td className="num">{quantityText(l.quantity)} {l.uomCode}</td>
+              <td>
+                <span className="mono">{l.itemCode}</span> {l.itemName}
+              </td>
+              <td className="num">
+                {quantityText(l.quantity)} {l.uomCode}
+              </td>
               <td className="num">{money(l.amount)}</td>
               <td>{l.employeeName ?? '—'}</td>
-              <td>{l.locationName ?? '—'}{l.costCenterName == null ? '' : ` · ${l.costCenterName}`}</td>
+              <td>
+                {l.locationName ?? '—'}
+                {l.costCenterName == null ? '' : ` · ${l.costCenterName}`}
+              </td>
               <td className="mono">{numbers.length === 0 ? '—' : numbers.join(', ')}</td>
             </tr>
           );
@@ -182,15 +246,29 @@ function InUseLines({ document }: { readonly document: InUseIssue }) {
 }
 
 const draftOf = (document: InUseIssue | undefined): InUseDraft => ({
-  date: document?.documentDate ?? todayIso(), notes: document?.notes ?? '',
+  date: document?.documentDate ?? todayIso(),
+  notes: document?.notes ?? '',
   lines: (document?.lines ?? []).map((l) => ({
-    lineNumber: l.lineNumber, sourceLineId: l.sourceLineId, itemId: l.itemId, itemLabel: `${l.itemCode} · ${l.itemName}`, quantity: l.quantity,
-    unitValue: l.unitValue, employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId, placedOn: l.placedOn ?? null,
+    lineNumber: l.lineNumber,
+    sourceLineId: l.sourceLineId,
+    itemId: l.itemId,
+    itemLabel: `${l.itemCode} · ${l.itemName}`,
+    quantity: l.quantity,
+    unitValue: l.unitValue,
+    employeeId: l.employeeId,
+    locationId: l.locationId,
+    costCenterId: l.costCenterId,
+    placedOn: l.placedOn ?? null,
   })),
 });
 
 /** Ciorna: la OBF-BC articolele și valorile sunt ale bonului (se completează primitorii, o linie se poate împărți); la OBF-INI totul e manual. */
-function InUseForm({ document, lookups, canSave, onSaved }: {
+function InUseForm({
+  document,
+  lookups,
+  canSave,
+  onSaved,
+}: {
   readonly document?: InUseIssue;
   readonly lookups: Lookups;
   readonly canSave: boolean;
@@ -198,8 +276,10 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const transaction = useMemo(() => lookups.transactions.find((x) => x.documentType === IN_USE_DOCUMENT_TYPE && x.behavior === IN_USE_OPENING_BEHAVIOR),
-    [lookups]);
+  const transaction = useMemo(
+    () => lookups.transactions.find((x) => x.documentType === IN_USE_DOCUMENT_TYPE && x.behavior === IN_USE_OPENING_BEHAVIOR),
+    [lookups],
+  );
   const costCenters = useMemo(() => lookups.dimensions.filter((d) => d.dimensionType === 'COST_CENTER'), [lookups]);
   const baseline = useMemo(() => draftOf(document), [document]);
   const [draft, setDraft] = useState(baseline);
@@ -221,10 +301,20 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
     const next = draft.lines.length === 0 ? 1 : Math.max(...draft.lines.map((l) => l.lineNumber)) + 1;
     setDraft({
       ...draft,
-      lines: [...draft.lines, {
-        lineNumber: next, sourceLineId: null, itemId: item.id, itemLabel: `${item.code} · ${item.name}`, quantity: '1', unitValue: '0',
-        employeeId: null, locationId: null, costCenterId: null,
-      }],
+      lines: [
+        ...draft.lines,
+        {
+          lineNumber: next,
+          sourceLineId: null,
+          itemId: item.id,
+          itemLabel: `${item.code} · ${item.name}`,
+          quantity: '1',
+          unitValue: '0',
+          employeeId: null,
+          locationId: null,
+          costCenterId: null,
+        },
+      ],
     });
     setSearch('');
   };
@@ -233,9 +323,7 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
     setError(undefined);
     setBusy(true);
     try {
-      const saved = document === undefined
-        ? await inUseApi.create(transaction?.id ?? 0, draft)
-        : await inUseApi.save(document.id, draft, document.rowVersion);
+      const saved = document === undefined ? await inUseApi.create(transaction?.id ?? 0, draft) : await inUseApi.save(document.id, draft, document.rowVersion);
       await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
       notify(t('fa.doc.saved'));
       markClean();
@@ -252,11 +340,19 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
       <fieldset disabled={!canSave}>
         <legend>{t('fa.doc.header')}</legend>
         <div className="cols3">
-          <label className="stacked">{t('fa.mvm.date')}
-            <DateInput value={draft.date} required disabled={fromStock} onChange={(value) => setDraft({ ...draft, date: value })} aria-label={t('fa.mvm.date')} />
+          <label className="stacked">
+            {t('fa.mvm.date')}
+            <DateInput
+              value={draft.date}
+              required
+              disabled={fromStock}
+              onChange={(value) => setDraft({ ...draft, date: value })}
+              aria-label={t('fa.mvm.date')}
+            />
           </label>
         </div>
-        <label className="stacked">{t('fa.pif.notes')}
+        <label className="stacked">
+          {t('fa.pif.notes')}
           <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
       </fieldset>
@@ -264,13 +360,17 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
         <legend>{t('fa.est.lines')}</legend>
         {canSave && !fromStock && (
           <div className="cols3">
-            <label className="stacked">{t('fa.inuse.findItem')}
+            <label className="stacked">
+              {t('fa.inuse.findItem')}
               <input className="cell-input" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
             </label>
-            <label className="stacked">{t('fa.inuse.col.item')}
+            <label className="stacked">
+              {t('fa.inuse.col.item')}
               <select className="cell-input" value="" onChange={(e) => addItem(Number(e.target.value))}>
                 <option value="">{t('fa.inuse.addItem')}</option>
-                {(items.data ?? []).map((i) => <option key={i.id} value={i.id}>{`${i.code} · ${i.name} (${i.uomCode})`}</option>)}
+                {(items.data ?? []).map((i) => (
+                  <option key={i.id} value={i.id}>{`${i.code} · ${i.name} (${i.uomCode})`}</option>
+                ))}
               </select>
             </label>
           </div>
@@ -281,8 +381,12 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
             <thead>
               <tr>
                 <th scope="col">{t('fa.inuse.col.item')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.unitValue')}</th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.quantity')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.unitValue')}
+                </th>
                 <th scope="col">{t('fa.inuse.person')}</th>
                 <th scope="col">{t('fa.inuse.location')}</th>
                 <th scope="col">{t('fa.inuse.costCenter')}</th>
@@ -294,40 +398,77 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
                 <tr key={l.lineNumber}>
                   <td>{l.itemLabel}</td>
                   <td className="num">
-                    <input className="cell-input num" inputMode="decimal" value={l.quantity} aria-label={t('fa.inuse.col.quantity')}
-                      onChange={(e) => setLine(l.lineNumber, { quantity: e.target.value })} />
+                    <input
+                      className="cell-input num"
+                      inputMode="decimal"
+                      value={l.quantity}
+                      aria-label={t('fa.inuse.col.quantity')}
+                      onChange={(e) => setLine(l.lineNumber, { quantity: e.target.value })}
+                    />
                   </td>
                   <td className="num">
-                    <input className="cell-input num" inputMode="decimal" value={l.unitValue} disabled={fromStock} aria-label={t('fa.inuse.col.unitValue')}
-                      onChange={(e) => setLine(l.lineNumber, { unitValue: e.target.value })} />
+                    <input
+                      className="cell-input num"
+                      inputMode="decimal"
+                      value={l.unitValue}
+                      disabled={fromStock}
+                      aria-label={t('fa.inuse.col.unitValue')}
+                      onChange={(e) => setLine(l.lineNumber, { unitValue: e.target.value })}
+                    />
                   </td>
                   <td>
-                    <select className="cell-input" value={l.employeeId ?? ''} aria-label={t('fa.inuse.person')}
-                      onChange={(e) => setLine(l.lineNumber, { employeeId: idOf(e.target.value) })}>
+                    <select
+                      className="cell-input"
+                      value={l.employeeId ?? ''}
+                      aria-label={t('fa.inuse.person')}
+                      onChange={(e) => setLine(l.lineNumber, { employeeId: idOf(e.target.value) })}
+                    >
                       <option value="">—</option>
-                      {lookups.employees.map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+                      {lookups.employees.map((e) => (
+                        <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+                      ))}
                     </select>
                   </td>
                   <td>
-                    <select className="cell-input" value={l.locationId ?? ''} aria-label={t('fa.inuse.location')}
-                      onChange={(e) => setLine(l.lineNumber, { locationId: idOf(e.target.value) })}>
+                    <select
+                      className="cell-input"
+                      value={l.locationId ?? ''}
+                      aria-label={t('fa.inuse.location')}
+                      onChange={(e) => setLine(l.lineNumber, { locationId: idOf(e.target.value) })}
+                    >
                       <option value="">—</option>
-                      {lookups.locations.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
+                      {lookups.locations.map((x) => (
+                        <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>
+                      ))}
                     </select>
                   </td>
                   <td>
-                    <select className="cell-input" value={l.costCenterId ?? ''} aria-label={t('fa.inuse.costCenter')}
-                      onChange={(e) => setLine(l.lineNumber, { costCenterId: idOf(e.target.value) })}>
+                    <select
+                      className="cell-input"
+                      value={l.costCenterId ?? ''}
+                      aria-label={t('fa.inuse.costCenter')}
+                      onChange={(e) => setLine(l.lineNumber, { costCenterId: idOf(e.target.value) })}
+                    >
                       <option value="">—</option>
-                      {costCenters.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>)}
+                      {costCenters.map((d) => (
+                        <option key={d.id} value={d.id}>{`${d.code} · ${d.name}`}</option>
+                      ))}
                     </select>
                   </td>
                   <td>
-                    {fromStock
-                      ? <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: splitLine(draft.lines, l.lineNumber) })}>{t('fa.inuse.split')}</button>
-                      : <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.lineNumber !== l.lineNumber) })}>
+                    {fromStock ? (
+                      <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: splitLine(draft.lines, l.lineNumber) })}>
+                        {t('fa.inuse.split')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.lineNumber !== l.lineNumber) })}
+                      >
                         {t('fa.bmf.remove')}
-                      </button>}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -339,12 +480,26 @@ function InUseForm({ document, lookups, canSave, onSaved }: {
       </fieldset>
       {canSave && (
         <>
-          {transaction === undefined && document === undefined && <p className="field-error" role="alert">{t('fa.inuse.noTransaction')}</p>}
-          {errors.map((key) => <p key={key} className="field-error" role="alert">{t(key)}</p>)}
+          {transaction === undefined && document === undefined && (
+            <p className="field-error" role="alert">
+              {t('fa.inuse.noTransaction')}
+            </p>
+          )}
+          {errors.map((key) => (
+            <p key={key} className="field-error" role="alert">
+              {t(key)}
+            </p>
+          ))}
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn primary" disabled={!dirty || busy || errors.length > 0 || (transaction === undefined && document === undefined)}
-              onClick={() => void save()}>{t('common.save')}</button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={!dirty || busy || errors.length > 0 || (transaction === undefined && document === undefined)}
+              onClick={() => void save()}
+            >
+              {t('common.save')}
+            </button>
           </div>
         </>
       )}
@@ -401,21 +556,28 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
       {opening && check.data !== undefined && (
         <p className={check.data.balanced ? 'muted small' : 'field-error'} role="status">
           {t('fa.inuse.openingCheck', { register: money(check.data.register), ledger: money(check.data.ledger), difference: money(check.data.difference) })}
-          {check.data.employees != null && check.data.employees.length > 0
-            && ` ${t('fa.inuse.openingCheckPersons', { count: String(check.data.employees.length) })}`}
+          {check.data.employees != null &&
+            check.data.employees.length > 0 &&
+            ` ${t('fa.inuse.openingCheckPersons', { count: String(check.data.employees.length) })}`}
         </p>
       )}
       <ErrorBanner message={error} />
       <div className="actions">
         {document.sourceStockIssueId == null && (
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => {
-            if (window.confirm(t('fa.doc.cancelConfirm'))) {
-              void run(() => inUseApi.cancel(document.id, document.rowVersion), 'fa.doc.cancelled');
-            }
-          }}>{t('fa.doc.cancelDraft')}</button>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(t('fa.doc.cancelConfirm'))) {
+                void run(() => inUseApi.cancel(document.id, document.rowVersion), 'fa.doc.cancelled');
+              }
+            }}
+          >
+            {t('fa.doc.cancelDraft')}
+          </button>
         )}
-        <button type="button" className="btn primary" disabled={busy || pendingLines(document.lines) > 0}
-          onClick={() => void validate()}>
+        <button type="button" className="btn primary" disabled={busy || pendingLines(document.lines) > 0} onClick={() => void validate()}>
           {t('fa.doc.validate')}
         </button>
       </div>
@@ -427,8 +589,10 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
 function OpeningImport({ lookups, onImported }: { readonly lookups: Lookups; readonly onImported: (id: number) => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const transaction = useMemo(() => lookups.transactions.find((x) => x.documentType === IN_USE_DOCUMENT_TYPE && x.behavior === IN_USE_OPENING_BEHAVIOR),
-    [lookups]);
+  const transaction = useMemo(
+    () => lookups.transactions.find((x) => x.documentType === IN_USE_DOCUMENT_TYPE && x.behavior === IN_USE_OPENING_BEHAVIOR),
+    [lookups],
+  );
   const [date, setDate] = useState(todayIso());
   const [file, setFile] = useState<File | undefined>();
   const [errors, setErrors] = useState<readonly string[]>([]);
@@ -457,24 +621,38 @@ function OpeningImport({ lookups, onImported }: { readonly lookups: Lookups; rea
       <h2>{t('fa.inuse.importOpening')}</h2>
       <p className="muted small">{t('fa.inuse.importHint')}</p>
       <p className="mono small">{OPENING_CSV_HEADER}</p>
-      {transaction === undefined && <p className="field-error" role="alert">{t('fa.inuse.noTransaction')}</p>}
+      {transaction === undefined && (
+        <p className="field-error" role="alert">
+          {t('fa.inuse.noTransaction')}
+        </p>
+      )}
       <div className="cols3">
-        <label className="stacked">{t('fa.mvm.date')}
+        <label className="stacked">
+          {t('fa.mvm.date')}
           <DateInput value={date} required onChange={setDate} aria-label={t('fa.mvm.date')} />
         </label>
-        <label className="stacked">{t('fa.inuse.importFile')}
+        <label className="stacked">
+          {t('fa.inuse.importFile')}
           <input type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0])} />
         </label>
       </div>
       {errors.length > 0 && (
         <ul className="field-error" role="alert">
-          {errors.map((x) => <li key={x}>{x}</li>)}
+          {errors.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
         </ul>
       )}
       <ErrorBanner message={error} />
       <div className="actions">
-        <button type="button" className="btn primary" disabled={busy || transaction === undefined || file === undefined || date === ''}
-          onClick={() => void submit()}>{t('fa.inuse.importRun')}</button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || transaction === undefined || file === undefined || date === ''}
+          onClick={() => void submit()}
+        >
+          {t('fa.inuse.importRun')}
+        </button>
       </div>
     </div>
   );

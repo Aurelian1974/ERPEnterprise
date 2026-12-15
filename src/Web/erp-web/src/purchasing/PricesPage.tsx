@@ -13,8 +13,25 @@ import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { ImportPanel } from './ImportPanel';
 import { UomSelect } from './UomSelect';
 import {
-  PriceListStatus, copyOfList, draftOfList, emptyLine, hasErrors, newDraft, priceApi, priceKeys, priceText, qtyText, toSaveList, usePriceList, usePriceLists,
-  validateList, type LineDraft, type ListDraft, type ListErrors, type PriceListRow, type ProposedPrice,
+  PriceListStatus,
+  copyOfList,
+  draftOfList,
+  emptyLine,
+  hasErrors,
+  newDraft,
+  priceApi,
+  priceKeys,
+  priceText,
+  qtyText,
+  toSaveList,
+  usePriceList,
+  usePriceLists,
+  validateList,
+  type LineDraft,
+  type ListDraft,
+  type ListErrors,
+  type PriceListRow,
+  type ProposedPrice,
 } from './pricesApi';
 import { parseDecimal, problemText } from './purchasingApi';
 import { todayIso } from '../format/date';
@@ -26,8 +43,10 @@ const signature = (d: ListDraft) => JSON.stringify({ header: d.header, lines: d.
 const today = () => todayIso();
 
 const STATUS_LABEL: Record<number, TextKey> = {
-  [PriceListStatus.draft]: 'purch.price.status.1', [PriceListStatus.active]: 'purch.price.status.2',
-  [PriceListStatus.expired]: 'purch.price.status.3', [PriceListStatus.replaced]: 'purch.price.status.4',
+  [PriceListStatus.draft]: 'purch.price.status.1',
+  [PriceListStatus.active]: 'purch.price.status.2',
+  [PriceListStatus.expired]: 'purch.price.status.3',
+  [PriceListStatus.replaced]: 'purch.price.status.4',
 };
 const STATUS_PILL: Record<number, string> = { 1: 'pill info', 2: 'pill ok', 3: 'pill off', 4: 'pill off' };
 
@@ -48,22 +67,32 @@ export function PricesPage() {
   const lists = usePriceLists(FILTER_STATUS[filter]);
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (lists.data ?? []).filter((r) => needle === '' || r.code.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle)
-      || r.partnerName.toLowerCase().includes(needle));
+    return (lists.data ?? []).filter(
+      (r) => needle === '' || r.code.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle) || r.partnerName.toLowerCase().includes(needle),
+    );
   }, [lists.data, search]);
   const current = selected === 'new' ? undefined : (selected ?? rows[0]?.id);
   const partners = new Set(rows.map((r) => r.partnerId)).size;
 
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › {t('purch.menu.suppliers')} › {t('menu.supplierPrices')}</div>
+      <div className="crumb">
+        {t('module.Purchasing')} › {t('purch.menu.suppliers')} › {t('menu.supplierPrices')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.supplierPrices')}</h1>
           <div className="sub2">{t('purch.price.subtitle')}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => { setDraftSource(newDraft(today())); setSelected('new'); }}>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              setDraftSource(newDraft(today()));
+              setSelected('new');
+            }}
+          >
             <Plus size={16} aria-hidden="true" /> {t('purch.price.new')}
           </button>
         </div>
@@ -71,15 +100,28 @@ export function PricesPage() {
       <div className="split">
         <section className="card list-card" aria-label={t('menu.supplierPrices')}>
           <div className="filter-row">
-            <input className="cell-input" type="search" value={search} placeholder={t('purch.price.search')} aria-label={t('purch.price.search')}
-              onChange={(e) => setSearch(e.target.value)} />
+            <input
+              className="cell-input"
+              type="search"
+              value={search}
+              placeholder={t('purch.price.search')}
+              aria-label={t('purch.price.search')}
+              onChange={(e) => setSearch(e.target.value)}
+            />
             {(['active', 'draft', 'all'] as const).map((f) => (
               <button key={f} type="button" className={filter === f ? 'chip on' : 'chip'} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {t(`purch.price.filter.${f}`)}
               </button>
             ))}
           </div>
-          {lists.data === undefined && (lists.isError ? <LoadError message={problemText(lists.error)} onRetry={() => void lists.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
+          {lists.data === undefined &&
+            (lists.isError ? (
+              <LoadError message={problemText(lists.error)} onRetry={() => void lists.refetch()} />
+            ) : (
+              <p className="muted" role="status">
+                {t('app.loading')}
+              </p>
+            ))}
           {lists.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.price.none')}</p>}
           {rows.length > 0 && (
             <table className="simple pick-list">
@@ -92,15 +134,46 @@ export function PricesPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => <ListRow key={r.id} row={r} current={selected !== 'new' && r.id === current} onOpen={() => { setDraftSource(undefined); setSelected(r.id); }} />)}
+                {rows.map((r) => (
+                  <ListRow
+                    key={r.id}
+                    row={r}
+                    current={selected !== 'new' && r.id === current}
+                    onOpen={() => {
+                      setDraftSource(undefined);
+                      setSelected(r.id);
+                    }}
+                  />
+                ))}
               </tbody>
             </table>
           )}
           <p className="muted small">{t('purch.price.count', { lists: rows.length, partners })}</p>
         </section>
-        {selected === 'new' && draftSource !== undefined
-          ? <ListEditor key={`new-${draftSource.lines.length}-${draftSource.header.code}`} initial={draftSource} onSaved={(id) => { setDraftSource(undefined); setSelected(id); setFilter('all'); }} onCancel={() => { setDraftSource(undefined); setSelected(undefined); }} />
-          : <OpenedList id={current} onCopy={(d) => { setDraftSource(copyOfList(d, today())); setSelected('new'); }} onGone={() => setSelected(undefined)} />}
+        {selected === 'new' && draftSource !== undefined ? (
+          <ListEditor
+            key={`new-${draftSource.lines.length}-${draftSource.header.code}`}
+            initial={draftSource}
+            onSaved={(id) => {
+              setDraftSource(undefined);
+              setSelected(id);
+              setFilter('all');
+            }}
+            onCancel={() => {
+              setDraftSource(undefined);
+              setSelected(undefined);
+            }}
+          />
+        ) : (
+          <OpenedList
+            id={current}
+            onCopy={(d) => {
+              setDraftSource(copyOfList(d, today()));
+              setSelected('new');
+            }}
+            onGone={() => setSelected(undefined)}
+          />
+        )}
       </div>
     </div>
   );
@@ -110,27 +183,61 @@ function ListRow({ row, current, onOpen }: { readonly row: PriceListRow; readonl
   return (
     <tr className={current ? 'current' : ''} onClick={onOpen}>
       <td>
-        <button type="button" className="link-button" aria-current={current} onClick={onOpen}>{row.code}</button>
+        <button type="button" className="link-button" aria-current={current} onClick={onOpen}>
+          {row.code}
+        </button>
         <div className="muted small">{row.partnerName}</div>
       </td>
-      <td className="small">{isoToRo(row.validFrom)}{' – '}{row.validTo === null ? t('purch.price.openEnded') : isoToRo(row.validTo)}</td>
+      <td className="small">
+        {isoToRo(row.validFrom)}
+        {' – '}
+        {row.validTo === null ? t('purch.price.openEnded') : isoToRo(row.validTo)}
+      </td>
       <td>{row.currencyCode}</td>
-      <td><span className={STATUS_PILL[row.status] ?? 'pill'}>{t(STATUS_LABEL[row.status] ?? 'purch.price.status.1')}</span></td>
+      <td>
+        <span className={STATUS_PILL[row.status] ?? 'pill'}>{t(STATUS_LABEL[row.status] ?? 'purch.price.status.1')}</span>
+      </td>
     </tr>
   );
 }
 
 function OpenedList({ id, onCopy, onGone }: { readonly id: number | undefined; readonly onCopy: (d: ListDraft) => void; readonly onGone: () => void }) {
   const detail = usePriceList(id);
-  if (id === undefined) return <section className="card"><p className="muted">{t('purch.price.pick')}</p></section>;
+  if (id === undefined)
+    return (
+      <section className="card">
+        <p className="muted">{t('purch.price.pick')}</p>
+      </section>
+    );
   if (detail.data === undefined) {
-    return <section className="card">{detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</section>;
+    return (
+      <section className="card">
+        {detail.isError ? (
+          <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )}
+      </section>
+    );
   }
-  return <ListEditor key={`${id}-${detail.data.header.rowVersion}`} initial={draftOfList(detail.data)} onSaved={() => undefined} onGone={onGone} onCopy={onCopy} />;
+  return (
+    <ListEditor key={`${id}-${detail.data.header.rowVersion}`} initial={draftOfList(detail.data)} onSaved={() => undefined} onGone={onGone} onCopy={onCopy} />
+  );
 }
 
-function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
-  readonly initial: ListDraft; readonly onSaved: (id: number) => void; readonly onCancel?: () => void; readonly onGone?: () => void;
+function ListEditor({
+  initial,
+  onSaved,
+  onCancel,
+  onGone,
+  onCopy,
+}: {
+  readonly initial: ListDraft;
+  readonly onSaved: (id: number) => void;
+  readonly onCancel?: () => void;
+  readonly onGone?: () => void;
   readonly onCopy?: (d: ListDraft) => void;
 }) {
   const queryClient = useQueryClient();
@@ -190,32 +297,45 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
       onSaved(saved.id);
     });
   };
-  const activate = () => void run(async () => {
-    const change = await priceApi.activate(h.id ?? 0);
-    await refresh();
-    notify(change.replacedLists > 0 ? t('purch.price.activatedReplaced', { count: change.replacedLists }) : t('purch.price.activated'));
-  });
-  const close = () => void run(async () => {
-    await priceApi.close(h.id ?? 0, closing ?? today());
-    setClosing(undefined);
-    await refresh();
-    notify(t('purch.price.closed'));
-  });
-  const remove = () => void run(async () => {
-    await priceApi.remove(h.id ?? 0);
-    await refresh();
-    notify(t('purch.price.deleted'));
-    onGone?.();
-  });
+  const activate = () =>
+    void run(async () => {
+      const change = await priceApi.activate(h.id ?? 0);
+      await refresh();
+      notify(change.replacedLists > 0 ? t('purch.price.activatedReplaced', { count: change.replacedLists }) : t('purch.price.activated'));
+    });
+  const close = () =>
+    void run(async () => {
+      await priceApi.close(h.id ?? 0, closing ?? today());
+      setClosing(undefined);
+      await refresh();
+      notify(t('purch.price.closed'));
+    });
+  const remove = () =>
+    void run(async () => {
+      await priceApi.remove(h.id ?? 0);
+      await refresh();
+      notify(t('purch.price.deleted'));
+      onGone?.();
+    });
 
-  const headerError = (key: keyof ListErrors['header']) => (shown.header[key] === undefined ? null
-    : <span className="field-error" role="alert">{t(shown.header[key] === 'order' ? 'purch.price.err.order' : 'common.required')}</span>);
+  const headerError = (key: keyof ListErrors['header']) =>
+    shown.header[key] === undefined ? null : (
+      <span className="field-error" role="alert">
+        {t(shown.header[key] === 'order' ? 'purch.price.err.order' : 'common.required')}
+      </span>
+    );
 
   return (
     <section className="card price-editor" aria-labelledby="price-title">
       <div className="card-head">
         <h2 id="price-title">
-          {isNew ? t('purch.price.new') : <><span className="code">{h.code}</span> {h.partnerName}</>}{' '}
+          {isNew ? (
+            t('purch.price.new')
+          ) : (
+            <>
+              <span className="code">{h.code}</span> {h.partnerName}
+            </>
+          )}{' '}
           {!isNew && <span className={STATUS_PILL[h.status] ?? 'pill'}>{t(STATUS_LABEL[h.status] ?? 'purch.price.status.1')}</span>}
         </h2>
       </div>
@@ -227,43 +347,76 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
       <div className="tabs" role="tablist">
         {(['lines', 'header'] as const).map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'tab on' : 'tab'} onClick={() => setTab(id)}>
-            {t(`purch.price.tab.${id}`)}{id === 'lines' && <span className="muted"> {draft.lines.length}</span>}
+            {t(`purch.price.tab.${id}`)}
+            {id === 'lines' && <span className="muted"> {draft.lines.length}</span>}
           </button>
         ))}
       </div>
       {tab === 'header' && (
         <div className="form-grid">
-          <label>{t('purch.price.partner')}
-            {isNew && editable
-              ? <PartnerPicker value={h.partnerId === null ? undefined : { id: h.partnerId, name: h.partnerName }} placeholder={t('purch.price.partner')}
-                  onChange={(p) => setHeader({ partnerId: p?.id ?? null, partnerName: p?.name ?? '' })} />
-              : <input className="cell-input" value={h.partnerName} disabled readOnly />}
+          <label>
+            {t('purch.price.partner')}
+            {isNew && editable ? (
+              <PartnerPicker
+                value={h.partnerId === null ? undefined : { id: h.partnerId, name: h.partnerName }}
+                placeholder={t('purch.price.partner')}
+                onChange={(p) => setHeader({ partnerId: p?.id ?? null, partnerName: p?.name ?? '' })}
+              />
+            ) : (
+              <input className="cell-input" value={h.partnerName} disabled readOnly />
+            )}
             {headerError('partnerId')}
           </label>
-          <label>{t('purch.price.code')}
+          <label>
+            {t('purch.price.code')}
             <input className="cell-input" value={h.code} maxLength={30} disabled={!editable} onChange={(e) => setHeader({ code: e.target.value })} />
             {headerError('code')}
           </label>
-          <label>{t('purch.price.name')}
+          <label>
+            {t('purch.price.name')}
             <input className="cell-input" value={h.name} maxLength={200} disabled={!editable} onChange={(e) => setHeader({ name: e.target.value })} />
             {headerError('name')}
           </label>
-          <label>{t('purch.price.currency')}
+          <label>
+            {t('purch.price.currency')}
             <select className="cell-input" value={h.currencyCode} disabled={!editable} onChange={(e) => setHeader({ currencyCode: e.target.value })}>
-              {currencyOptions(currencies.data, h.currencyCode).map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+              {currencyOptions(currencies.data, h.currencyCode).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.text}
+                </option>
+              ))}
             </select>
           </label>
-          <label className="check"><input type="checkbox" checked={h.pricesIncludeVat} disabled={!editable} onChange={(e) => setHeader({ pricesIncludeVat: e.target.checked })} />{t('purch.price.includesVat')}</label>
-          <label>{t('purch.price.validFrom')}
-            <DateInput value={h.validFrom} required disabled={!editable} onChange={(v) => setHeader({ validFrom: v })} aria-label={t('purch.price.validFrom')} />
+          <label className="check">
+            <input type="checkbox" checked={h.pricesIncludeVat} disabled={!editable} onChange={(e) => setHeader({ pricesIncludeVat: e.target.checked })} />
+            {t('purch.price.includesVat')}
+          </label>
+          <label>
+            {t('purch.price.validFrom')}
+            <DateInput
+              value={h.validFrom}
+              required
+              disabled={!editable}
+              onChange={(v) => setHeader({ validFrom: v })}
+              aria-label={t('purch.price.validFrom')}
+            />
             {headerError('validFrom')}
           </label>
-          <label>{t('purch.price.validTo')}
+          <label>
+            {t('purch.price.validTo')}
             <DateInput value={h.validTo} disabled={!editable} onChange={(v) => setHeader({ validTo: v })} aria-label={t('purch.price.validTo')} />
             {headerError('validTo')}
           </label>
-          <label className="wide">{t('purch.price.notes')}
-            <textarea className="cell-input" rows={2} value={h.notes} maxLength={1000} disabled={!editable} onChange={(e) => setHeader({ notes: e.target.value })} />
+          <label className="wide">
+            {t('purch.price.notes')}
+            <textarea
+              className="cell-input"
+              rows={2}
+              value={h.notes}
+              maxLength={1000}
+              disabled={!editable}
+              onChange={(e) => setHeader({ notes: e.target.value })}
+            />
           </label>
         </div>
       )}
@@ -274,10 +427,18 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
               <tr>
                 <th scope="col">{t('purch.price.col.item')}</th>
                 <th scope="col">{t('purch.price.col.uom')}</th>
-                <th scope="col" className="num">{t('purch.price.col.minQty')}</th>
-                <th scope="col" className="num">{t('purch.price.col.unitPrice')}</th>
-                <th scope="col" className="num">{t('purch.price.col.discount')}</th>
-                <th scope="col"><span className="sr-only">{t('purch.price.col.actions')}</span></th>
+                <th scope="col" className="num">
+                  {t('purch.price.col.minQty')}
+                </th>
+                <th scope="col" className="num">
+                  {t('purch.price.col.unitPrice')}
+                </th>
+                <th scope="col" className="num">
+                  {t('purch.price.col.discount')}
+                </th>
+                <th scope="col">
+                  <span className="sr-only">{t('purch.price.col.actions')}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -286,22 +447,71 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
                 return (
                   <tr key={l.key} className={e === undefined ? '' : 'invalid'}>
                     <td>
-                      {editable
-                        ? <VariantPicker value={l.itemVariantId === null ? undefined : { id: l.itemVariantId, label: l.variantLabel }}
-                            onChange={(v) => pickVariant(l, v)} />
-                        : l.variantLabel}
-                      {e?.duplicate === true && <span className="field-error" role="alert">{t('purch.price.err.duplicate')}</span>}
+                      {editable ? (
+                        <VariantPicker
+                          value={l.itemVariantId === null ? undefined : { id: l.itemVariantId, label: l.variantLabel }}
+                          onChange={(v) => pickVariant(l, v)}
+                        />
+                      ) : (
+                        l.variantLabel
+                      )}
+                      {e?.duplicate === true && (
+                        <span className="field-error" role="alert">
+                          {t('purch.price.err.duplicate')}
+                        </span>
+                      )}
                     </td>
                     <td>
-                      <UomSelect itemId={l.itemId} value={l.uomId} disabled={!editable} invalid={e?.uom === true} label={t('purch.price.col.uom')}
-                        onChange={(id) => setLine(l.key, { uomId: id })} />
+                      <UomSelect
+                        itemId={l.itemId}
+                        value={l.uomId}
+                        disabled={!editable}
+                        invalid={e?.uom === true}
+                        label={t('purch.price.col.uom')}
+                        onChange={(id) => setLine(l.key, { uomId: id })}
+                      />
                     </td>
-                    <td className="num"><input className="cell-input num" inputMode="decimal" value={l.minQty} disabled={!editable} aria-label={t('purch.price.col.minQty')} aria-invalid={e?.minQty === true} onChange={(ev) => setLine(l.key, { minQty: ev.target.value })} /></td>
-                    <td className="num"><input className="cell-input num" inputMode="decimal" value={l.unitPrice} disabled={!editable} aria-label={t('purch.price.col.unitPrice')} aria-invalid={e?.unitPrice === true} onChange={(ev) => setLine(l.key, { unitPrice: ev.target.value })} /></td>
-                    <td className="num"><input className="cell-input num" inputMode="decimal" value={l.discountPct} disabled={!editable} aria-label={t('purch.price.col.discount')} aria-invalid={e?.discountPct === true} onChange={(ev) => setLine(l.key, { discountPct: ev.target.value })} /></td>
+                    <td className="num">
+                      <input
+                        className="cell-input num"
+                        inputMode="decimal"
+                        value={l.minQty}
+                        disabled={!editable}
+                        aria-label={t('purch.price.col.minQty')}
+                        aria-invalid={e?.minQty === true}
+                        onChange={(ev) => setLine(l.key, { minQty: ev.target.value })}
+                      />
+                    </td>
+                    <td className="num">
+                      <input
+                        className="cell-input num"
+                        inputMode="decimal"
+                        value={l.unitPrice}
+                        disabled={!editable}
+                        aria-label={t('purch.price.col.unitPrice')}
+                        aria-invalid={e?.unitPrice === true}
+                        onChange={(ev) => setLine(l.key, { unitPrice: ev.target.value })}
+                      />
+                    </td>
+                    <td className="num">
+                      <input
+                        className="cell-input num"
+                        inputMode="decimal"
+                        value={l.discountPct}
+                        disabled={!editable}
+                        aria-label={t('purch.price.col.discount')}
+                        aria-invalid={e?.discountPct === true}
+                        onChange={(ev) => setLine(l.key, { discountPct: ev.target.value })}
+                      />
+                    </td>
                     <td>
                       {editable && (
-                        <button type="button" className="icon-btn" aria-label={t('purch.price.removeLine')} onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.key !== l.key) })}>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={t('purch.price.removeLine')}
+                          onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.key !== l.key) })}
+                        >
                           <Trash2 size={16} aria-hidden="true" />
                         </button>
                       )}
@@ -311,31 +521,76 @@ function ListEditor({ initial, onSaved, onCancel, onGone, onCopy }: {
               })}
             </tbody>
           </table>
-          {editable && <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: [...draft.lines, emptyLine()] })}><Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}</button>}
+          {editable && (
+            <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: [...draft.lines, emptyLine()] })}>
+              <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
+            </button>
+          )}
           {!editable && <p className="muted small">{t('purch.price.readOnly')}</p>}
         </>
       )}
       <ErrorBanner message={error} />
-      {showErrors && hasErrors(errors) && <p className="field-error" role="alert">{t('purch.price.err.fix')}</p>}
+      {showErrors && hasErrors(errors) && (
+        <p className="field-error" role="alert">
+          {t('purch.price.err.fix')}
+        </p>
+      )}
       {closing !== undefined && (
         <div className="inline-confirm" role="group" aria-label={t('purch.price.close')}>
-          <label>{t('purch.price.closeOn')}<DateInput value={closing} required onChange={setClosing} aria-label={t('purch.price.closeOn')} /></label>
-          <button type="button" className="btn primary" disabled={busy} onClick={close}>{t('purch.price.close')}</button>
-          <button type="button" className="btn ghost" onClick={() => setClosing(undefined)}>{t('common.cancel')}</button>
+          <label>
+            {t('purch.price.closeOn')}
+            <DateInput value={closing} required onChange={setClosing} aria-label={t('purch.price.closeOn')} />
+          </label>
+          <button type="button" className="btn primary" disabled={busy} onClick={close}>
+            {t('purch.price.close')}
+          </button>
+          <button type="button" className="btn ghost" onClick={() => setClosing(undefined)}>
+            {t('common.cancel')}
+          </button>
         </div>
       )}
       <div className="d-foot actions">
-        {onCancel !== undefined && <button type="button" className="btn ghost" onClick={onCancel}>{t('common.cancel')}</button>}
-        {!isNew && onCopy !== undefined && <button type="button" className="btn ghost" onClick={() => onCopy(draft)}>{t('purch.price.copy')}</button>}
-        {!isNew && editable && <button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('common.delete')}</button>}
-        {!isNew && h.status === PriceListStatus.active && closing === undefined && (
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => setClosing(today())}>{t('purch.price.close')}</button>
+        {onCancel !== undefined && (
+          <button type="button" className="btn ghost" onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
         )}
-        {!isNew && editable && <button type="button" className="btn ghost" disabled={busy || dirty} title={dirty ? t('purch.price.saveFirst') : undefined} onClick={activate}>{t('purch.price.activate')}</button>}
-        {editable && <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>{t('common.save')}</button>}
+        {!isNew && onCopy !== undefined && (
+          <button type="button" className="btn ghost" onClick={() => onCopy(draft)}>
+            {t('purch.price.copy')}
+          </button>
+        )}
+        {!isNew && editable && (
+          <button type="button" className="btn ghost" disabled={busy} onClick={remove}>
+            {t('common.delete')}
+          </button>
+        )}
+        {!isNew && h.status === PriceListStatus.active && closing === undefined && (
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => setClosing(today())}>
+            {t('purch.price.close')}
+          </button>
+        )}
+        {!isNew && editable && (
+          <button type="button" className="btn ghost" disabled={busy || dirty} title={dirty ? t('purch.price.saveFirst') : undefined} onClick={activate}>
+            {t('purch.price.activate')}
+          </button>
+        )}
+        {editable && (
+          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>
+            {t('common.save')}
+          </button>
+        )}
       </div>
       {!isNew && <Simulation draft={draft} />}
-      {editable && <ImportPanel header={draft.header} onDone={(id) => { void refresh(); if (id !== null) onSaved(id); }} />}
+      {editable && (
+        <ImportPanel
+          header={draft.header}
+          onDone={(id) => {
+            void refresh();
+            if (id !== null) onSaved(id);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -356,7 +611,9 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
   const run = async () => {
     setError(undefined);
     try {
-      setResult((await priceApi.propose(h.partnerId ?? 0, date, h.currencyCode, { itemVariantId: variant?.id ?? 0, uomId: uomId ?? 0, qty: quantity })) ?? null);
+      setResult(
+        (await priceApi.propose(h.partnerId ?? 0, date, h.currencyCode, { itemVariantId: variant?.id ?? 0, uomId: uomId ?? 0, qty: quantity })) ?? null,
+      );
     } catch (e) {
       setResult(undefined);
       setError(problemText(e));
@@ -367,24 +624,74 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
     <div className="simulation">
       <h3>{t('purch.price.simulation')}</h3>
       <div className="form-grid four">
-        <label>{t('purch.price.col.item')}<VariantPicker value={variant} onChange={(v) => { setVariant(v); setUomId(undefined); setResult(undefined); }} /></label>
-        <label>{t('purch.price.col.uom')}
-          <UomSelect itemId={variant?.itemId ?? null} value={uomId ?? null} label={t('purch.price.col.uom')} onChange={(id) => { setUomId(id ?? undefined); setResult(undefined); }} />
+        <label>
+          {t('purch.price.col.item')}
+          <VariantPicker
+            value={variant}
+            onChange={(v) => {
+              setVariant(v);
+              setUomId(undefined);
+              setResult(undefined);
+            }}
+          />
         </label>
-        <label>{t('purch.price.qty')}<input className="cell-input num" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setResult(undefined); }} /></label>
-        <label>{t('purch.price.orderDate')}<DateInput value={date} required onChange={(v) => { setDate(v); setResult(undefined); }} aria-label={t('purch.price.orderDate')} /></label>
+        <label>
+          {t('purch.price.col.uom')}
+          <UomSelect
+            itemId={variant?.itemId ?? null}
+            value={uomId ?? null}
+            label={t('purch.price.col.uom')}
+            onChange={(id) => {
+              setUomId(id ?? undefined);
+              setResult(undefined);
+            }}
+          />
+        </label>
+        <label>
+          {t('purch.price.qty')}
+          <input
+            className="cell-input num"
+            inputMode="decimal"
+            value={qty}
+            onChange={(e) => {
+              setQty(e.target.value);
+              setResult(undefined);
+            }}
+          />
+        </label>
+        <label>
+          {t('purch.price.orderDate')}
+          <DateInput
+            value={date}
+            required
+            onChange={(v) => {
+              setDate(v);
+              setResult(undefined);
+            }}
+            aria-label={t('purch.price.orderDate')}
+          />
+        </label>
       </div>
       <div className="actions">
-        <button type="button" className="btn ghost" disabled={!ready} onClick={() => void run()}>{t('purch.price.propose')}</button>
+        <button type="button" className="btn ghost" disabled={!ready} onClick={() => void run()}>
+          {t('purch.price.propose')}
+        </button>
       </div>
       <ErrorBanner message={error} />
       {isDraft && <p className="muted small">{t('purch.price.draftNote')}</p>}
-      {result === null && <p className="muted" role="status">{t(isDraft ? 'purch.price.noPriceDraft' : 'purch.price.noPrice')}</p>}
+      {result === null && (
+        <p className="muted" role="status">
+          {t(isDraft ? 'purch.price.noPriceDraft' : 'purch.price.noPrice')}
+        </p>
+      )}
       {result !== undefined && result !== null && (
         <p role="status" className="proposed">
-          <strong>{priceText(result.unitPrice)} {result.currencyCode}</strong>
+          <strong>
+            {priceText(result.unitPrice)} {result.currencyCode}
+          </strong>
           {result.discountPct > 0 && <> · {t('purch.price.discountOf', { pct: qtyText(result.discountPct) })}</>}
-          {' · '}{t(`purch.price.source.${result.source}` as TextKey)}
+          {' · '}
+          {t(`purch.price.source.${result.source}` as TextKey)}
           {result.priceDate !== null && <> · {isoToRo(result.priceDate)}</>}
           {result.isConverted && <span className="pill warn">{t('purch.price.converted')}</span>}
         </p>
@@ -393,4 +700,3 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
     </div>
   );
 }
-

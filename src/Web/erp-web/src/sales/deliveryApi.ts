@@ -53,7 +53,15 @@ export const PLAN_STATUSES = [1, 3, 6, 4] as const;
 export const REPORT_STATUSES = [1, 3, 4, 9] as const;
 
 const pill = (tone: string) => `pill ${tone}`.trim();
-export const NOTE_PILL: Record<number, string> = { 1: pill(''), 3: pill('info'), 4: pill('off'), 6: pill('warn'), 7: pill('ok'), 8: pill('off'), 9: pill('off') };
+export const NOTE_PILL: Record<number, string> = {
+  1: pill(''),
+  3: pill('info'),
+  4: pill('off'),
+  6: pill('warn'),
+  7: pill('ok'),
+  8: pill('off'),
+  9: pill('off'),
+};
 export const DO_PILL: Record<number, string> = { 1: pill(''), 3: pill('info'), 4: pill('off'), 5: pill('warn'), 6: pill('ok'), 9: pill('off') };
 export const PLAN_PILL: Record<number, string> = { 1: pill(''), 3: pill('info'), 4: pill('off'), 6: pill('warn') };
 export const ET_PILL: Record<number, string> = { 0: pill('off'), 1: pill('warn'), 2: pill('info'), 3: pill('ok'), 4: pill('bad'), 5: pill('off') };
@@ -147,7 +155,8 @@ export function useUninvoiced(partnerId: number | undefined) {
   return useQuery({
     queryKey: deliveryKeys.uninvoiced(partnerId),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/delivery-notes/uninvoiced', { params: { query: partnerId === undefined ? {} : { partnerId } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/delivery-notes/uninvoiced', { params: { query: partnerId === undefined ? {} : { partnerId } }, signal })),
   });
 }
 
@@ -212,7 +221,8 @@ export function useConsignmentStock(warehouseId: number | undefined) {
   return useQuery({
     queryKey: deliveryKeys.stock(warehouseId ?? 0),
     enabled: warehouseId !== undefined,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/consignment/stock/{warehouseId}', { params: { path: { warehouseId: warehouseId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/consignment/stock/{warehouseId}', { params: { path: { warehouseId: warehouseId ?? 0 } }, signal })),
   });
 }
 
@@ -252,14 +262,32 @@ export const deliveryApi = {
   async dispatchNote(id: number) {
     return unwrap(await api.POST('/api/sales/delivery-notes/{id}/dispatch', { ...byId(id), body: { id, dispatchAt: null } }));
   },
-  async confirmNote(id: number, deliveredAt: string, receivedByName: string | null, lines: readonly { lineId: number; receivedQtyBase: number; reasonId: number | null }[],
-    rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/delivery-notes/{id}/confirm', {
-      ...byId(id), body: { id, deliveredAt, receivedByName, podAttachmentId: null, lines: [...lines], rowVersion },
-    }));
+  async confirmNote(
+    id: number,
+    deliveredAt: string,
+    receivedByName: string | null,
+    lines: readonly { lineId: number; receivedQtyBase: number; reasonId: number | null }[],
+    rowVersion: string,
+  ) {
+    return unwrap(
+      await api.POST('/api/sales/delivery-notes/{id}/confirm', {
+        ...byId(id),
+        body: { id, deliveredAt, receivedByName, podAttachmentId: null, lines: [...lines], rowVersion },
+      }),
+    );
   },
-  async setTransport(id: number, body: { carrierPartnerId: number | null; vehicleNo: string | null; trailerNo: string | null; driverName: string | null;
-    delegateName: string | null; delegateIdDocument: string | null }, rowVersion: string) {
+  async setTransport(
+    id: number,
+    body: {
+      carrierPartnerId: number | null;
+      vehicleNo: string | null;
+      trailerNo: string | null;
+      driverName: string | null;
+      delegateName: string | null;
+      delegateIdDocument: string | null;
+    },
+    rowVersion: string,
+  ) {
     return unwrap(await api.PUT('/api/sales/delivery-notes/{id}/transport', { ...byId(id), body: { id, ...body, rowVersion } }));
   },
   async requestUit(id: number) {
@@ -269,24 +297,45 @@ export const deliveryApi = {
     return unwrap(await api.POST('/api/sales/delivery-notes/{id}/etransport/uit', { ...byId(id), body: { deliveryNoteId: id, uit, validUntil } }));
   },
   async generateOrder(transactionTypeId: number, picks: readonly GenPick[], plannedDate: string | null, noteToWarehouse: string | null) {
-    return unwrap(await api.POST('/api/sales/delivery-orders/generate', {
-      body: { transactionTypeId, picks: [...picks], plannedDate, assignedToUserId: null, noteToWarehouse },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/delivery-orders/generate', {
+        body: { transactionTypeId, picks: [...picks], plannedDate, assignedToUserId: null, noteToWarehouse },
+      }),
+    );
   },
-  async saveOrder(id: number, body: { plannedDate: string; priority: number | null; packagesCount: number | null; palletsCount: number | null;
-    grossWeightKg: number | null; noteToWarehouse: string | null; lines: { salesOrderLineId: number; qtyBase: number }[] | null }, rowVersion: string) {
-    return unwrap(await api.PUT('/api/sales/delivery-orders/{id}', {
-      ...byId(id), body: { id, assignedToUserId: null, volumeM3: null, ...body, rowVersion },
-    }));
+  async saveOrder(
+    id: number,
+    body: {
+      plannedDate: string;
+      priority: number | null;
+      packagesCount: number | null;
+      palletsCount: number | null;
+      grossWeightKg: number | null;
+      noteToWarehouse: string | null;
+      lines: { salesOrderLineId: number; qtyBase: number }[] | null;
+    },
+    rowVersion: string,
+  ) {
+    return unwrap(
+      await api.PUT('/api/sales/delivery-orders/{id}', {
+        ...byId(id),
+        body: { id, assignedToUserId: null, volumeM3: null, ...body, rowVersion },
+      }),
+    );
   },
   async orderAction(action: 'release' | 'withdraw' | 'cancel' | 'complete' | 'reopen', id: number, rowVersion: string) {
     const body = { id, rowVersion };
     switch (action) {
-      case 'release': return unwrap(await api.POST('/api/sales/delivery-orders/{id}/release', { ...byId(id), body }));
-      case 'withdraw': return unwrap(await api.POST('/api/sales/delivery-orders/{id}/withdraw', { ...byId(id), body }));
-      case 'cancel': return unwrap(await api.POST('/api/sales/delivery-orders/{id}/cancel', { ...byId(id), body }));
-      case 'complete': return unwrap(await api.POST('/api/sales/delivery-orders/{id}/complete', { ...byId(id), body }));
-      default: return unwrap(await api.POST('/api/sales/delivery-orders/{id}/reopen', { ...byId(id), body }));
+      case 'release':
+        return unwrap(await api.POST('/api/sales/delivery-orders/{id}/release', { ...byId(id), body }));
+      case 'withdraw':
+        return unwrap(await api.POST('/api/sales/delivery-orders/{id}/withdraw', { ...byId(id), body }));
+      case 'cancel':
+        return unwrap(await api.POST('/api/sales/delivery-orders/{id}/cancel', { ...byId(id), body }));
+      case 'complete':
+        return unwrap(await api.POST('/api/sales/delivery-orders/{id}/complete', { ...byId(id), body }));
+      default:
+        return unwrap(await api.POST('/api/sales/delivery-orders/{id}/reopen', { ...byId(id), body }));
     }
   },
   async deleteOrder(id: number, rowVersion: string) {
@@ -305,9 +354,12 @@ export const deliveryApi = {
   },
   async planAction(action: 'load' | 'dispatch' | 'complete', id: number, rowVersion: string) {
     switch (action) {
-      case 'load': return unwrap(await api.POST('/api/sales/delivery-plans/{id}/load', { ...byId(id), body: { id, rowVersion } }));
-      case 'dispatch': return unwrap(await api.POST('/api/sales/delivery-plans/{id}/dispatch', { ...byId(id), body: { id, rowVersion, dispatchAt: null } }));
-      default: return unwrap(await api.POST('/api/sales/delivery-plans/{id}/complete', { ...byId(id), body: { id, rowVersion } }));
+      case 'load':
+        return unwrap(await api.POST('/api/sales/delivery-plans/{id}/load', { ...byId(id), body: { id, rowVersion } }));
+      case 'dispatch':
+        return unwrap(await api.POST('/api/sales/delivery-plans/{id}/dispatch', { ...byId(id), body: { id, rowVersion, dispatchAt: null } }));
+      default:
+        return unwrap(await api.POST('/api/sales/delivery-plans/{id}/complete', { ...byId(id), body: { id, rowVersion } }));
     }
   },
   async saveVehicle(body: SaveVehicle) {
@@ -343,8 +395,12 @@ export const freeQty = (l: { openQtyBase?: number; draftDeliveryQtyBase: number;
   Math.max(0, Math.round(((l.openQtyBase ?? 0) - l.draftDeliveryQtyBase - l.preparingQtyBase) * 1e6) / 1e6);
 
 /** Liniile de articol ale comenzii cu rest liber, ca alegeri pentru aviz sau dispozitie (cantitatea in UM de baza). */
-export function orderPicks(orderId: number, lines: readonly { id: number; kind: number; openQtyBase?: number; draftDeliveryQtyBase: number; preparingQtyBase: number }[]): GenPick[] {
-  return lines.filter((l) => l.kind === 1 && freeQty(l) > 0)
+export function orderPicks(
+  orderId: number,
+  lines: readonly { id: number; kind: number; openQtyBase?: number; draftDeliveryQtyBase: number; preparingQtyBase: number }[],
+): GenPick[] {
+  return lines
+    .filter((l) => l.kind === 1 && freeQty(l) > 0)
     .map((l) => ({ sourceDocumentType: 'Sales.Order', sourceDocumentId: orderId, sourceLineId: l.id, qty: freeQty(l), amount: null, amountRon: null }));
 }
 
@@ -368,7 +424,7 @@ export function receiptIssues(lines: readonly NoteLine[], received: Readonly<Rec
 }
 
 /** Diferenta de pregatire a liniei dispozitiei: cerut minus pregatit (pozitiv = lipsa). */
-export const pickShortage = (line: Pick<OrderLine, "qtyRequested" | "qtyPicked">) => line.qtyRequested - line.qtyPicked;
+export const pickShortage = (line: Pick<OrderLine, 'qtyRequested' | 'qtyPicked'>) => line.qtyRequested - line.qtyPicked;
 
 /** Incarcatura planului fata de capacitatea vehiculului, in procente (null fara capacitate). */
 export function loadPct(totalKg: number, capacityKg: number | null | undefined): number | null {

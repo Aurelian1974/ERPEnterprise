@@ -1,11 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activeRun, bookOrder, exceptionKey, forecastGroupRows, forecastYearLabel, nextJanuary, taxYears, monthLabel, runStatusKey, type DepreciationRunListItem, monthOf, operatingYear, parseReadingsCsv, phaseKey, planMonths, previousMonth, sourceKey, unitsOf, type DepreciationScheduleRow,
+  activeRun,
+  bookOrder,
+  exceptionKey,
+  forecastGroupRows,
+  forecastYearLabel,
+  nextJanuary,
+  taxYears,
+  monthLabel,
+  runStatusKey,
+  type DepreciationRunListItem,
+  monthOf,
+  operatingYear,
+  parseReadingsCsv,
+  phaseKey,
+  planMonths,
+  previousMonth,
+  sourceKey,
+  unitsOf,
+  type DepreciationScheduleRow,
 } from './depreciationApi';
 
 const row = (bookCode: string, periodMonth: string, monthNo = 1): DepreciationScheduleRow => ({
-  bookCode, periodMonth, monthNo, planVersion: 1, openingNet: '100.00', amount: '10.00', closingNet: '90.00', methodPhase: 1, isSuspended: false,
-  units: null, realized: null,
+  bookCode,
+  periodMonth,
+  monthNo,
+  planVersion: 1,
+  openingNet: '100.00',
+  amount: '10.00',
+  closingNet: '90.00',
+  methodPhase: 1,
+  isSuspended: false,
+  units: null,
+  realized: null,
 });
 
 describe('Mijloace fixe › planul de amortizare (M3.2)', () => {
@@ -70,8 +97,18 @@ describe('Mijloace fixe › citirile utilajelor (M3.3)', () => {
 });
 
 const run = (id: number, periodMonth: string, status: number): DepreciationRunListItem => ({
-  id, periodMonth, status, number: null, bookAmount: '0.00', taxAmount: '0.00', ifrsAmount: '0.00', surplusAmount: '0.00', assetCount: 0, exceptionCount: 0,
-  generatedAt: '2026-12-01T06:00:00Z', validatedAt: null,
+  id,
+  periodMonth,
+  status,
+  number: null,
+  bookAmount: '0.00',
+  taxAmount: '0.00',
+  ifrsAmount: '0.00',
+  surplusAmount: '0.00',
+  assetCount: 0,
+  exceptionCount: 0,
+  generatedAt: '2026-12-01T06:00:00Z',
+  validatedAt: null,
 });
 
 describe('Mijloace fixe › amortizarea lunii (M3.6)', () => {
@@ -83,8 +120,13 @@ describe('Mijloace fixe › amortizarea lunii (M3.6)', () => {
   });
 
   it('starea și excepțiile au texte', () => {
-    expect([0, 1, 3, 8, 9].map(runStatusKey)).toEqual(['fa.run.status.simulation', 'fa.run.status.draft', 'fa.run.status.validated',
-      'fa.run.status.reversed', 'fa.run.status.cancelled']);
+    expect([0, 1, 3, 8, 9].map(runStatusKey)).toEqual([
+      'fa.run.status.simulation',
+      'fa.run.status.draft',
+      'fa.run.status.validated',
+      'fa.run.status.reversed',
+      'fa.run.status.cancelled',
+    ]);
     expect(exceptionKey('COST_CENTER_MISSING')).toBe('fa.run.exception.costCenter');
     expect(exceptionKey('ALTCEVA')).toBe('fa.run.exception.other');
   });
@@ -101,12 +143,16 @@ describe('Mijloace fixe › proiecția amortizării (M3.8)', () => {
   });
 
   it('așază grupele pe ani fără calcule, cu 0.00 unde lipsesc', () => {
-    const years = [{ year: 1, start: '2027-01-01', end: '2027-12-01', plan: '10.00', construction: '0.00', total: '10.00' },
-      { year: 2, start: '2028-01-01', end: '2028-12-01', plan: '5.00', construction: '0.00', total: '5.00' }];
+    const years = [
+      { year: 1, start: '2027-01-01', end: '2027-12-01', plan: '10.00', construction: '0.00', total: '10.00' },
+      { year: 2, start: '2028-01-01', end: '2028-12-01', plan: '5.00', construction: '0.00', total: '5.00' },
+    ];
     const rows = forecastGroupRows({
       years,
-      groups: [{ assetGroupId: 7, code: 'IT', name: 'Calculatoare', year: 2, amount: '5.00' },
-        { assetGroupId: 3, code: 'CLAD', name: 'Clădiri', year: 1, amount: '10.00' }],
+      groups: [
+        { assetGroupId: 7, code: 'IT', name: 'Calculatoare', year: 2, amount: '5.00' },
+        { assetGroupId: 3, code: 'CLAD', name: 'Clădiri', year: 1, amount: '10.00' },
+      ],
     });
     expect(rows).toEqual([
       { id: 7, code: 'IT', name: 'Calculatoare', amounts: ['0.00', '5.00'] },

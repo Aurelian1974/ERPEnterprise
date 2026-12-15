@@ -19,8 +19,7 @@ export const stockConfigKeys = {
   buckets: ['inventory', 'aging-buckets'] as const,
 };
 
-export const useStockSettings = () =>
-  useQuery({ queryKey: stockConfigKeys.settings, queryFn: async () => unwrap(await api.GET('/api/inventory/settings')) });
+export const useStockSettings = () => useQuery({ queryKey: stockConfigKeys.settings, queryFn: async () => unwrap(await api.GET('/api/inventory/settings')) });
 
 export const useStockConfiguration = () =>
   useQuery({ queryKey: stockConfigKeys.configuration, queryFn: async () => unwrap(await api.GET('/api/inventory/configuration')) });
@@ -34,11 +33,22 @@ export const useAgingBuckets = () =>
 /** Comanda de salvare din setarile citite: toate campurile, cu setarile S4/S6/S7 (Extras) incluse. */
 export function toSaveCommand(s: StockSettings): SaveStockSettings {
   return {
-    defaultValuationMethod: s.defaultValuationMethod, defaultNegativeStockPolicy: s.defaultNegativeStockPolicy, requireCountOnHandover: s.requireCountOnHandover,
-    backdatingDays: s.backdatingDays, backdatingWithRight: s.backdatingWithRight, transferMode: s.transferMode, costRecalcScope: s.costRecalcScope,
-    landedCostAllocation: s.landedCostAllocation, expiryPickRule: s.expiryPickRule, expiryWarningDays: s.expiryWarningDays,
-    reservationExpiryDays: s.reservationExpiryDays, countFreezeMode: s.countFreezeMode, rowVersion: s.rowVersion, autoAllocateWaiting: s.autoAllocateWaiting,
-    reservationWarnDays: s.reservationWarnDays, extras: s.extras ?? null,
+    defaultValuationMethod: s.defaultValuationMethod,
+    defaultNegativeStockPolicy: s.defaultNegativeStockPolicy,
+    requireCountOnHandover: s.requireCountOnHandover,
+    backdatingDays: s.backdatingDays,
+    backdatingWithRight: s.backdatingWithRight,
+    transferMode: s.transferMode,
+    costRecalcScope: s.costRecalcScope,
+    landedCostAllocation: s.landedCostAllocation,
+    expiryPickRule: s.expiryPickRule,
+    expiryWarningDays: s.expiryWarningDays,
+    reservationExpiryDays: s.reservationExpiryDays,
+    countFreezeMode: s.countFreezeMode,
+    rowVersion: s.rowVersion,
+    autoAllocateWaiting: s.autoAllocateWaiting,
+    reservationWarnDays: s.reservationWarnDays,
+    extras: s.extras ?? null,
   };
 }
 

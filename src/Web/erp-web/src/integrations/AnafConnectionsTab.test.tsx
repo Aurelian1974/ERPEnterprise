@@ -22,16 +22,42 @@ vi.mock('../api/client', () => ({
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const connection = {
-  id: 3, name: 'Reprezentant Pop', environment: 2, clientId: 'client-x', redirectUri: 'https://erp.exemplu.ro/api/integrations/anaf/callback', status: 3,
-  isAuthorized: true, accessTokenExpiresAt: '2027-03-01T10:00:00Z', refreshTokenExpiresAt: '2026-12-30T10:00:00Z', authorizedByName: 'Ana Pop',
-  authorizedAt: '2025-12-30T10:00:00Z', companyCount: 1, rowVersion: 'AAAAAAAAB9E=',
+  id: 3,
+  name: 'Reprezentant Pop',
+  environment: 2,
+  clientId: 'client-x',
+  redirectUri: 'https://erp.exemplu.ro/api/integrations/anaf/callback',
+  status: 3,
+  isAuthorized: true,
+  accessTokenExpiresAt: '2027-03-01T10:00:00Z',
+  refreshTokenExpiresAt: '2026-12-30T10:00:00Z',
+  authorizedByName: 'Ana Pop',
+  authorizedAt: '2025-12-30T10:00:00Z',
+  companyCount: 1,
+  rowVersion: 'AAAAAAAAB9E=',
 };
 const companies = [
-  { companyId: 1, companyName: 'Exemplu Distribuție SRL', fiscalCode: '18547290', connectionId: 3, connectionName: 'Reprezentant Pop', eInvoiceSendEnabled: true,
-    eInvoiceInboxEnabled: false, eTransportEnabled: false, inboxSyncedUntil: null, rowVersion: 'AAAAAAAAB9F=' },
+  {
+    companyId: 1,
+    companyName: 'Exemplu Distribuție SRL',
+    fiscalCode: '18547290',
+    connectionId: 3,
+    connectionName: 'Reprezentant Pop',
+    eInvoiceSendEnabled: true,
+    eInvoiceInboxEnabled: false,
+    eTransportEnabled: false,
+    inboxSyncedUntil: null,
+    rowVersion: 'AAAAAAAAB9F=',
+  },
 ];
 const settings = {
-  callsPerMinute: 500, accessRefreshDays: 14, reauthorizeAlertDays: 30, maxAttempts: 24, javaPath: null, dukIntegratorFolder: null, dukTimeoutSeconds: 120,
+  callsPerMinute: 500,
+  accessRefreshDays: 14,
+  reauthorizeAlertDays: 30,
+  maxAttempts: 24,
+  javaPath: null,
+  dukIntegratorFolder: null,
+  dukTimeoutSeconds: 120,
   rowVersion: 'AAAAAAAAB9G=',
 };
 
@@ -104,12 +130,19 @@ describe('Configurare › Integrări ANAF (i1-01)', () => {
     const form = screen.getByText('Conexiune ANAF nouă').closest('.card') as HTMLElement;
     await userEvent.click(within(form).getByRole('button', { name: 'Salvează' }));
 
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/integrations/anaf/connections', {
-      body: {
-        id: null, name: 'Nouă', environment: 1, clientId: 'client-n', clientSecret: 'S3CRET',
-        redirectUri: 'https://erp.exemplu.ro/api/integrations/anaf/callback', rowVersion: null,
-      },
-    }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/api/integrations/anaf/connections', {
+        body: {
+          id: null,
+          name: 'Nouă',
+          environment: 1,
+          clientId: 'client-n',
+          clientSecret: 'S3CRET',
+          redirectUri: 'https://erp.exemplu.ro/api/integrations/anaf/callback',
+          rowVersion: null,
+        },
+      }),
+    );
     expect(await screen.findByText('Nouă', { selector: 'td' })).toBeInTheDocument();
   });
 
@@ -119,9 +152,11 @@ describe('Configurare › Integrări ANAF (i1-01)', () => {
     await userEvent.click(await screen.findByLabelText('Descărcarea facturilor primite'));
     const card = screen.getByText(/Firma curentă/).closest('.card') as HTMLElement;
     await userEvent.click(within(card).getByRole('button', { name: 'Salvează' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/integrations/anaf/companies/current', {
-      body: { connectionId: 3, eInvoiceSendEnabled: true, eInvoiceInboxEnabled: true, eTransportEnabled: false, rowVersion: 'AAAAAAAAB9F=' },
-    }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/api/integrations/anaf/companies/current', {
+        body: { connectionId: 3, eInvoiceSendEnabled: true, eInvoiceInboxEnabled: true, eTransportEnabled: false, rowVersion: 'AAAAAAAAB9F=' },
+      }),
+    );
   });
 
   it('afișează rezultatul întoarcerii de la ANAF', async () => {

@@ -52,13 +52,23 @@ export function committeeProblems(committees: readonly CommitteeDraft[], perimet
 
 export function draftFromCount(c: AssetCount): CountDraft {
   return {
-    id: c.id, transactionTypeId: c.transactionTypeId, countDate: c.countDate, dueDate: c.dueDate ?? '', includeAssets: c.includeAssets,
-    includeInUse: c.includeInUse, includeThirdParty: c.includeThirdParty, decisionReference: c.decisionReference ?? '', notes: c.notes ?? '',
+    id: c.id,
+    transactionTypeId: c.transactionTypeId,
+    countDate: c.countDate,
+    dueDate: c.dueDate ?? '',
+    includeAssets: c.includeAssets,
+    includeInUse: c.includeInUse,
+    includeThirdParty: c.includeThirdParty,
+    decisionReference: c.decisionReference ?? '',
+    notes: c.notes ?? '',
     locationIds: c.locations.map((l) => l.id),
     groupIds: c.groups.map((g) => g.id),
     committees: c.committees.map((m) => ({
-      committeeNo: m.committeeNo, name: m.name, isCentral: m.isCentral,
-      members: m.members.map((x) => ({ employeeId: x.employeeId, isChair: x.isChair })), locationIds: m.locations.map((l) => l.id),
+      committeeNo: m.committeeNo,
+      name: m.name,
+      isCentral: m.isCentral,
+      members: m.members.map((x) => ({ employeeId: x.employeeId, isChair: x.isChair })),
+      locationIds: m.locations.map((l) => l.id),
     })),
     rowVersion: c.rowVersion,
   };
@@ -67,11 +77,23 @@ export function draftFromCount(c: AssetCount): CountDraft {
 export function saveBody(d: CountDraft) {
   const trim = (text: string) => (text.trim() === '' ? null : text.trim());
   return {
-    id: d.id, transactionTypeId: d.transactionTypeId, countDate: d.countDate, dueDate: trim(d.dueDate), includeAssets: d.includeAssets,
-    includeInUse: d.includeInUse, includeThirdParty: d.includeThirdParty, decisionReference: trim(d.decisionReference), notes: trim(d.notes),
-    locationIds: [...d.locationIds], groupIds: d.includeAssets ? [...d.groupIds] : [],
+    id: d.id,
+    transactionTypeId: d.transactionTypeId,
+    countDate: d.countDate,
+    dueDate: trim(d.dueDate),
+    includeAssets: d.includeAssets,
+    includeInUse: d.includeInUse,
+    includeThirdParty: d.includeThirdParty,
+    decisionReference: trim(d.decisionReference),
+    notes: trim(d.notes),
+    locationIds: [...d.locationIds],
+    groupIds: d.includeAssets ? [...d.groupIds] : [],
     committees: d.committees.map((c) => ({
-      committeeNo: c.committeeNo, name: c.name.trim(), isCentral: c.isCentral, members: c.members.map((m) => ({ ...m })), locationIds: [...c.locationIds],
+      committeeNo: c.committeeNo,
+      name: c.name.trim(),
+      isCentral: c.isCentral,
+      members: c.members.map((m) => ({ ...m })),
+      locationIds: [...c.locationIds],
     })),
     rowVersion: d.rowVersion,
   };
@@ -94,9 +116,13 @@ export function useAssetCounts(status: number | undefined) {
   return useQuery({
     queryKey: countKeys.list(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/asset-counts', {
-      params: { query: status === undefined ? {} : { status } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/asset-counts', {
+          params: { query: status === undefined ? {} : { status } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -114,9 +140,13 @@ export function useAssetCountLines(id: number, locationId: number | undefined, e
     queryKey: countKeys.lines(id, locationId),
     enabled,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/lines', {
-      params: { path: { id }, query: locationId === undefined ? {} : { locationId } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/asset-counts/{id}/lines', {
+          params: { path: { id }, query: locationId === undefined ? {} : { locationId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -133,17 +163,33 @@ export function useRunningCounts(locationIds: readonly number[]) {
 
 export const countApi = {
   save: async (d: CountDraft) => unwrap(await api.POST('/api/fixed-assets/asset-counts', { body: saveBody(d) })),
-  start: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/start', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  refresh: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/refresh', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  start: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/start', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  refresh: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/refresh', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
   /** Decizia de inventariere semnata (pasul 5.1): o decizie noua o inlocuieste pe cea veche; refuzata la inventarul inchis sau anulat (65405). */
-  attachDecision: async (id: number, file: File) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/decision', {
-    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file) },
-  })),
+  attachDecision: async (id: number, file: File) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/decision', {
+        params: { path: { id } },
+        body: { id, fileName: file.name, content: await fileToBase64(file) },
+      }),
+    ),
 };

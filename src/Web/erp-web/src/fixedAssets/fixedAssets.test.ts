@@ -7,12 +7,29 @@ import { copyOf, draftOf, profileErrors } from './DepreciationProfilesPage';
 import { approvalSet, approvalText } from './FixedAssetSettingsTab';
 import { nomenclatureErrors } from './FixedAssetNomenclaturesTab';
 import {
-  allowedTaxMethods, filterCatalog, lifeRange, parseAmount, type AssetGroupEdit, type ClassificationNode, type DepreciationProfile, type NomenclatureItem,
+  allowedTaxMethods,
+  filterCatalog,
+  lifeRange,
+  parseAmount,
+  type AssetGroupEdit,
+  type ClassificationNode,
+  type DepreciationProfile,
+  type NomenclatureItem,
 } from './fixedAssetsApi';
 import { assetQuery, descriptiveErrors, descriptiveOf, type AssetDetail } from './registerApi';
 
 const node = (id: number, code: string, parentId: number | null, name: string, over: Partial<ClassificationNode> = {}): ClassificationNode => ({
-  id, code, parentId, level: code.split('.').length, name, minLifeYears: null, maxLifeYears: null, fiscalCategory: 0, isSelectable: false, validTo: null, ...over,
+  id,
+  code,
+  parentId,
+  level: code.split('.').length,
+  name,
+  minLifeYears: null,
+  maxLifeYears: null,
+  fiscalCategory: 0,
+  isSelectable: false,
+  validTo: null,
+  ...over,
 });
 
 // Un fragment din HG 2139/2004: 2 → 2.2 → 2.2.9 (2–4 ani, categoria 2) si clasa abrogata 2.2.10.
@@ -25,10 +42,30 @@ const catalog = [
 ];
 
 const group = (over: Partial<AssetGroupEdit> = {}): AssetGroupEdit => ({
-  id: null, code: 'IT', name: 'Calculatoare și echipamente IT', nature: 1, defaultClassificationId: 3, assetAccountCode: '2141', depreciationAccountCode: '2814',
-  depreciationExpenseAccountCode: '6811', impairmentAccountCode: null, revaluationReserveAccountCode: null, revaluationAffectsTax: false, nonDeductibleShare: null,
-  fiscalDepreciationCap: null, minCapitalizationAmount: null, allowBelowThreshold: false, componentPolicy: 0, trackSerialNumber: true, requireResponsible: true,
-  requireLocation: true, labelFormatId: null, inventoryNumberSeriesId: null, isActive: true, rowVersion: null, intangibleKind: 0,
+  id: null,
+  code: 'IT',
+  name: 'Calculatoare și echipamente IT',
+  nature: 1,
+  defaultClassificationId: 3,
+  assetAccountCode: '2141',
+  depreciationAccountCode: '2814',
+  depreciationExpenseAccountCode: '6811',
+  impairmentAccountCode: null,
+  revaluationReserveAccountCode: null,
+  revaluationAffectsTax: false,
+  nonDeductibleShare: null,
+  fiscalDepreciationCap: null,
+  minCapitalizationAmount: null,
+  allowBelowThreshold: false,
+  componentPolicy: 0,
+  trackSerialNumber: true,
+  requireResponsible: true,
+  requireLocation: true,
+  labelFormatId: null,
+  inventoryNumberSeriesId: null,
+  isActive: true,
+  rowVersion: null,
+  intangibleKind: 0,
   books: [
     { bookCode: 'BOOK', depreciationProfileId: 1, defaultLifeMonths: 36, startConvention: null, allowedProfileIds: [] },
     { bookCode: 'TAX', depreciationProfileId: 3, defaultLifeMonths: 48, startConvention: null, allowedProfileIds: [] },
@@ -37,9 +74,23 @@ const group = (over: Partial<AssetGroupEdit> = {}): AssetGroupEdit => ({
 });
 
 const profile = (over: Partial<DepreciationProfile> = {}): DepreciationProfile => ({
-  id: 2, code: 'DEGR-RO', name: 'Degresiv', method: 2, degressiveCoefficients: '2-5:1.5;5-10:2.0;10-:2.5', acceleratedFirstYearPct: null, switchToLinear: true,
-  startConvention: 1, stopConvention: 1, roundingMode: 1, unitsBasis: null, allowedBooks: 3, defaultLifeMonths: null, isSystem: true, isActive: true,
-  rowVersion: 'AAAAAAAAB9E=', ...over,
+  id: 2,
+  code: 'DEGR-RO',
+  name: 'Degresiv',
+  method: 2,
+  degressiveCoefficients: '2-5:1.5;5-10:2.0;10-:2.5',
+  acceleratedFirstYearPct: null,
+  switchToLinear: true,
+  startConvention: 1,
+  stopConvention: 1,
+  roundingMode: 1,
+  unitsBasis: null,
+  allowedBooks: 3,
+  defaultLifeMonths: null,
+  isSystem: true,
+  isActive: true,
+  rowVersion: 'AAAAAAAAB9E=',
+  ...over,
 });
 
 describe('Mijloace fixe › formatul sumelor (M1)', () => {
@@ -145,7 +196,16 @@ describe('Mijloace fixe › setările și nomenclatoarele (m1-05, m1-06)', () =>
 
   it('cere tipul la motive și un cod tehnic valid', () => {
     const item: NomenclatureItem = {
-      id: null, kind: 'REASON', code: 'MODERN', name: 'Modernizare', reasonKind: 1, intakeBehavior: null, flag: true, isSystem: false, isActive: true, rowVersion: null,
+      id: null,
+      kind: 'REASON',
+      code: 'MODERN',
+      name: 'Modernizare',
+      reasonKind: 1,
+      intakeBehavior: null,
+      flag: true,
+      isSystem: false,
+      isActive: true,
+      rowVersion: null,
     };
     expect(nomenclatureErrors(item)).toEqual({});
     expect(nomenclatureErrors({ ...item, reasonKind: null }).reasonKind).toBe('fa.nom.reasonKindRequired');
@@ -156,14 +216,53 @@ describe('Mijloace fixe › setările și nomenclatoarele (m1-05, m1-06)', () =>
 describe('Mijloace fixe › meniul', () => {
   it('apare doar cu modulul licențiat și dreptul de vizualizare', () => {
     const labels = (modules: string[], permissions: string[]) =>
-      visibleGroups(menuGroups, { modules, permissions }).find((g) => g.module === 'FixedAssets')?.items.map((i) => i.id);
+      visibleGroups(menuGroups, { modules, permissions })
+        .find((g) => g.module === 'FixedAssets')
+        ?.items.map((i) => i.id);
     expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Configuration.View'])).toEqual(['fa-catalog', 'fa-groups', 'fa-profiles']);
-    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View'])).toEqual(['fa-assets', 'fa-commissionings', 'fa-transfers', 'fa-conservations', 'fa-restructures', 'fa-disposals', 'fa-readings', 'fa-reports']);
-    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Asset.ViewValues', 'FixedAssets.Intake.Create',
-      'FixedAssets.Opening.Import']))
-      .toEqual(['fa-assets', 'fa-intakes', 'fa-pending', 'fa-opening', 'fa-commissionings', 'fa-constructions', 'fa-transfers', 'fa-value-changes', 'fa-impairments', 'fa-revaluations', 'fa-estimates', 'fa-conservations', 'fa-restructures', 'fa-disposals', 'fa-readings', 'fa-dashboard', 'fa-reports']);
-    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Depreciation.View']))
-      .toEqual(['fa-assets', 'fa-commissionings', 'fa-transfers', 'fa-conservations', 'fa-restructures', 'fa-disposals', 'fa-depreciation', 'fa-readings', 'fa-tax', 'fa-reports']);
+    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View'])).toEqual([
+      'fa-assets',
+      'fa-commissionings',
+      'fa-transfers',
+      'fa-conservations',
+      'fa-restructures',
+      'fa-disposals',
+      'fa-readings',
+      'fa-reports',
+    ]);
+    expect(
+      labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Asset.ViewValues', 'FixedAssets.Intake.Create', 'FixedAssets.Opening.Import']),
+    ).toEqual([
+      'fa-assets',
+      'fa-intakes',
+      'fa-pending',
+      'fa-opening',
+      'fa-commissionings',
+      'fa-constructions',
+      'fa-transfers',
+      'fa-value-changes',
+      'fa-impairments',
+      'fa-revaluations',
+      'fa-estimates',
+      'fa-conservations',
+      'fa-restructures',
+      'fa-disposals',
+      'fa-readings',
+      'fa-dashboard',
+      'fa-reports',
+    ]);
+    expect(labels(['Core', 'FixedAssets'], ['FixedAssets.Asset.View', 'FixedAssets.Depreciation.View'])).toEqual([
+      'fa-assets',
+      'fa-commissionings',
+      'fa-transfers',
+      'fa-conservations',
+      'fa-restructures',
+      'fa-disposals',
+      'fa-depreciation',
+      'fa-readings',
+      'fa-tax',
+      'fa-reports',
+    ]);
     expect(labels(['Core'], ['FixedAssets.Configuration.View'])).toBeUndefined();
     expect(labels(['Core', 'FixedAssets'], [])).toBeUndefined();
   });
@@ -172,8 +271,14 @@ describe('Mijloace fixe › meniul', () => {
 describe('Mijloace fixe › registrul (M2.7a)', () => {
   it('trimite numai filtrele completate, cu pagina de 50', () => {
     expect(assetQuery({ search: '  ', scope: 1, assetGroupId: undefined, quick: 'none', page: 1 })).toEqual({ Scope: 1, Page: 1, PageSize: 50 });
-    expect(assetQuery({ search: ' MF 0001 ', scope: 0, assetGroupId: 7, quick: 'warrantyExpiring', page: 3 }))
-      .toEqual({ Scope: 0, Page: 3, PageSize: 50, Search: 'MF 0001', AssetGroupId: 7, WarrantyExpiring: true });
+    expect(assetQuery({ search: ' MF 0001 ', scope: 0, assetGroupId: 7, quick: 'warrantyExpiring', page: 3 })).toEqual({
+      Scope: 0,
+      Page: 3,
+      PageSize: 50,
+      Search: 'MF 0001',
+      AssetGroupId: 7,
+      WarrantyExpiring: true,
+    });
     expect(assetQuery({ search: '', scope: 2, assetGroupId: undefined, quick: 'withoutCommissioning', page: 1 }).WithoutCommissioning).toBe(true);
   });
 
@@ -182,7 +287,10 @@ describe('Mijloace fixe › registrul (M2.7a)', () => {
     expect(draft).toEqual({ name: 'Strung', serialNumber: '', manufactureYear: '2020', warrantyUntil: '2028-11-30', notes: '' });
     expect(descriptiveErrors(draft, false)).toEqual({});
     expect(descriptiveErrors(draft, true)).toEqual({ serialNumber: 'fa.asset.serialRequired' });
-    expect(descriptiveErrors({ ...draft, name: ' ', manufactureYear: '20' }, false)).toEqual({ name: 'fa.asset.nameRequired', manufactureYear: 'fa.asset.yearInvalid' });
+    expect(descriptiveErrors({ ...draft, name: ' ', manufactureYear: '20' }, false)).toEqual({
+      name: 'fa.asset.nameRequired',
+      manufactureYear: 'fa.asset.yearInvalid',
+    });
   });
 });
 

@@ -29,8 +29,24 @@ export function DeliveryNotePage() {
   const [busy, setBusy] = useState(false);
   // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
   const running = useRef(false);
-  if (!valid) return <div className="page"><p className="muted">{t('purch.note.notFound')}</p></div>;
-  if (note.data === undefined) return <div className="page">{note.isError ? <LoadError message={problemText(note.error)} onRetry={() => void note.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>}</div>;
+  if (!valid)
+    return (
+      <div className="page">
+        <p className="muted">{t('purch.note.notFound')}</p>
+      </div>
+    );
+  if (note.data === undefined)
+    return (
+      <div className="page">
+        {note.isError ? (
+          <LoadError message={problemText(note.error)} onRetry={() => void note.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )}
+      </div>
+    );
   const { header: h, lines, orders, receipts } = note.data;
   const cancel = async () => {
     if (running.current) return;
@@ -51,12 +67,17 @@ export function DeliveryNotePage() {
   };
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › <Link to="/achizitii/receptii">{t('menu.receipts.purch')}</Link> › {h.number}</div>
+      <div className="crumb">
+        {t('module.Purchasing')} › <Link to="/achizitii/receptii">{t('menu.receipts.purch')}</Link> › {h.number}
+      </div>
       <div className="head">
         <div>
           <h1>{t('purch.note.heading', { number: h.supplierDocNo })}</h1>
           <div className="sub2">
-            {h.partnerName} <span className={h.status === NoteStatus.arrived ? 'pill warn' : h.status === NoteStatus.received ? 'pill ok' : 'pill info'}>{t(NOTE_LABEL[h.status] ?? 'purch.note.status.1')}</span>
+            {h.partnerName}{' '}
+            <span className={h.status === NoteStatus.arrived ? 'pill warn' : h.status === NoteStatus.received ? 'pill ok' : 'pill info'}>
+              {t(NOTE_LABEL[h.status] ?? 'purch.note.status.1')}
+            </span>
           </div>
         </div>
       </div>
@@ -69,33 +90,66 @@ export function DeliveryNotePage() {
         </p>
         <ErrorBanner message={error} />
         <div className="actions">
-          {h.status === NoteStatus.arrived && can && <button type="button" className="btn danger" disabled={busy} onClick={() => void cancel()}>{t('purch.note.act.cancel')}</button>}
+          {h.status === NoteStatus.arrived && can && (
+            <button type="button" className="btn danger" disabled={busy} onClick={() => void cancel()}>
+              {t('purch.note.act.cancel')}
+            </button>
+          )}
         </div>
         <table className="simple">
           <thead>
             <tr>
-              <th scope="col">#</th><th scope="col">{t('purch.receipt.col.item')}</th><th scope="col">{t('purch.receipt.col.uom')}</th><th scope="col" className="num">{t('purch.note.col.qty')}</th>
-              <th scope="col" className="num">{t('purch.note.col.received')}</th><th scope="col" className="num">{t('purch.note.col.draft')}</th><th scope="col">{t('purch.note.col.lot')}</th>
+              <th scope="col">#</th>
+              <th scope="col">{t('purch.receipt.col.item')}</th>
+              <th scope="col">{t('purch.receipt.col.uom')}</th>
+              <th scope="col" className="num">
+                {t('purch.note.col.qty')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.note.col.received')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.note.col.draft')}
+              </th>
+              <th scope="col">{t('purch.note.col.lot')}</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
               <tr key={l.id}>
-                <td>{l.lineNumber}</td><td><strong>{l.variantCode}</strong> {l.variantName}</td><td>{l.uomCode}</td><td className="num">{qtyText(l.qty)}</td>
-                <td className="num">{qtyText(l.receivedBase)}</td><td className="num">{qtyText(l.draftBase)}</td>
-                <td className="small">{[l.declaredLotCode, l.declaredExpiryDate === null ? null : isoToRo(l.declaredExpiryDate)].filter(Boolean).join(' · ')}</td>
+                <td>{l.lineNumber}</td>
+                <td>
+                  <strong>{l.variantCode}</strong> {l.variantName}
+                </td>
+                <td>{l.uomCode}</td>
+                <td className="num">{qtyText(l.qty)}</td>
+                <td className="num">{qtyText(l.receivedBase)}</td>
+                <td className="num">{qtyText(l.draftBase)}</td>
+                <td className="small">
+                  {[l.declaredLotCode, l.declaredExpiryDate === null ? null : isoToRo(l.declaredExpiryDate)].filter(Boolean).join(' · ')}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
         {orders.length > 0 && (
-          <p className="small">{t('purch.note.orders')}: {orders.map((o, i) => <span key={o.orderId}>{i > 0 && ', '}<Link to={`/achizitii/comenzi/${o.orderId}`}>{o.number}</Link></span>)}</p>
+          <p className="small">
+            {t('purch.note.orders')}:{' '}
+            {orders.map((o, i) => (
+              <span key={o.orderId}>
+                {i > 0 && ', '}
+                <Link to={`/achizitii/comenzi/${o.orderId}`}>{o.number}</Link>
+              </span>
+            ))}
+          </p>
         )}
         {receipts.length > 0 && (
           <p className="small">
-            {t('purch.note.receipts')}: {receipts.map((r, i) => (
+            {t('purch.note.receipts')}:{' '}
+            {receipts.map((r, i) => (
               <span key={r.receiptId}>
-                {i > 0 && ', '}<Link to={`/achizitii/receptii/${r.receiptId}`}>{receiptLabel(r.number, r.receiptId)}</Link>{' '}
+                {i > 0 && ', '}
+                <Link to={`/achizitii/receptii/${r.receiptId}`}>{receiptLabel(r.number, r.receiptId)}</Link>{' '}
                 <span className={STATUS_PILL[r.status] ?? 'pill'}>{t(STATUS_LABEL[r.status] ?? 'purch.receipt.status.1')}</span>
               </span>
             ))}

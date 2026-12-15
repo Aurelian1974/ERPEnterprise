@@ -8,7 +8,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLE
 
 | ID | Nivel | Regulă |
 | --- | --- | --- |
-| `UI-01` | O | TypeScript cu `strict: true`; fără `any` (în loc: `unknown` și verificare). ESLint și Prettier cu configurare comună, rulate în CI. |
+| `UI-01` | O | TypeScript cu `strict: true`; fără `any` (în loc: `unknown` și verificare). ESLint și Prettier cu configurare comună (`eslint.config.js`, `.prettierrc.json`), rulate în CI și în hook-ul pre-commit; formatarea se face cu `npm run format`, nu de mână. |
 | `UI-02` | O | Organizare pe module și funcționalități, oglindă a backend-ului: un folder per modul sau zonă în `src/` (`src/purchasing`, `src/partners`, `src/items`); componentele comune (câmpuri, notificări, gardă de modificări) în `src/components`, clientul API în `src/api`, formatarea în `src/format`. Un modul nelicențiat nu apare în meniu și nu se încarcă (lazy loading pe modul). |
 | `UI-03` | O | Datele de pe server prin TanStack Query (cache, reîncărcare, invalidare după comenzi); fără copii ale datelor de server în stare globală. Tipurile API se generează din contractul OpenAPI (`src/api/schema.d.ts`), nu se scriu de mână; după o schimbare de contract se regenerează. |
 | `UI-04` | O | Formulare cu React Hook Form și Zod. Validarea din interfață e doar pentru confort; regula adevărată e pe server (`NET-11`), iar erorile 400 de la server se afișează pe câmpul corespunzător. |

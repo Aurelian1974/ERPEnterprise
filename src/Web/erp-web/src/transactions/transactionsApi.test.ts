@@ -1,16 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import {
-  copyOf, pickStatus, setRole, splitFlags, toSaveBody, toggleStatus, withBehavior,
-  type GenerationLine, type TransactionAdmin,
-} from './transactionsApi';
+import { copyOf, pickStatus, setRole, splitFlags, toSaveBody, toggleStatus, withBehavior, type GenerationLine, type TransactionAdmin } from './transactionsApi';
 
 const nirCf: TransactionAdmin = {
-  id: 7, companyId: null, companyName: null, module: 'purch', documentType: 'Purchasing.GoodsReceipt', behavior: 'GoodsReceipt.FromPurchaseOrder',
-  behaviorKnown: true, code: 'NIR-CF', name: 'NIR din comanda furnizorului', mode: 2, consumptionGroup: 'RECEIVE', overTolerancePct: 0,
-  limitsConsumption: true, allowManualLines: false, allowCostCenter: true, postingFlags: ['Import'], defaultsJson: '{"warehouse":"DEP-CJ"}',
-  description: null, isSystem: true, isActive: true, sortOrder: 10, copiedFromId: null, copiedFromCode: null, usedDocuments: 14,
+  id: 7,
+  companyId: null,
+  companyName: null,
+  module: 'purch',
+  documentType: 'Purchasing.GoodsReceipt',
+  behavior: 'GoodsReceipt.FromPurchaseOrder',
+  behaviorKnown: true,
+  code: 'NIR-CF',
+  name: 'NIR din comanda furnizorului',
+  mode: 2,
+  consumptionGroup: 'RECEIVE',
+  overTolerancePct: 0,
+  limitsConsumption: true,
+  allowManualLines: false,
+  allowCostCenter: true,
+  postingFlags: ['Import'],
+  defaultsJson: '{"warehouse":"DEP-CJ"}',
+  description: null,
+  isSystem: true,
+  isActive: true,
+  sortOrder: 10,
+  copiedFromId: null,
+  copiedFromCode: null,
+  usedDocuments: 14,
   sources: [{ sourceDocumentType: 'Purchasing.Order', isPrimary: true, level: 1, measure: 1, allowedStatuses: [3, 4], filterCode: null, isRequired: true }],
-  roles: [{ roleId: 2, isDefault: true }, { roleId: 3, isDefault: false }], createdAt: '2026-11-20T08:00:00', modifiedAt: null, rowVersion: 'AAAA',
+  roles: [
+    { roleId: 2, isDefault: true },
+    { roleId: 3, isDefault: false },
+  ],
+  createdAt: '2026-11-20T08:00:00',
+  modifiedAt: null,
+  rowVersion: 'AAAA',
 };
 
 describe('tranzactiile (a1-01)', () => {
@@ -18,7 +41,10 @@ describe('tranzactiile (a1-01)', () => {
     const copy = copyOf(nirCf);
     expect(copy).toMatchObject({ id: null, copiedFromId: 7, code: '', behavior: nirCf.behavior, rowVersion: null, isActive: true });
     expect(copy.sources).toEqual([{ sourceDocumentType: 'Purchasing.Order', allowedStatuses: [3, 4], filterCode: '' }]);
-    expect(copy.roles).toEqual([{ roleId: 2, isDefault: false }, { roleId: 3, isDefault: false }]);
+    expect(copy.roles).toEqual([
+      { roleId: 2, isDefault: false },
+      { roleId: 3, isDefault: false },
+    ]);
   });
 
   it('trimite semnalele separate, valorile implicite goale ca null si sursele fara filtru ca null', () => {
@@ -53,7 +79,16 @@ describe('tranzactiile (a1-01)', () => {
 describe('asistentul de generare (a1-02)', () => {
   // CF 2280, linia APA05: 3.840 comandat, 1.920 primit, toleranta 2 %
   const line: GenerationLine = {
-    documentId: 1, lineId: 11, label: 'APA05', unit: 'buc', total: 3840, consumed: 1920, inDraft: 0, closed: 0, available: 1920, maxTakeable: 1996.8,
+    documentId: 1,
+    lineId: 11,
+    label: 'APA05',
+    unit: 'buc',
+    total: 3840,
+    consumed: 1920,
+    inDraft: 0,
+    closed: 0,
+    available: 1920,
+    maxTakeable: 1996.8,
     overTolerancePct: 2,
   };
 

@@ -28,10 +28,17 @@ const dimensionTypes = ['COST_CENTER', 'PROJECT', 'WAREHOUSE', 'SITE'] as const;
 export function ChartPicker({ value, onChange }: { readonly value: number | undefined; readonly onChange: (id: number) => void }) {
   const charts = useAltCharts();
   return (
-    <label className="inline">{t('map.chart')}
+    <label className="inline">
+      {t('map.chart')}
       <select className="cell-input" value={value ?? ''} onChange={(e) => onChange(Number(e.target.value))}>
-        <option value="" disabled>{t('common.select')}</option>
-        {(charts.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+        <option value="" disabled>
+          {t('common.select')}
+        </option>
+        {(charts.data ?? []).map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.code} · {c.name}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -70,9 +77,12 @@ export function MappingRulesPage() {
     if (chartId === undefined || file === undefined) return;
     setError(undefined);
     try {
-      const r = unwrap(await api.POST('/api/finance/charts/{id}/rules/import', {
-        params: { path: { id: chartId } }, body: { chartId, fileName: file.name, fileBase64: await fileToBase64(file), confirm },
-      }));
+      const r = unwrap(
+        await api.POST('/api/finance/charts/{id}/rules/import', {
+          params: { path: { id: chartId } },
+          body: { chartId, fileName: file.name, fileBase64: await fileToBase64(file), confirm },
+        }),
+      );
       setReport(t('chart.importResult', { total: r.totalRows, valid: r.validRows, existing: r.existingRows, errors: r.errorRows, imported: r.importedRows }));
       if (r.errorFile !== null) downloadFile({ fileName: r.errorFile.fileName, contentType: r.errorFile.contentType, contentBase64: r.errorFile.content });
       if (confirm) await queryClient.invalidateQueries({ queryKey: chartKeys.all });
@@ -101,15 +111,32 @@ export function MappingRulesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.mappingRules')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.chartsSection')} › {t('menu.mappingRules')}
+      </div>
       <div className="head">
-        <div><h1>{t('map.title')}</h1><div className="sub2">{t('map.subtitle')}</div></div>
+        <div>
+          <h1>{t('map.title')}</h1>
+          <div className="sub2">{t('map.subtitle')}</div>
+        </div>
         <div className="actions">
-          <ChartPicker value={chartId} onChange={(id) => { setPicked(id); setSelected(undefined); }} />
-          {canManage && chartId !== undefined && <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('map.new')}</button>}
+          <ChartPicker
+            value={chartId}
+            onChange={(id) => {
+              setPicked(id);
+              setSelected(undefined);
+            }}
+          />
+          {canManage && chartId !== undefined && (
+            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+              {t('map.new')}
+            </button>
+          )}
         </div>
       </div>
-      {charts.data !== undefined && charts.data.length === 0 ? <p className="muted">{t('map.noCharts')}</p> : (
+      {charts.data !== undefined && charts.data.length === 0 ? (
+        <p className="muted">{t('map.noCharts')}</p>
+      ) : (
         <div className="split">
           <section className="card" aria-label={t('map.title')}>
             <ErrorBanner message={error} />
@@ -117,33 +144,92 @@ export function MappingRulesPage() {
               <div className="settings-form">
                 <h3>{t('map.import')}</h3>
                 <p className="muted small">{t('map.importHelp')}</p>
-                <button type="button" className="link" onClick={() => void downloadTemplate()}>{t('chart.template')}</button>
-                <input type="file" accept=".xlsx" aria-label={t('chart.file')} onChange={(e) => { setFile(e.target.files?.[0]); setReport(undefined); }} />
+                <button type="button" className="link" onClick={() => void downloadTemplate()}>
+                  {t('chart.template')}
+                </button>
+                <input
+                  type="file"
+                  accept=".xlsx"
+                  aria-label={t('chart.file')}
+                  onChange={(e) => {
+                    setFile(e.target.files?.[0]);
+                    setReport(undefined);
+                  }}
+                />
                 {report !== undefined && <p>{report}</p>}
                 <div className="actions">
-                  <button type="button" className="btn" disabled={file === undefined} onClick={() => void importFile(false)}>{t('chart.check')}</button>
-                  <button type="button" className="btn primary" disabled={file === undefined || report === undefined} onClick={() => void importFile(true)}>{t('chart.confirmImport')}</button>
+                  <button type="button" className="btn" disabled={file === undefined} onClick={() => void importFile(false)}>
+                    {t('chart.check')}
+                  </button>
+                  <button type="button" className="btn primary" disabled={file === undefined || report === undefined} onClick={() => void importFile(true)}>
+                    {t('chart.confirmImport')}
+                  </button>
                 </div>
               </div>
             )}
             {rules.isError && <LoadError message={rules.error.message} onRetry={() => void rules.refetch()} />}
-            {rules.data !== undefined && list.length === 0 ? <p className="muted">{t('map.empty')}</p> : (
+            {rules.data !== undefined && list.length === 0 ? (
+              <p className="muted">{t('map.empty')}</p>
+            ) : (
               <table className="partner-list cash-list" aria-busy={rules.isFetching}>
-                <thead><tr><th scope="col">{t('map.col.priority')}</th><th scope="col">{t('map.col.source')}</th><th scope="col">{t('map.col.conditions')}</th>
-                  <th scope="col">{t('map.col.target')}</th>{canManage && <th scope="col"><span className="sr-only">{t('common.actions')}</span></th>}</tr></thead>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('map.col.priority')}</th>
+                    <th scope="col">{t('map.col.source')}</th>
+                    <th scope="col">{t('map.col.conditions')}</th>
+                    <th scope="col">{t('map.col.target')}</th>
+                    {canManage && (
+                      <th scope="col">
+                        <span className="sr-only">{t('common.actions')}</span>
+                      </th>
+                    )}
+                  </tr>
+                </thead>
                 <tbody>
                   {list.map((r, i) => (
-                    <tr key={r.id} className={`${r.id === selected ? 'clickable picked' : 'clickable'}${r.isActive ? '' : ' muted'}`} tabIndex={0}
-                      onClick={() => setSelected(r.id)} onKeyDown={(e) => e.key === 'Enter' && setSelected(r.id)}>
+                    <tr
+                      key={r.id}
+                      className={`${r.id === selected ? 'clickable picked' : 'clickable'}${r.isActive ? '' : ' muted'}`}
+                      tabIndex={0}
+                      onClick={() => setSelected(r.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && setSelected(r.id)}
+                    >
                       <td className="num">{r.priority}</td>
                       <td className="mono">{sourceText(r)}</td>
                       <td className="small">{conditionsText(r)}</td>
-                      <td>{targetText(r)}<div className="muted small">{t('map.from', { date: isoToRo(r.validFrom) })}{r.isActive ? '' : ` · ${t('common.inactiveF')}`}</div></td>
+                      <td>
+                        {targetText(r)}
+                        <div className="muted small">
+                          {t('map.from', { date: isoToRo(r.validFrom) })}
+                          {r.isActive ? '' : ` · ${t('common.inactiveF')}`}
+                        </div>
+                      </td>
                       {canManage && (
                         <td className="nowrap">
-                          <button type="button" className="link" disabled={i === 0} aria-label={t('map.up')} onClick={(e) => { e.stopPropagation(); void move(r.id, -1); }}><ArrowUp size={14} aria-hidden="true" /></button>
-                          <button type="button" className="link" disabled={i === list.length - 1} aria-label={t('map.down')}
-                            onClick={(e) => { e.stopPropagation(); void move(r.id, 1); }}><ArrowDown size={14} aria-hidden="true" /></button>
+                          <button
+                            type="button"
+                            className="link"
+                            disabled={i === 0}
+                            aria-label={t('map.up')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void move(r.id, -1);
+                            }}
+                          >
+                            <ArrowUp size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="link"
+                            disabled={i === list.length - 1}
+                            aria-label={t('map.down')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void move(r.id, 1);
+                            }}
+                          >
+                            <ArrowDown size={14} aria-hidden="true" />
+                          </button>
                         </td>
                       )}
                     </tr>
@@ -154,10 +240,18 @@ export function MappingRulesPage() {
             <p className="muted small">{t('map.hint')}</p>
           </section>
           <aside className="card">
-            {chartId !== undefined && (selected === 'new' || current !== undefined)
-              ? <RuleForm key={`${chartId}-${selected ?? ''}`} chartId={chartId} rule={current} canManage={canManage}
-                nextPriority={(list.at(-1)?.priority ?? 0) + 10} onSaved={(id) => setSelected(id)} />
-              : <p className="muted">{t('map.pick')}</p>}
+            {chartId !== undefined && (selected === 'new' || current !== undefined) ? (
+              <RuleForm
+                key={`${chartId}-${selected ?? ''}`}
+                chartId={chartId}
+                rule={current}
+                canManage={canManage}
+                nextPriority={(list.at(-1)?.priority ?? 0) + 10}
+                onSaved={(id) => setSelected(id)}
+              />
+            ) : (
+              <p className="muted">{t('map.pick')}</p>
+            )}
             {chartId !== undefined && <Simulator chartId={chartId} />}
           </aside>
         </div>
@@ -166,8 +260,17 @@ export function MappingRulesPage() {
   );
 }
 
-function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
-  readonly chartId: number; readonly rule: MappingRule | undefined; readonly canManage: boolean; readonly nextPriority: number;
+function RuleForm({
+  chartId,
+  rule,
+  canManage,
+  nextPriority,
+  onSaved,
+}: {
+  readonly chartId: number;
+  readonly rule: MappingRule | undefined;
+  readonly canManage: boolean;
+  readonly nextPriority: number;
   readonly onSaved: (id: number) => void;
 }) {
   const exclusive = useExclusive();
@@ -193,14 +296,18 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
   const [active, setActive] = useState(rule?.isActive ?? true);
   const [note, setNote] = useState(rule?.note ?? '');
   const [targets, setTargets] = useState<readonly { accountId: number | ''; percent: string }[]>(
-    rule?.targets.map((x) => ({ accountId: x.accountId, percent: x.percent })) ?? [{ accountId: '', percent: '100' }]);
+    rule?.targets.map((x) => ({ accountId: x.accountId, percent: x.percent })) ?? [{ accountId: '', percent: '100' }],
+  );
   const [error, setError] = useState<string | undefined>();
   const values = useDimensions({ type: dimType, companyId: undefined, search: '', includeInactive: false }).data?.values ?? [];
   const leaves = (alt.data ?? []).filter((a) => a.isPostable && a.isActive);
 
   const save = exclusive(async () => {
     setError(undefined);
-    const codes = source.split(/[,\s]+/).map((c) => c.trim()).filter((c) => c !== '');
+    const codes = source
+      .split(/[,\s]+/)
+      .map((c) => c.trim())
+      .filter((c) => c !== '');
     const idOf = (code: string) => ro.data?.find((a) => a.code.toUpperCase() === code.toUpperCase())?.id;
     const ids = codes.map(idOf);
     if ((kind === 1 || kind === 3) && (ids.length === 0 || ids.some((x) => x === undefined))) {
@@ -211,17 +318,36 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
     const [from, to] = kind === 2 ? source.split('-').map((x) => x.trim()) : [null, null];
     try {
       const body = {
-        id: rule?.id ?? null, chartId, priority, sourceKind: kind, sourceAccountId: kind === 1 ? ids[0] ?? null : null, sourceFrom: from ?? null, sourceTo: to ?? null,
-        sourceAccounts: kind === 3 ? ids.filter((x): x is number => x !== undefined) : null, companyId: null, side: balance === 0 ? side : 0,
-        partnerKind: balance === 0 && partnerKind !== '' ? partnerKind : null, partnerGroupId: null, partnerId: null,
-        dimensionType: balance === 0 && dimCondition > 0 ? dimType : null, dimensionCondition: balance === 0 ? dimCondition : 0,
-        dimensionValueId: balance === 0 && dimCondition === 1 && dimValue !== '' ? dimValue : null, itemGroupId: null,
-        currencyCode: balance === 0 && currency.trim() !== '' ? currency.trim().toUpperCase() : null, balanceSign: balance, validFrom,
-        validTo: validTo === '' ? null : validTo, isActive: active, note: note.trim() === '' ? null : note.trim(),
-        targets: targets.filter((x) => x.accountId !== '').map((x) => ({ accountId: Number(x.accountId), percent: x.percent })), rowVersion: rule?.rowVersion ?? null,
+        id: rule?.id ?? null,
+        chartId,
+        priority,
+        sourceKind: kind,
+        sourceAccountId: kind === 1 ? (ids[0] ?? null) : null,
+        sourceFrom: from ?? null,
+        sourceTo: to ?? null,
+        sourceAccounts: kind === 3 ? ids.filter((x): x is number => x !== undefined) : null,
+        companyId: null,
+        side: balance === 0 ? side : 0,
+        partnerKind: balance === 0 && partnerKind !== '' ? partnerKind : null,
+        partnerGroupId: null,
+        partnerId: null,
+        dimensionType: balance === 0 && dimCondition > 0 ? dimType : null,
+        dimensionCondition: balance === 0 ? dimCondition : 0,
+        dimensionValueId: balance === 0 && dimCondition === 1 && dimValue !== '' ? dimValue : null,
+        itemGroupId: null,
+        currencyCode: balance === 0 && currency.trim() !== '' ? currency.trim().toUpperCase() : null,
+        balanceSign: balance,
+        validFrom,
+        validTo: validTo === '' ? null : validTo,
+        isActive: active,
+        note: note.trim() === '' ? null : note.trim(),
+        targets: targets.filter((x) => x.accountId !== '').map((x) => ({ accountId: Number(x.accountId), percent: x.percent })),
+        rowVersion: rule?.rowVersion ?? null,
       };
-      const saved = rule === undefined ? unwrap(await api.POST('/api/finance/charts/{id}/rules', { params: { path: { id: chartId } }, body }))
-        : unwrap(await api.PUT('/api/finance/charts/{id}/rules/{ruleId}', { params: { path: { id: chartId, ruleId: rule.id } }, body }));
+      const saved =
+        rule === undefined
+          ? unwrap(await api.POST('/api/finance/charts/{id}/rules', { params: { path: { id: chartId } }, body }))
+          : unwrap(await api.PUT('/api/finance/charts/{id}/rules/{ruleId}', { params: { path: { id: chartId, ruleId: rule.id } }, body }));
       notify(t('map.saved'));
       await queryClient.invalidateQueries({ queryKey: chartKeys.all });
       onSaved(saved.id);
@@ -234,57 +360,117 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
     <div className="settings-form">
       <h2>{rule === undefined ? t('map.new') : t('map.rule', { priority: rule.priority })}</h2>
       <div className="row-between">
-        <label>{t('map.col.priority')}<input className="cell-input" type="number" min={1} value={priority} disabled={!canManage} onChange={(e) => setPriority(Number(e.target.value))} /></label>
-        <label>{t('map.sourceKind')}
+        <label>
+          {t('map.col.priority')}
+          <input className="cell-input" type="number" min={1} value={priority} disabled={!canManage} onChange={(e) => setPriority(Number(e.target.value))} />
+        </label>
+        <label>
+          {t('map.sourceKind')}
           <select className="cell-input" value={kind} disabled={!canManage} onChange={(e) => setKind(Number(e.target.value))}>
-            <option value={1}>{t('map.kind.1')}</option><option value={2}>{t('map.kind.2')}</option><option value={3}>{t('map.kind.3')}</option>
+            <option value={1}>{t('map.kind.1')}</option>
+            <option value={2}>{t('map.kind.2')}</option>
+            <option value={3}>{t('map.kind.3')}</option>
           </select>
         </label>
       </div>
-      <label>{t(kind === 1 ? 'map.source.1' : kind === 2 ? 'map.source.2' : 'map.source.3')}
-        <input className="cell-input wide-input" value={source} disabled={!canManage} placeholder={kind === 2 ? '6000-6999' : kind === 3 ? '4111, 413' : '628'}
-          onChange={(e) => setSource(e.target.value)} /></label>
-      <label>{t('map.balance')}
+      <label>
+        {t(kind === 1 ? 'map.source.1' : kind === 2 ? 'map.source.2' : 'map.source.3')}
+        <input
+          className="cell-input wide-input"
+          value={source}
+          disabled={!canManage}
+          placeholder={kind === 2 ? '6000-6999' : kind === 3 ? '4111, 413' : '628'}
+          onChange={(e) => setSource(e.target.value)}
+        />
+      </label>
+      <label>
+        {t('map.balance')}
         <select className="cell-input" value={balance} disabled={!canManage} onChange={(e) => setBalance(Number(e.target.value))}>
-          <option value={0}>{t('map.balance.0')}</option><option value={1}>{t('map.cond.balance.1')}</option><option value={2}>{t('map.cond.balance.2')}</option>
+          <option value={0}>{t('map.balance.0')}</option>
+          <option value={1}>{t('map.cond.balance.1')}</option>
+          <option value={2}>{t('map.cond.balance.2')}</option>
         </select>
       </label>
       {balance === 0 && (
         <fieldset className="plain">
           <legend>{t('map.col.conditions')}</legend>
           <div className="row-between">
-            <label>{t('map.dimension')}
-              <select className="cell-input" value={dimType} disabled={!canManage} onChange={(e) => { setDimType(e.target.value); setDimValue(''); }}>
-                {dimensionTypes.map((d) => <option key={d} value={d}>{t(`chart.dim.${d}` as TextKey)}</option>)}
+            <label>
+              {t('map.dimension')}
+              <select
+                className="cell-input"
+                value={dimType}
+                disabled={!canManage}
+                onChange={(e) => {
+                  setDimType(e.target.value);
+                  setDimValue('');
+                }}
+              >
+                {dimensionTypes.map((d) => (
+                  <option key={d} value={d}>
+                    {t(`chart.dim.${d}` as TextKey)}
+                  </option>
+                ))}
               </select>
             </label>
-            <label>{t('map.dimCondition')}
+            <label>
+              {t('map.dimCondition')}
               <select className="cell-input" value={dimCondition} disabled={!canManage} onChange={(e) => setDimCondition(Number(e.target.value))}>
-                {[0, 1, 2, 3].map((c) => <option key={c} value={c}>{t(`map.dimCondition.${c}` as TextKey)}</option>)}
+                {[0, 1, 2, 3].map((c) => (
+                  <option key={c} value={c}>
+                    {t(`map.dimCondition.${c}` as TextKey)}
+                  </option>
+                ))}
               </select>
             </label>
             {dimCondition === 1 && (
-              <label>{t('map.value')}
-                <select className="cell-input" value={dimValue} disabled={!canManage} onChange={(e) => setDimValue(e.target.value === '' ? '' : Number(e.target.value))}>
+              <label>
+                {t('map.value')}
+                <select
+                  className="cell-input"
+                  value={dimValue}
+                  disabled={!canManage}
+                  onChange={(e) => setDimValue(e.target.value === '' ? '' : Number(e.target.value))}
+                >
                   <option value="">{t('common.select')}</option>
-                  {values.map((v) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}
+                  {values.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.code} · {v.name}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
           </div>
           <div className="row-between">
-            <label>{t('map.side')}
+            <label>
+              {t('map.side')}
               <select className="cell-input" value={side} disabled={!canManage} onChange={(e) => setSide(Number(e.target.value))}>
-                <option value={0}>{t('map.any')}</option><option value={1}>{t('map.cond.side.1')}</option><option value={2}>{t('map.cond.side.2')}</option>
+                <option value={0}>{t('map.any')}</option>
+                <option value={1}>{t('map.cond.side.1')}</option>
+                <option value={2}>{t('map.cond.side.2')}</option>
               </select>
             </label>
-            <label>{t('map.partnerKind')}
-              <select className="cell-input" value={partnerKind} disabled={!canManage} onChange={(e) => setPartnerKind(e.target.value === '' ? '' : Number(e.target.value))}>
+            <label>
+              {t('map.partnerKind')}
+              <select
+                className="cell-input"
+                value={partnerKind}
+                disabled={!canManage}
+                onChange={(e) => setPartnerKind(e.target.value === '' ? '' : Number(e.target.value))}
+              >
                 <option value="">{t('map.any')}</option>
-                {[1, 2, 3, 4].map((k) => <option key={k} value={k}>{t(`chart.partnerKind.${k}` as TextKey)}</option>)}
+                {[1, 2, 3, 4].map((k) => (
+                  <option key={k} value={k}>
+                    {t(`chart.partnerKind.${k}` as TextKey)}
+                  </option>
+                ))}
               </select>
             </label>
-            <label>{t('map.currency')}<input className="cell-input" value={currency} maxLength={3} disabled={!canManage} onChange={(e) => setCurrency(e.target.value)} /></label>
+            <label>
+              {t('map.currency')}
+              <input className="cell-input" value={currency} maxLength={3} disabled={!canManage} onChange={(e) => setCurrency(e.target.value)} />
+            </label>
           </div>
         </fieldset>
       )}
@@ -292,26 +478,67 @@ function RuleForm({ chartId, rule, canManage, nextPriority, onSaved }: {
         <legend>{t('map.targets')}</legend>
         {targets.map((x, i) => (
           <div key={i} className="row-between">
-            <select className="cell-input" value={x.accountId} disabled={!canManage} aria-label={t('map.col.target')}
-              onChange={(e) => setTargets(targets.map((y, j) => (j === i ? { ...y, accountId: e.target.value === '' ? '' : Number(e.target.value) } : y)))}>
+            <select
+              className="cell-input"
+              value={x.accountId}
+              disabled={!canManage}
+              aria-label={t('map.col.target')}
+              onChange={(e) => setTargets(targets.map((y, j) => (j === i ? { ...y, accountId: e.target.value === '' ? '' : Number(e.target.value) } : y)))}
+            >
               <option value="">{t('common.select')}</option>
-              {leaves.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+              {leaves.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} · {a.name}
+                </option>
+              ))}
             </select>
-            <input className="cell-input" value={x.percent} disabled={!canManage} aria-label={t('map.percent')}
-              onChange={(e) => setTargets(targets.map((y, j) => (j === i ? { ...y, percent: e.target.value } : y)))} /> %
-            {canManage && targets.length > 1 && <button type="button" className="link" onClick={() => setTargets(targets.filter((_, j) => j !== i))}>{t('map.remove')}</button>}
+            <input
+              className="cell-input"
+              value={x.percent}
+              disabled={!canManage}
+              aria-label={t('map.percent')}
+              onChange={(e) => setTargets(targets.map((y, j) => (j === i ? { ...y, percent: e.target.value } : y)))}
+            />{' '}
+            %
+            {canManage && targets.length > 1 && (
+              <button type="button" className="link" onClick={() => setTargets(targets.filter((_, j) => j !== i))}>
+                {t('map.remove')}
+              </button>
+            )}
           </div>
         ))}
-        {canManage && <button type="button" className="link" onClick={() => setTargets([...targets, { accountId: '', percent: '' }])}>{t('map.addTarget')}</button>}
+        {canManage && (
+          <button type="button" className="link" onClick={() => setTargets([...targets, { accountId: '', percent: '' }])}>
+            {t('map.addTarget')}
+          </button>
+        )}
       </fieldset>
       <div className="row-between">
-        <label>{t('chart.validFrom')}<DateInput value={validFrom} disabled={!canManage} onChange={setValidFrom} /></label>
-        <label>{t('chart.validTo')}<DateInput value={validTo} disabled={!canManage} onChange={setValidTo} /></label>
+        <label>
+          {t('chart.validFrom')}
+          <DateInput value={validFrom} disabled={!canManage} onChange={setValidFrom} />
+        </label>
+        <label>
+          {t('chart.validTo')}
+          <DateInput value={validTo} disabled={!canManage} onChange={setValidTo} />
+        </label>
       </div>
-      <label>{t('map.note')}<input className="cell-input wide-input" value={note} maxLength={500} disabled={!canManage} onChange={(e) => setNote(e.target.value)} /></label>
-      <label className="check"><input type="checkbox" checked={active} disabled={!canManage} onChange={(e) => setActive(e.target.checked)} />{t('common.activeF')}</label>
+      <label>
+        {t('map.note')}
+        <input className="cell-input wide-input" value={note} maxLength={500} disabled={!canManage} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={active} disabled={!canManage} onChange={(e) => setActive(e.target.checked)} />
+        {t('common.activeF')}
+      </label>
       <ErrorBanner message={error} />
-      {canManage && <div className="actions"><button type="button" className="btn primary" onClick={() => void save()}>{t('common.save')}</button></div>}
+      {canManage && (
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => void save()}>
+            {t('common.save')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -329,9 +556,16 @@ function Simulator({ chartId }: { readonly chartId: number }) {
   const run = exclusive(async () => {
     setError(undefined);
     try {
-      setResult(unwrap(await api.GET('/api/finance/charts/{id}/simulate', {
-        params: { path: { id: chartId }, query: { accountCode: code.trim(), side, ...(costCenter === '' ? {} : { costCenterId: costCenter }), onDate: date } },
-      })));
+      setResult(
+        unwrap(
+          await api.GET('/api/finance/charts/{id}/simulate', {
+            params: {
+              path: { id: chartId },
+              query: { accountCode: code.trim(), side, ...(costCenter === '' ? {} : { costCenterId: costCenter }), onDate: date },
+            },
+          }),
+        ),
+      );
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -341,26 +575,49 @@ function Simulator({ chartId }: { readonly chartId: number }) {
     <div className="settings-form simulator">
       <h3>{t('map.simulator')}</h3>
       <div className="row-between">
-        <label>{t('map.roAccount')}<input className="cell-input" value={code} placeholder="628" onChange={(e) => setCode(e.target.value)} /></label>
-        <label>{t('chart.dim.COST_CENTER')}
+        <label>
+          {t('map.roAccount')}
+          <input className="cell-input" value={code} placeholder="628" onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <label>
+          {t('chart.dim.COST_CENTER')}
           <select className="cell-input" value={costCenter} onChange={(e) => setCostCenter(e.target.value === '' ? '' : Number(e.target.value))}>
             <option value="">{t('common.none')}</option>
-            {centers.map((v) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}
+            {centers.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.code} · {v.name}
+              </option>
+            ))}
           </select>
         </label>
-        <label>{t('map.side')}
+        <label>
+          {t('map.side')}
           <select className="cell-input" value={side} onChange={(e) => setSide(Number(e.target.value))}>
-            <option value={0}>{t('map.any')}</option><option value={1}>{t('map.cond.side.1')}</option><option value={2}>{t('map.cond.side.2')}</option>
+            <option value={0}>{t('map.any')}</option>
+            <option value={1}>{t('map.cond.side.1')}</option>
+            <option value={2}>{t('map.cond.side.2')}</option>
           </select>
         </label>
-        <label>{t('map.date')}<DateInput value={date} onChange={setDate} /></label>
+        <label>
+          {t('map.date')}
+          <DateInput value={date} onChange={setDate} />
+        </label>
       </div>
-      <div className="actions"><button type="button" className="btn" disabled={code.trim() === ''} onClick={() => void run()}>{t('map.simulate')}</button></div>
+      <div className="actions">
+        <button type="button" className="btn" disabled={code.trim() === ''} onClick={() => void run()}>
+          {t('map.simulate')}
+        </button>
+      </div>
       <ErrorBanner message={error} />
-      {result !== undefined && (result.ruleId == null ? <p className="banner warn">{t('map.unmapped')}</p> : (
-        <p className="banner info">{t('map.result', { priority: result.priority ?? 0 })}{' '}
-          <strong>{result.targets.map((x) => `${x.code} ${x.name}${result.targets.length > 1 ? ` (${x.percent}%)` : ''}`).join(', ')}</strong></p>
-      ))}
+      {result !== undefined &&
+        (result.ruleId == null ? (
+          <p className="banner warn">{t('map.unmapped')}</p>
+        ) : (
+          <p className="banner info">
+            {t('map.result', { priority: result.priority ?? 0 })}{' '}
+            <strong>{result.targets.map((x) => `${x.code} ${x.name}${result.targets.length > 1 ? ` (${x.percent}%)` : ''}`).join(', ')}</strong>
+          </p>
+        ))}
     </div>
   );
 }

@@ -1,20 +1,81 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CommissionRole, commissionComplete, countProgress, CountStatus, finalizeChecks, imputationTotals, keyLabel, lineState, settlementParts,
-  type CountDetail, type CountDifference, type CountListLine, type Imputation, type Settlement,
+  CommissionRole,
+  commissionComplete,
+  countProgress,
+  CountStatus,
+  finalizeChecks,
+  imputationTotals,
+  keyLabel,
+  lineState,
+  settlementParts,
+  type CountDetail,
+  type CountDifference,
+  type CountListLine,
+  type Imputation,
+  type Settlement,
 } from './countsApi';
 
 const line = (over: Partial<CountListLine>): CountListLine => ({
-  itemVariantId: 1, variantCode: 'APA05', variantName: 'Apă minerală 0,5 L', baseUomCode: 'buc', lotId: 7, lotCode: 'L2611-07', ckuCode: 'APA05·L2611-07·270114',
-  expiryDate: '2027-01-14', newLotCode: null, newExpiryDate: null, serialId: null, serialNo: null, binCode: null, inSnapshot: true, bookQty: null, round1: '936',
-  round2: null, round3: null, isCounted: true, recountRound: null, finalQty: null, isForeignSerial: false, foreignWarehouseCode: null, unitCost: '1.21', ...over,
+  itemVariantId: 1,
+  variantCode: 'APA05',
+  variantName: 'Apă minerală 0,5 L',
+  baseUomCode: 'buc',
+  lotId: 7,
+  lotCode: 'L2611-07',
+  ckuCode: 'APA05·L2611-07·270114',
+  expiryDate: '2027-01-14',
+  newLotCode: null,
+  newExpiryDate: null,
+  serialId: null,
+  serialNo: null,
+  binCode: null,
+  inSnapshot: true,
+  bookQty: null,
+  round1: '936',
+  round2: null,
+  round3: null,
+  isCounted: true,
+  recountRound: null,
+  finalQty: null,
+  isForeignSerial: false,
+  foreignWarehouseCode: null,
+  unitCost: '1.21',
+  ...over,
 });
 
 const difference = (over: Partial<CountDifference>): CountDifference => ({
-  id: 1, itemVariantId: 1, variantCode: 'APA05', variantName: 'Apă', lotId: 7, lotCode: 'L2611-07', expiryDate: null, newLotCode: null, newExpiryDate: null,
-  serialId: null, serialNo: null, binCode: null, bookQty: '960', countedQty: '936', diffQty: '-24', unitCost: '1.21', diffValue: '-29.04', isForeignSerial: false,
-  shrinkageQty: '6', compensatedQty: '18', lotCorrectionQty: '0', chargeableQty: '0', nonChargeableQty: '0', nonChargeableReason: null, replacementPrice: '1.21',
-  unsettledQty: '0', isDepreciationProposal: false, depreciationPct: null, depreciationReason: null, rowVersion: 'AAAAAAAAB9E=', ...over,
+  id: 1,
+  itemVariantId: 1,
+  variantCode: 'APA05',
+  variantName: 'Apă',
+  lotId: 7,
+  lotCode: 'L2611-07',
+  expiryDate: null,
+  newLotCode: null,
+  newExpiryDate: null,
+  serialId: null,
+  serialNo: null,
+  binCode: null,
+  bookQty: '960',
+  countedQty: '936',
+  diffQty: '-24',
+  unitCost: '1.21',
+  diffValue: '-29.04',
+  isForeignSerial: false,
+  shrinkageQty: '6',
+  compensatedQty: '18',
+  lotCorrectionQty: '0',
+  chargeableQty: '0',
+  nonChargeableQty: '0',
+  nonChargeableReason: null,
+  replacementPrice: '1.21',
+  unsettledQty: '0',
+  isDepreciationProposal: false,
+  depreciationPct: null,
+  depreciationReason: null,
+  rowVersion: 'AAAAAAAAB9E=',
+  ...over,
 });
 
 describe('commissionComplete', () => {
@@ -43,7 +104,10 @@ describe('lineState', () => {
 
 describe('settlement helpers', () => {
   it('lists only the modes with a quantity (s6-03)', () => {
-    expect(settlementParts(difference({})).map((p) => [p.key, p.qty])).toEqual([['inv.count.mode.compensation', '18'], ['inv.count.mode.shrinkage', '6']]);
+    expect(settlementParts(difference({})).map((p) => [p.key, p.qty])).toEqual([
+      ['inv.count.mode.compensation', '18'],
+      ['inv.count.mode.shrinkage', '6'],
+    ]);
   });
 
   it('sums the imputed value and VAT per person, rounded to bani (s6-04)', () => {
@@ -60,7 +124,11 @@ describe('settlement helpers', () => {
       summary: { unsettledLines: 0, needsApproval: true, approvedAt: null },
       shrinkage: [{ shrinkageQty: '9.6', admittedQty: '9.6' }],
     } as unknown as Settlement;
-    expect(finalizeChecks(count, settlement, false).filter((c) => !c.ok).map((c) => c.key)).toEqual(['inv.count.check.approval', 'inv.count.check.minutes']);
+    expect(
+      finalizeChecks(count, settlement, false)
+        .filter((c) => !c.ok)
+        .map((c) => c.key),
+    ).toEqual(['inv.count.check.approval', 'inv.count.check.minutes']);
     expect(countProgress(1046, 1214)).toBe(86);
   });
 });

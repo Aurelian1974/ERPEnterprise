@@ -22,7 +22,14 @@ export function InUseSheetPage() {
   const lookups = useDocumentLookups();
   const today = todayIso();
   const [filters, setFilters] = useState<InUseSheetFilters>({
-    mode: 'person', employeeId: null, locationId: null, date: today, from: `${today.slice(0, 4)}-01-01`, includeAssets: true, includeThirdParty: false, showValues: true,
+    mode: 'person',
+    employeeId: null,
+    locationId: null,
+    date: today,
+    from: `${today.slice(0, 4)}-01-01`,
+    includeAssets: true,
+    includeThirdParty: false,
+    showValues: true,
   });
   const sheet = useInUseSheet(filters);
   // Din tabloul de bord (plan 5.1, E9): ?neconfirmate=1 pune lista persoanelor neconfirmate deasupra fișei.
@@ -47,54 +54,80 @@ export function InUseSheetPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faInUseSheet')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faInUseSheet')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faInUseSheet')}</h1>
           <div className="sub2">{t('fa.sheet.subtitle')}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" disabled={query === undefined || printing} onClick={() => void print()}>{t('fa.sheet.print')}</button>
+          <button type="button" className="btn primary" disabled={query === undefined || printing} onClick={() => void print()}>
+            {t('fa.sheet.print')}
+          </button>
         </div>
       </div>
       {unconfirmedFirst && <UnconfirmedSection onPick={(employeeId) => update({ mode: 'person', employeeId })} />}
       <section className="card">
         <div className="chips-row" role="tablist" aria-label={t('fa.sheet.mode')}>
           {(['person', 'location'] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={filters.mode === m} className={filters.mode === m ? 'chip on' : 'chip'}
-              onClick={() => update({ mode: m })}>{t(`fa.sheet.mode.${m}` as TextKey)}</button>
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={filters.mode === m}
+              className={filters.mode === m ? 'chip on' : 'chip'}
+              onClick={() => update({ mode: m })}
+            >
+              {t(`fa.sheet.mode.${m}` as TextKey)}
+            </button>
           ))}
         </div>
         <div className="cols3">
           {filters.mode === 'person' ? (
-            <label className="stacked">{t('fa.inuse.person')}
+            <label className="stacked">
+              {t('fa.inuse.person')}
               <select className="cell-input" value={filters.employeeId ?? ''} onChange={(e) => update({ employeeId: idOf(e.target.value) })}>
                 <option value="">{t('fa.sheet.choose')}</option>
-                {(lookups.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+                {(lookups.data?.employees ?? []).map((e) => (
+                  <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+                ))}
               </select>
             </label>
           ) : (
-            <label className="stacked">{t('fa.inuse.location')}
+            <label className="stacked">
+              {t('fa.inuse.location')}
               <select className="cell-input" value={filters.locationId ?? ''} onChange={(e) => update({ locationId: idOf(e.target.value) })}>
                 <option value="">{t('fa.sheet.choose')}</option>
-                {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+                {(lookups.data?.locations ?? []).map((l) => (
+                  <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>
+                ))}
               </select>
             </label>
           )}
-          <label className="stacked">{t('fa.sheet.date')}
+          <label className="stacked">
+            {t('fa.sheet.date')}
             <DateInput value={filters.date} onChange={(value) => update({ date: value })} aria-label={t('fa.sheet.date')} />
           </label>
-          <label className="stacked">{t('fa.sheet.from')}
+          <label className="stacked">
+            {t('fa.sheet.from')}
             <DateInput value={filters.from} onChange={(value) => update({ from: value })} aria-label={t('fa.sheet.from')} />
           </label>
           {filters.mode === 'person' && (
-            <label className="check"><input type="checkbox" checked={filters.includeAssets} onChange={(e) => update({ includeAssets: e.target.checked })} />
-              {t('fa.sheet.includeAssets')}</label>
+            <label className="check">
+              <input type="checkbox" checked={filters.includeAssets} onChange={(e) => update({ includeAssets: e.target.checked })} />
+              {t('fa.sheet.includeAssets')}
+            </label>
           )}
-          <label className="check"><input type="checkbox" checked={filters.includeThirdParty} onChange={(e) => update({ includeThirdParty: e.target.checked })} />
-            {t('fa.sheet.includeThirdParty')}</label>
-          <label className="check"><input type="checkbox" checked={filters.showValues} onChange={(e) => update({ showValues: e.target.checked })} />
-            {t('fa.sheet.showValues')}</label>
+          <label className="check">
+            <input type="checkbox" checked={filters.includeThirdParty} onChange={(e) => update({ includeThirdParty: e.target.checked })} />
+            {t('fa.sheet.includeThirdParty')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={filters.showValues} onChange={(e) => update({ showValues: e.target.checked })} />
+            {t('fa.sheet.showValues')}
+          </label>
         </div>
         <ErrorBanner message={error} />
         {query === undefined && <p className="muted">{t('fa.sheet.pick')}</p>}
@@ -118,14 +151,22 @@ function UnconfirmedSection({ onPick }: { readonly onPick: (employeeId: number) 
         <table className="simple">
           <thead>
             <tr>
-              <th scope="col">{t('fa.inuse.person')}</th><th scope="col" className="num">{t('fa.sheet.unconfirmedCount')}</th>
-              <th scope="col" className="num">{t('fa.sheet.positionsCount')}</th><th scope="col">{t('fa.sheet.lastConfirmedCol')}</th>
+              <th scope="col">{t('fa.inuse.person')}</th>
+              <th scope="col" className="num">
+                {t('fa.sheet.unconfirmedCount')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.sheet.positionsCount')}
+              </th>
+              <th scope="col">{t('fa.sheet.lastConfirmedCol')}</th>
             </tr>
           </thead>
           <tbody>
             {list.data.map((u) => (
               <tr key={u.employeeId}>
-                <td><button type="button" className="link" onClick={() => onPick(u.employeeId)}>{`${u.employeeName} (${u.employeeNo})`}</button></td>
+                <td>
+                  <button type="button" className="link" onClick={() => onPick(u.employeeId)}>{`${u.employeeName} (${u.employeeNo})`}</button>
+                </td>
                 <td className="num">{u.unconfirmed}</td>
                 <td className="num">{u.positions}</td>
                 <td>{u.lastConfirmedOn == null ? '—' : dateText(u.lastConfirmedOn)}</td>
@@ -139,8 +180,14 @@ function UnconfirmedSection({ onPick }: { readonly onPick: (employeeId: number) 
 }
 
 /** Corpul fișei (comun cu „Bunurile mele”): pozițiile, mișcările și mijloacele fixe. */
-export function SheetBody({ sheet, busy, actions }: {
-  readonly sheet: InUseSheet; readonly busy: boolean; readonly actions?: (id: number, confirmed: string | null) => ReactNode;
+export function SheetBody({
+  sheet,
+  busy,
+  actions,
+}: {
+  readonly sheet: InUseSheet;
+  readonly busy: boolean;
+  readonly actions?: (id: number, confirmed: string | null) => ReactNode;
 }) {
   return (
     <>
@@ -149,18 +196,27 @@ export function SheetBody({ sheet, busy, actions }: {
         <p className="muted small">
           {[sheet.employeeName, sheet.locationName].filter((s) => s != null).join(' · ')} · {t('fa.sheet.atDate', { date: dateText(sheet.date) })}
           {sheet.value != null && ` · ${t('fa.sheet.total', { value: money(sheet.value) })}`}
-          {' · '}{sheet.lastConfirmedOn == null ? t('fa.sheet.notConfirmed') : t('fa.sheet.lastConfirmed', { date: dateText(sheet.lastConfirmedOn) })}
+          {' · '}
+          {sheet.lastConfirmedOn == null ? t('fa.sheet.notConfirmed') : t('fa.sheet.lastConfirmed', { date: dateText(sheet.lastConfirmedOn) })}
         </p>
-        {sheet.positions.length === 0 ? <p className="muted">{t('fa.inuse.empty')}</p> : (
+        {sheet.positions.length === 0 ? (
+          <p className="muted">{t('fa.inuse.empty')}</p>
+        ) : (
           <table className="simple">
             <thead>
               <tr>
                 <th scope="col">{t('fa.inuse.col.item')}</th>
                 <th scope="col">{t('fa.inuse.col.number')}</th>
                 {sheet.employeeId == null && <th scope="col">{t('fa.inuse.person')}</th>}
-                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.unitValue')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.quantity')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.unitValue')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.value')}
+                </th>
                 <th scope="col">{t('fa.inuse.col.issuedOn')}</th>
                 <th scope="col">{t('fa.asset.document')}</th>
                 <th scope="col">{t('fa.sheet.confirmed')}</th>
@@ -170,14 +226,20 @@ export function SheetBody({ sheet, busy, actions }: {
             <tbody>
               {sheet.positions.map((p) => (
                 <tr key={p.id}>
-                  <td><span className="mono">{p.itemCode}</span> {p.itemName}</td>
+                  <td>
+                    <span className="mono">{p.itemCode}</span> {p.itemName}
+                  </td>
                   <td className="mono">{p.individualNumber ?? '—'}</td>
                   {sheet.employeeId == null && <td>{p.employeeName ?? '—'}</td>}
-                  <td className="num">{p.quantity} {p.uomCode}</td>
+                  <td className="num">
+                    {p.quantity} {p.uomCode}
+                  </td>
                   <td className="num">{p.unitValue == null ? '—' : money(p.unitValue)}</td>
                   <td className="num">{p.value == null ? '—' : money(p.value)}</td>
                   <td>{dateText(p.issuedOn)}</td>
-                  <td>{p.transactionCode} {p.issueNumber ?? ''}</td>
+                  <td>
+                    {p.transactionCode} {p.issueNumber ?? ''}
+                  </td>
                   <td>{p.lastConfirmedOn == null ? '—' : dateText(p.lastConfirmedOn)}</td>
                   {actions !== undefined && <td>{actions(p.id, p.lastConfirmedOn)}</td>}
                 </tr>
@@ -189,7 +251,9 @@ export function SheetBody({ sheet, busy, actions }: {
       {sheet.assets != null && (
         <section className="card">
           <h2>{t('fa.sheet.assets')}</h2>
-          {sheet.assets.length === 0 ? <p className="muted">{t('fa.sheet.noAssets')}</p> : (
+          {sheet.assets.length === 0 ? (
+            <p className="muted">{t('fa.sheet.noAssets')}</p>
+          ) : (
             <table className="simple">
               <thead>
                 <tr>
@@ -197,7 +261,9 @@ export function SheetBody({ sheet, busy, actions }: {
                   <th scope="col">{t('fa.inuse.col.item')}</th>
                   <th scope="col">{t('fa.inuse.location')}</th>
                   <th scope="col">{t('fa.sheet.since')}</th>
-                  <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                  <th scope="col" className="num">
+                    {t('fa.inuse.col.value')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -218,7 +284,9 @@ export function SheetBody({ sheet, busy, actions }: {
       {sheet.thirdParty != null && (
         <section className="card">
           <h2>{t('fa.sheet.thirdParty')}</h2>
-          {sheet.thirdParty.length === 0 ? <p className="muted">{t('fa.sheet.noThirdParty')}</p> : (
+          {sheet.thirdParty.length === 0 ? (
+            <p className="muted">{t('fa.sheet.noThirdParty')}</p>
+          ) : (
             <table className="simple">
               <thead>
                 <tr>
@@ -228,16 +296,23 @@ export function SheetBody({ sheet, busy, actions }: {
                   <th scope="col">{t('fa.sheet.contract')}</th>
                   <th scope="col">{t('fa.inuse.location')}</th>
                   <th scope="col">{t('fa.sheet.since')}</th>
-                  <th scope="col" className="num">{t('fa.sheet.declaredValue')}</th>
+                  <th scope="col" className="num">
+                    {t('fa.sheet.declaredValue')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {sheet.thirdParty.map((a) => (
                   <tr key={a.id}>
                     <td className="mono">{a.inventoryNumber ?? '—'}</td>
-                    <td>{a.name} <span className="muted small">{a.offBalanceAccountCode}</span></td>
+                    <td>
+                      {a.name} <span className="muted small">{a.offBalanceAccountCode}</span>
+                    </td>
                     <td>{a.ownerName}</td>
-                    <td>{a.contractNumber ?? '—'}{a.contractEnd == null ? '' : ` · ${dateText(a.contractEnd)}`}</td>
+                    <td>
+                      {a.contractNumber ?? '—'}
+                      {a.contractEnd == null ? '' : ` · ${dateText(a.contractEnd)}`}
+                    </td>
                     <td>{a.locationName}</td>
                     <td>{dateText(a.receivedOn)}</td>
                     <td className="num">{a.declaredValue == null ? '—' : money(a.declaredValue)}</td>
@@ -254,16 +329,24 @@ export function SheetBody({ sheet, busy, actions }: {
           <table className="simple">
             <thead>
               <tr>
-                <th scope="col">{t('fa.sheet.moveDate')}</th><th scope="col">{t('fa.sheet.moveKind')}</th>
-                <th scope="col">{t('fa.sheet.inventoryNumber')}</th><th scope="col">{t('fa.inuse.col.item')}</th>
-                <th scope="col">{t('fa.sheet.owner')}</th><th scope="col" className="num">{t('fa.sheet.declaredValue')}</th>
+                <th scope="col">{t('fa.sheet.moveDate')}</th>
+                <th scope="col">{t('fa.sheet.moveKind')}</th>
+                <th scope="col">{t('fa.sheet.inventoryNumber')}</th>
+                <th scope="col">{t('fa.inuse.col.item')}</th>
+                <th scope="col">{t('fa.sheet.owner')}</th>
+                <th scope="col" className="num">
+                  {t('fa.sheet.declaredValue')}
+                </th>
               </tr>
             </thead>
             <tbody>
               {sheet.thirdPartyMovements.map((m) => (
                 <tr key={`${String(m.id)}-${m.received ? 'in' : 'out'}`}>
-                  <td>{dateText(m.date)}</td><td>{t(m.received ? 'fa.sheet.moveReceived' : 'fa.sheet.moveReturned')}</td>
-                  <td className="mono">{m.inventoryNumber ?? '—'}</td><td>{m.name}</td><td>{m.ownerName}</td>
+                  <td>{dateText(m.date)}</td>
+                  <td>{t(m.received ? 'fa.sheet.moveReceived' : 'fa.sheet.moveReturned')}</td>
+                  <td className="mono">{m.inventoryNumber ?? '—'}</td>
+                  <td>{m.name}</td>
+                  <td>{m.ownerName}</td>
                   <td className="num">{m.declaredValue == null ? '—' : money(m.declaredValue)}</td>
                 </tr>
               ))}
@@ -280,8 +363,12 @@ export function SheetBody({ sheet, busy, actions }: {
                 <th scope="col">{t('fa.sheet.date')}</th>
                 <th scope="col">{t('fa.sheet.movement')}</th>
                 <th scope="col">{t('fa.inuse.col.item')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.quantity')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.value')}
+                </th>
                 <th scope="col">{t('fa.asset.document')}</th>
               </tr>
             </thead>
@@ -290,10 +377,15 @@ export function SheetBody({ sheet, busy, actions }: {
                 <tr key={`${String(m.inUseRecordId)}-${String(i)}`}>
                   <td>{dateText(m.movementDate)}</td>
                   <td>{t(`fa.sheet.mv.${m.movementType}` as TextKey)}</td>
-                  <td>{m.itemName}{m.individualNumber == null ? '' : ` (${m.individualNumber})`}</td>
+                  <td>
+                    {m.itemName}
+                    {m.individualNumber == null ? '' : ` (${m.individualNumber})`}
+                  </td>
                   <td className="num">{m.quantity}</td>
                   <td className="num">{m.value == null ? '—' : money(m.value)}</td>
-                  <td>{m.transactionCode ?? ''} {m.documentNumber ?? ''}</td>
+                  <td>
+                    {m.transactionCode ?? ''} {m.documentNumber ?? ''}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -6,7 +6,18 @@ import { z } from 'zod';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, code, money, moneyForInput, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
+import {
+  applyServerErrors,
+  code,
+  money,
+  moneyForInput,
+  optionalEmail,
+  optionalPhone,
+  optionalText,
+  required,
+  requireRomanianAddress,
+  ROMANIA,
+} from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { CityField } from './CityField';
@@ -30,7 +41,10 @@ export function countyBelongsTo(lookups: Pick<Lookups, 'counties'>, country: str
  * schimba doar valoarea la alegerea utilizatorului, deci altfel judetul vechi ramanea ascuns in formular si salvarea
  * pica pe server cu un mesaj fara legatura cu ce facuse utilizatorul.
  */
-export function useCountyFollowsCountry<T extends FieldValues & { countryCode: string | null; countyCode: string | null }>(form: UseFormReturn<T, unknown, unknown>, lookups: Lookups) {
+export function useCountyFollowsCountry<T extends FieldValues & { countryCode: string | null; countyCode: string | null }>(
+  form: UseFormReturn<T, unknown, unknown>,
+  lookups: Lookups,
+) {
   const country = useWatch({ control: form.control, name: 'countryCode' as Path<T> }) as string | null;
   const county = useWatch({ control: form.control, name: 'countyCode' as Path<T> }) as string | null;
   useEffect(() => {
@@ -88,7 +102,21 @@ function useSave<TInput extends FieldValues, TOutput>(
 const FormIdContext = createContext<string | undefined>(undefined);
 
 /** `after` (ex. sectiunea de contacte, cu propriile formulare) sta in afara <form>, deasupra butoanelor Anuleaza/Salveaza. */
-function FormShell({ title, error, footer, onSubmit, after, children }: { title?: ReactNode; error: string | undefined; footer: ReactNode; onSubmit: () => void; after?: ReactNode; children: ReactNode }) {
+function FormShell({
+  title,
+  error,
+  footer,
+  onSubmit,
+  after,
+  children,
+}: {
+  title?: ReactNode;
+  error: string | undefined;
+  footer: ReactNode;
+  onSubmit: () => void;
+  after?: ReactNode;
+  children: ReactNode;
+}) {
   const formId = useId();
   return (
     <FormIdContext.Provider value={formId}>
@@ -147,7 +175,13 @@ const groupSchema = z.object({
 });
 type GroupValues = z.infer<typeof groupSchema>;
 
-export function GroupForm({ tree, groupId, parentGroupId, onSaved, onCancel }: {
+export function GroupForm({
+  tree,
+  groupId,
+  parentGroupId,
+  onSaved,
+  onCancel,
+}: {
   readonly tree: OrgTree;
   readonly groupId: number | undefined;
   readonly parentGroupId?: number | undefined;
@@ -155,9 +189,10 @@ export function GroupForm({ tree, groupId, parentGroupId, onSaved, onCancel }: {
   readonly onCancel: () => void;
 }) {
   const group = tree.groups.find((g) => g.id === groupId);
-  const defaults: GroupValues = group === undefined
-    ? { code: '', name: '', parentGroupId: parentGroupId ?? null, parentCompanyId: null, isActive: true }
-    : { code: group.code, name: group.name, parentGroupId: group.parentGroupId, parentCompanyId: group.parentCompanyId, isActive: group.isActive };
+  const defaults: GroupValues =
+    group === undefined
+      ? { code: '', name: '', parentGroupId: parentGroupId ?? null, parentCompanyId: null, isActive: true }
+      : { code: group.code, name: group.name, parentGroupId: group.parentGroupId, parentCompanyId: group.parentCompanyId, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema), defaultValues: defaults });
   useEffect(() => form.reset(defaults), [groupId]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useSave(form, Object.keys(defaults), (v) => orgApi.saveGroup({ ...v, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null }), onSaved);
@@ -176,8 +211,15 @@ export function GroupForm({ tree, groupId, parentGroupId, onSaved, onCancel }: {
         <TextField control={form.control} name="code" label={t('field.code')} upper />
         <TextField control={form.control} name="name" label={t('field.name')} className="span2" />
         <SelectField control={form.control} name="parentGroupId" label={t('field.parentGroup')} options={groups} allowEmpty={t('common.none')} numeric />
-        <SelectField control={form.control} name="parentCompanyId" label={t('field.parentCompany')} options={companies} allowEmpty={t('common.none')} numeric
-          disabled={group === undefined} />
+        <SelectField
+          control={form.control}
+          name="parentCompanyId"
+          label={t('field.parentCompany')}
+          options={companies}
+          allowEmpty={t('common.none')}
+          numeric
+          disabled={group === undefined}
+        />
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
       </div>
     </FormShell>
@@ -212,7 +254,14 @@ export const companySchema = z
 type CompanyInput = z.input<typeof companySchema>;
 type CompanyValues = z.output<typeof companySchema>;
 
-export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel }: {
+export function CompanyForm({
+  company,
+  lookups,
+  tree,
+  groupId,
+  onSaved,
+  onCancel,
+}: {
   readonly company: CompanyDetail | undefined;
   readonly lookups: Lookups;
   readonly tree: OrgTree;
@@ -220,19 +269,50 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
   readonly onSaved: (saved: Saved) => void;
   readonly onCancel: () => void;
 }) {
-  const defaults: CompanyInput = company === undefined
-    ? {
-        code: '', name: '', fiscalCode: '', tradeRegisterNo: '', shareCapital: '', groupId: groupId ?? null, vatPayer: true, vatOnCollection: false,
-        address: '', countryCode: ROMANIA, countyCode: null, city: '', citySirutaCode: null, postalCode: null, phone: null, email: null,
-        defaultPrecisionPolicyId: lookups.precisionPolicies[0]?.id ?? 0, includeInConsolidation: true, isActive: true,
-      }
-    : {
-        code: company.code, name: company.name, fiscalCode: (company.vatPayer ? 'RO' : '') + company.fiscalCode, tradeRegisterNo: company.tradeRegisterNo,
-        shareCapital: moneyForInput(company.shareCapital), groupId: company.groupId, vatPayer: company.vatPayer, vatOnCollection: company.vatOnCollection,
-        address: company.address, countryCode: company.countryCode, countyCode: company.countyCode, city: company.city, citySirutaCode: company.citySirutaCode, postalCode: company.postalCode,
-        phone: company.phone ?? null, email: company.email ?? null,
-        defaultPrecisionPolicyId: company.defaultPrecisionPolicyId, includeInConsolidation: company.includeInConsolidation, isActive: company.isActive,
-      };
+  const defaults: CompanyInput =
+    company === undefined
+      ? {
+          code: '',
+          name: '',
+          fiscalCode: '',
+          tradeRegisterNo: '',
+          shareCapital: '',
+          groupId: groupId ?? null,
+          vatPayer: true,
+          vatOnCollection: false,
+          address: '',
+          countryCode: ROMANIA,
+          countyCode: null,
+          city: '',
+          citySirutaCode: null,
+          postalCode: null,
+          phone: null,
+          email: null,
+          defaultPrecisionPolicyId: lookups.precisionPolicies[0]?.id ?? 0,
+          includeInConsolidation: true,
+          isActive: true,
+        }
+      : {
+          code: company.code,
+          name: company.name,
+          fiscalCode: (company.vatPayer ? 'RO' : '') + company.fiscalCode,
+          tradeRegisterNo: company.tradeRegisterNo,
+          shareCapital: moneyForInput(company.shareCapital),
+          groupId: company.groupId,
+          vatPayer: company.vatPayer,
+          vatOnCollection: company.vatOnCollection,
+          address: company.address,
+          countryCode: company.countryCode,
+          countyCode: company.countyCode,
+          city: company.city,
+          citySirutaCode: company.citySirutaCode,
+          postalCode: company.postalCode,
+          phone: company.phone ?? null,
+          email: company.email ?? null,
+          defaultPrecisionPolicyId: company.defaultPrecisionPolicyId,
+          includeInConsolidation: company.includeInConsolidation,
+          isActive: company.isActive,
+        };
   const form = useForm<CompanyInput, unknown, CompanyValues>({
     resolver: zodResolver(companySchema) as Resolver<CompanyInput, unknown, CompanyValues>,
     defaultValues: defaults as DefaultValues<CompanyInput>,
@@ -252,10 +332,18 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
   const save = useSave(
     form,
     Object.keys(defaults),
-    (v) => orgApi.saveCompany({ ...v, id: company?.id ?? null, rowVersion: company?.rowVersion ?? null,
-      // Azi = ziua serverului (UTC, ca jobul CompanyVersionJob): trimisa explicit, dupa miezul noptii ora Romaniei ar fi iesit „programata”.
-      effectiveFrom: company === undefined || effectiveFrom === '' || effectiveFrom === todayIso() ? null : effectiveFrom }),
-    (saved) => { setEffectiveFrom(todayIso()); onSaved(saved); },
+    (v) =>
+      orgApi.saveCompany({
+        ...v,
+        id: company?.id ?? null,
+        rowVersion: company?.rowVersion ?? null,
+        // Azi = ziua serverului (UTC, ca jobul CompanyVersionJob): trimisa explicit, dupa miezul noptii ora Romaniei ar fi iesit „programata”.
+        effectiveFrom: company === undefined || effectiveFrom === '' || effectiveFrom === todayIso() ? null : effectiveFrom,
+      }),
+    (saved) => {
+      setEffectiveFrom(todayIso());
+      onSaved(saved);
+    },
     company?.id,
   );
 
@@ -272,8 +360,7 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
       {company !== undefined && (
         <div className="banner dashed small effective-from">
           <label>
-            {t('company.effectiveFrom')}{' '}
-            <DateInput value={effectiveFrom} onChange={setEffectiveFrom} aria-label={t('company.effectiveFrom')} />
+            {t('company.effectiveFrom')} <DateInput value={effectiveFrom} onChange={setEffectiveFrom} aria-label={t('company.effectiveFrom')} />
           </label>
           <span>{effectiveFrom > todayIso() ? t('company.effectiveLater') : t('company.effectiveHint')}</span>
         </div>
@@ -292,7 +379,13 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
       <div className="grid g3">
         <TextField control={form.control} name="address" label={t('field.address')} className="span2" />
         <SelectField control={form.control} name="countryCode" label={t('field.country')} options={countryOptions(lookups)} />
-        <SelectField control={form.control} name="countyCode" label={t('field.county')} options={countyOptions(lookups, country)} allowEmpty={t('common.none')} />
+        <SelectField
+          control={form.control}
+          name="countyCode"
+          label={t('field.county')}
+          options={countyOptions(lookups, country)}
+          allowEmpty={t('common.none')}
+        />
         <CityField form={form} label={t('field.city')} />
         <TextField control={form.control} name="postalCode" label={t('field.postalCode')} />
       </div>
@@ -307,8 +400,13 @@ export function CompanyForm({ company, lookups, tree, groupId, onSaved, onCancel
           <span className="label">{t('field.functionalCurrency')}</span>
           <span className="readonly">RON</span>
         </div>
-        <SelectField control={form.control} name="defaultPrecisionPolicyId" label={t('field.precisionPolicy')} numeric
-          options={lookups.precisionPolicies.map((p) => ({ value: String(p.id), text: p.name }))} />
+        <SelectField
+          control={form.control}
+          name="defaultPrecisionPolicyId"
+          label={t('field.precisionPolicy')}
+          numeric
+          options={lookups.precisionPolicies.map((p) => ({ value: String(p.id), text: p.name }))}
+        />
         <SwitchField control={form.control} name="includeInConsolidation" label={t('field.includeInConsolidation')} />
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} onText={t('common.activeF')} />
       </div>
@@ -356,7 +454,16 @@ export const branchSchema = z
 type BranchInput = z.input<typeof branchSchema>;
 type BranchValues = z.output<typeof branchSchema>;
 
-export function BranchForm({ tree, lookups, companyId, branchId, parentBranchId, onSaved, onCancel, after }: {
+export function BranchForm({
+  tree,
+  lookups,
+  companyId,
+  branchId,
+  parentBranchId,
+  onSaved,
+  onCancel,
+  after,
+}: {
   readonly tree: OrgTree;
   readonly lookups: Lookups;
   readonly companyId: number;
@@ -368,13 +475,46 @@ export function BranchForm({ tree, lookups, companyId, branchId, parentBranchId,
   readonly after?: ReactNode;
 }) {
   const branch = tree.branches.find((b) => b.id === branchId);
-  const defaults: BranchInput = branch === undefined
-    ? { code: '', name: '', address: '', countryCode: ROMANIA, countyCode: null, city: '', citySirutaCode: null, postalCode: null, phone: null, email: null, isActive: true,
-        branchKind: 2, parentBranchId: parentBranchId ?? null, fiscalCode: null, tradeRegisterNo: null, employeeCount: 0, isDesignatedSeat: false }
-    : { code: branch.code, name: branch.name, address: branch.address, countryCode: branch.countryCode, countyCode: branch.countyCode, city: branch.city, citySirutaCode: branch.citySirutaCode,
-        postalCode: branch.postalCode, phone: branch.phone, email: branch.email, isActive: branch.isActive, branchKind: branch.branchKind,
-        parentBranchId: branch.parentBranchId, fiscalCode: branch.fiscalCode, tradeRegisterNo: branch.tradeRegisterNo, employeeCount: branch.employeeCount,
-        isDesignatedSeat: branch.isDesignatedSeat };
+  const defaults: BranchInput =
+    branch === undefined
+      ? {
+          code: '',
+          name: '',
+          address: '',
+          countryCode: ROMANIA,
+          countyCode: null,
+          city: '',
+          citySirutaCode: null,
+          postalCode: null,
+          phone: null,
+          email: null,
+          isActive: true,
+          branchKind: 2,
+          parentBranchId: parentBranchId ?? null,
+          fiscalCode: null,
+          tradeRegisterNo: null,
+          employeeCount: 0,
+          isDesignatedSeat: false,
+        }
+      : {
+          code: branch.code,
+          name: branch.name,
+          address: branch.address,
+          countryCode: branch.countryCode,
+          countyCode: branch.countyCode,
+          city: branch.city,
+          citySirutaCode: branch.citySirutaCode,
+          postalCode: branch.postalCode,
+          phone: branch.phone,
+          email: branch.email,
+          isActive: branch.isActive,
+          branchKind: branch.branchKind,
+          parentBranchId: branch.parentBranchId,
+          fiscalCode: branch.fiscalCode,
+          tradeRegisterNo: branch.tradeRegisterNo,
+          employeeCount: branch.employeeCount,
+          isDesignatedSeat: branch.isDesignatedSeat,
+        };
   const form = useForm<BranchInput, unknown, BranchValues>({
     resolver: zodResolver(branchSchema) as Resolver<BranchInput, unknown, BranchValues>,
     defaultValues: defaults as DefaultValues<BranchInput>,
@@ -408,7 +548,11 @@ export function BranchForm({ tree, lookups, companyId, branchId, parentBranchId,
 
   return (
     <FormShell
-      title={<h2 className="form-title">{branch?.name ?? t('org.newBranch')} <span className="muted">· {company?.name}</span></h2>}
+      title={
+        <h2 className="form-title">
+          {branch?.name ?? t('org.newBranch')} <span className="muted">· {company?.name}</span>
+        </h2>
+      }
       error={save.error}
       onSubmit={form.handleSubmit((v) => save.submit(v), save.invalid)}
       footer={<Footer onCancel={() => (branch === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
@@ -419,7 +563,13 @@ export function BranchForm({ tree, lookups, companyId, branchId, parentBranchId,
         <TextField control={form.control} name="name" label={t('field.name')} className="span2" />
         <TextField control={form.control} name="address" label={t('field.address')} className="span2" />
         <SelectField control={form.control} name="countryCode" label={t('field.country')} options={countryOptions(lookups)} />
-        <SelectField control={form.control} name="countyCode" label={t('field.county')} options={countyOptions(lookups, country)} allowEmpty={t('common.none')} />
+        <SelectField
+          control={form.control}
+          name="countyCode"
+          label={t('field.county')}
+          options={countyOptions(lookups, country)}
+          allowEmpty={t('common.none')}
+        />
         <CityField form={form} label={t('field.city')} />
         <TextField control={form.control} name="postalCode" label={t('field.postalCode')} />
         <TextField control={form.control} name="phone" label={t('field.phone')} />
@@ -433,7 +583,14 @@ export function BranchForm({ tree, lookups, companyId, branchId, parentBranchId,
         {kind === 1 ? (
           <TextField control={form.control} name="tradeRegisterNo" label={t('branch.tradeRegisterNo')} upper />
         ) : (
-          <SelectField control={form.control} name="parentBranchId" label={t('branch.parent')} options={parentOptions} allowEmpty={t('branch.parentCompany')} numeric />
+          <SelectField
+            control={form.control}
+            name="parentBranchId"
+            label={t('branch.parent')}
+            options={parentOptions}
+            allowEmpty={t('branch.parentCompany')}
+            numeric
+          />
         )}
         <TextField control={form.control} name="fiscalCode" label={t('branch.fiscalCode')} upper />
         <NumberField control={form.control} name="employeeCount" label={t('branch.employeeCount')} min={0} />
@@ -450,7 +607,11 @@ export const locationSchema = z
     code,
     name: required.max(200),
     branchId: z.number().nullable(),
-    locationType: z.number({ message: t('common.required') }).int().min(1).max(6),
+    locationType: z
+      .number({ message: t('common.required') })
+      .int()
+      .min(1)
+      .max(6),
     address: optionalText,
     countryCode: optionalText,
     countyCode: optionalText,
@@ -469,7 +630,16 @@ type LocationValues = z.output<typeof locationSchema>;
 
 export const locationTypes = [1, 2, 3, 4, 5, 6] as const;
 
-export function LocationForm({ tree, lookups, companyId, locationId, branchId, onSaved, onCancel, after }: {
+export function LocationForm({
+  tree,
+  lookups,
+  companyId,
+  locationId,
+  branchId,
+  onSaved,
+  onCancel,
+  after,
+}: {
   readonly tree: OrgTree;
   readonly lookups: Lookups;
   readonly companyId: number;
@@ -480,11 +650,40 @@ export function LocationForm({ tree, lookups, companyId, locationId, branchId, o
   readonly after?: ReactNode;
 }) {
   const location = tree.locations.find((l) => l.id === locationId);
-  const defaults: LocationInput = location === undefined
-    ? { code: '', name: '', branchId: branchId ?? null, locationType: 2, address: null, countryCode: null, countyCode: null, city: null, citySirutaCode: null, postalCode: null, phone: null, email: null, isActive: true, isInUseStorage: false }
-    : { code: location.code, name: location.name, branchId: location.branchId, locationType: location.locationType, address: location.address,
-            countryCode: location.countryCode, countyCode: location.countyCode, city: location.city, citySirutaCode: location.citySirutaCode, postalCode: location.postalCode,
-            phone: location.phone, email: location.email, isActive: location.isActive, isInUseStorage: location.isInUseStorage };
+  const defaults: LocationInput =
+    location === undefined
+      ? {
+          code: '',
+          name: '',
+          branchId: branchId ?? null,
+          locationType: 2,
+          address: null,
+          countryCode: null,
+          countyCode: null,
+          city: null,
+          citySirutaCode: null,
+          postalCode: null,
+          phone: null,
+          email: null,
+          isActive: true,
+          isInUseStorage: false,
+        }
+      : {
+          code: location.code,
+          name: location.name,
+          branchId: location.branchId,
+          locationType: location.locationType,
+          address: location.address,
+          countryCode: location.countryCode,
+          countyCode: location.countyCode,
+          city: location.city,
+          citySirutaCode: location.citySirutaCode,
+          postalCode: location.postalCode,
+          phone: location.phone,
+          email: location.email,
+          isActive: location.isActive,
+          isInUseStorage: location.isInUseStorage,
+        };
   const form = useForm<LocationInput, unknown, LocationValues>({
     resolver: zodResolver(locationSchema) as Resolver<LocationInput, unknown, LocationValues>,
     defaultValues: defaults as DefaultValues<LocationInput>,
@@ -497,7 +696,9 @@ export function LocationForm({ tree, lookups, companyId, locationId, branchId, o
     (v) => orgApi.saveLocation({ ...v, id: location?.id ?? null, companyId, rowVersion: location?.rowVersion ?? null }),
     onSaved,
   );
-  const branches = tree.branches.filter((b) => b.companyId === companyId && (b.isActive || b.id === location?.branchId)).map((b) => ({ value: String(b.id), text: b.name }));
+  const branches = tree.branches
+    .filter((b) => b.companyId === companyId && (b.isActive || b.id === location?.branchId))
+    .map((b) => ({ value: String(b.id), text: b.name }));
 
   return (
     <FormShell
@@ -511,8 +712,13 @@ export function LocationForm({ tree, lookups, companyId, locationId, branchId, o
         <TextField control={form.control} name="code" label={t('field.code')} upper />
         <TextField control={form.control} name="name" label={t('field.name')} className="span2" />
         <SelectField control={form.control} name="branchId" label={t('field.branch')} options={branches} allowEmpty={t('field.directlyUnderCompany')} numeric />
-        <SelectField control={form.control} name="locationType" label={t('field.locationType')} numeric
-          options={locationTypes.map((type) => ({ value: String(type), text: t(`locationType.${type}`) }))} />
+        <SelectField
+          control={form.control}
+          name="locationType"
+          label={t('field.locationType')}
+          numeric
+          options={locationTypes.map((type) => ({ value: String(type), text: t(`locationType.${type}`) }))}
+        />
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} onText={t('common.activeF')} />
         <SwitchField control={form.control} name="isInUseStorage" label={t('field.isInUseStorage')} />
       </div>
@@ -520,7 +726,13 @@ export function LocationForm({ tree, lookups, companyId, locationId, branchId, o
       <div className="grid g3">
         <TextField control={form.control} name="address" label={t('field.address')} className="span2" />
         <SelectField control={form.control} name="countryCode" label={t('field.country')} options={countryOptions(lookups)} allowEmpty={t('common.none')} />
-        <SelectField control={form.control} name="countyCode" label={t('field.county')} options={countyOptions(lookups, country)} allowEmpty={t('common.none')} />
+        <SelectField
+          control={form.control}
+          name="countyCode"
+          label={t('field.county')}
+          options={countyOptions(lookups, country)}
+          allowEmpty={t('common.none')}
+        />
         <CityField form={form} label={t('field.city')} />
         <TextField control={form.control} name="postalCode" label={t('field.postalCode')} />
       </div>

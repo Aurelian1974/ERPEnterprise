@@ -67,7 +67,11 @@ export function itemSearchQuery(criteria: ItemCriteria): SearchQuery {
     ['Page', criteria.page],
     ['PageSize', PAGE_SIZE],
   ];
-  return { ...Object.fromEntries(entries.filter(([, value]) => value !== undefined)), ...ownerQuery(criteria.owner), ...contextQuery(criteria.context ?? '') } as SearchQuery;
+  return {
+    ...Object.fromEntries(entries.filter(([, value]) => value !== undefined)),
+    ...ownerQuery(criteria.owner),
+    ...contextQuery(criteria.context ?? ''),
+  } as SearchQuery;
 }
 
 export function useItems(criteria: ItemCriteria) {

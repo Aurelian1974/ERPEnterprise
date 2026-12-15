@@ -6,15 +6,19 @@ import { useCallback, useRef } from 'react';
  */
 export function useExclusive() {
   const running = useRef(false);
-  return useCallback(<A extends unknown[], R>(work: (...args: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
-    if (running.current) {
-      return undefined;
-    }
-    running.current = true;
-    try {
-      return await work(...args);
-    } finally {
-      running.current = false;
-    }
-  }, []);
+  return useCallback(
+    <A extends unknown[], R>(work: (...args: A) => Promise<R>) =>
+      async (...args: A): Promise<R | undefined> => {
+        if (running.current) {
+          return undefined;
+        }
+        running.current = true;
+        try {
+          return await work(...args);
+        } finally {
+          running.current = false;
+        }
+      },
+    [],
+  );
 }

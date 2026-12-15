@@ -33,9 +33,11 @@ export function useItemTranslations(itemId: number, enabled: boolean) {
 
 /** Partenerii activi cu rolul cerut (1 client, 2 furnizor), pentru lista din formularul codului. */
 export async function searchPartnersByRole(text: string, role: 1 | 2) {
-  const page = unwrap(await api.GET('/api/core/partners', {
-    params: { query: { ...(text.trim() === '' ? {} : { Search: text.trim() }), Role: role, IsActive: true, PageSize: 20 } },
-  }));
+  const page = unwrap(
+    await api.GET('/api/core/partners', {
+      params: { query: { ...(text.trim() === '' ? {} : { Search: text.trim() }), Role: role, IsActive: true, PageSize: 20 } },
+    }),
+  );
   return page.items;
 }
 

@@ -11,7 +11,18 @@ import { useNotifier } from '../components/Notifier';
 import { applyServerErrors, money } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
-import { advanceApi, advanceKeys, advancePill, advanceStatusLabel, isTrip, Purpose, purposeLabel, purposes, useAdvances, type AdvanceLookups } from './advanceApi';
+import {
+  advanceApi,
+  advanceKeys,
+  advancePill,
+  advanceStatusLabel,
+  isTrip,
+  Purpose,
+  purposeLabel,
+  purposes,
+  useAdvances,
+  type AdvanceLookups,
+} from './advanceApi';
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
 import { todayIso } from '../format/date';
@@ -35,39 +46,66 @@ export function AdvancesPage() {
   const [creating, setCreating] = useState(false);
   const data = list.data;
   if (data === undefined) {
-    return list.isError
-      ? <div className="page"><LoadError message={list.error.message} onRetry={() => void list.refetch()} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return list.isError ? (
+      <div className="page">
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.treasury')} › {t('menu.advances')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.treasury')} › {t('menu.advances')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('advance.title')}</h1>
           <div className="sub2">{t('advance.subtitle')}</div>
         </div>
         <div className="actions">
-          {user.permissions.includes('Fin.ExpenseReport.Create') && <Link to="/finante/trezorerie/deconturi" className="btn ghost">{t('menu.expenseReports')}</Link>}
-          <button type="button" className="btn primary" onClick={() => setCreating(true)}>{t('advance.new')}</button>
+          {user.permissions.includes('Fin.ExpenseReport.Create') && (
+            <Link to="/finante/trezorerie/deconturi" className="btn ghost">
+              {t('menu.expenseReports')}
+            </Link>
+          )}
+          <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+            {t('advance.new')}
+          </button>
         </div>
       </div>
       <div className="split cash-document">
         <section className="card" aria-label={t('advance.title')}>
           <div className="chips-row" role="group" aria-label={t('advance.filter.label')}>
             {filters.map((f) => (
-              <button key={f.value} type="button" className={filter === f.value ? 'chip on' : 'chip'} aria-pressed={filter === f.value}
-                onClick={() => setFilter(f.value)}>{t(f.label)}</button>
+              <button
+                key={f.value}
+                type="button"
+                className={filter === f.value ? 'chip on' : 'chip'}
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+              >
+                {t(f.label)}
+              </button>
             ))}
           </div>
-          {data.advances.length === 0 ? <p className="muted">{t('advance.empty')}</p> : (
+          {data.advances.length === 0 ? (
+            <p className="muted">{t('advance.empty')}</p>
+          ) : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
                   <th scope="col">{t('advance.col.employee')}</th>
                   <th scope="col">{t('advance.col.purpose')}</th>
-                  <th scope="col" className="num">{t('advance.col.amount')}</th>
-                  <th scope="col" className="num">{t('advance.col.balance')}</th>
+                  <th scope="col" className="num">
+                    {t('advance.col.amount')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('advance.col.balance')}
+                  </th>
                   <th scope="col">{t('advance.col.due')}</th>
                   <th scope="col">{t('cash.col.status')}</th>
                 </tr>
@@ -79,12 +117,25 @@ export function AdvancesPage() {
                       <strong>{a.employeeName}</strong>
                       <div className="muted small">{[`AV ${a.id}`, a.grantedByNumber, a.expenseReportNumber].filter(Boolean).join(' · ')}</div>
                     </td>
-                    <td className="small">{t(purposeLabel(a.purpose))}{a.description == null ? '' : <div className="muted">{a.description}</div>}</td>
+                    <td className="small">
+                      {t(purposeLabel(a.purpose))}
+                      {a.description == null ? '' : <div className="muted">{a.description}</div>}
+                    </td>
                     <td className="num">{`${formatAmount(a.amount)} ${a.currencyCode}`}</td>
-                    <td className="num"><strong>{formatAmount(a.balance)}</strong></td>
-                    <td className="small">{isoToRo(a.settlementDueDate)}{a.daysOverdue > 0 && (
-                      <div><span className="pill bad">{t('advance.daysOverdue', { days: a.daysOverdue })}</span></div>)}</td>
-                    <td><span className={advancePill(a.status)}>{t(advanceStatusLabel(a.status))}</span></td>
+                    <td className="num">
+                      <strong>{formatAmount(a.balance)}</strong>
+                    </td>
+                    <td className="small">
+                      {isoToRo(a.settlementDueDate)}
+                      {a.daysOverdue > 0 && (
+                        <div>
+                          <span className="pill bad">{t('advance.daysOverdue', { days: a.daysOverdue })}</span>
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <span className={advancePill(a.status)}>{t(advanceStatusLabel(a.status))}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -92,20 +143,35 @@ export function AdvancesPage() {
           )}
         </section>
         <aside className="card cash-side">
-          {creating ? <NewAdvance lookups={data.lookups} onDone={() => setCreating(false)} />
-            : <><p className="muted">{t('advance.sideHint')}</p><div className="banner dashed">{t('advance.rule')}</div></>}
+          {creating ? (
+            <NewAdvance lookups={data.lookups} onDone={() => setCreating(false)} />
+          ) : (
+            <>
+              <p className="muted">{t('advance.sideHint')}</p>
+              <div className="banner dashed">{t('advance.rule')}</div>
+            </>
+          )}
         </aside>
       </div>
     </div>
   );
 }
 
-const roDate = z.string().trim().refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date'));
+const roDate = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date'));
 const schema = z.object({
-  employeeId: z.number().nullable().refine((v) => v !== null, t('common.required')),
+  employeeId: z
+    .number()
+    .nullable()
+    .refine((v) => v !== null, t('common.required')),
   purpose: z.number(),
   amount: money.refine((v) => v !== null, t('common.required')),
-  treasuryAccountId: z.number().nullable().refine((v) => v !== null, t('common.required')),
+  treasuryAccountId: z
+    .number()
+    .nullable()
+    .refine((v) => v !== null, t('common.required')),
   documentDate: roDate.refine((v) => v !== '', t('common.required')),
   tripStartDate: roDate,
   tripEndDate: roDate,
@@ -122,44 +188,78 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
   const today = isoToRo(todayIso());
   const form = useForm<Input, unknown, Values>({
     resolver: zodResolver(schema) as Resolver<Input, unknown, Values>,
-    defaultValues: { employeeId: null, purpose: Purpose.CurrentExpenses, amount: '', treasuryAccountId: lookups.cashAccounts[0]?.id ?? null,
-      documentDate: today, tripStartDate: '', tripEndDate: '', description: '' },
+    defaultValues: {
+      employeeId: null,
+      purpose: Purpose.CurrentExpenses,
+      amount: '',
+      treasuryAccountId: lookups.cashAccounts[0]?.id ?? null,
+      documentDate: today,
+      tripStartDate: '',
+      tripEndDate: '',
+      description: '',
+    },
   });
   const purpose = useWatch({ control: form.control, name: 'purpose' });
   const employees = useMemo<Option[]>(() => lookups.employees.map((e) => ({ value: String(e.id), text: `${e.name} · ${e.employeeNo}` })), [lookups.employees]);
-  const accounts = useMemo<Option[]>(() => lookups.cashAccounts.map((a) => ({ value: String(a.id), text: `${a.code} · ${a.currencyCode}` })),
-    [lookups.cashAccounts]);
+  const accounts = useMemo<Option[]>(
+    () => lookups.cashAccounts.map((a) => ({ value: String(a.id), text: `${a.code} · ${a.currencyCode}` })),
+    [lookups.cashAccounts],
+  );
   const purposeOptions = useMemo<Option[]>(() => purposes.map((p) => ({ value: String(p), text: t(purposeLabel(p)) })), []);
 
-  const submit = (confirmOverdue: boolean) => form.handleSubmit(async (v) => {
-    setError(undefined);
-    try {
-      const result = await advanceApi.create({
-        employeeId: v.employeeId ?? 0, purpose: v.purpose, amount: v.amount ?? '0', treasuryAccountId: v.treasuryAccountId ?? 0,
-        documentDate: roToIso(v.documentDate) ?? '', tripStartDate: roToIso(v.tripStartDate) ?? null, tripEndDate: roToIso(v.tripEndDate) ?? null,
-        description: v.description === '' ? null : v.description, confirmOverdue,
-      });
-      await Promise.all([queryClient.invalidateQueries({ queryKey: advanceKeys.all }), queryClient.invalidateQueries({ queryKey: cashKeys.all })]);
-      notify(t('advance.created', { due: isoToRo(result.settlementDueDate) }));
-      setCreated(result.cashDocumentId);
-    } catch (e) {
-      if (!confirmOverdue && e instanceof ApiError && e.code === 'FIN_ADVANCE_OVERDUE_UNCONFIRMED' && window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)) {
-        await submit(true)();
-        return;
+  const submit = (confirmOverdue: boolean) =>
+    form.handleSubmit(async (v) => {
+      setError(undefined);
+      try {
+        const result = await advanceApi.create({
+          employeeId: v.employeeId ?? 0,
+          purpose: v.purpose,
+          amount: v.amount ?? '0',
+          treasuryAccountId: v.treasuryAccountId ?? 0,
+          documentDate: roToIso(v.documentDate) ?? '',
+          tripStartDate: roToIso(v.tripStartDate) ?? null,
+          tripEndDate: roToIso(v.tripEndDate) ?? null,
+          description: v.description === '' ? null : v.description,
+          confirmOverdue,
+        });
+        await Promise.all([queryClient.invalidateQueries({ queryKey: advanceKeys.all }), queryClient.invalidateQueries({ queryKey: cashKeys.all })]);
+        notify(t('advance.created', { due: isoToRo(result.settlementDueDate) }));
+        setCreated(result.cashDocumentId);
+      } catch (e) {
+        if (
+          !confirmOverdue &&
+          e instanceof ApiError &&
+          e.code === 'FIN_ADVANCE_OVERDUE_UNCONFIRMED' &&
+          window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)
+        ) {
+          await submit(true)();
+          return;
+        }
+        const message = applyServerErrors(e, form.setError, [
+          'employeeId',
+          'purpose',
+          'amount',
+          'treasuryAccountId',
+          'documentDate',
+          'tripStartDate',
+          'tripEndDate',
+          'description',
+        ]);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
       }
-      const message = applyServerErrors(e, form.setError, ['employeeId', 'purpose', 'amount', 'treasuryAccountId', 'documentDate', 'tripStartDate',
-        'tripEndDate', 'description']);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  });
+    });
 
   if (created !== undefined) {
     return (
       <div className="cash-side">
         <div className="banner info">{t('advance.createdHint')}</div>
-        <Link className="btn primary" to={documentPath({ id: created })}>{t('advance.openPayment')}</Link>
-        <button type="button" className="btn ghost" onClick={onDone}>{t('common.cancel')}</button>
+        <Link className="btn primary" to={documentPath({ id: created })}>
+          {t('advance.openPayment')}
+        </Link>
+        <button type="button" className="btn ghost" onClick={onDone}>
+          {t('common.cancel')}
+        </button>
       </div>
     );
   }
@@ -185,8 +285,12 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
       <div className="form-footer">
         <span />
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={onDone}>{t('common.cancel')}</button>
-          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>{t('advance.grant')}</button>
+          <button type="button" className="btn ghost" onClick={onDone}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+            {t('advance.grant')}
+          </button>
         </div>
       </div>
     </form>

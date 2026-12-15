@@ -28,7 +28,10 @@ async function choose(page: Page, fieldId: string, text: string, typed = text.sl
     await page.keyboard.press('Enter');
   } else {
     // Mai multe elemente incep la fel (de exemplu „Factură …”): clic pe cel cautat din lista filtrata.
-    await page.locator(`#${fieldId}_popup li[role="option"]`).filter({ hasText: new RegExp(`^${text}$`) }).click();
+    await page
+      .locator(`#${fieldId}_popup li[role="option"]`)
+      .filter({ hasText: new RegExp(`^${text}$`) })
+      .click();
   }
   await expect(page.locator(`#${fieldId}`)).toHaveValue(text);
   // Lista inchisa complet inainte de urmatoarea: altfel inchiderea ei intarziata fura focusul listei deschise dupa ea.

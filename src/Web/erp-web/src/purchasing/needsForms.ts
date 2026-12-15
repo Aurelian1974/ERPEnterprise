@@ -34,8 +34,18 @@ export interface FormLine {
 
 let lineKey = 0;
 export const emptyFormLine = (): FormLine => ({
-  key: ++lineKey, itemVariantId: null, itemId: null, variantLabel: '', description: '', itemKind: 1, uomId: null, qty: '', price: '', discountPct: '',
-  leadTimeDays: '', notes: '',
+  key: ++lineKey,
+  itemVariantId: null,
+  itemId: null,
+  variantLabel: '',
+  description: '',
+  itemKind: 1,
+  uomId: null,
+  qty: '',
+  price: '',
+  discountPct: '',
+  leadTimeDays: '',
+  notes: '',
 });
 
 export type LineError = Partial<Record<'variant' | 'uom' | 'qty' | 'price' | 'discount' | 'lead', true>>;
@@ -95,14 +105,30 @@ export function validateRequest(h: RequestHeader, lines: readonly FormLine[]): F
 
 export function toSaveRequest(id: number | null, h: RequestHeader, lines: readonly FormLine[], rowVersion: string | null): SavePurchaseRequest {
   return {
-    id, requesterUserId: null, costCenterId: null, projectId: null, warehouseId: h.warehouseId, neededBy: h.neededBy, priority: h.priority,
-    justification: optional(h.justification), rowVersion,
+    id,
+    requesterUserId: null,
+    costCenterId: null,
+    projectId: null,
+    warehouseId: h.warehouseId,
+    neededBy: h.neededBy,
+    priority: h.priority,
+    justification: optional(h.justification),
+    rowVersion,
     lines: lines.map((l) => {
       const free = l.itemVariantId === null;
       return {
-        itemVariantId: l.itemVariantId, description: free ? optional(l.description) : null, itemKind: free ? l.itemKind : null, uomId: l.uomId,
-        qty: parseDecimal(l.qty), estimatedUnitPrice: optionalNumber(l.price), suggestedPartnerId: null, neededBy: null, warehouseId: null, costCenterId: null,
-        projectId: null, notes: optional(l.notes),
+        itemVariantId: l.itemVariantId,
+        description: free ? optional(l.description) : null,
+        itemKind: free ? l.itemKind : null,
+        uomId: l.uomId,
+        qty: parseDecimal(l.qty),
+        estimatedUnitPrice: optionalNumber(l.price),
+        suggestedPartnerId: null,
+        neededBy: null,
+        warehouseId: null,
+        costCenterId: null,
+        projectId: null,
+        notes: optional(l.notes),
       };
     }),
   };
@@ -138,11 +164,23 @@ export function validateRfq(h: RfqHeader, lines: readonly FormLine[], suppliers:
 
 export function toSaveRfq(h: RfqHeader, lines: readonly FormLine[], suppliers: readonly RfqSupplier[]): SaveRfq {
   return {
-    id: null, responseDueAt: optional(h.responseDueAt), deliveryWarehouseId: h.deliveryWarehouseId, deliveryDate: optional(h.deliveryDate),
-    currencyCode: optional(h.currencyCode), incoterm: optional(h.incoterm), messageToSuppliers: optional(h.message), language: 'ro', rowVersion: null,
+    id: null,
+    responseDueAt: optional(h.responseDueAt),
+    deliveryWarehouseId: h.deliveryWarehouseId,
+    deliveryDate: optional(h.deliveryDate),
+    currencyCode: optional(h.currencyCode),
+    incoterm: optional(h.incoterm),
+    messageToSuppliers: optional(h.message),
+    language: 'ro',
+    rowVersion: null,
     lines: lines.map((l) => ({
-      itemVariantId: l.itemVariantId, description: l.itemVariantId === null ? optional(l.description) : null, uomId: l.uomId, qty: parseDecimal(l.qty),
-      neededBy: null, specification: optional(l.notes), estimatedUnitPriceRon: optionalNumber(l.price),
+      itemVariantId: l.itemVariantId,
+      description: l.itemVariantId === null ? optional(l.description) : null,
+      uomId: l.uomId,
+      qty: parseDecimal(l.qty),
+      neededBy: null,
+      specification: optional(l.notes),
+      estimatedUnitPriceRon: optionalNumber(l.price),
     })),
     suppliers: suppliers.map((s) => ({ partnerId: s.partnerId, contactEmail: optional(s.contactEmail), language: 'ro' })),
   };
@@ -190,13 +228,35 @@ export function validateQuotation(h: QuotationHeader, lines: readonly FormLine[]
 export function toSaveQuotation(h: QuotationHeader, lines: readonly FormLine[]): SaveSupplierQuotation {
   const int = (text: string) => (text.trim() === '' ? null : Number(text.trim()));
   return {
-    id: null, partnerId: h.partnerId ?? 0, rfqId: null, supplierReference: optional(h.supplierReference), quoteDate: h.quoteDate, validUntil: h.validUntil,
-    currencyCode: h.currencyCode.trim(), paymentTermDays: int(h.paymentTermDays), leadTimeDays: int(h.leadTimeDays), incoterm: optional(h.incoterm),
-    incotermPlace: optional(h.incotermPlace), freightAmount: optionalNumber(h.freight) ?? 0, minOrderAmount: optionalNumber(h.minOrder), notes: optional(h.notes),
-    register: true, replaceActive: false, rowVersion: null,
+    id: null,
+    partnerId: h.partnerId ?? 0,
+    rfqId: null,
+    supplierReference: optional(h.supplierReference),
+    quoteDate: h.quoteDate,
+    validUntil: h.validUntil,
+    currencyCode: h.currencyCode.trim(),
+    paymentTermDays: int(h.paymentTermDays),
+    leadTimeDays: int(h.leadTimeDays),
+    incoterm: optional(h.incoterm),
+    incotermPlace: optional(h.incotermPlace),
+    freightAmount: optionalNumber(h.freight) ?? 0,
+    minOrderAmount: optionalNumber(h.minOrder),
+    notes: optional(h.notes),
+    register: true,
+    replaceActive: false,
+    rowVersion: null,
     lines: lines.map((l) => ({
-      rfqLineId: null, itemVariantId: l.itemVariantId, description: null, uomId: l.uomId, qty: parseDecimal(l.qty), minQty: 0, unitPrice: parseDecimal(l.price),
-      discountPct: optionalNumber(l.discountPct) ?? 0, leadTimeDays: int(l.leadTimeDays), isAlternative: false, notes: optional(l.notes),
+      rfqLineId: null,
+      itemVariantId: l.itemVariantId,
+      description: null,
+      uomId: l.uomId,
+      qty: parseDecimal(l.qty),
+      minQty: 0,
+      unitPrice: parseDecimal(l.price),
+      discountPct: optionalNumber(l.discountPct) ?? 0,
+      leadTimeDays: int(l.leadTimeDays),
+      isAlternative: false,
+      notes: optional(l.notes),
     })),
   };
 }
@@ -210,8 +270,14 @@ export function newRule(rows: readonly ApprovalRuleInput[]): ApprovalRuleInput {
   const general = rows.filter((r) => r.costCenterId === null);
   const last = general.reduce<ApprovalRuleInput | undefined>((best, r) => (best === undefined || r.level > best.level ? r : best), undefined);
   return {
-    level: Math.min((last?.level ?? 0) + 1, 3), thresholdRon: last?.thresholdRon ?? 0, basis: 1, costCenterId: null, approverKind: 1, approverRoleId: null,
-    minApprovers: 1, userIds: [],
+    level: Math.min((last?.level ?? 0) + 1, 3),
+    thresholdRon: last?.thresholdRon ?? 0,
+    basis: 1,
+    costCenterId: null,
+    approverKind: 1,
+    approverRoleId: null,
+    minApprovers: 1,
+    userIds: [],
   };
 }
 
@@ -231,7 +297,10 @@ export function ruleProblems(rows: readonly ApprovalRuleInput[]): ReadonlyMap<nu
     if (!Number.isFinite(r.thresholdRon) || r.thresholdRon < 0) add(i, 'threshold');
     if (!Number.isInteger(r.minApprovers) || r.minApprovers < 1) add(i, 'min');
   });
-  const general = rows.map((r, i) => ({ r, i })).filter((x) => x.r.costCenterId === null).sort((a, b) => a.r.level - b.r.level);
+  const general = rows
+    .map((r, i) => ({ r, i }))
+    .filter((x) => x.r.costCenterId === null)
+    .sort((a, b) => a.r.level - b.r.level);
   general.forEach((x, k) => {
     if (x.r.level !== k + 1) add(x.i, 'level');
     const previous = general[k - 1];

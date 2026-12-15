@@ -77,20 +77,41 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
         <div className="chips-row">
           <select className="chip" aria-label={t('inv.keepers.employee')} value={employee} onChange={(e) => setEmployee(e.target.value)}>
             <option value="">{t('inv.keepers.choose')}</option>
-            {data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            {data.employees.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
           </select>
           <select className="chip" aria-label={t('inv.keepers.role')} value={role} onChange={(e) => setRole(Number(e.target.value))}>
             <option value={KeeperRole.Holder}>{t('inv.keepers.holder')}</option>
             <option value={KeeperRole.Substitute}>{t('inv.keepers.substitute')}</option>
           </select>
           <DateInput format="ro" aria-label={t('inv.keepers.from')} value={from} onChange={setFrom} />
-          <button type="button" className="btn ghost" disabled={employee === '' || fromIso === undefined}
-            onClick={() => void run(() => inventoryApi.saveKeeper(warehouseId, {
-              id: null, warehouseId, employeeId: Number(employee), role, validFrom: fromIso ?? '', validTo: null, guaranteeNote: null, rowVersion: null,
-            }), () => {
-              setEmployee('');
-              setFrom('');
-            })}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={employee === '' || fromIso === undefined}
+            onClick={() =>
+              void run(
+                () =>
+                  inventoryApi.saveKeeper(warehouseId, {
+                    id: null,
+                    warehouseId,
+                    employeeId: Number(employee),
+                    role,
+                    validFrom: fromIso ?? '',
+                    validTo: null,
+                    guaranteeNote: null,
+                    rowVersion: null,
+                  }),
+                () => {
+                  setEmployee('');
+                  setFrom('');
+                },
+              )
+            }
+          >
             {t('inv.keepers.add')}
           </button>
         </div>
@@ -102,15 +123,21 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
         <div className="banner warn">
           <div>
             {t('inv.handover.open', {
-              date: isoToRo(open.handoverDate), from: open.fromEmployeeName ?? t('common.none'), to: open.toEmployeeName,
+              date: isoToRo(open.handoverDate),
+              from: open.fromEmployeeName ?? t('common.none'),
+              to: open.toEmployeeName,
               status: t(handoverStatusLabel(open.status)),
             })}
           </div>
           {open.requiresCount && open.inventoryCountId == null && <div className="small">{t('inv.handover.needsCount')}</div>}
           {canManage && (
             <div className="actions">
-              <button type="button" className="btn primary" disabled={open.requiresCount && open.inventoryCountId == null}
-                onClick={() => void run(() => inventoryApi.completeHandover(open.id, open.rowVersion))}>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={open.requiresCount && open.inventoryCountId == null}
+                onClick={() => void run(() => inventoryApi.completeHandover(open.id, open.rowVersion))}
+              >
                 {t('inv.handover.complete')}
               </button>
               <button type="button" className="btn ghost" onClick={() => void run(() => inventoryApi.cancelHandover(open.id, open.rowVersion))}>
@@ -124,18 +151,35 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
         <div className="chips-row">
           <select className="chip" aria-label={t('inv.handover.to')} value={toEmployee} onChange={(e) => setToEmployee(e.target.value)}>
             <option value="">{t('inv.handover.to')}</option>
-            {data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            {data.employees.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
           </select>
           <DateInput format="ro" aria-label={t('inv.handover.date')} value={handoverDate} onChange={setHandoverDate} />
-          <input className="cell-input" placeholder={t('inv.handover.notes')} aria-label={t('inv.handover.notes')} value={notes}
-            onChange={(e) => setNotes(e.target.value)} />
-          <button type="button" className="btn ghost" disabled={toEmployee === '' || handoverIso === undefined}
-            onClick={() => void run(() => inventoryApi.startHandover(warehouseId, handoverIso ?? '', Number(toEmployee), notes.trim() === '' ? null : notes.trim()),
-              () => {
-                setToEmployee('');
-                setHandoverDate('');
-                setNotes('');
-              })}>
+          <input
+            className="cell-input"
+            placeholder={t('inv.handover.notes')}
+            aria-label={t('inv.handover.notes')}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={toEmployee === '' || handoverIso === undefined}
+            onClick={() =>
+              void run(
+                () => inventoryApi.startHandover(warehouseId, handoverIso ?? '', Number(toEmployee), notes.trim() === '' ? null : notes.trim()),
+                () => {
+                  setToEmployee('');
+                  setHandoverDate('');
+                  setNotes('');
+                },
+              )
+            }
+          >
             {t('inv.handover.start')}
           </button>
         </div>
@@ -151,14 +195,16 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
             </tr>
           </thead>
           <tbody>
-            {data.handovers.filter((h) => h.id !== open?.id).map((h) => (
-              <tr key={h.id}>
-                <td>{isoToRo(h.handoverDate)}</td>
-                <td>{h.fromEmployeeName ?? t('common.none')}</td>
-                <td>{h.toEmployeeName}</td>
-                <td>{t(handoverStatusLabel(h.status))}</td>
-              </tr>
-            ))}
+            {data.handovers
+              .filter((h) => h.id !== open?.id)
+              .map((h) => (
+                <tr key={h.id}>
+                  <td>{isoToRo(h.handoverDate)}</td>
+                  <td>{h.fromEmployeeName ?? t('common.none')}</td>
+                  <td>{h.toEmployeeName}</td>
+                  <td>{t(handoverStatusLabel(h.status))}</td>
+                </tr>
+              ))}
           </tbody>
         </table>
       )}

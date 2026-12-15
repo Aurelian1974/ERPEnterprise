@@ -145,21 +145,42 @@ function toSave(partnerId: number, terms: Terms, d: Draft): SaveTerms {
 export function SupplierTermsPanel({ partnerId, user }: { readonly partnerId: number; readonly user: CurrentUser }) {
   const terms = useOrderSupplierTerms(partnerId);
   if (terms.data === undefined) {
-    return terms.isError
-      ? <LoadError message={problemText(terms.error)} onRetry={() => void terms.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return terms.isError ? (
+      <LoadError message={problemText(terms.error)} onRetry={() => void terms.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return (
     <div className="tab-body sales-panel">
-      {terms.data.isBlocked && <div className="banner error" role="alert">{t('purch.st.blockedBanner', { reason: terms.data.blockReason ?? '—' })}</div>}
-      <TermsForm key={terms.data.rowVersion ?? 'new'} partnerId={partnerId} terms={terms.data}
-        canManage={has(user, 'Purch.SupplierTerms.Manage')} canBlock={has(user, 'Purch.Supplier.Block')} />
+      {terms.data.isBlocked && (
+        <div className="banner error" role="alert">
+          {t('purch.st.blockedBanner', { reason: terms.data.blockReason ?? '—' })}
+        </div>
+      )}
+      <TermsForm
+        key={terms.data.rowVersion ?? 'new'}
+        partnerId={partnerId}
+        terms={terms.data}
+        canManage={has(user, 'Purch.SupplierTerms.Manage')}
+        canBlock={has(user, 'Purch.Supplier.Block')}
+      />
     </div>
   );
 }
 
-function TermsForm({ partnerId, terms, canManage, canBlock }: {
-  readonly partnerId: number; readonly terms: Terms; readonly canManage: boolean; readonly canBlock: boolean;
+function TermsForm({
+  partnerId,
+  terms,
+  canManage,
+  canBlock,
+}: {
+  readonly partnerId: number;
+  readonly terms: Terms;
+  readonly canManage: boolean;
+  readonly canBlock: boolean;
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -194,32 +215,63 @@ function TermsForm({ partnerId, terms, canManage, canBlock }: {
 
   const fieldError = (key: keyof ReturnType<typeof validate>) => {
     const message = errors[key];
-    return message === undefined ? null : <span className="field-error" role="alert">{t(message)}</span>;
+    return message === undefined ? null : (
+      <span className="field-error" role="alert">
+        {t(message)}
+      </span>
+    );
   };
   const numberInput = (label: TextKey, key: NumberField, hint?: TextKey) => (
-    <label className="stacked">{t(label)}
-      <input className="cell-input num" inputMode="decimal" value={d[key]} disabled={ro} aria-invalid={errors[key] !== undefined}
-        onChange={(e) => set({ [key]: e.target.value })} />
+    <label className="stacked">
+      {t(label)}
+      <input
+        className="cell-input num"
+        inputMode="decimal"
+        value={d[key]}
+        disabled={ro}
+        aria-invalid={errors[key] !== undefined}
+        onChange={(e) => set({ [key]: e.target.value })}
+      />
       {hint !== undefined && <span className="muted small">{t(hint)}</span>}
       {fieldError(key)}
     </label>
   );
-  const select = (label: TextKey, value: string, onChange: (value: string) => void, options: readonly { value: string; text: string }[], empty?: TextKey, disabled = ro) => (
-    <label className="stacked">{t(label)}
+  const select = (
+    label: TextKey,
+    value: string,
+    onChange: (value: string) => void,
+    options: readonly { value: string; text: string }[],
+    empty?: TextKey,
+    disabled = ro,
+  ) => (
+    <label className="stacked">
+      {t(label)}
       <select className="cell-input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {empty !== undefined && <option value="">{t(empty)}</option>}
-        {options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.text}
+          </option>
+        ))}
       </select>
     </label>
   );
 
-  const methodOptions = (methods.data?.methods ?? []).filter((m) => m.isActive || String(m.id) === d.paymentMethodId).map((m) => ({ value: String(m.id), text: m.name }));
-  const warehouseOptions = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive || String(w.id) === d.defaultWarehouseId)
+  const methodOptions = (methods.data?.methods ?? [])
+    .filter((m) => m.isActive || String(m.id) === d.paymentMethodId)
+    .map((m) => ({ value: String(m.id), text: m.name }));
+  const warehouseOptions = (warehouses.data?.warehouses ?? [])
+    .filter((w) => w.isActive || String(w.id) === d.defaultWarehouseId)
     .map((w) => ({ value: String(w.id), text: `${w.code} · ${w.name}` }));
   const trades = trade.data;
-  const termOptions = (trades?.deliveryTerms ?? []).filter((x) => x.isActive || x.code === d.incoterm).map((x) => ({ value: x.code, text: `${x.code} · ${x.nameRo}` }));
-  const modeOptions = (trades?.transportModes ?? []).filter((x) => x.isActive || x.code === d.transportModeCode).map((x) => ({ value: x.code, text: `${x.code} · ${x.nameRo}` }));
-  const natureOptions = (trades?.transactionNatures ?? []).filter((x) => x.isActive || x.code === d.transactionNatureCode)
+  const termOptions = (trades?.deliveryTerms ?? [])
+    .filter((x) => x.isActive || x.code === d.incoterm)
+    .map((x) => ({ value: x.code, text: `${x.code} · ${x.nameRo}` }));
+  const modeOptions = (trades?.transportModes ?? [])
+    .filter((x) => x.isActive || x.code === d.transportModeCode)
+    .map((x) => ({ value: x.code, text: `${x.code} · ${x.nameRo}` }));
+  const natureOptions = (trades?.transactionNatures ?? [])
+    .filter((x) => x.isActive || x.code === d.transactionNatureCode)
     .map((x) => ({ value: x.code, text: `${x.code} · ${x.nameRo}` }));
 
   return (
@@ -238,22 +290,46 @@ function TermsForm({ partnerId, terms, canManage, canBlock }: {
 
       <h4 className="sec-h">{t('purch.st.orders')}</h4>
       <div className="grid g3">
-        {select('purch.st.channel', String(d.orderChannel), (v) => set({ orderChannel: Number(v) }),
-          [1, 2, 3].map((c) => ({ value: String(c), text: t(`purch.st.channel.${c}` as TextKey) })))}
-        <label className="stacked">{t('purch.st.orderEmail')}
-          <input className="cell-input" type="email" value={d.orderEmail} disabled={ro} maxLength={200} placeholder={terms.partnerEmail ?? ''}
-            onChange={(e) => set({ orderEmail: e.target.value })} />
+        {select(
+          'purch.st.channel',
+          String(d.orderChannel),
+          (v) => set({ orderChannel: Number(v) }),
+          [1, 2, 3].map((c) => ({ value: String(c), text: t(`purch.st.channel.${c}` as TextKey) })),
+        )}
+        <label className="stacked">
+          {t('purch.st.orderEmail')}
+          <input
+            className="cell-input"
+            type="email"
+            value={d.orderEmail}
+            disabled={ro}
+            maxLength={200}
+            placeholder={terms.partnerEmail ?? ''}
+            onChange={(e) => set({ orderEmail: e.target.value })}
+          />
           <span className="muted small">{t('purch.st.orderEmailHint')}</span>
         </label>
-        {select('purch.st.confirmation', d.confirmationRequired, (v) => set({ confirmationRequired: v as Draft['confirmationRequired'] }),
-          [{ value: 'yes', text: t('common.yes') }, { value: 'no', text: t('common.no') }], 'purch.st.companyDefault')}
+        {select(
+          'purch.st.confirmation',
+          d.confirmationRequired,
+          (v) => set({ confirmationRequired: v as Draft['confirmationRequired'] }),
+          [
+            { value: 'yes', text: t('common.yes') },
+            { value: 'no', text: t('common.no') },
+          ],
+          'purch.st.companyDefault',
+        )}
       </div>
-      <label className="check"><input type="checkbox" checked={d.autoEmailSupplier} disabled={ro} onChange={(e) => set({ autoEmailSupplier: e.target.checked })} />{t('purch.st.autoEmail')}</label>
+      <label className="check">
+        <input type="checkbox" checked={d.autoEmailSupplier} disabled={ro} onChange={(e) => set({ autoEmailSupplier: e.target.checked })} />
+        {t('purch.st.autoEmail')}
+      </label>
 
       <h4 className="sec-h">{t('purch.st.import')}</h4>
       <div className="grid g3">
         {select('purch.st.incoterm', d.incoterm, (v) => set({ incoterm: v }), termOptions, 'common.none')}
-        <label className="stacked">{t('purch.st.incotermPlace')}
+        <label className="stacked">
+          {t('purch.st.incotermPlace')}
           <input className="cell-input" value={d.incotermPlace} disabled={ro} maxLength={100} onChange={(e) => set({ incotermPlace: e.target.value })} />
         </label>
         {select('purch.st.transportMode', d.transportModeCode, (v) => set({ transportModeCode: v }), modeOptions, 'common.none')}
@@ -262,28 +338,53 @@ function TermsForm({ partnerId, terms, canManage, canBlock }: {
 
       <h4 className="sec-h">{t('purch.st.receipt')}</h4>
       <div className="grid g3">
-        {select('purch.st.requiresOrder', d.requiresOrder, (v) => set({ requiresOrder: v }),
-          [0, 1, 2].map((c) => ({ value: String(c), text: t(`purch.st.requiresOrder.${c}` as TextKey) })), 'purch.st.companyDefault')}
+        {select(
+          'purch.st.requiresOrder',
+          d.requiresOrder,
+          (v) => set({ requiresOrder: v }),
+          [0, 1, 2].map((c) => ({ value: String(c), text: t(`purch.st.requiresOrder.${c}` as TextKey) })),
+          'purch.st.companyDefault',
+        )}
         {numberInput('purch.st.tolerance', 'receiptTolerancePct', 'purch.st.companyDefaultHint')}
         {numberInput('purch.st.shelfLife', 'receiptMinShelfLifePct', 'purch.st.companyDefaultHint')}
       </div>
 
       <h4 className="sec-h">{t('purch.st.evaluation')}</h4>
       <div className="grid g3">
-        {select('purch.st.rating', d.rating, (v) => set({ rating: v }), [1, 2, 3, 4, 5].map((r) => ({ value: String(r), text: String(r) })), 'common.none')}
+        {select(
+          'purch.st.rating',
+          d.rating,
+          (v) => set({ rating: v }),
+          [1, 2, 3, 4, 5].map((r) => ({ value: String(r), text: String(r) })),
+          'common.none',
+        )}
       </div>
-      <label className="check"><input type="checkbox" checked={d.isCritical} disabled={ro} onChange={(e) => set({ isCritical: e.target.checked })} />{t('purch.st.critical')}</label>
-      <label className="stacked">{t('purch.st.notes')}
+      <label className="check">
+        <input type="checkbox" checked={d.isCritical} disabled={ro} onChange={(e) => set({ isCritical: e.target.checked })} />
+        {t('purch.st.critical')}
+      </label>
+      <label className="stacked">
+        {t('purch.st.notes')}
         <textarea className="cell-input" rows={2} value={d.notes} disabled={ro} maxLength={1000} onChange={(e) => set({ notes: e.target.value })} />
       </label>
 
       <fieldset className="danger-zone">
         <legend>{t('purch.st.block')}</legend>
-        <label className="check"><input type="checkbox" checked={d.isBlocked} disabled={ro || !canBlock} onChange={(e) => set({ isBlocked: e.target.checked })} />{t('purch.st.blocked')}</label>
+        <label className="check">
+          <input type="checkbox" checked={d.isBlocked} disabled={ro || !canBlock} onChange={(e) => set({ isBlocked: e.target.checked })} />
+          {t('purch.st.blocked')}
+        </label>
         {d.isBlocked && (
-          <label className="stacked">{t('purch.st.blockReason')}
-            <input className="cell-input" value={d.blockReason} disabled={ro || !canBlock} maxLength={300} aria-invalid={errors.blockReason !== undefined}
-              onChange={(e) => set({ blockReason: e.target.value })} />
+          <label className="stacked">
+            {t('purch.st.blockReason')}
+            <input
+              className="cell-input"
+              value={d.blockReason}
+              disabled={ro || !canBlock}
+              maxLength={300}
+              aria-invalid={errors.blockReason !== undefined}
+              onChange={(e) => set({ blockReason: e.target.value })}
+            />
             {fieldError('blockReason')}
           </label>
         )}
@@ -292,9 +393,17 @@ function TermsForm({ partnerId, terms, canManage, canBlock }: {
 
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setD(baseline)}>{t('common.cancel')}</button>
-          <button type="button" className="btn primary" disabled={(!dirty && terms.rowVersion != null) || saving || Object.keys(errors).length > 0}
-            onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setD(baseline)}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={(!dirty && terms.rowVersion != null) || saving || Object.keys(errors).length > 0}
+            onClick={() => void save()}
+          >
+            {t('common.save')}
+          </button>
         </div>
       )}
     </section>

@@ -32,8 +32,22 @@ async function warehouse(page: Page, headers: Record<string, string>): Promise<n
   const location = page1.lookups.locations[0]?.id ?? null;
   const created = await page.request.post('/api/inventory/warehouses', {
     headers,
-    data: { id: null, code, name: 'Depozit E2E Achiziții', locationId: location, kind: 1, valuationBasis: 1, retailPriceListId: null, thirdPartyId: null,
-      negativeStockPolicy: null, defaultCostCenterId: null, deliveryOrderMode: 0, returnWarehouseId: null, purpose: 1, rowVersion: null },
+    data: {
+      id: null,
+      code,
+      name: 'Depozit E2E Achiziții',
+      locationId: location,
+      kind: 1,
+      valuationBasis: 1,
+      retailPriceListId: null,
+      thirdPartyId: null,
+      negativeStockPolicy: null,
+      defaultCostCenterId: null,
+      deliveryOrderMode: 0,
+      returnWarehouseId: null,
+      purpose: 1,
+      rowVersion: null,
+    },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   return ((await created.json()) as { id: number }).id;
@@ -45,15 +59,31 @@ async function series(page: Page, headers: Record<string, string>) {
   const listed = await page.request.get(`/api/core/companies/${company}/number-series?year=${year}`, { headers });
   expect(listed.ok(), await listed.text()).toBeTruthy();
   const existing = (await listed.json()) as { documentTypeCode: string; branchId: number | null; isDefault: boolean; closedAt: string | null }[];
-  const needed = [['Purchasing.GoodsReceipt', 'E2ENIR', false], ['Purchasing.SupplierInvoice', 'E2EFF', false], ['Purchasing.SupplierReturn', 'E2ERT', true]] as const;
+  const needed = [
+    ['Purchasing.GoodsReceipt', 'E2ENIR', false],
+    ['Purchasing.SupplierInvoice', 'E2EFF', false],
+    ['Purchasing.SupplierReturn', 'E2ERT', true],
+  ] as const;
   for (const [documentTypeCode, prefix, isFiscal] of needed) {
     if (existing.some((s) => s.documentTypeCode === documentTypeCode && s.branchId === null && s.isDefault && s.closedAt === null)) {
       continue;
     }
     const created = await page.request.post(`/api/core/companies/${company}/number-series`, {
       headers,
-      data: { id: null, companyId: company, branchId: null, documentTypeCode, prefix, year, nextNumber: 1, padding: 6, isFiscal, isDefault: true, autoRollover: true,
-        rowVersion: null },
+      data: {
+        id: null,
+        companyId: company,
+        branchId: null,
+        documentTypeCode,
+        prefix,
+        year,
+        nextNumber: 1,
+        padding: 6,
+        isFiscal,
+        isDefault: true,
+        autoRollover: true,
+        rowVersion: null,
+      },
     });
     expect(created.ok(), await created.text()).toBeTruthy();
   }
@@ -67,17 +97,55 @@ export async function purchasingData(page: Page): Promise<PurchasingData> {
   const fiscalCode = newFiscalCode();
   const partner = await page.request.post('/api/core/partners', {
     headers,
-    data: { id: null, code: null, name: `Furnizor E2E ${stamp} SRL`, partnerType: 1, fiscalCode, isCustomer: false, isSupplier: true, partnerGroupId: null,
-      vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Fabricii 2', city: 'Cluj-Napoca', countyCode: 'CJ',
-      countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: null,
+      name: `Furnizor E2E ${stamp} SRL`,
+      partnerType: 1,
+      fiscalCode,
+      isCustomer: false,
+      isSupplier: true,
+      partnerGroupId: null,
+      vatPayer: true,
+      vatOnCollection: false,
+      anafInactive: false,
+      tradeRegisterNo: null,
+      address: 'Str. Fabricii 2',
+      city: 'Cluj-Napoca',
+      countyCode: 'CJ',
+      countryCode: 'RO',
+      postalCode: null,
+      phone: null,
+      email: null,
+      intraGroupCompanyId: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(partner.ok(), await partner.text()).toBeTruthy();
   const supplierId = ((await partner.json()) as { id: number }).id;
 
   const item = await page.request.post('/api/core/items', {
     headers,
-    data: { id: null, code: null, name: `Lanternă E2E ${stamp}`, itemType: 1, uomSetId: 1, defaultVatRateId: 1, itemGroupId: null, pricePrecision: null,
-      quantityPrecision: null, isStockable: true, cnCode: null, depositItemId: null, netWeightKg: null, grossWeightKg: null, volumeM3: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: null,
+      name: `Lanternă E2E ${stamp}`,
+      itemType: 1,
+      uomSetId: 1,
+      defaultVatRateId: 1,
+      itemGroupId: null,
+      pricePrecision: null,
+      quantityPrecision: null,
+      isStockable: true,
+      cnCode: null,
+      depositItemId: null,
+      netWeightKg: null,
+      grossWeightKg: null,
+      volumeM3: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(item.ok(), await item.text()).toBeTruthy();
   const itemId = ((await item.json()) as { id: number }).id;
@@ -98,10 +166,36 @@ export async function validatedReceipt(page: Page, data: PurchasingData, qty: nu
   const created = await page.request.post('/api/purchasing/receipts', {
     headers,
     data: {
-      id: null, transactionTypeId: null, partnerId: data.supplier.id, depotId: null, warehouseId: data.warehouse, receiptDate: today, currencyCode: 'RON', docKind: 1,
-      supplierDocNo: `E2E ${Date.now()}`, supplierDocDate: today, notes: null, rowVersion: null,
-      lines: [{ id: null, itemVariantId: data.variant, uomId: null, countedQty: qty, refusedQty: null, unitPrice: price, discountPct: null, vatRateId: null, costCenterId: null,
-        projectId: null, closeSourceRemainder: false, overToleranceReason: null, notes: null, tracking: null }],
+      id: null,
+      transactionTypeId: null,
+      partnerId: data.supplier.id,
+      depotId: null,
+      warehouseId: data.warehouse,
+      receiptDate: today,
+      currencyCode: 'RON',
+      docKind: 1,
+      supplierDocNo: `E2E ${Date.now()}`,
+      supplierDocDate: today,
+      notes: null,
+      rowVersion: null,
+      lines: [
+        {
+          id: null,
+          itemVariantId: data.variant,
+          uomId: null,
+          countedQty: qty,
+          refusedQty: null,
+          unitPrice: price,
+          discountPct: null,
+          vatRateId: null,
+          costCenterId: null,
+          projectId: null,
+          closeSourceRemainder: false,
+          overToleranceReason: null,
+          notes: null,
+          tracking: null,
+        },
+      ],
     },
   });
   expect(created.ok(), await created.text()).toBeTruthy();

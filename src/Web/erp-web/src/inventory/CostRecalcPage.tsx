@@ -19,7 +19,9 @@ export function CostRecalcPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.valuation')} › {t('menu.costRecalc')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.valuation')} › {t('menu.costRecalc')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.costRecalc')}</h1>
@@ -49,15 +51,21 @@ export function CostRecalcPage() {
                   <td>{isoToRo(q.fromDate)}</td>
                   <td className="small">{new Date(q.enqueuedAt).toLocaleString('ro-RO')}</td>
                   <td>
-                    <button type="button" className="btn ghost small" onClick={() => void (async () => {
-                      try {
-                        const changed = await valuationApi.recalculate(q);
-                        await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
-                        notify(t('inv.recalc.done', { count: changed }));
-                      } catch (e) {
-                        notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() =>
+                        void (async () => {
+                          try {
+                            const changed = await valuationApi.recalculate(q);
+                            await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
+                            notify(t('inv.recalc.done', { count: changed }));
+                          } catch (e) {
+                            notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+                          }
+                        })()
                       }
-                    })()}>
+                    >
                       {t('inv.recalc.run')}
                     </button>
                   </td>
@@ -85,7 +93,9 @@ export function CostRecalcPage() {
               <th scope="col">{t('inv.col.warehouse')}</th>
               <th scope="col">{t('inv.item.variant')}</th>
               <th scope="col">{t('inv.recalc.document')}</th>
-              <th scope="col" className="num">{t('inv.recalc.amount')}</th>
+              <th scope="col" className="num">
+                {t('inv.recalc.amount')}
+              </th>
               <th scope="col">{t('inv.recalc.inStock')}</th>
             </tr>
           </thead>

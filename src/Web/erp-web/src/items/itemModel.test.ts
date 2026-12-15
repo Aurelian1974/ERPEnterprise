@@ -3,8 +3,16 @@ import { flattenGroups } from '../config/NomenclaturesTab';
 import { effectiveLines } from './ItemForm';
 import { fromRo, groupPath, itemSearchQuery, percentText, toRo, type ItemGroup } from './itemApi';
 
-const group = (id: number, name: string, parentId: number | null, sortOrder = 10): ItemGroup =>
-  ({ id, code: `G${id}`, name, parentId, sortOrder, isActive: true, usageCount: 0, rowVersion: 'AA==' });
+const group = (id: number, name: string, parentId: number | null, sortOrder = 10): ItemGroup => ({
+  id,
+  code: `G${id}`,
+  name,
+  parentId,
+  sortOrder,
+  isActive: true,
+  usageCount: 0,
+  rowVersion: 'AA==',
+});
 
 describe('articolele (02.01, 3.3)', () => {
   const groups = [group(1, 'Băuturi', null), group(2, 'Ape minerale', 1), group(3, 'Sucuri', 1, 5), group(4, 'Alimente', null, 20)];
@@ -25,7 +33,11 @@ describe('articolele (02.01, 3.3)', () => {
       { uomId: 4, factorToBase: '480', isDefaultSales: false, isDefaultPurchase: true, isDefaultPos: false },
       { uomId: 1, factorToBase: '5', isDefaultSales: false, isDefaultPurchase: false, isDefaultPos: false },
     ]);
-    expect(lines.map((l) => [l.uomId, l.factorToBase, l.exception])).toEqual([[1, '1', false], [2, '12', true], [4, '480', true]]);
+    expect(lines.map((l) => [l.uomId, l.factorToBase, l.exception])).toEqual([
+      [1, '1', false],
+      [2, '12', true],
+      [4, '480', true],
+    ]);
   });
 
   it('procentele și numerele trec între formatul românesc și cel al API-ului', () => {
@@ -37,7 +49,12 @@ describe('articolele (02.01, 3.3)', () => {
   });
 
   it('căutarea omite filtrele goale și arată implicit doar articolele active', () => {
-    expect(itemSearchQuery({ search: ' apa ', isStockable: false, showInactive: false, page: 1 }))
-      .toEqual({ Search: 'apa', IsStockable: false, IsActive: true, Page: 1, PageSize: 50 });
+    expect(itemSearchQuery({ search: ' apa ', isStockable: false, showInactive: false, page: 1 })).toEqual({
+      Search: 'apa',
+      IsStockable: false,
+      IsActive: true,
+      Page: 1,
+      PageSize: 50,
+    });
   });
 });

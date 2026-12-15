@@ -26,21 +26,45 @@ async function validatedInvoice(page: Page): Promise<{ id: number; customer: str
   const customer = `${code} Client Retur SRL`;
   const created = await page.request.post('/api/core/partners', {
     headers,
-    data: { id: null, code: null, name: customer, partnerType: 1, fiscalCode: newFiscalCode(), isCustomer: true, isSupplier: false, partnerGroupId: null,
-      vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Memorandumului 1', city: 'Cluj-Napoca', countyCode: 'CJ',
-      countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: null,
+      name: customer,
+      partnerType: 1,
+      fiscalCode: newFiscalCode(),
+      isCustomer: true,
+      isSupplier: false,
+      partnerGroupId: null,
+      vatPayer: true,
+      vatOnCollection: false,
+      anafInactive: false,
+      tradeRegisterNo: null,
+      address: 'Str. Memorandumului 1',
+      city: 'Cluj-Napoca',
+      countyCode: 'CJ',
+      countryCode: 'RO',
+      postalCode: null,
+      phone: null,
+      email: null,
+      intraGroupCompanyId: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   const { id: partnerId } = (await created.json()) as { id: number };
 
-  const get = async <T,>(url: string) => {
+  const get = async <T>(url: string) => {
     const response = await page.request.get(url, { headers });
     expect(response.ok(), await response.text()).toBeTruthy();
     return (await response.json()) as T;
   };
-  const transaction = (await get<{ transactions: { id: number; code: string; isActive: boolean }[] }>('/api/core/transaction-types')).transactions
-    .find((x) => x.code === 'FV-MAN' && x.isActive);
-  const lookups = await get<{ vatRates: { id: number; code: string; validTo: string | null }[]; units: { id: number; isActive: boolean }[] }>('/api/core/items/lookups');
+  const transaction = (await get<{ transactions: { id: number; code: string; isActive: boolean }[] }>('/api/core/transaction-types')).transactions.find(
+    (x) => x.code === 'FV-MAN' && x.isActive,
+  );
+  const lookups = await get<{ vatRates: { id: number; code: string; validTo: string | null }[]; units: { id: number; isActive: boolean }[] }>(
+    '/api/core/items/lookups',
+  );
   const rate = lookups.vatRates.find((x) => x.code.startsWith('S21') && x.validTo === null);
   const uom = lookups.units.find((x) => x.isActive);
   expect(transaction, 'tranzacția FV-MAN').toBeDefined();
@@ -50,11 +74,38 @@ async function validatedInvoice(page: Page): Promise<{ id: number; customer: str
   const today = new Date().toISOString().slice(0, 10);
   const saved = await page.request.post('/api/sales/invoices', {
     headers,
-    data: { id: null, transactionTypeId: transaction?.id, docDate: today, partnerId, currencyCode: 'RON', paymentTermDays: 30, paymentMethodId: null,
-      paymentScheduleTemplateId: null, customerOrderRef: null, contractRef: null, buyerReference: null, notes: null, warehouseId: null, deliveryPointId: null,
-      lines: [{ salesOrderLineId: null, itemVariantId: null, serviceText: 'Servicii de amenajare', uomId: uom?.id, qty: 10, unitPrice: 100, discountPct: null,
-        vatRateId: rate?.id, customerItemCode: null, lots: null }],
-      removeLineIds: null, rowVersion: null },
+    data: {
+      id: null,
+      transactionTypeId: transaction?.id,
+      docDate: today,
+      partnerId,
+      currencyCode: 'RON',
+      paymentTermDays: 30,
+      paymentMethodId: null,
+      paymentScheduleTemplateId: null,
+      customerOrderRef: null,
+      contractRef: null,
+      buyerReference: null,
+      notes: null,
+      warehouseId: null,
+      deliveryPointId: null,
+      lines: [
+        {
+          salesOrderLineId: null,
+          itemVariantId: null,
+          serviceText: 'Servicii de amenajare',
+          uomId: uom?.id,
+          qty: 10,
+          unitPrice: 100,
+          discountPct: null,
+          vatRateId: rate?.id,
+          customerItemCode: null,
+          lots: null,
+        },
+      ],
+      removeLineIds: null,
+      rowVersion: null,
+    },
   });
   expect(saved.ok(), await saved.text()).toBeTruthy();
   const draft = (await saved.json()) as { id: number; rowVersion: string };
@@ -73,7 +124,7 @@ test('Diferența de preț: nota de credit se creează din factură, se valideaz�
   await page.getByRole('button', { name: 'Creează nota de credit' }).click();
   await expect(page.getByText('Scrieți diferența de preț pe cel puțin o linie.')).toBeVisible();
   const reason = page.getByLabel('Motiv *');
-  await reason.selectOption(await reason.locator('option').filter({ hasText: 'Preț greșit' }).first().getAttribute('value') ?? { index: 1 });
+  await reason.selectOption((await reason.locator('option').filter({ hasText: 'Preț greșit' }).first().getAttribute('value')) ?? { index: 1 });
   await page.getByLabel('Diferență de preț 1').fill('10');
   await expect(page.getByText(/Valoare creditată \(estimare\): -100,00 RON/)).toBeVisible();
   await page.getByRole('button', { name: 'Creează nota de credit' }).click();
@@ -102,7 +153,7 @@ test('Stornează și refacturează: factura devine stornată, nota e validată, 
   await page.getByRole('button', { name: 'Stornează și refacturează' }).click();
   const form = page.locator('.reason-form');
   const reason = form.getByRole('combobox');
-  await reason.selectOption(await reason.locator('option').filter({ hasText: 'Eroare de facturare' }).first().getAttribute('value') ?? { index: 1 });
+  await reason.selectOption((await reason.locator('option').filter({ hasText: 'Eroare de facturare' }).first().getAttribute('value')) ?? { index: 1 });
   await form.getByRole('button', { name: 'Stornează și refacturează' }).click();
   await expect(toast(page, /Factura a fost stornată cu .+; factura nouă e în ciornă\./)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/vanzari/facturi/(?!${invoice.id}$)\\d+$`));

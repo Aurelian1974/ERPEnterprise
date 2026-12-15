@@ -67,19 +67,37 @@ export function applyPlaceToAll(lines: readonly TransferLineDraft[]): TransferLi
     return [];
   }
   return lines.map((l) => ({
-    ...l, locationId: first.locationId, responsibleEmployeeId: first.responsibleEmployeeId, costCenterId: first.costCenterId, custodyId: first.custodyId,
+    ...l,
+    locationId: first.locationId,
+    responsibleEmployeeId: first.responsibleEmployeeId,
+    costCenterId: first.costCenterId,
+    custodyId: first.custodyId,
   }));
 }
 
 /** Adauga fisele din selectia in masa, fara dubluri; locul nou porneste de la cel curent. */
-export function addCandidates(lines: readonly TransferLineDraft[], candidates: readonly TransferCandidate[], describe: (c: TransferCandidate) => string)
-  : TransferLineDraft[] {
+export function addCandidates(
+  lines: readonly TransferLineDraft[],
+  candidates: readonly TransferCandidate[],
+  describe: (c: TransferCandidate) => string,
+): TransferLineDraft[] {
   const present = new Set(lines.map((l) => l.assetId));
-  return [...lines, ...candidates.filter((c) => !present.has(c.assetId)).map((c) => ({
-    assetId: c.assetId, inventoryNumber: c.inventoryNumber, name: c.name, from: describe(c), locationId: c.locationId ?? null,
-    responsibleEmployeeId: c.responsibleEmployeeId ?? null, costCenterId: c.costCenterId ?? null, departmentId: c.departmentId ?? null,
-    custodyId: c.custodyId ?? null,
-  }))];
+  return [
+    ...lines,
+    ...candidates
+      .filter((c) => !present.has(c.assetId))
+      .map((c) => ({
+        assetId: c.assetId,
+        inventoryNumber: c.inventoryNumber,
+        name: c.name,
+        from: describe(c),
+        locationId: c.locationId ?? null,
+        responsibleEmployeeId: c.responsibleEmployeeId ?? null,
+        costCenterId: c.costCenterId ?? null,
+        departmentId: c.departmentId ?? null,
+        custodyId: c.custodyId ?? null,
+      })),
+  ];
 }
 
 /** Fisa unei etichete scanate pe bon: id-ul, sau cheia erorii (nu e pe bon / deja primita). Numarul se compara fara majuscule. */
@@ -102,9 +120,13 @@ export function useTransfers(status: number | undefined, unconfirmed: boolean) {
   return useQuery({
     queryKey: transferKeys.list(status, unconfirmed),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/transfers', {
-      params: { query: { ...(status === undefined ? {} : { status }), ...(unconfirmed ? { unconfirmed } : {}) } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/transfers', {
+          params: { query: { ...(status === undefined ? {} : { status }), ...(unconfirmed ? { unconfirmed } : {}) } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -117,41 +139,86 @@ export function useTransfer(id: number | undefined) {
 }
 
 const lineBody = (l: TransferLineDraft) => ({
-  assetId: l.assetId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId, costCenterId: l.costCenterId, departmentId: l.departmentId,
+  assetId: l.assetId,
+  locationId: l.locationId,
+  responsibleEmployeeId: l.responsibleEmployeeId,
+  costCenterId: l.costCenterId,
+  departmentId: l.departmentId,
   custodyId: l.custodyId,
 });
 
 export const transferApi = {
   candidates: async (date: string, employeeId: number | null, locationId: number | null, assetId: number | null = null) =>
-    unwrap(await api.GET('/api/fixed-assets/transfers/candidates', {
-      params: {
-        query: { date, ...(employeeId === null ? {} : { employeeId }), ...(locationId === null ? {} : { locationId }), ...(assetId === null ? {} : { assetId }) },
-      },
-    })),
-  findAsset: async (search: string) => unwrap(await api.GET('/api/fixed-assets/assets', { params: { query: { Search: search, Scope: 1, Page: 1, PageSize: 20 } } })),
-  create: async (draft: TransferDraft) => unwrap(await api.POST('/api/fixed-assets/transfers', {
-    body: {
-      transactionTypeId: draft.transactionTypeId ?? 0, documentDate: draft.date, reasonId: draft.reasonId, fromEmployeeId: draft.fromEmployeeId,
-      toEmployeeId: draft.toEmployeeId, notes: draft.notes.trim() === '' ? null : draft.notes.trim(), lines: draft.lines.map(lineBody),
-    },
-  })),
-  save: async (id: number, draft: TransferDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/transfers/{id}', {
-    params: { path: { id } },
-    body: {
-      id, documentDate: draft.date, reasonId: draft.reasonId, fromEmployeeId: draft.fromEmployeeId, toEmployeeId: draft.toEmployeeId,
-      notes: draft.notes.trim() === '' ? null : draft.notes.trim(), lines: draft.lines.map(lineBody), rowVersion,
-    },
-  })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/transfers/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  receipt: async (id: number, assetIds: readonly number[] | null, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/transfers/{id}/receipt', {
-    params: { path: { id } }, body: { id, assetIds: assetIds === null ? null : [...assetIds], rowVersion },
-  })),
-  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) => unwrap(await api.POST('/api/fixed-assets/transfers/{id}/reverse', {
-    params: { path: { id } }, body: { id, reason, reversalDate, rowVersion },
-  })),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/transfers/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+    unwrap(
+      await api.GET('/api/fixed-assets/transfers/candidates', {
+        params: {
+          query: {
+            date,
+            ...(employeeId === null ? {} : { employeeId }),
+            ...(locationId === null ? {} : { locationId }),
+            ...(assetId === null ? {} : { assetId }),
+          },
+        },
+      }),
+    ),
+  findAsset: async (search: string) =>
+    unwrap(await api.GET('/api/fixed-assets/assets', { params: { query: { Search: search, Scope: 1, Page: 1, PageSize: 20 } } })),
+  create: async (draft: TransferDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/transfers', {
+        body: {
+          transactionTypeId: draft.transactionTypeId ?? 0,
+          documentDate: draft.date,
+          reasonId: draft.reasonId,
+          fromEmployeeId: draft.fromEmployeeId,
+          toEmployeeId: draft.toEmployeeId,
+          notes: draft.notes.trim() === '' ? null : draft.notes.trim(),
+          lines: draft.lines.map(lineBody),
+        },
+      }),
+    ),
+  save: async (id: number, draft: TransferDraft, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/transfers/{id}', {
+        params: { path: { id } },
+        body: {
+          id,
+          documentDate: draft.date,
+          reasonId: draft.reasonId,
+          fromEmployeeId: draft.fromEmployeeId,
+          toEmployeeId: draft.toEmployeeId,
+          notes: draft.notes.trim() === '' ? null : draft.notes.trim(),
+          lines: draft.lines.map(lineBody),
+          rowVersion,
+        },
+      }),
+    ),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/transfers/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  receipt: async (id: number, assetIds: readonly number[] | null, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/transfers/{id}/receipt', {
+        params: { path: { id } },
+        body: { id, assetIds: assetIds === null ? null : [...assetIds], rowVersion },
+      }),
+    ),
+  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/transfers/{id}/reverse', {
+        params: { path: { id } },
+        body: { id, reason, reversalDate, rowVersion },
+      }),
+    ),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/transfers/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
 };

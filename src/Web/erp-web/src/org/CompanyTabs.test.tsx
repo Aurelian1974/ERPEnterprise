@@ -12,9 +12,21 @@ vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => nu
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const version = {
-  id: 1, validFrom: '1900-01-01', validTo: null, name: 'Exemplu SRL', vatPayer: true, vatOnCollection: false, tradeRegisterNo: 'J40/1234/2015',
-  shareCapital: '12345678901234.50', address: 'Str. 1', city: 'București', countyCode: 'B', countryCode: 'RO', postalCode: null,
-  modifiedByName: 'Ana', modifiedAt: '2026-11-01T10:00:00Z',
+  id: 1,
+  validFrom: '1900-01-01',
+  validTo: null,
+  name: 'Exemplu SRL',
+  vatPayer: true,
+  vatOnCollection: false,
+  tradeRegisterNo: 'J40/1234/2015',
+  shareCapital: '12345678901234.50',
+  address: 'Str. 1',
+  city: 'București',
+  countyCode: 'B',
+  countryCode: 'RO',
+  postalCode: null,
+  modifiedByName: 'Ana',
+  modifiedAt: '2026-11-01T10:00:00Z',
 };
 
 function renderTab(node: React.ReactNode) {

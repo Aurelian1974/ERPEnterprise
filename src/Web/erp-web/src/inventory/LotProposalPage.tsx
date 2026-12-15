@@ -41,7 +41,9 @@ export function LotProposalPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.lotProposal')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stock')} › {t('menu.lotProposal')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.lotProposal')}</h1>
@@ -50,14 +52,22 @@ export function LotProposalPage() {
       </div>
       <section className="card">
         <div className="chips-row report-filters">
-          <label className="picker"><span className="muted small">{t('inv.col.warehouse')}</span>
-            <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} /></label>
-          <label className="picker"><span className="muted small">{t('inv.sr.sku')}</span>
-            <VariantPicker value={variant} onChange={setVariant} /></label>
-          <label className="picker"><span className="muted small">{t('inv.prop.qty')}</span>
-            <input className="cell-input num" inputMode="decimal" aria-label={t('inv.prop.qty')} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
-          <label className="picker"><span className="muted small">{t('inv.prop.customer')}</span>
-            <PartnerPicker value={customer} onChange={setCustomer} placeholder={t('inv.prop.customer')} /></label>
+          <label className="picker">
+            <span className="muted small">{t('inv.col.warehouse')}</span>
+            <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
+          </label>
+          <label className="picker">
+            <span className="muted small">{t('inv.sr.sku')}</span>
+            <VariantPicker value={variant} onChange={setVariant} />
+          </label>
+          <label className="picker">
+            <span className="muted small">{t('inv.prop.qty')}</span>
+            <input className="cell-input num" inputMode="decimal" aria-label={t('inv.prop.qty')} value={qty} onChange={(e) => setQty(e.target.value)} />
+          </label>
+          <label className="picker">
+            <span className="muted small">{t('inv.prop.customer')}</span>
+            <PartnerPicker value={customer} onChange={setCustomer} placeholder={t('inv.prop.customer')} />
+          </label>
           <label className="picker">
             <span className="muted small">{t('inv.prop.delivery')}</span>
             <DateInput value={date} onChange={setDate} />
@@ -72,10 +82,16 @@ export function LotProposalPage() {
             <tr>
               <th scope="col">{t('inv.prop.lotCku')}</th>
               <th scope="col">{t('inv.lot.expiry')}</th>
-              <th scope="col" className="num">{t('inv.exp.days')}</th>
+              <th scope="col" className="num">
+                {t('inv.exp.days')}
+              </th>
               <th scope="col">{t('inv.prop.status')}</th>
-              <th scope="col" className="num">{t('inv.lot.inStock')}</th>
-              <th scope="col" className="num">{t('inv.prop.proposed')}</th>
+              <th scope="col" className="num">
+                {t('inv.lot.inStock')}
+              </th>
+              <th scope="col" className="num">
+                {t('inv.prop.proposed')}
+              </th>
               <th scope="col">{t('inv.lot.why')}</th>
             </tr>
           </thead>
@@ -86,14 +102,25 @@ export function LotProposalPage() {
               const reason = exclusionReason(l, allocations, l.lotId);
               return (
                 <tr key={l.lotId}>
-                  <td><code>{l.lotCode}</code><div className="muted small">{l.ckuCode}</div></td>
+                  <td>
+                    <code>{l.lotCode}</code>
+                    <div className="muted small">{l.ckuCode}</div>
+                  </td>
                   <td>{l.expiryDate == null ? '—' : isoToRo(l.expiryDate)}</td>
                   <td className="num">{l.daysLeft ?? '—'}</td>
-                  <td><span className={`pill ${lotStatusTone(l.status)}`}>{t(lotStatusLabel(l.status))}</span></td>
-                  <td className="num">{qtyToRo(l.qtyOnHand)}</td>
-                  <td className="num"><strong>{allocation === undefined ? '—' : qtyToRo(allocation.qtyBase)}</strong></td>
                   <td>
-                    {order !== undefined && <><span className="pill ok">{order}</span> {t(allocation?.isFirstChoice === true ? 'inv.prop.first' : 'inv.prop.completes')}</>}
+                    <span className={`pill ${lotStatusTone(l.status)}`}>{t(lotStatusLabel(l.status))}</span>
+                  </td>
+                  <td className="num">{qtyToRo(l.qtyOnHand)}</td>
+                  <td className="num">
+                    <strong>{allocation === undefined ? '—' : qtyToRo(allocation.qtyBase)}</strong>
+                  </td>
+                  <td>
+                    {order !== undefined && (
+                      <>
+                        <span className="pill ok">{order}</span> {t(allocation?.isFirstChoice === true ? 'inv.prop.first' : 'inv.prop.completes')}
+                      </>
+                    )}
                     {reason !== undefined && <span className={`pill ${reason === 'inv.prop.notNeeded' ? 'off' : 'bad'}`}>{t(reason)}</span>}
                   </td>
                 </tr>
@@ -101,10 +128,18 @@ export function LotProposalPage() {
             })}
             {rows.length > 0 && (
               <tr>
-                <td colSpan={4}><strong>{t('inv.prop.total')}</strong></td>
-                <td className="num"><strong>{qtyToRo(rows.reduce((s, l) => s + Number(l.qtyOnHand), 0))}</strong></td>
-                <td className="num"><strong>{qtyToRo(proposed)}</strong></td>
-                <td>{proposed < Number(qtyApi || 0) ? <span className="pill bad">{t('inv.prop.short', { qty: qtyToRo(Number(qtyApi) - proposed) })}</span> : null}</td>
+                <td colSpan={4}>
+                  <strong>{t('inv.prop.total')}</strong>
+                </td>
+                <td className="num">
+                  <strong>{qtyToRo(rows.reduce((s, l) => s + Number(l.qtyOnHand), 0))}</strong>
+                </td>
+                <td className="num">
+                  <strong>{qtyToRo(proposed)}</strong>
+                </td>
+                <td>
+                  {proposed < Number(qtyApi || 0) ? <span className="pill bad">{t('inv.prop.short', { qty: qtyToRo(Number(qtyApi) - proposed) })}</span> : null}
+                </td>
               </tr>
             )}
           </tbody>

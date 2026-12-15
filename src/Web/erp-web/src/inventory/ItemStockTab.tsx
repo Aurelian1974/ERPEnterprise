@@ -3,7 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import {
-  inventoryApi, inventoryKeys, methodLabel, quantityForApi, quantityForInput, quantityPattern, trackingLabel, useItemStock, ValuationMethod, type ItemStockTab as ItemStockTabData,
+  inventoryApi,
+  inventoryKeys,
+  methodLabel,
+  quantityForApi,
+  quantityForInput,
+  quantityPattern,
+  trackingLabel,
+  useItemStock,
+  ValuationMethod,
+  type ItemStockTab as ItemStockTabData,
 } from './inventoryApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
@@ -60,21 +69,31 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
         <label className="field">
           <span className="label">{t('inv.item.method')}</span>
           <select className="cell-input" value={method} disabled={configured} onChange={(e) => setMethod(Number(e.target.value))}>
-            {methods.map((m) => <option key={m} value={m}>{t(methodLabel(m))}</option>)}
+            {methods.map((m) => (
+              <option key={m} value={m}>
+                {t(methodLabel(m))}
+              </option>
+            ))}
           </select>
           {configured && <span className="muted small">{t('inv.item.methodLocked')}</span>}
         </label>
         <label className="field">
           <span className="label">{t('inv.item.tracking')}</span>
           <select className="cell-input" value={tracking} onChange={(e) => setTracking(Number(e.target.value))}>
-            {trackings.map((m) => <option key={m} value={m}>{t(trackingLabel(m))}</option>)}
+            {trackings.map((m) => (
+              <option key={m} value={m}>
+                {t(trackingLabel(m))}
+              </option>
+            ))}
           </select>
         </label>
         <label className="field">
           <span className="label">{t('inv.item.defaultWarehouse')}</span>
           <select className="cell-input" value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
             <option value="">{t('common.none')}</option>
-            {data.defaultWarehouses.map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+            {data.defaultWarehouses.map((w) => (
+              <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+            ))}
           </select>
         </label>
         <label className="field">
@@ -91,12 +110,26 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
       </fieldset>
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!validQuantity(min) || !validQuantity(max)}
-            onClick={() => void run(() => inventoryApi.saveItemStock({
-              itemId, defaultWarehouseId: warehouse === '' ? null : Number(warehouse), valuationMethod: method, trackingMode: tracking,
-              minQty: quantityForApi(min), maxQty: quantityForApi(max), replenishmentMethod: null, isBlockedForIssue: blocked,
-              rowVersion: company.rowVersion ?? null,
-            }))}>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!validQuantity(min) || !validQuantity(max)}
+            onClick={() =>
+              void run(() =>
+                inventoryApi.saveItemStock({
+                  itemId,
+                  defaultWarehouseId: warehouse === '' ? null : Number(warehouse),
+                  valuationMethod: method,
+                  trackingMode: tracking,
+                  minQty: quantityForApi(min),
+                  maxQty: quantityForApi(max),
+                  replenishmentMethod: null,
+                  isBlockedForIssue: blocked,
+                  rowVersion: company.rowVersion ?? null,
+                }),
+              )
+            }
+          >
             {t('common.save')}
           </button>
         </div>
@@ -113,7 +146,11 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
               <th scope="col">{t('inv.item.min')}</th>
               <th scope="col">{t('inv.item.max')}</th>
               <th scope="col">{t('inv.item.blocks')}</th>
-              {canManage && <th scope="col"><span className="sr-only">{t('inv.depots.remove')}</span></th>}
+              {canManage && (
+                <th scope="col">
+                  <span className="sr-only">{t('inv.depots.remove')}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -142,23 +179,62 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
         <div className="chips-row">
           <select className="chip" aria-label={t('inv.col.warehouse')} value={rowWarehouse} onChange={(e) => setRowWarehouse(e.target.value)}>
             <option value="">{t('inv.col.warehouse')}</option>
-            {data.defaultWarehouses.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}
+            {data.defaultWarehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.code}
+              </option>
+            ))}
           </select>
           <select className="chip" aria-label={t('inv.item.variant')} value={rowVariant} onChange={(e) => setRowVariant(e.target.value)}>
             <option value="">{t('inv.item.allVariants')}</option>
-            {data.variants.map((v) => <option key={v.id} value={v.id}>{v.code}</option>)}
+            {data.variants.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.code}
+              </option>
+            ))}
           </select>
-          <input className="cell-input num" placeholder={t('inv.item.min')} aria-label={t('inv.item.min')} value={rowMin} onChange={(e) => setRowMin(e.target.value)} />
-          <input className="cell-input num" placeholder={t('inv.item.max')} aria-label={t('inv.item.max')} value={rowMax} onChange={(e) => setRowMax(e.target.value)} />
-          <button type="button" className="btn ghost" disabled={rowWarehouse === '' || !validQuantity(rowMin) || !validQuantity(rowMax)}
-            onClick={() => void run(() => inventoryApi.saveItemWarehouse({
-              id: null, warehouseId: Number(rowWarehouse), itemId, itemVariantId: rowVariant === '' ? null : Number(rowVariant), minQty: quantityForApi(rowMin),
-              maxQty: quantityForApi(rowMax), reorderQty: null, replenishmentMethod: null, isBlockedForIssue: false, isBlockedForReceipt: false,
-              isListed: true, rowVersion: null,
-            }), () => {
-              setRowMin('');
-              setRowMax('');
-            })}>
+          <input
+            className="cell-input num"
+            placeholder={t('inv.item.min')}
+            aria-label={t('inv.item.min')}
+            value={rowMin}
+            onChange={(e) => setRowMin(e.target.value)}
+          />
+          <input
+            className="cell-input num"
+            placeholder={t('inv.item.max')}
+            aria-label={t('inv.item.max')}
+            value={rowMax}
+            onChange={(e) => setRowMax(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={rowWarehouse === '' || !validQuantity(rowMin) || !validQuantity(rowMax)}
+            onClick={() =>
+              void run(
+                () =>
+                  inventoryApi.saveItemWarehouse({
+                    id: null,
+                    warehouseId: Number(rowWarehouse),
+                    itemId,
+                    itemVariantId: rowVariant === '' ? null : Number(rowVariant),
+                    minQty: quantityForApi(rowMin),
+                    maxQty: quantityForApi(rowMax),
+                    reorderQty: null,
+                    replenishmentMethod: null,
+                    isBlockedForIssue: false,
+                    isBlockedForReceipt: false,
+                    isListed: true,
+                    rowVersion: null,
+                  }),
+                () => {
+                  setRowMin('');
+                  setRowMax('');
+                },
+              )
+            }
+          >
             {t('inv.item.addThreshold')}
           </button>
         </div>

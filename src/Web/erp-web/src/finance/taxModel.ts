@@ -21,7 +21,10 @@ export function previousMonth(iso: string): string {
  * declarative completate manual cu motiv (regularizarile cerute de lege, soldul reportat; C4.2b) si totalurile.
  */
 export function d300Sections(lines: readonly TaxLine[]): {
-  readonly sales: readonly TaxLine[]; readonly purchases: readonly TaxLine[]; readonly adjustments: readonly TaxLine[]; readonly manual: readonly TaxLine[];
+  readonly sales: readonly TaxLine[];
+  readonly purchases: readonly TaxLine[];
+  readonly adjustments: readonly TaxLine[];
+  readonly manual: readonly TaxLine[];
   readonly totals: readonly TaxLine[];
   readonly prorataPercent: string | undefined;
 } {
@@ -36,7 +39,9 @@ export function d300Sections(lines: readonly TaxLine[]): {
 }
 
 /** Randurile unui tip de operatiune: baza si TVA-ul pe acelasi rand de tabel. */
-export function pairRows(lines: readonly TaxLine[]): readonly { readonly rowCode: string; readonly label: string; readonly base: string; readonly vat: string }[] {
+export function pairRows(
+  lines: readonly TaxLine[],
+): readonly { readonly rowCode: string; readonly label: string; readonly base: string; readonly vat: string }[] {
   const codes = [...new Set(lines.map((l) => l.rowCode))];
   return codes.map((code) => {
     const of = (column: string) => lines.find((l) => l.rowCode === code && l.columnCode === column);
@@ -47,7 +52,10 @@ export function pairRows(lines: readonly TaxLine[]): readonly { readonly rowCode
 
 /** Numaratorile din antetul calendarului (macheta c4-01): de depus, de verificat, gata de depus, depuse (sumele raman text, fara calcule in browser). */
 export function calendarSummary(items: readonly CalendarItem[]): {
-  readonly toFile: number; readonly review: number; readonly ready: number; readonly filed: number;
+  readonly toFile: number;
+  readonly review: number;
+  readonly ready: number;
+  readonly filed: number;
 } {
   return {
     toFile: items.filter((i) => (i.status ?? 0) < 4).length,

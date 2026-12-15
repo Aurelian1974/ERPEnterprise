@@ -12,7 +12,12 @@ describe('subvențiile pentru investiții', () => {
 
   it('trimite contul, valoarea și observațiile goale ca null', () => {
     expect(subsidyBody(7, { subsidyAccount: '4752', amount: '6.000,50', grantDate: '2026-12-01', documentRef: ' C-1 ', notes: ' ' })).toEqual({
-      assetId: 7, subsidyAccount: '4752', amount: 6000.5, grantDate: '2026-12-01', documentRef: 'C-1', notes: null,
+      assetId: 7,
+      subsidyAccount: '4752',
+      amount: 6000.5,
+      grantDate: '2026-12-01',
+      documentRef: 'C-1',
+      notes: null,
     });
   });
 });

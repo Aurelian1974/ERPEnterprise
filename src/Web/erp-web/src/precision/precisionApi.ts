@@ -34,7 +34,7 @@ export const ROUNDING_MODES = [1, 0, 2, 3, 4] as const;
 export function previewLine(quantity: number, price: number, priceDecimals: number, quantityDecimals: number) {
   const round = (value: number, decimals: number) => {
     const factor = 10 ** decimals;
-    return Math.sign(value) * Math.round(Math.abs(value) * factor + Number.EPSILON) / factor;
+    return (Math.sign(value) * Math.round(Math.abs(value) * factor + Number.EPSILON)) / factor;
   };
   const p = round(price, priceDecimals);
   const q = round(quantity, quantityDecimals);

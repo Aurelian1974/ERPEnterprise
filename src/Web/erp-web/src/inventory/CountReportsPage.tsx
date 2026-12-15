@@ -26,7 +26,9 @@ export function CountReportsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.countSection')} › {t('menu.countReports')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.countSection')} › {t('menu.countReports')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.countReports')}</h1>
@@ -38,7 +40,11 @@ export function CountReportsPage() {
           <h2 className="form-title">{t('inv.rep.statusTitle')}</h2>
           <div className="chips-row">
             <select className="chip" aria-label={t('inv.rep.year')} value={year} onChange={(e) => setYear(Number(e.target.value))}>
-              {[0, 1, 2, 3].map((d) => <option key={d} value={now.getFullYear() - d}>{now.getFullYear() - d}</option>)}
+              {[0, 1, 2, 3].map((d) => (
+                <option key={d} value={now.getFullYear() - d}>
+                  {now.getFullYear() - d}
+                </option>
+              ))}
             </select>
             {missing > 0 && <span className="pill warn">{t('inv.rep.missing', { count: missing })}</span>}
           </div>
@@ -49,18 +55,34 @@ export function CountReportsPage() {
                 <th scope="col">{t('inv.col.warehouse')}</th>
                 <th scope="col">{t('inv.rep.lastCount')}</th>
                 <th scope="col">{t('inv.count.type')}</th>
-                <th scope="col" className="num">{t('inv.diff.plus')}</th>
-                <th scope="col" className="num">{t('inv.diff.minus')}</th>
-                <th scope="col" className="num">{t('inv.rep.inYear')}</th>
-                <th scope="col" className="num">{t('inv.rep.open')}</th>
+                <th scope="col" className="num">
+                  {t('inv.diff.plus')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.diff.minus')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.rep.inYear')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.rep.open')}
+                </th>
               </tr>
             </thead>
             <tbody>
               {(status.data ?? []).map((r) => (
                 <tr key={r.warehouseId}>
                   <td>{`${r.warehouseCode} · ${r.warehouseName}`}</td>
-                  <td>{r.lastCountId == null ? <span className="pill warn">{t('inv.rep.never')}</span>
-                    : <><Link to={`/stocuri/inventar?id=${r.lastCountId}`}>{r.lastNumber}</Link>{r.lastReferenceAt == null ? '' : ` · ${formatDate(new Date(r.lastReferenceAt))}`}</>}</td>
+                  <td>
+                    {r.lastCountId == null ? (
+                      <span className="pill warn">{t('inv.rep.never')}</span>
+                    ) : (
+                      <>
+                        <Link to={`/stocuri/inventar?id=${r.lastCountId}`}>{r.lastNumber}</Link>
+                        {r.lastReferenceAt == null ? '' : ` · ${formatDate(new Date(r.lastReferenceAt))}`}
+                      </>
+                    )}
+                  </td>
                   <td>{r.lastCountType == null ? '—' : t(countTypeLabel(r.lastCountType))}</td>
                   <td className="num">{money(r.lastPlusValue)}</td>
                   <td className="num">{money(r.lastMinusValue)}</td>
@@ -76,8 +98,14 @@ export function CountReportsPage() {
         <div className="node-form">
           <h2 className="form-title">{t('inv.rep.accuracyTitle')}</h2>
           <div className="chips-row">
-            <label className="picker"><span className="muted small">{t('inv.rep.from')}</span><DateInput value={from} onChange={setFrom} /></label>
-            <label className="picker"><span className="muted small">{t('inv.rep.to')}</span><DateInput value={to} onChange={setTo} /></label>
+            <label className="picker">
+              <span className="muted small">{t('inv.rep.from')}</span>
+              <DateInput value={from} onChange={setFrom} />
+            </label>
+            <label className="picker">
+              <span className="muted small">{t('inv.rep.to')}</span>
+              <DateInput value={to} onChange={setTo} />
+            </label>
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           </div>
           {accuracy.isError && <LoadError message={accuracy.error.message} onRetry={() => void accuracy.refetch()} />}
@@ -87,11 +115,21 @@ export function CountReportsPage() {
               <tr>
                 <th scope="col">{t('inv.col.warehouse')}</th>
                 <th scope="col">{t('inv.rep.month')}</th>
-                <th scope="col" className="num">{t('inv.rep.counts')}</th>
-                <th scope="col" className="num">{t('inv.rep.keyLines')}</th>
-                <th scope="col" className="num">{t('inv.rep.accuracy')}</th>
-                <th scope="col" className="num">{t('inv.rep.absDiff')}</th>
-                <th scope="col" className="num">{t('inv.rep.netDiff')}</th>
+                <th scope="col" className="num">
+                  {t('inv.rep.counts')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.rep.keyLines')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.rep.accuracy')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.rep.absDiff')}
+                </th>
+                <th scope="col" className="num">
+                  {t('inv.rep.netDiff')}
+                </th>
               </tr>
             </thead>
             <tbody>

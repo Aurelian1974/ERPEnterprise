@@ -49,17 +49,45 @@ export function FixedAssetDashboardPage() {
   const [asOf, setAsOf] = useState(todayIso);
   const dashboard = useFixedAssetDashboard(asOf);
   const data = dashboard.data;
-  const series = useMemo<LineChartSeries[]>(() => data === undefined ? [] : [
-    { key: 'actual', name: t('fa.dash.depreciation'), points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: Number(m.isEstimate ? m.planned : m.amount) })) },
-    { key: 'plan', name: t('fa.dash.plan'), dashed: true, points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: Number(m.planned) })) },
-  ], [data]);
+  const series = useMemo<LineChartSeries[]>(
+    () =>
+      data === undefined
+        ? []
+        : [
+            {
+              key: 'actual',
+              name: t('fa.dash.depreciation'),
+              points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: Number(m.isEstimate ? m.planned : m.amount) })),
+            },
+            {
+              key: 'plan',
+              name: t('fa.dash.plan'),
+              dashed: true,
+              points: data.months.map((m) => ({ x: new Date(`${m.periodMonth}T00:00:00`), y: Number(m.planned) })),
+            },
+          ],
+    [data],
+  );
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faReports')} › {t('menu.faDashboard')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faReports')} › {t('menu.faDashboard')}
+      </div>
       <div className="head">
         <h1>{t('menu.faDashboard')}</h1>
-        <div className="actions"><label className="inline-field">{t('fa.dash.asOf')}<DateInput aria-label={t('fa.dash.asOf')} value={asOf} onChange={(v) => { if (v !== '') setAsOf(v); }} /></label></div>
+        <div className="actions">
+          <label className="inline-field">
+            {t('fa.dash.asOf')}
+            <DateInput
+              aria-label={t('fa.dash.asOf')}
+              value={asOf}
+              onChange={(v) => {
+                if (v !== '') setAsOf(v);
+              }}
+            />
+          </label>
+        </div>
       </div>
       {dashboard.isError && data === undefined && <LoadError message={dashboard.error.message} onRetry={() => void dashboard.refetch()} />}
       {data !== undefined && <DashboardBody data={data} series={series} />}
@@ -77,17 +105,31 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
   return (
     <>
       <div className="kpi-row">
-        <div className="kpi"><div className="kpi-label">{t('fa.dash.gross')}</div><div className="kpi-value">{money(k.gross)}</div>
-          <div className="muted small">{t('fa.dash.assetCount', { count: k.assetCount })}</div></div>
-        <div className="kpi"><div className="kpi-label">{t('fa.dash.net')}</div><div className="kpi-value">{money(k.net)}</div>
-          <div className="muted small">{t('fa.dash.wear', { value: percent(k.wearPercent) })}</div></div>
-        <div className={k.runStatus === 3 ? 'kpi' : 'kpi warn'}><div className="kpi-label">{t('fa.dash.monthDepreciation')}</div>
-          <div className="kpi-value">{money(k.runStatus === 3 ? k.monthDepreciation : current?.planned ?? k.monthDepreciation)}</div>
-          <div className="muted small">{runState}</div></div>
-        <div className="kpi"><div className="kpi-label">{t('fa.dash.construction')}</div><div className="kpi-value">{money(k.constructionAmount)}</div>
-          <div className="muted small">{t('fa.dash.constructionCount', { count: k.constructionCount })}</div></div>
-        <div className="kpi"><div className="kpi-label">{t('fa.dash.inUse')}</div><div className="kpi-value">{money(k.inUseValue)}</div>
-          <div className="muted small">{t('fa.dash.inUsePersons', { count: k.inUsePersons })}</div></div>
+        <div className="kpi">
+          <div className="kpi-label">{t('fa.dash.gross')}</div>
+          <div className="kpi-value">{money(k.gross)}</div>
+          <div className="muted small">{t('fa.dash.assetCount', { count: k.assetCount })}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">{t('fa.dash.net')}</div>
+          <div className="kpi-value">{money(k.net)}</div>
+          <div className="muted small">{t('fa.dash.wear', { value: percent(k.wearPercent) })}</div>
+        </div>
+        <div className={k.runStatus === 3 ? 'kpi' : 'kpi warn'}>
+          <div className="kpi-label">{t('fa.dash.monthDepreciation')}</div>
+          <div className="kpi-value">{money(k.runStatus === 3 ? k.monthDepreciation : (current?.planned ?? k.monthDepreciation))}</div>
+          <div className="muted small">{runState}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">{t('fa.dash.construction')}</div>
+          <div className="kpi-value">{money(k.constructionAmount)}</div>
+          <div className="muted small">{t('fa.dash.constructionCount', { count: k.constructionCount })}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">{t('fa.dash.inUse')}</div>
+          <div className="kpi-value">{money(k.inUseValue)}</div>
+          <div className="muted small">{t('fa.dash.inUsePersons', { count: k.inUsePersons })}</div>
+        </div>
       </div>
       <div className="dash-grid">
         <section className="card">
@@ -97,7 +139,9 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
             {data.groups.map((g) => (
               <li key={g.groupCode}>
                 <span className="hbar-label" title={g.groupName}>{`${g.groupCode} · ${g.groupName}`}</span>
-                <span className="hbar-track"><span className="hbar-fill" style={{ width: `${String(Math.max(0, Number(g.net)) / maxNet * 100)}%` }} /></span>
+                <span className="hbar-track">
+                  <span className="hbar-fill" style={{ width: `${String((Math.max(0, Number(g.net)) / maxNet) * 100)}%` }} />
+                </span>
                 <span className="num">{money(g.net)}</span>
               </li>
             ))}
@@ -106,9 +150,17 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
         <section className="card">
           <h2>{t('fa.dash.todo')}</h2>
           <ul className="plain-list">
-            {todo.map((i) => <li key={i.key}><Link to={i.to}>{t(i.key, { count: i.count })}</Link></li>)}
+            {todo.map((i) => (
+              <li key={i.key}>
+                <Link to={i.to}>{t(i.key, { count: i.count })}</Link>
+              </li>
+            ))}
             {data.todo.openCountId != null && (
-              <li><Link to={`/mijloace-fixe/inventarieri?id=${String(data.todo.openCountId)}`}>{t('fa.dash.todo.openCount', { number: data.todo.openCountNumber ?? '' })}</Link></li>
+              <li>
+                <Link to={`/mijloace-fixe/inventarieri?id=${String(data.todo.openCountId)}`}>
+                  {t('fa.dash.todo.openCount', { number: data.todo.openCountNumber ?? '' })}
+                </Link>
+              </li>
             )}
             {todo.length === 0 && data.todo.openCountId == null && <li className="muted">{t('fa.dash.todo.none')}</li>}
           </ul>
@@ -118,8 +170,17 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
         <h2>{t('fa.dash.months')}</h2>
         <LineChart series={series} yTitle={t('fa.dash.amountRon')} label={t('fa.dash.months')} height="240px" />
         <p className="muted small">
-          {data.months.filter((m) => m.isEstimate).map((m) => monthLabel(m.periodMonth)).join(', ') === '' ? t('fa.dash.allValidated')
-            : t('fa.dash.estimated', { months: data.months.filter((m) => m.isEstimate).map((m) => monthLabel(m.periodMonth)).join(', ') })}
+          {data.months
+            .filter((m) => m.isEstimate)
+            .map((m) => monthLabel(m.periodMonth))
+            .join(', ') === ''
+            ? t('fa.dash.allValidated')
+            : t('fa.dash.estimated', {
+                months: data.months
+                  .filter((m) => m.isEstimate)
+                  .map((m) => monthLabel(m.periodMonth))
+                  .join(', '),
+              })}
         </p>
       </section>
     </>

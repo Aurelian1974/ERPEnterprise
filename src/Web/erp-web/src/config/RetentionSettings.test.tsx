@@ -11,7 +11,15 @@ vi.mock('../api/client', () => ({ api: { GET: (path: string, init: unknown) => g
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 const defaults = { outboxDays: 30, idempotencyHours: 24, loginEventDays: 365, readNotificationDays: 90, reportAttachmentDays: 30 };
-const current = { outboxDays: 60, idempotencyHours: 48, loginEventDays: 730, readNotificationDays: 90, reportAttachmentDays: 14, defaults, rowVersion: 'AAAAAAAAB9E=' };
+const current = {
+  outboxDays: 60,
+  idempotencyHours: 48,
+  loginEventDays: 730,
+  readNotificationDays: 90,
+  reportAttachmentDays: 14,
+  defaults,
+  rowVersion: 'AAAAAAAAB9E=',
+};
 
 function renderCard() {
   render(
@@ -47,7 +55,12 @@ describe('Configurare › Setări › Păstrarea datelor tehnice', () => {
 
   it('eroarea 400 a serverului ajunge pe câmpul ei', async () => {
     put.mockResolvedValue({
-      error: { title: 'Datele trimise nu sunt valide.', status: 400, code: 'CORE_VALIDATION', errors: { loginEventDays: ['Valoarea este între 365 și 3650 zile.'] } },
+      error: {
+        title: 'Datele trimise nu sunt valide.',
+        status: 400,
+        code: 'CORE_VALIDATION',
+        errors: { loginEventDays: ['Valoarea este între 365 și 3650 zile.'] },
+      },
       response: new Response(null, { status: 400 }),
     });
     renderCard();

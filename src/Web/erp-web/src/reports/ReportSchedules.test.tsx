@@ -21,9 +21,24 @@ vi.mock('../api/client', () => ({
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const schedule = (extra: Record<string, unknown> = {}) => ({
-  id: 4, reportViewId: 9, viewName: 'Lunar', reportCode: 'purch.Spend', frequency: 2, runTime: '08:30', dayOfWeek: 1, dayOfMonth: null, format: 3, sendOnlyIfRows: false,
-  isActive: true, nextRunAt: '2026-12-07T06:30:00Z', lastRunAt: '2026-11-30T06:30:00Z', lastStatus: 3, lastMessage: null, rowVersion: 'AAAA',
-  recipients: [{ userId: 2, displayName: 'Bogdan', email: 'b@exemplu.ro' }], ...extra,
+  id: 4,
+  reportViewId: 9,
+  viewName: 'Lunar',
+  reportCode: 'purch.Spend',
+  frequency: 2,
+  runTime: '08:30',
+  dayOfWeek: 1,
+  dayOfMonth: null,
+  format: 3,
+  sendOnlyIfRows: false,
+  isActive: true,
+  nextRunAt: '2026-12-07T06:30:00Z',
+  lastRunAt: '2026-11-30T06:30:00Z',
+  lastStatus: 3,
+  lastMessage: null,
+  rowVersion: 'AAAA',
+  recipients: [{ userId: 2, displayName: 'Bogdan', email: 'b@exemplu.ro' }],
+  ...extra,
 });
 
 function renderPanel() {
@@ -43,9 +58,20 @@ describe('programarea trimiterii rapoartelor', () => {
     put.mockResolvedValue(ok(5));
     post.mockResolvedValue(ok(true));
     del.mockResolvedValue(ok(true));
-    get.mockImplementation((path: string) => Promise.resolve(path === '/api/core/users'
-      ? ok({ items: [{ id: 2, displayName: 'Bogdan', email: 'b@exemplu.ro', isActive: true }, { id: 3, displayName: 'Fără email', email: null, isActive: true }], total: 2, counters: {} })
-      : ok([schedule()])));
+    get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/api/core/users'
+          ? ok({
+              items: [
+                { id: 2, displayName: 'Bogdan', email: 'b@exemplu.ro', isActive: true },
+                { id: 3, displayName: 'Fără email', email: null, isActive: true },
+              ],
+              total: 2,
+              counters: {},
+            })
+          : ok([schedule()]),
+      ),
+    );
   });
 
   it('descrie programarea și arată ultimul rezultat', async () => {
@@ -61,7 +87,9 @@ describe('programarea trimiterii rapoartelor', () => {
     const box = await screen.findByRole('checkbox', { name: /Activă: Luni la 08:30/ });
     expect(box).toBeChecked();
     await userEvent.click(box);
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/core/report-schedules/{id}/active', { params: { path: { id: 4 } }, body: { isActive: false } }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/api/core/report-schedules/{id}/active', { params: { path: { id: 4 } }, body: { isActive: false } }),
+    );
   });
 
   it('creează o programare nouă cu destinatarii aleși; utilizatorii fără email nu se oferă', async () => {
@@ -76,7 +104,9 @@ describe('programarea trimiterii rapoartelor', () => {
     await userEvent.type(screen.getByLabelText(/Ziua lunii/), '15');
     await userEvent.click(save);
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-    expect(put.mock.calls[0]?.[1]).toMatchObject({ body: { id: null, reportViewId: 9, frequency: 3, dayOfMonth: 15, dayOfWeek: null, format: 3, isActive: true, recipientIds: [2] } });
+    expect(put.mock.calls[0]?.[1]).toMatchObject({
+      body: { id: null, reportViewId: 9, frequency: 3, dayOfMonth: 15, dayOfWeek: null, format: 3, isActive: true, recipientIds: [2] },
+    });
   });
 
   it('șterge o programare', async () => {

@@ -20,7 +20,11 @@ interface AddressFields {
  * In strainatate (sau fara judet) ramane text liber. O adresa veche, nelegata, isi arata textul pana la alegerea din lista;
  * serverul o leaga singur daca numele e unic in judet.
  */
-export function CityField<T extends FieldValues & AddressFields>({ form, label, className }: {
+export function CityField<T extends FieldValues & AddressFields>({
+  form,
+  label,
+  className,
+}: {
   readonly form: UseFormReturn<T, unknown, unknown>;
   readonly label: string;
   readonly className?: string;
@@ -47,12 +51,19 @@ export function CityField<T extends FieldValues & AddressFields>({ form, label, 
     previousCode.current = form.getValues('citySirutaCode' as Path<T>) as number | null | undefined;
   }, [form, county, code, siruta]);
 
-  return siruta
-    ? <SirutaSelect key={county} form={form} county={county} label={label} className={className} />
-    : <TextField<T> control={form.control as unknown as Control<T>} name={'city' as Path<T>} label={label} {...(className === undefined ? {} : { className })} />;
+  return siruta ? (
+    <SirutaSelect key={county} form={form} county={county} label={label} className={className} />
+  ) : (
+    <TextField<T> control={form.control as unknown as Control<T>} name={'city' as Path<T>} label={label} {...(className === undefined ? {} : { className })} />
+  );
 }
 
-function SirutaSelect<T extends FieldValues & AddressFields>({ form, county, label, className }: {
+function SirutaSelect<T extends FieldValues & AddressFields>({
+  form,
+  county,
+  label,
+  className,
+}: {
   readonly form: UseFormReturn<T, unknown, unknown>;
   readonly county: string;
   readonly label: string;
@@ -70,12 +81,15 @@ function SirutaSelect<T extends FieldValues & AddressFields>({ form, county, lab
   // Primele localitati ale judetului (resedintele intai) si cea aleasa, o singura data pe judet.
   useEffect(() => {
     let active = true;
-    void searchCities(county, '', form.getValues('citySirutaCode' as Path<T>) as number | null).then((list) => {
-      if (active) {
-        list.forEach((c) => known.current.set(c.sirutaCode, c));
-        setFirst(list);
-      }
-    }, () => undefined);
+    void searchCities(county, '', form.getValues('citySirutaCode' as Path<T>) as number | null).then(
+      (list) => {
+        if (active) {
+          list.forEach((c) => known.current.set(c.sirutaCode, c));
+          setFirst(list);
+        }
+      },
+      () => undefined,
+    );
     return () => {
       active = false;
     };
@@ -83,18 +97,26 @@ function SirutaSelect<T extends FieldValues & AddressFields>({ form, county, lab
 
   const options = (list: readonly CityOption[]) => list.map((c) => ({ value: String(c.sirutaCode), text: cityLabel(c) }));
   const data = useMemo(() => options(first), [first]);
-  const filtering = useMemo(() => (args: FilteringEventArgs) => {
-    args.preventDefaultAction = true;
-    void searchCities(county, args.text).then((list) => {
-      list.forEach((c) => known.current.set(c.sirutaCode, c));
-      args.updateData(options(list) as unknown as { [key: string]: object }[]);
-    }, () => args.updateData([]));
-  }, [county]);
+  const filtering = useMemo(
+    () => (args: FilteringEventArgs) => {
+      args.preventDefaultAction = true;
+      void searchCities(county, args.text).then(
+        (list) => {
+          list.forEach((c) => known.current.set(c.sirutaCode, c));
+          args.updateData(options(list) as unknown as { [key: string]: object }[]);
+        },
+        () => args.updateData([]),
+      );
+    },
+    [county],
+  );
 
   const error = city.fieldState.error?.message ?? code.fieldState.error?.message;
   return (
     <div className={className === undefined ? 'field' : `field ${className}`}>
-      <label htmlFor={id} id={`${id}-label`}>{label}</label>
+      <label htmlFor={id} id={`${id}-label`}>
+        {label}
+      </label>
       <DropDownListComponent
         id={id}
         dataSource={data as unknown as { [key: string]: object }[]}
@@ -121,7 +143,11 @@ function SirutaSelect<T extends FieldValues & AddressFields>({ form, county, lab
         htmlAttributes={{ 'aria-label': label }}
       />
       {value === null && text !== '' && <span className="muted small">{t('city.notLinked', { city: text })}</span>}
-      {error !== undefined && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}
+      {error !== undefined && (
+        <span className="field-error" id={`${id}-error`} role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

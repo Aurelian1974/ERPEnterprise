@@ -77,9 +77,15 @@ export function CashDeskPage() {
   }, [canClose, canCreate, day, navigate]);
 
   if (data === undefined) {
-    return desk.isError
-      ? <div className="page"><LoadError message={desk.error.message} onRetry={() => void desk.refetch()} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return desk.isError ? (
+      <div className="page">
+        <LoadError message={desk.error.message} onRetry={() => void desk.refetch()} />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
 
   const select = (next: { casa?: number; zi?: string }) =>
@@ -88,7 +94,9 @@ export function CashDeskPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.treasury')} › {t('menu.cashDesk')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.treasury')} › {t('menu.cashDesk')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('cash.title')}</h1>
@@ -101,7 +109,9 @@ export function CashDeskPage() {
         <>
           <section className="card cash-summary" aria-label={t('cash.summary')}>
             <div className="cash-pick">
-              <label className="label" htmlFor="cash-account">{t('cash.account')}</label>
+              <label className="label" htmlFor="cash-account">
+                {t('cash.account')}
+              </label>
               <select id="cash-account" className="chip" value={day.treasuryAccountId} onChange={(e) => select({ casa: Number(e.target.value) })}>
                 {data.lookups.accounts.map((a) => (
                   <option key={a.id} value={a.id}>{`${a.code} · ${a.currencyCode}`}</option>
@@ -110,7 +120,9 @@ export function CashDeskPage() {
               <span className="muted small">{day.name}</span>
             </div>
             <div className="cash-pick">
-              <label className="label" htmlFor="cash-day">{t('cash.day')}</label>
+              <label className="label" htmlFor="cash-day">
+                {t('cash.day')}
+              </label>
               <DateInput id="cash-day" value={day.day} onChange={(v) => v !== '' && select({ zi: v })} required />
               <span className={day.isClosed ? 'pill off' : 'pill info'}>{t(day.isClosed ? 'cash.dayClosed' : 'cash.dayOpen')}</span>
             </div>
@@ -123,24 +135,43 @@ export function CashDeskPage() {
           {(canCreate || canClose) && (
             <div className="cash-actions">
               {canCreate && (
-              <button type="button" className="cash-action in" disabled={day.isClosed} onClick={() => open(CashKind.Receipt)}>
-                <span className="ic" aria-hidden="true">+</span>
-                <span><strong>{t('cash.action.in')}</strong><span className="muted small">{t('cash.action.inHint')}</span></span>
-                <kbd>F2</kbd>
-              </button>
+                <button type="button" className="cash-action in" disabled={day.isClosed} onClick={() => open(CashKind.Receipt)}>
+                  <span className="ic" aria-hidden="true">
+                    +
+                  </span>
+                  <span>
+                    <strong>{t('cash.action.in')}</strong>
+                    <span className="muted small">{t('cash.action.inHint')}</span>
+                  </span>
+                  <kbd>F2</kbd>
+                </button>
               )}
               {canCreate && (
-              <button type="button" className="cash-action out" disabled={day.isClosed} onClick={() => open(CashKind.CashOut)}>
-                <span className="ic" aria-hidden="true">−</span>
-                <span><strong>{t('cash.action.out')}</strong><span className="muted small">{t('cash.action.outHint')}</span></span>
-                <kbd>F3</kbd>
-              </button>
+                <button type="button" className="cash-action out" disabled={day.isClosed} onClick={() => open(CashKind.CashOut)}>
+                  <span className="ic" aria-hidden="true">
+                    −
+                  </span>
+                  <span>
+                    <strong>{t('cash.action.out')}</strong>
+                    <span className="muted small">{t('cash.action.outHint')}</span>
+                  </span>
+                  <kbd>F3</kbd>
+                </button>
               )}
               {canClose && (
-                <button type="button" className="cash-action close" disabled={day.isClosed} onClick={() => void navigate(
-                  `/finante/trezorerie/registru?casa=${day.treasuryAccountId}&luna=${day.day.slice(0, 7)}&zi=${day.day}`)}>
-                  <span className="ic" aria-hidden="true"><Power size={18} /></span>
-                  <span><strong>{t('cash.action.close')}</strong><span className="muted small">{t('cash.action.closeHint')}</span></span>
+                <button
+                  type="button"
+                  className="cash-action close"
+                  disabled={day.isClosed}
+                  onClick={() => void navigate(`/finante/trezorerie/registru?casa=${day.treasuryAccountId}&luna=${day.day.slice(0, 7)}&zi=${day.day}`)}
+                >
+                  <span className="ic" aria-hidden="true">
+                    <Power size={18} />
+                  </span>
+                  <span>
+                    <strong>{t('cash.action.close')}</strong>
+                    <span className="muted small">{t('cash.action.closeHint')}</span>
+                  </span>
                   <kbd>F10</kbd>
                 </button>
               )}
@@ -149,12 +180,21 @@ export function CashDeskPage() {
 
           <section className="card" aria-label={t('cash.documents')}>
             <div className="card-head">
-              <h2>{t('cash.documents')} <span className="muted">{t('cash.documentsCount', { count: data.documents.length, validated,
-                drafts: data.documents.length - validated })}</span></h2>
+              <h2>
+                {t('cash.documents')}{' '}
+                <span className="muted">
+                  {t('cash.documentsCount', { count: data.documents.length, validated, drafts: data.documents.length - validated })}
+                </span>
+              </h2>
               <div className="chips-row" role="group" aria-label={t('cash.filter.label')}>
                 {dayFilters.map((f) => (
-                  <button key={f.value} type="button" className={filter === f.value ? 'chip on' : 'chip'} aria-pressed={filter === f.value}
-                    onClick={() => setFilter(f.value)}>
+                  <button
+                    key={f.value}
+                    type="button"
+                    className={filter === f.value ? 'chip on' : 'chip'}
+                    aria-pressed={filter === f.value}
+                    onClick={() => setFilter(f.value)}
+                  >
                     {t(f.label)}
                   </button>
                 ))}
@@ -169,8 +209,12 @@ export function CashDeskPage() {
                     <th scope="col">{t('cash.col.time')}</th>
                     <th scope="col">{t('cash.col.document')}</th>
                     <th scope="col">{t('cash.col.person')}</th>
-                    <th scope="col" className="num">{t('cash.col.in')}</th>
-                    <th scope="col" className="num">{t('cash.col.out')}</th>
+                    <th scope="col" className="num">
+                      {t('cash.col.in')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('cash.col.out')}
+                    </th>
                     <th scope="col">{t('cash.col.status')}</th>
                   </tr>
                 </thead>
@@ -181,22 +225,29 @@ export function CashDeskPage() {
                       <tr key={d.id} onClick={() => void navigate(documentPath({ id: d.id }))}>
                         <td className="small">{d.validatedAt == null ? '' : time.format(new Date(d.validatedAt))}</td>
                         <td>
-                          <button type="button" className="row-link" onClick={(e) => {
-                            e.stopPropagation();
-                            void navigate(documentPath({ id: d.id }));
-                          }}>
+                          <button
+                            type="button"
+                            className="row-link"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void navigate(documentPath({ id: d.id }));
+                            }}
+                          >
                             {d.number ?? t('cash.noNumber')}
                           </button>
                           <div className="muted small">{t(cashKindLabel(d.kind))}</div>
                         </td>
                         <td>
                           {d.personName ?? d.operationName ?? t('common.none')}
-                          <div className="muted small">{d.description ?? (d.personName == null ? '' : d.operationName ?? '')}</div>
+                          <div className="muted small">{d.description ?? (d.personName == null ? '' : (d.operationName ?? ''))}</div>
                         </td>
                         <td className="num amount-in">{formatAmount(amounts.cashIn)}</td>
                         <td className="num amount-out">{formatAmount(amounts.cashOut)}</td>
-                        <td><span className={d.status === 1 ? 'pill off' : d.status === 3 ? 'pill bad' : d.reversalOfId == null ? 'pill ok' : 'pill info'}>
-                          {t(statusLabel(d))}</span></td>
+                        <td>
+                          <span className={d.status === 1 ? 'pill off' : d.status === 3 ? 'pill bad' : d.reversalOfId == null ? 'pill ok' : 'pill info'}>
+                            {t(statusLabel(d))}
+                          </span>
+                        </td>
                       </tr>
                     );
                   })}
@@ -204,8 +255,11 @@ export function CashDeskPage() {
               </table>
             )}
             <div className="muted small list-foot">
-              {t('cash.footer', { balance: formatAmount(day.closingBalance), currency: day.currencyCode,
-                lastClosed: day.lastClosedDay == null ? t('common.none') : isoToRo(day.lastClosedDay) })}
+              {t('cash.footer', {
+                balance: formatAmount(day.closingBalance),
+                currency: day.currencyCode,
+                lastClosed: day.lastClosedDay == null ? t('common.none') : isoToRo(day.lastClosedDay),
+              })}
             </div>
           </section>
         </>
@@ -214,11 +268,24 @@ export function CashDeskPage() {
   );
 }
 
-function Stat({ label, value, tone, suffix }: { readonly label: string; readonly value: string; readonly tone?: 'in' | 'out' | 'current'; readonly suffix?: string }) {
+function Stat({
+  label,
+  value,
+  tone,
+  suffix,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly tone?: 'in' | 'out' | 'current';
+  readonly suffix?: string;
+}) {
   return (
     <div className={tone === undefined ? 'cash-stat' : `cash-stat ${tone}`}>
       <span className="label">{label}</span>
-      <strong>{value}{suffix === undefined ? '' : ` ${suffix}`}</strong>
+      <strong>
+        {value}
+        {suffix === undefined ? '' : ` ${suffix}`}
+      </strong>
     </div>
   );
 }

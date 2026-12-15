@@ -1,25 +1,67 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  applyScan, downloadLists, matchesSearch, newScan, scannedCode, readQueue, scanCounters, storedList, storedScope, storeList, storeScope, writeQueue, type ScanLine,
-  type ScanList, type ScanScope,
+  applyScan,
+  downloadLists,
+  matchesSearch,
+  newScan,
+  scannedCode,
+  readQueue,
+  scanCounters,
+  storedList,
+  storedScope,
+  storeList,
+  storeScope,
+  writeQueue,
+  type ScanLine,
+  type ScanList,
+  type ScanScope,
 } from './scanApi';
 
 // Scanarea pe telefon (02.15 M7 3.2; pasul M7.2): aplicarea locală a scanării ca pe server, contoarele locației și coada offline cu ScanId (M7-A2).
 
 const line = (over: Partial<ScanLine>): ScanLine => ({
-  id: 1, lineKind: 1, labelCode: 'MF 000402', name: 'Videoproiector', expectedLocationId: 10, expectedLocationName: 'Sala', expectedQuantity: 1,
-  checkMode: 1, isConserved: false, foundQuantity: null, foundLocationId: null, condition: null, scannedAt: null, serialNumber: null,
-  labelRenewal: false, ...over,
+  id: 1,
+  lineKind: 1,
+  labelCode: 'MF 000402',
+  name: 'Videoproiector',
+  expectedLocationId: 10,
+  expectedLocationName: 'Sala',
+  expectedQuantity: 1,
+  checkMode: 1,
+  isConserved: false,
+  foundQuantity: null,
+  foundLocationId: null,
+  condition: null,
+  scannedAt: null,
+  serialNumber: null,
+  labelRenewal: false,
+  ...over,
 });
 
 const list: ScanList = {
-  header: { assetCountId: 7, number: 'INV 000012', countDate: '2026-12-10', locationId: 10, locationCode: 'SALA', locationName: 'Sala',
-    committeeNo: 1, committeeName: 'Comisia 1' },
+  header: {
+    assetCountId: 7,
+    number: 'INV 000012',
+    countDate: '2026-12-10',
+    locationId: 10,
+    locationCode: 'SALA',
+    locationName: 'Sala',
+    committeeNo: 1,
+    committeeName: 'Comisia 1',
+  },
   lines: [
     line({}),
     line({ id: 2, lineKind: 2, labelCode: 'OB 000688', name: 'Scaun vizitator', expectedQuantity: 12 }),
-    line({ id: 3, labelCode: 'MF 000433', name: 'Laptop', expectedLocationId: 20, expectedLocationName: 'Birou etaj 2', foundLocationId: 10,
-      foundQuantity: 1, scannedAt: '2026-12-10T08:00:00Z' }),
+    line({
+      id: 3,
+      labelCode: 'MF 000433',
+      name: 'Laptop',
+      expectedLocationId: 20,
+      expectedLocationName: 'Birou etaj 2',
+      foundLocationId: 10,
+      foundQuantity: 1,
+      scannedAt: '2026-12-10T08:00:00Z',
+    }),
   ],
   extras: [],
 };
@@ -50,7 +92,7 @@ describe('scanarea inventarului', () => {
     storeList(list);
     expect(storedList(7, 10)?.lines).toHaveLength(3);
     const a = newScan(7, 10, { code: 'MF 000402' });
-    const b = newScan(7, 10, { code: '  ' , description: ' Tablă ' });
+    const b = newScan(7, 10, { code: '  ', description: ' Tablă ' });
     writeQueue([a, b]);
     expect(readQueue().map((q) => q.scanId)).toEqual([a.scanId, b.scanId]);
     expect(a.scanId).not.toBe(b.scanId);
@@ -82,15 +124,23 @@ describe('scanarea offline în toate locațiile comisiei (plan 5.1, E20)', () =>
   beforeEach(() => localStorage.clear());
 
   const place = (locationId: number, locationCode: string): ScanScope => ({
-    assetCountId: 7, number: 'INV 000012', countDate: '2026-12-10', locationId, locationCode, locationName: locationCode, committeeNo: 1,
-    committeeName: 'Comisia 1', expected: 2, found: 0, finishedAt: null,
+    assetCountId: 7,
+    number: 'INV 000012',
+    countDate: '2026-12-10',
+    locationId,
+    locationCode,
+    locationName: locationCode,
+    committeeNo: 1,
+    committeeName: 'Comisia 1',
+    expected: 2,
+    found: 0,
+    finishedAt: null,
   });
 
   it('descarcă lista fiecărei locații și reaplică peste ea scanările din coadă', async () => {
     writeQueue([newScan(7, 10, { code: 'MF 000402' })]);
     const other: ScanList = { ...list, header: { ...list.header, locationId: 20, locationCode: 'BIROU' }, lines: [line({ id: 9, labelCode: 'MF 000500' })] };
-    const saved = await downloadLists([place(10, 'SALA'), place(20, 'BIROU')],
-      (_countId, locationId) => Promise.resolve(locationId === 10 ? list : other));
+    const saved = await downloadLists([place(10, 'SALA'), place(20, 'BIROU')], (_countId, locationId) => Promise.resolve(locationId === 10 ? list : other));
     expect(saved).toBe(2);
     expect(storedList(7, 10)?.lines[0]?.foundQuantity).toBe(1);
     expect(storedList(7, 20)?.lines[0]?.labelCode).toBe('MF 000500');

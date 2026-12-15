@@ -35,17 +35,32 @@ export function GroupInvoiceMatches({ invoiceId }: { readonly invoiceId?: number
         <thead>
           <tr>
             {invoiceId === undefined && <th scope="col">{t('fa.grp.invoice')}</th>}
-            <th scope="col">{t('fa.grp.line')}</th><th scope="col" className="num">{t('fa.grp.qty')}</th>
-            <th scope="col">{t('fa.grp.intake')}</th><th scope="col" className="num">{t('fa.grp.closed')}</th><th scope="col">{t('fa.grp.takenBefore')}</th>
+            <th scope="col">{t('fa.grp.line')}</th>
+            <th scope="col" className="num">
+              {t('fa.grp.qty')}
+            </th>
+            <th scope="col">{t('fa.grp.intake')}</th>
+            <th scope="col" className="num">
+              {t('fa.grp.closed')}
+            </th>
+            <th scope="col">{t('fa.grp.takenBefore')}</th>
           </tr>
         </thead>
         <tbody>
           {matches.data.map((m) => (
             <tr key={m.lineId}>
-              {invoiceId === undefined && <td>{m.invoiceNumber} · {m.partnerName}</td>}
-              <td>{m.lineNumber}. {m.variantName}</td>
+              {invoiceId === undefined && (
+                <td>
+                  {m.invoiceNumber} · {m.partnerName}
+                </td>
+              )}
+              <td>
+                {m.lineNumber}. {m.variantName}
+              </td>
               <td className="num">{qty(m.qty)}</td>
-              <td><Link to={`/mijloace-fixe/intrari?id=${String(m.intakeId)}`}>{m.intakeNumber ?? t('fa.doc.draftNumber')}</Link></td>
+              <td>
+                <Link to={`/mijloace-fixe/intrari?id=${String(m.intakeId)}`}>{m.intakeNumber ?? t('fa.doc.draftNumber')}</Link>
+              </td>
               <td className="num">{qty(m.closedQty)}</td>
               <td>{Number(m.takenBeforeQty) > 0 ? <span className="pill warn">{t('fa.grp.takenWarning', { qty: qty(m.takenBeforeQty) })}</span> : '—'}</td>
             </tr>

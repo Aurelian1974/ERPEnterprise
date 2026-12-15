@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { ro } from '../i18n/ro';
-import { AGE_BUCKETS, CATALOG_REPORTS, EXCEPTION_CODES, isMarginState, isNoFilters, achievementPill, achievementWidth, changePct, marginExportUrl, monthRange, monthText, orderTrace, previousMonth } from './analysisApi';
+import {
+  AGE_BUCKETS,
+  CATALOG_REPORTS,
+  EXCEPTION_CODES,
+  isMarginState,
+  isNoFilters,
+  achievementPill,
+  achievementWidth,
+  changePct,
+  marginExportUrl,
+  monthRange,
+  monthText,
+  orderTrace,
+  previousMonth,
+} from './analysisApi';
 import { settingInvalid } from './ReportSettingsTab';
 
 // Vanzari V7.1: regulile ecranelor de rapoarte, tinte, comisioane si drumul documentului (v7-01…v7-08).
@@ -44,7 +58,12 @@ describe('realizarea tintei', () => {
 
 describe('drumul documentului', () => {
   it('arata sursele intai, apoi documentul cerut si ce s-a generat din el (V7-A9)', () => {
-    const nodes = [{ depth: 1, id: 'aviz' }, { depth: 0, id: 'comanda' }, { depth: 2, id: 'retur' }, { depth: -1, id: 'oferta' }];
+    const nodes = [
+      { depth: 1, id: 'aviz' },
+      { depth: 0, id: 'comanda' },
+      { depth: 2, id: 'retur' },
+      { depth: -1, id: 'oferta' },
+    ];
     expect(orderTrace(nodes).map((n) => n.id)).toEqual(['oferta', 'comanda', 'aviz', 'retur']);
     expect(nodes[0]?.id).toBe('aviz');
   });

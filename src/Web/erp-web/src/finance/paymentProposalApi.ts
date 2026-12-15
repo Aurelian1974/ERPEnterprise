@@ -17,7 +17,11 @@ export const LineStatusValue = { proposed: 1, rejected: 2, generated: 3, skipped
 export const proposalKeys = { all: ['finance', 'payment-proposals'] as const };
 
 export const statusLabels: Readonly<Record<number, TextKey>> = {
-  1: 'pp.status.draft', 2: 'pp.status.inApproval', 3: 'pp.status.approved', 4: 'pp.status.generated', 5: 'pp.status.rejected',
+  1: 'pp.status.draft',
+  2: 'pp.status.inApproval',
+  3: 'pp.status.approved',
+  4: 'pp.status.generated',
+  5: 'pp.status.rejected',
 };
 
 export const statusPills: Readonly<Record<number, string>> = { 1: 'pill', 2: 'pill warn', 3: 'pill ok', 4: 'pill ok', 5: 'pill bad' };
@@ -49,8 +53,8 @@ export interface AccountTotal {
 export function totalsByAccount(lines: readonly ProposalLine[], includedIds?: ReadonlySet<number>): AccountTotal[] {
   const sums = new Map<string, { accountCode: string; currencyCode: string; cents: bigint }>();
   for (const line of lines) {
-    const counted = includedIds === undefined ? line.lineStatus === LineStatusValue.proposed || line.lineStatus === LineStatusValue.generated
-      : includedIds.has(line.id);
+    const counted =
+      includedIds === undefined ? line.lineStatus === LineStatusValue.proposed || line.lineStatus === LineStatusValue.generated : includedIds.has(line.id);
     if (!counted) continue;
     const key = `${line.treasuryAccountCode}|${line.treasuryCurrencyCode}`;
     const current = sums.get(key) ?? { accountCode: line.treasuryAccountCode, currencyCode: line.treasuryCurrencyCode, cents: 0n };

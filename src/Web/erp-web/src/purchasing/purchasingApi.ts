@@ -36,9 +36,12 @@ export function useItemPurchaseSettings(itemId: number, enabled: boolean) {
 }
 
 export async function saveItemPurchaseSettings(itemId: number, invoiceLineKind: number | null, rowVersion: string | null) {
-  return unwrap(await api.PUT('/api/purchasing/items/{itemId}/purchase-settings', {
-    params: { path: { itemId } }, body: { itemId, invoiceLineKind, rowVersion },
-  }));
+  return unwrap(
+    await api.PUT('/api/purchasing/items/{itemId}/purchase-settings', {
+      params: { path: { itemId } },
+      body: { itemId, invoiceLineKind, rowVersion },
+    }),
+  );
 }
 
 /** Formularul setarilor: valorile numerice se tin ca text (format romanesc) pana la trimitere. */
@@ -83,13 +86,29 @@ export interface SettingsDraft {
   readonly rowVersion: string;
 }
 
-export type InvoiceSettings = Pick<PurchaseSettings, 'invoiceApprovalWithoutOrderAboveRon' | 'paymentBlockOnDifferences' | 'domesticEInvoiceRequired'
-  | 'vatRoundingToleranceRon' | 'goodsInTransitReclass' | 'inboxAssignment' | 'registrationDeadlineDays' | 'importCostRate' | 'intraEuCostRate'
-  | 'waitForCostsOnImportReceipt' | 'viesCheckOnInvoice' | 'defaultCustomsBrokerId' | 'landedCostAutoValidateBelowRon'>;
+export type InvoiceSettings = Pick<
+  PurchaseSettings,
+  | 'invoiceApprovalWithoutOrderAboveRon'
+  | 'paymentBlockOnDifferences'
+  | 'domesticEInvoiceRequired'
+  | 'vatRoundingToleranceRon'
+  | 'goodsInTransitReclass'
+  | 'inboxAssignment'
+  | 'registrationDeadlineDays'
+  | 'importCostRate'
+  | 'intraEuCostRate'
+  | 'waitForCostsOnImportReceipt'
+  | 'viesCheckOnInvoice'
+  | 'defaultCustomsBrokerId'
+  | 'landedCostAutoValidateBelowRon'
+>;
 
 /** Câmpurile întregi ale grupului „Necesar și oferte”, cu limitele serverului (A2 3.6). */
 export const NEED_INTEGER_LIMITS = {
-  needReviewDays: [1, 365], minQuotesCount: [1, 20], rfqResponseDays: [1, 60], approvalReminderHours: [1, 720],
+  needReviewDays: [1, 365],
+  minQuotesCount: [1, 20],
+  rfqResponseDays: [1, 60],
+  approvalReminderHours: [1, 720],
 } as const;
 export const QUOTE_WEIGHT_KEYS = ['quoteWeightPrice', 'quoteWeightLeadTime', 'quoteWeightPaymentTerm', 'quoteWeightRating'] as const;
 
@@ -103,28 +122,57 @@ export const decimalText = (value: number) => String(value).replace('.', ',');
 
 export function draftOfSettings(s: PurchaseSettings): SettingsDraft {
   return {
-    allowInvoiceWithReceipt: s.allowInvoiceWithReceipt, receiptTolerancePct: decimalText(s.receiptTolerancePct),
-    underDeliveryAutoClosePct: decimalText(s.underDeliveryAutoClosePct), requiresOrder: s.requiresOrder,
-    requiresOrderAboveAmount: s.requiresOrderAboveAmount === null ? '' : decimalText(s.requiresOrderAboveAmount), blindReceipt: s.blindReceipt,
-    receiptDateRule: s.receiptDateRule, priceVarianceTolerancePct: decimalText(s.priceVarianceTolerancePct),
-    priceVarianceToleranceAmount: decimalText(s.priceVarianceToleranceAmount), qtyVarianceTolerancePct: decimalText(s.qtyVarianceTolerancePct),
-    eInvoiceAutoMatch: s.eInvoiceAutoMatch, eInvoiceAutoLearn: s.eInvoiceAutoLearn, eInvoiceAutoDraft: s.eInvoiceAutoDraft,
-    defaultReceiptWarehouseId: s.defaultReceiptWarehouseId, orderPdfTemplateId: s.orderPdfTemplateId, rowVersion: s.rowVersion,
-    orderConfirmationRequired: s.orderConfirmationRequired, orderConfirmationReminderDays: String(s.orderConfirmationReminderDays),
-    overdueReminderDays: String(s.overdueReminderDays), orderReapprovalTolerancePct: decimalText(s.orderReapprovalTolerancePct),
-    orderSendMode: s.orderSendMode, receiveServicesOnReceipt: s.receiveServicesOnReceipt,
-    needReviewDays: String(s.needReviewDays), rfqRequiredAboveRon: decimalText(s.rfqRequiredAboveRon), minQuotesAboveRon: decimalText(s.minQuotesAboveRon),
-    minQuotesCount: String(s.minQuotesCount), rfqResponseDays: String(s.rfqResponseDays), quoteComparisonBasis: s.quoteComparisonBasis,
-    quoteWeightPrice: String(s.quoteWeightPrice), quoteWeightLeadTime: String(s.quoteWeightLeadTime), quoteWeightPaymentTerm: String(s.quoteWeightPaymentTerm),
-    quoteWeightRating: String(s.quoteWeightRating), approvalReminderHours: String(s.approvalReminderHours),
-    freightItem: s.freightItemVariantId === null || s.freightItemVariantId === undefined || s.freightItemVariantId <= 0
-      ? undefined : { id: s.freightItemVariantId, label: s.freightItemLabel ?? '' },
+    allowInvoiceWithReceipt: s.allowInvoiceWithReceipt,
+    receiptTolerancePct: decimalText(s.receiptTolerancePct),
+    underDeliveryAutoClosePct: decimalText(s.underDeliveryAutoClosePct),
+    requiresOrder: s.requiresOrder,
+    requiresOrderAboveAmount: s.requiresOrderAboveAmount === null ? '' : decimalText(s.requiresOrderAboveAmount),
+    blindReceipt: s.blindReceipt,
+    receiptDateRule: s.receiptDateRule,
+    priceVarianceTolerancePct: decimalText(s.priceVarianceTolerancePct),
+    priceVarianceToleranceAmount: decimalText(s.priceVarianceToleranceAmount),
+    qtyVarianceTolerancePct: decimalText(s.qtyVarianceTolerancePct),
+    eInvoiceAutoMatch: s.eInvoiceAutoMatch,
+    eInvoiceAutoLearn: s.eInvoiceAutoLearn,
+    eInvoiceAutoDraft: s.eInvoiceAutoDraft,
+    defaultReceiptWarehouseId: s.defaultReceiptWarehouseId,
+    orderPdfTemplateId: s.orderPdfTemplateId,
+    rowVersion: s.rowVersion,
+    orderConfirmationRequired: s.orderConfirmationRequired,
+    orderConfirmationReminderDays: String(s.orderConfirmationReminderDays),
+    overdueReminderDays: String(s.overdueReminderDays),
+    orderReapprovalTolerancePct: decimalText(s.orderReapprovalTolerancePct),
+    orderSendMode: s.orderSendMode,
+    receiveServicesOnReceipt: s.receiveServicesOnReceipt,
+    needReviewDays: String(s.needReviewDays),
+    rfqRequiredAboveRon: decimalText(s.rfqRequiredAboveRon),
+    minQuotesAboveRon: decimalText(s.minQuotesAboveRon),
+    minQuotesCount: String(s.minQuotesCount),
+    rfqResponseDays: String(s.rfqResponseDays),
+    quoteComparisonBasis: s.quoteComparisonBasis,
+    quoteWeightPrice: String(s.quoteWeightPrice),
+    quoteWeightLeadTime: String(s.quoteWeightLeadTime),
+    quoteWeightPaymentTerm: String(s.quoteWeightPaymentTerm),
+    quoteWeightRating: String(s.quoteWeightRating),
+    approvalReminderHours: String(s.approvalReminderHours),
+    freightItem:
+      s.freightItemVariantId === null || s.freightItemVariantId === undefined || s.freightItemVariantId <= 0
+        ? undefined
+        : { id: s.freightItemVariantId, label: s.freightItemLabel ?? '' },
     invoiceSettings: {
-      invoiceApprovalWithoutOrderAboveRon: s.invoiceApprovalWithoutOrderAboveRon, paymentBlockOnDifferences: s.paymentBlockOnDifferences,
-      domesticEInvoiceRequired: s.domesticEInvoiceRequired, vatRoundingToleranceRon: s.vatRoundingToleranceRon, goodsInTransitReclass: s.goodsInTransitReclass,
-      inboxAssignment: s.inboxAssignment, registrationDeadlineDays: s.registrationDeadlineDays, importCostRate: s.importCostRate,
-      intraEuCostRate: s.intraEuCostRate, waitForCostsOnImportReceipt: s.waitForCostsOnImportReceipt, viesCheckOnInvoice: s.viesCheckOnInvoice,
-      defaultCustomsBrokerId: s.defaultCustomsBrokerId ?? null, landedCostAutoValidateBelowRon: s.landedCostAutoValidateBelowRon,
+      invoiceApprovalWithoutOrderAboveRon: s.invoiceApprovalWithoutOrderAboveRon,
+      paymentBlockOnDifferences: s.paymentBlockOnDifferences,
+      domesticEInvoiceRequired: s.domesticEInvoiceRequired,
+      vatRoundingToleranceRon: s.vatRoundingToleranceRon,
+      goodsInTransitReclass: s.goodsInTransitReclass,
+      inboxAssignment: s.inboxAssignment,
+      registrationDeadlineDays: s.registrationDeadlineDays,
+      importCostRate: s.importCostRate,
+      intraEuCostRate: s.intraEuCostRate,
+      waitForCostsOnImportReceipt: s.waitForCostsOnImportReceipt,
+      viesCheckOnInvoice: s.viesCheckOnInvoice,
+      defaultCustomsBrokerId: s.defaultCustomsBrokerId ?? null,
+      landedCostAutoValidateBelowRon: s.landedCostAutoValidateBelowRon,
     },
   };
 }
@@ -155,27 +203,48 @@ export function settingsErrors(d: SettingsDraft): SettingsErrors {
   }
   for (const key of ['rfqRequiredAboveRon', 'minQuotesAboveRon'] as const) if (Number.isNaN(parseDecimal(d[key]))) errors[key] = 'invalid';
   const weights = QUOTE_WEIGHT_KEYS.map((key) => parseDecimal(d[key]));
-  QUOTE_WEIGHT_KEYS.forEach((key, i) => { if (!Number.isInteger(weights[i]) || (weights[i] ?? 0) > 100) errors[key] = 'invalid'; });
+  QUOTE_WEIGHT_KEYS.forEach((key, i) => {
+    if (!Number.isInteger(weights[i]) || (weights[i] ?? 0) > 100) errors[key] = 'invalid';
+  });
   if (QUOTE_WEIGHT_KEYS.every((key) => errors[key] === undefined) && weights.reduce((a, b) => a + b, 0) !== 100) errors.quoteWeightPrice = 'weights';
   return errors;
 }
 
 export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
   return {
-    allowInvoiceWithReceipt: d.allowInvoiceWithReceipt, receiptTolerancePct: parseDecimal(d.receiptTolerancePct),
-    underDeliveryAutoClosePct: parseDecimal(d.underDeliveryAutoClosePct), requiresOrder: d.requiresOrder as SavePurchaseSettings['requiresOrder'],
-    requiresOrderAboveAmount: d.requiresOrderAboveAmount.trim() === '' ? null : parseDecimal(d.requiresOrderAboveAmount), blindReceipt: d.blindReceipt,
-    receiptDateRule: d.receiptDateRule, priceVarianceTolerancePct: parseDecimal(d.priceVarianceTolerancePct),
-    priceVarianceToleranceAmount: parseDecimal(d.priceVarianceToleranceAmount), qtyVarianceTolerancePct: parseDecimal(d.qtyVarianceTolerancePct),
-    eInvoiceAutoMatch: d.eInvoiceAutoMatch, eInvoiceAutoLearn: d.eInvoiceAutoLearn, eInvoiceAutoDraft: d.eInvoiceAutoDraft,
-    defaultReceiptWarehouseId: d.defaultReceiptWarehouseId, orderPdfTemplateId: d.orderPdfTemplateId, rowVersion: d.rowVersion,
-    orderConfirmationRequired: d.orderConfirmationRequired, orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
-    overdueReminderDays: parseDecimal(d.overdueReminderDays), orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
-    orderSendMode: d.orderSendMode, receiveServicesOnReceipt: d.receiveServicesOnReceipt, ...d.invoiceSettings,
-    needReviewDays: parseDecimal(d.needReviewDays), rfqRequiredAboveRon: parseDecimal(d.rfqRequiredAboveRon), minQuotesAboveRon: parseDecimal(d.minQuotesAboveRon),
-    minQuotesCount: parseDecimal(d.minQuotesCount), rfqResponseDays: parseDecimal(d.rfqResponseDays), quoteComparisonBasis: d.quoteComparisonBasis,
-    quoteWeightPrice: parseDecimal(d.quoteWeightPrice), quoteWeightLeadTime: parseDecimal(d.quoteWeightLeadTime),
-    quoteWeightPaymentTerm: parseDecimal(d.quoteWeightPaymentTerm), quoteWeightRating: parseDecimal(d.quoteWeightRating),
+    allowInvoiceWithReceipt: d.allowInvoiceWithReceipt,
+    receiptTolerancePct: parseDecimal(d.receiptTolerancePct),
+    underDeliveryAutoClosePct: parseDecimal(d.underDeliveryAutoClosePct),
+    requiresOrder: d.requiresOrder as SavePurchaseSettings['requiresOrder'],
+    requiresOrderAboveAmount: d.requiresOrderAboveAmount.trim() === '' ? null : parseDecimal(d.requiresOrderAboveAmount),
+    blindReceipt: d.blindReceipt,
+    receiptDateRule: d.receiptDateRule,
+    priceVarianceTolerancePct: parseDecimal(d.priceVarianceTolerancePct),
+    priceVarianceToleranceAmount: parseDecimal(d.priceVarianceToleranceAmount),
+    qtyVarianceTolerancePct: parseDecimal(d.qtyVarianceTolerancePct),
+    eInvoiceAutoMatch: d.eInvoiceAutoMatch,
+    eInvoiceAutoLearn: d.eInvoiceAutoLearn,
+    eInvoiceAutoDraft: d.eInvoiceAutoDraft,
+    defaultReceiptWarehouseId: d.defaultReceiptWarehouseId,
+    orderPdfTemplateId: d.orderPdfTemplateId,
+    rowVersion: d.rowVersion,
+    orderConfirmationRequired: d.orderConfirmationRequired,
+    orderConfirmationReminderDays: parseDecimal(d.orderConfirmationReminderDays),
+    overdueReminderDays: parseDecimal(d.overdueReminderDays),
+    orderReapprovalTolerancePct: parseDecimal(d.orderReapprovalTolerancePct),
+    orderSendMode: d.orderSendMode,
+    receiveServicesOnReceipt: d.receiveServicesOnReceipt,
+    ...d.invoiceSettings,
+    needReviewDays: parseDecimal(d.needReviewDays),
+    rfqRequiredAboveRon: parseDecimal(d.rfqRequiredAboveRon),
+    minQuotesAboveRon: parseDecimal(d.minQuotesAboveRon),
+    minQuotesCount: parseDecimal(d.minQuotesCount),
+    rfqResponseDays: parseDecimal(d.rfqResponseDays),
+    quoteComparisonBasis: d.quoteComparisonBasis,
+    quoteWeightPrice: parseDecimal(d.quoteWeightPrice),
+    quoteWeightLeadTime: parseDecimal(d.quoteWeightLeadTime),
+    quoteWeightPaymentTerm: parseDecimal(d.quoteWeightPaymentTerm),
+    quoteWeightRating: parseDecimal(d.quoteWeightRating),
     approvalReminderHours: parseDecimal(d.approvalReminderHours),
     // 0 șterge articolul de transport (null ar păstra valoarea de pe server).
     freightItemVariantId: d.freightItem?.id ?? 0,

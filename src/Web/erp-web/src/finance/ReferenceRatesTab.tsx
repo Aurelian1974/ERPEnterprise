@@ -41,21 +41,44 @@ export function ReferenceRatesTab() {
       {rates.isError && <LoadError message={rates.error.message} onRetry={() => void rates.refetch()} />}
       <table className="partner-list cash-list">
         <thead>
-          <tr><th scope="col">{t('pen.rateFrom')}</th><th scope="col" className="num">{t('pen.rateValue')}</th><th scope="col" className="num">{t('pen.legalRate')}</th><th /></tr>
+          <tr>
+            <th scope="col">{t('pen.rateFrom')}</th>
+            <th scope="col" className="num">
+              {t('pen.rateValue')}
+            </th>
+            <th scope="col" className="num">
+              {t('pen.legalRate')}
+            </th>
+            <th />
+          </tr>
         </thead>
         <tbody>
           {(rates.data ?? []).map((r) => (
             <tr key={r.validFrom}>
-              <td>{isoToRo(r.validFrom)}</td><td className="num">{percent(r.rate)}%</td><td className="num">{percent(Number(r.rate) + 8)}%</td>
-              <td><button type="button" className="btn ghost" onClick={() => void save(r.validFrom, '0', true)}>{t('pen.rateDelete')}</button></td>
+              <td>{isoToRo(r.validFrom)}</td>
+              <td className="num">{percent(r.rate)}%</td>
+              <td className="num">{percent(Number(r.rate) + 8)}%</td>
+              <td>
+                <button type="button" className="btn ghost" onClick={() => void save(r.validFrom, '0', true)}>
+                  {t('pen.rateDelete')}
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="order-from-invoices">
-        <label>{t('pen.rateFrom')}<DateInput value={draft.validFrom} onChange={(v) => setDraft({ ...draft, validFrom: v })} /></label>
-        <label>{t('pen.rateValue')}<input className="cell-input num" value={draft.rate} onChange={(e) => setDraft({ ...draft, rate: e.target.value })} /></label>
-        <button type="button" className="btn primary" disabled={draft.rate.trim() === ''} onClick={() => void save(draft.validFrom, draft.rate, false)}>{t('pen.rateAdd')}</button>
+        <label>
+          {t('pen.rateFrom')}
+          <DateInput value={draft.validFrom} onChange={(v) => setDraft({ ...draft, validFrom: v })} />
+        </label>
+        <label>
+          {t('pen.rateValue')}
+          <input className="cell-input num" value={draft.rate} onChange={(e) => setDraft({ ...draft, rate: e.target.value })} />
+        </label>
+        <button type="button" className="btn primary" disabled={draft.rate.trim() === ''} onClick={() => void save(draft.validFrom, draft.rate, false)}>
+          {t('pen.rateAdd')}
+        </button>
       </div>
       <ErrorBanner message={error} />
     </section>

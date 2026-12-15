@@ -22,7 +22,19 @@ interface FieldProps<T extends FieldValues> {
   readonly className?: string;
 }
 
-function Shell({ id, label, error, className, children }: { id: string; label: string; error?: string | undefined; className?: string | undefined; children: ReactNode }) {
+function Shell({
+  id,
+  label,
+  error,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string | undefined;
+  className?: string | undefined;
+  children: ReactNode;
+}) {
   return (
     <div className={className === undefined ? 'field' : `field ${className}`}>
       <label htmlFor={id} id={`${id}-label`}>
@@ -50,7 +62,17 @@ function useFieldId(name: string): string {
   return `${prefix}-${name.replace(/[^A-Za-z0-9]/g, '-')}`;
 }
 
-export function TextField<T extends FieldValues>({ control, name, label, disabled, className, upper, hint, password, autoComplete }: FieldProps<T> & { readonly upper?: boolean; readonly hint?: ReactNode; readonly password?: boolean; readonly autoComplete?: string }) {
+export function TextField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  disabled,
+  className,
+  upper,
+  hint,
+  password,
+  autoComplete,
+}: FieldProps<T> & { readonly upper?: boolean; readonly hint?: ReactNode; readonly password?: boolean; readonly autoComplete?: string }) {
   const id = useFieldId(name);
   return (
     <Controller
@@ -84,7 +106,15 @@ export function TextField<T extends FieldValues>({ control, name, label, disable
 }
 
 /** Data din formular (DateInput): textul ramane „zz.ll.aaaa”, ca in schemele Zod ale formularelor. */
-export function DateField<T extends FieldValues>({ control, name, label, disabled, className, required, format = 'ro' }: FieldProps<T> & {
+export function DateField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  disabled,
+  className,
+  required,
+  format = 'ro',
+}: FieldProps<T> & {
   readonly required?: boolean;
   readonly format?: DateValueFormat;
 }) {
@@ -113,7 +143,16 @@ export function DateField<T extends FieldValues>({ control, name, label, disable
   );
 }
 
-export function NumberField<T extends FieldValues>({ control, name, label, disabled, className, min, max, grouping = true }: FieldProps<T> & {
+export function NumberField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  disabled,
+  className,
+  min,
+  max,
+  grouping = true,
+}: FieldProps<T> & {
   readonly min?: number;
   readonly max?: number;
   /** Separatorul de mii; fara el pentru ani si coduri numerice. */
@@ -146,7 +185,16 @@ export function NumberField<T extends FieldValues>({ control, name, label, disab
   );
 }
 
-export function SelectField<T extends FieldValues>({ control, name, label, disabled, className, options, allowEmpty, numeric }: FieldProps<T> & {
+export function SelectField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  disabled,
+  className,
+  options,
+  allowEmpty,
+  numeric,
+}: FieldProps<T> & {
   readonly options: readonly Option[];
   readonly allowEmpty?: string;
   readonly numeric?: boolean;
@@ -189,7 +237,14 @@ export function SelectField<T extends FieldValues>({ control, name, label, disab
 }
 
 /** Alegere multipla dintr-o lista (de exemplu zilele de livrare); valoarea formularului e lista de valori alese. */
-export function MultiSelectField<T extends FieldValues>({ control, name, label, disabled, className, options }: FieldProps<T> & {
+export function MultiSelectField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  disabled,
+  className,
+  options,
+}: FieldProps<T> & {
   readonly options: readonly Option[];
 }) {
   const id = useFieldId(name);

@@ -29,25 +29,41 @@ export const SerialStatus = { InStock: 1, InTransit: 2, Sold: 3, Returned: 4, Sc
 export const RecallStatus = { Draft: 1, Open: 2, Closed: 3, Cancelled: 4 } as const;
 
 export const lotStatusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.lot.status.available', 2: 'inv.lot.status.quarantine', 3: 'inv.lot.status.blocked', 4: 'inv.lot.status.expired', 5: 'inv.lot.status.recalled' }) as Record<number, TextKey>)[status]
-  ?? 'inv.lot.status.available';
+  (
+    ({
+      1: 'inv.lot.status.available',
+      2: 'inv.lot.status.quarantine',
+      3: 'inv.lot.status.blocked',
+      4: 'inv.lot.status.expired',
+      5: 'inv.lot.status.recalled',
+    }) as Record<number, TextKey>
+  )[status] ?? 'inv.lot.status.available';
 
 /** Clasa pastilei dupa starea lotului: verde disponibil, violet carantina, rosu blocat/expirat/retras. */
-export const lotStatusTone = (status: number): string =>
-  (({ 1: 'ok', 2: 'violet', 3: 'bad', 4: 'bad', 5: 'bad' }) as Record<number, string>)[status] ?? 'ok';
+export const lotStatusTone = (status: number): string => (({ 1: 'ok', 2: 'violet', 3: 'bad', 4: 'bad', 5: 'bad' }) as Record<number, string>)[status] ?? 'ok';
 
 export const serialStatusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.serial.status.inStock', 2: 'inv.serial.status.inTransit', 3: 'inv.serial.status.sold', 4: 'inv.serial.status.returned', 5: 'inv.serial.status.scrapped', 6: 'inv.serial.status.blocked' }) as Record<number, TextKey>)[status]
-  ?? 'inv.serial.status.inStock';
+  (
+    ({
+      1: 'inv.serial.status.inStock',
+      2: 'inv.serial.status.inTransit',
+      3: 'inv.serial.status.sold',
+      4: 'inv.serial.status.returned',
+      5: 'inv.serial.status.scrapped',
+      6: 'inv.serial.status.blocked',
+    }) as Record<number, TextKey>
+  )[status] ?? 'inv.serial.status.inStock';
 
 export const recallStatusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.status.draft', 2: 'inv.recall.status.open', 3: 'inv.recall.status.closed', 4: 'inv.status.cancelled' }) as Record<number, TextKey>)[status] ?? 'inv.status.draft';
+  (({ 1: 'inv.status.draft', 2: 'inv.recall.status.open', 3: 'inv.recall.status.closed', 4: 'inv.status.cancelled' }) as Record<number, TextKey>)[status] ??
+  'inv.status.draft';
 
 export const expiryKindLabel = (kind: number | null | undefined): TextKey =>
   kind === 1 ? 'inv.lot.expiry.useBy' : kind === 2 ? 'inv.lot.expiry.bestBefore' : 'inv.lot.expiry.none';
 
 export const recallOutcomeLabel = (outcome: number | null | undefined): TextKey =>
-  (({ 1: 'inv.recall.outcome.returned', 2: 'inv.recall.outcome.destroyed', 3: 'inv.recall.outcome.none' }) as Record<number, TextKey>)[outcome ?? 0] ?? 'inv.recall.outcome.pending';
+  (({ 1: 'inv.recall.outcome.returned', 2: 'inv.recall.outcome.destroyed', 3: 'inv.recall.outcome.none' }) as Record<number, TextKey>)[outcome ?? 0] ??
+  'inv.recall.outcome.pending';
 
 /**
  * Pastila termenului (macheta s4-01, s4-02): expirat (rosu), expira curand (galben, in pragul de avertizare) sau nimic. Lotul fara termen nu are pastila.
@@ -96,14 +112,16 @@ export function groupCustomers(rows: readonly RecallCustomer[]): { partnerId: nu
     entry.last = r.movementDate > entry.last ? r.movementDate : entry.last;
     map.set(key, entry);
   }
-  return [...map.values()].map((e) => ({ partnerId: e.partnerId, name: e.name, documents: e.docs.size, qty: e.qty, last: e.last }))
+  return [...map.values()]
+    .map((e) => ({ partnerId: e.partnerId, name: e.name, documents: e.docs.size, qty: e.qty, last: e.last }))
     .sort((a, b) => b.qty - a.qty);
 }
 
 /** Miscarile de iesire spre clienti din trasabilitate (inainte), pentru rezumatul „livrate la N clienti”. */
 export function deliveredSummary(forward: readonly LotTraceMovement[]): { received: number; delivered: number; customers: number } {
   const salesTypes = ['ISSUE_SALE', 'POS_SALE', 'RETURN_FROM_CUSTOMER'];
-  const received = forward.filter((m) => Number(m.qtyBase) > 0 && m.depth === 0 && !m.movementTypeCode.startsWith('TRANSFER') && !salesTypes.includes(m.movementTypeCode))
+  const received = forward
+    .filter((m) => Number(m.qtyBase) > 0 && m.depth === 0 && !m.movementTypeCode.startsWith('TRANSFER') && !salesTypes.includes(m.movementTypeCode))
     .reduce((s, m) => s + Number(m.qtyBase), 0);
   const sales = forward.filter((m) => m.partnerId != null && salesTypes.includes(m.movementTypeCode));
   return {
@@ -130,97 +148,121 @@ export const lotKeys = {
   change: (id: number) => ['inventory', 'lots', 'changes', 'detail', id] as const,
 };
 
-export const useLots = (variant: number | undefined, warehouse: number | undefined, search: string, expiring?: number) => useQuery({
-  queryKey: lotKeys.list(variant, warehouse, search.trim(), expiring),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lots', {
-    params: {
-      query: {
-        ...(variant === undefined ? {} : { ItemVariantId: variant }),
-        ...(warehouse === undefined ? {} : { WarehouseId: warehouse }),
-        ...(search.trim() === '' ? {} : { Search: search.trim() }),
-        ...(expiring === undefined ? {} : { ExpiringWithinDays: expiring }),
-      },
-    },
-    signal,
-  })),
-  placeholderData: keepPreviousData,
-});
+export const useLots = (variant: number | undefined, warehouse: number | undefined, search: string, expiring?: number) =>
+  useQuery({
+    queryKey: lotKeys.list(variant, warehouse, search.trim(), expiring),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/lots', {
+          params: {
+            query: {
+              ...(variant === undefined ? {} : { ItemVariantId: variant }),
+              ...(warehouse === undefined ? {} : { WarehouseId: warehouse }),
+              ...(search.trim() === '' ? {} : { Search: search.trim() }),
+              ...(expiring === undefined ? {} : { ExpiringWithinDays: expiring }),
+            },
+          },
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
 
-export const useLot = (id: number | undefined) => useQuery({
-  queryKey: lotKeys.detail(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lots/{id}', { params: { path: { id: id ?? 0 } }, signal })),
-  enabled: id !== undefined,
-});
+export const useLot = (id: number | undefined) =>
+  useQuery({
+    queryKey: lotKeys.detail(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lots/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+  });
 
-export const useLotProposal = (warehouse: number | undefined, variant: number | undefined, qty: string, partner: number | undefined, date: string) => useQuery({
-  queryKey: lotKeys.propose(warehouse ?? 0, variant ?? 0, qty, partner, date),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lots/propose', {
-    params: {
-      query: {
-        WarehouseId: warehouse ?? 0, ItemVariantId: variant ?? 0, QtyBase: qty, DeliveryDate: date,
-        ...(partner === undefined ? {} : { CustomerPartnerId: partner }),
-      },
-    },
-    signal,
-  })),
-  enabled: warehouse !== undefined && variant !== undefined && Number(qty) > 0,
-});
+export const useLotProposal = (warehouse: number | undefined, variant: number | undefined, qty: string, partner: number | undefined, date: string) =>
+  useQuery({
+    queryKey: lotKeys.propose(warehouse ?? 0, variant ?? 0, qty, partner, date),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/lots/propose', {
+          params: {
+            query: {
+              WarehouseId: warehouse ?? 0,
+              ItemVariantId: variant ?? 0,
+              QtyBase: qty,
+              DeliveryDate: date,
+              ...(partner === undefined ? {} : { CustomerPartnerId: partner }),
+            },
+          },
+          signal,
+        }),
+      ),
+    enabled: warehouse !== undefined && variant !== undefined && Number(qty) > 0,
+  });
 
-export const useSerials = (variant: number | undefined, warehouse: number | undefined, status: number | undefined, search: string) => useQuery({
-  queryKey: lotKeys.serials(variant, warehouse, status, search.trim()),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/serials', {
-    params: {
-      query: {
-        ...(variant === undefined ? {} : { ItemVariantId: variant }),
-        ...(warehouse === undefined ? {} : { WarehouseId: warehouse }),
-        ...(status === undefined ? {} : { Status: status }),
-        ...(search.trim() === '' ? {} : { Search: search.trim() }),
-      },
-    },
-    signal,
-  })),
-  placeholderData: keepPreviousData,
-});
+export const useSerials = (variant: number | undefined, warehouse: number | undefined, status: number | undefined, search: string) =>
+  useQuery({
+    queryKey: lotKeys.serials(variant, warehouse, status, search.trim()),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/serials', {
+          params: {
+            query: {
+              ...(variant === undefined ? {} : { ItemVariantId: variant }),
+              ...(warehouse === undefined ? {} : { WarehouseId: warehouse }),
+              ...(status === undefined ? {} : { Status: status }),
+              ...(search.trim() === '' ? {} : { Search: search.trim() }),
+            },
+          },
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
 
-export const useSerial = (id: number | undefined) => useQuery({
-  queryKey: lotKeys.serial(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/serials/{id}', { params: { path: { id: id ?? 0 } }, signal })),
-  enabled: id !== undefined,
-});
+export const useSerial = (id: number | undefined) =>
+  useQuery({
+    queryKey: lotKeys.serial(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/serials/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+  });
 
-export const useLotTrace = (id: number | undefined) => useQuery({
-  queryKey: lotKeys.trace(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lots/{id}/trace', { params: { path: { id: id ?? 0 }, query: {} }, signal })),
-  enabled: id !== undefined,
-});
+export const useLotTrace = (id: number | undefined) =>
+  useQuery({
+    queryKey: lotKeys.trace(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lots/{id}/trace', { params: { path: { id: id ?? 0 }, query: {} }, signal })),
+    enabled: id !== undefined,
+  });
 
-export const useRecalls = () => useQuery({
-  queryKey: lotKeys.recalls,
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/recalls', { signal })),
-});
+export const useRecalls = () =>
+  useQuery({
+    queryKey: lotKeys.recalls,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/recalls', { signal })),
+  });
 
-export const useRecall = (id: number | undefined) => useQuery({
-  queryKey: lotKeys.recall(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/recalls/{id}', { params: { path: { id: id ?? 0 } }, signal })),
-  enabled: id !== undefined,
-});
+export const useRecall = (id: number | undefined) =>
+  useQuery({
+    queryKey: lotKeys.recall(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/recalls/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+  });
 
-export const useLotChanges = () => useQuery({
-  queryKey: lotKeys.changes,
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lot-changes', { signal })),
-});
+export const useLotChanges = () =>
+  useQuery({
+    queryKey: lotKeys.changes,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lot-changes', { signal })),
+  });
 
-export const useLotChange = (id: number | undefined) => useQuery({
-  queryKey: lotKeys.change(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lot-changes/{id}', { params: { path: { id: id ?? 0 } }, signal })),
-  enabled: id !== undefined,
-});
+export const useLotChange = (id: number | undefined) =>
+  useQuery({
+    queryKey: lotKeys.change(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/lot-changes/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+  });
 
 /** Cautarea clientilor sau furnizorilor activi (primii 10), pentru alegerea partenerului pe ecranele de lot. */
 export async function searchPartners(search: string): Promise<PartnerOption[]> {
-  const page = unwrap(await api.GET('/api/core/partners', {
-    params: { query: { ...(search.trim() === '' ? {} : { Search: search.trim() }), IsActive: true, Page: 1, PageSize: 10 } },
-  }));
+  const page = unwrap(
+    await api.GET('/api/core/partners', {
+      params: { query: { ...(search.trim() === '' ? {} : { Search: search.trim() }), IsActive: true, Page: 1, PageSize: 10 } },
+    }),
+  );
   return [...page.items];
 }
 
@@ -257,6 +299,8 @@ export const lotsApi = {
     return unwrap(await api.POST('/api/inventory/recalls/{id}/close', { params: { path: { id } }, body: { rowVersion } }));
   },
   async setOutcome(customerLineId: number, outcome: number, note: string | null) {
-    return unwrap(await api.PUT('/api/inventory/recall-customers/{id}/outcome', { params: { path: { id: customerLineId } }, body: { customerLineId, outcome, note } }));
+    return unwrap(
+      await api.PUT('/api/inventory/recall-customers/{id}/outcome', { params: { path: { id: customerLineId } }, body: { customerLineId, outcome, note } }),
+    );
   },
 };

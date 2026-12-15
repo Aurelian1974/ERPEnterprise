@@ -35,19 +35,24 @@ export const transactionApi = {
   async get(id: number, signal: AbortSignal) {
     return unwrap(await api.GET('/api/core/document-generation/transactions/{id}', { params: { path: { id } }, signal }));
   },
-  async sources(query: { transactionTypeId: number; sourceDocumentType: string; partnerId?: number; warehouseId?: number; currencyCode?: string },
-    signal: AbortSignal) {
-    return unwrap(await api.GET('/api/core/document-generation/sources', {
-      params: {
-        query: {
-          TransactionTypeId: query.transactionTypeId, SourceDocumentType: query.sourceDocumentType,
-          ...(query.partnerId === undefined ? {} : { PartnerId: query.partnerId }),
-          ...(query.warehouseId === undefined ? {} : { WarehouseId: query.warehouseId }),
-          ...(query.currencyCode === undefined ? {} : { CurrencyCode: query.currencyCode }),
+  async sources(
+    query: { transactionTypeId: number; sourceDocumentType: string; partnerId?: number; warehouseId?: number; currencyCode?: string },
+    signal: AbortSignal,
+  ) {
+    return unwrap(
+      await api.GET('/api/core/document-generation/sources', {
+        params: {
+          query: {
+            TransactionTypeId: query.transactionTypeId,
+            SourceDocumentType: query.sourceDocumentType,
+            ...(query.partnerId === undefined ? {} : { PartnerId: query.partnerId }),
+            ...(query.warehouseId === undefined ? {} : { WarehouseId: query.warehouseId }),
+            ...(query.currencyCode === undefined ? {} : { CurrencyCode: query.currencyCode }),
+          },
         },
-      },
-      signal,
-    }));
+        signal,
+      }),
+    );
   },
   async lines(transactionTypeId: number, sourceDocumentType: string, documentIds: number[], signal: AbortSignal) {
     return unwrap(await api.POST('/api/core/document-generation/lines', { body: { transactionTypeId, sourceDocumentType, documentIds }, signal }));
@@ -78,32 +83,71 @@ export interface TransactionDraft {
 
 export function draftOf(t: TransactionAdmin): TransactionDraft {
   return {
-    id: t.id, copiedFromId: null, companyId: t.companyId, documentType: t.documentType, behavior: t.behavior, code: t.code, name: t.name,
-    overTolerancePct: t.overTolerancePct, allowManualLines: t.allowManualLines, allowCostCenter: t.allowCostCenter,
-    postingFlags: t.postingFlags.join(', '), defaultsJson: t.defaultsJson ?? '', description: t.description ?? '', isActive: t.isActive,
-    sortOrder: t.sortOrder, sources: t.sources.map((s) => ({ sourceDocumentType: s.sourceDocumentType, allowedStatuses: s.allowedStatuses, filterCode: s.filterCode ?? '' })),
-    roles: t.roles, rowVersion: t.rowVersion,
+    id: t.id,
+    copiedFromId: null,
+    companyId: t.companyId,
+    documentType: t.documentType,
+    behavior: t.behavior,
+    code: t.code,
+    name: t.name,
+    overTolerancePct: t.overTolerancePct,
+    allowManualLines: t.allowManualLines,
+    allowCostCenter: t.allowCostCenter,
+    postingFlags: t.postingFlags.join(', '),
+    defaultsJson: t.defaultsJson ?? '',
+    description: t.description ?? '',
+    isActive: t.isActive,
+    sortOrder: t.sortOrder,
+    sources: t.sources.map((s) => ({ sourceDocumentType: s.sourceDocumentType, allowedStatuses: s.allowedStatuses, filterCode: s.filterCode ?? '' })),
+    roles: t.roles,
+    rowVersion: t.rowVersion,
   };
 }
 
 /** „Copiaza”: aceeasi tranzactie, fara cod, cu denumirea de completat; drepturile si implicitele nu se mostenesc (o implicita ar fi dubla, 50048). */
 export function copyOf(t: TransactionAdmin): TransactionDraft {
   return {
-    ...draftOf(t), id: null, copiedFromId: t.id, code: '', name: `${t.name} (copie)`, isActive: true, rowVersion: null,
+    ...draftOf(t),
+    id: null,
+    copiedFromId: t.id,
+    code: '',
+    name: `${t.name} (copie)`,
+    isActive: true,
+    rowVersion: null,
     roles: t.roles.map((r) => ({ roleId: r.roleId, isDefault: false })),
   };
 }
 
-export const splitFlags = (text: string): string[] => text.split(/[,;\s]+/).map((f) => f.trim()).filter((f) => f !== '');
+export const splitFlags = (text: string): string[] =>
+  text
+    .split(/[,;\s]+/)
+    .map((f) => f.trim())
+    .filter((f) => f !== '');
 
 export function toSaveBody(d: TransactionDraft): SaveTransaction {
   return {
-    id: d.id, copiedFromId: d.copiedFromId, companyId: d.companyId, documentType: d.documentType, behavior: d.behavior, code: d.code.trim(),
-    name: d.name.trim(), overTolerancePct: d.overTolerancePct, allowManualLines: d.allowManualLines, allowCostCenter: d.allowCostCenter,
-    postingFlags: splitFlags(d.postingFlags), defaultsJson: d.defaultsJson.trim() === '' ? null : d.defaultsJson.trim(),
-    description: d.description.trim() === '' ? null : d.description.trim(), isActive: d.isActive, sortOrder: d.sortOrder,
-    sources: d.sources.map((s) => ({ sourceDocumentType: s.sourceDocumentType, allowedStatuses: [...s.allowedStatuses], filterCode: s.filterCode === '' ? null : s.filterCode })),
-    roles: [...d.roles], rowVersion: d.rowVersion,
+    id: d.id,
+    copiedFromId: d.copiedFromId,
+    companyId: d.companyId,
+    documentType: d.documentType,
+    behavior: d.behavior,
+    code: d.code.trim(),
+    name: d.name.trim(),
+    overTolerancePct: d.overTolerancePct,
+    allowManualLines: d.allowManualLines,
+    allowCostCenter: d.allowCostCenter,
+    postingFlags: splitFlags(d.postingFlags),
+    defaultsJson: d.defaultsJson.trim() === '' ? null : d.defaultsJson.trim(),
+    description: d.description.trim() === '' ? null : d.description.trim(),
+    isActive: d.isActive,
+    sortOrder: d.sortOrder,
+    sources: d.sources.map((s) => ({
+      sourceDocumentType: s.sourceDocumentType,
+      allowedStatuses: [...s.allowedStatuses],
+      filterCode: s.filterCode === '' ? null : s.filterCode,
+    })),
+    roles: [...d.roles],
+    rowVersion: d.rowVersion,
   };
 }
 
@@ -113,7 +157,11 @@ export function withBehavior(d: TransactionDraft, behavior: string): Transaction
 }
 
 /** Unul din roluri poate fi implicit; bifarea implicitei pe un rol il adauga si la „pot folosi”. */
-export function setRole(roles: readonly TransactionRole[], roleId: number, change: { allowed?: boolean | undefined; isDefault?: boolean | undefined }): TransactionRole[] {
+export function setRole(
+  roles: readonly TransactionRole[],
+  roleId: number,
+  change: { allowed?: boolean | undefined; isDefault?: boolean | undefined },
+): TransactionRole[] {
   const others = roles.filter((r) => r.roleId !== roleId);
   const current = roles.find((r) => r.roleId === roleId);
   const allowed = change.allowed ?? (current !== undefined || change.isDefault === true);

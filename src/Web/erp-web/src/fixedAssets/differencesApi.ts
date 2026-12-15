@@ -11,7 +11,16 @@ export type Difference = S['AssetCountDifferenceDto'];
 
 export const DIFF = { MISSING: 1, SURPLUS: 2, OTHER: 3, CONDITION: 4, EXTRA: 5, DOCUMENTARY: 6 } as const;
 export const RES = {
-  CHARGED: 1, NON_IMPUTABLE: 2, SURPLUS: 3, MOVE: 4, IMPAIRMENT: 5, SCRAP: 6, CONSERVATION: 7, NO_ACTION: 8, SCAN_ERROR: 9, DISPOSED_LATER: 10,
+  CHARGED: 1,
+  NON_IMPUTABLE: 2,
+  SURPLUS: 3,
+  MOVE: 4,
+  IMPAIRMENT: 5,
+  SCRAP: 6,
+  CONSERVATION: 7,
+  NO_ACTION: 8,
+  SCAN_ERROR: 9,
+  DISPOSED_LATER: 10,
   CONFIRMED: 11,
 } as const;
 
@@ -19,13 +28,20 @@ export const RES = {
 export function allowedResolutions(d: Pick<Difference, 'differenceKind' | 'lineKind'>): readonly number[] {
   const k = d.lineKind;
   switch (d.differenceKind) {
-    case DIFF.MISSING: return k === 1 ? [1, 2, 9, 10] : k === 2 ? [1, 2, 9] : [8, 9];
-    case DIFF.SURPLUS: return [3, 9];
-    case DIFF.OTHER: return k === 3 ? [8] : [4, 8];
-    case DIFF.CONDITION: return k === 1 ? [5, 6, 7, 8] : k === 2 ? [6, 8] : [8];
-    case DIFF.EXTRA: return [3, 8, 9];
-    case DIFF.DOCUMENTARY: return [11, 1, 2, 10];
-    default: return [];
+    case DIFF.MISSING:
+      return k === 1 ? [1, 2, 9, 10] : k === 2 ? [1, 2, 9] : [8, 9];
+    case DIFF.SURPLUS:
+      return [3, 9];
+    case DIFF.OTHER:
+      return k === 3 ? [8] : [4, 8];
+    case DIFF.CONDITION:
+      return k === 1 ? [5, 6, 7, 8] : k === 2 ? [6, 8] : [8];
+    case DIFF.EXTRA:
+      return [3, 8, 9];
+    case DIFF.DOCUMENTARY:
+      return [11, 1, 2, 10];
+    default:
+      return [];
   }
 }
 
@@ -39,8 +55,12 @@ export interface ResolutionDraft {
 }
 
 export const draftOf = (d: Difference): ResolutionDraft => ({
-  resolutionKind: d.resolutionKind, chargeEmployeeId: d.chargeEmployeeId, chargeAmount: d.chargeAmount ?? '',
-  fairValue: d.fairValue ?? '', assetGroupId: d.assetGroupId, reason: d.reason ?? '',
+  resolutionKind: d.resolutionKind,
+  chargeEmployeeId: d.chargeEmployeeId,
+  chargeAmount: d.chargeAmount ?? '',
+  fairValue: d.fairValue ?? '',
+  assetGroupId: d.assetGroupId,
+  reason: d.reason ?? '',
 });
 
 export const differenceKey = (d: Pick<Difference, 'assetCountLineId' | 'assetCountScanId' | 'differenceKind'>) =>
@@ -65,7 +85,10 @@ export function resolutionProblem(d: Difference, r: ResolutionDraft): string | u
 }
 
 export const resolutionBody = (d: Difference, r: ResolutionDraft) => ({
-  assetCountLineId: d.assetCountLineId, assetCountScanId: d.assetCountScanId, differenceKind: d.differenceKind, resolutionKind: r.resolutionKind ?? 0,
+  assetCountLineId: d.assetCountLineId,
+  assetCountScanId: d.assetCountScanId,
+  differenceKind: d.differenceKind,
+  resolutionKind: r.resolutionKind ?? 0,
   chargeEmployeeId: r.resolutionKind === RES.CHARGED ? r.chargeEmployeeId : null,
   chargeAmount: r.resolutionKind === RES.CHARGED ? amount(r.chargeAmount) : null,
   fairValue: r.resolutionKind === RES.SURPLUS || r.resolutionKind === RES.IMPAIRMENT ? amount(r.fairValue) : null,
@@ -77,18 +100,28 @@ export const differenceKeys = { list: (id: number) => ['fixed-assets', 'asset-co
 
 export function useDifferences(id: number, enabled: boolean) {
   return useQuery({
-    queryKey: differenceKeys.list(id), enabled, placeholderData: keepPreviousData,
+    queryKey: differenceKeys.list(id),
+    enabled,
+    placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/differences', { params: { path: { id } }, signal })),
   });
 }
 
 export const differencesApi = {
-  resolve: async (id: number, rows: readonly ReturnType<typeof resolutionBody>[]) => unwrap(await api.POST(
-    '/api/fixed-assets/asset-counts/{id}/resolutions', { params: { path: { id } }, body: { id, resolutions: [...rows] } })),
-  validate: async (id: number, rowVersion: string, unfinishedReason?: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion, unfinishedReason: unfinishedReason ?? null },
-  })),
-  close: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/close', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  resolve: async (id: number, rows: readonly ReturnType<typeof resolutionBody>[]) =>
+    unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/resolutions', { params: { path: { id } }, body: { id, resolutions: [...rows] } })),
+  validate: async (id: number, rowVersion: string, unfinishedReason?: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion, unfinishedReason: unfinishedReason ?? null },
+      }),
+    ),
+  close: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/close', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
 };

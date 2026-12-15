@@ -28,8 +28,16 @@ export function nomenclatureErrors(item: NomenclatureItem): Partial<Record<'code
 }
 
 const blank = (kind: Kind, reasonKind: number | null): NomenclatureItem => ({
-  id: null, kind, code: '', name: '', reasonKind: kind === 'REASON' ? reasonKind ?? 1 : null, intakeBehavior: null, flag: false,
-  isSystem: false, isActive: true, rowVersion: null,
+  id: null,
+  kind,
+  code: '',
+  name: '',
+  reasonKind: kind === 'REASON' ? (reasonKind ?? 1) : null,
+  intakeBehavior: null,
+  flag: false,
+  isSystem: false,
+  isActive: true,
+  rowVersion: null,
 });
 
 /** Configurare › Nomenclatoare › Mijloace fixe (02.15 M1 3.10; macheta m1-06): moduri de obtinere, motive pe tipuri, stari fizice, etichete, serii. */
@@ -48,7 +56,13 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
   );
 
   if (data.data === undefined) {
-    return data.isError ? <LoadError message={data.error.message} onRetry={() => void data.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return data.isError ? (
+      <LoadError message={data.error.message} onRetry={() => void data.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
 
   const pick = (next: Section) => {
@@ -71,9 +85,21 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
       </div>
 
       {section === 'REASON' && (
-        <label className="stacked">{t('fa.nom.reasonKind')}
-          <select className="cell-input" value={reasonKind} onChange={(e) => { setReasonKind(Number(e.target.value)); setEditing(undefined); }}>
-            {REASON_KINDS.map((k) => <option key={k} value={k}>{t(`fa.reasonKind.${k}` as TextKey)}</option>)}
+        <label className="stacked">
+          {t('fa.nom.reasonKind')}
+          <select
+            className="cell-input"
+            value={reasonKind}
+            onChange={(e) => {
+              setReasonKind(Number(e.target.value));
+              setEditing(undefined);
+            }}
+          >
+            {REASON_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`fa.reasonKind.${k}` as TextKey)}
+              </option>
+            ))}
           </select>
         </label>
       )}
@@ -82,78 +108,143 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
         <table className="simple">
           <thead>
             <tr>
-              <th scope="col">{t('fa.nom.code')}</th><th scope="col">{t('fa.nom.name')}</th><th scope="col">{t('fa.nom.symbology')}</th>
-              <th scope="col" className="num">{t('fa.nom.size')}</th><th scope="col">{t('fa.nom.fields')}</th><th scope="col">{t('fa.nom.status')}</th>
-              {canSave && <th scope="col"><span className="sr-only">{t('common.edit')}</span></th>}
+              <th scope="col">{t('fa.nom.code')}</th>
+              <th scope="col">{t('fa.nom.name')}</th>
+              <th scope="col">{t('fa.nom.symbology')}</th>
+              <th scope="col" className="num">
+                {t('fa.nom.size')}
+              </th>
+              <th scope="col">{t('fa.nom.fields')}</th>
+              <th scope="col">{t('fa.nom.status')}</th>
+              {canSave && (
+                <th scope="col">
+                  <span className="sr-only">{t('common.edit')}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {data.data.labelFormats.map((l) => (
               <tr key={l.id}>
-                <td>{l.code}{l.isSystem && <span className="pill">{t('fa.nom.system')}</span>}</td>
+                <td>
+                  {l.code}
+                  {l.isSystem && <span className="pill">{t('fa.nom.system')}</span>}
+                </td>
                 <td>{l.name}</td>
                 <td>{l.symbology}</td>
                 <td className="num">{`${l.widthMm.toLocaleString('ro-RO')} × ${l.heightMm.toLocaleString('ro-RO')} mm`}</td>
                 <td className="muted small">{l.fields}</td>
                 <td>{t(l.isActive ? 'common.active' : 'common.inactive')}</td>
-                {canSave && <td><button type="button" className="link-button" onClick={() => setEditingFormat(l)}>{t('common.edit')}</button></td>}
+                {canSave && (
+                  <td>
+                    <button type="button" className="link-button" onClick={() => setEditingFormat(l)}>
+                      {t('common.edit')}
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {section === 'LABEL' && canSave && (editingFormat === undefined ? (
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setEditingFormat(blankLabelFormat())}>{t('fa.lbl.addFormat')}</button>
-        </div>
-      ) : <LabelFormatForm key={editingFormat.id} initial={editingFormat} onDone={() => setEditingFormat(undefined)} />)}
+      {section === 'LABEL' &&
+        canSave &&
+        (editingFormat === undefined ? (
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setEditingFormat(blankLabelFormat())}>
+              {t('fa.lbl.addFormat')}
+            </button>
+          </div>
+        ) : (
+          <LabelFormatForm key={editingFormat.id} initial={editingFormat} onDone={() => setEditingFormat(undefined)} />
+        ))}
 
       {section === 'SERIES' && (
         <table className="simple">
           <thead>
-            <tr><th scope="col">{t('fa.nom.seriesKind')}</th><th scope="col">{t('fa.nom.prefix')}</th><th scope="col">{t('fa.nom.nextNumber')}</th><th scope="col">{t('fa.nom.status')}</th>
-              {canSave && <th scope="col"><span className="sr-only">{t('common.edit')}</span></th>}</tr>
+            <tr>
+              <th scope="col">{t('fa.nom.seriesKind')}</th>
+              <th scope="col">{t('fa.nom.prefix')}</th>
+              <th scope="col">{t('fa.nom.nextNumber')}</th>
+              <th scope="col">{t('fa.nom.status')}</th>
+              {canSave && (
+                <th scope="col">
+                  <span className="sr-only">{t('common.edit')}</span>
+                </th>
+              )}
+            </tr>
           </thead>
           <tbody>
             {data.data.inventoryNumberSeries.map((s) => (
               <tr key={s.id}>
-                <td>{t(`fa.seriesKind.${s.kind}` as TextKey)}{s.isDefault && <span className="pill ok">{t('fa.nom.default')}</span>}</td>
+                <td>
+                  {t(`fa.seriesKind.${s.kind}` as TextKey)}
+                  {s.isDefault && <span className="pill ok">{t('fa.nom.default')}</span>}
+                </td>
                 <td>{s.prefix}</td>
                 <td className="mono">{`${s.prefix} ${String(s.nextNumber).padStart(s.padding, '0')}`}</td>
                 <td>{t(s.isActive ? 'common.active' : 'common.inactive')}</td>
-                {canSave && <td><button type="button" className="link-button" onClick={() => setEditingSeries(s)}>{t('common.edit')}</button></td>}
+                {canSave && (
+                  <td>
+                    <button type="button" className="link-button" onClick={() => setEditingSeries(s)}>
+                      {t('common.edit')}
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {section === 'SERIES' && canSave && (editingSeries === undefined ? (
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setEditingSeries(blankSeries(1))}>{t('fa.lbl.addSeries')}</button>
-        </div>
-      ) : <SeriesForm key={editingSeries.id} initial={editingSeries} onDone={() => setEditingSeries(undefined)} />)}
+      {section === 'SERIES' &&
+        canSave &&
+        (editingSeries === undefined ? (
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setEditingSeries(blankSeries(1))}>
+              {t('fa.lbl.addSeries')}
+            </button>
+          </div>
+        ) : (
+          <SeriesForm key={editingSeries.id} initial={editingSeries} onDone={() => setEditingSeries(undefined)} />
+        ))}
 
       {(section === 'MODE' || section === 'REASON' || section === 'CONDITION' || section === 'CUSTODY') && (
         <>
           <table className="simple">
             <thead>
               <tr>
-                <th scope="col">{t('fa.nom.code')}</th><th scope="col">{t('fa.nom.name')}</th>
+                <th scope="col">{t('fa.nom.code')}</th>
+                <th scope="col">{t('fa.nom.name')}</th>
                 {section === 'MODE' && <th scope="col">{t('fa.nom.intakeBehavior')}</th>}
-                {section !== 'MODE' && section !== 'CUSTODY' && <th scope="col">{t(section === 'REASON' ? 'fa.nom.requiresAttachment' : 'fa.nom.suggestsImpairment')}</th>}
+                {section !== 'MODE' && section !== 'CUSTODY' && (
+                  <th scope="col">{t(section === 'REASON' ? 'fa.nom.requiresAttachment' : 'fa.nom.suggestsImpairment')}</th>
+                )}
                 <th scope="col">{t('fa.nom.status')}</th>
-                {canSave && <th scope="col"><span className="sr-only">{t('common.edit')}</span></th>}
+                {canSave && (
+                  <th scope="col">
+                    <span className="sr-only">{t('common.edit')}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} aria-current={editing?.id === i.id}>
-                  <td className="mono">{i.code}{i.isSystem && <span className="pill">{t('fa.nom.system')}</span>}</td>
+                  <td className="mono">
+                    {i.code}
+                    {i.isSystem && <span className="pill">{t('fa.nom.system')}</span>}
+                  </td>
                   <td>{i.name}</td>
                   {section === 'MODE' && <td className="muted small">{i.intakeBehavior ?? '—'}</td>}
                   {section !== 'MODE' && section !== 'CUSTODY' && <td>{t(i.flag ? 'common.yes' : 'common.no')}</td>}
                   <td>{t(i.isActive ? 'common.active' : 'common.inactive')}</td>
-                  {canSave && <td><button type="button" className="link-button" onClick={() => setEditing(i)}>{t('common.edit')}</button></td>}
+                  {canSave && (
+                    <td>
+                      <button type="button" className="link-button" onClick={() => setEditing(i)}>
+                        {t('common.edit')}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -161,11 +252,17 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
           {items.length === 0 && <p className="muted">{t('fa.nom.empty')}</p>}
           {canSave && editing === undefined && (
             <div className="actions">
-              <button type="button" className="btn" onClick={() => setEditing(blank(section, reasonKind))}>{t('fa.nom.add')}</button>
+              <button type="button" className="btn" onClick={() => setEditing(blank(section, reasonKind))}>
+                {t('fa.nom.add')}
+              </button>
             </div>
           )}
           {canSave && editing !== undefined && (
-            <NomenclatureForm key={`${editing.kind}-${editing.id ?? 'new'}-${editing.reasonKind ?? 0}`} initial={editing} onDone={() => setEditing(undefined)} />
+            <NomenclatureForm
+              key={`${editing.kind}-${editing.id ?? 'new'}-${editing.reasonKind ?? 0}`}
+              initial={editing}
+              onDone={() => setEditing(undefined)}
+            />
           )}
         </>
       )}
@@ -203,29 +300,67 @@ function NomenclatureForm({ initial, onDone }: { readonly initial: NomenclatureI
     <fieldset className="inline-form">
       <legend>{t(initial.id == null ? 'fa.nom.new' : 'fa.nom.editTitle')}</legend>
       {/* Valorile livrate isi pastreaza codul (M1 3.10): se schimba doar denumirea si starea. */}
-      <label className="stacked">{t('fa.nom.code')}
-        <input className="cell-input mono" value={draft.code} maxLength={20} disabled={initial.isSystem} aria-invalid={errors.code !== undefined}
-          onChange={(e) => set({ code: e.target.value })} />
-        {errors.code !== undefined && <span className="field-error" role="alert">{t(errors.code)}</span>}
+      <label className="stacked">
+        {t('fa.nom.code')}
+        <input
+          className="cell-input mono"
+          value={draft.code}
+          maxLength={20}
+          disabled={initial.isSystem}
+          aria-invalid={errors.code !== undefined}
+          onChange={(e) => set({ code: e.target.value })}
+        />
+        {errors.code !== undefined && (
+          <span className="field-error" role="alert">
+            {t(errors.code)}
+          </span>
+        )}
       </label>
-      <label className="stacked grow">{t('fa.nom.name')}
-        <input className="cell-input" value={draft.name} maxLength={100} aria-invalid={errors.name !== undefined} onChange={(e) => set({ name: e.target.value })} />
-        {errors.name !== undefined && <span className="field-error" role="alert">{t(errors.name)}</span>}
+      <label className="stacked grow">
+        {t('fa.nom.name')}
+        <input
+          className="cell-input"
+          value={draft.name}
+          maxLength={100}
+          aria-invalid={errors.name !== undefined}
+          onChange={(e) => set({ name: e.target.value })}
+        />
+        {errors.name !== undefined && (
+          <span className="field-error" role="alert">
+            {t(errors.name)}
+          </span>
+        )}
       </label>
       {draft.kind === 'MODE' && (
-        <label className="stacked">{t('fa.nom.intakeBehavior')}
-          <input className="cell-input" value={draft.intakeBehavior ?? ''} maxLength={60} disabled={initial.isSystem}
-            onChange={(e) => set({ intakeBehavior: e.target.value === '' ? null : e.target.value })} />
+        <label className="stacked">
+          {t('fa.nom.intakeBehavior')}
+          <input
+            className="cell-input"
+            value={draft.intakeBehavior ?? ''}
+            maxLength={60}
+            disabled={initial.isSystem}
+            onChange={(e) => set({ intakeBehavior: e.target.value === '' ? null : e.target.value })}
+          />
         </label>
       )}
       {draft.kind !== 'MODE' && draft.kind !== 'CUSTODY' && (
-        <label className="check inline"><input type="checkbox" checked={draft.flag} onChange={(e) => set({ flag: e.target.checked })} />{t(flagLabel)}</label>
+        <label className="check inline">
+          <input type="checkbox" checked={draft.flag} onChange={(e) => set({ flag: e.target.checked })} />
+          {t(flagLabel)}
+        </label>
       )}
-      <label className="check inline"><input type="checkbox" checked={draft.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{t('common.active')}</label>
+      <label className="check inline">
+        <input type="checkbox" checked={draft.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
+        {t('common.active')}
+      </label>
       <ErrorBanner message={error} />
       <div className="actions">
-        <button type="button" className="btn" disabled={saving} onClick={onDone}>{t('common.cancel')}</button>
-        <button type="button" className="btn primary" disabled={saving || invalid} onClick={() => void save()}>{t('common.save')}</button>
+        <button type="button" className="btn" disabled={saving} onClick={onDone}>
+          {t('common.cancel')}
+        </button>
+        <button type="button" className="btn primary" disabled={saving || invalid} onClick={() => void save()}>
+          {t('common.save')}
+        </button>
       </div>
     </fieldset>
   );

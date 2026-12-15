@@ -21,7 +21,8 @@ export function effectText(accountCode: string, simulation: Simulation | undefin
   if (simulation === undefined) return `${accountCode} → …`;
   if (simulation.targets.length === 0) return `${accountCode} → ${t('manual.alt.unmapped')}`;
   const codes = simulation.targets.map((x) => x.code).join(' / ');
-  return simulation.targets.length === 1 ? `${accountCode} → ${codes} ${simulation.targets[0]?.name ?? ''}`.trimEnd()
+  return simulation.targets.length === 1
+    ? `${accountCode} → ${codes} ${simulation.targets[0]?.name ?? ''}`.trimEnd()
     : `${accountCode} → ${codes} (${simulation.targets.map((x) => x.percent).join(' / ')}%)`;
 }
 
@@ -47,34 +48,44 @@ export function AltEffectPanel({ lines, date, companyId }: { readonly lines: rea
     queries: pairs.map(({ chart, line }) => ({
       queryKey: ['finance', 'charts', chart, 'simulate', line, date],
       staleTime: 60_000,
-      queryFn: async () => unwrap(await api.GET('/api/finance/charts/{id}/simulate', {
-        params: {
-          path: { id: chart },
-          query: {
-            accountCode: line.accountCode, side: line.side, onDate: date, ...(line.partnerId === undefined ? {} : { partnerId: line.partnerId }),
-            ...(line.costCenterId === undefined ? {} : { costCenterId: line.costCenterId }), ...(line.projectId === undefined ? {} : { projectId: line.projectId }),
-          },
-        },
-      })),
+      queryFn: async () =>
+        unwrap(
+          await api.GET('/api/finance/charts/{id}/simulate', {
+            params: {
+              path: { id: chart },
+              query: {
+                accountCode: line.accountCode,
+                side: line.side,
+                onDate: date,
+                ...(line.partnerId === undefined ? {} : { partnerId: line.partnerId }),
+                ...(line.costCenterId === undefined ? {} : { costCenterId: line.costCenterId }),
+                ...(line.projectId === undefined ? {} : { projectId: line.projectId }),
+              },
+            },
+          }),
+        ),
     })),
   });
   if (active.length === 0 || unique.length === 0) return null;
   return (
     <section className="card" aria-label={t('manual.alt.title')}>
       <h3>{t('manual.alt.title')}</h3>
-      <ul>{active.map((c) => {
-        const texts = unique.map((l) => {
-          const index = pairs.findIndex((p) => p.chart === c.id && p.line === l);
-          return { line: l, sim: results[index]?.data };
-        });
-        const unmapped = texts.filter((x) => x.sim !== undefined && x.sim.targets.length === 0).length;
-        return (
-          <li key={c.id}><span className="mono strong">{c.code}</span>{' '}
-            {unmapped === 0 && texts.every((x) => x.sim !== undefined) ? <span className="muted">{t('manual.alt.complete')} · </span> : null}
-            {texts.map((x) => effectText(x.line.accountCode, x.sim)).join('; ')}
-          </li>
-        );
-      })}</ul>
+      <ul>
+        {active.map((c) => {
+          const texts = unique.map((l) => {
+            const index = pairs.findIndex((p) => p.chart === c.id && p.line === l);
+            return { line: l, sim: results[index]?.data };
+          });
+          const unmapped = texts.filter((x) => x.sim !== undefined && x.sim.targets.length === 0).length;
+          return (
+            <li key={c.id}>
+              <span className="mono strong">{c.code}</span>{' '}
+              {unmapped === 0 && texts.every((x) => x.sim !== undefined) ? <span className="muted">{t('manual.alt.complete')} · </span> : null}
+              {texts.map((x) => effectText(x.line.accountCode, x.sim)).join('; ')}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

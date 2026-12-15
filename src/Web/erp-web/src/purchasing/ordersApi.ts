@@ -25,14 +25,31 @@ export type OrderViewKey = keyof typeof OrderView;
 export const ORDER_VIEWS: readonly OrderViewKey[] = ['all', 'toApprove', 'toSend', 'unconfirmed', 'dueThisWeek', 'overdue', 'receivedNotInvoiced'];
 
 export const STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.order.status.1', 2: 'purch.order.status.2', 3: 'purch.order.status.3', 4: 'purch.order.status.4', 5: 'purch.order.status.5',
-  6: 'purch.order.status.6', 9: 'purch.order.status.9',
+  1: 'purch.order.status.1',
+  2: 'purch.order.status.2',
+  3: 'purch.order.status.3',
+  4: 'purch.order.status.4',
+  5: 'purch.order.status.5',
+  6: 'purch.order.status.6',
+  9: 'purch.order.status.9',
 };
-export const STATUS_PILL: Record<number, string> = { 1: 'pill off', 2: 'pill warn', 3: 'pill ok', 4: 'pill off', 5: 'pill info', 6: 'pill info', 9: 'pill bad' };
+export const STATUS_PILL: Record<number, string> = {
+  1: 'pill off',
+  2: 'pill warn',
+  3: 'pill ok',
+  4: 'pill off',
+  5: 'pill info',
+  6: 'pill info',
+  9: 'pill bad',
+};
 
 /** Sursa pretului unei linii (A3 3.3). */
 export const PRICE_SOURCE_LABEL: Record<number, TextKey> = {
-  1: 'purch.order.priceSource.1', 2: 'purch.order.priceSource.2', 3: 'purch.order.priceSource.3', 4: 'purch.order.priceSource.4', 5: 'purch.order.priceSource.5',
+  1: 'purch.order.priceSource.1',
+  2: 'purch.order.priceSource.2',
+  3: 'purch.order.priceSource.3',
+  4: 'purch.order.priceSource.4',
+  5: 'purch.order.priceSource.5',
 };
 
 export const orderKeys = {
@@ -82,20 +99,27 @@ export function useOrderSupplierTerms(partnerId: number | undefined) {
     queryKey: ['purchasing', 'supplier-terms', partnerId ?? 0] as const,
     enabled: partnerId !== undefined,
     retry: false,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/supplier-terms/{partnerId}', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/supplier-terms/{partnerId}', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
   });
 }
 
 export type ProposedPrice = components['schemas']['ProposedPrice'];
 
 /** O linie a formularului pentru care se poate propune pretul: varianta, UM si cantitate pozitiva. */
-export interface PriceRequest { readonly key: number; readonly itemVariantId: number; readonly uomId: number; readonly qty: number }
+export interface PriceRequest {
+  readonly key: number;
+  readonly itemVariantId: number;
+  readonly uomId: number;
+  readonly qty: number;
+}
 
 export function priceRequests(lines: readonly OrderLineDraft[]): PriceRequest[] {
   const requests: PriceRequest[] = [];
   for (const l of lines) {
     const qty = parse(l.qty);
-    if (l.itemVariantId !== null && l.uomId !== null && !Number.isNaN(qty) && qty > 0) requests.push({ key: l.key, itemVariantId: l.itemVariantId, uomId: l.uomId, qty });
+    if (l.itemVariantId !== null && l.uomId !== null && !Number.isNaN(qty) && qty > 0)
+      requests.push({ key: l.key, itemVariantId: l.itemVariantId, uomId: l.uomId, qty });
   }
   return requests;
 }
@@ -112,9 +136,12 @@ export function useOrderPriceProposals(partnerId: number | null, date: string, c
     retry: false,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
-      const rows = unwrap(await api.POST('/api/purchasing/orders/price-proposals', {
-        body: { partnerId: partnerId ?? 0, date, currencyCode, lines: requests.map((r) => ({ itemVariantId: r.itemVariantId, uomId: r.uomId, qty: r.qty })) }, signal,
-      }));
+      const rows = unwrap(
+        await api.POST('/api/purchasing/orders/price-proposals', {
+          body: { partnerId: partnerId ?? 0, date, currencyCode, lines: requests.map((r) => ({ itemVariantId: r.itemVariantId, uomId: r.uomId, qty: r.qty })) },
+          signal,
+        }),
+      );
       return new Map<number, ProposedPrice | null>(requests.map((r, i) => [r.key, rows[i] ?? null]));
     },
   });
@@ -126,7 +153,10 @@ export type SendRoute = 'email' | 'offline' | 'unknown';
  * Cum pleaca comanda: cu adresa de email (din comanda, din conditiile furnizorului sau din fisa partenerului) pe email; fara adresa se marcheaza doar trimisa, ca transmisa pe alt
  * canal; „unknown” = conditiile nu se pot citi (lipsa dreptului), iar decizia ramane serverului. Aceeasi regula ca in PurchaseOrderSender.
  */
-export function sendRoute(orderEmail: string | null, terms: { orderEmail: string | null; partnerEmail?: string | null } | undefined): { route: SendRoute; recipient: string | null } {
+export function sendRoute(
+  orderEmail: string | null,
+  terms: { orderEmail: string | null; partnerEmail?: string | null } | undefined,
+): { route: SendRoute; recipient: string | null } {
   const recipient = [orderEmail, terms?.orderEmail, terms?.partnerEmail].find((x) => x !== null && x !== undefined && x.trim() !== '')?.trim() ?? null;
   if (recipient !== null) return { route: 'email', recipient };
   return { route: terms === undefined ? 'unknown' : 'offline', recipient: null };
@@ -152,9 +182,15 @@ export function useRevisionSnapshot(id: number | undefined, revision: number | u
   return useQuery({
     queryKey: orderKeys.snapshot(id ?? 0, revision ?? -1),
     enabled: id !== undefined && revision !== undefined,
-    queryFn: async ({ signal }) => parseSnapshot(unwrap(await api.GET('/api/purchasing/orders/{id}/revisions/{revision}', {
-      params: { path: { id: id ?? 0, revision: revision ?? 0 } }, signal,
-    }))),
+    queryFn: async ({ signal }) =>
+      parseSnapshot(
+        unwrap(
+          await api.GET('/api/purchasing/orders/{id}/revisions/{revision}', {
+            params: { path: { id: id ?? 0, revision: revision ?? 0 } },
+            signal,
+          }),
+        ),
+      ),
   });
 }
 
@@ -163,7 +199,9 @@ export const orderApi = {
     return unwrap(await api.POST('/api/purchasing/orders/{id}/submit', { params: { path: { id } } }));
   },
   async withdraw(id: number, reason: string) {
-    return unwrap(await api.POST('/api/purchasing/orders/{id}/withdraw', { params: { path: { id } }, body: { reason: reason.trim() === '' ? null : reason.trim() } }));
+    return unwrap(
+      await api.POST('/api/purchasing/orders/{id}/withdraw', { params: { path: { id } }, body: { reason: reason.trim() === '' ? null : reason.trim() } }),
+    );
   },
   async remove(id: number) {
     return unwrap(await api.DELETE('/api/purchasing/orders/{id}', { params: { path: { id } } }));
@@ -172,14 +210,19 @@ export const orderApi = {
     return unwrap(await api.POST('/api/purchasing/orders/{id}/send', { params: { path: { id } } }));
   },
   async decide(documentId: number, decision: 1 | 2 | 3, comment: string) {
-    return unwrap(await api.POST('/api/purchasing/approvals/decide', {
-      body: { documentType: 'PurchaseOrder', documentId, decision, comment: comment.trim() === '' ? null : comment.trim() },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/approvals/decide', {
+        body: { documentType: 'PurchaseOrder', documentId, decision, comment: comment.trim() === '' ? null : comment.trim() },
+      }),
+    );
   },
   async confirm(id: number, supplierRef: string, lines: ConfirmLineInput[]) {
-    return unwrap(await api.POST('/api/purchasing/orders/{id}/confirmation', {
-      params: { path: { id } }, body: { supplierRef: supplierRef.trim() === '' ? null : supplierRef.trim(), source: 1, lines },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/orders/{id}/confirmation', {
+        params: { path: { id } },
+        body: { supplierRef: supplierRef.trim() === '' ? null : supplierRef.trim(), source: 1, lines },
+      }),
+    );
   },
   async revise(body: ReviseOrder) {
     return unwrap(await api.POST('/api/purchasing/orders/{id}/revise', { params: { path: { id: body.id } }, body }));
@@ -217,28 +260,36 @@ export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'disc
 }
 
 /** Totalul estimat al liniilor cu pret si numarul lor; valorile oficiale le calculeaza serverul. */
-export function estimateOrder(lines: readonly Pick<OrderLineDraft, 'key' | 'qty' | 'unitPrice' | 'discountPct'>[],
-  proposals?: ReadonlyMap<number, ProposedPrice | null>): { total: number; count: number } {
+export function estimateOrder(
+  lines: readonly Pick<OrderLineDraft, 'key' | 'qty' | 'unitPrice' | 'discountPct'>[],
+  proposals?: ReadonlyMap<number, ProposedPrice | null>,
+): { total: number; count: number } {
   let total = 0;
   let count = 0;
   for (const l of lines) {
     const value = lineEstimate(l, proposals?.get(l.key));
-    if (value !== null) { total += value; count++; }
+    if (value !== null) {
+      total += value;
+      count++;
+    }
   }
   return { total: Math.round(total * 100) / 100, count };
 }
 
-
 /** Alerta de pe randul listei (A3 4.5): ce are de facut utilizatorul sau ce intarzie, ca o cheie de text cu parametri. */
-export function orderAlert(row: Pick<OrderRow, 'status' | 'isOverdue' | 'confirmationRequired' | 'currentLevel' | 'requiredLevel' | 'receivedPct' | 'invoicedPct'>):
-  { readonly key: TextKey; readonly params?: Record<string, number>; readonly tone: 'warn' | 'bad' | 'info' } | undefined {
+export function orderAlert(
+  row: Pick<OrderRow, 'status' | 'isOverdue' | 'confirmationRequired' | 'currentLevel' | 'requiredLevel' | 'receivedPct' | 'invoicedPct'>,
+): { readonly key: TextKey; readonly params?: Record<string, number>; readonly tone: 'warn' | 'bad' | 'info' } | undefined {
   if (row.isOverdue) return { key: 'purch.order.alert.overdue', tone: 'bad' };
   switch (row.status) {
     case OrderStatus.pendingApproval:
       return { key: 'purch.order.alert.level', params: { level: row.currentLevel, required: row.requiredLevel }, tone: 'warn' };
-    case OrderStatus.approved: return { key: 'purch.order.alert.toSend', tone: 'info' };
-    case OrderStatus.sent: return row.confirmationRequired ? { key: 'purch.order.alert.unconfirmed', tone: 'warn' } : undefined;
-    default: return undefined;
+    case OrderStatus.approved:
+      return { key: 'purch.order.alert.toSend', tone: 'info' };
+    case OrderStatus.sent:
+      return row.confirmationRequired ? { key: 'purch.order.alert.unconfirmed', tone: 'warn' } : undefined;
+    default:
+      return undefined;
   }
 }
 
@@ -293,7 +344,12 @@ export interface SnapshotLine {
 }
 
 export interface Snapshot {
-  readonly Header: { readonly RequestedDate: string; readonly PaymentTermDays: number; readonly NetAmountRon: number; readonly NoteToSupplier: string | null } | null;
+  readonly Header: {
+    readonly RequestedDate: string;
+    readonly PaymentTermDays: number;
+    readonly NetAmountRon: number;
+    readonly NoteToSupplier: string | null;
+  } | null;
   readonly Lines: readonly SnapshotLine[];
 }
 
@@ -315,15 +371,21 @@ export interface VersionView {
 
 export function versionOfSnapshot(s: Snapshot): VersionView {
   return {
-    requestedDate: s.Header?.RequestedDate ?? null, netAmountRon: s.Header?.NetAmountRon ?? null,
-    lines: new Map(s.Lines.map((l) => [l.LineNumber, { qty: l.Qty, unitPrice: l.UnitPrice, firstDate: l.Schedules?.[0]?.RequestedDate ?? null, net: l.NetAmount }])),
+    requestedDate: s.Header?.RequestedDate ?? null,
+    netAmountRon: s.Header?.NetAmountRon ?? null,
+    lines: new Map(
+      s.Lines.map((l) => [l.LineNumber, { qty: l.Qty, unitPrice: l.UnitPrice, firstDate: l.Schedules?.[0]?.RequestedDate ?? null, net: l.NetAmount }]),
+    ),
   };
 }
 
 export function versionOfOrder(d: OrderDetail): VersionView {
   return {
-    requestedDate: d.header.requestedDate, netAmountRon: d.header.netAmountRon,
-    lines: new Map(d.lines.map((l) => [l.lineNumber, { qty: l.qty, unitPrice: l.unitPrice, firstDate: l.schedules[0]?.requestedDate ?? null, net: l.netAmount }])),
+    requestedDate: d.header.requestedDate,
+    netAmountRon: d.header.netAmountRon,
+    lines: new Map(
+      d.lines.map((l) => [l.lineNumber, { qty: l.qty, unitPrice: l.unitPrice, firstDate: l.schedules[0]?.requestedDate ?? null, net: l.netAmount }]),
+    ),
   };
 }
 
@@ -335,18 +397,40 @@ export interface DiffRow {
 }
 
 /** Diferentele dintre doua versiuni, camp cu camp: doar ce s-a schimbat (a3-05). */
-export function compareVersions(a: VersionView, b: VersionView, format: { qty: (n: number) => string; price: (n: number) => string; money: (n: number) => string; date: (iso: string) => string }): DiffRow[] {
+export function compareVersions(
+  a: VersionView,
+  b: VersionView,
+  format: { qty: (n: number) => string; price: (n: number) => string; money: (n: number) => string; date: (iso: string) => string },
+): DiffRow[] {
   const rows: DiffRow[] = [];
-  if (a.requestedDate !== b.requestedDate) rows.push({ field: 'requestedDate', lineNumber: null, before: a.requestedDate === null ? '—' : format.date(a.requestedDate), after: b.requestedDate === null ? '—' : format.date(b.requestedDate) });
+  if (a.requestedDate !== b.requestedDate)
+    rows.push({
+      field: 'requestedDate',
+      lineNumber: null,
+      before: a.requestedDate === null ? '—' : format.date(a.requestedDate),
+      after: b.requestedDate === null ? '—' : format.date(b.requestedDate),
+    });
   for (const number of [...new Set([...a.lines.keys(), ...b.lines.keys()])].sort((x, y) => x - y)) {
     const x = a.lines.get(number);
     const y = b.lines.get(number);
-    if (x === undefined && y !== undefined) { rows.push({ field: 'lineAdded', lineNumber: number, before: '—', after: format.qty(y.qty) }); continue; }
-    if (y === undefined && x !== undefined) { rows.push({ field: 'lineRemoved', lineNumber: number, before: format.qty(x.qty), after: '—' }); continue; }
+    if (x === undefined && y !== undefined) {
+      rows.push({ field: 'lineAdded', lineNumber: number, before: '—', after: format.qty(y.qty) });
+      continue;
+    }
+    if (y === undefined && x !== undefined) {
+      rows.push({ field: 'lineRemoved', lineNumber: number, before: format.qty(x.qty), after: '—' });
+      continue;
+    }
     if (x === undefined || y === undefined) continue;
     if (x.qty !== y.qty) rows.push({ field: 'quantity', lineNumber: number, before: format.qty(x.qty), after: format.qty(y.qty) });
     if (x.unitPrice !== y.unitPrice) rows.push({ field: 'price', lineNumber: number, before: format.price(x.unitPrice), after: format.price(y.unitPrice) });
-    if (x.firstDate !== y.firstDate) rows.push({ field: 'delivery', lineNumber: number, before: x.firstDate === null ? '—' : format.date(x.firstDate), after: y.firstDate === null ? '—' : format.date(y.firstDate) });
+    if (x.firstDate !== y.firstDate)
+      rows.push({
+        field: 'delivery',
+        lineNumber: number,
+        before: x.firstDate === null ? '—' : format.date(x.firstDate),
+        after: y.firstDate === null ? '—' : format.date(y.firstDate),
+      });
   }
   if (a.netAmountRon !== null && b.netAmountRon !== null && a.netAmountRon !== b.netAmountRon) {
     rows.push({ field: 'netAmountRon', lineNumber: null, before: format.money(a.netAmountRon), after: format.money(b.netAmountRon) });
@@ -359,8 +443,16 @@ export function reviseLineInput(line: OrderLine, qty: number, unitPrice: number,
   const schedules = line.schedules.map((s) => ({ seq: s.seq, requestedDate: s.requestedDate, qty: s.qty }));
   const one = schedules.length <= 1;
   return {
-    itemVariantId: line.itemVariantId, uomId: line.uomId, qty, unitPrice, discountPct: line.discountPct, priceReason: line.priceReason, vatRateId: line.vatRateId,
-    costCenterId: line.costCenterId, projectId: line.projectId, lineNumber: line.lineNumber,
+    itemVariantId: line.itemVariantId,
+    uomId: line.uomId,
+    qty,
+    unitPrice,
+    discountPct: line.discountPct,
+    priceReason: line.priceReason,
+    vatRateId: line.vatRateId,
+    costCenterId: line.costCenterId,
+    projectId: line.projectId,
+    lineNumber: line.lineNumber,
     schedules: one ? [{ seq: schedules[0]?.seq ?? 1, requestedDate: requestedDate ?? schedules[0]?.requestedDate ?? '', qty }] : schedules,
   };
 }
@@ -407,12 +499,36 @@ export interface OrderDraft {
 
 let lineKey = 0;
 export const emptyOrderLine = (): OrderLineDraft => ({
-  key: ++lineKey, itemVariantId: null, itemId: null, variantLabel: '', uomId: null, qty: '', unitPrice: '', discountPct: '', priceReason: '', schedules: [], lineNumber: null,
+  key: ++lineKey,
+  itemVariantId: null,
+  itemId: null,
+  variantLabel: '',
+  uomId: null,
+  qty: '',
+  unitPrice: '',
+  discountPct: '',
+  priceReason: '',
+  schedules: [],
+  lineNumber: null,
 });
 
 export const newOrderDraft = (today: string): OrderDraft => ({
-  id: null, partnerId: null, partnerName: '', docDate: today, requestedDate: today, deliveryDate: '', deliveryWarehouseId: null, currencyCode: '', paymentTermDays: '', advancePct: '',
-  language: 'ro', supplierEmail: '', noteToSupplier: '', internalNote: '', lines: [emptyOrderLine()], rowVersion: null,
+  id: null,
+  partnerId: null,
+  partnerName: '',
+  docDate: today,
+  requestedDate: today,
+  deliveryDate: '',
+  deliveryWarehouseId: null,
+  currencyCode: '',
+  paymentTermDays: '',
+  advancePct: '',
+  language: 'ro',
+  supplierEmail: '',
+  noteToSupplier: '',
+  internalNote: '',
+  lines: [emptyOrderLine()],
+  rowVersion: null,
 });
 
 const num = (value: number) => String(value).replace('.', ',');
@@ -420,13 +536,33 @@ const num = (value: number) => String(value).replace('.', ',');
 export function draftOfOrder(d: OrderDetail): OrderDraft {
   const h = d.header;
   return {
-    id: h.id, partnerId: h.partnerId, partnerName: h.partnerName, docDate: h.docDate, requestedDate: h.requestedDate, deliveryDate: h.deliveryDate,
+    id: h.id,
+    partnerId: h.partnerId,
+    partnerName: h.partnerName,
+    docDate: h.docDate,
+    requestedDate: h.requestedDate,
+    deliveryDate: h.deliveryDate,
     deliveryWarehouseId: h.deliveryWarehouseId,
-    currencyCode: h.currencyCode, paymentTermDays: String(h.paymentTermDays), advancePct: h.advancePct === 0 ? '' : num(h.advancePct), language: h.language === 'en' ? 'en' : 'ro',
-    supplierEmail: h.supplierEmail ?? '', noteToSupplier: h.noteToSupplier ?? '', internalNote: h.internalNote ?? '', rowVersion: h.rowVersion,
+    currencyCode: h.currencyCode,
+    paymentTermDays: String(h.paymentTermDays),
+    advancePct: h.advancePct === 0 ? '' : num(h.advancePct),
+    language: h.language === 'en' ? 'en' : 'ro',
+    supplierEmail: h.supplierEmail ?? '',
+    noteToSupplier: h.noteToSupplier ?? '',
+    internalNote: h.internalNote ?? '',
+    rowVersion: h.rowVersion,
     lines: d.lines.map((l) => ({
-      key: ++lineKey, itemVariantId: l.itemVariantId, itemId: null, variantLabel: `${l.variantCode} · ${l.variantName}`, uomId: l.uomId, qty: num(l.qty), unitPrice: num(l.unitPrice),
-      discountPct: num(l.discountPct), priceReason: l.priceReason ?? '', schedules: l.schedules.map((s) => ({ seq: s.seq, requestedDate: s.requestedDate, qty: s.qty })), lineNumber: l.lineNumber,
+      key: ++lineKey,
+      itemVariantId: l.itemVariantId,
+      itemId: null,
+      variantLabel: `${l.variantCode} · ${l.variantName}`,
+      uomId: l.uomId,
+      qty: num(l.qty),
+      unitPrice: num(l.unitPrice),
+      discountPct: num(l.discountPct),
+      priceReason: l.priceReason ?? '',
+      schedules: l.schedules.map((s) => ({ seq: s.seq, requestedDate: s.requestedDate, qty: s.qty })),
+      lineNumber: l.lineNumber,
     })),
   };
 }
@@ -484,17 +620,43 @@ export const orderHasErrors = (e: OrderErrors) => Object.keys(e.header).length >
 export function toSaveOrder(d: OrderDraft): SaveOrder {
   const optional = (text: string) => (text.trim() === '' ? null : text.trim());
   return {
-    id: d.id, partnerId: d.partnerId ?? 0, docDate: d.docDate, currencyCode: optional(d.currencyCode), deliveryWarehouseId: d.deliveryWarehouseId, requestedDate: d.requestedDate,
-    buyerUserId: null, paymentTermDays: d.paymentTermDays.trim() === '' ? null : Number(d.paymentTermDays), advancePct: d.advancePct.trim() === '' ? null : parse(d.advancePct),
-    incoterm: null, incotermPlace: null, transportModeCode: null, supplierEmail: optional(d.supplierEmail), language: d.language, noteToSupplier: optional(d.noteToSupplier),
-    internalNote: optional(d.internalNote), transactionTypeId: null, rowVersion: d.rowVersion,
+    id: d.id,
+    partnerId: d.partnerId ?? 0,
+    docDate: d.docDate,
+    currencyCode: optional(d.currencyCode),
+    deliveryWarehouseId: d.deliveryWarehouseId,
+    requestedDate: d.requestedDate,
+    buyerUserId: null,
+    paymentTermDays: d.paymentTermDays.trim() === '' ? null : Number(d.paymentTermDays),
+    advancePct: d.advancePct.trim() === '' ? null : parse(d.advancePct),
+    incoterm: null,
+    incotermPlace: null,
+    transportModeCode: null,
+    supplierEmail: optional(d.supplierEmail),
+    language: d.language,
+    noteToSupplier: optional(d.noteToSupplier),
+    internalNote: optional(d.internalNote),
+    transactionTypeId: null,
+    rowVersion: d.rowVersion,
     lines: d.lines.map((l): OrderLineInput => {
       const qty = parse(l.qty);
       return {
-        itemVariantId: l.itemVariantId ?? 0, uomId: l.uomId, qty, unitPrice: l.unitPrice.trim() === '' ? null : parse(l.unitPrice),
-        discountPct: l.discountPct.trim() === '' ? null : parse(l.discountPct), priceReason: optional(l.priceReason), vatRateId: null, costCenterId: null, projectId: null,
+        itemVariantId: l.itemVariantId ?? 0,
+        uomId: l.uomId,
+        qty,
+        unitPrice: l.unitPrice.trim() === '' ? null : parse(l.unitPrice),
+        discountPct: l.discountPct.trim() === '' ? null : parse(l.discountPct),
+        priceReason: optional(l.priceReason),
+        vatRateId: null,
+        costCenterId: null,
+        projectId: null,
         // O linie cu o singura livrare isi muta cantitatea pe ea; una noua primeste livrarea implicita la data ceruta din antet.
-        schedules: l.schedules.length === 0 ? null : l.schedules.length > 1 ? l.schedules.map((s) => ({ ...s })) : [{ seq: l.schedules[0]?.seq ?? 1, requestedDate: l.schedules[0]?.requestedDate ?? d.requestedDate, qty }],
+        schedules:
+          l.schedules.length === 0
+            ? null
+            : l.schedules.length > 1
+              ? l.schedules.map((s) => ({ ...s }))
+              : [{ seq: l.schedules[0]?.seq ?? 1, requestedDate: l.schedules[0]?.requestedDate ?? d.requestedDate, qty }],
         lineNumber: l.lineNumber,
       };
     }),

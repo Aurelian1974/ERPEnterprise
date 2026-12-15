@@ -4,7 +4,14 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
-  DocumentStatus, documentKeys, documentsApi, receiptDifference, resolutions, shipmentStatusLabel, useStockDocument, useTransitShipments,
+  DocumentStatus,
+  documentKeys,
+  documentsApi,
+  receiptDifference,
+  resolutions,
+  shipmentStatusLabel,
+  useStockDocument,
+  useTransitShipments,
   type StockDocument,
 } from './documentsApi';
 import { LoadError } from '../components/LoadError';
@@ -24,7 +31,9 @@ export function ReceiptsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stockDocuments')} › {t('menu.receipts')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stockDocuments')} › {t('menu.receipts')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.receipts')}</h1>
@@ -36,7 +45,12 @@ export function ReceiptsPage() {
           <label className="check">
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> {t('inv.receipts.openOnly')}
           </label>
-          {shipments.data === undefined && (shipments.isError ? <LoadError message={shipments.error.message} onRetry={() => void shipments.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
+          {shipments.data === undefined &&
+            (shipments.isError ? (
+              <LoadError message={shipments.error.message} onRetry={() => void shipments.refetch()} />
+            ) : (
+              <p role="status">{t('app.loading')}</p>
+            ))}
           {shipments.data?.length === 0 && <p className="muted">{t('inv.receipts.empty')}</p>}
           {shipments.data !== undefined && shipments.data.length > 0 && (
             <table className="partner-list">
@@ -58,15 +72,21 @@ export function ReceiptsPage() {
                     <td>
                       <span className="pill">{t(shipmentStatusLabel(s.status))}</span>{' '}
                       {(s.status === 1 || s.status === 2) && (
-                        <button type="button" className="btn ghost small" onClick={() => void (async () => {
-                          try {
-                            const created = await documentsApi.createReceipt(s.id, todayIso());
-                            await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-                            setReceiptId(created.id);
-                          } catch (e) {
-                            notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          onClick={() =>
+                            void (async () => {
+                              try {
+                                const created = await documentsApi.createReceipt(s.id, todayIso());
+                                await queryClient.invalidateQueries({ queryKey: documentKeys.all });
+                                setReceiptId(created.id);
+                              } catch (e) {
+                                notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+                              }
+                            })()
                           }
-                        })()}>
+                        >
                           {t('inv.receipts.receive')}
                         </button>
                       )}
@@ -98,9 +118,13 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = receipt.status === DocumentStatus.Draft;
-  const [rows, setRows] = useState(() => receipt.lines.map((l) => ({
-    lineId: l.id, received: (l.receivedQtyBase ?? l.qtyBase).replace('.', ','), resolution: l.differenceResolution ?? null,
-  })));
+  const [rows, setRows] = useState(() =>
+    receipt.lines.map((l) => ({
+      lineId: l.id,
+      received: (l.receivedQtyBase ?? l.qtyBase).replace('.', ','),
+      resolution: l.differenceResolution ?? null,
+    })),
+  );
   const run = exclusive(async (action: () => Promise<unknown>) => {
     try {
       await action();
@@ -114,7 +138,10 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
 
   return (
     <div className="node-form">
-      <h2 className="form-title">{`NR ${receipt.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(DocumentStatus.Draft === receipt.status ? 'inv.status.draft' : 'inv.status.validated')}</span></h2>
+      <h2 className="form-title">
+        {`NR ${receipt.number ?? t('inv.doc.draftNumber')}`}{' '}
+        <span className="pill">{t(DocumentStatus.Draft === receipt.status ? 'inv.status.draft' : 'inv.status.validated')}</span>
+      </h2>
       <table className="inline-table">
         <thead>
           <tr>
@@ -133,15 +160,34 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
                 <td>{`${line.variantCode} · ${line.itemName}`}</td>
                 <td className="num">{line.qtyBase.replace('.', ',')}</td>
                 <td>
-                  <input className="cell-input num" value={row.received} disabled={!draft} aria-invalid={difference === 'invalid'} aria-label={t('inv.receipts.received')}
-                    onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, received: e.target.value } : r)))} />
+                  <input
+                    className="cell-input num"
+                    value={row.received}
+                    disabled={!draft}
+                    aria-invalid={difference === 'invalid'}
+                    aria-label={t('inv.receipts.received')}
+                    onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, received: e.target.value } : r)))}
+                  />
                 </td>
                 <td>
                   {difference === 'shortage' || difference === 'surplus' ? (
-                    <select className="cell-input" value={row.resolution ?? ''} disabled={!draft} aria-label={t('inv.receipts.resolution')}
-                      onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, resolution: e.target.value === '' ? null : Number(e.target.value) } : r)))}>
+                    <select
+                      className="cell-input"
+                      value={row.resolution ?? ''}
+                      disabled={!draft}
+                      aria-label={t('inv.receipts.resolution')}
+                      onChange={(e) =>
+                        setRows(rows.map((r, i) => (i === index ? { ...r, resolution: e.target.value === '' ? null : Number(e.target.value) } : r)))
+                      }
+                    >
                       <option value="">{t('inv.receipts.choose')}</option>
-                      {resolutions.filter((o) => o.forShortage === (difference === 'shortage')).map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                      {resolutions
+                        .filter((o) => o.forShortage === (difference === 'shortage'))
+                        .map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {t(o.label)}
+                          </option>
+                        ))}
                     </select>
                   ) : (
                     <span className="muted small">{t('inv.receipts.noDifference')}</span>
@@ -159,10 +205,16 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
             <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion))}>
               {t('common.save')}
             </button>
-            <button type="button" className="btn primary" onClick={() => void run(async () => {
-              const saved = await documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion);
-              await documentsApi.validate(receipt.id, saved.rowVersion);
-            })}>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() =>
+                void run(async () => {
+                  const saved = await documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion);
+                  await documentsApi.validate(receipt.id, saved.rowVersion);
+                })
+              }
+            >
               {t('inv.doc.validate')}
             </button>
           </div>

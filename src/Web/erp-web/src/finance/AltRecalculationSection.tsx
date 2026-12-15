@@ -59,13 +59,19 @@ export function AltRecalculationSection({ chartId }: { readonly chartId: number 
       <h2>{t('recalc.title')}</h2>
       <p className="muted small">{t('recalc.help')}</p>
       <div className="toolbar-row">
-        <label>{t('recalc.from')}<DateInput value={from} required onChange={setFrom} /></label>
-        <label>{t('recalc.to')}<DateInput value={to} required onChange={setTo} /></label>
-        <button type="button" className="btn primary" disabled={busy || months.length === 0} onClick={() => void start()}>{t('recalc.start')}</button>
+        <label>
+          {t('recalc.from')}
+          <DateInput value={from} required onChange={setFrom} />
+        </label>
+        <label>
+          {t('recalc.to')}
+          <DateInput value={to} required onChange={setTo} />
+        </label>
+        <button type="button" className="btn primary" disabled={busy || months.length === 0} onClick={() => void start()}>
+          {t('recalc.start')}
+        </button>
       </div>
-      {preview.data !== undefined && (
-        <p>{months.length === 0 ? t('recalc.noMonths') : t('recalc.preview', { months: months.length, lines, frozen })}</p>
-      )}
+      {preview.data !== undefined && <p>{months.length === 0 ? t('recalc.noMonths') : t('recalc.preview', { months: months.length, lines, frozen })}</p>}
       {busy && <p className="muted small">{t('recalc.busy')}</p>}
       {error !== undefined && <ErrorBanner message={error} />}
       {requests.isError && <LoadError message={requests.error.message} onRetry={() => void requests.refetch()} />}
@@ -73,16 +79,26 @@ export function AltRecalculationSection({ chartId }: { readonly chartId: number 
         <table className="partner-list cash-list">
           <thead>
             <tr>
-              <th>{t('recalc.interval')}</th><th>{t('recalc.status')}</th><th className="num">{t('recalc.progress')}</th>
-              <th className="num">{t('recalc.lines')}</th><th>{t('recalc.skipped')}</th>
+              <th>{t('recalc.interval')}</th>
+              <th>{t('recalc.status')}</th>
+              <th className="num">{t('recalc.progress')}</th>
+              <th className="num">{t('recalc.lines')}</th>
+              <th>{t('recalc.skipped')}</th>
             </tr>
           </thead>
           <tbody>
             {requests.data.map((r) => (
               <tr key={r.id}>
-                <td>{isoToRo(r.from)} – {isoToRo(r.to)}</td>
-                <td>{t(`recalc.status.${r.status}` as TextKey)}{r.errorMessage !== null && <div className="muted small">{r.errorMessage}</div>}</td>
-                <td className="num">{requestProgress(r)}% ({r.monthsDone + r.monthsSkipped}/{r.monthsTotal})</td>
+                <td>
+                  {isoToRo(r.from)} – {isoToRo(r.to)}
+                </td>
+                <td>
+                  {t(`recalc.status.${r.status}` as TextKey)}
+                  {r.errorMessage !== null && <div className="muted small">{r.errorMessage}</div>}
+                </td>
+                <td className="num">
+                  {requestProgress(r)}% ({r.monthsDone + r.monthsSkipped}/{r.monthsTotal})
+                </td>
                 <td className="num">{r.lineCount.toLocaleString('ro-RO')}</td>
                 <td>{skippedMonthsText(r)}</td>
               </tr>

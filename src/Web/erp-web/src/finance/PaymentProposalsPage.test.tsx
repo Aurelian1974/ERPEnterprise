@@ -24,30 +24,92 @@ vi.mock('../api/client', () => ({
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 const line = (id: number, partnerId: number, doc: string, amount: string, status = 1): ProposalLine => ({
-  id, lineNumber: id, openItemId: 100 + id, documentNo: doc, partnerId, partnerName: `Furnizor ${String(partnerId)}`, dueDate: '2026-11-19', currencyCode: 'RON',
-  openAmount: amount, proposedAmount: amount, proposedAmountRon: amount, treasuryAccountId: 1, treasuryAccountCode: 'BCR-RON', treasuryCurrencyCode: 'RON', priority: 3,
-  warnings: [], lineStatus: status as ProposalLine['lineStatus'], rejectReason: null, paymentOrderId: null, paymentOrderNumber: null,
+  id,
+  lineNumber: id,
+  openItemId: 100 + id,
+  documentNo: doc,
+  partnerId,
+  partnerName: `Furnizor ${String(partnerId)}`,
+  dueDate: '2026-11-19',
+  currencyCode: 'RON',
+  openAmount: amount,
+  proposedAmount: amount,
+  proposedAmountRon: amount,
+  treasuryAccountId: 1,
+  treasuryAccountCode: 'BCR-RON',
+  treasuryCurrencyCode: 'RON',
+  priority: 3,
+  warnings: [],
+  lineStatus: status as ProposalLine['lineStatus'],
+  rejectReason: null,
+  paymentOrderId: null,
+  paymentOrderNumber: null,
 });
 const proposal = (status: number, over: Partial<ProposalDetail> = {}): ProposalDetail => ({
-  id: 47, number: 'PP 0047', name: 'Plăți 19–20.11', proposalDate: '2026-11-13', plannedPaymentDate: '2026-11-19', dueDateUntil: '2026-11-20', defaultTreasuryAccountId: 1,
-  defaultTreasuryAccountCode: 'BCR-RON', totalAmountRon: '186430.00', maxLineRon: '22600.00', requiredApprovalLevel: 2, currentApprovalLevel: 1, submissionNo: 1,
-  status: status as ProposalDetail['status'], lastApproverId: null, returnReason: null, submittedAt: null, approvedAt: null, generatedAt: null, createdBy: 9,
-  createdByName: 'Ana Ionescu', lines: [line(1, 1, 'FF FA 3409', '18450.00'), line(2, 1, 'FF FA 3415', '22600.00'), line(3, 2, 'FF EXH 0412', '8500.00')],
-  approvals: [], rowVersion: 'AAAA', ...over,
+  id: 47,
+  number: 'PP 0047',
+  name: 'Plăți 19–20.11',
+  proposalDate: '2026-11-13',
+  plannedPaymentDate: '2026-11-19',
+  dueDateUntil: '2026-11-20',
+  defaultTreasuryAccountId: 1,
+  defaultTreasuryAccountCode: 'BCR-RON',
+  totalAmountRon: '186430.00',
+  maxLineRon: '22600.00',
+  requiredApprovalLevel: 2,
+  currentApprovalLevel: 1,
+  submissionNo: 1,
+  status: status as ProposalDetail['status'],
+  lastApproverId: null,
+  returnReason: null,
+  submittedAt: null,
+  approvedAt: null,
+  generatedAt: null,
+  createdBy: 9,
+  createdByName: 'Ana Ionescu',
+  lines: [line(1, 1, 'FF FA 3409', '18450.00'), line(2, 1, 'FF FA 3415', '22600.00'), line(3, 2, 'FF EXH 0412', '8500.00')],
+  approvals: [],
+  rowVersion: 'AAAA',
+  ...over,
 });
-const item = (status: number) => ({ id: 47, number: 'PP 0047', name: 'Plăți 19–20.11', proposalDate: '2026-11-13', plannedPaymentDate: '2026-11-19', totalAmountRon: '186430.00',
-  status, requiredApprovalLevel: 2, currentApprovalLevel: 1, createdByName: 'Ana Ionescu', lineCount: 3, partnerCount: 2 });
+const item = (status: number) => ({
+  id: 47,
+  number: 'PP 0047',
+  name: 'Plăți 19–20.11',
+  proposalDate: '2026-11-13',
+  plannedPaymentDate: '2026-11-19',
+  totalAmountRon: '186430.00',
+  status,
+  requiredApprovalLevel: 2,
+  currentApprovalLevel: 1,
+  createdByName: 'Ana Ionescu',
+  lineCount: 3,
+  partnerCount: 2,
+});
 
 function renderPage(permissions: string[], status: number, pending = false) {
   const user = { permissions } as unknown as CurrentUser;
-  const router = createMemoryRouter([{ path: '/', Component: () => <Outlet context={user} />, children: [{ index: true, element: pending ? <PaymentApprovalsPage /> : <PaymentProposalsPage /> }] }]);
-  get.mockImplementation((path: string) => Promise.resolve(
-    path === '/api/finance/payment-proposals' ? ok([item(status)])
-      : path === '/api/finance/payment-proposals/{id}' ? ok(proposal(status))
-        : ok({ accounts: [{ id: 1, code: 'BCR-RON', currencyCode: 'RON', isActive: true }], lookups: {} })));
+  const router = createMemoryRouter([
+    {
+      path: '/',
+      Component: () => <Outlet context={user} />,
+      children: [{ index: true, element: pending ? <PaymentApprovalsPage /> : <PaymentProposalsPage /> }],
+    },
+  ]);
+  get.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/api/finance/payment-proposals'
+        ? ok([item(status)])
+        : path === '/api/finance/payment-proposals/{id}'
+          ? ok(proposal(status))
+          : ok({ accounts: [{ id: 1, code: 'BCR-RON', currencyCode: 'RON', isActive: true }], lookups: {} }),
+    ),
+  );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NotifierProvider><RouterProvider router={router} /></NotifierProvider>
+      <NotifierProvider>
+        <RouterProvider router={router} />
+      </NotifierProvider>
     </QueryClientProvider>,
   );
 }

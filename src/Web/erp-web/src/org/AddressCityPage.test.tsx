@@ -15,10 +15,20 @@ const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 
 
 const responses: Record<string, unknown> = {
   '/api/core/me': { permissions: ['Core.Partner.Manage'], modules: ['Core'], companyId: 1 },
-  '/api/core/addresses/unresolved/partners': [{
-    kind: 6, id: 41, ownerId: 7, ownerCode: 'P007', ownerName: 'Client SRL', label: 'Depozit', address: 'Str. Mare 1', countyCode: 'SV', city: 'Suceva',
-    proposals: [{ sirutaCode: 146272, name: 'Suceava' }],
-  }],
+  '/api/core/addresses/unresolved/partners': [
+    {
+      kind: 6,
+      id: 41,
+      ownerId: 7,
+      ownerCode: 'P007',
+      ownerName: 'Client SRL',
+      label: 'Depozit',
+      address: 'Str. Mare 1',
+      countyCode: 'SV',
+      city: 'Suceva',
+      proposals: [{ sirutaCode: 146272, name: 'Suceava' }],
+    },
+  ],
 };
 
 describe('adrese fără localitate SIRUTA (N1.8)', () => {

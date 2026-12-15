@@ -2,7 +2,7 @@
 
 @AGENTS.md
 
-Regulile globale sunt in `AGENTS.md`, importat mai sus (sursa unica; nu le copia aici). Aici e numai ce tine de Claude Code: harta depozitului, comenzile verificate si ce se incarca automat.
+Regulile globale sunt in `AGENTS.md`, importat mai sus (sursa unica; nu le copia aici). Aici e ce tine de Claude Code: harta depozitului, comenzile verificate si ce se incarca automat.
 
 ## Harta depozitului
 
@@ -30,7 +30,7 @@ Scripturile `.ps1` se ruleaza cu instrumentul PowerShell, din radacina depozitul
 | Teste dintr-un proiect/clasa | `dotnet test --project <cale.csproj> --filter-class <Namespace.Clasa>` |
 | Integrare SQL (Docker) | `./build/test-sql.ps1 -Project Sales,Core` |
 | Verificarea scripturilor SQL (MIG-01/02) | `./build/check-sql-scripts.ps1` |
-| UI, din `src/Web/erp-web` | `npm run lint`, `npm run typecheck`, `npm test` |
+| UI, din `src/Web/erp-web` | `npm run lint`, `npm run format`, `npm run typecheck`, `npm test` |
 | Tipuri din OpenAPI (cere Host pornit) | `npm run api` |
 | E2E in mediu Docker separat | `./build/test-e2e.ps1 -Spec e2e/<fisier>.spec.ts` |
 | Pornire/oprire dezvoltare | `./build/dev-start-backend.ps1`, `./build/dev-start-frontend.ps1`, `dev-stop-*.ps1` |
@@ -47,7 +47,7 @@ Scripturile `.ps1` se ruleaza cu instrumentul PowerShell, din radacina depozitul
 - **Reguli pe domenii**: `.claude/rules/*.md` incarca instructiunea potrivita din `.github/instructions` dupa calea fisierelor atinse (backend, sql, frontend, testing, installer, documentation). Daca lucrezi fara sa fi citit un fisier din domeniu (de exemplu SQL construit din C#), citeste manual instructiunea.
 - **Skill-uri**: `/erp-module-spec`, `/erp-vertical-slice`, `/erp-installer`, `/erp-autonomous` (lucru autonom pe pasi; fisierele sesiunii in `.claude/work/`, ignorat de Git); continutul lor este in `.github/skills/<nume>/SKILL.md`.
 - **Hook PostToolUse**: dupa `Edit`/`Write` pe un `.ts`/`.tsx` din `src/Web/erp-web` ruleaza ESLint pe fisier; problemele raportate se corecteaza imediat.
-- **Hook Git pre-commit** (`.githooks/pre-commit`): ESLint pe fisierele UI din commit `check-sql-scripts.ps1` la `.sql`, `check-docs.ps1` la `.md`. Nu il ocoli cu `--no-verify`.
+- **Hook Git pre-commit** (`.githooks/pre-commit`): ESLint si Prettier pe fisierele UI `check-sql-scripts.ps1` la `.sql`, `check-docs.ps1` la `.md`. Nu il ocoli cu `--no-verify`.
 - **CI**: pe GitHub ruleaza automat doar `ci-web.yml` (lint, tipuri, Vitest). Backend-ul, kitul si integrarea SQL ruleaza local in `eod.ps1` (Docker); `ci.yml` doar la cerere (`GIT-04`). E2E ruleaza numai local.
 
 ## Roluri

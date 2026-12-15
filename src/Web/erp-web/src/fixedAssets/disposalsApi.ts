@@ -21,7 +21,10 @@ export const DISPOSAL_KINDS = ['SALE', 'SCRAP', 'SHORTAGE', 'DONATION', 'CONTRIB
 
 /** Ieșirile create din acest ecran, cu comportamentul tranzacției lor: casarea (M5.1), donația și aportul (M5.5), lipsa (M5.6), trecerea în OB (M6.4). */
 export const MANUAL_KINDS = {
-  SCRAP: 'Disposal.Scrap', DONATION: 'Disposal.Donation', CONTRIBUTION: 'Disposal.Contribution', SHORTAGE: 'Disposal.CountShortage',
+  SCRAP: 'Disposal.Scrap',
+  DONATION: 'Disposal.Donation',
+  CONTRIBUTION: 'Disposal.Contribution',
+  SHORTAGE: 'Disposal.CountShortage',
   TO_OB: 'Disposal.ToInventoryObject',
 } as const;
 export type ManualKind = keyof typeof MANUAL_KINDS;
@@ -97,10 +100,24 @@ export interface DisposalDraft {
   readonly recoveries: readonly RecoveryDraft[];
 }
 
-export type DisposalErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.pif.memberRequired' | 'fa.pif.oneChairman' | 'fa.pif.duplicateMember'
-  | 'fa.imf.recoveryWarehouseRequired' | 'fa.imf.recoveryQtyInvalid' | 'fa.imf.recoveryPriceInvalid' | 'fa.imf.partnerRequired'
-  | 'fa.imf.contractRequired' | 'fa.imf.investmentAccountInvalid' | 'fa.imf.contributionValueInvalid' | 'fa.imf.treatmentRequired'
-  | 'fa.imf.chargePersonRequired' | 'fa.imf.chargeAmountInvalid' | 'fa.imf.inUseItemRequired' | 'fa.imf.contractValueInvalid'
+export type DisposalErrorKey =
+  | 'fa.mvm.dateRequired'
+  | 'fa.mvm.linesRequired'
+  | 'fa.pif.memberRequired'
+  | 'fa.pif.oneChairman'
+  | 'fa.pif.duplicateMember'
+  | 'fa.imf.recoveryWarehouseRequired'
+  | 'fa.imf.recoveryQtyInvalid'
+  | 'fa.imf.recoveryPriceInvalid'
+  | 'fa.imf.partnerRequired'
+  | 'fa.imf.contractRequired'
+  | 'fa.imf.investmentAccountInvalid'
+  | 'fa.imf.contributionValueInvalid'
+  | 'fa.imf.treatmentRequired'
+  | 'fa.imf.chargePersonRequired'
+  | 'fa.imf.chargeAmountInvalid'
+  | 'fa.imf.inUseItemRequired'
+  | 'fa.imf.contractValueInvalid'
   | 'fa.imf.toInUseCauseRequired';
 
 /**
@@ -165,12 +182,16 @@ export function disposalErrors(draft: DisposalDraft): DisposalErrorKey[] {
  * Fișele donației cu valoarea din contract diferită de valoarea netă contabilă (răspunsul 4 al expertului contabil): cheltuiala și baza creditului fiscal
  * rămân valoarea netă, deci diferența se semnalează. Numai comparație, fără calcule.
  */
-export function contractMismatches(lines: readonly { readonly id: number; readonly inventoryNumber: string; readonly contractValue?: string | null }[],
-  books: readonly DisposalBook[]): string[] {
-  return lines.filter((l) => {
-    const net = bookOf(books, l.id, 'BOOK')?.netValue;
-    return l.contractValue != null && net != null && l.contractValue !== net;
-  }).map((l) => l.inventoryNumber);
+export function contractMismatches(
+  lines: readonly { readonly id: number; readonly inventoryNumber: string; readonly contractValue?: string | null }[],
+  books: readonly DisposalBook[],
+): string[] {
+  return lines
+    .filter((l) => {
+      const net = bookOf(books, l.id, 'BOOK')?.netValue;
+      return l.contractValue != null && net != null && l.contractValue !== net;
+    })
+    .map((l) => l.inventoryNumber);
 }
 
 /** Valoarea unui regim al liniei (null dacă linia nu are regimul sau valorile nu sunt vizibile). */
@@ -192,9 +213,13 @@ export function useDisposals(status: number | undefined) {
   return useQuery({
     queryKey: disposalKeys.list(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/disposals', {
-      params: { query: status === undefined ? {} : { status } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/disposals', {
+          params: { query: status === undefined ? {} : { status } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -210,24 +235,42 @@ export function useDisposal(id: number | undefined) {
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
 
 const body = (d: DisposalDraft) => ({
-  documentDate: d.date, reasonId: d.reasonId, partnerId: d.kind === 'DONATION' || d.kind === 'CONTRIBUTION' ? d.partner?.id ?? null : null, notes: text(d.notes),
-  contractRef: text(d.contractRef), isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
+  documentDate: d.date,
+  reasonId: d.reasonId,
+  partnerId: d.kind === 'DONATION' || d.kind === 'CONTRIBUTION' ? (d.partner?.id ?? null) : null,
+  notes: text(d.notes),
+  contractRef: text(d.contractRef),
+  isSponsorship: d.kind === 'DONATION' && d.isSponsorship,
   investmentAccountCode: d.kind === 'CONTRIBUTION' ? text(d.investmentAccountCode) : null,
   toInUseCause: d.kind === 'TO_OB' ? d.toInUseCause : null,
-  lines: d.assets.map((a) => ({ assetId: a.id, incomeAmount: d.kind === 'CONTRIBUTION' ? parseAmount(a.incomeAmount) ?? null : null, sourceLineId: null,
+  lines: d.assets.map((a) => ({
+    assetId: a.id,
+    incomeAmount: d.kind === 'CONTRIBUTION' ? (parseAmount(a.incomeAmount) ?? null) : null,
+    sourceLineId: null,
     conditionNote: hasCondition(d.kind) ? text(a.conditionNote ?? '') : null,
-    contractValue: d.kind === 'DONATION' ? parseAmount(a.contractValue ?? '') ?? null : null })),
+    contractValue: d.kind === 'DONATION' ? (parseAmount(a.contractValue ?? '') ?? null) : null,
+  })),
   members: d.members.map((m) => ({ employeeId: m.employeeId ?? 0, isChairman: m.isChairman, role: text(m.role) })),
   ...recoveryBody(d),
   inUseItems: d.kind !== 'TO_OB' ? [] : d.assets.filter((a) => a.inUseItem !== null).map((a) => ({ assetId: a.id, itemId: a.inUseItem?.id ?? 0 })),
-  charges: d.kind !== 'SHORTAGE' ? [] : d.assets.filter((a) => a.charge.treatment > 0).map((a) => {
-    const imputed = a.charge.treatment === 1;
-    return {
-      assetId: a.id, treatment: a.charge.treatment, employeeId: imputed ? a.charge.employeeId : null, partnerId: imputed ? a.charge.partner?.id ?? null : null,
-      amount: imputed ? parseAmount(a.charge.amount) ?? null : null, dueDate: imputed && a.charge.dueDate !== '' ? a.charge.dueDate : null,
-      decisionRef: imputed ? text(a.charge.decisionRef) : null, isCalamity: a.charge.treatment === 2 && a.charge.isCalamity,
-    };
-  }),
+  charges:
+    d.kind !== 'SHORTAGE'
+      ? []
+      : d.assets
+          .filter((a) => a.charge.treatment > 0)
+          .map((a) => {
+            const imputed = a.charge.treatment === 1;
+            return {
+              assetId: a.id,
+              treatment: a.charge.treatment,
+              employeeId: imputed ? a.charge.employeeId : null,
+              partnerId: imputed ? (a.charge.partner?.id ?? null) : null,
+              amount: imputed ? (parseAmount(a.charge.amount) ?? null) : null,
+              dueDate: imputed && a.charge.dueDate !== '' ? a.charge.dueDate : null,
+              decisionRef: imputed ? text(a.charge.decisionRef) : null,
+              isCalamity: a.charge.treatment === 2 && a.charge.isCalamity,
+            };
+          }),
 });
 
 export function useRecoveryWarehouses(enabled: boolean) {
@@ -248,22 +291,40 @@ export const hasImputedCharge = (document: Pick<Disposal, 'charges'>) => (docume
 export const chargeDecisionPath = (id: number) => `/api/fixed-assets/disposals/${String(id)}/charge-decision`;
 
 export const disposalApi = {
-  create: async (d: DisposalDraft) => unwrap(await api.POST('/api/fixed-assets/disposals', {
-    body: { transactionTypeId: d.transactionTypeId ?? 0, ...body(d) },
-  })),
-  save: async (id: number, d: DisposalDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/disposals/{id}', {
-    params: { path: { id } }, body: { id, ...body(d), rowVersion },
-  })),
-  approve: async (id: number, approve: boolean, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/disposals/{id}/approve', {
-    params: { path: { id } }, body: { id, approve, rowVersion },
-  })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/disposals/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) => unwrap(await api.POST(
-    '/api/fixed-assets/disposals/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } },
-  )),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/disposals/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  create: async (d: DisposalDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/disposals', {
+        body: { transactionTypeId: d.transactionTypeId ?? 0, ...body(d) },
+      }),
+    ),
+  save: async (id: number, d: DisposalDraft, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/disposals/{id}', {
+        params: { path: { id } },
+        body: { id, ...body(d), rowVersion },
+      }),
+    ),
+  approve: async (id: number, approve: boolean, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/disposals/{id}/approve', {
+        params: { path: { id } },
+        body: { id, approve, rowVersion },
+      }),
+    ),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/disposals/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) =>
+    unwrap(await api.POST('/api/fixed-assets/disposals/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } })),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/disposals/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
 };

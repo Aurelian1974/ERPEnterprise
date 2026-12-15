@@ -116,10 +116,19 @@ function rangeQuery(filter: { readonly from?: string; readonly to?: string }) {
 export function useAnafMessages(filter: MessageFilter) {
   return useQuery({
     queryKey: [...integrationsKeys.messages, filter],
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/integrations/anaf/messages', {
-      params: { query: { ...rangeQuery(filter), ...(filter.kind === undefined ? {} : { kind: filter.kind }), ...(filter.status === undefined ? {} : { status: filter.status }) } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/integrations/anaf/messages', {
+          params: {
+            query: {
+              ...rangeQuery(filter),
+              ...(filter.kind === undefined ? {} : { kind: filter.kind }),
+              ...(filter.status === undefined ? {} : { status: filter.status }),
+            },
+          },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }
@@ -127,10 +136,13 @@ export function useAnafMessages(filter: MessageFilter) {
 export function useAnafRequests(filter: { readonly from?: string; readonly to?: string; readonly status?: number }) {
   return useQuery({
     queryKey: [...integrationsKeys.requests, filter],
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/integrations/anaf/requests', {
-      params: { query: { ...rangeQuery(filter), ...(filter.status === undefined ? {} : { status: filter.status as AnafRequestRow['status'] }) } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/integrations/anaf/requests', {
+          params: { query: { ...rangeQuery(filter), ...(filter.status === undefined ? {} : { status: filter.status as AnafRequestRow['status'] }) } },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }

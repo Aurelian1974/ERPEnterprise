@@ -83,9 +83,13 @@ export function useRoundingRules() {
 export function usePriceChanges(listId: number | undefined, status: number | undefined) {
   return useQuery({
     queryKey: pricingKeys.changes(listId, status),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/price-changes', {
-      params: { query: { ...(listId === undefined ? {} : { priceListId: listId }), ...(status === undefined ? {} : { status }) } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/sales/price-changes', {
+          params: { query: { ...(listId === undefined ? {} : { priceListId: listId }), ...(status === undefined ? {} : { status }) } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -101,15 +105,22 @@ export function usePriceQuote(args: QuoteArgs | undefined) {
   return useQuery({
     queryKey: pricingKeys.quote(args ?? { itemVariantId: 0, qty: 0, date: '', currencyCode: '' }),
     enabled: args !== undefined,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/price-quote', {
-      params: {
-        query: {
-          itemVariantId: args?.itemVariantId ?? 0, qty: args?.qty ?? 1, date: args?.date ?? '', currencyCode: args?.currencyCode ?? 'RON',
-          ...(args?.partnerId === undefined ? {} : { partnerId: args.partnerId }), ...(args?.priceListId === undefined ? {} : { priceListId: args.priceListId }),
-        },
-      },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/sales/price-quote', {
+          params: {
+            query: {
+              itemVariantId: args?.itemVariantId ?? 0,
+              qty: args?.qty ?? 1,
+              date: args?.date ?? '',
+              currencyCode: args?.currencyCode ?? 'RON',
+              ...(args?.partnerId === undefined ? {} : { partnerId: args.partnerId }),
+              ...(args?.priceListId === undefined ? {} : { priceListId: args.priceListId }),
+            },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -129,9 +140,12 @@ export const pricingApi = {
       : unwrap(await api.PUT('/api/sales/price-lists/{priceListId}/lines/{id}', { params: { path: { priceListId, id: body.id } }, body }));
   },
   async deleteLine(priceListId: number, id: number, rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/price-lists/{priceListId}/lines/{id}/delete', {
-      params: { path: { priceListId, id } }, body: { priceListId, id, rowVersion },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/price-lists/{priceListId}/lines/{id}/delete', {
+        params: { path: { priceListId, id } },
+        body: { priceListId, id, rowVersion },
+      }),
+    );
   },
   async preview(body: PreviewPriceChange) {
     return unwrap(await api.POST('/api/sales/price-changes/preview', { body }));
@@ -144,10 +158,14 @@ export const pricingApi = {
   async changeAction(action: 'submit' | 'return' | 'approve' | 'cancel', id: number, rowVersion: string) {
     const options = { params: { path: { id } }, body: { id, rowVersion } };
     switch (action) {
-      case 'submit': return unwrap(await api.POST('/api/sales/price-changes/{id}/submit', options));
-      case 'return': return unwrap(await api.POST('/api/sales/price-changes/{id}/return', options));
-      case 'approve': return unwrap(await api.POST('/api/sales/price-changes/{id}/approve', options));
-      default: return unwrap(await api.POST('/api/sales/price-changes/{id}/cancel', options));
+      case 'submit':
+        return unwrap(await api.POST('/api/sales/price-changes/{id}/submit', options));
+      case 'return':
+        return unwrap(await api.POST('/api/sales/price-changes/{id}/return', options));
+      case 'approve':
+        return unwrap(await api.POST('/api/sales/price-changes/{id}/approve', options));
+      default:
+        return unwrap(await api.POST('/api/sales/price-changes/{id}/cancel', options));
     }
   },
 };

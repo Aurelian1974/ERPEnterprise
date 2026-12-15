@@ -17,8 +17,13 @@ export type TreasuryKindValue = (typeof TreasuryKind)[keyof typeof TreasuryKind]
 /** Inchiderea zilei de casa: la cerere sau automat la miezul noptii (F1 3.1). */
 export const CloseMode = { OnDemand: 1, Automatic: 2 } as const;
 
-export const treasuryKinds: readonly TreasuryKindValue[] = [TreasuryKind.Bank, TreasuryKind.Cash, TreasuryKind.CompanyCard, TreasuryKind.Transit,
-  TreasuryKind.Deposit];
+export const treasuryKinds: readonly TreasuryKindValue[] = [
+  TreasuryKind.Bank,
+  TreasuryKind.Cash,
+  TreasuryKind.CompanyCard,
+  TreasuryKind.Transit,
+  TreasuryKind.Deposit,
+];
 
 const kindLabels: Readonly<Record<TreasuryKindValue, TextKey>> = {
   1: 'treasury.kind.bank',
@@ -70,9 +75,7 @@ export interface TreasuryGroup {
 /** Conturile filtrate, grupate pe tip in ordinea tipurilor (banci, case, carduri, tranzit, depozite). */
 export function groupAccounts(accounts: readonly TreasuryItem[], filter: TreasuryFilter): TreasuryGroup[] {
   const visible = accounts.filter((a) => (filter === 'all' ? true : filter === 'inactive' ? !a.isActive : a.kind === filter));
-  return treasuryKinds
-    .map((kind) => ({ kind, accounts: visible.filter((a) => a.kind === kind) }))
-    .filter((g) => g.accounts.length > 0);
+  return treasuryKinds.map((kind) => ({ kind, accounts: visible.filter((a) => a.kind === kind) })).filter((g) => g.accounts.length > 0);
 }
 
 export const treasuryKeys = {
@@ -85,10 +88,13 @@ export const treasuryKeys = {
 export function useTreasuryAccounts(search: string) {
   return useQuery({
     queryKey: treasuryKeys.list(search),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/treasury-accounts', {
-      params: { query: { IncludeInactive: true, ...(search.trim() === '' ? {} : { Search: search.trim() }) } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/treasury-accounts', {
+          params: { query: { IncludeInactive: true, ...(search.trim() === '' ? {} : { Search: search.trim() }) } },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }

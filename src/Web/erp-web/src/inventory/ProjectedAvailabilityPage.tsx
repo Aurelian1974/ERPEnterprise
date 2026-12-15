@@ -17,7 +17,8 @@ export function ProjectedAvailabilityPage() {
   const [params] = useSearchParams();
   const initialVariant = params.get('variant');
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>(
-    initialVariant === null ? undefined : { id: Number(initialVariant), label: params.get('code') ?? initialVariant });
+    initialVariant === null ? undefined : { id: Number(initialVariant), label: params.get('code') ?? initialVariant },
+  );
   const [warehouse, setWarehouse] = useState<number | undefined>(params.get('warehouse') === null ? undefined : Number(params.get('warehouse')));
   const [days, setDays] = useState<number>(30);
   const projected = useProjected(warehouse, variant?.id, days);
@@ -27,7 +28,9 @@ export function ProjectedAvailabilityPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.availability')} › {t('inv.proj.crumb')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stock')} › {t('menu.availability')} › {t('inv.proj.crumb')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.projected')}</h1>
@@ -39,7 +42,11 @@ export function ProjectedAvailabilityPage() {
           <VariantPicker value={variant} onChange={setVariant} />
           <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
           <select className="chip" aria-label={t('inv.proj.horizon')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {horizons.map((h) => <option key={h} value={h}>{t('inv.proj.nextDays', { count: h })}</option>)}
+            {horizons.map((h) => (
+              <option key={h} value={h}>
+                {t('inv.proj.nextDays', { count: h })}
+              </option>
+            ))}
           </select>
         </div>
         {projected.isError && <LoadError message={projected.error.message} onRetry={() => void projected.refetch()} />}
@@ -47,19 +54,36 @@ export function ProjectedAvailabilityPage() {
         {view !== undefined && (
           <>
             <div className="kpi-row">
-              <div className="kpi"><div className="kpi-label">{t('inv.proj.today')}</div><div className="kpi-value">{qtyToRo(view.availableToday)}</div></div>
-              <div className="kpi"><div className="kpi-label">{t('inv.proj.incoming')}</div><div className="kpi-value">+{qtyToRo(sum((d) => d.incoming))}</div></div>
-              <div className="kpi"><div className="kpi-label">{t('inv.proj.outgoing')}</div><div className="kpi-value">−{qtyToRo(sum((d) => d.outgoing))}</div></div>
-              <div className="kpi"><div className="kpi-label">{t('inv.proj.end')}</div>
-                <div className="kpi-value">{qtyToRo(view.days[view.days.length - 1]?.projected)}</div></div>
+              <div className="kpi">
+                <div className="kpi-label">{t('inv.proj.today')}</div>
+                <div className="kpi-value">{qtyToRo(view.availableToday)}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('inv.proj.incoming')}</div>
+                <div className="kpi-value">+{qtyToRo(sum((d) => d.incoming))}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('inv.proj.outgoing')}</div>
+                <div className="kpi-value">−{qtyToRo(sum((d) => d.outgoing))}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('inv.proj.end')}</div>
+                <div className="kpi-value">{qtyToRo(view.days[view.days.length - 1]?.projected)}</div>
+              </div>
             </div>
             <table className="inline-table">
               <thead>
                 <tr>
                   <th scope="col">{t('inv.proj.day')}</th>
-                  <th scope="col" className="num">{t('inv.proj.in')}</th>
-                  <th scope="col" className="num">{t('inv.proj.out')}</th>
-                  <th scope="col" className="num">{t('inv.proj.projected')}</th>
+                  <th scope="col" className="num">
+                    {t('inv.proj.in')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('inv.proj.out')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('inv.proj.projected')}
+                  </th>
                   <th scope="col">{t('inv.proj.what')}</th>
                 </tr>
               </thead>
@@ -69,13 +93,17 @@ export function ProjectedAvailabilityPage() {
                     <td>{formatLongDate(new Date(`${d.day}T12:00:00`))}</td>
                     <td className="num">{Number(d.incoming) === 0 ? '' : `+${qtyToRo(d.incoming)}`}</td>
                     <td className="num">{Number(d.outgoing) === 0 ? '' : `−${qtyToRo(d.outgoing)}`}</td>
-                    <td className="num"><strong>{qtyToRo(d.projected)}</strong> {d.isNegative && <span className="pill bad">{t('inv.proj.negative')}</span>}</td>
+                    <td className="num">
+                      <strong>{qtyToRo(d.projected)}</strong> {d.isNegative && <span className="pill bad">{t('inv.proj.negative')}</span>}
+                    </td>
                     <td>
-                      {view.flows.filter((f) => f.day === d.day).map((f, i) => (
-                        <div key={i} className="small">
-                          {f.reference ?? '—'} · {t(flowKindLabel(f.kind))} {f.isFlagged && <span className="pill warn">{t('inv.proj.flagged')}</span>}
-                        </div>
-                      ))}
+                      {view.flows
+                        .filter((f) => f.day === d.day)
+                        .map((f, i) => (
+                          <div key={i} className="small">
+                            {f.reference ?? '—'} · {t(flowKindLabel(f.kind))} {f.isFlagged && <span className="pill warn">{t('inv.proj.flagged')}</span>}
+                          </div>
+                        ))}
                     </td>
                   </tr>
                 ))}

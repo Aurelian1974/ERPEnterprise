@@ -17,7 +17,16 @@ import { actionOption, fieldLabel } from '../audit/auditModel';
 import { addressSchema } from '../org/CompanyTabs';
 import { countryOptions, countyOptions, useCountyFollowsCountry } from '../org/OrgForms';
 import type { OrgLookups } from '../org/orgApi';
-import { partnerApi, partnerKeys, usePartnerHistory, type HistoryEntry, type PartnerAddress, type PartnerBankAccount, type PartnerContact, type PartnerDetail } from './partnerApi';
+import {
+  partnerApi,
+  partnerKeys,
+  usePartnerHistory,
+  type HistoryEntry,
+  type PartnerAddress,
+  type PartnerBankAccount,
+  type PartnerContact,
+  type PartnerDetail,
+} from './partnerApi';
 
 /** Salvarea unui rand copil: erori pe camp, notificare, reincarcarea fisei si a istoricului (UI-11). */
 function useChildSave(partnerId: number) {
@@ -54,17 +63,49 @@ type AddressInput = z.input<typeof addressSchema>;
 type AddressValues = z.output<typeof addressSchema>;
 
 /** Adresele partenerului pe tip (livrare, facturare, ...); sediul social ramane unic, in Date generale. */
-export function PartnerAddressesTab({ partner, orgLookups, canManage }: { readonly partner: PartnerDetail; readonly orgLookups: OrgLookups; readonly canManage: boolean }) {
+export function PartnerAddressesTab({
+  partner,
+  orgLookups,
+  canManage,
+}: {
+  readonly partner: PartnerDetail;
+  readonly orgLookups: OrgLookups;
+  readonly canManage: boolean;
+}) {
   const [selected, setSelected] = useState<PartnerAddress | 'new' | undefined>();
   const address = selected === 'new' ? undefined : selected;
   const save = useChildSave(partner.id);
   const types = orgLookups.addressTypes;
-  const defaults: AddressInput = address === undefined
-    ? { addressType: types.find((x) => x.isActive)?.id ?? 0, name: null, address: '', countryCode: partner.countryCode, countyCode: null, city: '', citySirutaCode: null,
-        postalCode: null, phone: null, email: null, isDefault: !partner.addresses.some((a) => a.isDefault), isActive: true }
-    : { addressType: address.addressType, name: address.name ?? null, address: address.address, countryCode: address.countryCode,
-        countyCode: address.countyCode ?? null, city: address.city, citySirutaCode: address.citySirutaCode, postalCode: address.postalCode ?? null, phone: address.phone ?? null,
-        email: address.email ?? null, isDefault: address.isDefault, isActive: address.isActive };
+  const defaults: AddressInput =
+    address === undefined
+      ? {
+          addressType: types.find((x) => x.isActive)?.id ?? 0,
+          name: null,
+          address: '',
+          countryCode: partner.countryCode,
+          countyCode: null,
+          city: '',
+          citySirutaCode: null,
+          postalCode: null,
+          phone: null,
+          email: null,
+          isDefault: !partner.addresses.some((a) => a.isDefault),
+          isActive: true,
+        }
+      : {
+          addressType: address.addressType,
+          name: address.name ?? null,
+          address: address.address,
+          countryCode: address.countryCode,
+          countyCode: address.countyCode ?? null,
+          city: address.city,
+          citySirutaCode: address.citySirutaCode,
+          postalCode: address.postalCode ?? null,
+          phone: address.phone ?? null,
+          email: address.email ?? null,
+          isDefault: address.isDefault,
+          isActive: address.isActive,
+        };
   const form = useForm<AddressInput, unknown, AddressValues>({
     resolver: zodResolver(addressSchema) as Resolver<AddressInput, unknown, AddressValues>,
     defaultValues: defaults,
@@ -80,27 +121,33 @@ export function PartnerAddressesTab({ partner, orgLookups, canManage }: { readon
     () => types.filter((x) => x.isActive || x.id === address?.addressType).map((x) => ({ value: String(x.id), text: x.name })),
     [types, address?.addressType],
   );
-  const onRowSelected = useCallback((args: { data: PartnerAddress }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: PartnerAddress }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    save.setError(undefined);
-    try {
-      await partnerApi.saveAddress({ ...values, id: address?.id ?? null, partnerId: partner.id, rowVersion: address?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await save.refresh();
-      save.notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      save.setError(message);
-      save.notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => save.notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      save.setError(undefined);
+      try {
+        await partnerApi.saveAddress({ ...values, id: address?.id ?? null, partnerId: partner.id, rowVersion: address?.rowVersion ?? null });
+        form.reset(form.getValues());
+        guard.markClean();
+        await save.refresh();
+        save.notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        save.setError(message);
+        save.notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => save.notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -135,7 +182,13 @@ export function PartnerAddressesTab({ partner, orgLookups, canManage }: { readon
               <TextField control={form.control} name="name" label={t('field.addressName')} className="span2" />
               <TextField control={form.control} name="address" label={t('field.address')} className="span2" />
               <SelectField control={form.control} name="countryCode" label={t('field.country')} options={countryOptions(orgLookups)} />
-              <SelectField control={form.control} name="countyCode" label={t('field.county')} options={countyOptions(orgLookups, country)} allowEmpty={t('common.none')} />
+              <SelectField
+                control={form.control}
+                name="countyCode"
+                label={t('field.county')}
+                options={countyOptions(orgLookups, country)}
+                allowEmpty={t('common.none')}
+              />
               <CityField form={form} label={t('field.city')} />
               <TextField control={form.control} name="postalCode" label={t('field.postalCode')} />
               <TextField control={form.control} name="phone" label={t('field.phone')} />
@@ -165,36 +218,43 @@ export function PartnerBankAccountsTab({ partner, canManage }: { readonly partne
   const [selected, setSelected] = useState<PartnerBankAccount | 'new' | undefined>();
   const account = selected === 'new' ? undefined : selected;
   const save = useChildSave(partner.id);
-  const defaults: BankValues = account === undefined
-    ? { iban: '', bankName: '', currency: partner.countryCode === ROMANIA ? 'RON' : 'EUR', isDefault: partner.bankAccounts.length === 0, isActive: true }
-    : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
+  const defaults: BankValues =
+    account === undefined
+      ? { iban: '', bankName: '', currency: partner.countryCode === ROMANIA ? 'RON' : 'EUR', isDefault: partner.bankAccounts.length === 0, isActive: true }
+      : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
   const form = useForm<BankValues>({ resolver: zodResolver(bankSchema) as Resolver<BankValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   // Moneda din nomenclatorul de valute (02.01, 3.5): cele active, plus cea a contului.
   const currencies = useCurrencies();
   const currencyChoices = useMemo(() => currencyOptions(currencies.data, defaults.currency), [currencies.data, defaults.currency]);
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
-  const onRowSelected = useCallback((args: { data: PartnerBankAccount }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: PartnerBankAccount }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    save.setError(undefined);
-    try {
-      await partnerApi.saveBankAccount({ ...values, id: account?.id ?? null, partnerId: partner.id, rowVersion: account?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await save.refresh();
-      save.notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      save.setError(message);
-      save.notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => save.notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      save.setError(undefined);
+      try {
+        await partnerApi.saveBankAccount({ ...values, id: account?.id ?? null, partnerId: partner.id, rowVersion: account?.rowVersion ?? null });
+        form.reset(form.getValues());
+        guard.markClean();
+        await save.refresh();
+        save.notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        save.setError(message);
+        save.notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => save.notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -255,37 +315,50 @@ export function PartnerContactsTab({ partner, canManage }: { readonly partner: P
   const [selected, setSelected] = useState<PartnerContact | 'new' | undefined>();
   const contact = selected === 'new' ? undefined : selected;
   const save = useChildSave(partner.id);
-  const defaults: ContactInput = contact === undefined
-    ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
-    : { name: contact.name, role: contact.role ?? null, phone: contact.phone ?? null, email: contact.email ?? null, notes: contact.notes ?? null,
-        isActive: contact.isActive };
+  const defaults: ContactInput =
+    contact === undefined
+      ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
+      : {
+          name: contact.name,
+          role: contact.role ?? null,
+          phone: contact.phone ?? null,
+          email: contact.email ?? null,
+          notes: contact.notes ?? null,
+          isActive: contact.isActive,
+        };
   const form = useForm<ContactInput, unknown, ContactValues>({
     resolver: zodResolver(contactSchema) as Resolver<ContactInput, unknown, ContactValues>,
     defaultValues: defaults,
   });
   useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
-  const onRowSelected = useCallback((args: { data: PartnerContact }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: PartnerContact }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    save.setError(undefined);
-    try {
-      await partnerApi.saveContact({ ...values, id: contact?.id ?? null, partnerId: partner.id, rowVersion: contact?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await save.refresh();
-      save.notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      save.setError(message);
-      save.notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => save.notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      save.setError(undefined);
+      try {
+        await partnerApi.saveContact({ ...values, id: contact?.id ?? null, partnerId: partner.id, rowVersion: contact?.rowVersion ?? null });
+        form.reset(form.getValues());
+        guard.markClean();
+        await save.refresh();
+        save.notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        save.setError(message);
+        save.notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => save.notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -346,7 +419,10 @@ export function changeSummary(changes: string | null | undefined): string {
     const parsed = JSON.parse(changes) as Record<string, unknown>;
     return Object.entries(parsed)
       .filter(([, value]) => value !== null && value !== undefined)
-      .map(([key, value]) => `${fieldLabel(key)}: ${typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
+      .map(
+        ([key, value]) =>
+          `${fieldLabel(key)}: ${typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : typeof value === 'object' ? JSON.stringify(value) : String(value)}`,
+      )
       .join(' · ');
   } catch {
     return changes;
@@ -369,7 +445,9 @@ export function HistoryView({ history }: { readonly history: UseQueryResult<Hist
         </button>
       </div>
     ) : (
-      <p className="muted" role="status">{t('app.loading')}</p>
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
     );
   }
   if (history.data.length === 0) {

@@ -89,7 +89,7 @@ test('Facturi de avans: avansul se emite, se validează și apare deschis la cli
   await pickPartner(page, form, customer.code, customer.name);
   await form.getByLabel('Suma cu TVA').fill('1210');
   const rate = form.getByLabel('Cota TVA');
-  await rate.selectOption(await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value') ?? { index: 1 });
+  await rate.selectOption((await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value')) ?? { index: 1 });
   await form.getByRole('button', { name: 'Emite avansul' }).click();
   await expect(page).toHaveURL(/\/vanzari\/facturi\/\d+$/);
   await expect(page.getByText('Avans', { exact: true }).first()).toBeVisible();
@@ -134,7 +134,7 @@ test('Factura validată: PDF-ul se descarcă, pleacă pe email, iar „Încaseaz
   await pickPartner(page, form, customer.code, customer.name);
   await form.getByLabel('Suma cu TVA').fill('605');
   const rate = form.getByLabel('Cota TVA');
-  await rate.selectOption(await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value') ?? { index: 1 });
+  await rate.selectOption((await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value')) ?? { index: 1 });
   await form.getByRole('button', { name: 'Emite avansul' }).click();
   await expect(page).toHaveURL(/\/vanzari\/facturi\/\d+$/);
   await expect(page.getByRole('button', { name: 'Trimite pe email' })).toHaveCount(0);
@@ -153,7 +153,8 @@ test('Factura validată: PDF-ul se descarcă, pleacă pe email, iar „Încaseaz
   await expect(page.locator('dl.facts')).toContainText(recipient);
   // In mediul din Docker, Worker-ul trimite emailul din outbox la Mailpit: subiectul cu numarul facturii si PDF-ul atasat.
   if (mailpitUrl !== undefined) {
-    await expect.poll(async () => (await caughtEmails(recipient)).map((m) => [m.subject.startsWith('Factura '), m.attachments]), { timeout: 60_000 })
+    await expect
+      .poll(async () => (await caughtEmails(recipient)).map((m) => [m.subject.startsWith('Factura '), m.attachments]), { timeout: 60_000 })
       .toContainEqual([true, 1]);
   }
 

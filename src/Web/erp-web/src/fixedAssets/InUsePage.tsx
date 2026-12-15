@@ -54,7 +54,9 @@ export function InUsePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faInUse')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faInUse')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faInUse')}</h1>
@@ -66,33 +68,51 @@ export function InUsePage() {
               {t('fa.inuse.printLabels', { count: selected.size })}
             </button>
           )}
-          {canIssue && <Link className="btn primary" to="/mijloace-fixe/dare-folosinta?nou=1">{t('fa.inuse.new')}</Link>}
+          {canIssue && (
+            <Link className="btn primary" to="/mijloace-fixe/dare-folosinta?nou=1">
+              {t('fa.inuse.new')}
+            </Link>
+          )}
         </div>
       </div>
       {data !== undefined && (
         <div className="kpi-row">
-          <div className="kpi"><div className="kpi-label">{t('fa.inuse.kpi.positions')}</div><div className="kpi-value">{data.total}</div></div>
-          <div className="kpi"><div className="kpi-label">{t('fa.inuse.kpi.value')}</div><div className="kpi-value">{money(data.value)}</div></div>
+          <div className="kpi">
+            <div className="kpi-label">{t('fa.inuse.kpi.positions')}</div>
+            <div className="kpi-value">{data.total}</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-label">{t('fa.inuse.kpi.value')}</div>
+            <div className="kpi-value">{money(data.value)}</div>
+          </div>
         </div>
       )}
       <section className="card">
         <div className="cols3">
-          <label className="stacked">{t('fa.inuse.search')}
+          <label className="stacked">
+            {t('fa.inuse.search')}
             <input className="cell-input" value={filters.search} maxLength={100} onChange={(e) => update({ search: e.target.value })} />
           </label>
-          <label className="stacked">{t('fa.inuse.atDate')}
+          <label className="stacked">
+            {t('fa.inuse.atDate')}
             <DateInput value={filters.atDate} onChange={(value) => update({ atDate: value })} aria-label={t('fa.inuse.atDate')} />
           </label>
-          <label className="stacked">{t('fa.inuse.person')}
+          <label className="stacked">
+            {t('fa.inuse.person')}
             <select className="cell-input" value={filters.employeeId ?? ''} onChange={(e) => update({ employeeId: idOf(e.target.value) })}>
               <option value="">{t('fa.asset.scope.all')}</option>
-              {(lookups.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+              {(lookups.data?.employees ?? []).map((e) => (
+                <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+              ))}
             </select>
           </label>
-          <label className="stacked">{t('fa.inuse.location')}
+          <label className="stacked">
+            {t('fa.inuse.location')}
             <select className="cell-input" value={filters.locationId ?? ''} onChange={(e) => update({ locationId: idOf(e.target.value) })}>
               <option value="">{t('fa.asset.scope.all')}</option>
-              {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+              {(lookups.data?.locations ?? []).map((l) => (
+                <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>
+              ))}
             </select>
           </label>
         </div>
@@ -102,15 +122,25 @@ export function InUsePage() {
           <table className="simple" aria-busy={records.isFetching}>
             <thead>
               <tr>
-                {canPrint && <th scope="col"><span className="sr-only">{t('fa.inuse.col.select')}</span></th>}
+                {canPrint && (
+                  <th scope="col">
+                    <span className="sr-only">{t('fa.inuse.col.select')}</span>
+                  </th>
+                )}
                 <th scope="col">{t('fa.inuse.col.number')}</th>
                 <th scope="col">{t('fa.inuse.col.item')}</th>
                 <th scope="col">{t('fa.inuse.col.serial')}</th>
                 <th scope="col">{t('fa.inuse.person')}</th>
                 <th scope="col">{t('fa.inuse.location')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.unitValue')}</th>
-                <th scope="col" className="num">{t('fa.inuse.col.value')}</th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.quantity')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.unitValue')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.inuse.col.value')}
+                </th>
                 <th scope="col">{t('fa.inuse.col.issuedOn')}</th>
                 <th scope="col">{t('fa.asset.document')}</th>
               </tr>
@@ -120,20 +150,37 @@ export function InUsePage() {
                 <tr key={r.id}>
                   {canPrint && (
                     <td>
-                      <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r)}
-                        aria-label={t('fa.inuse.selectRow', { code: r.individualNumber ?? r.itemCode })} />
+                      <input
+                        type="checkbox"
+                        checked={selected.has(r.id)}
+                        onChange={() => toggle(r)}
+                        aria-label={t('fa.inuse.selectRow', { code: r.individualNumber ?? r.itemCode })}
+                      />
                     </td>
                   )}
                   <td className="mono">{r.individualNumber ?? '—'}</td>
-                  <td><span className="mono">{r.itemCode}</span> {r.itemName}</td>
-                  <td><SerialCell row={r} canEdit={canIssue} /></td>
+                  <td>
+                    <span className="mono">{r.itemCode}</span> {r.itemName}
+                  </td>
+                  <td>
+                    <SerialCell row={r} canEdit={canIssue} />
+                  </td>
                   <td>{r.employeeName ?? '—'}</td>
-                  <td>{r.locationName ?? '—'}{r.costCenterName == null ? '' : ` · ${r.costCenterName}`}</td>
-                  <td className="num">{r.quantity} {r.uomCode}</td>
+                  <td>
+                    {r.locationName ?? '—'}
+                    {r.costCenterName == null ? '' : ` · ${r.costCenterName}`}
+                  </td>
+                  <td className="num">
+                    {r.quantity} {r.uomCode}
+                  </td>
                   <td className="num">{money(r.unitValue)}</td>
                   <td className="num">{money(r.value)}</td>
                   <td>{dateText(r.issuedOn)}</td>
-                  <td><Link to={`/mijloace-fixe/dare-folosinta?id=${String(r.issueId)}`}>{r.transactionCode} {r.issueNumber ?? ''}</Link></td>
+                  <td>
+                    <Link to={`/mijloace-fixe/dare-folosinta?id=${String(r.issueId)}`}>
+                      {r.transactionCode} {r.issueNumber ?? ''}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -141,13 +188,25 @@ export function InUsePage() {
         )}
         {data !== undefined && data.total > IN_USE_PAGE_SIZE && (
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={filters.skip === 0}
-              onClick={() => update({ skip: Math.max(0, filters.skip - IN_USE_PAGE_SIZE) })}>{t('fa.inuse.prev')}</button>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={filters.skip === 0}
+              onClick={() => update({ skip: Math.max(0, filters.skip - IN_USE_PAGE_SIZE) })}
+            >
+              {t('fa.inuse.prev')}
+            </button>
             <span className="muted small">
               {t('fa.inuse.range', { from: filters.skip + 1, to: Math.min(filters.skip + IN_USE_PAGE_SIZE, data.total), total: data.total })}
             </span>
-            <button type="button" className="btn ghost" disabled={filters.skip + IN_USE_PAGE_SIZE >= data.total}
-              onClick={() => update({ skip: filters.skip + IN_USE_PAGE_SIZE })}>{t('fa.inuse.next')}</button>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={filters.skip + IN_USE_PAGE_SIZE >= data.total}
+              onClick={() => update({ skip: filters.skip + IN_USE_PAGE_SIZE })}
+            >
+              {t('fa.inuse.next')}
+            </button>
           </div>
         )}
         <p className="muted small">{t('fa.inuse.offBalanceNote')}</p>
@@ -183,17 +242,40 @@ function SerialCell({ row, canEdit }: { readonly row: InUseRecordRow; readonly c
       <>
         <span className="mono">{row.serialNumber ?? '—'}</span>
         {canEdit && (
-          <button type="button" className="link small" onClick={() => { setValue(row.serialNumber ?? ''); setEditing(true); }}>{t('fa.inuse.serialEdit')}</button>
+          <button
+            type="button"
+            className="link small"
+            onClick={() => {
+              setValue(row.serialNumber ?? '');
+              setEditing(true);
+            }}
+          >
+            {t('fa.inuse.serialEdit')}
+          </button>
         )}
       </>
     );
   }
   return (
     <span className="toolbar-row">
-      <input className="cell-input" value={value} maxLength={100} aria-label={t('fa.inuse.col.serial')} autoFocus
-        onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(false); }} />
-      <button type="button" className="btn small" disabled={busy} onClick={() => void save()}>{t('fa.inuse.serialSave')}</button>
-      <button type="button" className="btn ghost small" disabled={busy} onClick={() => setEditing(false)}>{t('fa.inuse.serialCancel')}</button>
+      <input
+        className="cell-input"
+        value={value}
+        maxLength={100}
+        aria-label={t('fa.inuse.col.serial')}
+        autoFocus
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void save();
+          if (e.key === 'Escape') setEditing(false);
+        }}
+      />
+      <button type="button" className="btn small" disabled={busy} onClick={() => void save()}>
+        {t('fa.inuse.serialSave')}
+      </button>
+      <button type="button" className="btn ghost small" disabled={busy} onClick={() => setEditing(false)}>
+        {t('fa.inuse.serialCancel')}
+      </button>
     </span>
   );
 }

@@ -18,7 +18,8 @@ export function loadRomanianCulture(): void {
     return;
   }
   cultureLoaded = true;
-  const names = (options: Intl.DateTimeFormatOptions, dates: Date[]) => dates.map((d) => new Intl.DateTimeFormat('ro-RO', { ...options, timeZone: 'UTC' }).format(d));
+  const names = (options: Intl.DateTimeFormatOptions, dates: Date[]) =>
+    dates.map((d) => new Intl.DateTimeFormat('ro-RO', { ...options, timeZone: 'UTC' }).format(d));
   const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 15)));
   // 4 ianuarie 2026 e duminica: CLDR numeste zilele sun…sat.
   const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 4 + i)));
@@ -37,42 +38,66 @@ export function loadRomanianCulture(): void {
     narrow: byDay(names({ weekday: 'narrow' }, days)),
     wide: byDay(names({ weekday: 'long' }, days)),
   };
-  loadCldr(
-    {
-      main: {
-        [LOCALE]: {
-          identity: { language: LOCALE },
-          dates: {
-            calendars: {
-              gregorian: {
-                months: { format: monthSet, 'stand-alone': monthSet },
-                days: { format: daySet, 'stand-alone': daySet },
-                dayPeriods: { format: { abbreviated: { am: 'a.m.', pm: 'p.m.' }, wide: { am: 'a.m.', pm: 'p.m.' } } },
-                eras: { eraNames: { 0: 'înainte de Hristos', 1: 'după Hristos' }, eraAbbr: { 0: 'î.Hr.', 1: 'd.Hr.' }, eraNarrow: { 0: 'î.Hr.', 1: 'd.Hr.' } },
-                dateFormats: { full: 'EEEE, d MMMM y', long: 'd MMMM y', medium: 'dd.MM.y', short: 'dd.MM.y' },
-                timeFormats: { full: 'HH:mm:ss zzzz', long: 'HH:mm:ss z', medium: 'HH:mm:ss', short: 'HH:mm' },
-                dateTimeFormats: {
-                  full: '{1}, {0}', long: '{1}, {0}', medium: '{1}, {0}', short: '{1}, {0}',
-                  // Sabloanele cerute de calendar (zi, luna, an, deceniu); unul lipsa opreste randarea vederii respective.
-                  availableFormats: {
-                    d: 'd', E: 'ccc', Ed: 'E d', M: 'L', MMM: 'LLL', MMMd: 'd MMM', MMMMd: 'd MMMM', y: 'y', yM: 'MM.y', yMMM: 'MMM y',
-                    yMMMM: 'MMMM y', yMMMd: 'd MMM y', yMd: 'dd.MM.y', GyMMM: 'MMM y G',
-                  },
+  loadCldr({
+    main: {
+      [LOCALE]: {
+        identity: { language: LOCALE },
+        dates: {
+          calendars: {
+            gregorian: {
+              months: { format: monthSet, 'stand-alone': monthSet },
+              days: { format: daySet, 'stand-alone': daySet },
+              dayPeriods: { format: { abbreviated: { am: 'a.m.', pm: 'p.m.' }, wide: { am: 'a.m.', pm: 'p.m.' } } },
+              eras: { eraNames: { 0: 'înainte de Hristos', 1: 'după Hristos' }, eraAbbr: { 0: 'î.Hr.', 1: 'd.Hr.' }, eraNarrow: { 0: 'î.Hr.', 1: 'd.Hr.' } },
+              dateFormats: { full: 'EEEE, d MMMM y', long: 'd MMMM y', medium: 'dd.MM.y', short: 'dd.MM.y' },
+              timeFormats: { full: 'HH:mm:ss zzzz', long: 'HH:mm:ss z', medium: 'HH:mm:ss', short: 'HH:mm' },
+              dateTimeFormats: {
+                full: '{1}, {0}',
+                long: '{1}, {0}',
+                medium: '{1}, {0}',
+                short: '{1}, {0}',
+                // Sabloanele cerute de calendar (zi, luna, an, deceniu); unul lipsa opreste randarea vederii respective.
+                availableFormats: {
+                  d: 'd',
+                  E: 'ccc',
+                  Ed: 'E d',
+                  M: 'L',
+                  MMM: 'LLL',
+                  MMMd: 'd MMM',
+                  MMMMd: 'd MMMM',
+                  y: 'y',
+                  yM: 'MM.y',
+                  yMMM: 'MMM y',
+                  yMMMM: 'MMMM y',
+                  yMMMd: 'd MMM y',
+                  yMd: 'dd.MM.y',
+                  GyMMM: 'MMM y G',
                 },
               },
             },
-            timeZoneNames: { hourFormat: '+HH:mm;-HH:mm', gmtFormat: 'GMT{0}', gmtZeroFormat: 'GMT' },
           },
-          numbers: {
-            defaultNumberingSystem: 'latn',
-            'symbols-numberSystem-latn': { decimal: ',', group: '.', list: ';', percentSign: '%', plusSign: '+', minusSign: '-', exponential: 'E', nan: 'NaN', infinity: '∞', timeSeparator: ':' },
-            'decimalFormats-numberSystem-latn': { standard: '#,##0.###' },
+          timeZoneNames: { hourFormat: '+HH:mm;-HH:mm', gmtFormat: 'GMT{0}', gmtZeroFormat: 'GMT' },
+        },
+        numbers: {
+          defaultNumberingSystem: 'latn',
+          'symbols-numberSystem-latn': {
+            decimal: ',',
+            group: '.',
+            list: ';',
+            percentSign: '%',
+            plusSign: '+',
+            minusSign: '-',
+            exponential: 'E',
+            nan: 'NaN',
+            infinity: '∞',
+            timeSeparator: ':',
           },
+          'decimalFormats-numberSystem-latn': { standard: '#,##0.###' },
         },
       },
-      supplemental: { numberingSystems: { latn: { _digits: '0123456789', _type: 'numeric' } } },
     },
-  );
+    supplemental: { numberingSystems: { latn: { _digits: '0123456789', _type: 'numeric' } } },
+  });
   L10n.load({ [LOCALE]: { datepicker: { placeholder: t('date.placeholder'), today: t('date.today') }, calendar: { today: t('date.today') } } });
 }
 

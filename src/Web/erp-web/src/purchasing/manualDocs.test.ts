@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DocKind, emptyManualLine, manualHasErrors, newManualHeader, toSaveManualNote, toSaveManualReceipt, validateManual, type ManualLine } from './manualDocs';
+import {
+  DocKind,
+  emptyManualLine,
+  manualHasErrors,
+  newManualHeader,
+  toSaveManualNote,
+  toSaveManualReceipt,
+  validateManual,
+  type ManualLine,
+} from './manualDocs';
 
 const filled = (over: Partial<ManualLine> = {}): ManualLine => ({ ...emptyManualLine(), itemVariantId: 7, uomId: 2, qty: '12,5', ...over });
 const header = (over = {}) => ({ ...newManualHeader('2026-11-27', 4), partnerId: 3, partnerName: 'F', warehouseId: 9, docNo: 'IC 5530', ...over });

@@ -7,7 +7,11 @@ vi.mock('../items/itemApi', () => ({
   useItem: (id: number | undefined) => ({ data: id === undefined ? undefined : { uomSetId: 6, baseUomId: 5, uoms: [] } }),
   useItemLookups: () => ({
     data: {
-      units: [{ id: 1, code: 'buc', isActive: true }, { id: 5, code: 'kg', isActive: true }, { id: 9, code: 'cm', isActive: true }],
+      units: [
+        { id: 1, code: 'buc', isActive: true },
+        { id: 5, code: 'kg', isActive: true },
+        { id: 9, code: 'cm', isActive: true },
+      ],
       uomSets: [{ id: 6, lines: [{ uomId: 5 }, { uomId: 1 }] }],
     },
   }),
@@ -47,7 +51,12 @@ describe('UomSelect cu UM de bază și set de UM', () => {
       useItem: () => ({ data: { uomSetId: 7, baseUomId: 1, uoms: [] } }),
       useItemLookups: () => ({
         data: {
-          units: [{ id: 2, code: 'set', isActive: true }, { id: 3, code: 'cutie', isActive: true }, { id: 1, code: 'buc', isActive: true }, { id: 9, code: 'cm', isActive: true }],
+          units: [
+            { id: 2, code: 'set', isActive: true },
+            { id: 3, code: 'cutie', isActive: true },
+            { id: 1, code: 'buc', isActive: true },
+            { id: 9, code: 'cm', isActive: true },
+          ],
           uomSets: [{ id: 7, lines: [{ uomId: 2 }, { uomId: 3 }] }],
         },
       }),

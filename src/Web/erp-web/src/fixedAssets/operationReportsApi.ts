@@ -18,9 +18,13 @@ export function useAssetsByResponsible(employeeId: number | null, atDate: string
     queryKey: operationReportKeys.byResponsible(employeeId ?? 0, atDate),
     enabled: employeeId !== null && atDate !== '',
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/by-responsible', {
-      params: { query: { employeeId: employeeId ?? 0, atDate } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/by-responsible', {
+          params: { query: { employeeId: employeeId ?? 0, atDate } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -37,9 +41,13 @@ export function useValueChangeReport(year: number, assetGroupId: number | null) 
   return useQuery({
     queryKey: operationReportKeys.valueChanges(year, assetGroupId),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/value-changes', {
-      params: { query: assetGroupId === null ? { year } : { year, assetGroupId } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/value-changes', {
+          params: { query: assetGroupId === null ? { year } : { year, assetGroupId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -58,5 +66,5 @@ export function useConservedAssets() {
 }
 
 /** Felul documentului din raportul modernizărilor și reevaluărilor. */
-export const valueChangeKindKey = (kind: string) => (kind === 'REVALUATION' ? 'fa.report.kind.revaluation' : 'fa.report.kind.improvement') as
-  'fa.report.kind.revaluation' | 'fa.report.kind.improvement';
+export const valueChangeKindKey = (kind: string) =>
+  (kind === 'REVALUATION' ? 'fa.report.kind.revaluation' : 'fa.report.kind.improvement') as 'fa.report.kind.revaluation' | 'fa.report.kind.improvement';

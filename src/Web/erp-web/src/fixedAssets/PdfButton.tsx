@@ -24,7 +24,9 @@ export function PdfButton({ path, fileName, label }: { readonly path: string; re
   };
   return (
     <>
-      <button type="button" className="btn ghost" disabled={busy} onClick={() => void download()}>{label}</button>
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => void download()}>
+        {label}
+      </button>
       {error !== undefined && <ErrorBanner message={error} />}
     </>
   );

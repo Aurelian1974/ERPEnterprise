@@ -42,8 +42,10 @@ export const fractionText = (numerator: number | null, denominator: number | nul
  * Liniile trimise la server și problemele găsite (contul necunoscut, suma fixă lipsă, contul din sold necunoscut, fracția care nu e între 0 și 1).
  * Serverul repetă verificările; aici apar pe loc, înainte de salvare. Echilibrul se verifică numai fără linii din sold (cu ele, nota se echilibrează la generare).
  */
-export function recurringLines(rows: readonly RecurringRow[], accountId: (code: string) => number | undefined):
-  { readonly lines: readonly RecurringLinePayload[]; readonly problems: readonly { readonly key: number; readonly problem: LineProblem }[] } {
+export function recurringLines(
+  rows: readonly RecurringRow[],
+  accountId: (code: string) => number | undefined,
+): { readonly lines: readonly RecurringLinePayload[]; readonly problems: readonly { readonly key: number; readonly problem: LineProblem }[] } {
   const lines: RecurringLinePayload[] = [];
   const problems: { readonly key: number; readonly problem: LineProblem }[] = [];
   for (const r of rows) {
@@ -59,8 +61,16 @@ export function recurringLines(rows: readonly RecurringRow[], accountId: (code: 
         problems.push({ key: r.key, problem: 'amount' });
         continue;
       }
-      lines.push({ accountId: account, side: r.side, amountRon: fromCents(cents), balanceAccountId: null, numerator: null, denominator: null,
-        costCenterId: r.costCenterId ?? null, description });
+      lines.push({
+        accountId: account,
+        side: r.side,
+        amountRon: fromCents(cents),
+        balanceAccountId: null,
+        numerator: null,
+        denominator: null,
+        costCenterId: r.costCenterId ?? null,
+        description,
+      });
       continue;
     }
     const balanceAccount = accountId(r.balanceAccountCode.trim());
@@ -71,8 +81,16 @@ export function recurringLines(rows: readonly RecurringRow[], accountId: (code: 
     } else if (numerator === undefined || denominator === undefined || numerator > denominator) {
       problems.push({ key: r.key, problem: 'fraction' });
     } else {
-      lines.push({ accountId: account, side: r.side, amountRon: null, balanceAccountId: balanceAccount, numerator, denominator,
-        costCenterId: r.costCenterId ?? null, description });
+      lines.push({
+        accountId: account,
+        side: r.side,
+        amountRon: null,
+        balanceAccountId: balanceAccount,
+        numerator,
+        denominator,
+        costCenterId: r.costCenterId ?? null,
+        description,
+      });
     }
   }
   return { lines, problems };

@@ -4,7 +4,16 @@ import { blocks, closeStepLink, defaultPeriod, previousMonthEnd, runSummary } fr
 
 type Step = components['schemas']['CloseStepDto'];
 const step = (severity: number, outcome: number, overrideReason: string | null = null): Step => ({
-  stepCode: 'X', name: 'X', severity, allowOverride: true, outcome, summary: '', issues: [], overrideReason, overriddenByName: null, overriddenAt: null,
+  stepCode: 'X',
+  name: 'X',
+  severity,
+  allowOverride: true,
+  outcome,
+  summary: '',
+  issues: [],
+  overrideReason,
+  overriddenByName: null,
+  overriddenAt: null,
 });
 
 describe('closingModel', () => {
@@ -16,10 +25,34 @@ describe('closingModel', () => {
   });
 
   it('proposes the first open month and the previous month end', () => {
-    const period = (id: number, status: number) => ({ id, periodNo: id, startDate: '', endDate: '', status, isImported: false, softClosedAt: null, softClosedByName: null,
-      closedAt: null, closedByName: null, rowVersion: '' });
-    const years = [{ id: 1, year: 2026, startDate: '', endDate: '', status: 1, vatPeriodicity: 1, closedAt: null, lockedAt: null, lockReason: null, rowVersion: '',
-      periods: [period(1, 3), period(2, 1), period(3, 1)] }];
+    const period = (id: number, status: number) => ({
+      id,
+      periodNo: id,
+      startDate: '',
+      endDate: '',
+      status,
+      isImported: false,
+      softClosedAt: null,
+      softClosedByName: null,
+      closedAt: null,
+      closedByName: null,
+      rowVersion: '',
+    });
+    const years = [
+      {
+        id: 1,
+        year: 2026,
+        startDate: '',
+        endDate: '',
+        status: 1,
+        vatPeriodicity: 1,
+        closedAt: null,
+        lockedAt: null,
+        lockReason: null,
+        rowVersion: '',
+        periods: [period(1, 3), period(2, 1), period(3, 1)],
+      },
+    ];
     expect(defaultPeriod(years)?.id).toBe(2);
     expect(previousMonthEnd('2026-11-24')).toBe('2026-10-31');
     expect(previousMonthEnd('2026-03-05')).toBe('2026-02-28');

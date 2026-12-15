@@ -8,7 +8,16 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
-  blockApi, blockKeys, ITEM_BLOCK_FLAGS, maskOf, parseLimit, PARTNER_BLOCK_FLAGS, useItemBlock, usePartnerBlock, type ItemBlock, type PartnerBlock,
+  blockApi,
+  blockKeys,
+  ITEM_BLOCK_FLAGS,
+  maskOf,
+  parseLimit,
+  PARTNER_BLOCK_FLAGS,
+  useItemBlock,
+  usePartnerBlock,
+  type ItemBlock,
+  type PartnerBlock,
 } from './blockApi';
 import { partnerKeys } from './partnerApi';
 
@@ -26,7 +35,13 @@ const flagLabel = (kind: 'partner' | 'item', flag: number) => t(`block.${kind}.$
  * Tab-ul „Blocare și credit” al partenerului (02.01, 3.6 punctul 6): blocarea partiala (vanzare, achizitie, plati) cu motiv,
  * comuna tuturor firmelor, si limita de credit a clientului pe firma curenta, cu avertizare sau blocare la depasire.
  */
-export function PartnerBlockTab({ partnerId, active, canManage, canCredit, isCustomer }: {
+export function PartnerBlockTab({
+  partnerId,
+  active,
+  canManage,
+  canCredit,
+  isCustomer,
+}: {
   readonly partnerId: number;
   readonly active: boolean;
   readonly canManage: boolean;
@@ -35,12 +50,24 @@ export function PartnerBlockTab({ partnerId, active, canManage, canCredit, isCus
 }) {
   const query = usePartnerBlock(partnerId, active);
   if (query.data === undefined) {
-    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? (
+      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return (
     <div className="tab-body block-tab">
-      <BlockForm key={`b-${query.data.blockRowVersion ?? 'nou'}`} kind="partner" id={partnerId} block={query.data} rowVersion={query.data.blockRowVersion}
-        canManage={canManage} />
+      <BlockForm
+        key={`b-${query.data.blockRowVersion ?? 'nou'}`}
+        kind="partner"
+        id={partnerId}
+        block={query.data}
+        rowVersion={query.data.blockRowVersion}
+        canManage={canManage}
+      />
       {isCustomer && <CreditForm key={`c-${query.data.creditRowVersion ?? 'nou'}`} partnerId={partnerId} block={query.data} canCredit={canCredit} />}
     </div>
   );
@@ -50,7 +77,13 @@ export function PartnerBlockTab({ partnerId, active, canManage, canCredit, isCus
 export function ItemBlockTab({ itemId, active, canManage }: { readonly itemId: number; readonly active: boolean; readonly canManage: boolean }) {
   const query = useItemBlock(itemId, active);
   if (query.data === undefined) {
-    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? (
+      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return (
     <div className="tab-body block-tab">
@@ -59,7 +92,13 @@ export function ItemBlockTab({ itemId, active, canManage }: { readonly itemId: n
   );
 }
 
-function BlockForm({ kind, id, block, rowVersion, canManage }: {
+function BlockForm({
+  kind,
+  id,
+  block,
+  rowVersion,
+  canManage,
+}: {
   readonly kind: 'partner' | 'item';
   readonly id: number;
   readonly block: PartnerBlock | ItemBlock;
@@ -183,8 +222,14 @@ function CreditForm({ partnerId, block, canCredit }: { readonly partnerId: numbe
       <div className="grid g2">
         <label className="field">
           <span className="label">{t('credit.limit')}</span>
-          <input className="cell-input num" inputMode="decimal" value={limit} placeholder={t('credit.none')} disabled={!canCredit || busy}
-            onChange={(e) => setLimit(e.target.value)} />
+          <input
+            className="cell-input num"
+            inputMode="decimal"
+            value={limit}
+            placeholder={t('credit.none')}
+            disabled={!canCredit || busy}
+            onChange={(e) => setLimit(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">{t('credit.action')}</span>
@@ -198,7 +243,9 @@ function CreditForm({ partnerId, block, canCredit }: { readonly partnerId: numbe
       {canCredit && (
         <div className="form-footer">
           <span />
-          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </section>

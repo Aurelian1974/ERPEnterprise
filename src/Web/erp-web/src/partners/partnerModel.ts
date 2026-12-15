@@ -131,7 +131,9 @@ export function displayFiscalCode(partner: Pick<PartnerListItem, 'partnerType' |
 }
 
 /** Eticheta ANAF din lista: inactiv, TVA la incasare sau activ, numai pentru juridicele romane. */
-export function anafBadge(partner: Pick<PartnerListItem, 'partnerType' | 'anafInactive' | 'vatOnCollection'>): { text: string; kind: 'ok' | 'warn' | 'bad' } | undefined {
+export function anafBadge(
+  partner: Pick<PartnerListItem, 'partnerType' | 'anafInactive' | 'vatOnCollection'>,
+): { text: string; kind: 'ok' | 'warn' | 'bad' } | undefined {
   if (partner.partnerType !== PartnerType.LegalRomania) {
     return undefined;
   }

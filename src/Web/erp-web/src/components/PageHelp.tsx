@@ -37,10 +37,19 @@ export function usePageHelp(id: string) {
 }
 
 /** Butonul „Ajutor” (cerc cu semnul întrebării + text), aliniat la dreapta antetului ecranului. */
-export function HelpButton({ open, onToggle, small = false }: { readonly open: boolean; readonly onToggle: (open: boolean) => void; readonly small?: boolean }) {
+export function HelpButton({
+  open,
+  onToggle,
+  small = false,
+}: {
+  readonly open: boolean;
+  readonly onToggle: (open: boolean) => void;
+  readonly small?: boolean;
+}) {
   return (
     <button type="button" className={small ? 'help-button small' : 'help-button'} aria-expanded={open} onClick={() => onToggle(!open)}>
-      <CircleHelp size={small ? 14 : 16} aria-hidden="true" />{t('help.button')}
+      <CircleHelp size={small ? 14 : 16} aria-hidden="true" />
+      {t('help.button')}
     </button>
   );
 }
@@ -61,7 +70,9 @@ export function HelpPanel({ chapter, onClose }: { readonly chapter: string; read
     <aside className="help-drawer no-print" aria-label={t(c.title)}>
       <div className="help-head">
         <h2>{t(c.title)}</h2>
-        <button type="button" className="icon-btn" aria-label={t('help.close')} title={t('help.close')} onClick={onClose}><X size={16} aria-hidden="true" /></button>
+        <button type="button" className="icon-btn" aria-label={t('help.close')} title={t('help.close')} onClick={onClose}>
+          <X size={16} aria-hidden="true" />
+        </button>
       </div>
       <div className="help-body">
         <div className="help-short">
@@ -71,20 +82,35 @@ export function HelpPanel({ chapter, onClose }: { readonly chapter: string; read
         {c.sections.map((s, i) => (
           <details key={s.title} open={i === 0}>
             <summary>{t(s.title)}</summary>
-            {s.steps === true
-              ? <ol>{s.items.map((k) => <li key={k}>{t(k)}</li>)}</ol>
-              : s.items.map((k) => <p key={k}>{t(k)}</p>)}
+            {s.steps === true ? (
+              <ol>
+                {s.items.map((k) => (
+                  <li key={k}>{t(k)}</li>
+                ))}
+              </ol>
+            ) : (
+              s.items.map((k) => <p key={k}>{t(k)}</p>)
+            )}
           </details>
         ))}
         {related.length > 0 && (
           <div className="help-see-also">
             <strong>{t('help.seeAlso')}</strong>
-            <ul>{related.map((r) => <li key={r.id}><Link to={`/ajutor/${r.id}`}>{t(r.title)}</Link></li>)}</ul>
+            <ul>
+              {related.map((r) => (
+                <li key={r.id}>
+                  <Link to={`/ajutor/${r.id}`}>{t(r.title)}</Link>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
       <div className="help-foot">
-        <Link className="btn ghost" to={`/ajutor/${c.id}`}><BookOpen size={16} aria-hidden="true" />{t('help.openManual')}</Link>
+        <Link className="btn ghost" to={`/ajutor/${c.id}`}>
+          <BookOpen size={16} aria-hidden="true" />
+          {t('help.openManual')}
+        </Link>
       </div>
     </aside>
   );
@@ -110,12 +136,29 @@ export function FieldHelp({ text }: { readonly text: TextKey }) {
   const id = useId();
   return (
     <span className="field-help" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button type="button" className="field-help-btn" aria-label={t('help.field')} aria-describedby={open ? id : undefined} aria-expanded={open}
-        onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
-        onClick={(e) => { e.preventDefault(); setOpen(!open); }}>
+      <button
+        type="button"
+        className="field-help-btn"
+        aria-label={t('help.field')}
+        aria-describedby={open ? id : undefined}
+        aria-expanded={open}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpen(false);
+        }}
+        onClick={(e) => {
+          e.preventDefault();
+          setOpen(!open);
+        }}
+      >
         <Info size={14} aria-hidden="true" />
       </button>
-      {open && <span role="tooltip" id={id} className="field-help-tip">{t(text)}</span>}
+      {open && (
+        <span role="tooltip" id={id} className="field-help-tip">
+          {t(text)}
+        </span>
+      )}
     </span>
   );
 }

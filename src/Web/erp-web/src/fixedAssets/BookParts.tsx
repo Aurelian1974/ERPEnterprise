@@ -19,22 +19,32 @@ export interface BookDraft {
 }
 
 /** Regimurile salvate ale liniei, ca formular. */
-export const bookDraftsOf = (books: readonly BookSource[]): BookDraft[] => books.map((b) => ({
-  bookCode: b.bookCode,
-  profileId: b.depreciationProfileId,
-  life: String(b.usefulLifeMonths),
-  reasonId: b.lifeReasonId ?? null,
-  base: {
-    bookCode: b.bookCode, depreciationProfileId: b.depreciationProfileId, usefulLifeMonths: b.usefulLifeMonths, lifeReasonId: b.lifeReasonId ?? null,
-    priorDepreciationMonths: b.priorDepreciationMonths, priorAccumulatedDepreciation: requestNumber(b.priorAccumulatedDepreciation), salvageValue: requestNumber(b.salvageValue),
-    unitsTotal: requestNumberOrNull(b.unitsTotal),
-  },
-}));
+export const bookDraftsOf = (books: readonly BookSource[]): BookDraft[] =>
+  books.map((b) => ({
+    bookCode: b.bookCode,
+    profileId: b.depreciationProfileId,
+    life: String(b.usefulLifeMonths),
+    reasonId: b.lifeReasonId ?? null,
+    base: {
+      bookCode: b.bookCode,
+      depreciationProfileId: b.depreciationProfileId,
+      usefulLifeMonths: b.usefulLifeMonths,
+      lifeReasonId: b.lifeReasonId ?? null,
+      priorDepreciationMonths: b.priorDepreciationMonths,
+      priorAccumulatedDepreciation: requestNumber(b.priorAccumulatedDepreciation),
+      salvageValue: requestNumber(b.salvageValue),
+      unitsTotal: requestNumberOrNull(b.unitsTotal),
+    },
+  }));
 
 /** Regimurile pentru server, cu profilul, durata si motivul din formular. */
-export const bookInputs = (drafts: readonly BookDraft[]): BookInput[] => drafts.map((d) => ({
-  ...d.base, depreciationProfileId: d.profileId, usefulLifeMonths: Number(d.life.trim()), lifeReasonId: d.reasonId,
-}));
+export const bookInputs = (drafts: readonly BookDraft[]): BookInput[] =>
+  drafts.map((d) => ({
+    ...d.base,
+    depreciationProfileId: d.profileId,
+    usefulLifeMonths: Number(d.life.trim()),
+    lifeReasonId: d.reasonId,
+  }));
 
 /** Erorile de forma ale regimurilor, pe codul regimului. */
 export function bookErrors(drafts: readonly BookDraft[]): Partial<Record<string, TextKey>> {
@@ -60,7 +70,14 @@ export const lifeReasonsOf = (items: readonly NomenclatureItem[], current: numbe
   items.filter((i) => i.kind === 'REASON' && i.reasonKind === 5 && i.id != null && (i.isActive || i.id === current));
 
 /** Tabelul regimurilor unei linii. */
-export function BooksEditor({ drafts, profiles, reasons, disabled, onChange, label }: {
+export function BooksEditor({
+  drafts,
+  profiles,
+  reasons,
+  disabled,
+  onChange,
+  label,
+}: {
   readonly drafts: readonly BookDraft[];
   readonly profiles: readonly DepreciationProfile[];
   readonly reasons: readonly NomenclatureItem[];
@@ -87,21 +104,46 @@ export function BooksEditor({ drafts, profiles, reasons, disabled, onChange, lab
             <tr key={d.bookCode}>
               <td className="mono">{d.bookCode}</td>
               <td>
-                <select className="cell-input" value={d.profileId} disabled={disabled} aria-label={`${t('fa.asset.profile')} ${d.bookCode}`}
-                  onChange={(e) => set(i, { profileId: Number(e.target.value) })}>
-                  {profilesFor(d.bookCode, profiles, d.profileId).map((p) => <option key={p.id} value={p.id ?? ''}>{`${p.code} · ${p.name}`}</option>)}
+                <select
+                  className="cell-input"
+                  value={d.profileId}
+                  disabled={disabled}
+                  aria-label={`${t('fa.asset.profile')} ${d.bookCode}`}
+                  onChange={(e) => set(i, { profileId: Number(e.target.value) })}
+                >
+                  {profilesFor(d.bookCode, profiles, d.profileId).map((p) => (
+                    <option key={p.id} value={p.id ?? ''}>{`${p.code} · ${p.name}`}</option>
+                  ))}
                 </select>
               </td>
               <td>
-                <input className="cell-input num" inputMode="numeric" value={d.life} disabled={disabled} aria-invalid={error !== undefined}
-                  aria-label={`${t('fa.asset.life')} ${d.bookCode}`} onChange={(e) => set(i, { life: e.target.value })} />
-                {error !== undefined && <span className="field-error" role="alert">{t(error)}</span>}
+                <input
+                  className="cell-input num"
+                  inputMode="numeric"
+                  value={d.life}
+                  disabled={disabled}
+                  aria-invalid={error !== undefined}
+                  aria-label={`${t('fa.asset.life')} ${d.bookCode}`}
+                  onChange={(e) => set(i, { life: e.target.value })}
+                />
+                {error !== undefined && (
+                  <span className="field-error" role="alert">
+                    {t(error)}
+                  </span>
+                )}
               </td>
               <td>
-                <select className="cell-input" value={d.reasonId ?? ''} disabled={disabled} aria-label={`${t('fa.intake.lifeReason')} ${d.bookCode}`}
-                  onChange={(e) => set(i, { reasonId: e.target.value === '' ? null : Number(e.target.value) })}>
+                <select
+                  className="cell-input"
+                  value={d.reasonId ?? ''}
+                  disabled={disabled}
+                  aria-label={`${t('fa.intake.lifeReason')} ${d.bookCode}`}
+                  onChange={(e) => set(i, { reasonId: e.target.value === '' ? null : Number(e.target.value) })}
+                >
                   <option value="">—</option>
-                  {lifeReasonsOf(reasons, d.reasonId).map((r) => <option key={r.id} value={r.id ?? ''}>{`${r.code} · ${r.name}`}</option>)}
+                  {lifeReasonsOf(reasons, d.reasonId).map((r) => (
+                    <option key={r.id} value={r.id ?? ''}>{`${r.code} · ${r.name}`}</option>
+                  ))}
                 </select>
               </td>
             </tr>

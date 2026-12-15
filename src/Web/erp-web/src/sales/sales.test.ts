@@ -3,26 +3,97 @@ import { draftOfTerms, termsErrors, toSaveTerms } from './CustomerTermsPanel';
 import { toSaveNomenclature } from './SalesNomenclaturesTab';
 import { draftOfSalesSettings, salesSettingsErrors, toSaveSalesSettings } from './SalesSettingsTab';
 import {
-  NomenclatureKind, ReleaseState, checkPointLabels, dateText, exposurePct, numberText, optionalNumber, parseNumber, releaseState, zoneTree,
-  type CustomerTermsDetail, type SalesSettings, type SalesZone,
+  NomenclatureKind,
+  ReleaseState,
+  checkPointLabels,
+  dateText,
+  exposurePct,
+  numberText,
+  optionalNumber,
+  parseNumber,
+  releaseState,
+  zoneTree,
+  type CustomerTermsDetail,
+  type SalesSettings,
+  type SalesZone,
 } from './salesApi';
 
 const settings: SalesSettings = {
-  allowInvoiceWithDelivery: true, allowAdvanceInvoices: true, deliveryTolerancePct: 0, underDeliveryAutoClosePct: 2.5, reserveOnConfirm: true,
-  reservationExpiryDays: 14, creditCheckMode: 2, creditCheckPoints: 5, creditExposureIncludesOrders: true, overdueBlockDays: 30, creditReleaseValidHours: 48,
-  quoteValidityDays: 30, requiresCustomerOrderRef: false, defaultInvoiceGrouping: 1, uninvoicedDeliveryAlertDays: 5, maxPaymentTermDays: 60,
-  defaultDeliveryWarehouseId: null, defaultPaymentMethodId: 2, eInvoiceSendDeadlineDays: 5, eInvoiceDeadlineKind: 1, eInvoiceCreditNoteFormat: 381, rowVersion: 'AAA=',
+  allowInvoiceWithDelivery: true,
+  allowAdvanceInvoices: true,
+  deliveryTolerancePct: 0,
+  underDeliveryAutoClosePct: 2.5,
+  reserveOnConfirm: true,
+  reservationExpiryDays: 14,
+  creditCheckMode: 2,
+  creditCheckPoints: 5,
+  creditExposureIncludesOrders: true,
+  overdueBlockDays: 30,
+  creditReleaseValidHours: 48,
+  quoteValidityDays: 30,
+  requiresCustomerOrderRef: false,
+  defaultInvoiceGrouping: 1,
+  uninvoicedDeliveryAlertDays: 5,
+  maxPaymentTermDays: 60,
+  defaultDeliveryWarehouseId: null,
+  defaultPaymentMethodId: 2,
+  eInvoiceSendDeadlineDays: 5,
+  eInvoiceDeadlineKind: 1,
+  eInvoiceCreditNoteFormat: 381,
+  rowVersion: 'AAA=',
 };
 
 const terms: CustomerTermsDetail = {
-  partnerId: 7, partnerName: 'Cafe Unirii SRL', fiscalCode: 'RO1', isCustomer: true, partnerType: 1, customerGroupId: 3, salesChannelId: null, priceListId: null,
-  currencyCode: 'RON', paymentTermDays: null, paymentMethodId: null, creditLimitAmount: 10000, creditCheckMode: null, overdueBlockDays: null, cashOnly: false,
-  payerPartnerId: null, salesAgentId: 4, salesZoneId: null, shippingMethodId: null, defaultWarehouseId: null, invoiceGrouping: 1, requiresCustomerOrderRef: false,
-  requiresCustomerItemCodes: false, printCustomerNames: false, printValuesOnDeliveryNote: true, allowPartialDelivery: true, reservationPriority: 5,
-  requiredAdvancePct: null, consignmentReportFrequency: null, incoterm: 'DAP', incotermPlace: 'Cluj', transportModeCode: null, transactionNatureCode: null,
-  defaultQuoteTransactionTypeId: null, defaultOrderTransactionTypeId: 11, defaultDeliveryTransactionTypeId: null, defaultInvoiceTransactionTypeId: 12,
-  returnPolicyId: null, emailOnValidation: null, invoiceEmail: null, isBlocked: false, blockReason: null, notes: null, rowVersion: 'AQI=', groupPriceListId: null,
-  effectivePaymentTermDays: 15, effectivePaymentMethodId: 2, effectiveCreditCheckMode: 2, effectiveOverdueBlockDays: 30, maxPaymentTermDays: 60,
+  partnerId: 7,
+  partnerName: 'Cafe Unirii SRL',
+  fiscalCode: 'RO1',
+  isCustomer: true,
+  partnerType: 1,
+  customerGroupId: 3,
+  salesChannelId: null,
+  priceListId: null,
+  currencyCode: 'RON',
+  paymentTermDays: null,
+  paymentMethodId: null,
+  creditLimitAmount: 10000,
+  creditCheckMode: null,
+  overdueBlockDays: null,
+  cashOnly: false,
+  payerPartnerId: null,
+  salesAgentId: 4,
+  salesZoneId: null,
+  shippingMethodId: null,
+  defaultWarehouseId: null,
+  invoiceGrouping: 1,
+  requiresCustomerOrderRef: false,
+  requiresCustomerItemCodes: false,
+  printCustomerNames: false,
+  printValuesOnDeliveryNote: true,
+  allowPartialDelivery: true,
+  reservationPriority: 5,
+  requiredAdvancePct: null,
+  consignmentReportFrequency: null,
+  incoterm: 'DAP',
+  incotermPlace: 'Cluj',
+  transportModeCode: null,
+  transactionNatureCode: null,
+  defaultQuoteTransactionTypeId: null,
+  defaultOrderTransactionTypeId: 11,
+  defaultDeliveryTransactionTypeId: null,
+  defaultInvoiceTransactionTypeId: 12,
+  returnPolicyId: null,
+  emailOnValidation: null,
+  invoiceEmail: null,
+  isBlocked: false,
+  blockReason: null,
+  notes: null,
+  rowVersion: 'AQI=',
+  groupPriceListId: null,
+  effectivePaymentTermDays: 15,
+  effectivePaymentMethodId: 2,
+  effectiveCreditCheckMode: 2,
+  effectiveOverdueBlockDays: 30,
+  maxPaymentTermDays: 60,
 };
 
 describe('numerele din formulare', () => {
@@ -48,7 +119,10 @@ describe('setarile vanzarilor (v1-06)', () => {
     const draft = draftOfSalesSettings(settings);
     expect(draft.underDeliveryAutoClosePct).toBe('2,5');
     expect(toSaveSalesSettings(draft)).toEqual(settings);
-    expect(salesSettingsErrors({ ...draft, reservationExpiryDays: '1,5', deliveryTolerancePct: 'x' })).toEqual({ reservationExpiryDays: true, deliveryTolerancePct: true });
+    expect(salesSettingsErrors({ ...draft, reservationExpiryDays: '1,5', deliveryTolerancePct: 'x' })).toEqual({
+      reservationExpiryDays: true,
+      deliveryTolerancePct: true,
+    });
   });
 
   it('numeste momentele de verificare din biti', () => {
@@ -84,8 +158,18 @@ describe('conditiile clientului (v1-03)', () => {
 
 describe('nomenclatoare si zone (v1-05, v1-08)', () => {
   it('trimite doar campurile felului de nomenclator', () => {
-    const draft = { code: ' horeca ', name: 'HoReCa', isActive: true, reasonKind: 5, requiresNote: true, shippingKind: 2, requiresVehicle: true,
-      paymentTermDays: '15', creditCheckMode: 2, paymentMethodId: 3 };
+    const draft = {
+      code: ' horeca ',
+      name: 'HoReCa',
+      isActive: true,
+      reasonKind: 5,
+      requiresNote: true,
+      shippingKind: 2,
+      requiresVehicle: true,
+      paymentTermDays: '15',
+      creditCheckMode: 2,
+      paymentMethodId: 3,
+    };
     const group = toSaveNomenclature(NomenclatureKind.customerGroup, null, draft, null);
     expect([group.code, group.paymentTermDays, group.reasonKind, group.shippingKind]).toEqual(['HORECA', 15, null, null]);
     const reason = toSaveNomenclature(NomenclatureKind.reasonCode, 9, draft, 'AA==');
@@ -93,8 +177,17 @@ describe('nomenclatoare si zone (v1-05, v1-08)', () => {
   });
 
   it('ordoneaza arborele zonelor parinte-copil', () => {
-    const zone = (id: number, code: string, parentZoneId: number | null, level: number): SalesZone =>
-      ({ id, code, name: code, parentZoneId, countyCode: null, isActive: true, level, isUsed: false, rowVersion: '' });
+    const zone = (id: number, code: string, parentZoneId: number | null, level: number): SalesZone => ({
+      id,
+      code,
+      name: code,
+      parentZoneId,
+      countyCode: null,
+      isActive: true,
+      level,
+      isUsed: false,
+      rowVersion: '',
+    });
     const tree = zoneTree([zone(3, 'CJ-CENTRU', 2, 3), zone(1, 'NV', null, 1), zone(2, 'CJ', 1, 2), zone(4, 'BH', 1, 2)]);
     expect(tree.map((x) => `${x.depth}:${x.zone.code}`)).toEqual(['0:NV', '1:BH', '1:CJ', '2:CJ-CENTRU']);
   });

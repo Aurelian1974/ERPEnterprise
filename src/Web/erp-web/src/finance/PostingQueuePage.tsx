@@ -15,7 +15,14 @@ import { LoadError } from '../components/LoadError';
 type QueueItem = components['schemas']['PostingQueueItemDto'];
 
 const queueKeys = { all: ['finance', 'posting-queue'] as const };
-const waitingSince = new Intl.DateTimeFormat('ro-RO', { timeZone: 'Europe/Bucharest', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const waitingSince = new Intl.DateTimeFormat('ro-RO', {
+  timeZone: 'Europe/Bucharest',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 export const reasonKey = (reason: number) => `queue.reason.${reason}` as TextKey;
 
 /** Randurile in asteptare grupate pe motiv, in ordinea motivelor (C2 3.7). */
@@ -40,7 +47,10 @@ export function PostingQueuePage() {
   const { notify } = useNotifier();
   const [selected, setSelected] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
-  const queue = useQuery({ queryKey: queueKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/posting-queue', { params: { query: { status: 1 } } })) });
+  const queue = useQuery({
+    queryKey: queueKeys.all,
+    queryFn: async () => unwrap(await api.GET('/api/finance/posting-queue', { params: { query: { status: 1 } } })),
+  });
   const inTransit = useQuery({
     queryKey: [...queueKeys.all, 'in-transit'],
     queryFn: async () => unwrap(await api.GET('/api/finance/posting-queue/in-transit')),
@@ -79,55 +89,108 @@ export function PostingQueuePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.entriesSection')} › {t('menu.postingQueue')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.entriesSection')} › {t('menu.postingQueue')}
+      </div>
       <div className="head">
-        <div><h1>{t('queue.title')}</h1><div className="sub2">{t('queue.subtitle')}</div></div>
+        <div>
+          <h1>{t('queue.title')}</h1>
+          <div className="sub2">{t('queue.subtitle')}</div>
+        </div>
         <div className="actions">
-          {can('Fin.Posting.Retry') && items.length > 0 && <button type="button" className="btn" onClick={() => void retry(null)}>{t('queue.retryAll')}</button>}
+          {can('Fin.Posting.Retry') && items.length > 0 && (
+            <button type="button" className="btn" onClick={() => void retry(null)}>
+              {t('queue.retryAll')}
+            </button>
+          )}
         </div>
       </div>
       <ErrorBanner message={error} />
       {queue.isError && <LoadError message={queue.error.message} onRetry={() => void queue.refetch()} />}
       {waiting > 0 && (
         <div className="banner warn row-between" role="status">
-          <span>{t('queue.inTransit', { count: waiting, since: inTransit.data?.oldestAt == null ? '—' : waitingSince.format(new Date(inTransit.data.oldestAt)) })}</span>
-          {can('Fin.Posting.Retry') && <button type="button" className="btn primary" disabled={posting} onClick={() => void postNow()}>
-            <Zap size={16} aria-hidden="true" />{t('queue.postNow')}</button>}
+          <span>
+            {t('queue.inTransit', { count: waiting, since: inTransit.data?.oldestAt == null ? '—' : waitingSince.format(new Date(inTransit.data.oldestAt)) })}
+          </span>
+          {can('Fin.Posting.Retry') && (
+            <button type="button" className="btn primary" disabled={posting} onClick={() => void postNow()}>
+              <Zap size={16} aria-hidden="true" />
+              {t('queue.postNow')}
+            </button>
+          )}
         </div>
       )}
       <div className="kpi-row">
-        <div className="kpi"><div className="kpi-label">{t('queue.waiting')}</div><div className={items.length > 0 ? 'kpi-value bad' : 'kpi-value'}>{items.length}</div></div>
-        {[1, 3, 4].map((r) => <div key={r} className="kpi"><div className="kpi-label">{t(reasonKey(r))}</div><div className="kpi-value">{count(r)}</div></div>)}
+        <div className="kpi">
+          <div className="kpi-label">{t('queue.waiting')}</div>
+          <div className={items.length > 0 ? 'kpi-value bad' : 'kpi-value'}>{items.length}</div>
+        </div>
+        {[1, 3, 4].map((r) => (
+          <div key={r} className="kpi">
+            <div className="kpi-label">{t(reasonKey(r))}</div>
+            <div className="kpi-value">{count(r)}</div>
+          </div>
+        ))}
       </div>
-      {items.length === 0 ? <p className="muted">{waiting > 0 ? t('queue.emptyButWaiting') : t('queue.empty')}</p> : (
+      {items.length === 0 ? (
+        <p className="muted">{waiting > 0 ? t('queue.emptyButWaiting') : t('queue.empty')}</p>
+      ) : (
         <div className="split">
           <section className="card" aria-label={t('queue.title')}>
             <table className="partner-list cash-list">
-              <thead><tr><th scope="col">{t('queue.document')}</th><th scope="col">{t('queue.date')}</th><th scope="col">{t('queue.event')}</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">{t('queue.document')}</th>
+                  <th scope="col">{t('queue.date')}</th>
+                  <th scope="col">{t('queue.event')}</th>
+                </tr>
+              </thead>
               {groupByReason(items).map(([reason, group]) => (
                 <tbody key={reason}>
-                  <tr className="group-row"><th scope="colgroup" colSpan={3}>{t(reasonKey(reason))}</th></tr>
+                  <tr className="group-row">
+                    <th scope="colgroup" colSpan={3}>
+                      {t(reasonKey(reason))}
+                    </th>
+                  </tr>
                   {group.map((i) => (
                     <tr key={i.id} className={i.id === selected ? 'picked' : undefined} onClick={() => setSelected(i.id)}>
-                      <td><span className="strong">{i.sourceDocumentNumber ?? i.sourceDocumentType ?? i.eventType}</span>
-                        <div className="muted small">{(i.details ?? '').length > 90 ? `${(i.details ?? '').slice(0, 90)}…` : i.details}</div></td>
+                      <td>
+                        <span className="strong">{i.sourceDocumentNumber ?? i.sourceDocumentType ?? i.eventType}</span>
+                        <div className="muted small">{(i.details ?? '').length > 90 ? `${(i.details ?? '').slice(0, 90)}…` : i.details}</div>
+                      </td>
                       <td>{isoToRo(i.accountingDate)}</td>
                       <td className="small">{i.eventType}</td>
-                    </tr>))}
+                    </tr>
+                  ))}
                 </tbody>
               ))}
             </table>
           </section>
-          {current !== undefined && <QueueDetail key={current.id} item={current} can={can} onRetry={() => void retry(current.id)}
-            sameRole={current.missingRole == null ? 0 : items.filter((i) => i.missingRole === current.missingRole).length} />}
+          {current !== undefined && (
+            <QueueDetail
+              key={current.id}
+              item={current}
+              can={can}
+              onRetry={() => void retry(current.id)}
+              sameRole={current.missingRole == null ? 0 : items.filter((i) => i.missingRole === current.missingRole).length}
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function QueueDetail({ item, can, onRetry, sameRole }: {
-  readonly item: QueueItem; readonly can: (permission: string) => boolean; readonly onRetry: () => void; readonly sameRole: number;
+function QueueDetail({
+  item,
+  can,
+  onRetry,
+  sameRole,
+}: {
+  readonly item: QueueItem;
+  readonly can: (permission: string) => boolean;
+  readonly onRetry: () => void;
+  readonly sameRole: number;
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -136,7 +199,12 @@ function QueueDetail({ item, can, onRetry, sameRole }: {
   const ignore = async () => {
     setError(undefined);
     try {
-      unwrap(await api.POST('/api/finance/posting-queue/{id}/ignore', { params: { path: { id: item.id } }, body: { id: item.id, reason: reason.trim(), rowVersion: item.rowVersion } }));
+      unwrap(
+        await api.POST('/api/finance/posting-queue/{id}/ignore', {
+          params: { path: { id: item.id } },
+          body: { id: item.id, reason: reason.trim(), rowVersion: item.rowVersion },
+        }),
+      );
       notify(t('queue.ignored'));
       await queryClient.invalidateQueries({ queryKey: queueKeys.all });
     } catch (e) {
@@ -145,7 +213,9 @@ function QueueDetail({ item, can, onRetry, sameRole }: {
   };
   return (
     <section className="card" aria-label={item.sourceDocumentNumber ?? item.eventType}>
-      <h2>{item.sourceDocumentNumber ?? item.sourceDocumentType ?? item.eventType} <span className="pill bad">{t(reasonKey(item.reason))}</span></h2>
+      <h2>
+        {item.sourceDocumentNumber ?? item.sourceDocumentType ?? item.eventType} <span className="pill bad">{t(reasonKey(item.reason))}</span>
+      </h2>
       <p className="muted small">{t('queue.meta', { event: item.eventType, date: isoToRo(item.accountingDate), attempts: item.attempts })}</p>
       <h3>{t('queue.where')}</h3>
       <p>{item.details ?? ''}</p>
@@ -153,12 +223,23 @@ function QueueDetail({ item, can, onRetry, sameRole }: {
       {item.missingRole != null && can('Fin.Account.Manage') && can('Fin.Posting.Retry') && <RoleAccountForm role={item.missingRole} count={sameRole} />}
       <ErrorBanner message={error} />
       <div className="actions">
-        {can('Fin.Posting.Retry') && <button type="button" className="btn primary" onClick={onRetry}>{t('queue.retry')}</button>}
+        {can('Fin.Posting.Retry') && (
+          <button type="button" className="btn primary" onClick={onRetry}>
+            {t('queue.retry')}
+          </button>
+        )}
       </div>
       {can('Fin.Posting.Ignore') && (
         <div className="settings-form">
-          <label>{t('queue.ignoreReason')}<input className="cell-input wide-input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <div className="actions"><button type="button" className="btn" disabled={reason.trim() === ''} onClick={() => void ignore()}>{t('queue.ignore')}</button></div>
+          <label>
+            {t('queue.ignoreReason')}
+            <input className="cell-input wide-input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <div className="actions">
+            <button type="button" className="btn" disabled={reason.trim() === ''} onClick={() => void ignore()}>
+              {t('queue.ignore')}
+            </button>
+          </div>
         </div>
       )}
     </section>
@@ -198,12 +279,23 @@ function RoleAccountForm({ role, count }: { readonly role: string; readonly coun
   return (
     <div className="settings-form">
       <h3>{t('queue.setRole', { role })}</h3>
-      <datalist id="queue-role-accounts">{[...postable.values()].map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
-      <label>{t('entry.account')}<input className="cell-input mono" list="queue-role-accounts" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+      <datalist id="queue-role-accounts">
+        {[...postable.values()].map((a) => (
+          <option key={a.id} value={a.code}>
+            {a.name}
+          </option>
+        ))}
+      </datalist>
+      <label>
+        {t('entry.account')}
+        <input className="cell-input mono" list="queue-role-accounts" value={code} onChange={(e) => setCode(e.target.value)} />
+      </label>
       <div className="muted small">{account?.name ?? (code.trim() === '' ? t('queue.roleHint') : t('manual.unknownAccount'))}</div>
       <ErrorBanner message={error} />
       <div className="actions">
-        <button type="button" className="btn primary" disabled={account === undefined || busy} onClick={() => void save()}>{t('queue.saveRoleRetry', { count })}</button>
+        <button type="button" className="btn primary" disabled={account === undefined || busy} onClick={() => void save()}>
+          {t('queue.saveRoleRetry', { count })}
+        </button>
       </div>
     </div>
   );

@@ -27,10 +27,19 @@ export function usePeriodPicker() {
   const years = useQuery({ queryKey: periodKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/periods')) });
   const [picked, setPicked] = useState<number | undefined>();
   const all = (years.data ?? []).flatMap((y) => y.periods.map((p) => ({ ...p, year: y.year })));
-  const period = all.find((p) => p.id === picked) ?? (() => { const d = defaultPeriod(years.data ?? []); return all.find((p) => p.id === d?.id); })();
+  const period =
+    all.find((p) => p.id === picked) ??
+    (() => {
+      const d = defaultPeriod(years.data ?? []);
+      return all.find((p) => p.id === d?.id);
+    })();
   const picker = (
     <select className="cell-input" aria-label={t('close.month')} value={period?.id ?? ''} onChange={(e) => setPicked(Number(e.target.value))}>
-      {all.map((p) => <option key={p.id} value={p.id}>{monthName(p.startDate)} {p.year} · {t(periodStateKey(p.status))}</option>)}
+      {all.map((p) => (
+        <option key={p.id} value={p.id}>
+          {monthName(p.startDate)} {p.year} · {t(periodStateKey(p.status))}
+        </option>
+      ))}
     </select>
   );
   return { years, period, picker };
@@ -82,66 +91,163 @@ export function MonthClosePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.monthClose')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.closing')} › {t('menu.monthClose')}
+      </div>
       <div className="head">
-        <div><h1>{t('close.title')}</h1><div className="sub2">{p === undefined ? t('period.noYears') : t(`period.means.${String(p.status)}` as TextKey)}</div></div>
+        <div>
+          <h1>{t('close.title')}</h1>
+          <div className="sub2">{p === undefined ? t('period.noYears') : t(`period.means.${String(p.status)}` as TextKey)}</div>
+        </div>
         <div className="actions">
           {picker}
           {p !== undefined && r != null && (
-            <button type="button" className="btn ghost" onClick={() => void act(async () => downloadFile(`/api/finance/periods/${String(p.id)}/close-report`, { format: 'Pdf' },
-              `Inchiderea_${p.startDate.slice(0, 7)}.pdf`), 'close.reportDone')}>{t('close.report')}</button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() =>
+                void act(
+                  async () => downloadFile(`/api/finance/periods/${String(p.id)}/close-report`, { format: 'Pdf' }, `Inchiderea_${p.startDate.slice(0, 7)}.pdf`),
+                  'close.reportDone',
+                )
+              }
+            >
+              {t('close.report')}
+            </button>
           )}
           {p !== undefined && p.status === 1 && can('Fin.Period.SoftClose') && (
-            <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/periods/{id}/soft-close',
-              { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } })), 'period.softClosed')}>{t('period.softClose')}</button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void act(
+                  async () =>
+                    unwrap(
+                      await api.POST('/api/finance/periods/{id}/soft-close', { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } }),
+                    ),
+                  'period.softClosed',
+                )
+              }
+            >
+              {t('period.softClose')}
+            </button>
           )}
           {p !== undefined && p.status < 3 && can('Fin.Period.SoftClose') && (
-            <button type="button" className="btn" onClick={() => void act(async () => unwrap(await api.POST('/api/finance/periods/{id}/close-run',
-              { params: { path: { id: p.id } } })), 'close.ran')}>{t('close.run')}</button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void act(async () => unwrap(await api.POST('/api/finance/periods/{id}/close-run', { params: { path: { id: p.id } } })), 'close.ran')
+              }
+            >
+              {t('close.run')}
+            </button>
           )}
           {p !== undefined && p.status < 3 && can('Fin.Period.Close') && (
-            <button type="button" className="btn primary" disabled={r != null && !r.canClose} onClick={() => void act(async () => unwrap(await api.POST(
-              '/api/finance/periods/{id}/close', { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } })), 'period.closed')}>{t('period.close')}</button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={r != null && !r.canClose}
+              onClick={() =>
+                void act(
+                  async () =>
+                    unwrap(await api.POST('/api/finance/periods/{id}/close', { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } })),
+                  'period.closed',
+                )
+              }
+            >
+              {t('period.close')}
+            </button>
           )}
         </div>
       </div>
       <ErrorBanner message={error} />
       {years.isError && <LoadError message={years.error.message} onRetry={() => void years.refetch()} />}
       {run.isError && <LoadError message={run.error.message} onRetry={() => void run.refetch()} />}
-      {r == null ? <p className="muted">{t('close.notRun')}</p> : (
+      {r == null ? (
+        <p className="muted">{t('close.notRun')}</p>
+      ) : (
         <>
           <div className="kpi-row">
-            <div className="kpi"><div className="kpi-label">{t('close.blocking')}</div><div className={summary.blocking > 0 ? 'kpi-value bad' : 'kpi-value ok'}>{summary.blocking}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('close.warnings')}</div><div className="kpi-value">{summary.warnings}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('close.ok')}</div><div className="kpi-value ok">{summary.ok}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('close.overridden')}</div><div className="kpi-value">{summary.overridden}</div></div>
+            <div className="kpi">
+              <div className="kpi-label">{t('close.blocking')}</div>
+              <div className={summary.blocking > 0 ? 'kpi-value bad' : 'kpi-value ok'}>{summary.blocking}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('close.warnings')}</div>
+              <div className="kpi-value">{summary.warnings}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('close.ok')}</div>
+              <div className="kpi-value ok">{summary.ok}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('close.overridden')}</div>
+              <div className="kpi-value">{summary.overridden}</div>
+            </div>
           </div>
           <div className="split">
             <section className="card" aria-label={t('close.checklist')}>
               <h2>{t('close.checklist')}</h2>
               <p className="muted small">{t('close.ranAt', { when: r.startedAt.slice(0, 16).replace('T', ' '), who: r.startedByName ?? '' })}</p>
               <table className="partner-list cash-list">
-                <tbody>{steps.map((s) => (
-                  <tr key={s.stepCode} className={s.stepCode === current?.stepCode ? 'picked' : undefined} onClick={() => setSelected(s.stepCode)}>
-                    <td className={iconClass(s)}><StepIcon step={s} /></td>
-                    <td><span className="strong">{s.name}</span><div className="muted small">{s.summary}</div></td>
-                    <td className="small muted">{manual.has(s.stepCode) ? t('close.manualStep')
-                      : s.severity === 2 ? t('close.warning') : s.allowOverride ? t('close.blockingStep') : t('close.noOverride')}</td>
-                  </tr>))}</tbody>
+                <tbody>
+                  {steps.map((s) => (
+                    <tr key={s.stepCode} className={s.stepCode === current?.stepCode ? 'picked' : undefined} onClick={() => setSelected(s.stepCode)}>
+                      <td className={iconClass(s)}>
+                        <StepIcon step={s} />
+                      </td>
+                      <td>
+                        <span className="strong">{s.name}</span>
+                        <div className="muted small">{s.summary}</div>
+                      </td>
+                      <td className="small muted">
+                        {manual.has(s.stepCode)
+                          ? t('close.manualStep')
+                          : s.severity === 2
+                            ? t('close.warning')
+                            : s.allowOverride
+                              ? t('close.blockingStep')
+                              : t('close.noOverride')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </section>
             {current !== undefined && (
-              <StepDetail key={`${String(r.id)}-${current.stepCode}`} runId={r.id} step={current} canOverride={can('Fin.Period.CloseOverride')}
+              <StepDetail
+                key={`${String(r.id)}-${current.stepCode}`}
+                runId={r.id}
+                step={current}
+                canOverride={can('Fin.Period.CloseOverride')}
                 link={p === undefined ? undefined : closeStepLink(current.stepCode, p.startDate)}
-                onOverride={(reason) => act(async () => unwrap(await api.POST('/api/finance/period-close-runs/{id}/override',
-                  { params: { path: { id: r.id } }, body: { runId: r.id, stepCode: current.stepCode, reason } })), 'close.overriddenDone')}
+                onOverride={(reason) =>
+                  act(
+                    async () =>
+                      unwrap(
+                        await api.POST('/api/finance/period-close-runs/{id}/override', {
+                          params: { path: { id: r.id } },
+                          body: { runId: r.id, stepCode: current.stepCode, reason },
+                        }),
+                      ),
+                    'close.overriddenDone',
+                  )
+                }
                 canConfirm={manual.has(current.stepCode) && p !== undefined && p.status < 3 && can('Fin.Period.SoftClose')}
-                onConfirm={(confirm, note) => act(async () => {
-                  const id = p?.id ?? 0;
-                  unwrap(await api.POST('/api/finance/periods/{id}/close-steps/confirm',
-                    { params: { path: { id } }, body: { periodId: id, stepCode: current.stepCode, confirm, note } }));
-                  return unwrap(await api.POST('/api/finance/periods/{id}/close-run', { params: { path: { id } } }));
-                }, 'close.stepConfirmed')} />
+                onConfirm={(confirm, note) =>
+                  act(async () => {
+                    const id = p?.id ?? 0;
+                    unwrap(
+                      await api.POST('/api/finance/periods/{id}/close-steps/confirm', {
+                        params: { path: { id } },
+                        body: { periodId: id, stepCode: current.stepCode, confirm, note },
+                      }),
+                    );
+                    return unwrap(await api.POST('/api/finance/periods/{id}/close-run', { params: { path: { id } } }));
+                  }, 'close.stepConfirmed')
+                }
+              />
             )}
           </div>
         </>
@@ -151,37 +257,79 @@ export function MonthClosePage() {
   );
 }
 
-function StepDetail({ step, link, canOverride, onOverride, canConfirm, onConfirm }: { readonly runId: number; readonly step: Step; readonly link: string | undefined;
+function StepDetail({
+  step,
+  link,
+  canOverride,
+  onOverride,
+  canConfirm,
+  onConfirm,
+}: {
+  readonly runId: number;
+  readonly step: Step;
+  readonly link: string | undefined;
   readonly canOverride: boolean;
-  readonly onOverride: (reason: string) => Promise<void>; readonly canConfirm: boolean; readonly onConfirm: (confirm: boolean, note: string | null) => Promise<void> }) {
+  readonly onOverride: (reason: string) => Promise<void>;
+  readonly canConfirm: boolean;
+  readonly onConfirm: (confirm: boolean, note: string | null) => Promise<void>;
+}) {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   return (
     <section className="card" aria-label={step.name}>
-      <h2>{step.name} <span className={blocks(step) ? 'pill bad' : step.outcome === 1 ? 'pill ok' : 'pill warn'}>{step.summary}</span></h2>
-      {link !== undefined && step.outcome !== 1 && <p className="small"><Link to={link}>{t('close.openScreen')}</Link></p>}
+      <h2>
+        {step.name} <span className={blocks(step) ? 'pill bad' : step.outcome === 1 ? 'pill ok' : 'pill warn'}>{step.summary}</span>
+      </h2>
+      {link !== undefined && step.outcome !== 1 && (
+        <p className="small">
+          <Link to={link}>{t('close.openScreen')}</Link>
+        </p>
+      )}
       {step.overrideReason != null && <p className="small">{t('close.overriddenBy', { reason: step.overrideReason, who: step.overriddenByName ?? '' })}</p>}
       {step.issues.length > 0 && (
         <table className="partner-list cash-list">
-          <tbody>{step.issues.map((i, n) => (
-            <tr key={n}><td>{i.message}</td><td className="num">{i.amount == null ? '' : formatAmount(String(i.amount))}</td></tr>))}</tbody>
+          <tbody>
+            {step.issues.map((i, n) => (
+              <tr key={n}>
+                <td>{i.message}</td>
+                <td className="num">{i.amount == null ? '' : formatAmount(String(i.amount))}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       )}
       {!step.allowOverride && step.outcome === 2 && step.severity === 1 && !canConfirm && <p className="muted small">{t('close.cannotOverride')}</p>}
       {canConfirm && step.outcome === 1 && (
-        <div className="actions"><button type="button" className="btn" onClick={() => void onConfirm(false, null)}>{t('close.unconfirmStep')}</button></div>
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => void onConfirm(false, null)}>
+            {t('close.unconfirmStep')}
+          </button>
+        </div>
       )}
       {canConfirm && step.outcome !== 1 && (
         <div className="settings-form">
-          <label>{t('close.confirmNote')}<input className="cell-input wide-input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          <div className="actions"><button type="button" className="btn primary" onClick={() => void onConfirm(true, note.trim() === '' ? null : note.trim())}>
-            {t('close.confirmStep')}</button></div>
+          <label>
+            {t('close.confirmNote')}
+            <input className="cell-input wide-input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <div className="actions">
+            <button type="button" className="btn primary" onClick={() => void onConfirm(true, note.trim() === '' ? null : note.trim())}>
+              {t('close.confirmStep')}
+            </button>
+          </div>
         </div>
       )}
       {blocks(step) && step.allowOverride && canOverride && (
         <div className="settings-form">
-          <label>{t('close.overrideReason')}<input className="cell-input wide-input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <div className="actions"><button type="button" className="btn" disabled={reason.trim() === ''} onClick={() => void onOverride(reason.trim())}>{t('close.override')}</button></div>
+          <label>
+            {t('close.overrideReason')}
+            <input className="cell-input wide-input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <div className="actions">
+            <button type="button" className="btn" disabled={reason.trim() === ''} onClick={() => void onOverride(reason.trim())}>
+              {t('close.override')}
+            </button>
+          </div>
         </div>
       )}
     </section>

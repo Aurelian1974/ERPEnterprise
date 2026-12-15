@@ -141,19 +141,28 @@ export function entityLink(entityType: string, entityId: number | null | undefin
     return undefined;
   }
   switch (entityType) {
-    case 'Core.Partner': return `/nomenclatoare/parteneri?id=${entityId}`;
-    case 'Core.Item': return `/nomenclatoare/articole?id=${entityId}`;
-    case 'Core.User': return `/admin/utilizatori?id=${entityId}`;
-    case 'Core.Employee': return `/admin/angajati?id=${entityId}`;
-    case 'Core.Company': return `/admin/firme?nod=c-${entityId}`;
-    case 'Core.Branch': return `/admin/firme?nod=b-${entityId}`;
-    case 'Core.Location': return `/admin/firme?nod=l-${entityId}`;
-    case 'Core.CompanyGroup': return `/admin/firme?nod=g-${entityId}`;
-    default: return undefined;
+    case 'Core.Partner':
+      return `/nomenclatoare/parteneri?id=${entityId}`;
+    case 'Core.Item':
+      return `/nomenclatoare/articole?id=${entityId}`;
+    case 'Core.User':
+      return `/admin/utilizatori?id=${entityId}`;
+    case 'Core.Employee':
+      return `/admin/angajati?id=${entityId}`;
+    case 'Core.Company':
+      return `/admin/firme?nod=c-${entityId}`;
+    case 'Core.Branch':
+      return `/admin/firme?nod=b-${entityId}`;
+    case 'Core.Location':
+      return `/admin/firme?nod=l-${entityId}`;
+    case 'Core.CompanyGroup':
+      return `/admin/firme?nod=g-${entityId}`;
+    default:
+      return undefined;
   }
 }
 
 /** Motivul unei autentificari esuate (LoginFailures din Erp.Auth). */
 export function loginReason(reason: string | null | undefined): string {
-  return reason === null || reason === undefined ? '' : lookup(`audit.login.reason.${reason}`) ?? reason;
+  return reason === null || reason === undefined ? '' : (lookup(`audit.login.reason.${reason}`) ?? reason);
 }

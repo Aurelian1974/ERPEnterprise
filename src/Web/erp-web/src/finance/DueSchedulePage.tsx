@@ -36,17 +36,23 @@ export function addDays(iso: string, days: number): string {
 }
 
 /** Saptamanile (luni–duminica) care acopera zilele scadentarului: fiecare zi are datele ei din program sau null; zilele din afara intervalului raman goale. */
-export function calendarWeeks<T extends { readonly day: string | null }>(from: string, to: string, days: readonly T[]): { readonly date: string; readonly inRange: boolean; readonly data: T | null }[][] {
+export function calendarWeeks<T extends { readonly day: string | null }>(
+  from: string,
+  to: string,
+  days: readonly T[],
+): { readonly date: string; readonly inRange: boolean; readonly data: T | null }[][] {
   const byDay = new Map(days.filter((d) => d.day !== null).map((d) => [d.day as string, d]));
   const [y = 0, m = 1, d = 1] = from.split('-').map(Number);
   const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
   const start = addDays(from, -weekday);
   const weeks: { date: string; inRange: boolean; data: T | null }[][] = [];
   for (let cursor = start; cursor <= to; cursor = addDays(cursor, 7)) {
-    weeks.push(Array.from({ length: 7 }, (_, i) => {
-      const date = addDays(cursor, i);
-      return { date, inRange: date >= from && date <= to, data: byDay.get(date) ?? null };
-    }));
+    weeks.push(
+      Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(cursor, i);
+        return { date, inRange: date >= from && date <= to, data: byDay.get(date) ?? null };
+      }),
+    );
   }
 
   return weeks;
@@ -84,13 +90,19 @@ export function DueSchedulePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.dueSchedule')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.settlements')} › {t('menu.dueSchedule')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('due.title')}</h1>
           <div className="sub2">{t('due.subtitle')}</div>
         </div>
-        <div className="actions"><button type="button" className="btn ghost" onClick={() => void exportExcel()}>{t('due.export')}</button></div>
+        <div className="actions">
+          <button type="button" className="btn ghost" onClick={() => void exportExcel()}>
+            {t('due.export')}
+          </button>
+        </div>
       </div>
       <ErrorBanner message={exportError} />
       <div className="split cash-document">
@@ -98,18 +110,31 @@ export function DueSchedulePage() {
           <div className="chips-row" role="group" aria-label={t('due.range')}>
             {([14, 28] as const).map((r) => (
               <button key={r} type="button" className={range === r ? 'chip on' : 'chip'} aria-pressed={range === r} onClick={() => setRange(r)}>
-                {t(r === 14 ? 'due.range2' : 'due.range4')}</button>
+                {t(r === 14 ? 'due.range2' : 'due.range4')}
+              </button>
             ))}
           </div>
           <div className="chips-row" role="group" aria-label={t('due.view')}>
             {(['list', 'calendar'] as const).map((v) => (
-              <button key={v} type="button" className={view === v ? 'chip on' : 'chip'} aria-pressed={view === v} onClick={() => setView(v)}>{t(v === 'list' ? 'due.view.list' : 'due.view.calendar')}</button>
+              <button key={v} type="button" className={view === v ? 'chip on' : 'chip'} aria-pressed={view === v} onClick={() => setView(v)}>
+                {t(v === 'list' ? 'due.view.list' : 'due.view.calendar')}
+              </button>
             ))}
           </div>
           {schedule.isError && <LoadError message={schedule.error.message} onRetry={() => void schedule.refetch()} />}
-          {schedule.data !== undefined && days.length === 0 ? <p className="muted">{t('due.empty')}</p> : view === 'calendar' ? (
+          {schedule.data !== undefined && days.length === 0 ? (
+            <p className="muted">{t('due.empty')}</p>
+          ) : view === 'calendar' ? (
             <table className="partner-list due-calendar" aria-busy={schedule.isFetching}>
-              <thead><tr>{(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((d) => <th key={d} scope="col">{t(`due.wd.${d}` as TextKey)}</th>)}</tr></thead>
+              <thead>
+                <tr>
+                  {(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((d) => (
+                    <th key={d} scope="col">
+                      {t(`due.wd.${d}` as TextKey)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
               <tbody>
                 {calendarWeeks(from, to, days).map((week) => (
                   <tr key={week[0]?.date}>
@@ -117,11 +142,27 @@ export function DueSchedulePage() {
                       const net = cell.data === null ? 0 : Number(cell.data.receivableRon) - Number(cell.data.payableRon);
                       return (
                         <td key={cell.date} className={cell.inRange ? (selected === cell.date ? 'clickable picked' : 'clickable') : 'muted'}>
-                          <button type="button" className="row-link" disabled={!cell.inRange || cell.data === null} onClick={() => setSelected(cell.date)}
-                            aria-label={dayLabel(cell.date)}>
-                            <div className="strong">{cell.date.slice(8, 10)}.{cell.date.slice(5, 7)}</div>
-                            {cell.data !== null && <div className={net < 0 ? 'small neg' : 'small pos'}>{net > 0 ? '+' : ''}{formatAmount(net.toFixed(2))}</div>}
-                            {cell.data !== null && <div className="muted small">{cell.data.receivableCount} / {cell.data.payableCount}</div>}
+                          <button
+                            type="button"
+                            className="row-link"
+                            disabled={!cell.inRange || cell.data === null}
+                            onClick={() => setSelected(cell.date)}
+                            aria-label={dayLabel(cell.date)}
+                          >
+                            <div className="strong">
+                              {cell.date.slice(8, 10)}.{cell.date.slice(5, 7)}
+                            </div>
+                            {cell.data !== null && (
+                              <div className={net < 0 ? 'small neg' : 'small pos'}>
+                                {net > 0 ? '+' : ''}
+                                {formatAmount(net.toFixed(2))}
+                              </div>
+                            )}
+                            {cell.data !== null && (
+                              <div className="muted small">
+                                {cell.data.receivableCount} / {cell.data.payableCount}
+                              </div>
+                            )}
                           </button>
                         </td>
                       );
@@ -135,9 +176,15 @@ export function DueSchedulePage() {
               <thead>
                 <tr>
                   <th scope="col">{t('due.col.day')}</th>
-                  <th scope="col" className="num">{t('due.col.receivable')}</th>
-                  <th scope="col" className="num">{t('due.col.payable')}</th>
-                  <th scope="col" className="num">{t('due.col.net')}</th>
+                  <th scope="col" className="num">
+                    {t('due.col.receivable')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('due.col.payable')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('due.col.net')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -145,12 +192,24 @@ export function DueSchedulePage() {
                   const key: Selected = d.day ?? 'overdue';
                   const net = Number(d.receivableRon) - Number(d.payableRon);
                   return (
-                    <tr key={key} className={selected === key ? 'clickable picked' : 'clickable'} tabIndex={0} onClick={() => setSelected(key)}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelected(key)}>
+                    <tr
+                      key={key}
+                      className={selected === key ? 'clickable picked' : 'clickable'}
+                      tabIndex={0}
+                      onClick={() => setSelected(key)}
+                      onKeyDown={(e) => e.key === 'Enter' && setSelected(key)}
+                    >
                       <td className={d.day == null ? 'strong neg' : 'strong'}>{d.day == null ? t('due.overdue') : dayLabel(d.day)}</td>
-                      <td className="num">{d.receivableCount} · {formatAmount(d.receivableRon)}</td>
-                      <td className="num">{d.payableCount} · {formatAmount(d.payableRon)}</td>
-                      <td className={net < 0 ? 'num neg' : 'num pos'}>{net > 0 ? '+' : ''}{formatAmount(net.toFixed(2))}</td>
+                      <td className="num">
+                        {d.receivableCount} · {formatAmount(d.receivableRon)}
+                      </td>
+                      <td className="num">
+                        {d.payableCount} · {formatAmount(d.payableRon)}
+                      </td>
+                      <td className={net < 0 ? 'num neg' : 'num pos'}>
+                        {net > 0 ? '+' : ''}
+                        {formatAmount(net.toFixed(2))}
+                      </td>
                     </tr>
                   );
                 })}
@@ -160,16 +219,34 @@ export function DueSchedulePage() {
           <p className="muted small">{t('due.hint')}</p>
         </section>
         <aside className="card cash-side">
-          {selected === undefined ? <p className="muted">{t('due.pick')}</p>
-            : <DayDetail key={selected} selected={selected} from={from} canCreate={user.permissions.includes('Fin.PaymentOrder.Create')}
-              canPropose={user.permissions.includes('Fin.PaymentProposal.Create')} />}
+          {selected === undefined ? (
+            <p className="muted">{t('due.pick')}</p>
+          ) : (
+            <DayDetail
+              key={selected}
+              selected={selected}
+              from={from}
+              canCreate={user.permissions.includes('Fin.PaymentOrder.Create')}
+              canPropose={user.permissions.includes('Fin.PaymentProposal.Create')}
+            />
+          )}
         </aside>
       </div>
     </div>
   );
 }
 
-function DayDetail({ selected, from, canCreate, canPropose }: { readonly selected: Selected; readonly from: string; readonly canCreate: boolean; readonly canPropose: boolean }) {
+function DayDetail({
+  selected,
+  from,
+  canCreate,
+  canPropose,
+}: {
+  readonly selected: Selected;
+  readonly from: string;
+  readonly canCreate: boolean;
+  readonly canPropose: boolean;
+}) {
   const navigate = useNavigate();
   const [role, setRole] = useState<number>(Role.Supplier);
   const overdue = selected === 'overdue';
@@ -198,7 +275,9 @@ function DayDetail({ selected, from, canCreate, canPropose }: { readonly selecte
     const target = account ?? accounts.data?.[0]?.id;
     if (target === undefined) return;
     try {
-      const ids = unwrap(await api.POST('/api/finance/payment-orders/from-invoices', { body: { treasuryAccountId: target, openItemIds: chosen.map((i) => i.openItemId) } }));
+      const ids = unwrap(
+        await api.POST('/api/finance/payment-orders/from-invoices', { body: { treasuryAccountId: target, openItemIds: chosen.map((i) => i.openItemId) } }),
+      );
       setCreated(ids.length);
       setPicked(new Set());
     } catch (e) {
@@ -211,8 +290,18 @@ function DayDetail({ selected, from, canCreate, canPropose }: { readonly selecte
     const target = account ?? accounts.data?.[0]?.id;
     if (target === undefined) return;
     try {
-      const built = unwrap(await api.POST('/api/finance/payment-proposals', { body: { name: null, plannedPaymentDate: isoToday(), dueDateUntil: chosen.reduce((max, i) => (i.dueDate > max ? i.dueDate : max), from),
-        defaultTreasuryAccountId: target, limitToAvailableFunds: false, openItemIds: chosen.map((i) => i.openItemId) } }));
+      const built = unwrap(
+        await api.POST('/api/finance/payment-proposals', {
+          body: {
+            name: null,
+            plannedPaymentDate: isoToday(),
+            dueDateUntil: chosen.reduce((max, i) => (i.dueDate > max ? i.dueDate : max), from),
+            defaultTreasuryAccountId: target,
+            limitToAvailableFunds: false,
+            openItemIds: chosen.map((i) => i.openItemId),
+          },
+        }),
+      );
       void navigate(`/finante/planificare/propuneri/${String(built.id)}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -223,19 +312,45 @@ function DayDetail({ selected, from, canCreate, canPropose }: { readonly selecte
     <div>
       <h2>{overdue ? t('due.overdue') : dayLabel(selected)}</h2>
       <div className="chips-row" role="group" aria-label={t('settle.col.role')}>
-        <button type="button" className={role === Role.Customer ? 'chip on' : 'chip'} aria-pressed={role === Role.Customer}
-          onClick={() => { setRole(Role.Customer); setPicked(new Set()); }}>{t('due.receipts')}</button>
-        <button type="button" className={role === Role.Supplier ? 'chip on' : 'chip'} aria-pressed={role === Role.Supplier}
-          onClick={() => { setRole(Role.Supplier); setPicked(new Set()); }}>{t('due.payments')}</button>
+        <button
+          type="button"
+          className={role === Role.Customer ? 'chip on' : 'chip'}
+          aria-pressed={role === Role.Customer}
+          onClick={() => {
+            setRole(Role.Customer);
+            setPicked(new Set());
+          }}
+        >
+          {t('due.receipts')}
+        </button>
+        <button
+          type="button"
+          className={role === Role.Supplier ? 'chip on' : 'chip'}
+          aria-pressed={role === Role.Supplier}
+          onClick={() => {
+            setRole(Role.Supplier);
+            setPicked(new Set());
+          }}
+        >
+          {t('due.payments')}
+        </button>
       </div>
       {items.isError && <LoadError message={items.error.message} onRetry={() => void items.refetch()} />}
-      {items.data !== undefined && list.length === 0 ? <p className="muted">{t('due.noItems')}</p> : (
+      {items.data !== undefined && list.length === 0 ? (
+        <p className="muted">{t('due.noItems')}</p>
+      ) : (
         <table className="partner-list cash-list">
           <thead>
             <tr>
-              {role === Role.Supplier && canCreate && <th scope="col"><span className="sr-only">{t('settle.alloc.pickColumn')}</span></th>}
+              {role === Role.Supplier && canCreate && (
+                <th scope="col">
+                  <span className="sr-only">{t('settle.alloc.pickColumn')}</span>
+                </th>
+              )}
               <th scope="col">{t('due.col.invoice')}</th>
-              <th scope="col" className="num">{t('settle.col.open')}</th>
+              <th scope="col" className="num">
+                {t('settle.col.open')}
+              </th>
               <th scope="col">{t('due.col.notes')}</th>
             </tr>
           </thead>
@@ -243,31 +358,64 @@ function DayDetail({ selected, from, canCreate, canPropose }: { readonly selecte
             {list.map((i) => (
               <tr key={`${i.openItemId}-${i.dueDate}`}>
                 {role === Role.Supplier && canCreate && (
-                  <td><input type="checkbox" checked={picked.has(i.openItemId)} disabled={!payable(i)} aria-label={t('settle.alloc.pickItem', { document: i.documentNo })}
-                    onChange={() => toggle(i.openItemId)} /></td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={picked.has(i.openItemId)}
+                      disabled={!payable(i)}
+                      aria-label={t('settle.alloc.pickItem', { document: i.documentNo })}
+                      onChange={() => toggle(i.openItemId)}
+                    />
+                  </td>
                 )}
-                <td><div className="strong">{i.documentNo}</div><div className="muted small">{i.partnerName}{overdue ? ` · ${isoToRo(i.dueDate)}` : ''}</div></td>
-                <td className="num">{formatAmount(i.openAmount)}{i.currencyCode === 'RON' ? '' : ` ${i.currencyCode}`}</td>
-                <td className="small due-notes">{notes(i).map((n) => <span key={n} className="pill warn">{t(n)}</span>)}</td>
+                <td>
+                  <div className="strong">{i.documentNo}</div>
+                  <div className="muted small">
+                    {i.partnerName}
+                    {overdue ? ` · ${isoToRo(i.dueDate)}` : ''}
+                  </div>
+                </td>
+                <td className="num">
+                  {formatAmount(i.openAmount)}
+                  {i.currencyCode === 'RON' ? '' : ` ${i.currencyCode}`}
+                </td>
+                <td className="small due-notes">
+                  {notes(i).map((n) => (
+                    <span key={n} className="pill warn">
+                      {t(n)}
+                    </span>
+                  ))}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {created !== undefined && (
-        <div className="banner info" role="status">{t('due.created', { count: created })} <Link to="/finante/banca/ordine-de-plata">{t('menu.paymentOrders')}</Link></div>
+        <div className="banner info" role="status">
+          {t('due.created', { count: created })} <Link to="/finante/banca/ordine-de-plata">{t('menu.paymentOrders')}</Link>
+        </div>
       )}
       {role === Role.Supplier && canCreate && chosen.length > 0 && (
         <div className="order-from-invoices">
-          <label>{t('bank.account')}
+          <label>
+            {t('bank.account')}
             <select className="cell-input" value={account ?? accounts.data?.[0]?.id ?? ''} onChange={(e) => setAccount(Number(e.target.value))}>
-              {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{`${a.code} · ${a.currencyCode}`}</option>)}
+              {(accounts.data ?? []).map((a) => (
+                <option key={a.id} value={a.id}>{`${a.code} · ${a.currencyCode}`}</option>
+              ))}
             </select>
           </label>
           {chosen.some((i) => i.anafInactive || (i.eInvoiceStatus === 5 && !i.spvExempt)) && <div className="banner warn">{t('due.warnings')}</div>}
           <ErrorBanner message={error} />
-          <button type="button" className="btn primary" onClick={() => void create()}>{t('due.createOrders', { count: chosen.length })}</button>
-          {canPropose && <button type="button" className="btn ghost" onClick={() => void propose()}>{t('due.propose', { count: chosen.length })}</button>}
+          <button type="button" className="btn primary" onClick={() => void create()}>
+            {t('due.createOrders', { count: chosen.length })}
+          </button>
+          {canPropose && (
+            <button type="button" className="btn ghost" onClick={() => void propose()}>
+              {t('due.propose', { count: chosen.length })}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -275,11 +423,13 @@ function DayDetail({ selected, from, canCreate, canPropose }: { readonly selecte
 }
 
 /** O factura poate intra intr-un OP: nu e in litigiu si nu e blocata (ea sau furnizorul). */
-export const payable = (i: Pick<DueItem, 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked'>) => !i.isDisputed && !i.isBlockedForPayment && !i.partnerBlocked;
+export const payable = (i: Pick<DueItem, 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked'>) =>
+  !i.isDisputed && !i.isBlockedForPayment && !i.partnerBlocked;
 
 /** Observatiile unei facturi scadente (macheta f3-04). */
-export function notes(i: Pick<DueItem, 'anafInactive' | 'eInvoiceStatus' | 'spvExempt' | 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked'
-  | 'partnerBankAccountId'>): TextKey[] {
+export function notes(
+  i: Pick<DueItem, 'anafInactive' | 'eInvoiceStatus' | 'spvExempt' | 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked' | 'partnerBankAccountId'>,
+): TextKey[] {
   const result: TextKey[] = [];
   if (i.anafInactive) result.push('due.note.anaf');
   if (i.eInvoiceStatus === 5 && !i.spvExempt) result.push(eInvoiceLabel(5) ?? 'settle.einv.missing');

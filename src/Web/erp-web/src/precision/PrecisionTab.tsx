@@ -7,7 +7,16 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { formatNumber, precisionApi, precisionKeys, previewLine, ROUNDING_MODES, usePrecisionPolicies, type PrecisionPage, type PrecisionPolicy } from './precisionApi';
+import {
+  formatNumber,
+  precisionApi,
+  precisionKeys,
+  previewLine,
+  ROUNDING_MODES,
+  usePrecisionPolicies,
+  type PrecisionPage,
+  type PrecisionPolicy,
+} from './precisionApi';
 
 function problem(error: unknown): string {
   if (!(error instanceof ApiError)) {
@@ -29,9 +38,13 @@ export function PrecisionTab() {
   const [selected, setSelected] = useState<number | 'new' | undefined>();
   const data = query.data;
   if (data === undefined) {
-    return query.isError
-      ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? (
+      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const policy = selected === 'new' ? undefined : data.policies.find((p) => p.id === (selected ?? data.policies[0]?.id));
 
@@ -40,14 +53,21 @@ export function PrecisionTab() {
       <section className="card dimension-types" aria-labelledby="precision-list-title">
         <div className="card-head">
           <h2 id="precision-list-title">{t('precision.policies')}</h2>
-          <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>{t('precision.new')}</button>
+          <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>
+            {t('precision.new')}
+          </button>
         </div>
         <ul>
           {data.policies.map((p) => (
             <li key={p.id}>
               <button type="button" className={p.id === policy?.id && selected !== 'new' ? 'current' : ''} onClick={() => setSelected(p.id)}>
-                <span>{p.code}{p.isActive ? '' : ` · ${t('dim.inactiveOne')}`}</span>
-                <span className="muted small">{p.pricePrecision} / {p.quantityPrecision} / {p.amountPrecision}</span>
+                <span>
+                  {p.code}
+                  {p.isActive ? '' : ` · ${t('dim.inactiveOne')}`}
+                </span>
+                <span className="muted small">
+                  {p.pricePrecision} / {p.quantityPrecision} / {p.amountPrecision}
+                </span>
               </button>
             </li>
           ))}
@@ -59,7 +79,11 @@ export function PrecisionTab() {
   );
 }
 
-function PolicyForm({ page, policy, onSaved }: {
+function PolicyForm({
+  page,
+  policy,
+  onSaved,
+}: {
   readonly page: PrecisionPage;
   readonly policy: PrecisionPolicy | undefined;
   readonly onSaved: (id: number) => void;
@@ -73,9 +97,14 @@ function PolicyForm({ page, policy, onSaved }: {
   const [rounding, setRounding] = useState(policy?.roundingMode ?? 1);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const dirty = policy === undefined ? code !== '' || name !== ''
-    : code !== policy.code || name !== policy.name || price !== policy.pricePrecision || quantity !== policy.quantityPrecision
-      || rounding !== policy.roundingMode;
+  const dirty =
+    policy === undefined
+      ? code !== '' || name !== ''
+      : code !== policy.code ||
+        name !== policy.name ||
+        price !== policy.pricePrecision ||
+        quantity !== policy.quantityPrecision ||
+        rounding !== policy.roundingMode;
   const guard = useUnsavedChanges(dirty);
   const companies = page.companies.filter((c) => c.policyId === policy?.id);
 
@@ -84,8 +113,14 @@ function PolicyForm({ page, policy, onSaved }: {
     setBusy(true);
     try {
       const saved = await precisionApi.save({
-        id: policy?.id ?? null, code: code.trim(), name: name.trim(), pricePrecision: price, quantityPrecision: quantity, roundingMode: rounding,
-        isActive, rowVersion: policy?.rowVersion ?? null,
+        id: policy?.id ?? null,
+        code: code.trim(),
+        name: name.trim(),
+        pricePrecision: price,
+        quantityPrecision: quantity,
+        roundingMode: rounding,
+        isActive,
+        rowVersion: policy?.rowVersion ?? null,
       });
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: precisionKeys.all });
@@ -103,7 +138,9 @@ function PolicyForm({ page, policy, onSaved }: {
       <span className="label">{label}</span>
       <div className="segmented digits" role="radiogroup" aria-label={label}>
         {DIGITS.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? 'on' : ''} onClick={() => set(n)}>{n}</button>
+          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? 'on' : ''} onClick={() => set(n)}>
+            {n}
+          </button>
         ))}
       </div>
     </div>
@@ -134,12 +171,18 @@ function PolicyForm({ page, policy, onSaved }: {
           {digits(t('precision.quantity'), quantity, setQuantity)}
           <div className="field">
             <span className="label">{t('precision.amount')}</span>
-            <span className="readonly-value">2 <Lock size={13} aria-hidden="true" /> {t('precision.amountFixed')}</span>
+            <span className="readonly-value">
+              2 <Lock size={13} aria-hidden="true" /> {t('precision.amountFixed')}
+            </span>
           </div>
           <label className="field">
             <span className="label">{t('precision.rounding')}</span>
             <select className="cell-input" value={rounding} onChange={(e) => setRounding(Number(e.target.value))}>
-              {ROUNDING_MODES.map((m) => <option key={m} value={m}>{t(`precision.mode.${m}` as TextKey)}</option>)}
+              {ROUNDING_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {t(`precision.mode.${m}` as TextKey)}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -147,14 +190,20 @@ function PolicyForm({ page, policy, onSaved }: {
         <p className="banner dashed small">{t('precision.hierarchy')}</p>
         <table className="simple">
           <thead>
-            <tr><th scope="col">{t('precision.level')}</th><th scope="col">{t('precision.whereCol')}</th><th scope="col">{t('precision.policy')}</th></tr>
+            <tr>
+              <th scope="col">{t('precision.level')}</th>
+              <th scope="col">{t('precision.whereCol')}</th>
+              <th scope="col">{t('precision.policy')}</th>
+            </tr>
           </thead>
           <tbody>
             {page.companies.map((c) => (
               <tr key={c.companyId}>
                 <td>{t('dim.company')}</td>
                 <td>{c.companyName}</td>
-                <td><span className={c.policyId === policy?.id ? 'pill info' : 'pill'}>{page.policies.find((p) => p.id === c.policyId)?.code ?? '—'}</span></td>
+                <td>
+                  <span className={c.policyId === policy?.id ? 'pill info' : 'pill'}>{page.policies.find((p) => p.id === c.policyId)?.code ?? '—'}</span>
+                </td>
               </tr>
             ))}
             <tr>
@@ -172,7 +221,9 @@ function PolicyForm({ page, policy, onSaved }: {
                 {policy.isActive ? t('dim.deactivate') : t('dim.activate')}
               </button>
             )}
-            <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save(policy?.isActive ?? true)}>{t('common.save')}</button>
+            <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save(policy?.isActive ?? true)}>
+              {t('common.save')}
+            </button>
           </div>
         </div>
       </section>
@@ -186,15 +237,23 @@ function PolicyForm({ page, policy, onSaved }: {
           <thead>
             <tr>
               <th scope="col">{t('precision.decimals')}</th>
-              <th scope="col" className="num">{t('precision.priceShort')}</th>
-              <th scope="col" className="num">{t('precision.quantityShort')}</th>
-              <th scope="col" className="num">{t('precision.amountShort')}</th>
+              <th scope="col" className="num">
+                {t('precision.priceShort')}
+              </th>
+              <th scope="col" className="num">
+                {t('precision.quantityShort')}
+              </th>
+              <th scope="col" className="num">
+                {t('precision.amountShort')}
+              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ p, line }) => (
               <tr key={p} className={p === price ? 'current' : ''}>
-                <td>{p} / {quantity}</td>
+                <td>
+                  {p} / {quantity}
+                </td>
                 <td className="num">{formatNumber(line.price, p)}</td>
                 <td className="num">{formatNumber(line.quantity, quantity)}</td>
                 <td className="num">{formatNumber(line.amount, 2)}</td>

@@ -31,9 +31,13 @@ export function useAssetGroupBalance(year: number, toMonth: string, bookCode: st
     queryKey: registerReportKeys.groupBalance(fromMonth, toMonth, bookCode, estimateFromPlan),
     enabled: toMonth.startsWith(String(year)),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/group-balance', {
-      params: { query: { fromMonth, toMonth, bookCode, estimateFromPlan } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/group-balance', {
+          params: { query: { fromMonth, toMonth, bookCode, estimateFromPlan } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -42,9 +46,13 @@ export function useDepreciationStatement(periodMonth: string, assetGroupId: numb
     queryKey: registerReportKeys.statement(periodMonth, assetGroupId, bookCode),
     enabled: periodMonth !== '',
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/depreciation-statement', {
-      params: { query: assetGroupId === null ? { periodMonth, bookCode } : { periodMonth, bookCode, assetGroupId } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/depreciation-statement', {
+          params: { query: assetGroupId === null ? { periodMonth, bookCode } : { periodMonth, bookCode, assetGroupId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -54,7 +62,9 @@ export const STATEMENT_BOOKS = ['BOOK', 'TAX', 'IFRS'] as const;
 /** Calea formularului 14-2-1 cu filtrele registrului. */
 export function numberRegisterPrintPath(f: NumberFilters): string {
   const query = new URLSearchParams({
-    includeDisposed: String(f.includeDisposed), includeCancelled: String(f.includeCancelled), includeComponents: String(f.includeComponents),
+    includeDisposed: String(f.includeDisposed),
+    includeCancelled: String(f.includeCancelled),
+    includeComponents: String(f.includeComponents),
   });
   if (f.search.trim() !== '') {
     query.set('search', f.search.trim());
@@ -75,15 +85,22 @@ export function useNumberRegister(filters: NumberFilters, offset: number) {
   return useQuery({
     queryKey: registerReportKeys.numbers(search, flags, offset),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/reports/number-register', {
-      params: {
-        query: {
-          ...(search === '' ? {} : { search }), includeDisposed: filters.includeDisposed, includeCancelled: filters.includeCancelled,
-          includeComponents: filters.includeComponents, offset, take: REGISTER_PAGE_SIZE,
-        },
-      },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/reports/number-register', {
+          params: {
+            query: {
+              ...(search === '' ? {} : { search }),
+              includeDisposed: filters.includeDisposed,
+              includeCancelled: filters.includeCancelled,
+              includeComponents: filters.includeComponents,
+              offset,
+              take: REGISTER_PAGE_SIZE,
+            },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -98,7 +115,11 @@ export function useInUseGrouped(asOf: string, groupBy: number) {
 
 /** Situația numărului în registru (starea fișei). */
 export function numberStatusKey(status: number) {
-  return status === 7 || status === 8 ? 'fa.reg.status.disposed' as const
-    : status === 9 ? 'fa.reg.status.cancelled' as const
-      : status === 0 ? 'fa.reg.status.draft' as const : 'fa.reg.status.active' as const;
+  return status === 7 || status === 8
+    ? ('fa.reg.status.disposed' as const)
+    : status === 9
+      ? ('fa.reg.status.cancelled' as const)
+      : status === 0
+        ? ('fa.reg.status.draft' as const)
+        : ('fa.reg.status.active' as const);
 }

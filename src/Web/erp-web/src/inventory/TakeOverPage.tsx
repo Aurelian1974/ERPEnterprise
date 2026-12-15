@@ -31,7 +31,13 @@ export function TakeOverPage() {
   const ready = r !== undefined && source !== undefined && qtyApi !== null && Number(qtyApi) > 0 && reason.trim() !== '';
 
   if (targetId === undefined) {
-    return <div className="page"><p className="muted">{t('inv.take.noTarget')} <Link to="/stocuri/rezervari">{t('menu.reservations')}</Link></p></div>;
+    return (
+      <div className="page">
+        <p className="muted">
+          {t('inv.take.noTarget')} <Link to="/stocuri/rezervari">{t('menu.reservations')}</Link>
+        </p>
+      </div>
+    );
   }
 
   const choose = (id: number) => {
@@ -58,7 +64,9 @@ export function TakeOverPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.reservations')} › {t('inv.take.crumb')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stock')} › {t('menu.reservations')} › {t('inv.take.crumb')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('inv.take.title')}</h1>
@@ -69,10 +77,19 @@ export function TakeOverPage() {
       {r !== undefined && (
         <>
           <section className="card">
-            <h2 className="form-title">{t('inv.take.forOrder')} {sourceLabel(r, t('inv.res.manual'))}</h2>
+            <h2 className="form-title">
+              {t('inv.take.forOrder')} {sourceLabel(r, t('inv.res.manual'))}
+            </h2>
             <p className="muted">
-              {[r.partnerName, `${qtyToRo(r.qtyRequested)} ${r.variantCode}`, r.warehouseCode, `${t('inv.res.required')} ${isoToRo(r.requiredDate)}`,
-                t('inv.avail.waitingCount', { qty: qtyToRo(r.qtyWaiting) })].filter(Boolean).join(' · ')}
+              {[
+                r.partnerName,
+                `${qtyToRo(r.qtyRequested)} ${r.variantCode}`,
+                r.warehouseCode,
+                `${t('inv.res.required')} ${isoToRo(r.requiredDate)}`,
+                t('inv.avail.waitingCount', { qty: qtyToRo(r.qtyWaiting) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </section>
           <section className="card">
@@ -83,15 +100,27 @@ export function TakeOverPage() {
                   <th scope="col" />
                   <th scope="col">{t('inv.res.reservation')}</th>
                   <th scope="col">{t('inv.res.customer')}</th>
-                  <th scope="col" className="num">{t('inv.res.reserved')}</th>
+                  <th scope="col" className="num">
+                    {t('inv.res.reserved')}
+                  </th>
                   <th scope="col">{t('inv.res.required')}</th>
-                  <th scope="col" className="num">{t('inv.wait.priority')}</th>
+                  <th scope="col" className="num">
+                    {t('inv.wait.priority')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {candidates.map((c) => (
                   <tr key={c.id} className={sourceId === c.id ? 'selected' : undefined} onClick={() => choose(c.id)}>
-                    <td><input type="radio" name="source" aria-label={sourceLabel(c, t('inv.res.manual'))} checked={sourceId === c.id} onChange={() => choose(c.id)} /></td>
+                    <td>
+                      <input
+                        type="radio"
+                        name="source"
+                        aria-label={sourceLabel(c, t('inv.res.manual'))}
+                        checked={sourceId === c.id}
+                        onChange={() => choose(c.id)}
+                      />
+                    </td>
                     <td>{sourceLabel(c, t('inv.res.manual'))}</td>
                     <td>{c.partnerName ?? '—'}</td>
                     <td className="num">{qtyToRo(c.qtyReserved)}</td>
@@ -99,7 +128,13 @@ export function TakeOverPage() {
                     <td className="num">{c.priority}</td>
                   </tr>
                 ))}
-                {candidates.length === 0 && !list.isFetching && <tr><td colSpan={6} className="muted">{t('inv.take.none')}</td></tr>}
+                {candidates.length === 0 && !list.isFetching && (
+                  <tr>
+                    <td colSpan={6} className="muted">
+                      {t('inv.take.none')}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
             <div className="form-grid">
@@ -119,15 +154,22 @@ export function TakeOverPage() {
               <h2 className="form-title">{t('inv.take.effect')}</h2>
               <ul>
                 <li>{t('inv.take.effectTarget', { order: sourceLabel(r, t('inv.res.manual')), qty: qtyToRo(qtyApi) })}</li>
-                <li>{t('inv.take.effectSource', {
-                  order: sourceLabel(source, t('inv.res.manual')), reserved: qtyToRo(Number(source.qtyReserved) - Number(qtyApi)),
-                  waiting: qtyToRo(Number(source.qtyWaiting) + Number(qtyApi)),
-                })}</li>
+                <li>
+                  {t('inv.take.effectSource', {
+                    order: sourceLabel(source, t('inv.res.manual')),
+                    reserved: qtyToRo(Number(source.qtyReserved) - Number(qtyApi)),
+                    waiting: qtyToRo(Number(source.qtyWaiting) + Number(qtyApi)),
+                  })}
+                </li>
                 <li>{t('inv.take.effectNotify', { order: sourceLabel(source, t('inv.res.manual')) })}</li>
               </ul>
               <div className="chips-row">
-                <button type="button" className="btn" disabled={!ready} onClick={() => void submit()}>{t('inv.take.submit')}</button>
-                <Link className="btn ghost" to={`/stocuri/rezervari?id=${r.id}`}>{t('common.cancel')}</Link>
+                <button type="button" className="btn" disabled={!ready} onClick={() => void submit()}>
+                  {t('inv.take.submit')}
+                </button>
+                <Link className="btn ghost" to={`/stocuri/rezervari?id=${r.id}`}>
+                  {t('common.cancel')}
+                </Link>
               </div>
             </section>
           )}

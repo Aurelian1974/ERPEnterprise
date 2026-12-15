@@ -43,28 +43,57 @@ export function ClassificationCatalogPage() {
 
   return (
     <div className="page wide fa-page">
-      <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.classification')} › {t('menu.faCatalog')}</div>
-      <div className="head"><h1>{t('menu.faCatalog')}</h1></div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('fa.menu.classification')} › {t('menu.faCatalog')}
+      </div>
+      <div className="head">
+        <h1>{t('menu.faCatalog')}</h1>
+      </div>
       <div className="sub2">{t('fa.catalog.subtitle')}</div>
       {catalog.isError && <LoadError message={catalog.error.message} onRetry={() => void catalog.refetch()} />}
       <div className="split">
         <section className="card list-card" aria-label={t('menu.faCatalog')}>
           <div className="toolbar">
-            <input className="cell-input" type="search" value={search} placeholder={t('fa.catalog.search')} aria-label={t('fa.catalog.search')}
-              onChange={(e) => setSearch(e.target.value)} />
+            <input
+              className="cell-input"
+              type="search"
+              value={search}
+              placeholder={t('fa.catalog.search')}
+              aria-label={t('fa.catalog.search')}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-          {catalog.data === undefined && !catalog.isError && <p className="muted" role="status">{t('app.loading')}</p>}
+          {catalog.data === undefined && !catalog.isError && (
+            <p className="muted" role="status">
+              {t('app.loading')}
+            </p>
+          )}
           {catalog.data !== undefined && shown.length === 0 && <p className="muted">{t('fa.catalog.empty')}</p>}
           <ul className="tree-list" role="tree" aria-label={t('menu.faCatalog')}>
             {shown.map((n) => {
               const parent = hasChildren.has(n.id);
               const expanded = search.trim() !== '' || open.has(n.id);
               return (
-                <li key={n.id} role="treeitem" aria-level={n.level} aria-expanded={parent ? expanded : undefined} aria-selected={n.id === selectedId}
-                  style={{ paddingInlineStart: `${(n.level - 1) * 1.1}rem` }}>
-                  {parent
-                    ? <button type="button" className="icon-button" aria-label={t(expanded ? 'fa.catalog.collapse' : 'fa.catalog.expand')} onClick={() => toggle(n.id)}>{expanded ? '▾' : '▸'}</button>
-                    : <span className="tree-spacer" aria-hidden="true" />}
+                <li
+                  key={n.id}
+                  role="treeitem"
+                  aria-level={n.level}
+                  aria-expanded={parent ? expanded : undefined}
+                  aria-selected={n.id === selectedId}
+                  style={{ paddingInlineStart: `${(n.level - 1) * 1.1}rem` }}
+                >
+                  {parent ? (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={t(expanded ? 'fa.catalog.collapse' : 'fa.catalog.expand')}
+                      onClick={() => toggle(n.id)}
+                    >
+                      {expanded ? '▾' : '▸'}
+                    </button>
+                  ) : (
+                    <span className="tree-spacer" aria-hidden="true" />
+                  )}
                   <button type="button" className="link-button" aria-current={n.id === selectedId} onClick={() => setSelectedId(n.id)}>
                     <span className="mono">{n.code}</span> {n.name}
                   </button>
@@ -75,9 +104,11 @@ export function ClassificationCatalogPage() {
           </ul>
         </section>
         <section className="card">
-          {selected === undefined
-            ? <p className="muted">{t('fa.catalog.pick')}</p>
-            : <ClassDetail node={selected} groups={(groups.data ?? []).filter((g) => g.classificationCode === selected.code)} />}
+          {selected === undefined ? (
+            <p className="muted">{t('fa.catalog.pick')}</p>
+          ) : (
+            <ClassDetail node={selected} groups={(groups.data ?? []).filter((g) => g.classificationCode === selected.code)} />
+          )}
         </section>
       </div>
     </div>
@@ -88,24 +119,46 @@ function ClassDetail({ node, groups }: { readonly node: ClassificationNode; read
   const range = lifeRange(node.minLifeYears, node.maxLifeYears);
   return (
     <>
-      <h2><span className="mono">{node.code}</span> {node.name}</h2>
+      <h2>
+        <span className="mono">{node.code}</span> {node.name}
+      </h2>
       <dl className="facts">
-        <dt>{t('fa.catalog.life')}</dt><dd>{range ?? '—'}</dd>
-        <dt>{t('fa.catalog.category')}</dt><dd>{node.fiscalCategory === 0 ? '—' : t('fa.catalog.categoryN', { n: node.fiscalCategory })}</dd>
-        <dt>{t('fa.catalog.selectable')}</dt><dd>{t(node.isSelectable ? 'common.yes' : 'fa.catalog.notSelectable')}</dd>
-        {node.validTo != null && (<><dt>{t('fa.catalog.validTo')}</dt><dd>{formatDate(new Date(`${node.validTo}T12:00:00`))}</dd></>)}
+        <dt>{t('fa.catalog.life')}</dt>
+        <dd>{range ?? '—'}</dd>
+        <dt>{t('fa.catalog.category')}</dt>
+        <dd>{node.fiscalCategory === 0 ? '—' : t('fa.catalog.categoryN', { n: node.fiscalCategory })}</dd>
+        <dt>{t('fa.catalog.selectable')}</dt>
+        <dd>{t(node.isSelectable ? 'common.yes' : 'fa.catalog.notSelectable')}</dd>
+        {node.validTo != null && (
+          <>
+            <dt>{t('fa.catalog.validTo')}</dt>
+            <dd>{formatDate(new Date(`${node.validTo}T12:00:00`))}</dd>
+          </>
+        )}
       </dl>
       {node.isSelectable && (
         <>
           <h3 className="sec-h">{t('fa.catalog.taxMethods')}</h3>
-          <p>{allowedTaxMethods(node.fiscalCategory).map((m) => t(`fa.method.${m}` as TextKey)).join(' · ')}</p>
+          <p>
+            {allowedTaxMethods(node.fiscalCategory)
+              .map((m) => t(`fa.method.${m}` as TextKey))
+              .join(' · ')}
+          </p>
           <p className="muted small">{t('fa.catalog.taxMethodsHelp')}</p>
         </>
       )}
       <h3 className="sec-h">{t('fa.catalog.groups')}</h3>
-      {groups.length === 0
-        ? <p className="muted">{t('fa.catalog.noGroups')}</p>
-        : <ul>{groups.map((g) => <li key={g.id}><span className="mono">{g.code}</span> {g.name}</li>)}</ul>}
+      {groups.length === 0 ? (
+        <p className="muted">{t('fa.catalog.noGroups')}</p>
+      ) : (
+        <ul>
+          {groups.map((g) => (
+            <li key={g.id}>
+              <span className="mono">{g.code}</span> {g.name}
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

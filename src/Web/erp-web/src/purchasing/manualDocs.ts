@@ -35,11 +35,32 @@ export interface ManualHeader {
 }
 
 let lineKey = 0;
-export const emptyManualLine = (): ManualLine => ({ key: ++lineKey, itemVariantId: null, itemId: null, variantLabel: '', uomId: null, qty: '', unitPrice: '', lot: '', expiry: '' });
+export const emptyManualLine = (): ManualLine => ({
+  key: ++lineKey,
+  itemVariantId: null,
+  itemId: null,
+  variantLabel: '',
+  uomId: null,
+  qty: '',
+  unitPrice: '',
+  lot: '',
+  expiry: '',
+});
 
 export const newManualHeader = (today: string, transactionTypeId: number | null): ManualHeader => ({
-  transactionTypeId, partnerId: null, partnerName: '', warehouseId: null, date: today, currencyCode: '', docKind: DocKind.deliveryNote, docNo: '', docDate: today,
-  vehicleNo: '', driverName: '', transportUit: '', notes: '',
+  transactionTypeId,
+  partnerId: null,
+  partnerName: '',
+  warehouseId: null,
+  date: today,
+  currencyCode: '',
+  docKind: DocKind.deliveryNote,
+  docNo: '',
+  docDate: today,
+  vehicleNo: '',
+  driverName: '',
+  transportUit: '',
+  notes: '',
 });
 
 export type ManualField = 'partnerId' | 'warehouseId' | 'date' | 'docNo' | 'docDate' | 'lines' | 'transaction';
@@ -78,13 +99,33 @@ export const manualHasErrors = (e: ManualErrors) => Object.keys(e.header).length
 /** NIR-ul manual (NIR-MAN): cantitatea numarata = acceptata; loturile si termenele se completeaza pe fisa NIR-ului, pe randurile de urmarire. */
 export function toSaveManualReceipt(h: ManualHeader, lines: readonly ManualLine[]): SaveReceipt {
   return {
-    id: null, transactionTypeId: h.transactionTypeId, partnerId: h.partnerId ?? 0, depotId: null, warehouseId: h.warehouseId ?? 0, receiptDate: h.date,
-    currencyCode: optional(h.currencyCode), docKind: h.docKind as SaveReceipt['docKind'], supplierDocNo: h.docKind === DocKind.none ? null : optional(h.docNo),
-    supplierDocDate: h.docKind === DocKind.none ? null : optional(h.docDate), notes: optional(h.notes), rowVersion: null,
+    id: null,
+    transactionTypeId: h.transactionTypeId,
+    partnerId: h.partnerId ?? 0,
+    depotId: null,
+    warehouseId: h.warehouseId ?? 0,
+    receiptDate: h.date,
+    currencyCode: optional(h.currencyCode),
+    docKind: h.docKind as SaveReceipt['docKind'],
+    supplierDocNo: h.docKind === DocKind.none ? null : optional(h.docNo),
+    supplierDocDate: h.docKind === DocKind.none ? null : optional(h.docDate),
+    notes: optional(h.notes),
+    rowVersion: null,
     lines: lines.map((l) => ({
-      id: null, itemVariantId: l.itemVariantId ?? 0, uomId: l.uomId, countedQty: parseDecimal(l.qty), refusedQty: null,
-      unitPrice: l.unitPrice.trim() === '' ? null : parseDecimal(l.unitPrice), discountPct: null, vatRateId: null, costCenterId: null, projectId: null,
-      closeSourceRemainder: false, overToleranceReason: null, notes: null, tracking: null,
+      id: null,
+      itemVariantId: l.itemVariantId ?? 0,
+      uomId: l.uomId,
+      countedQty: parseDecimal(l.qty),
+      refusedQty: null,
+      unitPrice: l.unitPrice.trim() === '' ? null : parseDecimal(l.unitPrice),
+      discountPct: null,
+      vatRateId: null,
+      costCenterId: null,
+      projectId: null,
+      closeSourceRemainder: false,
+      overToleranceReason: null,
+      notes: null,
+      tracking: null,
     })),
   };
 }
@@ -92,11 +133,27 @@ export function toSaveManualReceipt(h: ManualHeader, lines: readonly ManualLine[
 /** Avizul manual (AV-MAN): se inregistreaza la sosire, fara comanda; lotul si termenul declarate se propun la NIR. */
 export function toSaveManualNote(h: ManualHeader, lines: readonly ManualLine[]): SaveDeliveryNote {
   return {
-    id: null, transactionTypeId: h.transactionTypeId, partnerId: h.partnerId ?? 0, depotId: null, warehouseId: h.warehouseId ?? 0, supplierDocNo: h.docNo.trim(),
-    supplierDocDate: h.docDate, arrivedAt: null, vehicleNo: optional(h.vehicleNo), driverName: optional(h.driverName), carrierPartnerId: null,
-    transportUit: optional(h.transportUit), notes: optional(h.notes), rowVersion: null,
+    id: null,
+    transactionTypeId: h.transactionTypeId,
+    partnerId: h.partnerId ?? 0,
+    depotId: null,
+    warehouseId: h.warehouseId ?? 0,
+    supplierDocNo: h.docNo.trim(),
+    supplierDocDate: h.docDate,
+    arrivedAt: null,
+    vehicleNo: optional(h.vehicleNo),
+    driverName: optional(h.driverName),
+    carrierPartnerId: null,
+    transportUit: optional(h.transportUit),
+    notes: optional(h.notes),
+    rowVersion: null,
     lines: lines.map<DeliveryNoteLineInput>((l) => ({
-      itemVariantId: l.itemVariantId ?? 0, uomId: l.uomId, qty: parseDecimal(l.qty), supplierItemCode: null, declaredLotCode: optional(l.lot), declaredExpiryDate: optional(l.expiry),
+      itemVariantId: l.itemVariantId ?? 0,
+      uomId: l.uomId,
+      qty: parseDecimal(l.qty),
+      supplierItemCode: null,
+      declaredLotCode: optional(l.lot),
+      declaredExpiryDate: optional(l.expiry),
       unitPrice: l.unitPrice.trim() === '' ? null : parseDecimal(l.unitPrice),
     })),
   };

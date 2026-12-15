@@ -1,27 +1,63 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CreditApproval, ReturnStatus, creditActions, creditOriginals, policyErrors, priceDifferenceError, priceDifferenceNet, returnActions, returnLineErrors, returnSettingsErrors,
+  CreditApproval,
+  ReturnStatus,
+  creditActions,
+  creditOriginals,
+  policyErrors,
+  priceDifferenceError,
+  priceDifferenceNet,
+  returnActions,
+  returnLineErrors,
+  returnSettingsErrors,
 } from './returnsApi';
 
 // Vanzari V6.2: regulile ecranelor de retur si de note de credit (v6-01…v6-08).
 describe('returul de la client', () => {
   it('se primeste din ciorna sau autorizat, asteapta deciziile cand e receptionat si nota cand e verificat', () => {
-    expect(returnActions({ status: ReturnStatus.draft, creditNoteId: null }, [{ creditQty: 12 }])).toEqual({ approve: true, receive: true, cancel: true, decide: false, credit: false });
+    expect(returnActions({ status: ReturnStatus.draft, creditNoteId: null }, [{ creditQty: 12 }])).toEqual({
+      approve: true,
+      receive: true,
+      cancel: true,
+      decide: false,
+      credit: false,
+    });
     expect(returnActions({ status: ReturnStatus.approved, creditNoteId: null }, [])).toMatchObject({ approve: false, receive: true, cancel: true });
-    expect(returnActions({ status: ReturnStatus.received, creditNoteId: null }, [{ creditQty: 12 }])).toMatchObject({ receive: false, decide: true, credit: false });
+    expect(returnActions({ status: ReturnStatus.received, creditNoteId: null }, [{ creditQty: 12 }])).toMatchObject({
+      receive: false,
+      decide: true,
+      credit: false,
+    });
     expect(returnActions({ status: ReturnStatus.verified, creditNoteId: null }, [{ creditQty: 12 }]).credit).toBe(true);
   });
 
   it('nu propune nota de credit pentru marfa nefacturata sau cand nota exista deja (V6-A9)', () => {
     expect(returnActions({ status: ReturnStatus.verified, creditNoteId: null }, [{ creditQty: 0 }]).credit).toBe(false);
     expect(returnActions({ status: ReturnStatus.verified, creditNoteId: 7 }, [{ creditQty: 12 }]).credit).toBe(false);
-    expect(returnActions({ status: ReturnStatus.closed, creditNoteId: null }, [{ creditQty: 12 }])).toEqual({ approve: false, receive: false, cancel: false, decide: false, credit: false });
+    expect(returnActions({ status: ReturnStatus.closed, creditNoteId: null }, [{ creditQty: 12 }])).toEqual({
+      approve: false,
+      receive: false,
+      cancel: false,
+      decide: false,
+      credit: false,
+    });
   });
 
   it('cere macar o linie si cantitati in restul de returnat (V1-A7)', () => {
     expect(returnLineErrors([{ lineId: 1, qty: '', max: 100 }])).toEqual({ none: true, bad: [] });
-    expect(returnLineErrors([{ lineId: 1, qty: '12', max: 100 }, { lineId: 2, qty: '', max: 5 }])).toEqual({ none: false, bad: [] });
-    expect(returnLineErrors([{ lineId: 1, qty: '101', max: 100 }, { lineId: 2, qty: '0', max: 5 }, { lineId: 3, qty: 'x', max: 5 }]).bad).toEqual([1, 2, 3]);
+    expect(
+      returnLineErrors([
+        { lineId: 1, qty: '12', max: 100 },
+        { lineId: 2, qty: '', max: 5 },
+      ]),
+    ).toEqual({ none: false, bad: [] });
+    expect(
+      returnLineErrors([
+        { lineId: 1, qty: '101', max: 100 },
+        { lineId: 2, qty: '0', max: 5 },
+        { lineId: 3, qty: 'x', max: 5 },
+      ]).bad,
+    ).toEqual([1, 2, 3]);
     expect(returnLineErrors([{ lineId: 1, qty: '2,5', max: 2.5 }]).bad).toEqual([]);
   });
 });
@@ -47,7 +83,12 @@ describe('nota de credit', () => {
     expect(priceDifferenceError('0', 1.5)).toBe(true);
     expect(priceDifferenceError('1,5', 1.5)).toBe(true);
     expect(priceDifferenceError('abc', 1.5)).toBe(true);
-    expect(priceDifferenceNet([{ qty: 600, difference: '0,10' }, { qty: 10, difference: '' }])).toBe(60);
+    expect(
+      priceDifferenceNet([
+        { qty: 600, difference: '0,10' },
+        { qty: 10, difference: '' },
+      ]),
+    ).toBe(60);
   });
 });
 
@@ -55,8 +96,13 @@ describe('configurarea retururilor', () => {
   it('valideaza politica de retur', () => {
     const ok = { code: 'HORECA', name: 'HoReCa standard', maxDays: '30', approvalValidDays: '14', restockingFeePct: '0' };
     expect(Object.values(policyErrors(ok)).some(Boolean)).toBe(false);
-    expect(policyErrors({ ...ok, code: ' ', maxDays: '0', approvalValidDays: '400', restockingFeePct: '101' }))
-      .toEqual({ code: true, name: false, maxDays: true, approvalValidDays: true, restockingFeePct: true });
+    expect(policyErrors({ ...ok, code: ' ', maxDays: '0', approvalValidDays: '400', restockingFeePct: '101' })).toEqual({
+      code: true,
+      name: false,
+      maxDays: true,
+      approvalValidDays: true,
+      restockingFeePct: true,
+    });
   });
 
   it('valideaza fereastra SGR si ziua deconturilor', () => {
@@ -67,9 +113,14 @@ describe('configurarea retururilor', () => {
 
 describe('facturile initiale ale notei de credit', () => {
   it('vin din antet la storno si de pe linii la diferenta de pret, fara dubluri', () => {
-    expect(creditOriginals({ header: { reversedInvoiceId: 7, reversedInvoiceNumber: 'FV 7' }, lines: [{ originalInvoiceId: 7, originalInvoiceNumber: 'FV 7' }] }))
-      .toEqual([{ id: 7, number: 'FV 7' }]);
-    expect(creditOriginals({ header: {}, lines: [{ originalInvoiceId: 3, originalInvoiceNumber: 'FV 3' }, { originalInvoiceId: 3 }, { originalInvoiceId: 4 }, {}] }))
-      .toEqual([{ id: 3, number: 'FV 3' }, { id: 4, number: null }]);
+    expect(
+      creditOriginals({ header: { reversedInvoiceId: 7, reversedInvoiceNumber: 'FV 7' }, lines: [{ originalInvoiceId: 7, originalInvoiceNumber: 'FV 7' }] }),
+    ).toEqual([{ id: 7, number: 'FV 7' }]);
+    expect(
+      creditOriginals({ header: {}, lines: [{ originalInvoiceId: 3, originalInvoiceNumber: 'FV 3' }, { originalInvoiceId: 3 }, { originalInvoiceId: 4 }, {}] }),
+    ).toEqual([
+      { id: 3, number: 'FV 3' },
+      { id: 4, number: null },
+    ]);
   });
 });

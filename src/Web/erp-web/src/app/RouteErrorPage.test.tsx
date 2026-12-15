@@ -10,10 +10,22 @@ function Broken(): never {
 describe('RouteErrorPage', () => {
   it('o eroare a ecranului arată mesajul și reîncărcarea, cu meniul păstrat', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const router = createMemoryRouter([{
-      path: '/', element: <div><nav>Meniu</nav><Outlet /></div>, errorElement: <RouteErrorPage />,
-      children: [{ errorElement: <RouteErrorPage />, children: [{ path: 'x', element: <Broken /> }] }],
-    }], { initialEntries: ['/x'] });
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: (
+            <div>
+              <nav>Meniu</nav>
+              <Outlet />
+            </div>
+          ),
+          errorElement: <RouteErrorPage />,
+          children: [{ errorElement: <RouteErrorPage />, children: [{ path: 'x', element: <Broken /> }] }],
+        },
+      ],
+      { initialEntries: ['/x'] },
+    );
     render(<RouterProvider router={router} />);
 
     expect(await screen.findByRole('heading', { name: 'Ecranul nu a putut fi afișat' })).toBeInTheDocument();

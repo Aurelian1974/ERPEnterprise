@@ -11,7 +11,8 @@ let current: License | undefined;
 
 vi.mock('./licenseApi', async (original) => ({
   ...(await original<typeof import('./licenseApi')>()),
-  useLicense: () => (current === undefined ? { data: undefined, isError: true, error: new Error('Serverul nu răspunde.'), refetch } : { data: current, isError: false }),
+  useLicense: () =>
+    current === undefined ? { data: undefined, isError: true, error: new Error('Serverul nu răspunde.'), refetch } : { data: current, isError: false },
   licenseApi: { upload: (file: Blob) => upload(file) },
 }));
 

@@ -5,7 +5,15 @@ import { characters } from './zodMessages';
 describe('mesajele implicite zod', () => {
   it('folosește pluralul românesc', () => {
     expect([1, 5, 19, 20, 100, 101, 119, 120].map(characters)).toEqual([
-      '1 caracter', '5 caractere', '19 caractere', '20 de caractere', '100 de caractere', '101 caractere', '119 caractere', '120 de caractere']);
+      '1 caracter',
+      '5 caractere',
+      '19 caractere',
+      '20 de caractere',
+      '100 de caractere',
+      '101 caractere',
+      '119 caractere',
+      '120 de caractere',
+    ]);
   });
 
   it('dă mesaje în română unde schema nu are mesaj și păstrează mesajul schemei', () => {

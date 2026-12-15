@@ -20,7 +20,11 @@ describe('bonul de consum cu obiecte de inventar (M6.2)', () => {
     const base = { itemVariantId: 5, label: 'MON', qty: '3', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false, inventoryObject: true };
     const other = { ...base, itemVariantId: 9, label: 'SCAUN' };
     const split = splitLine([{ ...base, employee: { id: 7, name: 'Pop Ana' }, locationId: '12' }, other], 0);
-    expect(split.map((l) => [l.itemVariantId, l.qty, l.employee?.id ?? null, l.locationId])).toEqual([[5, '3', 7, '12'], [5, '', null, '12'], [9, '3', null, undefined]]);
+    expect(split.map((l) => [l.itemVariantId, l.qty, l.employee?.id ?? null, l.locationId])).toEqual([
+      [5, '3', 7, '12'],
+      [5, '', null, '12'],
+      [9, '3', null, undefined],
+    ]);
     expect(splitLine([base], 4)).toEqual([base]);
   });
 });

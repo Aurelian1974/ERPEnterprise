@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { batchSummary, cnText, dutyGap, type CustomsLine, type NomenclatureLine } from './importApi';
 
-const line = (over: Partial<NomenclatureLine>): NomenclatureLine => ({
-  id: 1, nomenclature: 'CN', changeKind: 1, key: '38011010', code: '38011010', kind: 5, oldNameRo: null, newNameRo: 'Grafit', oldSupplementaryUom: null,
-  newSupplementaryUom: null, oldParentKey: null, parentKey: '380110', replacements: null, replacementCode: null, reviewItems: false, decision: 0, decisionReason: null,
-  usageCount: 0, ...over,
-} as NomenclatureLine);
+const line = (over: Partial<NomenclatureLine>): NomenclatureLine =>
+  ({
+    id: 1,
+    nomenclature: 'CN',
+    changeKind: 1,
+    key: '38011010',
+    code: '38011010',
+    kind: 5,
+    oldNameRo: null,
+    newNameRo: 'Grafit',
+    oldSupplementaryUom: null,
+    newSupplementaryUom: null,
+    oldParentKey: null,
+    parentKey: '380110',
+    replacements: null,
+    replacementCode: null,
+    reviewItems: false,
+    decision: 0,
+    decisionReason: null,
+    usageCount: 0,
+    ...over,
+  }) as NomenclatureLine;
 
 describe('importul (A6)', () => {
   it('scrie codul NC8 ca în nomenclatorul oficial', () => {
@@ -15,7 +32,12 @@ describe('importul (A6)', () => {
   });
 
   it('rezumă propunerile importului INS pe nomenclator și fel de schimbare', () => {
-    const groups = batchSummary([line({}), line({ id: 2, changeKind: 2, decision: 1 }), line({ id: 3, kind: 9, code: null }), line({ id: 4, nomenclature: 'DT', kind: null })]);
+    const groups = batchSummary([
+      line({}),
+      line({ id: 2, changeKind: 2, decision: 1 }),
+      line({ id: 3, kind: 9, code: null }),
+      line({ id: 4, nomenclature: 'DT', kind: null }),
+    ]);
     expect(groups).toEqual([
       { nomenclature: 'CN', changeKind: 1, total: 2, nc8: 1, decided: 0 },
       { nomenclature: 'CN', changeKind: 2, total: 1, nc8: 1, decided: 1 },

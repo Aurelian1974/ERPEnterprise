@@ -74,13 +74,19 @@ export function OrgPage() {
         </div>
       );
     }
-    return <div className="page" role="status">{t('app.loading')}</div>;
+    return (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
   const counts = countNodes(tree.data);
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.admin')} › {t('menu.companies')}</div>
+      <div className="crumb">
+        {t('menu.admin')} › {t('menu.companies')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('org.title')}</h1>
@@ -147,7 +153,12 @@ export function OrgPage() {
   );
 }
 
-function Detail({ tree, lookups, selection, canManage }: {
+function Detail({
+  tree,
+  lookups,
+  selection,
+  canManage,
+}: {
   readonly tree: OrgTree;
   readonly lookups: OrgLookups;
   readonly selection: ReturnType<typeof useSelection>;
@@ -158,26 +169,69 @@ function Detail({ tree, lookups, selection, canManage }: {
   const onSaved = (kind: NodeKind) => (saved: Saved) => selection.select(nodeId(kind, saved.id));
 
   if (selection.create === 'group') {
-    return <GroupForm tree={tree} groupId={undefined} parentGroupId={parent?.kind === 'group' ? parent.id : undefined} onSaved={onSaved('group')} onCancel={selection.clear} />;
+    return (
+      <GroupForm
+        tree={tree}
+        groupId={undefined}
+        parentGroupId={parent?.kind === 'group' ? parent.id : undefined}
+        onSaved={onSaved('group')}
+        onCancel={selection.clear}
+      />
+    );
   }
   if (selection.create === 'company') {
-    return <CompanyForm company={undefined} lookups={lookups} tree={tree} groupId={parent?.kind === 'group' ? parent.id : undefined} onSaved={onSaved('company')} onCancel={selection.clear} />;
+    return (
+      <CompanyForm
+        company={undefined}
+        lookups={lookups}
+        tree={tree}
+        groupId={parent?.kind === 'group' ? parent.id : undefined}
+        onSaved={onSaved('company')}
+        onCancel={selection.clear}
+      />
+    );
   }
   if (selection.create === 'branch' && parent?.kind === 'company') {
-    return <BranchForm tree={tree} lookups={lookups} companyId={parent.id} branchId={undefined} onSaved={onSaved('branch')} onCancel={() => selection.select(nodeId('company', parent.id))} />;
+    return (
+      <BranchForm
+        tree={tree}
+        lookups={lookups}
+        companyId={parent.id}
+        branchId={undefined}
+        onSaved={onSaved('branch')}
+        onCancel={() => selection.select(nodeId('company', parent.id))}
+      />
+    );
   }
   // Punct de lucru nou sub o sucursala (02.01, 3.1.1): firma sucursalei, cu sucursala ca parinte.
-  const parentSubsidiary = selection.create === 'branch' && parent?.kind === 'branch' ? tree.branches.find((b) => b.id === parent.id && b.branchKind === 1) : undefined;
+  const parentSubsidiary =
+    selection.create === 'branch' && parent?.kind === 'branch' ? tree.branches.find((b) => b.id === parent.id && b.branchKind === 1) : undefined;
   if (parentSubsidiary !== undefined) {
-    return <BranchForm tree={tree} lookups={lookups} companyId={parentSubsidiary.companyId} branchId={undefined} parentBranchId={parentSubsidiary.id} onSaved={onSaved('branch')}
-      onCancel={() => selection.select(nodeId('branch', parentSubsidiary.id))} />;
+    return (
+      <BranchForm
+        tree={tree}
+        lookups={lookups}
+        companyId={parentSubsidiary.companyId}
+        branchId={undefined}
+        parentBranchId={parentSubsidiary.id}
+        onSaved={onSaved('branch')}
+        onCancel={() => selection.select(nodeId('branch', parentSubsidiary.id))}
+      />
+    );
   }
   if (selection.create === 'location' && parent !== undefined) {
     const companyId = parent.kind === 'branch' ? tree.branches.find((b) => b.id === parent.id)?.companyId : parent.id;
     if (companyId !== undefined) {
       return (
-        <LocationForm tree={tree} lookups={lookups} companyId={companyId} locationId={undefined} branchId={parent.kind === 'branch' ? parent.id : undefined}
-          onSaved={onSaved('location')} onCancel={() => selection.select(nodeId(parent.kind, parent.id))} />
+        <LocationForm
+          tree={tree}
+          lookups={lookups}
+          companyId={companyId}
+          locationId={undefined}
+          branchId={parent.kind === 'branch' ? parent.id : undefined}
+          onSaved={onSaved('location')}
+          onCancel={() => selection.select(nodeId(parent.kind, parent.id))}
+        />
       );
     }
   }
@@ -192,8 +246,14 @@ function Detail({ tree, lookups, selection, canManage }: {
     case 'branch': {
       const branch = tree.branches.find((b) => b.id === node.id);
       return branch === undefined ? null : (
-        <BranchForm tree={tree} lookups={lookups} companyId={branch.companyId} branchId={branch.id} onSaved={onSaved('branch')} onCancel={selection.clear}
-          after={(
+        <BranchForm
+          tree={tree}
+          lookups={lookups}
+          companyId={branch.companyId}
+          branchId={branch.id}
+          onSaved={onSaved('branch')}
+          onCancel={selection.clear}
+          after={
             <section className="contacts-section" aria-label={t('section.contactPersons')}>
               {branch.branchKind === 1 && branch.isActive && canManage && (
                 <div className="actions">
@@ -203,21 +263,38 @@ function Detail({ tree, lookups, selection, canManage }: {
                 </div>
               )}
               <h3 className="section">{t('section.contactPersons')}</h3>
-              <ContactsSection key={`b-${branch.id}`} companyId={branch.companyId} branchId={branch.id} canManage={canManage}
-                contacts={tree.contacts.filter((c) => c.branchId === branch.id)} />
+              <ContactsSection
+                key={`b-${branch.id}`}
+                companyId={branch.companyId}
+                branchId={branch.id}
+                canManage={canManage}
+                contacts={tree.contacts.filter((c) => c.branchId === branch.id)}
+              />
             </section>
-          )} />
+          }
+        />
       );
     }
     case 'location': {
       const location = tree.locations.find((l) => l.id === node.id);
       return location === undefined ? null : (
-        <LocationForm tree={tree} lookups={lookups} companyId={location.companyId} locationId={location.id} onSaved={onSaved('location')} onCancel={selection.clear}
-          after={(
+        <LocationForm
+          tree={tree}
+          lookups={lookups}
+          companyId={location.companyId}
+          locationId={location.id}
+          onSaved={onSaved('location')}
+          onCancel={selection.clear}
+          after={
             <section className="contacts-section" aria-label={t('section.contactPersons')}>
               <h3 className="section">{t('section.contactPersons')}</h3>
-              <ContactsSection key={`l-${location.id}`} companyId={location.companyId} locationId={location.id} canManage={canManage}
-                contacts={tree.contacts.filter((c) => c.locationId === location.id)} />
+              <ContactsSection
+                key={`l-${location.id}`}
+                companyId={location.companyId}
+                locationId={location.id}
+                canManage={canManage}
+                contacts={tree.contacts.filter((c) => c.locationId === location.id)}
+              />
               {location.companyId === user.companyId && (
                 <>
                   <h3 className="section">{t('tab.dimensions')}</h3>
@@ -225,7 +302,8 @@ function Detail({ tree, lookups, selection, canManage }: {
                 </>
               )}
             </section>
-          )} />
+          }
+        />
       );
     }
     default:
@@ -244,7 +322,13 @@ function parseNode(value: string | undefined): { kind: NodeKind; id: number } | 
 
 type CompanyTab = 'general' | 'legal' | 'versions' | 'addresses' | 'contacts' | 'bank' | 'series' | 'users' | 'history';
 
-function CompanyPanel({ tree, lookups, companyId, selection, canManage }: {
+function CompanyPanel({
+  tree,
+  lookups,
+  companyId,
+  selection,
+  canManage,
+}: {
   readonly tree: OrgTree;
   readonly lookups: OrgLookups;
   readonly companyId: number;

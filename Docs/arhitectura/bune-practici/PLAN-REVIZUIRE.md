@@ -50,11 +50,11 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | R8 | `.editorconfig` comun (`NET-13`, DR3), cu avertismentele de compilare pe care le scoate | Nu | Făcut, 15.12.2026: descrie stilul existent, fără severități ridicate; compilarea Release trece cu 0 avertismente |
 | R9 | Scanarea dependențelor vulnerabile la livrare (`dotnet list package --vulnerable`, `npm audit`), cerută de `SEC-04` și de vechiul `GIT-04`, dar nerulată nicăieri (constatat la R2) | Nu | De făcut |
 | R10 | `AnalysisMode` `Recommended` în `Directory.Build.props` (`NET-13`, DR6): regulile de denumire și de jurnalizare care contrazic convențiile proiectului se dezactivează în `.editorconfig`, cu motiv; restul avertismentelor se repară | Nu | Făcut, 15.12.2026: din 2.270 de avertismente, 13 reguli dezactivate cu motiv (denumiri, jurnalizare, micro-optimizări; în teste și cultura și `Dispose`), 35 de locuri reparate (`CancellationToken` în pipeline, cultura invariantă, opțiuni JSON refolosite), 3 suprimări locale cu justificare |
-| R11 | Prettier în `src/Web/erp-web` (`UI-01`, DR7): configurare, script, verificare în `ci-web.yml` și în pre-commit | Nu | De făcut |
+| R11 | Prettier în `src/Web/erp-web` (`UI-01`, DR7): configurare, script, verificare în `ci-web.yml` și în pre-commit | Nu | Făcut, 15.12.2026: 517 fișiere reformatate într-un commit mecanic, trecut în `.git-blame-ignore-revs` |
 
 ## 4. Rămase de făcut
 
-- R9, R11 (tabelul de mai sus). De confirmat la R9: pachetele NuGet par acoperite deja de auditul de la restaurare (avertismentele `NU190x` devin erori prin `TreatWarningsAsErrors`); `npm ci --no-audit` din `ci-web.yml` sare auditul npm.
+- R9 (tabelul de mai sus). De confirmat la R9: pachetele NuGet par acoperite deja de auditul de la restaurare (avertismentele `NU190x` devin erori prin `TreatWarningsAsErrors`); `npm ci --no-audit` din `ci-web.yml` sare auditul npm.
 - `NET-13` cere și „analizoare .NET la nivel recomandat”, dar `Directory.Build.props` nu setează `AnalysisMode`: de hotărât (Aurelian) dacă se activează `Recommended`, cu avertismentele pe care le scoate, sau se schimbă textul regulii.
 - `SP-25` (validată, șablonul de procedură actualizat): inventarul procedurilor pe tabele pe firmă fără `@CompanyId` (331 de proceduri nu îl au; multe sunt pe nomenclatoare comune) și exemplul C# din `BACKEND_NET.md` 5, care nu trimite încă firma la store.
 - `NET-25`: de verificat câmpurile `amount: number` din `src/Web/erp-web/src/api/schema.d.ts` (sume ca număr JSON sau alt fel de valoare).

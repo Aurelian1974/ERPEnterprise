@@ -11,8 +11,14 @@ import { ExportButtons, type ExportFormat } from '../reports/ExportButtons';
  * Butoanele de export ale rapoartelor contabile (balanta, fisa, cartea mare; C5 3.2, 3.3): Excel, CSV, PDF prin motorul comun, cu aceiasi
  * parametri ca ecranul; notificare la reusita, eroarea serverului deasupra (de exemplu fisa prea mare sau PDF peste limita de randuri).
  */
-export function ReportExport({ path, query, fileName }: {
-  readonly path: string; readonly query: Record<string, string | number | boolean>; readonly fileName: string;
+export function ReportExport({
+  path,
+  query,
+  fileName,
+}: {
+  readonly path: string;
+  readonly query: Record<string, string | number | boolean>;
+  readonly fileName: string;
 }) {
   const { notify } = useNotifier();
   const exclusive = useExclusive();
@@ -33,7 +39,9 @@ export function ReportExport({ path, query, fileName }: {
   return (
     <>
       {error !== undefined && <ErrorBanner message={error} />}
-      <div className="actions"><ExportButtons busy={busy} small onExport={(format) => void run(format)} /></div>
+      <div className="actions">
+        <ExportButtons busy={busy} small onExport={(format) => void run(format)} />
+      </div>
     </>
   );
 }

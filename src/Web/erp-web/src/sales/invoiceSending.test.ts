@@ -4,8 +4,14 @@ import { EInvStatus, InvoiceKind, InvoiceStatus, cashReceiptPath, invoiceActions
 
 // Vanzari V5.6: trimiterea facturii si chitanta pornita din factura (v5-07).
 
-const header = (status: number, currencyCode = 'RON', amountDue = 1331) =>
-  ({ status, eInvoiceStatus: EInvStatus.toSend, invoiceKind: InvoiceKind.standard, advanceSettledAmount: 0, currencyCode, amountDue });
+const header = (status: number, currencyCode = 'RON', amountDue = 1331) => ({
+  status,
+  eInvoiceStatus: EInvStatus.toSend,
+  invoiceKind: InvoiceKind.standard,
+  advanceSettledAmount: 0,
+  currencyCode,
+  amountDue,
+});
 
 describe('trimiterea si incasarea facturii (V5.6)', () => {
   it('se trimite doar factura emisa; chitanta doar pentru factura in lei validata, cu rest de plata', () => {
@@ -20,7 +26,15 @@ describe('trimiterea si incasarea facturii (V5.6)', () => {
     const path = cashReceiptPath({ id: 42, number: 'FV 10247', partnerId: 9, partnerName: 'Market & Co SRL', amountDue: 1331.5 });
     expect(path.startsWith('/finante/trezorerie/casa/document?')).toBe(true);
     const params = new URLSearchParams(path.split('?')[1]);
-    expect(Object.fromEntries(params)).toMatchObject({ nou: '1', fel: '1', partener: '9', nume: 'Market & Co SRL', suma: '1331.50', factura: '42', numar: 'FV 10247' });
+    expect(Object.fromEntries(params)).toMatchObject({
+      nou: '1',
+      fel: '1',
+      partener: '9',
+      nume: 'Market & Co SRL',
+      suma: '1331.50',
+      factura: '42',
+      numar: 'FV 10247',
+    });
     expect(cashPrefill(params)).toEqual({ partnerId: 9, partnerName: 'Market & Co SRL', amount: '1331,50', invoiceId: 42, invoiceNo: 'FV 10247' });
   });
 

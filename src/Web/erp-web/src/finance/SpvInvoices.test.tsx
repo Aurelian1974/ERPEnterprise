@@ -19,17 +19,43 @@ beforeEach(() => get.mockReset());
 
 describe('SpvInvoices (C4 3.4, 02.14 I5)', () => {
   it('loads on demand the spv invoices that explain the p300 differences', async () => {
-    get.mockResolvedValue(ok({
-      receivedCount: 2,
-      sentCount: 1,
-      receivedNotRegistered: [{ messageId: 7, uploadIndex: 5007, partnerFiscalCode: '14399840', partnerName: 'Furnizor SRL', invoiceNumber: 'FF 46',
-        issueDate: '2026-10-17', currencyCode: 'RON', taxExclusiveAmount: '500.00', vatAmount: '105.00', totalAmount: '605.00', isCreditNote: false }],
-      issuedNotInSpv: [{ sourceDocumentId: 9, documentNumber: 'FV 0009', documentDate: '2026-10-15', partnerFiscalCode: '18547290', partnerName: 'Client SRL',
-        baseRon: '200.00', vatRon: '42.00' }],
-    }));
+    get.mockResolvedValue(
+      ok({
+        receivedCount: 2,
+        sentCount: 1,
+        receivedNotRegistered: [
+          {
+            messageId: 7,
+            uploadIndex: 5007,
+            partnerFiscalCode: '14399840',
+            partnerName: 'Furnizor SRL',
+            invoiceNumber: 'FF 46',
+            issueDate: '2026-10-17',
+            currencyCode: 'RON',
+            taxExclusiveAmount: '500.00',
+            vatAmount: '105.00',
+            totalAmount: '605.00',
+            isCreditNote: false,
+          },
+        ],
+        issuedNotInSpv: [
+          {
+            sourceDocumentId: 9,
+            documentNumber: 'FV 0009',
+            documentDate: '2026-10-15',
+            partnerFiscalCode: '18547290',
+            partnerName: 'Client SRL',
+            baseRon: '200.00',
+            vatRon: '42.00',
+          },
+        ],
+      }),
+    );
     render(
       <MemoryRouter>
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SpvInvoices returnId={12} /></QueryClientProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <SpvInvoices returnId={12} />
+        </QueryClientProvider>
       </MemoryRouter>,
     );
     expect(get).not.toHaveBeenCalled();

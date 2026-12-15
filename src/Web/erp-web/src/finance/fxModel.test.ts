@@ -17,4 +17,3 @@ describe('fxModel', () => {
     expect(previousMonth('2027-01-05')).toEqual({ year: 2026, month: 12 });
   });
 });
-

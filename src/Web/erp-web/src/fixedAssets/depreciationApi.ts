@@ -20,8 +20,7 @@ export const depreciationKeys = {
 export function useDepreciationPlan(assetId: number) {
   return useQuery({
     queryKey: depreciationKeys.plan(assetId),
-    queryFn: async ({ signal }) =>
-      unwrap(await api.GET('/api/fixed-assets/assets/{id}/depreciation-plan', { params: { path: { id: assetId } }, signal })),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/assets/{id}/depreciation-plan', { params: { path: { id: assetId } }, signal })),
   });
 }
 
@@ -62,13 +61,19 @@ export function monthLabel(periodMonth: string): string {
 /** Documentul care a produs versiunea planului; null = completarea planurilor lipsa. */
 export function sourceKey(documentType: string | null | undefined): TextKey {
   switch (documentType) {
-    case 'FixedAssets.AssetCommissioning': return 'fa.plan.source.commissioning';
-    case 'FixedAssets.AssetIntake': return 'fa.plan.source.intake';
-    case 'FixedAssets.AssetValueChange': return 'fa.plan.source.valueChange';
-    case 'FixedAssets.AssetConservation': return 'fa.plan.source.conservation';
+    case 'FixedAssets.AssetCommissioning':
+      return 'fa.plan.source.commissioning';
+    case 'FixedAssets.AssetIntake':
+      return 'fa.plan.source.intake';
+    case 'FixedAssets.AssetValueChange':
+      return 'fa.plan.source.valueChange';
+    case 'FixedAssets.AssetConservation':
+      return 'fa.plan.source.conservation';
     case null:
-    case undefined: return 'fa.plan.source.completed';
-    default: return 'fa.plan.source.other';
+    case undefined:
+      return 'fa.plan.source.completed';
+    default:
+      return 'fa.plan.source.other';
   }
 }
 
@@ -164,23 +169,34 @@ export const runKeys = {
 /** Starea documentului AML: 0 simulare, 1 ciorna, 3 validat, 8 stornat, 9 anulat. */
 export function runStatusKey(status: number): TextKey {
   switch (status) {
-    case 1: return 'fa.run.status.draft';
-    case 3: return 'fa.run.status.validated';
-    case 8: return 'fa.run.status.reversed';
-    case 9: return 'fa.run.status.cancelled';
-    default: return 'fa.run.status.simulation';
+    case 1:
+      return 'fa.run.status.draft';
+    case 3:
+      return 'fa.run.status.validated';
+    case 8:
+      return 'fa.run.status.reversed';
+    case 9:
+      return 'fa.run.status.cancelled';
+    default:
+      return 'fa.run.status.simulation';
   }
 }
 
 /** Felul exceptiei din fisa (fa.DepreciationRunException.Kind). */
 export function exceptionKey(kind: string): TextKey {
   switch (kind) {
-    case 'NO_COMMISSIONING': return 'fa.run.exception.noCommissioning';
-    case 'NO_READING': return 'fa.run.exception.noReading';
-    case 'COST_CENTER_MISSING': return 'fa.run.exception.costCenter';
-    case 'SUSPENDED': return 'fa.run.exception.suspended';
-    case 'FULLY_DEPRECIATED': return 'fa.run.exception.fullyDepreciated';
-    default: return 'fa.run.exception.other';
+    case 'NO_COMMISSIONING':
+      return 'fa.run.exception.noCommissioning';
+    case 'NO_READING':
+      return 'fa.run.exception.noReading';
+    case 'COST_CENTER_MISSING':
+      return 'fa.run.exception.costCenter';
+    case 'SUSPENDED':
+      return 'fa.run.exception.suspended';
+    case 'FULLY_DEPRECIATED':
+      return 'fa.run.exception.fullyDepreciated';
+    default:
+      return 'fa.run.exception.other';
   }
 }
 
@@ -253,9 +269,12 @@ export function useDepreciationForecast(filter: ForecastFilter) {
 
 export const forecastApi = {
   setEstimatedCommissioning: async (id: number, estimatedCommissioningDate: string | null) =>
-    unwrap(await api.POST('/api/fixed-assets/constructions/{id}/estimated-commissioning', {
-      params: { path: { id } }, body: { id, estimatedCommissioningDate },
-    })),
+    unwrap(
+      await api.POST('/api/fixed-assets/constructions/{id}/estimated-commissioning', {
+        params: { path: { id } },
+        body: { id, estimatedCommissioningDate },
+      }),
+    ),
 };
 
 /** Ianuarie urmator: implicitul ecranului (anii calendaristici din macheta). */
@@ -270,8 +289,9 @@ export function forecastYearLabel(year: Pick<ForecastYear, 'start' | 'end'>): st
 }
 
 /** Grupele ca randuri, cu suma pe fiecare an al proiectiei (lipsa = „0.00”); fara calcule, doar asezare. */
-export function forecastGroupRows(forecast: Pick<DepreciationForecast, 'groups' | 'years'>):
-  { readonly id: number; readonly code: string; readonly name: string; readonly amounts: readonly string[] }[] {
+export function forecastGroupRows(
+  forecast: Pick<DepreciationForecast, 'groups' | 'years'>,
+): { readonly id: number; readonly code: string; readonly name: string; readonly amounts: readonly string[] }[] {
   const rows = new Map<number, { id: number; code: string; name: string; amounts: string[] }>();
   for (const g of forecast.groups) {
     let row = rows.get(g.assetGroupId);

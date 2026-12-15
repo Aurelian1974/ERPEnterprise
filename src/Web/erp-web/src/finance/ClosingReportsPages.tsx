@@ -28,27 +28,58 @@ export function ReconciliationPage() {
   const data = rows.data ?? [];
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.reconciliation')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.closing')} › {t('menu.reconciliation')}
+      </div>
       <div className="head">
-        <div><h1>{t('recon.title')}</h1><div className="sub2">{t('recon.subtitle')}</div></div>
-        <div className="actions"><DateInput aria-label={t('recon.asOf')} value={asOf} onChange={setAsOf} /></div>
+        <div>
+          <h1>{t('recon.title')}</h1>
+          <div className="sub2">{t('recon.subtitle')}</div>
+        </div>
+        <div className="actions">
+          <DateInput aria-label={t('recon.asOf')} value={asOf} onChange={setAsOf} />
+        </div>
       </div>
       {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
       <section className="card" aria-label={t('recon.title')}>
-        {rows.data !== undefined && data.length === 0 ? <p className="check-ok"><CircleCheck size={16} aria-hidden="true" /> {t('recon.none')}</p> : (
+        {rows.data !== undefined && data.length === 0 ? (
+          <p className="check-ok">
+            <CircleCheck size={16} aria-hidden="true" /> {t('recon.none')}
+          </p>
+        ) : (
           <table className="partner-list cash-list">
-            <thead><tr><th scope="col">{t('recon.area')}</th><th scope="col">{t('recon.key')}</th><th scope="col" className="num">{t('recon.ledger')}</th>
-              <th scope="col" className="num">{t('recon.subledger')}</th><th scope="col" className="num">{t('recon.difference')}</th><th scope="col">{t('recon.explained')}</th></tr></thead>
-            <tbody>{data.map((r) => (
-              <tr key={`${String(r.area)}-${String(r.keyId)}`}>
-                <td>{t(`recon.area.${String(r.area)}` as TextKey)}</td>
-                <td className="strong">{r.keyName ?? '—'}</td>
-                <td className="num">{formatAmount(r.ledger)}</td>
-                <td className="num">{formatAmount(r.subledger)}</td>
-                <td className="num check-bad">{formatAmount(r.difference)}</td>
-                <td className="small">{r.explanations.length === 0 ? t('recon.unexplained')
-                  : r.explanations.map((e) => `${e.documentNo} (${t(reasonKey(e.reason))}, ${formatAmount(e.amount)})`).join('; ')}</td>
-              </tr>))}</tbody>
+            <thead>
+              <tr>
+                <th scope="col">{t('recon.area')}</th>
+                <th scope="col">{t('recon.key')}</th>
+                <th scope="col" className="num">
+                  {t('recon.ledger')}
+                </th>
+                <th scope="col" className="num">
+                  {t('recon.subledger')}
+                </th>
+                <th scope="col" className="num">
+                  {t('recon.difference')}
+                </th>
+                <th scope="col">{t('recon.explained')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((r) => (
+                <tr key={`${String(r.area)}-${String(r.keyId)}`}>
+                  <td>{t(`recon.area.${String(r.area)}` as TextKey)}</td>
+                  <td className="strong">{r.keyName ?? '—'}</td>
+                  <td className="num">{formatAmount(r.ledger)}</td>
+                  <td className="num">{formatAmount(r.subledger)}</td>
+                  <td className="num check-bad">{formatAmount(r.difference)}</td>
+                  <td className="small">
+                    {r.explanations.length === 0
+                      ? t('recon.unexplained')
+                      : r.explanations.map((e) => `${e.documentNo} (${t(reasonKey(e.reason))}, ${formatAmount(e.amount)})`).join('; ')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         )}
       </section>
@@ -60,12 +91,32 @@ function LinesTable({ title, lines }: { readonly title: string; readonly lines: 
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>
-      {lines.length === 0 ? <p className="muted">{t('closingEntries.nothing')}</p> : (
+      {lines.length === 0 ? (
+        <p className="muted">{t('closingEntries.nothing')}</p>
+      ) : (
         <table className="partner-list cash-list">
-          <thead><tr><th scope="col">{t('entry.account')}</th><th scope="col" className="num">{t('entry.debit')}</th><th scope="col" className="num">{t('entry.credit')}</th></tr></thead>
-          <tbody>{lines.map((l, i) => (
-            <tr key={i}><td><span className="mono strong">{l.accountCode}</span> {l.accountName}</td>
-              <td className="num">{l.side === 1 ? formatAmount(l.amountRon) : ''}</td><td className="num">{l.side === 2 ? formatAmount(l.amountRon) : ''}</td></tr>))}</tbody>
+          <thead>
+            <tr>
+              <th scope="col">{t('entry.account')}</th>
+              <th scope="col" className="num">
+                {t('entry.debit')}
+              </th>
+              <th scope="col" className="num">
+                {t('entry.credit')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={i}>
+                <td>
+                  <span className="mono strong">{l.accountCode}</span> {l.accountName}
+                </td>
+                <td className="num">{l.side === 1 ? formatAmount(l.amountRon) : ''}</td>
+                <td className="num">{l.side === 2 ? formatAmount(l.amountRon) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       )}
     </section>
@@ -85,9 +136,14 @@ export function ClosingEntriesPage() {
   });
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.closing')} › {t('menu.closingEntries')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.closing')} › {t('menu.closingEntries')}
+      </div>
       <div className="head">
-        <div><h1>{t('closingEntries.title')}</h1><div className="sub2">{t('closingEntries.subtitle')}</div></div>
+        <div>
+          <h1>{t('closingEntries.title')}</h1>
+          <div className="sub2">{t('closingEntries.subtitle')}</div>
+        </div>
         <div className="actions">{picker}</div>
       </div>
       {preview.isError && <LoadError message={preview.error.message} onRetry={() => void preview.refetch()} />}

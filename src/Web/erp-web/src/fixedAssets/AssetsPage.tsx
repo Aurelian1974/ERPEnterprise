@@ -22,8 +22,18 @@ import { DepreciationPlanTab } from './DepreciationPlanTab';
 import { canLabel, printLabels } from './labelsApi';
 import { useDocumentLookups } from './documentsApi';
 import {
-  ASSET_PAGE_SIZE, assetKeys, descriptiveErrors, descriptiveOf, registerApi, useAsset, useAssets,
-  type AssetCriteria, type AssetDetail, type AssetQuick, type AssetScope, type DescriptiveDraft,
+  ASSET_PAGE_SIZE,
+  assetKeys,
+  descriptiveErrors,
+  descriptiveOf,
+  registerApi,
+  useAsset,
+  useAssets,
+  type AssetCriteria,
+  type AssetDetail,
+  type AssetQuick,
+  type AssetScope,
+  type DescriptiveDraft,
 } from './registerApi';
 
 function useDebounced(value: string, delay = 250): string {
@@ -71,7 +81,11 @@ export function AssetsPage() {
     }
   }, [scannedMatch, setParams]);
 
-  const scopes: [AssetScope, TextKey][] = [[1, 'fa.asset.scope.active'], [2, 'fa.asset.scope.closed'], [0, 'fa.asset.scope.all']];
+  const scopes: [AssetScope, TextKey][] = [
+    [1, 'fa.asset.scope.active'],
+    [2, 'fa.asset.scope.closed'],
+    [0, 'fa.asset.scope.all'],
+  ];
   const quicks: [Exclude<AssetQuick, 'none'>, TextKey, number | undefined][] = [
     ['withoutCommissioning', 'fa.asset.quick.withoutCommissioning', data?.withoutCommissioning],
     ['belowThreshold', 'fa.asset.quick.belowThreshold', data?.belowThreshold],
@@ -80,7 +94,9 @@ export function AssetsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faAssets')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faAssets')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('fa.asset.title')}</h1>
@@ -103,27 +119,53 @@ export function AssetsPage() {
                 {t(label)}
               </button>
             ))}
-            <select className="chip" aria-label={t('fa.asset.filter.group')} value={assetGroupId ?? ''}
-              onChange={(e) => setAssetGroupId(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('fa.asset.filter.group')}
+              value={assetGroupId ?? ''}
+              onChange={(e) => setAssetGroupId(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('fa.asset.filter.anyGroup')}</option>
-              {(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>)}
+              {(groups.data ?? []).map((g) => (
+                <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>
+              ))}
             </select>
-            <select className="chip" aria-label={t('fa.asset.location')} value={locationId ?? ''}
-              onChange={(e) => setLocationId(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('fa.asset.location')}
+              value={locationId ?? ''}
+              onChange={(e) => setLocationId(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('fa.asset.filter.anyLocation')}</option>
-              {(lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+              {(lookups.data?.locations ?? []).map((l) => (
+                <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>
+              ))}
             </select>
-            <select className="chip" aria-label={t('fa.asset.responsible')} value={responsibleEmployeeId ?? ''}
-              onChange={(e) => setResponsible(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('fa.asset.responsible')}
+              value={responsibleEmployeeId ?? ''}
+              onChange={(e) => setResponsible(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('fa.asset.filter.anyResponsible')}</option>
-              {(lookups.data?.employees ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {(lookups.data?.employees ?? []).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
             </select>
           </div>
           <div className="chips-row">
             {quicks.map(([key, label, count]) => (
-              <button key={key} type="button" className={quick === key ? 'chip on' : 'chip'} aria-pressed={quick === key}
-                onClick={() => setQuick(quick === key ? 'none' : key)}>
-                {t(label)}{count === undefined ? '' : ` (${count.toLocaleString('ro-RO')})`}
+              <button
+                key={key}
+                type="button"
+                className={quick === key ? 'chip on' : 'chip'}
+                aria-pressed={quick === key}
+                onClick={() => setQuick(quick === key ? 'none' : key)}
+              >
+                {t(label)}
+                {count === undefined ? '' : ` (${count.toLocaleString('ro-RO')})`}
               </button>
             ))}
           </div>
@@ -136,7 +178,11 @@ export function AssetsPage() {
                   <th scope="col">{t('fa.asset.col.asset')}</th>
                   <th scope="col">{t('fa.asset.col.status')}</th>
                   <th scope="col">{t('fa.asset.col.place')}</th>
-                  {data.valuesVisible && <th scope="col" className="num">{t('fa.asset.col.net')}</th>}
+                  {data.valuesVisible && (
+                    <th scope="col" className="num">
+                      {t('fa.asset.col.net')}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -145,20 +191,30 @@ export function AssetsPage() {
                   return (
                     <tr key={item.id} className={current ? 'current' : undefined} onClick={() => setParams({ id: String(item.id) })}>
                       <td>
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          setParams({ id: String(item.id) });
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setParams({ id: String(item.id) });
+                          }}
+                        >
                           {item.name}
                         </button>
-                        <div className="muted small"><span className="mono">{item.inventoryNumber}</span> · {item.assetGroupCode}
-                          {item.serialNumber == null ? '' : ` · ${item.serialNumber}`}</div>
+                        <div className="muted small">
+                          <span className="mono">{item.inventoryNumber}</span> · {item.assetGroupCode}
+                          {item.serialNumber == null ? '' : ` · ${item.serialNumber}`}
+                        </div>
                       </td>
                       <td>
                         <span className={statusPill(item.status)}>{t(statusKey(item.status))}</span>
                         {item.belowThreshold && <span className="tag type">{t('fa.asset.belowThreshold')}</span>}
                       </td>
-                      <td className="small">{item.locationName ?? '—'}<div className="muted">{item.responsibleName ?? ''}</div></td>
+                      <td className="small">
+                        {item.locationName ?? '—'}
+                        <div className="muted">{item.responsibleName ?? ''}</div>
+                      </td>
                       {data.valuesVisible && <td className="num">{money(item.bookNet)}</td>}
                     </tr>
                   );
@@ -167,7 +223,9 @@ export function AssetsPage() {
               {data.valuesVisible && (
                 <tfoot>
                   <tr>
-                    <th scope="row" colSpan={3}>{t('fa.asset.totals', { gross: money(data.bookGross), depreciation: money(data.bookDepreciation) })}</th>
+                    <th scope="row" colSpan={3}>
+                      {t('fa.asset.totals', { gross: money(data.bookGross), depreciation: money(data.bookDepreciation) })}
+                    </th>
                     <td className="num">{money(data.bookNet)}</td>
                   </tr>
                 </tfoot>
@@ -179,9 +237,7 @@ export function AssetsPage() {
         </section>
 
         <section className="card detail-card">
-          {selected === undefined
-            ? <p className="muted empty-detail">{t('fa.asset.select')}</p>
-            : <AssetPanel key={selected} assetId={selected} />}
+          {selected === undefined ? <p className="muted empty-detail">{t('fa.asset.select')}</p> : <AssetPanel key={selected} assetId={selected} />}
         </section>
       </div>
     </div>
@@ -202,7 +258,12 @@ function PageLabels({ items }: { readonly items: readonly { readonly id: number;
     setBusy(true);
     setError(undefined);
     try {
-      await printLabels(printable.map((i) => i.id), printable.map((i) => i.inventoryNumber), 1, 1);
+      await printLabels(
+        printable.map((i) => i.id),
+        printable.map((i) => i.inventoryNumber),
+        1,
+        1,
+      );
       notify(t('fa.label.printedPage', { count: printable.length }));
     } catch (e) {
       setError(problemMessage(e));
@@ -212,7 +273,9 @@ function PageLabels({ items }: { readonly items: readonly { readonly id: number;
   };
   return (
     <div className="toolbar">
-      <button type="button" className="btn ghost" disabled={busy} onClick={() => void print()}>{t('fa.label.pageLabels', { count: printable.length })}</button>
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => void print()}>
+        {t('fa.label.pageLabels', { count: printable.length })}
+      </button>
       {error !== undefined && <ErrorBanner message={error} />}
     </div>
   );
@@ -222,11 +285,17 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   const pages = Math.max(1, Math.ceil(total / ASSET_PAGE_SIZE));
   return (
     <div className="pager">
-      <span className="muted">{t('partner.pageInfo', { from: (page - 1) * ASSET_PAGE_SIZE + 1, to: Math.min(page * ASSET_PAGE_SIZE, total), total: total.toLocaleString('ro-RO') })}</span>
+      <span className="muted">
+        {t('partner.pageInfo', { from: (page - 1) * ASSET_PAGE_SIZE + 1, to: Math.min(page * ASSET_PAGE_SIZE, total), total: total.toLocaleString('ro-RO') })}
+      </span>
       <div className="actions">
-        <button type="button" className="btn ghost" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('partner.prevPage')}>‹</button>
+        <button type="button" className="btn ghost" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('partner.prevPage')}>
+          ‹
+        </button>
         <span>{`${page} / ${pages}`}</span>
-        <button type="button" className="btn ghost" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t('partner.nextPage')}>›</button>
+        <button type="button" className="btn ghost" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t('partner.nextPage')}>
+          ›
+        </button>
       </div>
     </div>
   );
@@ -234,8 +303,14 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
 
 type AssetTab = 'general' | 'books' | 'plan' | 'components' | 'technical' | 'placement' | 'history' | 'labels' | 'subsidies';
 const ALL_TABS: readonly [AssetTab, TextKey][] = [
-  ['general', 'fa.asset.tab.general'], ['books', 'fa.asset.tab.books'], ['plan', 'fa.asset.tab.plan'], ['components', 'fa.asset.tab.components'],
-  ['technical', 'fa.asset.tab.technical'], ['placement', 'fa.asset.tab.placement'], ['history', 'fa.asset.tab.history'], ['labels', 'fa.asset.tab.labels'],
+  ['general', 'fa.asset.tab.general'],
+  ['books', 'fa.asset.tab.books'],
+  ['plan', 'fa.asset.tab.plan'],
+  ['components', 'fa.asset.tab.components'],
+  ['technical', 'fa.asset.tab.technical'],
+  ['placement', 'fa.asset.tab.placement'],
+  ['history', 'fa.asset.tab.history'],
+  ['labels', 'fa.asset.tab.labels'],
   ['subsidies', 'fa.asset.tab.subsidies'],
 ];
 /** Tab-ul planului de amortizare apare numai cu dreptul FixedAssets.Depreciation.View (M3 8). */
@@ -246,13 +321,19 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
   const user = useCurrentUser();
   const canPrint = user.data?.permissions.includes('FixedAssets.Label.Print') ?? false;
   const canViewValues = user.data?.permissions.includes('FixedAssets.Asset.ViewValues') ?? false;
-  const byPlan = user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false ? ALL_TABS : WITHOUT_PLAN;
+  const byPlan = (user.data?.permissions.includes('FixedAssets.Depreciation.View') ?? false) ? ALL_TABS : WITHOUT_PLAN;
   // Subventiile au valori: tab-ul apare numai cu dreptul FixedAssets.Asset.ViewValues.
   const TABS = canViewValues ? byPlan : byPlan.filter(([key]) => key !== 'subsidies');
   const [tab, setTab] = useState<AssetTab>('general');
   const buttons = useRef(new Map<AssetTab, HTMLButtonElement>());
   if (asset.data === undefined) {
-    return asset.isError ? <LoadError message={asset.error.message} onRetry={() => void asset.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return asset.isError ? (
+      <LoadError message={asset.error.message} onRetry={() => void asset.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const data = asset.data;
   const open = (next: AssetTab, focus = false) => {
@@ -262,14 +343,18 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
     }
   };
   const panel = (key: AssetTab, content: ReactNode) => (
-    <div role="tabpanel" id={`fa-panel-${key}`} aria-labelledby={`fa-tab-${key}`} hidden={tab !== key}>{tab === key && content}</div>
+    <div role="tabpanel" id={`fa-panel-${key}`} aria-labelledby={`fa-tab-${key}`} hidden={tab !== key}>
+      {tab === key && content}
+    </div>
   );
 
   return (
     <div className="company-panel">
       <div className="panel-head">
         <div>
-          <h2>{data.name} <span className={statusPill(data.status)}>{t(statusKey(data.status))}</span></h2>
+          <h2>
+            {data.name} <span className={statusPill(data.status)}>{t(statusKey(data.status))}</span>
+          </h2>
           <div className="muted">
             <span className="mono">{data.inventoryNumber ?? '—'}</span> · {data.assetGroupCode} {data.assetGroupName}
             {data.classificationCode == null ? '' : ` · ${data.classificationCode}`}
@@ -282,16 +367,33 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
         </div>
         {canViewValues && data.inventoryNumber != null && (
           <div className="actions">
-            <PdfButton path={`/api/fixed-assets/assets/${String(data.id)}/sheet`} fileName={`fisa-mf-${data.inventoryNumber.replace(/ /g, '-')}.pdf`}
-              label={t('fa.asset.sheet')} />
+            <PdfButton
+              path={`/api/fixed-assets/assets/${String(data.id)}/sheet`}
+              fileName={`fisa-mf-${data.inventoryNumber.replace(/ /g, '-')}.pdf`}
+              label={t('fa.asset.sheet')}
+            />
           </div>
         )}
       </div>
       <div className="tabs" role="tablist" aria-label={data.name}>
         {TABS.map(([key, label], index) => (
-          <button key={key} ref={(b) => { if (b === null) { buttons.current.delete(key); } else { buttons.current.set(key, b); } }}
-            type="button" role="tab" id={`fa-tab-${key}`} aria-selected={tab === key} aria-controls={`fa-panel-${key}`} tabIndex={tab === key ? 0 : -1}
-            className={tab === key ? 'tab on' : 'tab'} onClick={() => open(key)}
+          <button
+            key={key}
+            ref={(b) => {
+              if (b === null) {
+                buttons.current.delete(key);
+              } else {
+                buttons.current.set(key, b);
+              }
+            }}
+            type="button"
+            role="tab"
+            id={`fa-tab-${key}`}
+            aria-selected={tab === key}
+            aria-controls={`fa-panel-${key}`}
+            tabIndex={tab === key ? 0 : -1}
+            className={tab === key ? 'tab on' : 'tab'}
+            onClick={() => open(key)}
             onKeyDown={(event) => {
               const target = tabKeyTarget(index, event.key, TABS.length);
               const next = target === undefined ? undefined : TABS[target]?.[0];
@@ -299,7 +401,8 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
                 event.preventDefault();
                 open(next, true);
               }
-            }}>
+            }}
+          >
             {t(label)}
           </button>
         ))}
@@ -318,7 +421,12 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
 }
 
 function Fact({ label, children }: { readonly label: TextKey; readonly children: ReactNode }) {
-  return <div className="stacked"><span className="muted small">{t(label)}</span><span>{children}</span></div>;
+  return (
+    <div className="stacked">
+      <span className="muted small">{t(label)}</span>
+      <span>{children}</span>
+    </div>
+  );
 }
 
 /** Tab-ul General: datele din intrare (doar citire) si campurile descriptive, editabile cu dreptul FixedAssets.Asset.EditDescriptive cat fisa nu e anulata. */
@@ -346,7 +454,11 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
       notify(t('fa.asset.saved'));
     } catch (e) {
       if (e instanceof ApiError) {
-        const fields = Object.fromEntries(Object.entries(e.fieldErrors).filter(([key]) => key in baseline).map(([key, messages]) => [key, messages.join(' ')]));
+        const fields = Object.fromEntries(
+          Object.entries(e.fieldErrors)
+            .filter(([key]) => key in baseline)
+            .map(([key, messages]) => [key, messages.join(' ')]),
+        );
         setServerErrors(fields);
         if (Object.keys(fields).length === 0) {
           setError(problemMessage(e));
@@ -362,15 +474,27 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
   const field = (label: TextKey, key: keyof DescriptiveDraft, input: ReactNode) => {
     const message = serverErrors[key] ?? (errors[key] === undefined ? undefined : t(errors[key]));
     return (
-      <label className="stacked">{t(label)}
+      <label className="stacked">
+        {t(label)}
         {input}
-        {message !== undefined && <span className="field-error" role="alert">{message}</span>}
+        {message !== undefined && (
+          <span className="field-error" role="alert">
+            {message}
+          </span>
+        )}
       </label>
     );
   };
   const text = (key: Exclude<keyof DescriptiveDraft, 'notes'>, type = 'text', maxLength = 100) => (
-    <input className="cell-input" type={type} value={draft[key]} maxLength={maxLength} aria-invalid={errors[key] !== undefined || serverErrors[key] !== undefined}
-      inputMode={key === 'manufactureYear' ? 'numeric' : undefined} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+    <input
+      className="cell-input"
+      type={type}
+      value={draft[key]}
+      maxLength={maxLength}
+      aria-invalid={errors[key] !== undefined || serverErrors[key] !== undefined}
+      inputMode={key === 'manufactureYear' ? 'numeric' : undefined}
+      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+    />
   );
 
   return (
@@ -384,7 +508,11 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
         </Fact>
         <Fact label="fa.asset.supplier">{asset.supplierName ?? '—'}</Fact>
         <Fact label="fa.asset.item">{asset.itemCode == null ? '—' : `${asset.itemCode} · ${asset.itemName ?? ''}`}</Fact>
-        {asset.previousInventoryNumber != null && <Fact label="fa.asset.previousNumber"><span className="mono">{asset.previousInventoryNumber}</span></Fact>}
+        {asset.previousInventoryNumber != null && (
+          <Fact label="fa.asset.previousNumber">
+            <span className="mono">{asset.previousInventoryNumber}</span>
+          </Fact>
+        )}
         {asset.disposalDate != null && <Fact label="fa.asset.disposalDate">{dateText(asset.disposalDate)}</Fact>}
       </div>
       <fieldset disabled={!canEdit}>
@@ -395,13 +523,18 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
           {field('fa.asset.year', 'manufactureYear', text('manufactureYear', 'text', 4))}
           {field('fa.asset.warranty', 'warrantyUntil', text('warrantyUntil', 'date'))}
         </div>
-        {field('fa.asset.notes', 'notes',
-          <textarea className="cell-input" rows={3} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />)}
+        {field(
+          'fa.asset.notes',
+          'notes',
+          <textarea className="cell-input" rows={3} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />,
+        )}
       </fieldset>
       <ErrorBanner message={error} />
       {canEdit && (
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>{t('common.cancel')}</button>
+          <button type="button" className="btn ghost" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+            {t('common.cancel')}
+          </button>
           <button type="button" className="btn primary" disabled={!dirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
             {t('common.save')}
           </button>
@@ -419,18 +552,37 @@ function BooksTab({ asset }: { readonly asset: AssetDetail }) {
         <tr>
           <th scope="col">{t('fa.asset.book')}</th>
           <th scope="col">{t('fa.asset.profile')}</th>
-          <th scope="col" className="num">{t('fa.asset.life')}</th>
+          <th scope="col" className="num">
+            {t('fa.asset.life')}
+          </th>
           <th scope="col">{t('fa.asset.depreciationPeriod')}</th>
-          {asset.valuesVisible && <th scope="col" className="num">{t('fa.asset.gross')}</th>}
-          {asset.valuesVisible && <th scope="col" className="num">{t('fa.asset.depreciation')}</th>}
-          {asset.valuesVisible && <th scope="col" className="num">{t('fa.asset.net')}</th>}
+          {asset.valuesVisible && (
+            <th scope="col" className="num">
+              {t('fa.asset.gross')}
+            </th>
+          )}
+          {asset.valuesVisible && (
+            <th scope="col" className="num">
+              {t('fa.asset.depreciation')}
+            </th>
+          )}
+          {asset.valuesVisible && (
+            <th scope="col" className="num">
+              {t('fa.asset.net')}
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
         {asset.books.map((b) => (
           <tr key={b.bookCode}>
-            <td className="mono">{b.bookCode}{b.isSuspended && <span className="pill warn">{t('fa.asset.suspended')}</span>}</td>
-            <td>{b.profileCode} · {b.profileName}</td>
+            <td className="mono">
+              {b.bookCode}
+              {b.isSuspended && <span className="pill warn">{t('fa.asset.suspended')}</span>}
+            </td>
+            <td>
+              {b.profileCode} · {b.profileName}
+            </td>
             <td className="num">{t('fa.asset.lifeMonths', { months: b.usefulLifeMonths, done: b.depreciatedMonths })}</td>
             <td>{b.depreciationStart == null ? '—' : `${dateText(b.depreciationStart)} – ${dateText(b.depreciationEnd)}`}</td>
             {asset.valuesVisible && <td className="num">{money(b.grossValue)}</td>}
@@ -453,14 +605,22 @@ function ComponentsTab({ asset }: { readonly asset: AssetDetail }) {
         <tr>
           <th scope="col">{t('fa.asset.col.asset')}</th>
           <th scope="col">{t('fa.asset.col.status')}</th>
-          {asset.valuesVisible && <th scope="col" className="num">{t('fa.asset.gross')}</th>}
+          {asset.valuesVisible && (
+            <th scope="col" className="num">
+              {t('fa.asset.gross')}
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
         {asset.components.map((c) => (
           <tr key={c.id}>
-            <td><span className="mono">{c.inventoryNumber ?? '—'}</span> {c.name}</td>
-            <td><span className={statusPill(c.status)}>{t(statusKey(c.status))}</span></td>
+            <td>
+              <span className="mono">{c.inventoryNumber ?? '—'}</span> {c.name}
+            </td>
+            <td>
+              <span className={statusPill(c.status)}>{t(statusKey(c.status))}</span>
+            </td>
             {asset.valuesVisible && <td className="num">{money(c.bookGross)}</td>}
           </tr>
         ))}
@@ -487,7 +647,9 @@ function PlacementTab({ asset }: { readonly asset: AssetDetail }) {
       <tbody>
         {asset.placements.map((p) => (
           <tr key={`${p.validFrom}-${p.sourceDocumentType}-${p.sourceDocumentId}`} className={p.validTo == null ? 'current' : undefined}>
-            <td>{dateText(p.validFrom)} – {p.validTo == null ? t('fa.asset.present') : dateText(p.validTo)}</td>
+            <td>
+              {dateText(p.validFrom)} – {p.validTo == null ? t('fa.asset.present') : dateText(p.validTo)}
+            </td>
             <td>{p.locationName ?? '—'}</td>
             <td>{p.responsibleName ?? '—'}</td>
             <td>{p.costCenterCode == null ? '—' : `${p.costCenterCode} · ${p.costCenterName ?? ''}`}</td>
@@ -511,14 +673,24 @@ function HistoryTab({ asset }: { readonly asset: AssetDetail }) {
             <th scope="col">{t('fa.asset.document')}</th>
             <th scope="col">{t('fa.asset.date')}</th>
             <th scope="col">{t('fa.asset.movement')}</th>
-            {asset.valuesVisible && <th scope="col" className="num">{t('fa.asset.bookGrossDelta')}</th>}
-            {asset.valuesVisible && <th scope="col" className="num">{t('fa.asset.taxGrossDelta')}</th>}
+            {asset.valuesVisible && (
+              <th scope="col" className="num">
+                {t('fa.asset.bookGrossDelta')}
+              </th>
+            )}
+            {asset.valuesVisible && (
+              <th scope="col" className="num">
+                {t('fa.asset.taxGrossDelta')}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {asset.history.map((h) => (
             <tr key={`${h.documentType}-${h.documentId}-${h.movementType}-${h.periodDate}`}>
-              <td>{h.transactionCode ?? ''} <span className="mono">{h.number ?? '—'}</span></td>
+              <td>
+                {h.transactionCode ?? ''} <span className="mono">{h.number ?? '—'}</span>
+              </td>
               <td>{dateText(h.documentDate ?? h.periodDate)}</td>
               <td title={h.movementType}>{movementLabel(h.movementType)}</td>
               {asset.valuesVisible && <td className="num">{money(h.bookGrossDelta)}</td>}
@@ -530,9 +702,7 @@ function HistoryTab({ asset }: { readonly asset: AssetDetail }) {
       {asset.commissionings.length > 0 && (
         <ul className="small">
           {asset.commissionings.map((c) => (
-            <li key={c.id}>
-              {t(c.status === 3 ? 'fa.asset.pifReversed' : 'fa.asset.pif', { number: c.number ?? '—', date: dateText(c.commissioningDate) })}
-            </li>
+            <li key={c.id}>{t(c.status === 3 ? 'fa.asset.pifReversed' : 'fa.asset.pif', { number: c.number ?? '—', date: dateText(c.commissioningDate) })}</li>
           ))}
         </ul>
       )}

@@ -19,7 +19,16 @@ vi.mock('../api/client', () => ({
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const substitute = {
-  id: 4, userId: 1, userName: 'dan', substituteUserId: 2, substituteName: 'Bogdan', validFrom: '2026-12-01', validTo: '2026-12-20', reason: 'Concediu', isCurrent: true, rowVersion: 'AAAA',
+  id: 4,
+  userId: 1,
+  userName: 'dan',
+  substituteUserId: 2,
+  substituteName: 'Bogdan',
+  validFrom: '2026-12-01',
+  validTo: '2026-12-20',
+  reason: 'Concediu',
+  isCurrent: true,
+  rowVersion: 'AAAA',
 };
 
 function renderPanel() {
@@ -37,9 +46,21 @@ describe('înlocuitorii aprobatorului', () => {
     del.mockReset();
     put.mockResolvedValue(ok(5));
     del.mockResolvedValue(ok(true));
-    get.mockImplementation((path: string) => Promise.resolve(path === '/api/core/users'
-      ? ok({ items: [{ id: 1, displayName: 'Dan', isActive: true }, { id: 2, displayName: 'Bogdan', isActive: true }, { id: 3, displayName: 'Inactiv', isActive: false }], total: 3, counters: {} })
-      : ok([substitute])));
+    get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/api/core/users'
+          ? ok({
+              items: [
+                { id: 1, displayName: 'Dan', isActive: true },
+                { id: 2, displayName: 'Bogdan', isActive: true },
+                { id: 3, displayName: 'Inactiv', isActive: false },
+              ],
+              total: 3,
+              counters: {},
+            })
+          : ok([substitute]),
+      ),
+    );
   });
 
   it('arată perioada, motivul și marchează înlocuirea în curs', async () => {

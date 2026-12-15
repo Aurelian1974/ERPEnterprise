@@ -18,7 +18,12 @@ type Settings = components['schemas']['FxSettingsDto'];
  */
 export function FxSettingsTab({ canSave }: { readonly canSave: boolean }) {
   const settings = useQuery({ queryKey: ['finance', 'fx', 'settings'], queryFn: async () => unwrap(await api.GET('/api/finance/fx/settings')) });
-  if (settings.data === undefined) return settings.isError ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} /> : <p className="muted">{t('app.loading')}</p>;
+  if (settings.data === undefined)
+    return settings.isError ? (
+      <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />
+    ) : (
+      <p className="muted">{t('app.loading')}</p>
+    );
   return <Form initial={settings.data} canSave={canSave} />;
 }
 
@@ -59,18 +64,44 @@ function Form({ initial, canSave }: { readonly initial: Settings; readonly canSa
             {t(`fx.set.rule.${rule}` as TextKey)}
           </label>
         ))}
-        <label>{t('fx.set.markup')}<input className="cell-input num" value={draft.crossCurrencyMarkupPercent}
-          onChange={(e) => setDraft({ ...draft, crossCurrencyMarkupPercent: e.target.value })} /></label>
-        <label className="check"><input type="checkbox" checked={draft.revalueAdvances} onChange={(e) => setDraft({ ...draft, revalueAdvances: e.target.checked })} />
-          {t('fx.set.revalueAdvances')}</label>
-        <label className="check"><input type="checkbox" checked={draft.blockAllocationsInRevaluedMonth}
-          onChange={(e) => setDraft({ ...draft, blockAllocationsInRevaluedMonth: e.target.checked })} />{t('fx.set.block')}</label>
-        <label className="check"><input type="checkbox" checked={draft.realizeOnTreasuryOutflow ?? false}
-          onChange={(e) => setDraft({ ...draft, realizeOnTreasuryOutflow: e.target.checked })} />{t('fx.set.realizeOutflow')}</label>
+        <label>
+          {t('fx.set.markup')}
+          <input
+            className="cell-input num"
+            value={draft.crossCurrencyMarkupPercent}
+            onChange={(e) => setDraft({ ...draft, crossCurrencyMarkupPercent: e.target.value })}
+          />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={draft.revalueAdvances} onChange={(e) => setDraft({ ...draft, revalueAdvances: e.target.checked })} />
+          {t('fx.set.revalueAdvances')}
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.blockAllocationsInRevaluedMonth}
+            onChange={(e) => setDraft({ ...draft, blockAllocationsInRevaluedMonth: e.target.checked })}
+          />
+          {t('fx.set.block')}
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.realizeOnTreasuryOutflow ?? false}
+            onChange={(e) => setDraft({ ...draft, realizeOnTreasuryOutflow: e.target.checked })}
+          />
+          {t('fx.set.realizeOutflow')}
+        </label>
       </fieldset>
       <p className="muted small">{t('fx.set.fixed')}</p>
       <ErrorBanner message={error} />
-      {canSave && <div className="actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{t('common.save')}</button></div>}
+      {canSave && (
+        <div className="actions">
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

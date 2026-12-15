@@ -27,8 +27,12 @@ const limits = {
 type Field = keyof typeof limits;
 const fields = Object.keys(limits) as Field[];
 
-const between = (field: Field) => z.number().int().min(limits[field][0], t('settings.retention.range', { min: limits[field][0], max: limits[field][1] }))
-  .max(limits[field][1], t('settings.retention.range', { min: limits[field][0], max: limits[field][1] }));
+const between = (field: Field) =>
+  z
+    .number()
+    .int()
+    .min(limits[field][0], t('settings.retention.range', { min: limits[field][0], max: limits[field][1] }))
+    .max(limits[field][1], t('settings.retention.range', { min: limits[field][0], max: limits[field][1] }));
 const schema = z.object({
   outboxDays: between('outboxDays'),
   idempotencyHours: between('idempotencyHours'),
@@ -52,8 +56,10 @@ export function RetentionSettings() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: { outboxDays: 30, idempotencyHours: 24, loginEventDays: 365,
-    readNotificationDays: 90, reportAttachmentDays: 30 } });
+  const form = useForm<Values>({
+    resolver: zodResolver(schema) as Resolver<Values>,
+    defaultValues: { outboxDays: 30, idempotencyHours: 24, loginEventDays: 365, readNotificationDays: 90, reportAttachmentDays: 30 },
+  });
   const data = query.data;
   useEffect(() => {
     if (data !== undefined) {
@@ -63,30 +69,39 @@ export function RetentionSettings() {
   const guard = useUnsavedChanges(form.formState.isDirty);
 
   if (data === undefined) {
-    return query.isError
-      ? <LoadError message={query.error.message} onRetry={() => void query.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? (
+      <LoadError message={query.error.message} onRetry={() => void query.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      const saved = unwrap(await api.PUT('/api/core/settings/retention', { body: { ...values, rowVersion: data.rowVersion ?? null } }));
-      form.reset(toValues(saved));
-      guard.markClean();
-      queryClient.setQueryData(retentionKey, saved);
-      notify(t('common.saved'));
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, fields);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        const saved = unwrap(await api.PUT('/api/core/settings/retention', { body: { ...values, rowVersion: data.rowVersion ?? null } }));
+        form.reset(toValues(saved));
+        guard.markClean();
+        queryClient.setQueryData(retentionKey, saved);
+        notify(t('common.saved'));
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, fields);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <section className="card settings-card" aria-labelledby="retention-settings-title">
       <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
-        <h2 id="retention-settings-title" className="form-title">{t('settings.retention.title')}</h2>
+        <h2 id="retention-settings-title" className="form-title">
+          {t('settings.retention.title')}
+        </h2>
         <ErrorBanner message={error} />
         <div className="form-body">
           <p className="muted">{t('settings.retention.hint')}</p>
@@ -100,8 +115,12 @@ export function RetentionSettings() {
         <div className="form-footer">
           <span className="muted" />
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => form.reset(toValues(data))}>{t('common.cancel')}</button>
-            <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>{t('common.save')}</button>
+            <button type="button" className="btn ghost" onClick={() => form.reset(toValues(data))}>
+              {t('common.cancel')}
+            </button>
+            <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+              {t('common.save')}
+            </button>
           </div>
         </div>
       </form>

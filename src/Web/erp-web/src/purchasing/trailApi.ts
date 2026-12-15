@@ -10,15 +10,23 @@ export type DocumentRef = components['schemas']['DocumentRef'];
 /** Starea unei legaturi (core.DocumentLink): 0 inactiva · 1 in ciorna · 2 activa. */
 export const LinkState = { inactive: 0, draft: 1, active: 2 } as const;
 
-export const trailKeys = { document: (d: DocumentRef, includeInactive: boolean) => ['core', 'document-trail', d.module, d.documentType, d.documentId, includeInactive] as const };
+export const trailKeys = {
+  document: (d: DocumentRef, includeInactive: boolean) => ['core', 'document-trail', d.module, d.documentType, d.documentId, includeInactive] as const,
+};
 
 /** Drumul documentului in ambele sensuri (Nucleu 3.6.5), pe firma curenta; numerele documentelor le da ecranul care il afiseaza. */
 export function useDocumentTrail(document: DocumentRef, includeInactive: boolean) {
   return useQuery({
     queryKey: trailKeys.document(document, includeInactive),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/document-links/trail', {
-      params: { query: { Module: document.module, DocumentType: document.documentType, DocumentId: document.documentId, IncludeInactive: includeInactive } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/core/document-links/trail', {
+          params: {
+            query: { Module: document.module, DocumentType: document.documentType, DocumentId: document.documentId, IncludeInactive: includeInactive },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -50,7 +58,9 @@ export function trailSteps(trail: DocumentTrail, onlyValidated: boolean): { upst
       step.links.push(link);
     }
   }
-  const all = [...steps.values()].sort((a, b) => a.depth - b.depth || a.other.documentType.localeCompare(b.other.documentType) || a.other.documentId - b.other.documentId);
+  const all = [...steps.values()].sort(
+    (a, b) => a.depth - b.depth || a.other.documentType.localeCompare(b.other.documentType) || a.other.documentId - b.other.documentId,
+  );
   return { upstream: all.filter((s) => s.direction === -1).reverse(), downstream: all.filter((s) => s.direction === 1) };
 }
 

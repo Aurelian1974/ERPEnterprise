@@ -9,7 +9,9 @@ describe('useExclusive', () => {
     let release: () => void = () => undefined;
     const run = result.current(async () => {
       calls += 1;
-      await new Promise<void>((resolve) => { release = resolve; });
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
       return calls;
     });
     const first = run();

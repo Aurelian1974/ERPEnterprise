@@ -33,17 +33,23 @@ export function useItemBlock(id: number, enabled: boolean) {
 
 export const blockApi = {
   async setPartner(id: number, blockedFor: number, reason: string | null, rowVersion: string | null) {
-    return unwrap(await api.PUT('/api/core/partners/{id}/block', {
-      params: { path: { id } }, body: { partnerId: id, blockedFor, reason, rowVersion },
-    }));
+    return unwrap(
+      await api.PUT('/api/core/partners/{id}/block', {
+        params: { path: { id } },
+        body: { partnerId: id, blockedFor, reason, rowVersion },
+      }),
+    );
   },
   async setItem(id: number, blockedFor: number, reason: string | null, rowVersion: string | null) {
     return unwrap(await api.PUT('/api/core/items/{id}/block', { params: { path: { id } }, body: { itemId: id, blockedFor, reason, rowVersion } }));
   },
   async setCredit(id: number, creditLimit: string | null, overLimitAction: number, rowVersion: string | null) {
-    return unwrap(await api.PUT('/api/core/partners/{id}/credit-limit', {
-      params: { path: { id } }, body: { partnerId: id, creditLimit, overLimitAction, rowVersion },
-    }));
+    return unwrap(
+      await api.PUT('/api/core/partners/{id}/credit-limit', {
+        params: { path: { id } },
+        body: { partnerId: id, creditLimit, overLimitAction, rowVersion },
+      }),
+    );
   },
 };
 
@@ -57,7 +63,12 @@ export function blockedText(mask: number, all: number, label: (flag: number) => 
   if (mask === 0) {
     return '';
   }
-  return mask === all ? allText : [1, 2, 4].filter((f) => (mask & f) !== 0).map(label).join(', ');
+  return mask === all
+    ? allText
+    : [1, 2, 4]
+        .filter((f) => (mask & f) !== 0)
+        .map(label)
+        .join(', ');
 }
 
 /** Limita din campul text („10.000,50” sau „10000.5”) ca sir zecimal invariant cu 2 zecimale; gol = fara limita; invalid = undefined. */

@@ -96,16 +96,22 @@ export function useInUseRecords(filters: InUseFilters) {
   return useQuery({
     queryKey: inUseKeys.records(filters),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/records', {
-      params: {
-        query: {
-          ...(filters.atDate === '' ? {} : { atDate: filters.atDate }), ...(filters.employeeId === null ? {} : { employeeId: filters.employeeId }),
-          ...(filters.locationId === null ? {} : { locationId: filters.locationId }),
-          ...(filters.search.trim() === '' ? {} : { search: filters.search.trim() }), skip: filters.skip, take: IN_USE_PAGE_SIZE,
-        },
-      },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/in-use/records', {
+          params: {
+            query: {
+              ...(filters.atDate === '' ? {} : { atDate: filters.atDate }),
+              ...(filters.employeeId === null ? {} : { employeeId: filters.employeeId }),
+              ...(filters.locationId === null ? {} : { locationId: filters.locationId }),
+              ...(filters.search.trim() === '' ? {} : { search: filters.search.trim() }),
+              skip: filters.skip,
+              take: IN_USE_PAGE_SIZE,
+            },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -113,9 +119,13 @@ export function useInUseIssues(status: number | undefined, pending: boolean) {
   return useQuery({
     queryKey: inUseKeys.issues(status, pending),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/issues', {
-      params: { query: { ...(status === undefined ? {} : { status }), ...(pending ? { pending: true } : {}) } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/in-use/issues', {
+          params: { query: { ...(status === undefined ? {} : { status }), ...(pending ? { pending: true } : {}) } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -132,45 +142,80 @@ export function useInUseItems(search: string) {
     queryKey: inUseKeys.items(search),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/items', {
-      params: { query: search.trim() === '' ? {} : { search: search.trim() } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/in-use/items', {
+          params: { query: search.trim() === '' ? {} : { search: search.trim() } },
+          signal,
+        }),
+      ),
   });
 }
 
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
 
-const lines = (d: InUseDraft) => d.lines.map((l) => ({
-  lineNumber: l.lineNumber, sourceLineId: l.sourceLineId, itemId: l.itemId ?? 0, itemVariantId: null, quantity: decimal(l.quantity),
-  unitValue: decimal(l.unitValue), employeeId: l.employeeId, locationId: l.locationId, costCenterId: l.costCenterId, notes: null,
-  placedOn: l.placedOn ?? null,
-}));
+const lines = (d: InUseDraft) =>
+  d.lines.map((l) => ({
+    lineNumber: l.lineNumber,
+    sourceLineId: l.sourceLineId,
+    itemId: l.itemId ?? 0,
+    itemVariantId: null,
+    quantity: decimal(l.quantity),
+    unitValue: decimal(l.unitValue),
+    employeeId: l.employeeId,
+    locationId: l.locationId,
+    costCenterId: l.costCenterId,
+    notes: null,
+    placedOn: l.placedOn ?? null,
+  }));
 
 /** Seria trimisă serverului (plan 5.1, E9): fără spațiile de la capete; textul gol înseamnă fără serie. */
 export const serialNumberOf = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
 export const inUseApi = {
   /** Seria pozitiei (plan 5.1, E9); textul gol o șterge. */
-  setSerialNumber: async (id: number, serialNumber: string) => unwrap(await api.POST('/api/fixed-assets/in-use/records/{id}/serial-number', {
-    params: { path: { id } }, body: { id, serialNumber: serialNumberOf(serialNumber) },
-  })),
-  create: async (transactionTypeId: number, d: InUseDraft) => unwrap(await api.POST('/api/fixed-assets/in-use/issues', {
-    body: { transactionTypeId, documentDate: d.date, notes: text(d.notes), lines: lines(d) },
-  })),
-  save: async (id: number, d: InUseDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/in-use/issues/{id}', {
-    params: { path: { id } }, body: { id, documentDate: d.date, notes: text(d.notes), lines: lines(d), rowVersion },
-  })),
+  setSerialNumber: async (id: number, serialNumber: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/records/{id}/serial-number', {
+        params: { path: { id } },
+        body: { id, serialNumber: serialNumberOf(serialNumber) },
+      }),
+    ),
+  create: async (transactionTypeId: number, d: InUseDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/issues', {
+        body: { transactionTypeId, documentDate: d.date, notes: text(d.notes), lines: lines(d) },
+      }),
+    ),
+  save: async (id: number, d: InUseDraft, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/in-use/issues/{id}', {
+        params: { path: { id } },
+        body: { id, documentDate: d.date, notes: text(d.notes), lines: lines(d), rowVersion },
+      }),
+    ),
   /** openingMismatchReason: motivul confirmat cand preluarea inițială nu se potrivește cu soldul 8035 (65790, pasul M6.4). */
-  validate: async (id: number, rowVersion: string, openingMismatchReason?: string) => unwrap(await api.POST('/api/fixed-assets/in-use/issues/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion, openingMismatchReason: openingMismatchReason ?? null },
-  })),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/issues/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  validate: async (id: number, rowVersion: string, openingMismatchReason?: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/issues/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion, openingMismatchReason: openingMismatchReason ?? null },
+      }),
+    ),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/issues/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
   /** Importul CSV al preluării inițiale într-o ciornă OBF-INI (pasul M6.4); cu erori nu se creează nimic. */
-  importOpening: async (transactionTypeId: number, date: string, file: File) => unwrap(await api.POST('/api/fixed-assets/in-use/opening-import', {
-    body: { transactionTypeId, openingDate: date, fileName: file.name, content: await fileToBase64(file) },
-  })),
+  importOpening: async (transactionTypeId: number, date: string, file: File) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/opening-import', {
+        body: { transactionTypeId, openingDate: date, fileName: file.name, content: await fileToBase64(file) },
+      }),
+    ),
 };
 
 /** Codul erorii de nepotrivire a preluării inițiale cu soldul 8035 (65790). */
@@ -187,9 +232,13 @@ export function useInUseOpeningCheck(date: string, issueId: number | undefined, 
     queryKey: [...inUseKeys.all, 'opening-check', date, issueId ?? 0] as const,
     enabled,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/opening-check', {
-      params: { query: issueId === undefined ? { date } : { date, issueId } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/in-use/opening-check', {
+          params: { query: issueId === undefined ? { date } : { date, issueId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -200,10 +249,16 @@ export type InUseOperationListItem = S['InUseOperationListItemDto'];
 
 export const IN_USE_OPERATION_TYPES = ['FixedAssets.InUseTransfer', 'FixedAssets.InUseReturn', 'FixedAssets.InUseWriteOff'] as const;
 export const IN_USE_KIND_BY_BEHAVIOR: Readonly<Record<string, number>> = {
-  'InUse.Transfer': 1, 'InUse.Return': 2, 'InUse.WriteOff': 3, 'InUse.Shortage': 4,
+  'InUse.Transfer': 1,
+  'InUse.Return': 2,
+  'InUse.WriteOff': 3,
+  'InUse.Shortage': 4,
 };
 export const IN_USE_KIND_PERMISSION: Readonly<Record<number, string>> = {
-  1: 'FixedAssets.InUse.Transfer', 2: 'FixedAssets.InUse.Return', 3: 'FixedAssets.InUse.WriteOff', 4: 'FixedAssets.InUse.WriteOff',
+  1: 'FixedAssets.InUse.Transfer',
+  2: 'FixedAssets.InUse.Return',
+  3: 'FixedAssets.InUse.WriteOff',
+  4: 'FixedAssets.InUse.WriteOff',
 };
 
 export interface InUseOperationLineDraft {
@@ -239,9 +294,18 @@ export interface InUseOperationDraft {
   readonly recoveries?: readonly RecoveryDraft[];
 }
 
-export type InUseOperationErrorKey = RecoveryErrorKey | 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.inuse.quantityInvalid' | 'fa.inuse.op.quantityExceeds'
-  | 'fa.inuse.op.receiverRequired' | 'fa.inuse.op.locationRequired' | 'fa.inuse.op.treatmentRequired' | 'fa.inuse.op.chargeRequired'
-  | 'fa.inuse.op.committeeRequired' | 'fa.inuse.op.transactionRequired';
+export type InUseOperationErrorKey =
+  | RecoveryErrorKey
+  | 'fa.mvm.dateRequired'
+  | 'fa.mvm.linesRequired'
+  | 'fa.inuse.quantityInvalid'
+  | 'fa.inuse.op.quantityExceeds'
+  | 'fa.inuse.op.receiverRequired'
+  | 'fa.inuse.op.locationRequired'
+  | 'fa.inuse.op.treatmentRequired'
+  | 'fa.inuse.op.chargeRequired'
+  | 'fa.inuse.op.committeeRequired'
+  | 'fa.inuse.op.transactionRequired';
 
 /**
  * Erorile documentului înainte de salvare, după fel: transferul cere primitorul (65751), restituirea locația, lipsa tratamentul (cea imputată
@@ -257,7 +321,10 @@ export function inUseOperationErrors(draft: InUseOperationDraft): InUseOperation
   if (draft.kind === 1 && draft.lines.some((l) => l.toEmployeeId === null && l.toLocationId === null)) errors.push('fa.inuse.op.receiverRequired');
   if (draft.kind === 2 && draft.lines.some((l) => l.toLocationId === null)) errors.push('fa.inuse.op.locationRequired');
   if (draft.kind === 4 && draft.lines.some((l) => l.treatment === null)) errors.push('fa.inuse.op.treatmentRequired');
-  if (draft.kind === 4 && draft.lines.some((l) => l.treatment === 1 && ((l.chargeEmployeeId === null && l.chargePartner === null) || !positive(l.chargeAmount)))) {
+  if (
+    draft.kind === 4 &&
+    draft.lines.some((l) => l.treatment === 1 && ((l.chargeEmployeeId === null && l.chargePartner === null) || !positive(l.chargeAmount)))
+  ) {
     errors.push('fa.inuse.op.chargeRequired');
   }
   if (draft.kind === 3 && draft.members.length === 0) errors.push('fa.inuse.op.committeeRequired');
@@ -275,9 +342,13 @@ export function useInUseOperations(kind: number | undefined) {
   return useQuery({
     queryKey: inUseOperationKeys.list(kind),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/in-use/operations', {
-      params: { query: kind === undefined ? {} : { kind } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/in-use/operations', {
+          params: { query: kind === undefined ? {} : { kind } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -290,44 +361,83 @@ export function useInUseOperation(id: number | undefined) {
 }
 
 /** Liniile trimise la server; centrul de cost: al primitorului la transfer, al venitului din imputare (7581) la lipsa imputata. */
-export const operationLines = (d: InUseOperationDraft) => d.lines.map((l) => ({
-  lineNumber: l.lineNumber, inUseRecordId: l.recordId, quantity: decimal(l.quantity),
-  toEmployeeId: d.kind === 1 ? l.toEmployeeId : null, toLocationId: d.kind <= 2 ? l.toLocationId : null,
-  toCostCenterId: d.kind === 1 || (d.kind === 4 && l.treatment === 1) ? l.toCostCenterId : null,
-  condition: d.kind === 2 ? l.condition : null, treatment: d.kind === 4 ? l.treatment : null,
-  chargeEmployeeId: d.kind === 4 && l.treatment === 1 ? l.chargeEmployeeId : null,
-  chargePartnerId: d.kind === 4 && l.treatment === 1 && l.chargeEmployeeId === null ? (l.chargePartner?.id ?? null) : null,
-  chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimal(l.chargeAmount) : null,
-  dueDate: d.kind === 4 && l.treatment === 1 && l.dueDate !== '' ? l.dueDate : null,
-  decisionRef: d.kind === 4 && l.treatment === 1 ? text(l.decisionRef) : null, notes: null,
-}));
+export const operationLines = (d: InUseOperationDraft) =>
+  d.lines.map((l) => ({
+    lineNumber: l.lineNumber,
+    inUseRecordId: l.recordId,
+    quantity: decimal(l.quantity),
+    toEmployeeId: d.kind === 1 ? l.toEmployeeId : null,
+    toLocationId: d.kind <= 2 ? l.toLocationId : null,
+    toCostCenterId: d.kind === 1 || (d.kind === 4 && l.treatment === 1) ? l.toCostCenterId : null,
+    condition: d.kind === 2 ? l.condition : null,
+    treatment: d.kind === 4 ? l.treatment : null,
+    chargeEmployeeId: d.kind === 4 && l.treatment === 1 ? l.chargeEmployeeId : null,
+    chargePartnerId: d.kind === 4 && l.treatment === 1 && l.chargeEmployeeId === null ? (l.chargePartner?.id ?? null) : null,
+    chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimal(l.chargeAmount) : null,
+    dueDate: d.kind === 4 && l.treatment === 1 && l.dueDate !== '' ? l.dueDate : null,
+    decisionRef: d.kind === 4 && l.treatment === 1 ? text(l.decisionRef) : null,
+    notes: null,
+  }));
 
 /** Materialele recuperate numai la casare; la celelalte feluri nimic. */
-export const operationRecoveries = (d: InUseOperationDraft) => (d.kind === 3
-  ? recoveryBody({ warehouseId: d.warehouseId ?? null, recoveries: d.recoveries ?? [] })
-  : { recoveryWarehouseId: null, recoveries: [] });
+export const operationRecoveries = (d: InUseOperationDraft) =>
+  d.kind === 3 ? recoveryBody({ warehouseId: d.warehouseId ?? null, recoveries: d.recoveries ?? [] }) : { recoveryWarehouseId: null, recoveries: [] };
 
-const operationMembers = (d: InUseOperationDraft) => (d.kind === 3 ? d.members.map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: null })) : []);
+const operationMembers = (d: InUseOperationDraft) =>
+  d.kind === 3 ? d.members.map((m) => ({ employeeId: m.employeeId, isChairman: m.isChairman, role: null })) : [];
 
 export const inUseOperationApi = {
-  create: async (d: InUseOperationDraft) => unwrap(await api.POST('/api/fixed-assets/in-use/operations', {
-    body: { transactionTypeId: d.transactionTypeId ?? 0, documentDate: d.date, reason: text(d.reason), notes: text(d.notes), lines: operationLines(d),
-      members: operationMembers(d), ...operationRecoveries(d) },
-  })),
-  save: async (id: number, d: InUseOperationDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/in-use/operations/{id}', {
-    params: { path: { id } },
-    body: { id, documentDate: d.date, reason: text(d.reason), notes: text(d.notes), lines: operationLines(d), members: operationMembers(d), rowVersion,
-      ...operationRecoveries(d) },
-  })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  reverse: async (id: number, reason: string, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/in-use/operations/{id}/reverse', {
-    params: { path: { id } }, body: { id, reversalDate: null, reason, rowVersion },
-  })),
+  create: async (d: InUseOperationDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/operations', {
+        body: {
+          transactionTypeId: d.transactionTypeId ?? 0,
+          documentDate: d.date,
+          reason: text(d.reason),
+          notes: text(d.notes),
+          lines: operationLines(d),
+          members: operationMembers(d),
+          ...operationRecoveries(d),
+        },
+      }),
+    ),
+  save: async (id: number, d: InUseOperationDraft, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/in-use/operations/{id}', {
+        params: { path: { id } },
+        body: {
+          id,
+          documentDate: d.date,
+          reason: text(d.reason),
+          notes: text(d.notes),
+          lines: operationLines(d),
+          members: operationMembers(d),
+          rowVersion,
+          ...operationRecoveries(d),
+        },
+      }),
+    ),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/operations/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/operations/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  reverse: async (id: number, reason: string, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/operations/{id}/reverse', {
+        params: { path: { id } },
+        body: { id, reversalDate: null, reason, rowVersion },
+      }),
+    ),
 };
 
 export const inUseOperationPdfUrl = (id: number) => `/api/fixed-assets/in-use/operations/${id}/print`;
@@ -353,8 +463,11 @@ export function sheetQuery(f: InUseSheetFilters): Record<string, string | number
   if (target === null) return undefined;
   return {
     ...(f.mode === 'person' ? { employeeId: target } : { locationId: target }),
-    ...(f.date === '' ? {} : { date: f.date }), ...(f.from === '' ? {} : { from: f.from }),
-    includeAssets: f.mode === 'person' && f.includeAssets, includeThirdParty: f.includeThirdParty, showValues: f.showValues,
+    ...(f.date === '' ? {} : { date: f.date }),
+    ...(f.from === '' ? {} : { from: f.from }),
+    includeAssets: f.mode === 'person' && f.includeAssets,
+    includeThirdParty: f.includeThirdParty,
+    showValues: f.showValues,
   };
 }
 
@@ -395,9 +508,11 @@ export function useMyInUseItems() {
 
 export const inUseSheetApi = {
   /** Confirmă primirea pozițiilor date (toate cele proprii, fără listă); o confirmare pe poziție și an. */
-  confirm: async (recordIds: readonly number[] | null) => unwrap(await api.POST('/api/fixed-assets/in-use/mine/confirm', {
-    body: { recordIds: recordIds === null ? null : [...recordIds] },
-  })),
-  print: (query: Record<string, string | number | boolean>) =>
-    downloadFile('/api/fixed-assets/in-use/sheet/print', query, 'fisa-obiecte-inventar.pdf'),
+  confirm: async (recordIds: readonly number[] | null) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/in-use/mine/confirm', {
+        body: { recordIds: recordIds === null ? null : [...recordIds] },
+      }),
+    ),
+  print: (query: Record<string, string | number | boolean>) => downloadFile('/api/fixed-assets/in-use/sheet/print', query, 'fisa-obiecte-inventar.pdf'),
 };

@@ -1,37 +1,106 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderRow } from './ordersApi';
 import { printTotals } from './ReceiptPrintPage';
-import { NoteStatus, ReceiptStatus, acceptedOf, acceptedValue, qtyPatch, canPrint, hasDifference, isCounting, isEditable, netByCurrency, todayRows, type DeliveryNoteRow, type ReceiptRow } from './receiptsApi';
+import {
+  NoteStatus,
+  ReceiptStatus,
+  acceptedOf,
+  acceptedValue,
+  qtyPatch,
+  canPrint,
+  hasDifference,
+  isCounting,
+  isEditable,
+  netByCurrency,
+  todayRows,
+  type DeliveryNoteRow,
+  type ReceiptRow,
+} from './receiptsApi';
 
-const order = (over: Partial<OrderRow>): OrderRow => ({
-  id: 1, number: 'CF 1', docDate: '2026-11-01', partnerId: 1, partnerName: 'Furnizor', buyerUserId: 1, currencyCode: 'RON', status: 6, revision: 0, confirmationRequired: false,
-  netAmount: 10, netAmountRon: 10, totalAmount: 12, sentAt: null, requiredLevel: 0, currentLevel: 0, nextExpectedDate: '2026-11-27', receivedPct: 0, invoicedPct: 0, isOverdue: false,
-  rowVersion: 'AA==', ...over,
-} as OrderRow);
+const order = (over: Partial<OrderRow>): OrderRow =>
+  ({
+    id: 1,
+    number: 'CF 1',
+    docDate: '2026-11-01',
+    partnerId: 1,
+    partnerName: 'Furnizor',
+    buyerUserId: 1,
+    currencyCode: 'RON',
+    status: 6,
+    revision: 0,
+    confirmationRequired: false,
+    netAmount: 10,
+    netAmountRon: 10,
+    totalAmount: 12,
+    sentAt: null,
+    requiredLevel: 0,
+    currentLevel: 0,
+    nextExpectedDate: '2026-11-27',
+    receivedPct: 0,
+    invoicedPct: 0,
+    isOverdue: false,
+    rowVersion: 'AA==',
+    ...over,
+  }) as OrderRow;
 
-const note = (over: Partial<DeliveryNoteRow>): DeliveryNoteRow => ({
-  id: 5, number: 'AV 5', partnerId: 1, partnerName: 'Furnizor', warehouseId: 2, supplierDocNo: 'IC 5530', supplierDocDate: '2026-11-26', arrivedAt: '2026-11-26T18:40:00',
-  status: NoteStatus.arrived, transportUit: null, qtyBase: 10, receivedBase: 0, rowVersion: 'AA==', ...over,
-} as DeliveryNoteRow);
+const note = (over: Partial<DeliveryNoteRow>): DeliveryNoteRow =>
+  ({
+    id: 5,
+    number: 'AV 5',
+    partnerId: 1,
+    partnerName: 'Furnizor',
+    warehouseId: 2,
+    supplierDocNo: 'IC 5530',
+    supplierDocDate: '2026-11-26',
+    arrivedAt: '2026-11-26T18:40:00',
+    status: NoteStatus.arrived,
+    transportUit: null,
+    qtyBase: 10,
+    receivedBase: 0,
+    rowVersion: 'AA==',
+    ...over,
+  }) as DeliveryNoteRow;
 
-const receipt = (over: Partial<ReceiptRow>): ReceiptRow => ({
-  id: 9, number: null, partnerId: 1, partnerName: 'Furnizor', warehouseId: 2, receiptDate: '2026-11-27', status: ReceiptStatus.draft, currencyCode: 'RON', netAmount: 100,
-  netAmountRon: 100, vatAmountRon: 19, supplierDocNo: 'IC 5530', invoicedPct: 0, rowVersion: 'AA==', ...over,
-} as ReceiptRow);
+const receipt = (over: Partial<ReceiptRow>): ReceiptRow =>
+  ({
+    id: 9,
+    number: null,
+    partnerId: 1,
+    partnerName: 'Furnizor',
+    warehouseId: 2,
+    receiptDate: '2026-11-27',
+    status: ReceiptStatus.draft,
+    currencyCode: 'RON',
+    netAmount: 100,
+    netAmountRon: 100,
+    vatAmountRon: 19,
+    supplierDocNo: 'IC 5530',
+    invoicedPct: 0,
+    rowVersion: 'AA==',
+    ...over,
+  }) as ReceiptRow;
 
 describe('todayRows (a4-01)', () => {
   const today = '2026-11-27';
 
   it('arata comenzile asteptate azi sau intarziate si ascunde pe cele viitoare, inchise sau in ciorna', () => {
-    const rows = todayRows([
-      order({ id: 1, nextExpectedDate: '2026-11-27' }),
-      order({ id: 2, nextExpectedDate: '2026-11-23' }),
-      order({ id: 3, nextExpectedDate: '2026-11-28' }),
-      order({ id: 4, status: 4 }),
-      order({ id: 5, status: 1 }),
-      order({ id: 6, nextExpectedDate: null }),
-    ], [], [], today);
-    expect(rows.map((r) => [r.id, r.state])).toEqual([[2, 'overdue'], [1, 'expected']]);
+    const rows = todayRows(
+      [
+        order({ id: 1, nextExpectedDate: '2026-11-27' }),
+        order({ id: 2, nextExpectedDate: '2026-11-23' }),
+        order({ id: 3, nextExpectedDate: '2026-11-28' }),
+        order({ id: 4, status: 4 }),
+        order({ id: 5, status: 1 }),
+        order({ id: 6, nextExpectedDate: null }),
+      ],
+      [],
+      [],
+      today,
+    );
+    expect(rows.map((r) => [r.id, r.state])).toEqual([
+      [2, 'overdue'],
+      [1, 'expected'],
+    ]);
     expect(rows[0]?.daysLate).toBe(4);
   });
 
@@ -41,14 +110,22 @@ describe('todayRows (a4-01)', () => {
   });
 
   it('avizul sosit, fara NIR, ramane; avizele recepționate sau anulate dispar; NIR-ul validat nu e „in lucru”', () => {
-    const rows = todayRows([], [note({ id: 1 }), note({ id: 2, status: NoteStatus.received }), note({ id: 3, status: NoteStatus.cancelled })],
-      [receipt({ id: 9, status: ReceiptStatus.validated, number: 'NIR 4492' })], today);
+    const rows = todayRows(
+      [],
+      [note({ id: 1 }), note({ id: 2, status: NoteStatus.received }), note({ id: 3, status: NoteStatus.cancelled })],
+      [receipt({ id: 9, status: ReceiptStatus.validated, number: 'NIR 4492' })],
+      today,
+    );
     expect(rows.map((r) => r.key)).toEqual(['n1']);
   });
 
   it('ordoneaza: intarziate, NIR in numarare, ciorne, avize, asteptate', () => {
-    const rows = todayRows([order({ id: 1 }), order({ id: 2, nextExpectedDate: '2026-11-20' })], [note({ id: 3 })],
-      [receipt({ id: 4, status: ReceiptStatus.counting, supplierDocNo: 'X' }), receipt({ id: 5, supplierDocNo: 'Y' })], today);
+    const rows = todayRows(
+      [order({ id: 1 }), order({ id: 2, nextExpectedDate: '2026-11-20' })],
+      [note({ id: 3 })],
+      [receipt({ id: 4, status: ReceiptStatus.counting, supplierDocNo: 'X' }), receipt({ id: 5, supplierDocNo: 'Y' })],
+      today,
+    );
     expect(rows.map((r) => r.state)).toEqual(['overdue', 'counting', 'draft', 'noteArrived', 'expected']);
   });
 });
@@ -76,17 +153,29 @@ describe('reguli ale NIR-ului', () => {
   });
 
   it('totalurile tiparite iau doar liniile cu marfa acceptata', () => {
-    const totals = printTotals({ lines: [
-      { acceptedQty: 196, netAmountRon: 7546, vatAmountRon: 1433.74 }, { acceptedQty: 0, netAmountRon: 154, vatAmountRon: 29.26 }, { acceptedQty: 948, netAmountRon: 3886.8, vatAmountRon: 738.49 },
-    ] as never });
+    const totals = printTotals({
+      lines: [
+        { acceptedQty: 196, netAmountRon: 7546, vatAmountRon: 1433.74 },
+        { acceptedQty: 0, netAmountRon: 154, vatAmountRon: 29.26 },
+        { acceptedQty: 948, netAmountRon: 3886.8, vatAmountRon: 738.49 },
+      ] as never,
+    });
     expect(totals.net).toBeCloseTo(11432.8, 2);
     expect(totals.vat).toBeCloseTo(2172.23, 2);
     expect(totals.gross).toBeCloseTo(13605.03, 2);
   });
 
   it('valorile se aduna pe monede, nu intre monede', () => {
-    expect(netByCurrency([{ currencyCode: 'RON', netAmount: 10 }, { currencyCode: 'EUR', netAmount: 5 }, { currencyCode: 'RON', netAmount: 2.5 }]))
-      .toEqual([{ currency: 'EUR', amount: 5 }, { currency: 'RON', amount: 12.5 }]);
+    expect(
+      netByCurrency([
+        { currencyCode: 'RON', netAmount: 10 },
+        { currencyCode: 'EUR', netAmount: 5 },
+        { currencyCode: 'RON', netAmount: 2.5 },
+      ]),
+    ).toEqual([
+      { currency: 'EUR', amount: 5 },
+      { currency: 'RON', amount: 12.5 },
+    ]);
   });
 });
 

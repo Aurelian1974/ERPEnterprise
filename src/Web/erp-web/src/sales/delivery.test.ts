@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { reportLines } from './ConsignmentPage';
-import { freeQty, loadPct, orderPicks, receiptIssues, reversalPicks, uninvoicedByCustomer, type ConsignmentStock, type NoteLine, type OrderDetail, type Uninvoiced } from './deliveryApi';
+import {
+  freeQty,
+  loadPct,
+  orderPicks,
+  receiptIssues,
+  reversalPicks,
+  uninvoicedByCustomer,
+  type ConsignmentStock,
+  type NoteLine,
+  type OrderDetail,
+  type Uninvoiced,
+} from './deliveryApi';
 import { manualNoteErrors } from './DeliveryNotesPages';
 import { pickPayload } from './DeliveryOrdersPages';
 import { ruleErrors } from './DeliverySettingsTab';
@@ -39,7 +50,10 @@ describe('stornarea si confirmarea avizului', () => {
 
 describe('pregatirea dispozitiei (V4 3.3)', () => {
   const order = {
-    lines: [{ id: 1, qtyRequested: 10, differenceReasonId: null }, { id: 2, qtyRequested: 4, differenceReasonId: null }],
+    lines: [
+      { id: 1, qtyRequested: 10, differenceReasonId: null },
+      { id: 2, qtyRequested: 4, differenceReasonId: null },
+    ],
     picks: [
       { id: 11, lineId: 1, lotId: 5, serialId: null, lotCode: 'L5', expiryDate: null, qtyProposed: 6, qtyPicked: null },
       { id: 12, lineId: 1, lotId: 6, serialId: null, lotCode: 'L6', expiryDate: null, qtyProposed: 4, qtyPicked: null },
@@ -78,17 +92,33 @@ describe('planul, avizele nefacturate, consignatia', () => {
       { partnerId: 1, partnerName: 'A', totalAmountRon: 20.1, alertKind: 1 },
     ] as unknown as Uninvoiced[];
     const groups = uninvoicedByCustomer(rows);
-    expect(groups.map((g) => [g.partnerId, g.totalRon, g.alert])).toEqual([[2, 50, 2], [1, 120.1, 1]]);
+    expect(groups.map((g) => [g.partnerId, g.totalRon, g.alert])).toEqual([
+      [2, 50, 2],
+      [1, 120.1, 1],
+    ]);
   });
 
   it('raportul de consum ignora golurile si refuza peste disponibil', () => {
-    const stock = [{ itemVariantId: 1, availableQtyBase: 5 }, { itemVariantId: 2, availableQtyBase: 3 }, { itemVariantId: 3, availableQtyBase: 3 }] as unknown as ConsignmentStock[];
+    const stock = [
+      { itemVariantId: 1, availableQtyBase: 5 },
+      { itemVariantId: 2, availableQtyBase: 3 },
+      { itemVariantId: 3, availableQtyBase: 3 },
+    ] as unknown as ConsignmentStock[];
     expect(reportLines(stock, { 1: '2', 2: '4', 3: ' ' })).toEqual({ lines: [{ itemVariantId: 1, qtyBase: 2 }], bad: [2] });
   });
 
   it('avizul fara comanda si de consignatie', () => {
-    const base = { partner: { id: 1, name: 'A' }, warehouseId: 2, consignmentWarehouseId: undefined, docDate: '2026-12-04', vehicleNo: '', driverName: '', printValues: true, note: '',
-      lines: [{ key: 1, variant: { id: 3, label: 'X' }, qty: '2', price: '', discount: '' }] };
+    const base = {
+      partner: { id: 1, name: 'A' },
+      warehouseId: 2,
+      consignmentWarehouseId: undefined,
+      docDate: '2026-12-04',
+      vehicleNo: '',
+      driverName: '',
+      printValues: true,
+      note: '',
+      lines: [{ key: 1, variant: { id: 3, label: 'X' }, qty: '2', price: '', discount: '' }],
+    };
     expect(manualNoteErrors(base, false)).toEqual({ partner: false, warehouse: false, consignment: false, lines: false });
     expect(manualNoteErrors(base, true).consignment).toBe(true);
     expect(manualNoteErrors({ ...base, consignmentWarehouseId: 2 }, true).consignment).toBe(true);
@@ -96,8 +126,20 @@ describe('planul, avizele nefacturate, consignatia', () => {
   });
 
   it('regula e-Transport: cod, praguri, perioada', () => {
-    const value = { id: null, code: 'R', name: 'Regula', scope: 1, cnCodePrefixes: null, minGrossWeightKg: 0, minValueRon: 0, thresholdBasis: 1,
-      validFrom: '2026-01-01', validTo: null, isActive: true, rowVersion: null };
+    const value = {
+      id: null,
+      code: 'R',
+      name: 'Regula',
+      scope: 1,
+      cnCodePrefixes: null,
+      minGrossWeightKg: 0,
+      minValueRon: 0,
+      thresholdBasis: 1,
+      validFrom: '2026-01-01',
+      validTo: null,
+      isActive: true,
+      rowVersion: null,
+    };
     expect(ruleErrors({ value, weight: '500', amount: '10000' })).toEqual([]);
     expect(ruleErrors({ value: { ...value, code: ' ' }, weight: '-1', amount: '0' })).toEqual(['required', 'threshold']);
     expect(ruleErrors({ value: { ...value, validTo: '2025-12-31' }, weight: '0', amount: '0' })).toEqual(['period']);

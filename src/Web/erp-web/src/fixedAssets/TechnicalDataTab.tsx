@@ -151,17 +151,23 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
     setServerErrors({});
     setSaving(true);
     try {
-      unwrap(await api.PUT('/api/fixed-assets/assets/{id}/technical-data', {
-        params: { path: { id: asset.id } },
-        body: { id: asset.id, values: technicalValues(draft, definitions), rowVersion: asset.rowVersion },
-      }));
+      unwrap(
+        await api.PUT('/api/fixed-assets/assets/{id}/technical-data', {
+          params: { path: { id: asset.id } },
+          body: { id: asset.id, values: technicalValues(draft, definitions), rowVersion: asset.rowVersion },
+        }),
+      );
       await queryClient.invalidateQueries({ queryKey: assetKeys.all });
       notify(t('fa.tech.saved'));
     } catch (e) {
-      const fields = e instanceof ApiError
-        ? Object.fromEntries(Object.entries(e.fieldErrors).filter(([key]) => key.startsWith('properties.'))
-          .map(([key, messages]) => [key.slice('properties.'.length), messages.join(' ')]))
-        : {};
+      const fields =
+        e instanceof ApiError
+          ? Object.fromEntries(
+              Object.entries(e.fieldErrors)
+                .filter(([key]) => key.startsWith('properties.'))
+                .map(([key, messages]) => [key.slice('properties.'.length), messages.join(' ')]),
+            )
+          : {};
       setServerErrors(fields);
       if (Object.keys(fields).length === 0) {
         setError(problemMessage(e));
@@ -176,11 +182,20 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
     const raw = draft[d.id];
     const value = scalar(raw);
     const invalid = errors[d.id] !== undefined || serverErrors[d.id] !== undefined;
-    const options = data.options.filter((o) => o.propertyDefinitionId === d.id && (o.isActive || String(o.id) === value
-      || (Array.isArray(raw) && raw.includes(String(o.id)))));
+    const options = data.options.filter(
+      (o) => o.propertyDefinitionId === d.id && (o.isActive || String(o.id) === value || (Array.isArray(raw) && raw.includes(String(o.id)))),
+    );
     switch (d.dataType) {
       case DataType.Number:
-        return <input className="cell-input num" inputMode="decimal" value={typeof raw === 'string' ? raw : ''} aria-invalid={invalid} onChange={(e) => set(d.id, e.target.value)} />;
+        return (
+          <input
+            className="cell-input num"
+            inputMode="decimal"
+            value={typeof raw === 'string' ? raw : ''}
+            aria-invalid={invalid}
+            onChange={(e) => set(d.id, e.target.value)}
+          />
+        );
       case DataType.Date:
         return <DateInput value={value} onChange={(next) => set(d.id, next)} aria-label={d.name} />;
       case DataType.Bool:
@@ -197,8 +212,16 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
           <select className="cell-input" value={value} aria-invalid={invalid} onChange={(e) => set(d.id, e.target.value)}>
             <option value="">—</option>
             {d.dataType === DataType.List
-              ? options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)
-              : data.users.map((u) => <option key={u.id} value={u.id}>{u.displayName}</option>)}
+              ? options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))
+              : data.users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.displayName}
+                  </option>
+                ))}
           </select>
         );
       case DataType.MultiList: {
@@ -207,15 +230,27 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
           <span className="chips-row">
             {options.map((o) => (
               <label key={o.id} className="check inline">
-                <input type="checkbox" checked={chosen.includes(String(o.id))}
-                  onChange={(e) => set(d.id, e.target.checked ? [...chosen, String(o.id)] : chosen.filter((x) => x !== String(o.id)))} />{o.label}
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(String(o.id))}
+                  onChange={(e) => set(d.id, e.target.checked ? [...chosen, String(o.id)] : chosen.filter((x) => x !== String(o.id)))}
+                />
+                {o.label}
               </label>
             ))}
           </span>
         );
       }
       default:
-        return <input className="cell-input" value={typeof raw === 'string' ? raw : ''} maxLength={1000} aria-invalid={invalid} onChange={(e) => set(d.id, e.target.value)} />;
+        return (
+          <input
+            className="cell-input"
+            value={typeof raw === 'string' ? raw : ''}
+            maxLength={1000}
+            aria-invalid={invalid}
+            onChange={(e) => set(d.id, e.target.value)}
+          />
+        );
     }
   };
 
@@ -227,16 +262,23 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
           <section key={section} aria-label={section}>
             <h3 className="section">{section}</h3>
             <div className="cols3">
-              {definitions.filter((d) => d.section === section).map((d) => {
-                const local = errors[d.id];
-                const message = serverErrors[d.id] ?? (local === undefined ? undefined : t(local));
-                return (
-                  <label key={d.id} className="stacked">{d.isRequired ? `${d.name} *` : d.name}
-                    {input(d)}
-                    {message !== undefined && <span className="field-error" role="alert">{message}</span>}
-                  </label>
-                );
-              })}
+              {definitions
+                .filter((d) => d.section === section)
+                .map((d) => {
+                  const local = errors[d.id];
+                  const message = serverErrors[d.id] ?? (local === undefined ? undefined : t(local));
+                  return (
+                    <label key={d.id} className="stacked">
+                      {d.isRequired ? `${d.name} *` : d.name}
+                      {input(d)}
+                      {message !== undefined && (
+                        <span className="field-error" role="alert">
+                          {message}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
             </div>
           </section>
         ))}
@@ -244,7 +286,9 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
       <ErrorBanner message={error} />
       {canEdit && (
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>{t('common.cancel')}</button>
+          <button type="button" className="btn ghost" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+            {t('common.cancel')}
+          </button>
           <button type="button" className="btn primary" disabled={!dirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
             {t('common.save')}
           </button>

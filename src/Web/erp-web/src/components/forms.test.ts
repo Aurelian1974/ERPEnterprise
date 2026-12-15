@@ -14,7 +14,11 @@ describe('formulare', () => {
   });
 
   it('erorile fără câmp în formular apar în banner cu textul lor', () => {
-    const error = new ApiError(400, { title: 'Datele trimise nu sunt valide.', code: 'CORE_VALIDATION', errors: { 'lines[0].factorToBase': ['UM de bază are factorul 1.'] } });
+    const error = new ApiError(400, {
+      title: 'Datele trimise nu sunt valide.',
+      code: 'CORE_VALIDATION',
+      errors: { 'lines[0].factorToBase': ['UM de bază are factorul 1.'] },
+    });
     expect(applyServerErrors(error, vi.fn(), ['code'])).toBe('UM de bază are factorul 1.');
   });
 

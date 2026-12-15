@@ -34,7 +34,16 @@ interface Row {
 }
 
 let rowKey = 0;
-const emptyRow = (side: number): Row => ({ key: ++rowKey, accountCode: '', side, amountRon: '', partner: undefined, costCenterId: undefined, projectId: undefined, description: '' });
+const emptyRow = (side: number): Row => ({
+  key: ++rowKey,
+  accountCode: '',
+  side,
+  amountRon: '',
+  partner: undefined,
+  costCenterId: undefined,
+  projectId: undefined,
+  description: '',
+});
 
 /**
  * Contabilitate › Nota manuala (02.02, C2 3.8, 4.3; macheta c2-02): jurnalul, data contabila, justificativul si liniile, cu echilibrul si
@@ -50,7 +59,17 @@ export function ManualEntryPage() {
     queryFn: async () => unwrap(await api.GET('/api/finance/journal-entries/{id}', { params: { path: { id: entryId ?? 0 } } })),
   });
   if (entryId !== undefined && existing.data === undefined) {
-    return <div className="page">{existing.isError ? <LoadError message={existing.error.message} onRetry={() => void existing.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>}</div>;
+    return (
+      <div className="page">
+        {existing.isError ? (
+          <LoadError message={existing.error.message} onRetry={() => void existing.refetch()} />
+        ) : (
+          <p role="status" className="muted">
+            {t('app.loading')}
+          </p>
+        )}
+      </div>
+    );
   }
   return <Editor key={entryId ?? 0} entry={existing.data} />;
 }
@@ -70,35 +89,65 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
   const [date, setDate] = useState(entry?.accountingDate ?? todayIso());
   const [description, setDescription] = useState(entry?.description ?? '');
   const [documentRef, setDocumentRef] = useState(entry?.sourceDocumentNumber ?? '');
-  const [rows, setRows] = useState<Row[]>(() => entry === undefined ? [emptyRow(1), emptyRow(2)] : entry.lines.map((l) => ({
-    key: ++rowKey, accountCode: l.accountCode, side: l.side, amountRon: l.amountRon,
-    partner: l.partnerId == null ? undefined : { id: l.partnerId, name: l.partnerName ?? String(l.partnerId) }, costCenterId: l.costCenterId ?? undefined,
-    projectId: l.projectId ?? undefined, description: l.description ?? '',
-  })));
+  const [rows, setRows] = useState<Row[]>(() =>
+    entry === undefined
+      ? [emptyRow(1), emptyRow(2)]
+      : entry.lines.map((l) => ({
+          key: ++rowKey,
+          accountCode: l.accountCode,
+          side: l.side,
+          amountRon: l.amountRon,
+          partner: l.partnerId == null ? undefined : { id: l.partnerId, name: l.partnerName ?? String(l.partnerId) },
+          costCenterId: l.costCenterId ?? undefined,
+          projectId: l.projectId ?? undefined,
+          description: l.description ?? '',
+        })),
+  );
   const [error, setError] = useState<string | undefined>();
   const journal = journalId ?? journals.data?.find((j) => j.code === 'DV')?.id;
   const totals = balance(rows);
   const unknown = rows.filter((r) => r.accountCode.trim() !== '' && !postable.has(r.accountCode.trim()));
-  const update = (key: number, change: Partial<Row>) => setRows((all) => all.map((r) => r.key === key ? { ...r, ...change } : r));
+  const update = (key: number, change: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
 
   const save = exclusive(async (validate: boolean) => {
     setError(undefined);
-    const lines = rows.filter((r) => r.accountCode.trim() !== '' || r.amountRon.trim() !== '').map((r) => ({
-      accountId: postable.get(r.accountCode.trim())?.id ?? 0, side: r.side, amountRon: fromCents(toCents(r.amountRon) ?? 0), partnerId: r.partner?.id ?? null,
-      costCenterId: r.costCenterId ?? null, projectId: r.projectId ?? null, description: r.description.trim() === '' ? null : r.description.trim(),
-    }));
+    const lines = rows
+      .filter((r) => r.accountCode.trim() !== '' || r.amountRon.trim() !== '')
+      .map((r) => ({
+        accountId: postable.get(r.accountCode.trim())?.id ?? 0,
+        side: r.side,
+        amountRon: fromCents(toCents(r.amountRon) ?? 0),
+        partnerId: r.partner?.id ?? null,
+        costCenterId: r.costCenterId ?? null,
+        projectId: r.projectId ?? null,
+        description: r.description.trim() === '' ? null : r.description.trim(),
+      }));
     if (journal === undefined || unknown.length > 0 || lines.some((l) => l.accountId === 0)) {
       setError(t('manual.fixAccounts'));
       return;
     }
     try {
-      const body = { id: entry?.id ?? null, journalId: journal, accountingDate: date, description: description.trim() === '' ? null : description.trim(),
-        documentRef: documentRef.trim() === '' ? null : documentRef.trim(), lines, isReclassification: false, rowVersion: entry?.rowVersion ?? null };
-      const saved = entry === undefined
-        ? unwrap(await api.POST('/api/finance/journal-entries', { body }))
-        : unwrap(await api.PUT('/api/finance/journal-entries/{id}', { params: { path: { id: entry.id } }, body }));
+      const body = {
+        id: entry?.id ?? null,
+        journalId: journal,
+        accountingDate: date,
+        description: description.trim() === '' ? null : description.trim(),
+        documentRef: documentRef.trim() === '' ? null : documentRef.trim(),
+        lines,
+        isReclassification: false,
+        rowVersion: entry?.rowVersion ?? null,
+      };
+      const saved =
+        entry === undefined
+          ? unwrap(await api.POST('/api/finance/journal-entries', { body }))
+          : unwrap(await api.PUT('/api/finance/journal-entries/{id}', { params: { path: { id: entry.id } }, body }));
       if (validate) {
-        unwrap(await api.POST('/api/finance/journal-entries/{id}/validate', { params: { path: { id: saved.id } }, body: { id: saved.id, rowVersion: saved.rowVersion } }));
+        unwrap(
+          await api.POST('/api/finance/journal-entries/{id}/validate', {
+            params: { path: { id: saved.id } },
+            body: { id: saved.id, rowVersion: saved.rowVersion },
+          }),
+        );
       }
       notify(t(validate ? 'entry.validated' : 'manual.saved'));
       await queryClient.invalidateQueries({ queryKey: entryKeys.all });
@@ -110,76 +159,209 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.journalEntries')} › {t('manual.title')}</div>
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.journalEntries')} › {t('manual.title')}
+      </div>
       <div className="head">
-        <div><h1>{entry?.displayNumber ?? t('manual.title')}</h1><div className="sub2">{t('manual.subtitle')}</div></div>
+        <div>
+          <h1>{entry?.displayNumber ?? t('manual.title')}</h1>
+          <div className="sub2">{t('manual.subtitle')}</div>
+        </div>
       </div>
       <section className="card settings-form">
         <div className="row-between">
-          <label>{t('entry.journal')}
+          <label>
+            {t('entry.journal')}
             <select className="cell-input" value={journal ?? ''} onChange={(e) => setJournalId(Number(e.target.value))}>
-              {(journals.data ?? []).map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}
+              {(journals.data ?? []).map((j) => (
+                <option key={j.id} value={j.id}>
+                  {j.code} · {j.name}
+                </option>
+              ))}
             </select>
           </label>
-          <label>{t('manual.date')}<DateInput value={date} onChange={setDate} /></label>
-          <label>{t('manual.documentRef')}<input className="cell-input" maxLength={50} value={documentRef} onChange={(e) => setDocumentRef(e.target.value)} /></label>
+          <label>
+            {t('manual.date')}
+            <DateInput value={date} onChange={setDate} />
+          </label>
+          <label>
+            {t('manual.documentRef')}
+            <input className="cell-input" maxLength={50} value={documentRef} onChange={(e) => setDocumentRef(e.target.value)} />
+          </label>
         </div>
-        <label>{t('manual.description')}<input className="cell-input wide-input" maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        <label>
+          {t('manual.description')}
+          <input className="cell-input wide-input" maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
       </section>
       <section className="card" aria-label={t('manual.lines')}>
-        <datalist id="postable-accounts">{[...postable.values()].map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
+        <datalist id="postable-accounts">
+          {[...postable.values()].map((a) => (
+            <option key={a.id} value={a.code}>
+              {a.name}
+            </option>
+          ))}
+        </datalist>
         <table className="partner-list cash-list">
-          <thead><tr><th scope="col">{t('entry.account')}</th><th scope="col">{t('manual.side')}</th><th scope="col" className="num">{t('manual.amount')}</th>
-            <th scope="col">{t('manual.partner')}</th><th scope="col">{t('manual.costCenter')}</th><th scope="col">{t('manual.project')}</th><th scope="col">{t('manual.lineText')}</th><th scope="col" /></tr></thead>
-          <tbody>{rows.map((r) => {
-            const account = postable.get(r.accountCode.trim());
-            return (
-              <tr key={r.key}>
-                <td><input className="cell-input mono" list="postable-accounts" aria-label={t('entry.account')} value={r.accountCode}
-                  onChange={(e) => update(r.key, { accountCode: e.target.value })} />
-                  <div className="muted small">{account?.name ?? (r.accountCode.trim() === '' ? '' : t('manual.unknownAccount'))}</div></td>
-                <td><select className="cell-input" aria-label={t('manual.side')} value={r.side} onChange={(e) => update(r.key, { side: Number(e.target.value) })}>
-                  <option value={1}>{t('entry.debit')}</option><option value={2}>{t('entry.credit')}</option></select></td>
-                <td><input className="cell-input num" aria-label={t('manual.amount')} inputMode="decimal" value={r.amountRon}
-                  onChange={(e) => update(r.key, { amountRon: e.target.value })} /></td>
-                <td><PartnerPicker value={r.partner} placeholder={t('manual.partner')} onChange={(p) => update(r.key, { partner: p })} /></td>
-                <td><select className="cell-input" aria-label={t('manual.costCenter')} value={r.costCenterId ?? ''}
-                  onChange={(e) => update(r.key, { costCenterId: e.target.value === '' ? undefined : Number(e.target.value) })}>
-                  <option value="" />{(centers.data?.values ?? []).map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</select></td>
-                <td><select className="cell-input" aria-label={t('manual.project')} value={r.projectId ?? ''}
-                  onChange={(e) => update(r.key, { projectId: e.target.value === '' ? undefined : Number(e.target.value) })}>
-                  <option value="" />{(projects.data?.values ?? []).map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</select></td>
-                <td><input className="cell-input" aria-label={t('manual.lineText')} maxLength={400} value={r.description}
-                  onChange={(e) => update(r.key, { description: e.target.value })} /></td>
-                <td><button type="button" className="btn small" aria-label={t('entry.delete')} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}><X size={14} aria-hidden="true" /></button></td>
-              </tr>
-            );
-          })}</tbody>
+          <thead>
+            <tr>
+              <th scope="col">{t('entry.account')}</th>
+              <th scope="col">{t('manual.side')}</th>
+              <th scope="col" className="num">
+                {t('manual.amount')}
+              </th>
+              <th scope="col">{t('manual.partner')}</th>
+              <th scope="col">{t('manual.costCenter')}</th>
+              <th scope="col">{t('manual.project')}</th>
+              <th scope="col">{t('manual.lineText')}</th>
+              <th scope="col" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const account = postable.get(r.accountCode.trim());
+              return (
+                <tr key={r.key}>
+                  <td>
+                    <input
+                      className="cell-input mono"
+                      list="postable-accounts"
+                      aria-label={t('entry.account')}
+                      value={r.accountCode}
+                      onChange={(e) => update(r.key, { accountCode: e.target.value })}
+                    />
+                    <div className="muted small">{account?.name ?? (r.accountCode.trim() === '' ? '' : t('manual.unknownAccount'))}</div>
+                  </td>
+                  <td>
+                    <select
+                      className="cell-input"
+                      aria-label={t('manual.side')}
+                      value={r.side}
+                      onChange={(e) => update(r.key, { side: Number(e.target.value) })}
+                    >
+                      <option value={1}>{t('entry.debit')}</option>
+                      <option value={2}>{t('entry.credit')}</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      className="cell-input num"
+                      aria-label={t('manual.amount')}
+                      inputMode="decimal"
+                      value={r.amountRon}
+                      onChange={(e) => update(r.key, { amountRon: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <PartnerPicker value={r.partner} placeholder={t('manual.partner')} onChange={(p) => update(r.key, { partner: p })} />
+                  </td>
+                  <td>
+                    <select
+                      className="cell-input"
+                      aria-label={t('manual.costCenter')}
+                      value={r.costCenterId ?? ''}
+                      onChange={(e) => update(r.key, { costCenterId: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    >
+                      <option value="" />
+                      {(centers.data?.values ?? []).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <select
+                      className="cell-input"
+                      aria-label={t('manual.project')}
+                      value={r.projectId ?? ''}
+                      onChange={(e) => update(r.key, { projectId: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    >
+                      <option value="" />
+                      {(projects.data?.values ?? []).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      className="cell-input"
+                      aria-label={t('manual.lineText')}
+                      maxLength={400}
+                      value={r.description}
+                      onChange={(e) => update(r.key, { description: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn small"
+                      aria-label={t('entry.delete')}
+                      onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
         </table>
         <div className="actions">
-          <button type="button" className="btn" onClick={() => setRows((all) => [...all, emptyRow(1)])}>{t('manual.addDebit')}</button>
-          <button type="button" className="btn" onClick={() => setRows((all) => [...all, emptyRow(2)])}>{t('manual.addCredit')}</button>
+          <button type="button" className="btn" onClick={() => setRows((all) => [...all, emptyRow(1)])}>
+            {t('manual.addDebit')}
+          </button>
+          <button type="button" className="btn" onClick={() => setRows((all) => [...all, emptyRow(2)])}>
+            {t('manual.addCredit')}
+          </button>
         </div>
         <div className="kpi-row">
-          <div className="kpi"><div className="kpi-label">{t('entry.debit')}</div><div className="kpi-value">{formatAmount(fromCents(totals.debit))}</div></div>
-          <div className="kpi"><div className="kpi-label">{t('entry.credit')}</div><div className="kpi-value">{formatAmount(fromCents(totals.credit))}</div></div>
-          <div className="kpi"><div className="kpi-label">{t('manual.difference')}</div>
-            <div className={totals.difference === 0 ? 'kpi-value ok' : 'kpi-value bad'}>{formatAmount(fromCents(totals.difference))}</div></div>
+          <div className="kpi">
+            <div className="kpi-label">{t('entry.debit')}</div>
+            <div className="kpi-value">{formatAmount(fromCents(totals.debit))}</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-label">{t('entry.credit')}</div>
+            <div className="kpi-value">{formatAmount(fromCents(totals.credit))}</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-label">{t('manual.difference')}</div>
+            <div className={totals.difference === 0 ? 'kpi-value ok' : 'kpi-value bad'}>{formatAmount(fromCents(totals.difference))}</div>
+          </div>
         </div>
-        <pre className="entry-formula">{formula(rows.filter((r) => postable.has(r.accountCode.trim())).map((r) => ({ ...r, accountCode: r.accountCode.trim() }))).join('\n')}</pre>
+        <pre className="entry-formula">
+          {formula(rows.filter((r) => postable.has(r.accountCode.trim())).map((r) => ({ ...r, accountCode: r.accountCode.trim() }))).join('\n')}
+        </pre>
         <p className="muted small">{t('manual.checksHint')}</p>
         {user.permissions.includes('Fin.Account.View') && (
-          <AltEffectPanel date={date} companyId={user.companyId} lines={rows.filter((r) => postable.has(r.accountCode.trim())).map((r) => ({
-            accountCode: r.accountCode.trim(), side: r.side, partnerId: r.partner?.id, costCenterId: r.costCenterId, projectId: r.projectId,
-          }))} />
+          <AltEffectPanel
+            date={date}
+            companyId={user.companyId}
+            lines={rows
+              .filter((r) => postable.has(r.accountCode.trim()))
+              .map((r) => ({
+                accountCode: r.accountCode.trim(),
+                side: r.side,
+                partnerId: r.partner?.id,
+                costCenterId: r.costCenterId,
+                projectId: r.projectId,
+              }))}
+          />
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <button type="button" className="btn" onClick={() => void navigate('/finante/contabilitate/note')}>{t('common.cancel')}</button>
-          <button type="button" className="btn" onClick={() => void save(false)}>{t('manual.saveDraft')}</button>
+          <button type="button" className="btn" onClick={() => void navigate('/finante/contabilitate/note')}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn" onClick={() => void save(false)}>
+            {t('manual.saveDraft')}
+          </button>
           {user.permissions.includes('Fin.ManualEntry.Validate') && (
             <button type="button" className="btn primary" disabled={totals.difference !== 0 || totals.debit === 0} onClick={() => void save(true)}>
-              {t('manual.saveAndValidate')}</button>
+              {t('manual.saveAndValidate')}
+            </button>
           )}
         </div>
       </section>

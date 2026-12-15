@@ -5,7 +5,10 @@ import type { CurrentUser } from '../api/session';
 import { ConfigNav } from './ConfigPage';
 import { CONFIG_TABS } from './configTabs';
 
-const user = { modules: ['Core'], permissions: ['Core.NumberSeries.Manage', 'Core.Settings.Manage', 'Core.License.Manage', 'Fin.Treasury.Configure'] } as unknown as CurrentUser;
+const user = {
+  modules: ['Core'],
+  permissions: ['Core.NumberSeries.Manage', 'Core.Settings.Manage', 'Core.License.Manage', 'Fin.Treasury.Configure'],
+} as unknown as CurrentUser;
 const allowed = CONFIG_TABS.filter((tab) => tab.allowed(user));
 function tab(slug: string) {
   const found = allowed.find((x) => x.slug === slug);

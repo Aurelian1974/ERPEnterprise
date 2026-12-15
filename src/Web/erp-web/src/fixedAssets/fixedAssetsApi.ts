@@ -49,9 +49,13 @@ export function useDepreciationPreview(id: number | undefined, value: string, li
     queryKey: fixedAssetKeys.preview(id ?? 0, value, lifeMonths),
     enabled: id !== undefined && amount !== undefined && amount > 0 && lifeMonths > 0,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/depreciation-profiles/{id}/preview', {
-      params: { path: { id: id ?? 0 }, query: { value: amount ?? 0, lifeMonths } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/depreciation-profiles/{id}/preview', {
+          params: { path: { id: id ?? 0 }, query: { value: amount ?? 0, lifeMonths } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -133,10 +137,14 @@ export function lifeRange(min: number | null | undefined, max: number | null | u
 /** Metodele permise pe regimul fiscal dupa categoria clasei (M1 3.6), pentru afisare. */
 export function allowedTaxMethods(category: number): readonly number[] {
   switch (category) {
-    case 1: return [1];
-    case 2: return [1, 2, 3];
-    case 3: return [1, 2];
-    default: return [5];
+    case 1:
+      return [1];
+    case 2:
+      return [1, 2, 3];
+    case 3:
+      return [1, 2];
+    default:
+      return [5];
   }
 }
 
@@ -150,8 +158,11 @@ export function filterCatalog(nodes: readonly ClassificationNode[], search: stri
   const keep = new Set<number>();
   for (const node of nodes) {
     if (node.code.startsWith(term) || fold(node.name).includes(term)) {
-      for (let current: ClassificationNode | undefined = node; current !== undefined && !keep.has(current.id);
-        current = current.parentId == null ? undefined : byId.get(current.parentId)) {
+      for (
+        let current: ClassificationNode | undefined = node;
+        current !== undefined && !keep.has(current.id);
+        current = current.parentId == null ? undefined : byId.get(current.parentId)
+      ) {
         keep.add(current.id);
       }
     }

@@ -1,14 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allowsNegativeStock, filterWarehouses, holderOn, quantityForApi, quantityForInput, quantityPattern, usesLocation, usesThirdParty, WarehouseKind,
-  type WarehouseItem, type WarehouseKeepers,
+  allowsNegativeStock,
+  filterWarehouses,
+  holderOn,
+  quantityForApi,
+  quantityForInput,
+  quantityPattern,
+  usesLocation,
+  usesThirdParty,
+  WarehouseKind,
+  type WarehouseItem,
+  type WarehouseKeepers,
 } from './inventoryApi';
 import { toWarehouseBody } from './WarehousesPage';
 import { receiptDifference, toLinesBody } from './documentsApi';
 
 const row = (id: number, isActive: boolean, isBlocked: boolean): WarehouseItem => ({
-  id, code: `G${id}`, name: `Gestiune ${id}`, kind: 1, valuationBasis: 1, locationId: 1, locationName: 'Cluj', thirdPartyId: null, thirdPartyName: null,
-  negativeStockPolicy: 1, purpose: 1, dimensionValueId: id, isBlocked, isActive,
+  id,
+  code: `G${id}`,
+  name: `Gestiune ${id}`,
+  kind: 1,
+  valuationBasis: 1,
+  locationId: 1,
+  locationName: 'Cluj',
+  thirdPartyId: null,
+  thirdPartyName: null,
+  negativeStockPolicy: 1,
+  purpose: 1,
+  dimensionValueId: id,
+  isBlocked,
+  isActive,
 });
 
 describe('gestiunile (02.05, S1 3.1)', () => {
@@ -27,27 +48,83 @@ describe('gestiunile (02.05, S1 3.1)', () => {
   });
 
   it('corpul salvării păstrează doar câmpurile tipului', () => {
-    const body = toWarehouseBody({
-      kind: WarehouseKind.AtThirdParty, code: 'LA-LOG', name: 'La Logistic Alfa', locationId: 9, valuationBasis: 2, retailPriceListId: 4, thirdPartyId: 7,
-      negativeStockPolicy: 2, defaultCostCenterId: null, deliveryOrderMode: 1, returnWarehouseId: null, purpose: 2,
-    }, undefined);
+    const body = toWarehouseBody(
+      {
+        kind: WarehouseKind.AtThirdParty,
+        code: 'LA-LOG',
+        name: 'La Logistic Alfa',
+        locationId: 9,
+        valuationBasis: 2,
+        retailPriceListId: 4,
+        thirdPartyId: 7,
+        negativeStockPolicy: 2,
+        defaultCostCenterId: null,
+        deliveryOrderMode: 1,
+        returnWarehouseId: null,
+        purpose: 2,
+      },
+      undefined,
+    );
     expect(body).toMatchObject({ id: null, locationId: null, valuationBasis: 1, retailPriceListId: null, thirdPartyId: 7, negativeStockPolicy: 2, purpose: 1 });
 
-    const custody = toWarehouseBody({
-      kind: WarehouseKind.Custody, code: 'CUST-PL', name: 'Custodie', locationId: 3, valuationBasis: 1, retailPriceListId: null, thirdPartyId: 7,
-      negativeStockPolicy: 2, defaultCostCenterId: null, deliveryOrderMode: 1, returnWarehouseId: null, purpose: 1,
-    }, undefined);
+    const custody = toWarehouseBody(
+      {
+        kind: WarehouseKind.Custody,
+        code: 'CUST-PL',
+        name: 'Custodie',
+        locationId: 3,
+        valuationBasis: 1,
+        retailPriceListId: null,
+        thirdPartyId: 7,
+        negativeStockPolicy: 2,
+        defaultCostCenterId: null,
+        deliveryOrderMode: 1,
+        returnWarehouseId: null,
+        purpose: 1,
+      },
+      undefined,
+    );
     expect(custody).toMatchObject({ locationId: 3, negativeStockPolicy: 1 });
   });
 
   it('titularul la o dată vine din perioadele gestionarilor', () => {
     const keepers: WarehouseKeepers['keepers'] = [
-      { id: 1, employeeId: 10, employeeName: 'Gheorghe Ilie', role: 1, validFrom: '2026-01-01', validTo: '2026-11-14', guaranteeNote: null, handoverId: null,
-        leaveDate: null, rowVersion: 'AA==' },
-      { id: 2, employeeId: 11, employeeName: 'Mihai Stan', role: 1, validFrom: '2026-11-15', validTo: null, guaranteeNote: null, handoverId: 5,
-        leaveDate: null, rowVersion: 'AA==' },
-      { id: 3, employeeId: 12, employeeName: 'Ana Pop', role: 2, validFrom: '2026-01-01', validTo: null, guaranteeNote: null, handoverId: null,
-        leaveDate: null, rowVersion: 'AA==' },
+      {
+        id: 1,
+        employeeId: 10,
+        employeeName: 'Gheorghe Ilie',
+        role: 1,
+        validFrom: '2026-01-01',
+        validTo: '2026-11-14',
+        guaranteeNote: null,
+        handoverId: null,
+        leaveDate: null,
+        rowVersion: 'AA==',
+      },
+      {
+        id: 2,
+        employeeId: 11,
+        employeeName: 'Mihai Stan',
+        role: 1,
+        validFrom: '2026-11-15',
+        validTo: null,
+        guaranteeNote: null,
+        handoverId: 5,
+        leaveDate: null,
+        rowVersion: 'AA==',
+      },
+      {
+        id: 3,
+        employeeId: 12,
+        employeeName: 'Ana Pop',
+        role: 2,
+        validFrom: '2026-01-01',
+        validTo: null,
+        guaranteeNote: null,
+        handoverId: null,
+        leaveDate: null,
+        rowVersion: 'AA==',
+      },
     ];
     expect(holderOn(keepers, '2026-11-14')?.employeeName).toBe('Gheorghe Ilie');
     expect(holderOn(keepers, '2026-11-15')?.employeeName).toBe('Mihai Stan');
@@ -71,9 +148,12 @@ describe('gestiunile (02.05, S1 3.1)', () => {
   });
 
   it('liniile documentului circulă cu cantitatea și costul invariante', () => {
-    expect(toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '2,5', unitCost: '', lotCode: ' L2611 ', expiry: '2027-01-14', confirmNewExpiry: false }])[0])
-      .toMatchObject({ qty: '2.5', unitCost: null, uomFactor: '1', lotCode: 'L2611', expiryDate: '2027-01-14', confirmNewExpiry: false });
-    expect(toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '1', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false }])[0])
-      .toMatchObject({ lotCode: null, expiryDate: null });
+    expect(
+      toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '2,5', unitCost: '', lotCode: ' L2611 ', expiry: '2027-01-14', confirmNewExpiry: false }])[0],
+    ).toMatchObject({ qty: '2.5', unitCost: null, uomFactor: '1', lotCode: 'L2611', expiryDate: '2027-01-14', confirmNewExpiry: false });
+    expect(toLinesBody([{ itemVariantId: 4, label: 'APA', qty: '1', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false }])[0]).toMatchObject({
+      lotCode: null,
+      expiryDate: null,
+    });
   });
 });

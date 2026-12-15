@@ -56,8 +56,11 @@ export function PartnerGroupsTab() {
         {selected === undefined ? (
           <p className="muted empty-detail">{t('org.selectNode')}</p>
         ) : (
-          <GroupForm key={selected === 'new' ? 'new' : `${selected.id}-${selected.rowVersion}`} group={selected === 'new' ? undefined : selected}
-            onDone={() => setSelected(undefined)} />
+          <GroupForm
+            key={selected === 'new' ? 'new' : `${selected.id}-${selected.rowVersion}`}
+            group={selected === 'new' ? undefined : selected}
+            onDone={() => setSelected(undefined)}
+          />
         )}
       </section>
     </div>
@@ -68,27 +71,31 @@ function GroupForm({ group, onDone }: { readonly group: PartnerGroup | undefined
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: GroupValues = group === undefined
-    ? { code: '', name: '', sortOrder: 100, isActive: true }
-    : { code: group.code, name: group.name, sortOrder: group.sortOrder, isActive: group.isActive };
+  const defaults: GroupValues =
+    group === undefined
+      ? { code: '', name: '', sortOrder: 100, isActive: true }
+      : { code: group.code, name: group.name, sortOrder: group.sortOrder, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema) as Resolver<GroupValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [group?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(form.formState.isDirty);
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await partnerApi.saveGroup({ ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null });
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: partnerKeys.lookups });
-      notify(t('common.saved'));
-      onDone();
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await partnerApi.saveGroup({ ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null });
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: partnerKeys.lookups });
+        notify(t('common.saved'));
+        onDone();
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>

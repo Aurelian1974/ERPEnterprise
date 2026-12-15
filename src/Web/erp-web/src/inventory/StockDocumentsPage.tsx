@@ -6,8 +6,22 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import {
-  ApprovalStatus, approvalLabel, documentKeys, documentsApi, documentTypes, DocumentStatus, searchReceivers, splitLine, statusLabel, toLinesBody, useMovementReasons,
-  useReceiverLocations, useStockDocument, useStockDocuments, type EditorLine, type StockDocument,
+  ApprovalStatus,
+  approvalLabel,
+  documentKeys,
+  documentsApi,
+  documentTypes,
+  DocumentStatus,
+  searchReceivers,
+  splitLine,
+  statusLabel,
+  toLinesBody,
+  useMovementReasons,
+  useReceiverLocations,
+  useStockDocument,
+  useStockDocuments,
+  type EditorLine,
+  type StockDocument,
 } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
@@ -34,30 +48,40 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stockDocuments')} › {t(title)}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stockDocuments')} › {t(title)}
+      </div>
       <div className="head">
         <div>
           <h1>{t(title)}</h1>
         </div>
         <div className="actions">
-          {types.filter((type) => documentTypes[type]?.systemOnly !== true).map((type) => (
-            <button key={type} type="button" className="btn primary" onClick={() => setParams({ nou: type })}>
-              {t('inv.doc.new', { type: t(documentTypes[type]?.label ?? 'inv.doc.NI') })}
-            </button>
-          ))}
+          {types
+            .filter((type) => documentTypes[type]?.systemOnly !== true)
+            .map((type) => (
+              <button key={type} type="button" className="btn primary" onClick={() => setParams({ nou: type })}>
+                {t('inv.doc.new', { type: t(documentTypes[type]?.label ?? 'inv.doc.NI') })}
+              </button>
+            ))}
         </div>
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t(title)}>
           <div className="chips-row" role="group" aria-label={t('inv.col.status')}>
             {[undefined, DocumentStatus.Draft, DocumentStatus.Validated, DocumentStatus.Reversed].map((value) => (
-              <button key={value ?? 0} type="button" className={status === value ? 'chip on' : 'chip'} aria-pressed={status === value}
-                onClick={() => setStatus(value)}>
+              <button
+                key={value ?? 0}
+                type="button"
+                className={status === value ? 'chip on' : 'chip'}
+                aria-pressed={status === value}
+                onClick={() => setStatus(value)}
+              >
                 {value === undefined ? t('inv.filter.all') : t(statusLabel(value))}
               </button>
             ))}
           </div>
-          {list.data === undefined && (list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
+          {list.data === undefined &&
+            (list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
           {list.data !== undefined && list.data.length === 0 && <p className="muted">{t('inv.doc.empty')}</p>}
           {list.data !== undefined && list.data.length > 0 && (
             <table className="partner-list" aria-busy={list.isFetching}>
@@ -72,10 +96,14 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
                 {list.data.map((d) => (
                   <tr key={d.id} className={d.id === selected ? 'current' : ''} onClick={() => setParams({ id: String(d.id) })}>
                     <td>
-                      <button type="button" className="row-link" onClick={(e) => {
-                        e.stopPropagation();
-                        setParams({ id: String(d.id) });
-                      }}>
+                      <button
+                        type="button"
+                        className="row-link"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setParams({ id: String(d.id) });
+                        }}
+                      >
                         {`${d.documentType} ${d.number ?? t('inv.doc.draftNumber')}`}
                       </button>
                       <div className="muted small">{[isoToRo(d.documentDate), d.reasonName].filter(Boolean).join(' · ')}</div>
@@ -85,7 +113,9 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
                       <span className={d.status === DocumentStatus.Validated ? 'pill ok' : d.status === DocumentStatus.Draft ? 'pill warn' : 'pill off'}>
                         {t(statusLabel(d.status))}
                       </span>
-                      {approvalLabel(d.approvalStatus) !== undefined && <div className="muted small">{t(approvalLabel(d.approvalStatus) ?? 'inv.approval.pending')}</div>}
+                      {approvalLabel(d.approvalStatus) !== undefined && (
+                        <div className="muted small">{t(approvalLabel(d.approvalStatus) ?? 'inv.approval.pending')}</div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -115,7 +145,12 @@ function DocumentPanel({ id, user, onChanged }: { readonly id: number; readonly 
   return <DocumentEditor key={document.data.rowVersion} type={document.data.documentType} document={document.data} user={user} onSaved={onChanged} />;
 }
 
-function DocumentEditor({ type, document, user, onSaved }: {
+function DocumentEditor({
+  type,
+  document,
+  user,
+  onSaved,
+}: {
   readonly type: string;
   readonly document: StockDocument | undefined;
   readonly user: CurrentUser;
@@ -136,12 +171,20 @@ function DocumentEditor({ type, document, user, onSaved }: {
   const [to, setTo] = useState(document?.toWarehouseId == null ? '' : String(document.toWarehouseId));
   const [reason, setReason] = useState(document?.reasonId == null ? '' : String(document.reasonId));
   const [notes, setNotes] = useState(document?.notes ?? '');
-  const [lines, setLines] = useState<EditorLine[]>(() => (document?.lines ?? []).map((l) => ({
-    itemVariantId: l.itemVariantId, label: `${l.variantCode} · ${l.itemName}`, qty: l.qty.replace('.', ','), unitCost: (l.unitCost ?? '').replace('.', ','),
-    lotCode: l.lotCode ?? '', expiry: l.expiryDate ?? '', confirmNewExpiry: l.confirmNewExpiry,
-    employee: l.employeeId == null ? null : { id: l.employeeId, name: l.employeeName ?? String(l.employeeId) },
-    locationId: l.locationId == null ? '' : String(l.locationId), inventoryObject: l.isInventoryObject === true,
-  })));
+  const [lines, setLines] = useState<EditorLine[]>(() =>
+    (document?.lines ?? []).map((l) => ({
+      itemVariantId: l.itemVariantId,
+      label: `${l.variantCode} · ${l.itemName}`,
+      qty: l.qty.replace('.', ','),
+      unitCost: (l.unitCost ?? '').replace('.', ','),
+      lotCode: l.lotCode ?? '',
+      expiry: l.expiryDate ?? '',
+      confirmNewExpiry: l.confirmNewExpiry,
+      employee: l.employeeId == null ? null : { id: l.employeeId, name: l.employeeName ?? String(l.employeeId) },
+      locationId: l.locationId == null ? '' : String(l.locationId),
+      inventoryObject: l.isInventoryObject === true,
+    })),
+  );
   // Primitorii si locatiile vin prin Stocuri, cu dreptul bonului: gestionarul nu are drepturile Nucleului (M6.2).
   const receiverLocations = useReceiverLocations(info.receivers === true);
   const locations = receiverLocations.data ?? [];
@@ -152,7 +195,9 @@ function DocumentEditor({ type, document, user, onSaved }: {
   const dirty = snapshot !== initial;
   const guard = useUnsavedChanges(dirty);
 
-  const eligible = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'));
+  const eligible = (warehouses.data?.warehouses ?? []).filter(
+    (w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'),
+  );
   const run = exclusive(async (action: () => Promise<{ id: number }>) => {
     try {
       const result = await action();
@@ -164,12 +209,27 @@ function DocumentEditor({ type, document, user, onSaved }: {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
   });
-  const save = () => run(() => documentsApi.save({
-    id: document?.id ?? null, documentType: type, documentDate: roToIso(date) ?? '', accountingDate: null, fromDepotId: null,
-    fromWarehouseId: info.from && from !== '' ? Number(from) : null, toDepotId: null, toWarehouseId: info.to && to !== '' ? Number(to) : null,
-    reasonId: info.reason !== undefined && reason !== '' ? Number(reason) : null, partnerId: null, costCenterId: null, projectId: null, employeeId: null,
-    notes: notes.trim() === '' ? null : notes.trim(), lines: toLinesBody(lines), rowVersion: document?.rowVersion ?? null,
-  }));
+  const save = () =>
+    run(() =>
+      documentsApi.save({
+        id: document?.id ?? null,
+        documentType: type,
+        documentDate: roToIso(date) ?? '',
+        accountingDate: null,
+        fromDepotId: null,
+        fromWarehouseId: info.from && from !== '' ? Number(from) : null,
+        toDepotId: null,
+        toWarehouseId: info.to && to !== '' ? Number(to) : null,
+        reasonId: info.reason !== undefined && reason !== '' ? Number(reason) : null,
+        partnerId: null,
+        costCenterId: null,
+        projectId: null,
+        employeeId: null,
+        notes: notes.trim() === '' ? null : notes.trim(),
+        lines: toLinesBody(lines),
+        rowVersion: document?.rowVersion ?? null,
+      }),
+    );
   const canReverse = user.permissions.includes('Inv.Document.Reverse');
   const canApprove = user.permissions.includes('Inv.LoadUnload.Approve');
 
@@ -181,7 +241,10 @@ function DocumentEditor({ type, document, user, onSaved }: {
       </h2>
       {document?.isReversal === true && <div className="banner dashed">{t('inv.doc.isReversal')}</div>}
       {document !== undefined && document.approvalStatus !== ApprovalStatus.None && (
-        <div className="banner warn">{t(approvalLabel(document.approvalStatus) ?? 'inv.approval.pending')}{document.approvalNote ? ` · ${document.approvalNote}` : ''}</div>
+        <div className="banner warn">
+          {t(approvalLabel(document.approvalStatus) ?? 'inv.approval.pending')}
+          {document.approvalNote ? ` · ${document.approvalNote}` : ''}
+        </div>
       )}
       <fieldset className="form-body plain" disabled={!draft}>
         <div className="grid g3">
@@ -194,7 +257,9 @@ function DocumentEditor({ type, document, user, onSaved }: {
               <span className="label">{t(type === 'NP' ? 'inv.doc.fromWarehouse' : 'inv.col.warehouse')}</span>
               <select className="cell-input" value={from} onChange={(e) => setFrom(e.target.value)}>
                 <option value="">{t('common.none')}</option>
-                {eligible.map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+                {eligible.map((w) => (
+                  <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+                ))}
               </select>
             </label>
           )}
@@ -203,7 +268,9 @@ function DocumentEditor({ type, document, user, onSaved }: {
               <span className="label">{t(type === 'NP' ? 'inv.doc.toWarehouse' : 'inv.col.warehouse')}</span>
               <select className="cell-input" value={to} onChange={(e) => setTo(e.target.value)}>
                 <option value="">{t('common.none')}</option>
-                {eligible.map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+                {eligible.map((w) => (
+                  <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+                ))}
               </select>
             </label>
           )}
@@ -212,7 +279,13 @@ function DocumentEditor({ type, document, user, onSaved }: {
               <span className="label">{t('inv.doc.reason')}</span>
               <select className="cell-input" value={reason} onChange={(e) => setReason(e.target.value)}>
                 <option value="">{t('common.none')}</option>
-                {(reasons.data ?? []).filter((r) => r.direction === info.reason && r.isActive).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {(reasons.data ?? [])
+                  .filter((r) => r.direction === info.reason && r.isActive)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
               </select>
             </label>
           )}
@@ -228,14 +301,28 @@ function DocumentEditor({ type, document, user, onSaved }: {
           <thead>
             <tr>
               <th scope="col">{t('inv.item.variant')}</th>
-              <th scope="col" className="num">{t('inv.doc.qty')}</th>
-              {info.unitCost !== undefined && <th scope="col" className="num">{t('inv.doc.unitCost')}</th>}
+              <th scope="col" className="num">
+                {t('inv.doc.qty')}
+              </th>
+              {info.unitCost !== undefined && (
+                <th scope="col" className="num">
+                  {t('inv.doc.unitCost')}
+                </th>
+              )}
               {withLot && <th scope="col">{t('inv.doc.lot')}</th>}
               {withLot && <th scope="col">{t('inv.doc.bbd')}</th>}
               {info.receivers === true && <th scope="col">{t('inv.doc.receiver')}</th>}
               {info.receivers === true && <th scope="col">{t('inv.doc.receiverLocation')}</th>}
-              {!draft && <th scope="col" className="num">{t('inv.doc.cost')}</th>}
-              {draft && <th scope="col"><span className="sr-only">{t('inv.depots.remove')}</span></th>}
+              {!draft && (
+                <th scope="col" className="num">
+                  {t('inv.doc.cost')}
+                </th>
+              )}
+              {draft && (
+                <th scope="col">
+                  <span className="sr-only">{t('inv.depots.remove')}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -243,62 +330,101 @@ function DocumentEditor({ type, document, user, onSaved }: {
               <tr key={`${line.itemVariantId}-${index}`}>
                 <td>{line.label}</td>
                 <td className="num">
-                  <input className="cell-input num" value={line.qty} aria-label={t('inv.doc.qty')}
-                    onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, qty: e.target.value } : l)))} />
+                  <input
+                    className="cell-input num"
+                    value={line.qty}
+                    aria-label={t('inv.doc.qty')}
+                    onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, qty: e.target.value } : l)))}
+                  />
                 </td>
                 {info.unitCost !== undefined && (
                   <td className="num">
-                    <input className="cell-input num" value={line.unitCost} aria-label={t('inv.doc.unitCost')}
-                      onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, unitCost: e.target.value } : l)))} />
+                    <input
+                      className="cell-input num"
+                      value={line.unitCost}
+                      aria-label={t('inv.doc.unitCost')}
+                      onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, unitCost: e.target.value } : l)))}
+                    />
                   </td>
                 )}
                 {withLot && (
                   <td className="lot">
-                    <input className="cell-input" maxLength={40} value={line.lotCode} aria-label={t('inv.doc.lot')}
-                      onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, lotCode: e.target.value } : l)))} />
+                    <input
+                      className="cell-input"
+                      maxLength={40}
+                      value={line.lotCode}
+                      aria-label={t('inv.doc.lot')}
+                      onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, lotCode: e.target.value } : l)))}
+                    />
                     {draft && line.lotCode.trim() !== '' && (
-                      <label className="check small"><input type="checkbox" checked={line.confirmNewExpiry}
-                        onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, confirmNewExpiry: e.target.checked } : l)))} />{t('inv.doc.confirmExpiry')}</label>
+                      <label className="check small">
+                        <input
+                          type="checkbox"
+                          checked={line.confirmNewExpiry}
+                          onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, confirmNewExpiry: e.target.checked } : l)))}
+                        />
+                        {t('inv.doc.confirmExpiry')}
+                      </label>
                     )}
                   </td>
                 )}
                 {withLot && (
                   <td className="date">
-                    <DateInput value={line.expiry} aria-label={t('inv.doc.bbd')} disabled={!draft}
-                      onChange={(v) => setLines(lines.map((l, i) => (i === index ? { ...l, expiry: v } : l)))} />
+                    <DateInput
+                      value={line.expiry}
+                      aria-label={t('inv.doc.bbd')}
+                      disabled={!draft}
+                      onChange={(v) => setLines(lines.map((l, i) => (i === index ? { ...l, expiry: v } : l)))}
+                    />
                   </td>
                 )}
                 {info.receivers === true && (
                   <td>
-                    {line.inventoryObject === false
-                      ? '—'
-                      : draft
-                        ? <EmployeePicker value={line.employee ?? undefined} placeholder={t('inv.doc.receiver')} search={searchReceivers}
-                          onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, employee: e ?? null } : l)))} />
-                        : (line.employee?.name ?? '—')}
+                    {line.inventoryObject === false ? (
+                      '—'
+                    ) : draft ? (
+                      <EmployeePicker
+                        value={line.employee ?? undefined}
+                        placeholder={t('inv.doc.receiver')}
+                        search={searchReceivers}
+                        onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, employee: e ?? null } : l)))}
+                      />
+                    ) : (
+                      (line.employee?.name ?? '—')
+                    )}
                   </td>
                 )}
                 {info.receivers === true && (
                   <td>
-                    {line.inventoryObject === false
-                      ? '—'
-                      : (
-                        <select className="cell-input" value={line.locationId ?? ''} aria-label={t('inv.doc.receiverLocation')} disabled={!draft}
-                          onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, locationId: e.target.value } : l)))}>
-                          <option value="">{t('common.none')}</option>
-                          {locations.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>)}
-                        </select>
-                      )}
+                    {line.inventoryObject === false ? (
+                      '—'
+                    ) : (
+                      <select
+                        className="cell-input"
+                        value={line.locationId ?? ''}
+                        aria-label={t('inv.doc.receiverLocation')}
+                        disabled={!draft}
+                        onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, locationId: e.target.value } : l)))}
+                      >
+                        <option value="">{t('common.none')}</option>
+                        {locations.map((x) => (
+                          <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>
+                        ))}
+                      </select>
+                    )}
                   </td>
                 )}
                 {!draft && <td className="num">{document?.lines[index]?.costAmountPosted ?? ''}</td>}
                 {draft && (
                   <td>
                     {info.receivers === true && line.inventoryObject !== false && (
-                      <button type="button" className="btn ghost small" title={t('inv.doc.addReceiverHint')}
-                        onClick={() => setLines(splitLine(lines, index))}>{t('inv.doc.addReceiver')}</button>
+                      <button type="button" className="btn ghost small" title={t('inv.doc.addReceiverHint')} onClick={() => setLines(splitLine(lines, index))}>
+                        {t('inv.doc.addReceiver')}
+                      </button>
                     )}
-                    <button type="button" className="btn ghost small" onClick={() => setLines(lines.filter((_, i) => i !== index))}>{t('inv.depots.remove')}</button>
+                    <button type="button" className="btn ghost small" onClick={() => setLines(lines.filter((_, i) => i !== index))}>
+                      {t('inv.depots.remove')}
+                    </button>
                   </td>
                 )}
               </tr>
@@ -307,11 +433,14 @@ function DocumentEditor({ type, document, user, onSaved }: {
         </table>
         {draft && (
           <div className="chips-row report-filters">
-            <VariantPicker value={undefined} onChange={(v) => {
-              if (v !== undefined) {
-                setLines([...lines, { itemVariantId: v.id, label: v.label, qty: '1', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false }]);
-              }
-            }} />
+            <VariantPicker
+              value={undefined}
+              onChange={(v) => {
+                if (v !== undefined) {
+                  setLines([...lines, { itemVariantId: v.id, label: v.label, qty: '1', unitCost: '', lotCode: '', expiry: '', confirmNewExpiry: false }]);
+                }
+              }}
+            />
           </div>
         )}
       </fieldset>
@@ -319,7 +448,11 @@ function DocumentEditor({ type, document, user, onSaved }: {
       <div className="form-footer">
         <span className="muted">{document?.totalCost == null ? '' : t('inv.doc.total', { amount: document.totalCost.replace('.', ',') })}</span>
         <div className="actions">
-          {draft && <button type="button" className="btn ghost" onClick={() => void save()}>{t('common.save')}</button>}
+          {draft && (
+            <button type="button" className="btn ghost" onClick={() => void save()}>
+              {t('common.save')}
+            </button>
+          )}
           {pending && document !== undefined && (
             <>
               {draft && (
@@ -327,18 +460,32 @@ function DocumentEditor({ type, document, user, onSaved }: {
                   {t('inv.doc.cancel')}
                 </button>
               )}
-              <button type="button" className="btn primary" disabled={dirty} title={dirty ? t('inv.doc.saveFirst') : undefined}
-                onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={dirty}
+                title={dirty ? t('inv.doc.saveFirst') : undefined}
+                onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}
+              >
                 {t('inv.doc.validate')}
               </button>
             </>
           )}
           {draft && document?.approvalStatus === ApprovalStatus.Pending && canApprove && (
             <>
-              <input className="cell-input" placeholder={t('inv.doc.rejectNote')} aria-label={t('inv.doc.rejectNote')} value={rejectNote}
-                onChange={(e) => setRejectNote(e.target.value)} />
-              <button type="button" className="btn ghost" disabled={rejectNote.trim() === ''}
-                onClick={() => void run(() => documentsApi.approve(document.id, false, rejectNote.trim(), document.rowVersion))}>
+              <input
+                className="cell-input"
+                placeholder={t('inv.doc.rejectNote')}
+                aria-label={t('inv.doc.rejectNote')}
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={rejectNote.trim() === ''}
+                onClick={() => void run(() => documentsApi.approve(document.id, false, rejectNote.trim(), document.rowVersion))}
+              >
                 {t('inv.doc.reject')}
               </button>
               <button type="button" className="btn primary" onClick={() => void run(() => documentsApi.approve(document.id, true, null, document.rowVersion))}>

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { ruleSummary } from './DiscountRulesPage';
-import { BLOCKED_LEVEL, DiscountCalc, DiscountKind, DiscountLevel, documentBits, freeGoodsEffectivePct, freeGoodsQty, isBlocked, previousPeriod, rebateFor } from './discountsApi';
+import {
+  BLOCKED_LEVEL,
+  DiscountCalc,
+  DiscountKind,
+  DiscountLevel,
+  documentBits,
+  freeGoodsEffectivePct,
+  freeGoodsQty,
+  isBlocked,
+  previousPeriod,
+  rebateFor,
+} from './discountsApi';
 import { pctInvalid } from './PriceSettingsTab';
 
 // Vanzari V2.2: regulile ecranelor de discount, bonus in marfa si rabat (v2-03…v2-09, v6-06).
@@ -28,7 +39,11 @@ describe('bonusul in marfa', () => {
 });
 
 describe('rabatul pe rulaj', () => {
-  const tiers = [{ threshold: 100000, value: 2 }, { threshold: 50000, value: 1 }, { threshold: 250000, value: 3 }];
+  const tiers = [
+    { threshold: 100000, value: 2 },
+    { threshold: 50000, value: 1 },
+    { threshold: 250000, value: 3 },
+  ];
 
   it('retroactiv se aplica pe tot rulajul, la pragul atins (V2-A15)', () => {
     expect(rebateFor(120000, tiers, true)).toEqual({ pct: 2, amount: 2400, next: 250000 });
@@ -53,7 +68,15 @@ describe('rabatul pe rulaj', () => {
 });
 
 describe('regulile de discount', () => {
-  const base = { kind: DiscountKind.automatic, level: DiscountLevel.line, calc: DiscountCalc.percent, value: null, maxValue: null, isPromotion: false, tierCount: 0 };
+  const base = {
+    kind: DiscountKind.automatic,
+    level: DiscountLevel.line,
+    calc: DiscountCalc.percent,
+    value: null,
+    maxValue: null,
+    isPromotion: false,
+    tierCount: 0,
+  };
 
   it('au rezumatul din lista: felul, nivelul sau promotia si valoarea', () => {
     expect(ruleSummary({ ...base, value: 5 })).toBe('Automat · linie · 5 %');

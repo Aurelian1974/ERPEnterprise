@@ -4,7 +4,12 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FieldHelp, PageHelp } from './PageHelp';
 
-const renderHelp = () => render(<MemoryRouter><PageHelp chapter="comenzi-furnizor" /></MemoryRouter>);
+const renderHelp = () =>
+  render(
+    <MemoryRouter>
+      <PageHelp chapter="comenzi-furnizor" />
+    </MemoryRouter>,
+  );
 
 describe('PageHelp', () => {
   beforeEach(() => window.localStorage.clear());
@@ -34,7 +39,15 @@ describe('PageHelp', () => {
   });
 
   it('explicația câmpului apare la focus, e legată de buton, nu intră în numele câmpului și dispare la Escape', async () => {
-    render(<label><span>Data de livrare<FieldHelp text="help.po.field.deliveryDate" /></span><input aria-label="Data de livrare" /></label>);
+    render(
+      <label>
+        <span>
+          Data de livrare
+          <FieldHelp text="help.po.field.deliveryDate" />
+        </span>
+        <input aria-label="Data de livrare" />
+      </label>,
+    );
     expect(screen.getByRole('textbox', { name: 'Data de livrare' })).toBeInTheDocument();
     expect(screen.queryByRole('tooltip')).toBeNull();
 

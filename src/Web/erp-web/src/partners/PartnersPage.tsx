@@ -13,7 +13,17 @@ import { tabKeyTarget } from '../components/tabs';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { useOrgLookups, type OrgLookups } from '../org/orgApi';
-import { DataType, PAGE_SIZE, PartnerType, searchQuery, usePartner, usePartnerLookups, usePartners, type PartnerCriteria, type PartnerLookups } from './partnerApi';
+import {
+  DataType,
+  PAGE_SIZE,
+  PartnerType,
+  searchQuery,
+  usePartner,
+  usePartnerLookups,
+  usePartners,
+  type PartnerCriteria,
+  type PartnerLookups,
+} from './partnerApi';
 import { PartnerForm, type PartnerSection } from './PartnerForm';
 import { anafBadge, displayFiscalCode } from './partnerModel';
 import { PartnerBlockTab } from './BlockTab';
@@ -105,9 +115,21 @@ export function PartnersPage() {
   }
 
   if (lookups.data === undefined || orgLookups.data === undefined) {
-    return lookups.isError || orgLookups.isError
-      ? <div className="page"><LoadError message={t('app.loadError')} onRetry={() => { void lookups.refetch(); void orgLookups.refetch(); }} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return lookups.isError || orgLookups.isError ? (
+      <div className="page">
+        <LoadError
+          message={t('app.loadError')}
+          onRetry={() => {
+            void lookups.refetch();
+            void orgLookups.refetch();
+          }}
+        />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
 
   const chips: [Chip, string][] = [
@@ -122,7 +144,9 @@ export function PartnersPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.nomenclatures')} › {t('menu.partners')}</div>
+      <div className="crumb">
+        {t('menu.nomenclatures')} › {t('menu.partners')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('partner.title')}</h1>
@@ -165,11 +189,15 @@ export function PartnersPage() {
               {t('partner.filter.showInactive')}
             </button>
           </div>
-          <PropertyFilter lookups={lookups.data} propertyId={propertyId} value={propertyValue}
+          <PropertyFilter
+            lookups={lookups.data}
+            propertyId={propertyId}
+            value={propertyValue}
             onChange={(id, value) => {
               setPropertyId(id);
               setPropertyValue(value);
-            }} />
+            }}
+          />
           {list.isError && data === undefined && (
             <div className="banner error" role="alert">
               {t('app.loadError')}{' '}
@@ -195,19 +223,33 @@ export function PartnersPage() {
                   const badge = anafBadge(item);
                   const current = item.id === selection.id;
                   return (
-                    <tr key={item.id} className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()}
-                      onClick={() => selection.select(item.id)}>
+                    <tr
+                      key={item.id}
+                      className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()}
+                      onClick={() => selection.select(item.id)}
+                    >
                       <td>
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          selection.select(item.id);
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selection.select(item.id);
+                          }}
+                        >
                           {item.name}
                         </button>
-                        {item.blockedFor > 0 && <span className="pill bad" title={blockedTitle(item.blockedFor)}>{t('block.badge')}</span>}
+                        {item.blockedFor > 0 && (
+                          <span className="pill bad" title={blockedTitle(item.blockedFor)}>
+                            {t('block.badge')}
+                          </span>
+                        )}
                         <div className="muted small">
                           {item.code}
-                          {item.partnerType === PartnerType.Individual ? ` · ${t('partner.typeShort.4').toLocaleLowerCase('ro-RO')}` : ` · ${displayFiscalCode(item)}`}
+                          {item.partnerType === PartnerType.Individual
+                            ? ` · ${t('partner.typeShort.4').toLocaleLowerCase('ro-RO')}`
+                            : ` · ${displayFiscalCode(item)}`}
                         </div>
                       </td>
                       <td>{t(`partner.typeShort.${item.partnerType as 1 | 2 | 3 | 4}`)}</td>
@@ -230,8 +272,13 @@ export function PartnersPage() {
 
         <section className="card detail-card">
           {selection.creating ? (
-            <NewPartnerPanel lookups={lookups.data} orgLookups={orgLookups.data} canManage={canManage}
-              onSaved={(id) => selection.select(id)} onCancel={selection.clear} />
+            <NewPartnerPanel
+              lookups={lookups.data}
+              orgLookups={orgLookups.data}
+              canManage={canManage}
+              onSaved={(id) => selection.select(id)}
+              onCancel={selection.clear}
+            />
           ) : selection.id === undefined ? (
             <p className="muted empty-detail">{t('partner.select')}</p>
           ) : (
@@ -264,40 +311,62 @@ export function Pager({ page, total, onPage }: { readonly page: number; readonly
 }
 
 /** Proprietatile marcate „filtrabile” apar ca filtru al listei (02.01, 3.2): lista de optiuni sau da/nu. */
-function PropertyFilter({ lookups, propertyId, value, onChange }: {
+function PropertyFilter({
+  lookups,
+  propertyId,
+  value,
+  onChange,
+}: {
   readonly lookups: PartnerLookups;
   readonly propertyId: number | undefined;
   readonly value: string | undefined;
   readonly onChange: (propertyId: number | undefined, value: string | undefined) => void;
 }) {
   const filterable = useMemo(
-    () => lookups.properties.filter((p) => p.isFilterable && (p.dataType === DataType.List || p.dataType === DataType.MultiList || p.dataType === DataType.Bool)),
+    () =>
+      lookups.properties.filter((p) => p.isFilterable && (p.dataType === DataType.List || p.dataType === DataType.MultiList || p.dataType === DataType.Bool)),
     [lookups.properties],
   );
   if (filterable.length === 0) {
     return null;
   }
   const property = filterable.find((p) => p.id === propertyId);
-  const values = property === undefined
-    ? []
-    : property.dataType === DataType.Bool
-      ? [{ value: 'true', text: t('common.yes') }, { value: 'false', text: t('common.no') }]
-      : lookups.options.filter((o) => o.propertyDefinitionId === property.id && o.isActive).map((o) => ({ value: String(o.id), text: o.label }));
+  const values =
+    property === undefined
+      ? []
+      : property.dataType === DataType.Bool
+        ? [
+            { value: 'true', text: t('common.yes') },
+            { value: 'false', text: t('common.no') },
+          ]
+        : lookups.options.filter((o) => o.propertyDefinitionId === property.id && o.isActive).map((o) => ({ value: String(o.id), text: o.label }));
   return (
     <div className="chips-row property-filter">
-      <select className="chip" aria-label={t('partner.filter.property')} value={propertyId ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value), undefined)}>
+      <select
+        className="chip"
+        aria-label={t('partner.filter.property')}
+        value={propertyId ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value), undefined)}
+      >
         <option value="">{t('partner.filter.noProperty')}</option>
         {filterable.map((p) => (
-          <option key={p.id} value={p.id}>{p.name}</option>
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
         ))}
       </select>
       {property !== undefined && (
-        <select className="chip" aria-label={t('partner.filter.value')} value={value ?? ''}
-          onChange={(e) => onChange(property.id, e.target.value === '' ? undefined : e.target.value)}>
+        <select
+          className="chip"
+          aria-label={t('partner.filter.value')}
+          value={value ?? ''}
+          onChange={(e) => onChange(property.id, e.target.value === '' ? undefined : e.target.value)}
+        >
           <option value="">{t('common.select')}</option>
           {values.map((v) => (
-            <option key={v.value} value={v.value}>{v.text}</option>
+            <option key={v.value} value={v.value}>
+              {v.text}
+            </option>
           ))}
         </select>
       )}
@@ -306,7 +375,13 @@ function PropertyFilter({ lookups, propertyId, value, onChange }: {
 }
 
 /** Partener nou: doar Date generale si Proprietati (adresele, conturile si contactele se adauga dupa prima salvare). */
-function NewPartnerPanel({ lookups, orgLookups, canManage, onSaved, onCancel }: {
+function NewPartnerPanel({
+  lookups,
+  orgLookups,
+  canManage,
+  onSaved,
+  onCancel,
+}: {
   readonly lookups: PartnerLookups;
   readonly orgLookups: OrgLookups;
   readonly canManage: boolean;
@@ -321,21 +396,40 @@ function NewPartnerPanel({ lookups, orgLookups, canManage, onSaved, onCancel }: 
     <div className="company-panel">
       <div className="tabs" role="tablist" aria-label={t('partner.newTitle')}>
         {(['general', 'properties'] as const).map((key) => (
-          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={section === key} aria-controls="partner-form"
-            tabIndex={section === key ? 0 : -1} className={section === key ? 'tab on' : 'tab'} onClick={() => setSection(key)}
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`tab-${key}`}
+            aria-selected={section === key}
+            aria-controls="partner-form"
+            tabIndex={section === key ? 0 : -1}
+            className={section === key ? 'tab on' : 'tab'}
+            onClick={() => setSection(key)}
             onKeyDown={(event) => {
               if (tabKeyTarget(0, event.key, 2) !== undefined) {
                 event.preventDefault();
                 setSection(section === 'general' ? 'properties' : 'general');
               }
-            }}>
+            }}
+          >
             {t(key === 'general' ? 'partner.tab.general' : 'partner.tab.properties')}
           </button>
         ))}
       </div>
       <div id="partner-form" role="tabpanel" aria-labelledby={`tab-${section}`}>
-        <PartnerForm key="new" partner={undefined} lookups={lookups} orgLookups={orgLookups} section={section} canManage={canManage}
-          canViewPersonalData={false} onSaved={(saved) => onSaved(saved.id)} onCancel={onCancel} newOwner={newOwner} />
+        <PartnerForm
+          key="new"
+          partner={undefined}
+          lookups={lookups}
+          orgLookups={orgLookups}
+          section={section}
+          canManage={canManage}
+          canViewPersonalData={false}
+          onSaved={(saved) => onSaved(saved.id)}
+          onCancel={onCancel}
+          newOwner={newOwner}
+        />
       </div>
       <p className="muted small">{t('partner.saveFirst')}</p>
     </div>
@@ -350,7 +444,12 @@ function blockedTitle(mask: number): string {
 type PartnerTab = PartnerSection | 'addresses' | 'bank' | 'contacts' | 'block' | 'sales' | 'purchasing' | 'dimensions' | 'history';
 
 /** Fisa partenerului cu tab-urile machetei; un panou se monteaza la prima vizita si apoi doar se ascunde (UI-18). */
-function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
+function PartnerPanel({
+  partnerId,
+  lookups,
+  orgLookups,
+  user,
+}: {
   readonly partnerId: number;
   readonly lookups: PartnerLookups;
   readonly orgLookups: OrgLookups;
@@ -364,9 +463,7 @@ function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
   const canViewPersonalData = user.permissions.includes('Core.Partner.ViewPersonalData');
 
   if (partner.data === undefined) {
-    return partner.isError
-      ? <LoadError message={partner.error.message} onRetry={() => void partner.refetch()} />
-      : <p role="status">{t('app.loading')}</p>;
+    return partner.isError ? <LoadError message={partner.error.message} onRetry={() => void partner.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = partner.data;
   const tabs: [PartnerTab, string][] = [
@@ -378,10 +475,12 @@ function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
     ['block', t('partner.tab.block')],
     // Vanzari (02.03, V1 3.1; v1-03): conditiile clientului in firma, doar cu modulul licentiat si dreptul de vizualizare.
     ...(data.isCustomer && user.modules.includes('Sales') && user.permissions.includes('Sales.CustomerTerms.View')
-      ? [['sales', t('partner.tab.sales')] as [PartnerTab, string]] : []),
+      ? [['sales', t('partner.tab.sales')] as [PartnerTab, string]]
+      : []),
     // Achizitii (02.04, A1 3.4): conditiile furnizorului in firma, doar cu modulul licentiat si dreptul de vizualizare.
     ...(data.isSupplier && user.modules.includes('Purchasing') && user.permissions.includes('Purch.SupplierTerms.View')
-      ? [['purchasing', t('partner.tab.purchasing')] as [PartnerTab, string]] : []),
+      ? [['purchasing', t('partner.tab.purchasing')] as [PartnerTab, string]]
+      : []),
     ['dimensions', t('tab.dimensions')],
     ['history', t('partner.tab.history')],
   ];
@@ -449,18 +548,36 @@ function PartnerPanel({ partnerId, lookups, orgLookups, user }: {
       </div>
       {/* Date generale si Proprietati sunt un singur formular, cu o singura salvare; ramane montat pe celelalte tab-uri. */}
       <div id="partner-form" role="tabpanel" aria-labelledby={`tab-${formSection ?? 'general'}`} hidden={formSection === undefined}>
-        <PartnerForm partner={data} lookups={lookups} orgLookups={orgLookups} section={formSection} canManage={canManage}
-          canViewPersonalData={canViewPersonalData} onSaved={() => undefined} onCancel={() => undefined} />
+        <PartnerForm
+          partner={data}
+          lookups={lookups}
+          orgLookups={orgLookups}
+          section={formSection}
+          canManage={canManage}
+          canViewPersonalData={canViewPersonalData}
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />
       </div>
       {panel('addresses', <PartnerAddressesTab partner={data} orgLookups={orgLookups} canManage={canManage} />)}
       {panel('bank', <PartnerBankAccountsTab partner={data} canManage={canManage} />)}
       {panel('contacts', <PartnerContactsTab partner={data} canManage={canManage} />)}
-      {panel('block', <PartnerBlockTab partnerId={partnerId} active={tab === 'block'} canManage={canManage} isCustomer={data.isCustomer}
-        canCredit={user.permissions.includes('Core.Partner.ManageCredit')} />)}
+      {panel(
+        'block',
+        <PartnerBlockTab
+          partnerId={partnerId}
+          active={tab === 'block'}
+          canManage={canManage}
+          isCustomer={data.isCustomer}
+          canCredit={user.permissions.includes('Core.Partner.ManageCredit')}
+        />,
+      )}
       {panel('sales', <CustomerTermsPanel partnerId={partnerId} user={user} />)}
       {panel('purchasing', <SupplierTermsPanel partnerId={partnerId} user={user} />)}
-      {panel('dimensions', <DefaultDimensionsTab source={1} sourceId={partnerId} active={tab === 'dimensions'}
-        canManage={user.permissions.includes('Core.Dimension.Manage')} />)}
+      {panel(
+        'dimensions',
+        <DefaultDimensionsTab source={1} sourceId={partnerId} active={tab === 'dimensions'} canManage={user.permissions.includes('Core.Dimension.Manage')} />,
+      )}
       {panel('history', <PartnerHistoryTab partnerId={partnerId} active={tab === 'history'} />)}
     </div>
   );

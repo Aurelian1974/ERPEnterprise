@@ -9,10 +9,19 @@ import { t } from '../i18n';
 
 function renderAt(path: string, modules: string[]) {
   const user = { modules, permissions: [] } as unknown as CurrentUser;
-  const router = createMemoryRouter([{
-    path: '/', element: <Outlet context={user} />,
-    children: [{ path: 'ajutor', element: <HelpCenterPage /> }, { path: 'ajutor/:chapter', element: <HelpCenterPage /> }],
-  }], { initialEntries: [path] });
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/',
+        element: <Outlet context={user} />,
+        children: [
+          { path: 'ajutor', element: <HelpCenterPage /> },
+          { path: 'ajutor/:chapter', element: <HelpCenterPage /> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
   render(<RouterProvider router={router} />);
 }
 
@@ -35,7 +44,11 @@ describe('manualul /ajutor', () => {
     expect(within(toc).getAllByRole('link')).toHaveLength(helpChapters.length);
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Caută în manual' }), 'PRET PROPUS');
-    expect(within(toc).getAllByRole('link').map((l) => l.textContent)).toEqual([t('help.po.title')]);
+    expect(
+      within(toc)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual([t('help.po.title')]);
 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Caută în manual' }));
     await userEvent.type(screen.getByRole('searchbox', { name: 'Caută în manual' }), 'zzzz');

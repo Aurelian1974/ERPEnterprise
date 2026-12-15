@@ -24,7 +24,9 @@ function LegalTree({ nodes }: { readonly nodes: readonly LegalNode[] }) {
           </div>
           {n.status !== undefined && <div className={n.warning ? 'legal-status warning' : 'legal-status'}>→ {n.status}</div>}
           {n.notes.map((note) => (
-            <div key={note} className="legal-note muted">({note})</div>
+            <div key={note} className="legal-note muted">
+              ({note})
+            </div>
           ))}
           {n.children.length > 0 && <LegalTree nodes={n.children} />}
         </li>
@@ -66,7 +68,12 @@ type ShareholdingValues = z.output<typeof shareholdingSchema>;
  * Structura juridica a firmei (02.01, 3.1.1): arborele etichetat (sediul social, sucursalele si punctele de lucru cu statutul fiscal,
  * filialele si participatiile) si asociatii firmei, cu participatiile lor la capital.
  */
-export function LegalStructureTab({ tree, lookups, companyId, canManage }: {
+export function LegalStructureTab({
+  tree,
+  lookups,
+  companyId,
+  canManage,
+}: {
   readonly tree: OrgTree;
   readonly lookups: OrgLookups;
   readonly companyId: number;
@@ -79,16 +86,24 @@ export function LegalStructureTab({ tree, lookups, companyId, canManage }: {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: ShareholdingInput = current === undefined
-    ? { holderKind: 'company', holderCompanyId: null, externalHolderName: null, externalHolderCountryCode: null, externalHolderFiscalCode: null, capitalPercent: '' }
-    : {
-        holderKind: current.holderCompanyId === null ? 'external' : 'company',
-        holderCompanyId: current.holderCompanyId,
-        externalHolderName: current.holderCompanyId === null ? current.holderName : null,
-        externalHolderCountryCode: current.externalHolderCountryCode,
-        externalHolderFiscalCode: current.externalHolderFiscalCode,
-        capitalPercent: current.capitalPercent.replace('.', ','),
-      };
+  const defaults: ShareholdingInput =
+    current === undefined
+      ? {
+          holderKind: 'company',
+          holderCompanyId: null,
+          externalHolderName: null,
+          externalHolderCountryCode: null,
+          externalHolderFiscalCode: null,
+          capitalPercent: '',
+        }
+      : {
+          holderKind: current.holderCompanyId === null ? 'external' : 'company',
+          holderCompanyId: current.holderCompanyId,
+          externalHolderName: current.holderCompanyId === null ? current.holderName : null,
+          externalHolderCountryCode: current.externalHolderCountryCode,
+          externalHolderFiscalCode: current.externalHolderFiscalCode,
+          capitalPercent: current.capitalPercent.replace('.', ','),
+        };
   const form = useForm<ShareholdingInput, unknown, ShareholdingValues>({
     resolver: zodResolver(shareholdingSchema) as Resolver<ShareholdingInput, unknown, ShareholdingValues>,
     defaultValues: defaults,
@@ -103,31 +118,34 @@ export function LegalStructureTab({ tree, lookups, companyId, canManage }: {
   const companyOptions: Option[] = tree.companies.filter((c) => c.id !== companyId).map((c) => ({ value: String(c.id), text: c.name }));
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: orgKeys.tree });
-  const submit = form.handleSubmit(async (v) => {
-    setError(undefined);
-    const external = v.holderKind === 'external';
-    try {
-      await orgApi.saveShareholding({
-        id: current?.id ?? null,
-        heldCompanyId: companyId,
-        holderCompanyId: external ? null : v.holderCompanyId,
-        externalHolderName: external ? v.externalHolderName : null,
-        externalHolderCountryCode: external ? v.externalHolderCountryCode : null,
-        externalHolderFiscalCode: external ? v.externalHolderFiscalCode : null,
-        capitalPercent: v.capitalPercent,
-        rowVersion: current?.rowVersion ?? null,
-      });
-      form.reset(form.getValues());
-      guard.markClean();
-      await refresh();
-      notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (v) => {
+      setError(undefined);
+      const external = v.holderKind === 'external';
+      try {
+        await orgApi.saveShareholding({
+          id: current?.id ?? null,
+          heldCompanyId: companyId,
+          holderCompanyId: external ? null : v.holderCompanyId,
+          externalHolderName: external ? v.externalHolderName : null,
+          externalHolderCountryCode: external ? v.externalHolderCountryCode : null,
+          externalHolderFiscalCode: external ? v.externalHolderFiscalCode : null,
+          capitalPercent: v.capitalPercent,
+          rowVersion: current?.rowVersion ?? null,
+        });
+        form.reset(form.getValues());
+        guard.markClean();
+        await refresh();
+        notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   const remove = async (s: Shareholding) => {
     if (!window.confirm(t('shareholding.deleteConfirm', { holder: s.holderName }))) {
@@ -200,7 +218,14 @@ export function LegalStructureTab({ tree, lookups, companyId, canManage }: {
             <div className="grid g3">
               <SelectField control={form.control} name="holderKind" label={t('shareholding.holderKind')} options={kindOptions} />
               {holderKind === 'company' ? (
-                <SelectField control={form.control} name="holderCompanyId" label={t('shareholding.holderCompany')} options={companyOptions} numeric className="span2" />
+                <SelectField
+                  control={form.control}
+                  name="holderCompanyId"
+                  label={t('shareholding.holderCompany')}
+                  options={companyOptions}
+                  numeric
+                  className="span2"
+                />
               ) : (
                 <>
                   <TextField control={form.control} name="externalHolderName" label={t('shareholding.externalName')} className="span2" />

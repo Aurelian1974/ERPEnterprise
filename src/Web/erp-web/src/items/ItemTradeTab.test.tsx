@@ -14,9 +14,18 @@ vi.mock('../api/client', () => ({
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
-const item = (extra: Record<string, unknown> = {}) => ({
-  id: 7, cnCode: '22021000', itemFamilyId: 3, itemFamilyName: 'Apă', itemFamilyCnCode: '22011011', cnCodeOverridden: true, countryOfOriginCode: null, tradeInfoRowVersion: null, ...extra,
-}) as unknown as ItemDetail;
+const item = (extra: Record<string, unknown> = {}) =>
+  ({
+    id: 7,
+    cnCode: '22021000',
+    itemFamilyId: 3,
+    itemFamilyName: 'Apă',
+    itemFamilyCnCode: '22011011',
+    cnCodeOverridden: true,
+    countryOfOriginCode: null,
+    tradeInfoRowVersion: null,
+    ...extra,
+  }) as unknown as ItemDetail;
 
 function renderTab(detail: ItemDetail, canManage = true) {
   render(
@@ -38,7 +47,9 @@ describe('tab-ul Comerț exterior al articolului', () => {
     renderTab(item());
     expect(await screen.findByText('cod propriu al articolului', { exact: false })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Revino la codul familiei' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/core/items/{id}/family', { params: { path: { id: 7 } }, body: { itemId: 7, familyId: 3, resetCnCode: true } }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/api/core/items/{id}/family', { params: { path: { id: 7 } }, body: { itemId: 7, familyId: 3, resetCnCode: true } }),
+    );
   });
 
   it('un articol care urmează familia arată de unde vine codul și nu oferă revenirea', async () => {
@@ -55,6 +66,11 @@ describe('tab-ul Comerț exterior al articolului', () => {
     expect(screen.getByRole('button', { name: 'Salvează' })).toBeDisabled();
     await userEvent.type(origin, 'n');
     await userEvent.click(screen.getByRole('button', { name: 'Salvează' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/core/items/{id}/trade-info', { params: { path: { id: 7 } }, body: { itemId: 7, countryOfOriginCode: 'CN', rowVersion: null } }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/api/core/items/{id}/trade-info', {
+        params: { path: { id: 7 } },
+        body: { itemId: 7, countryOfOriginCode: 'CN', rowVersion: null },
+      }),
+    );
   });
 });

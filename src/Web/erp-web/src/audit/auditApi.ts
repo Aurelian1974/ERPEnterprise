@@ -48,15 +48,25 @@ const defined = <T extends Record<string, unknown>>(value: T) =>
 export function useAuditPage(filter: AuditFilter, enabled = true) {
   return useQuery({
     queryKey: auditKeys.list(filter),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/audit', {
-      params: {
-        query: defined({
-          From: filter.from, To: filter.to, UserId: filter.userId, EntityType: filter.entityType, EntityId: filter.entityId,
-          Action: filter.action, Search: filter.search.trim(), Page: filter.page, PageSize: AUDIT_PAGE_SIZE,
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/core/audit', {
+          params: {
+            query: defined({
+              From: filter.from,
+              To: filter.to,
+              UserId: filter.userId,
+              EntityType: filter.entityType,
+              EntityId: filter.entityId,
+              Action: filter.action,
+              Search: filter.search.trim(),
+              Page: filter.page,
+              PageSize: AUDIT_PAGE_SIZE,
+            }),
+          },
+          signal,
         }),
-      },
-      signal,
-    })),
+      ),
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -74,14 +84,22 @@ export function useAuditEntry(id: number | undefined) {
 export function useLoginEvents(filter: LoginFilter, enabled: boolean) {
   return useQuery({
     queryKey: auditKeys.logins(filter),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/audit/logins', {
-      params: {
-        query: defined({
-          From: filter.from, To: filter.to, Success: filter.success, Search: filter.search.trim(), Page: filter.page, PageSize: AUDIT_PAGE_SIZE,
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/core/audit/logins', {
+          params: {
+            query: defined({
+              From: filter.from,
+              To: filter.to,
+              Success: filter.success,
+              Search: filter.search.trim(),
+              Page: filter.page,
+              PageSize: AUDIT_PAGE_SIZE,
+            }),
+          },
+          signal,
         }),
-      },
-      signal,
-    })),
+      ),
     placeholderData: keepPreviousData,
     enabled,
   });

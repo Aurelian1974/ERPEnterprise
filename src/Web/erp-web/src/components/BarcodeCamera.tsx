@@ -46,7 +46,11 @@ export function BarcodeCamera({ onCode }: { readonly onCode: (code: string) => v
   return (
     <div className="scan-camera">
       <video ref={video} muted playsInline aria-label={t('fa.scan.camera')} />
-      {error !== undefined && <p className="error-text" role="alert">{error}</p>}
+      {error !== undefined && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

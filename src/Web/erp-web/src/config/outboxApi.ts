@@ -45,18 +45,20 @@ export function useOutboxPage(filter: OutboxFilter) {
     queryKey: outboxKeys.list(filter),
     queryFn: async ({ signal }) => {
       const search = filter.search.trim();
-      return unwrap(await api.GET('/api/core/outbox', {
-        params: {
-          query: {
-            ...(filter.status === undefined ? {} : { Status: filter.status }),
-            ...(filter.eventType === undefined ? {} : { EventType: filter.eventType }),
-            ...(search === '' ? {} : { Search: search }),
-            Page: filter.page,
-            PageSize: OUTBOX_PAGE_SIZE,
+      return unwrap(
+        await api.GET('/api/core/outbox', {
+          params: {
+            query: {
+              ...(filter.status === undefined ? {} : { Status: filter.status }),
+              ...(filter.eventType === undefined ? {} : { EventType: filter.eventType }),
+              ...(search === '' ? {} : { Search: search }),
+              Page: filter.page,
+              PageSize: OUTBOX_PAGE_SIZE,
+            },
           },
-        },
-        signal,
-      }));
+          signal,
+        }),
+      );
     },
     placeholderData: keepPreviousData,
     refetchInterval: OUTBOX_REFRESH_MS,

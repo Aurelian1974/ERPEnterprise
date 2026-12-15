@@ -46,15 +46,19 @@ export const DocumentStatus = { Draft: 1, Validated: 2, Reversed: 3, Cancelled: 
 export const ApprovalStatus = { None: 0, Pending: 1, Approved: 2, Rejected: 3 } as const;
 
 export const statusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.status.draft', 2: 'inv.status.validated', 3: 'inv.status.reversed', 4: 'inv.status.cancelled' }) as Record<number, TextKey>)[status]
-  ?? 'inv.status.draft';
+  (({ 1: 'inv.status.draft', 2: 'inv.status.validated', 3: 'inv.status.reversed', 4: 'inv.status.cancelled' }) as Record<number, TextKey>)[status] ??
+  'inv.status.draft';
 
 export const approvalLabel = (status: number): TextKey | undefined =>
   (({ 1: 'inv.approval.pending', 2: 'inv.approval.approved', 3: 'inv.approval.rejected' }) as Record<number, TextKey>)[status];
 
 export const shipmentStatusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.shipment.sent', 2: 'inv.shipment.partial', 3: 'inv.shipment.received', 4: 'inv.shipment.differences', 5: 'inv.shipment.closed' }) as Record<number, TextKey>)[status]
-  ?? 'inv.shipment.sent';
+  (
+    ({ 1: 'inv.shipment.sent', 2: 'inv.shipment.partial', 3: 'inv.shipment.received', 4: 'inv.shipment.differences', 5: 'inv.shipment.closed' }) as Record<
+      number,
+      TextKey
+    >
+  )[status] ?? 'inv.shipment.sent';
 
 /** Rezolvarile unei diferente la primire (S2 3.4): lipsa (1–4) sau plus (5). */
 export const resolutions: readonly { readonly value: number; readonly label: TextKey; readonly forShortage: boolean }[] = [
@@ -111,10 +115,21 @@ export function splitLine(lines: readonly EditorLine[], index: number): EditorLi
 
 export function toLinesBody(lines: readonly EditorLine[]): SaveStockDocument['lines'] {
   return lines.map((l) => ({
-    itemVariantId: l.itemVariantId, uomId: null, qty: l.qty.trim().replace(',', '.'), uomFactor: '1',
-    unitCost: l.unitCost.trim() === '' ? null : l.unitCost.trim().replace(',', '.'), fromDepotId: null, fromWarehouseId: null, toDepotId: null,
-    toWarehouseId: null, costCenterId: null, projectId: null, lotCode: l.lotCode.trim() === '' ? null : l.lotCode.trim(),
-    expiryDate: l.expiry === '' ? null : l.expiry, confirmNewExpiry: l.confirmNewExpiry, employeeId: l.employee?.id ?? null,
+    itemVariantId: l.itemVariantId,
+    uomId: null,
+    qty: l.qty.trim().replace(',', '.'),
+    uomFactor: '1',
+    unitCost: l.unitCost.trim() === '' ? null : l.unitCost.trim().replace(',', '.'),
+    fromDepotId: null,
+    fromWarehouseId: null,
+    toDepotId: null,
+    toWarehouseId: null,
+    costCenterId: null,
+    projectId: null,
+    lotCode: l.lotCode.trim() === '' ? null : l.lotCode.trim(),
+    expiryDate: l.expiry === '' ? null : l.expiry,
+    confirmNewExpiry: l.confirmNewExpiry,
+    employeeId: l.employee?.id ?? null,
     locationId: l.locationId === undefined || l.locationId === '' ? null : Number(l.locationId),
   }));
 }
@@ -129,9 +144,16 @@ export function useStockDocuments(types: readonly string[], status: number | und
   return useQuery({
     queryKey: documentKeys.list(types.join(','), status),
     queryFn: async ({ signal }) => {
-      const pages = await Promise.all(types.map(async (type) => unwrap(await api.GET('/api/inventory/documents', {
-        params: { query: { DocumentType: type, ...(status === undefined ? {} : { Status: status }) } }, signal,
-      }))));
+      const pages = await Promise.all(
+        types.map(async (type) =>
+          unwrap(
+            await api.GET('/api/inventory/documents', {
+              params: { query: { DocumentType: type, ...(status === undefined ? {} : { Status: status }) } },
+              signal,
+            }),
+          ),
+        ),
+      );
       return pages.flat().sort((a, b) => (a.documentDate === b.documentDate ? b.id - a.id : a.documentDate < b.documentDate ? 1 : -1));
     },
     placeholderData: keepPreviousData,
@@ -180,23 +202,30 @@ export function useTransitShipments(openOnly: boolean) {
 export function useStockMovements(warehouseId: number | undefined, itemVariantId: number | undefined, afterSeq: number | undefined) {
   return useQuery({
     queryKey: ['inventory', 'movements', warehouseId ?? 0, itemVariantId ?? 0, afterSeq ?? 0] as const,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/movements', {
-      params: {
-        query: {
-          ...(warehouseId === undefined ? {} : { WarehouseId: warehouseId }), ...(itemVariantId === undefined ? {} : { ItemVariantId: itemVariantId }),
-          ...(afterSeq === undefined ? {} : { AfterSeq: afterSeq }), Top: 200,
-        },
-      },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/movements', {
+          params: {
+            query: {
+              ...(warehouseId === undefined ? {} : { WarehouseId: warehouseId }),
+              ...(itemVariantId === undefined ? {} : { ItemVariantId: itemVariantId }),
+              ...(afterSeq === undefined ? {} : { AfterSeq: afterSeq }),
+              Top: 200,
+            },
+          },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }
 
 export async function searchVariants(search: string, warehouseId: number | undefined): Promise<VariantOption[]> {
-  return unwrap(await api.GET('/api/inventory/variants', {
-    params: { query: { ...(search.trim() === '' ? {} : { Search: search.trim() }), ...(warehouseId === undefined ? {} : { WarehouseId: warehouseId }) } },
-  }));
+  return unwrap(
+    await api.GET('/api/inventory/variants', {
+      params: { query: { ...(search.trim() === '' ? {} : { Search: search.trim() }), ...(warehouseId === undefined ? {} : { WarehouseId: warehouseId }) } },
+    }),
+  );
 }
 
 export const documentsApi = {
@@ -218,7 +247,9 @@ export const documentsApi = {
     return unwrap(await api.POST('/api/inventory/documents/{id}/approve', { params: { path: { id } }, body: { id, approve, note, rowVersion } }));
   },
   async createReceipt(shipmentId: number, documentDate: string) {
-    return unwrap(await api.POST('/api/inventory/transit-shipments/{id}/receipt', { params: { path: { id: shipmentId } }, body: { shipmentId, documentDate } }));
+    return unwrap(
+      await api.POST('/api/inventory/transit-shipments/{id}/receipt', { params: { path: { id: shipmentId } }, body: { shipmentId, documentDate } }),
+    );
   },
   async saveReceipt(id: number, lines: { lineId: number; receivedQtyBase: string; resolution: number | null }[], rowVersion: string) {
     return unwrap(await api.PUT('/api/inventory/documents/{id}/receipt', { params: { path: { id } }, body: { id, notes: null, lines, rowVersion } }));

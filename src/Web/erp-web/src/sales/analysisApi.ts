@@ -39,7 +39,11 @@ export const MARGIN_GROUPS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /** Codurile vizualizărilor salvate ale rapoartelor V7 care se pot programa pe e-mail (aceleași ca în SalesReportCodes). */
 export const SALES_REPORT_CODE = {
-  margin: 'sales.Margin', service: 'sales.ServiceLevel', orderBook: 'sales.OrderBook', uninvoiced: 'sales.DeliveredNotInvoiced', abc: 'sales.CustomerAbc',
+  margin: 'sales.Margin',
+  service: 'sales.ServiceLevel',
+  orderBook: 'sales.OrderBook',
+  uninvoiced: 'sales.DeliveredNotInvoiced',
+  abc: 'sales.CustomerAbc',
   activity: 'sales.CustomerActivity',
 } as const;
 
@@ -55,10 +59,26 @@ export const TARGET_DIMENSIONS = [1, 2, 3, 4, 5, 6] as const;
 export const TARGET_MEASURES = [1, 2, 3, 4] as const;
 export const StatementStatus = { calculated: 1, approved: 2, exported: 3 } as const;
 export const CommissionBasis = { collectedMargin: 1, collectedNet: 2, invoicedNet: 3 } as const;
-export const EXCEPTION_CODES = ['PRICE_EXCEPTION', 'ORDER_VALUE_APPROVAL', 'CREDIT_NOTE_APPROVAL', 'CREDIT_RELEASE', 'SALES_REASSIGN', 'PICK_DIFFERENCE',
-  'DELIVERY_REVERSED_AFTER_DISPATCH', 'RETURN_POLICY_OVERRIDE'] as const;
-export const SALES_DOC_TYPES = ['Sales.Quote', 'Sales.Order', 'Sales.Proforma', 'Sales.DeliveryOrder', 'Sales.DeliveryNote', 'Sales.Invoice', 'Sales.CreditNote',
-  'Sales.CustomerReturn'] as const;
+export const EXCEPTION_CODES = [
+  'PRICE_EXCEPTION',
+  'ORDER_VALUE_APPROVAL',
+  'CREDIT_NOTE_APPROVAL',
+  'CREDIT_RELEASE',
+  'SALES_REASSIGN',
+  'PICK_DIFFERENCE',
+  'DELIVERY_REVERSED_AFTER_DISPATCH',
+  'RETURN_POLICY_OVERRIDE',
+] as const;
+export const SALES_DOC_TYPES = [
+  'Sales.Quote',
+  'Sales.Order',
+  'Sales.Proforma',
+  'Sales.DeliveryOrder',
+  'Sales.DeliveryNote',
+  'Sales.Invoice',
+  'Sales.CreditNote',
+  'Sales.CustomerReturn',
+] as const;
 
 export const analysisKeys = {
   all: ['sales', 'docs', 'analysis'] as const,
@@ -99,37 +119,58 @@ export function useSalesTargets(year: number, month: number) {
 const validRange = (from: string, to: string) => from !== '' && to !== '' && from <= to;
 
 export function useOrderBook(enabled: boolean) {
-  return useQuery({ queryKey: analysisKeys.catalog('orderBook'), enabled,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/order-book', { signal })), placeholderData: (previous) => previous });
+  return useQuery({
+    queryKey: analysisKeys.catalog('orderBook'),
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/order-book', { signal })),
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function useDeliveredNotInvoiced(enabled: boolean) {
-  return useQuery({ queryKey: analysisKeys.catalog('uninvoiced'), enabled,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/delivered-not-invoiced', { signal })), placeholderData: (previous) => previous });
+  return useQuery({
+    queryKey: analysisKeys.catalog('uninvoiced'),
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/delivered-not-invoiced', { signal })),
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function useCustomerAbc(from: string, to: string, enabled: boolean) {
-  return useQuery({ queryKey: analysisKeys.catalog('abc', from, to), enabled: enabled && validRange(from, to),
+  return useQuery({
+    queryKey: analysisKeys.catalog('abc', from, to),
+    enabled: enabled && validRange(from, to),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/customer-abc', { params: { query: { from, to } }, signal })),
-    placeholderData: (previous) => previous });
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function useCustomerActivity(from: string, to: string, enabled: boolean) {
-  return useQuery({ queryKey: analysisKeys.catalog('activity', from, to), enabled: enabled && validRange(from, to),
+  return useQuery({
+    queryKey: analysisKeys.catalog('activity', from, to),
+    enabled: enabled && validRange(from, to),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/customer-activity', { params: { query: { from, to } }, signal })),
-    placeholderData: (previous) => previous });
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function useCustomerPriceHistory(partnerId: number | undefined, from: string, to: string, enabled: boolean) {
-  return useQuery({ queryKey: analysisKeys.catalog('prices', partnerId ?? 0, from, to), enabled: enabled && partnerId !== undefined && validRange(from, to),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/price-history', { params: { query: { partnerId: partnerId ?? 0, from, to } }, signal })),
-    placeholderData: (previous) => previous });
+  return useQuery({
+    queryKey: analysisKeys.catalog('prices', partnerId ?? 0, from, to),
+    enabled: enabled && partnerId !== undefined && validRange(from, to),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/reports/price-history', { params: { query: { partnerId: partnerId ?? 0, from, to } }, signal })),
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function usePromotionsReport(from: string, to: string, enabled: boolean) {
-  return useQuery({ queryKey: analysisKeys.catalog('promotions', from, to), enabled: enabled && validRange(from, to),
+  return useQuery({
+    queryKey: analysisKeys.catalog('promotions', from, to),
+    enabled: enabled && validRange(from, to),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/reports/promotions', { params: { query: { from, to } }, signal })),
-    placeholderData: (previous) => previous });
+    placeholderData: (previous) => previous,
+  });
 }
 
 /** Treapta de vechime a livratului nefacturat (aceleași numere ca pe server). */
@@ -145,7 +186,11 @@ export function useServiceLevel(from: string, to: string) {
 }
 
 export function useCommissionSchemes(enabled = true) {
-  return useQuery({ queryKey: analysisKeys.schemes, enabled, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/commission-schemes', { signal })) });
+  return useQuery({
+    queryKey: analysisKeys.schemes,
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/commission-schemes', { signal })),
+  });
 }
 
 export function useCommissionStatements(year: number, month: number | undefined) {

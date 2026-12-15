@@ -46,8 +46,15 @@ export interface RestructureDraft {
   readonly existing: RestructureSourceDraft | null;
 }
 
-export type RestructureErrorKey = 'fa.mvm.dateRequired' | 'fa.cdm.minSources' | 'fa.cdm.oneSource' | 'fa.cdm.minTargets' | 'fa.cdm.nameRequired'
-  | 'fa.cdm.shareInvalid' | 'fa.cdm.percentTotal' | 'fa.cdm.lifeInvalid';
+export type RestructureErrorKey =
+  | 'fa.mvm.dateRequired'
+  | 'fa.cdm.minSources'
+  | 'fa.cdm.oneSource'
+  | 'fa.cdm.minTargets'
+  | 'fa.cdm.nameRequired'
+  | 'fa.cdm.shareInvalid'
+  | 'fa.cdm.percentTotal'
+  | 'fa.cdm.lifeInvalid';
 
 /** Procentele fac 100 (comparat la a șasea zecimală, precizia coloanei). */
 const hundred = (values: readonly number[]) => Math.round(values.reduce((a, b) => a + b, 0) * 1e6) === 100 * 1e6;
@@ -72,11 +79,25 @@ export function restructureErrors(draft: RestructureDraft): RestructureErrorKey[
 }
 
 /** Ținta nouă goală; la descompunere prima țintă e chiar sursa (rămâne cu o parte). */
-export const emptyTarget = (keepsSource = false): RestructureTargetDraft => ({ keepsSource, name: '', share: '', locationId: null, costCenterId: null, life: '' });
+export const emptyTarget = (keepsSource = false): RestructureTargetDraft => ({
+  keepsSource,
+  name: '',
+  share: '',
+  locationId: null,
+  costCenterId: null,
+  life: '',
+});
 
 export function newRestructureDraft(kind: RestructureKind, date: string): RestructureDraft {
   return {
-    kind, transactionTypeId: null, date, effectiveMonth: '', notes: '', mode: 'percent', sources: [], existing: null,
+    kind,
+    transactionTypeId: null,
+    date,
+    effectiveMonth: '',
+    notes: '',
+    mode: 'percent',
+    sources: [],
+    existing: null,
     targets: kind === MERGE ? [emptyTarget()] : [emptyTarget(true), emptyTarget()],
   };
 }
@@ -91,9 +112,13 @@ export function useRestructures(status: number | undefined) {
   return useQuery({
     queryKey: restructureKeys.list(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/restructures', {
-      params: { query: status === undefined ? {} : { status } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/restructures', {
+          params: { query: status === undefined ? {} : { status } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -112,33 +137,55 @@ export function restructureTargetsBody(d: RestructureDraft) {
   return d.targets.map((x) => {
     const share = d.kind === SPLIT ? (parseAmount(x.share) ?? null) : null;
     return {
-      keepsSource: x.keepsSource, name: x.keepsSource || d.existing !== null ? null : text(x.name), sharePercent: d.mode === 'percent' ? share : null,
-      grossAmount: d.mode === 'gross' ? share : null, locationId: x.locationId, responsibleEmployeeId: null, costCenterId: x.costCenterId,
+      keepsSource: x.keepsSource,
+      name: x.keepsSource || d.existing !== null ? null : text(x.name),
+      sharePercent: d.mode === 'percent' ? share : null,
+      grossAmount: d.mode === 'gross' ? share : null,
+      locationId: x.locationId,
+      responsibleEmployeeId: null,
+      costCenterId: x.costCenterId,
       remainingLifeMonths: x.life.trim() === '' ? null : Number(x.life.trim()),
     };
   });
 }
 
 const header = (d: RestructureDraft) => ({
-  documentDate: d.date, effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth, notes: text(d.notes),
-  sourceAssetIds: d.sources.map((s) => s.id), targets: restructureTargetsBody(d),
+  documentDate: d.date,
+  effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth,
+  notes: text(d.notes),
+  sourceAssetIds: d.sources.map((s) => s.id),
+  targets: restructureTargetsBody(d),
   targetAssetId: d.kind === MERGE ? (d.existing?.id ?? null) : null,
 });
 
 export const restructureApi = {
-  create: async (d: RestructureDraft) => unwrap(await api.POST('/api/fixed-assets/restructures', {
-    body: { transactionTypeId: d.transactionTypeId ?? 0, ...header(d) },
-  })),
-  save: async (id: number, d: RestructureDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/restructures/{id}', {
-    params: { path: { id } }, body: { id, ...header(d), rowVersion },
-  })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/restructures/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) => unwrap(await api.POST(
-    '/api/fixed-assets/restructures/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } },
-  )),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/restructures/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  create: async (d: RestructureDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/restructures', {
+        body: { transactionTypeId: d.transactionTypeId ?? 0, ...header(d) },
+      }),
+    ),
+  save: async (id: number, d: RestructureDraft, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/restructures/{id}', {
+        params: { path: { id } },
+        body: { id, ...header(d), rowVersion },
+      }),
+    ),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/restructures/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) =>
+    unwrap(await api.POST('/api/fixed-assets/restructures/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } })),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/restructures/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
 };

@@ -46,7 +46,7 @@ export interface ValueChangeDraft {
 }
 
 export type ValueChangeErrorKey =
-  | 'fa.mvm.transactionRequired' | 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.amountInvalid' | 'fa.mvm.lifeInvalid' | 'fa.mvm.sourceRequired';
+  'fa.mvm.transactionRequired' | 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.amountInvalid' | 'fa.mvm.lifeInvalid' | 'fa.mvm.sourceRequired';
 
 const lifeOk = (text: string) => text.trim() === '' || (/^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 1200);
 
@@ -98,9 +98,13 @@ export function useValueChanges(status: number | undefined, changeKind?: string)
   return useQuery({
     queryKey: [...valueChangeKeys.list(status), changeKind ?? ''] as const,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/value-changes', {
-      params: { query: { ...(status === undefined ? {} : { status }), ...(changeKind === undefined ? {} : { changeKind }) } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/value-changes', {
+          params: { query: { ...(status === undefined ? {} : { status }), ...(changeKind === undefined ? {} : { changeKind }) } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -125,26 +129,48 @@ export const lineBody = (l: ValueChangeLineDraft, fromInvoice: boolean) => ({
 });
 
 const header = (draft: ValueChangeDraft) => ({
-  documentDate: draft.date, effectiveMonth: draft.effectiveMonth === '' ? null : draft.effectiveMonth, reasonId: draft.reasonId,
-  constructionId: draft.constructionId, notes: text(draft.notes),
+  documentDate: draft.date,
+  effectiveMonth: draft.effectiveMonth === '' ? null : draft.effectiveMonth,
+  reasonId: draft.reasonId,
+  constructionId: draft.constructionId,
+  notes: text(draft.notes),
 });
 
 export const valueChangeApi = {
-  create: async (draft: ValueChangeDraft, fromInvoice: boolean) => unwrap(await api.POST('/api/fixed-assets/value-changes', {
-    body: { transactionTypeId: draft.transactionTypeId ?? 0, ...header(draft), lines: draft.lines.map((l) => lineBody(l, fromInvoice)) },
-  })),
-  save: async (id: number, draft: ValueChangeDraft, fromInvoice: boolean, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
-    params: { path: { id } }, body: { id, ...header(draft), lines: draft.lines.map((l) => lineBody(l, fromInvoice)), rowVersion },
-  })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/reverse', {
-    params: { path: { id } }, body: { id, reason, reversalDate, rowVersion },
-  })),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  create: async (draft: ValueChangeDraft, fromInvoice: boolean) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes', {
+        body: { transactionTypeId: draft.transactionTypeId ?? 0, ...header(draft), lines: draft.lines.map((l) => lineBody(l, fromInvoice)) },
+      }),
+    ),
+  save: async (id: number, draft: ValueChangeDraft, fromInvoice: boolean, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/value-changes/{id}', {
+        params: { path: { id } },
+        body: { id, ...header(draft), lines: draft.lines.map((l) => lineBody(l, fromInvoice)), rowVersion },
+      }),
+    ),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes/{id}/reverse', {
+        params: { path: { id } },
+        body: { id, reason, reversalDate, rowVersion },
+      }),
+    ),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
 };
 
 // ---------- Deprecierea si reluarea ei (02.15 M4 3.2, 4.3; macheta m4-03; pasul M4.3) ----------
@@ -176,9 +202,11 @@ export function impairmentErrors(date: string, lines: readonly ImpairmentLineDra
   const valid = (l: ImpairmentLineDraft) => {
     const recoverable = parseAmount(l.recoverable);
     const amount = parseAmount(l.amount);
-    return (l.recoverable.trim() === '') !== (l.amount.trim() === '')
-      && (l.recoverable.trim() === '' || (recoverable !== undefined && recoverable >= 0))
-      && (l.amount.trim() === '' || (amount !== undefined && amount > 0));
+    return (
+      (l.recoverable.trim() === '') !== (l.amount.trim() === '') &&
+      (l.recoverable.trim() === '' || (recoverable !== undefined && recoverable >= 0)) &&
+      (l.amount.trim() === '' || (amount !== undefined && amount > 0))
+    );
   };
   if (lines.some((l) => !valid(l))) {
     errors.push('fa.dep.valueRequired');
@@ -202,18 +230,27 @@ export interface ImpairmentHeader {
 }
 
 const impairmentHeader = (h: ImpairmentHeader) => ({
-  documentDate: h.date, effectiveMonth: h.effectiveMonth === '' ? null : h.effectiveMonth, reasonId: h.reasonId, constructionId: null, notes: text(h.notes),
+  documentDate: h.date,
+  effectiveMonth: h.effectiveMonth === '' ? null : h.effectiveMonth,
+  reasonId: h.reasonId,
+  constructionId: null,
+  notes: text(h.notes),
 });
 
 export const impairmentApi = {
   create: async (h: ImpairmentHeader, lines: readonly ImpairmentLineDraft[], impairmentId: number | null) =>
-    unwrap(await api.POST('/api/fixed-assets/value-changes', {
-      body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map(impairmentLineBody), impairmentId },
-    })),
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes', {
+        body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map(impairmentLineBody), impairmentId },
+      }),
+    ),
   save: async (id: number, h: ImpairmentHeader, lines: readonly ImpairmentLineDraft[], rowVersion: string) =>
-    unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
-      params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map(impairmentLineBody), rowVersion },
-    })),
+    unwrap(
+      await api.PUT('/api/fixed-assets/value-changes/{id}', {
+        params: { path: { id } },
+        body: { id, ...impairmentHeader(h), lines: lines.map(impairmentLineBody), rowVersion },
+      }),
+    ),
 };
 
 export function useValueChangeAttachments(id: number) {
@@ -224,13 +261,20 @@ export function useValueChangeAttachments(id: number) {
 }
 
 export const attachmentApi = {
-  attach: async (id: number, file: File) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/attachments', {
-    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file) },
-  })),
+  attach: async (id: number, file: File) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes/{id}/attachments', {
+        params: { path: { id } },
+        body: { id, fileName: file.name, content: await fileToBase64(file) },
+      }),
+    ),
   download: async (id: number, attachment: ValueChangeAttachment) => {
-    const blob = unwrap(await api.GET('/api/fixed-assets/value-changes/{id}/attachments/{attachmentId}', {
-      params: { path: { id, attachmentId: attachment.id } }, parseAs: 'blob',
-    }));
+    const blob = unwrap(
+      await api.GET('/api/fixed-assets/value-changes/{id}/attachments/{attachmentId}', {
+        params: { path: { id, attachmentId: attachment.id } },
+        parseAs: 'blob',
+      }),
+    );
     saveBlob(blob, attachment.fileName);
   },
 };
@@ -253,8 +297,8 @@ export interface RevaluationLineDraft {
   readonly replacementCost?: string;
 }
 
-export type RevaluationErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.rev.fairValueRequired' | 'fa.mvm.lifeInvalid'
-  | 'fa.rev.replacementCostInvalid';
+export type RevaluationErrorKey =
+  'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.rev.fairValueRequired' | 'fa.mvm.lifeInvalid' | 'fa.rev.replacementCostInvalid';
 
 /** allowMissing: reevaluarea în masă (MVM-REVM) păstrează în ciornă fișele fără valoare justă (vin din import); validarea le cere. */
 export function revaluationErrors(date: string, lines: readonly RevaluationLineDraft[], allowMissing = false): RevaluationErrorKey[] {
@@ -265,19 +309,27 @@ export function revaluationErrors(date: string, lines: readonly RevaluationLineD
   if (lines.length === 0) {
     errors.push('fa.mvm.linesRequired');
   }
-  if (lines.some((l) => { if (allowMissing && l.fairValue.trim() === '') return false; const value = parseAmount(l.fairValue); return value === undefined || value < 0; })) {
+  if (
+    lines.some((l) => {
+      if (allowMissing && l.fairValue.trim() === '') return false;
+      const value = parseAmount(l.fairValue);
+      return value === undefined || value < 0;
+    })
+  ) {
     errors.push('fa.rev.fairValueRequired');
   }
   if (lines.some((l) => !lifeOk(l.remainingLife))) {
     errors.push('fa.mvm.lifeInvalid');
   }
-  if (lines.some((l) => {
-    const text = (l.replacementCost ?? '').trim();
-    if (text === '') return false;
-    const cost = parseAmount(text);
-    const fair = parseAmount(l.fairValue);
-    return cost === undefined || cost <= 0 || (fair !== undefined && cost < fair);
-  })) {
+  if (
+    lines.some((l) => {
+      const text = (l.replacementCost ?? '').trim();
+      if (text === '') return false;
+      const cost = parseAmount(text);
+      const fair = parseAmount(l.fairValue);
+      return cost === undefined || cost <= 0 || (fair !== undefined && cost < fair);
+    })
+  ) {
     errors.push('fa.rev.replacementCostInvalid');
   }
   return errors;
@@ -293,13 +345,18 @@ export const revaluationLineBody = (l: RevaluationLineDraft) => ({
 
 export const revaluationApi = {
   create: async (h: ImpairmentHeader, lines: readonly RevaluationLineDraft[]) =>
-    unwrap(await api.POST('/api/fixed-assets/value-changes', {
-      body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), impairmentId: null },
-    })),
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes', {
+        body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), impairmentId: null },
+      }),
+    ),
   save: async (id: number, h: ImpairmentHeader, lines: readonly RevaluationLineDraft[], rowVersion: string) =>
-    unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
-      params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), rowVersion },
-    })),
+    unwrap(
+      await api.PUT('/api/fixed-assets/value-changes/{id}', {
+        params: { path: { id } },
+        body: { id, ...impairmentHeader(h), lines: lines.map(revaluationLineBody), rowVersion },
+      }),
+    ),
 };
 
 // ---------- Reevaluarea în masă (02.15 M4 3.2, 4.5; macheta m4-05; pasul M4.5) ----------
@@ -320,15 +377,29 @@ export interface MassRevaluationDraft {
 }
 
 export const massRevaluationApi = {
-  create: async (d: MassRevaluationDraft) => unwrap(await api.POST('/api/fixed-assets/value-changes/mass-revaluation', {
-    body: {
-      transactionTypeId: d.transactionTypeId, documentDate: d.date, effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth, reasonId: d.reasonId,
-      notes: text(d.notes), assetGroupId: d.assetGroupId, locationId: d.locationId, custodyId: d.custodyId, classificationCode: text(d.classificationCode),
-    },
-  })),
-  importReport: async (id: number, file: File, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/value-changes/{id}/revaluation-import', {
-    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file), rowVersion },
-  })),
+  create: async (d: MassRevaluationDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes/mass-revaluation', {
+        body: {
+          transactionTypeId: d.transactionTypeId,
+          documentDate: d.date,
+          effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth,
+          reasonId: d.reasonId,
+          notes: text(d.notes),
+          assetGroupId: d.assetGroupId,
+          locationId: d.locationId,
+          custodyId: d.custodyId,
+          classificationCode: text(d.classificationCode),
+        },
+      }),
+    ),
+  importReport: async (id: number, file: File, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes/{id}/revaluation-import', {
+        params: { path: { id } },
+        body: { id, fileName: file.name, content: await fileToBase64(file), rowVersion },
+      }),
+    ),
 };
 
 export function useRevaluationPreview(id: number, enabled: boolean) {
@@ -367,8 +438,15 @@ export interface EstimateLineDraft {
 export const RECLASS_CAUSE_RECLASS = 1;
 export const RECLASS_CAUSE_CORRECTION = 2;
 
-export type EstimateErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.mvm.lifeInvalid' | 'fa.est.changeRequired' | 'fa.est.salvageInvalid'
-  | 'fa.est.groupRequired' | 'fa.est.causeRequired' | 'fa.est.unitsInvalid';
+export type EstimateErrorKey =
+  | 'fa.mvm.dateRequired'
+  | 'fa.mvm.linesRequired'
+  | 'fa.mvm.lifeInvalid'
+  | 'fa.est.changeRequired'
+  | 'fa.est.salvageInvalid'
+  | 'fa.est.groupRequired'
+  | 'fa.est.causeRequired'
+  | 'fa.est.unitsInvalid';
 
 export function estimateErrors(kind: string, date: string, lines: readonly EstimateLineDraft[]): EstimateErrorKey[] {
   const errors: EstimateErrorKey[] = [];
@@ -383,30 +461,43 @@ export function estimateErrors(kind: string, date: string, lines: readonly Estim
   if (lines.some((l) => !lifeOk(l.remainingLife))) errors.push('fa.mvm.lifeInvalid');
   if (lines.some((l) => l.salvage.trim() !== '' && (parseAmount(l.salvage) ?? -1) < 0)) errors.push('fa.est.salvageInvalid');
   if (lines.some((l) => l.units.trim() !== '' && (parseAmount(l.units) ?? 0) <= 0)) errors.push('fa.est.unitsInvalid');
-  if (lines.some((l) => l.remainingLife.trim() === '' && l.profileId === null && l.salvage.trim() === '' && l.units.trim() === '')) errors.push('fa.est.changeRequired');
+  if (lines.some((l) => l.remainingLife.trim() === '' && l.profileId === null && l.salvage.trim() === '' && l.units.trim() === ''))
+    errors.push('fa.est.changeRequired');
   return errors;
 }
 
-export const estimateLineBody = (kind: string, l: EstimateLineDraft) => (kind === RECLASS
-  ? {
-    assetId: l.assetId, asComponent: false, newAssetGroupId: l.groupId, newClassificationId: l.classificationId, reclassCause: l.cause,
-    remainingLifeMonths: l.cause === RECLASS_CAUSE_CORRECTION && l.remainingLife.trim() !== '' ? Number(l.remainingLife) : null,
-  }
-  : {
-    assetId: l.assetId, asComponent: false, bookCode: l.bookCode,
-    remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
-    newDepreciationProfileId: l.profileId,
-    newSalvageValue: l.salvage.trim() === '' ? null : (parseAmount(l.salvage) ?? null),
-    newUnitsTotal: l.units.trim() === '' ? null : (parseAmount(l.units) ?? null),
-  });
+export const estimateLineBody = (kind: string, l: EstimateLineDraft) =>
+  kind === RECLASS
+    ? {
+        assetId: l.assetId,
+        asComponent: false,
+        newAssetGroupId: l.groupId,
+        newClassificationId: l.classificationId,
+        reclassCause: l.cause,
+        remainingLifeMonths: l.cause === RECLASS_CAUSE_CORRECTION && l.remainingLife.trim() !== '' ? Number(l.remainingLife) : null,
+      }
+    : {
+        assetId: l.assetId,
+        asComponent: false,
+        bookCode: l.bookCode,
+        remainingLifeMonths: l.remainingLife.trim() === '' ? null : Number(l.remainingLife),
+        newDepreciationProfileId: l.profileId,
+        newSalvageValue: l.salvage.trim() === '' ? null : (parseAmount(l.salvage) ?? null),
+        newUnitsTotal: l.units.trim() === '' ? null : (parseAmount(l.units) ?? null),
+      };
 
 export const estimateApi = {
   create: async (kind: string, h: ImpairmentHeader, lines: readonly EstimateLineDraft[]) =>
-    unwrap(await api.POST('/api/fixed-assets/value-changes', {
-      body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map((l) => estimateLineBody(kind, l)), impairmentId: null },
-    })),
+    unwrap(
+      await api.POST('/api/fixed-assets/value-changes', {
+        body: { transactionTypeId: h.transactionTypeId, ...impairmentHeader(h), lines: lines.map((l) => estimateLineBody(kind, l)), impairmentId: null },
+      }),
+    ),
   save: async (kind: string, id: number, h: ImpairmentHeader, lines: readonly EstimateLineDraft[], rowVersion: string) =>
-    unwrap(await api.PUT('/api/fixed-assets/value-changes/{id}', {
-      params: { path: { id } }, body: { id, ...impairmentHeader(h), lines: lines.map((l) => estimateLineBody(kind, l)), rowVersion },
-    })),
+    unwrap(
+      await api.PUT('/api/fixed-assets/value-changes/{id}', {
+        params: { path: { id } },
+        body: { id, ...impairmentHeader(h), lines: lines.map((l) => estimateLineBody(kind, l)), rowVersion },
+      }),
+    ),
 };

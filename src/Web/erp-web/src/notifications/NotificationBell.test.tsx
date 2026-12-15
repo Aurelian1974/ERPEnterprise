@@ -14,15 +14,34 @@ vi.mock('../api/client', () => ({
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
-const list = (unread: number) => ok({
-  unread,
-  items: [
-    { id: 11, typeCode: 'Core.LicenseExpiring', title: 'Licența expiră', body: 'În 30 de zile.', link: '/admin/licenta', entityType: null, entityId: null,
-      createdAt: '2026-11-01T10:00:00Z', readAt: null },
-    { id: 10, typeCode: 'Core.ImportCompleted', title: 'Import terminat', body: null, link: null, entityType: null, entityId: null,
-      createdAt: '2026-10-30T10:00:00Z', readAt: '2026-10-31T08:00:00Z' },
-  ],
-});
+const list = (unread: number) =>
+  ok({
+    unread,
+    items: [
+      {
+        id: 11,
+        typeCode: 'Core.LicenseExpiring',
+        title: 'Licența expiră',
+        body: 'În 30 de zile.',
+        link: '/admin/licenta',
+        entityType: null,
+        entityId: null,
+        createdAt: '2026-11-01T10:00:00Z',
+        readAt: null,
+      },
+      {
+        id: 10,
+        typeCode: 'Core.ImportCompleted',
+        title: 'Import terminat',
+        body: null,
+        link: null,
+        entityType: null,
+        entityId: null,
+        createdAt: '2026-10-30T10:00:00Z',
+        readAt: '2026-10-31T08:00:00Z',
+      },
+    ],
+  });
 
 function renderBell() {
   const router = createMemoryRouter([{ path: '*', element: <NotificationBell enabled /> }]);

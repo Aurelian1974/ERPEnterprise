@@ -28,7 +28,8 @@ export function romanianIssue(issue: z.core.$ZodRawIssue): string | undefined {
       return undefined;
     case 'invalid_type':
       return issue.input === undefined || issue.input === null || (typeof issue.input === 'number' && Number.isNaN(issue.input))
-        ? t('common.required') : t('validation.invalid');
+        ? t('common.required')
+        : t('validation.invalid');
     case 'invalid_format':
       return t('validation.invalid');
     default:

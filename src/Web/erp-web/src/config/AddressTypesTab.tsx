@@ -75,27 +75,31 @@ function AddressTypeForm({ type, onDone }: { readonly type: AddressType | undefi
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: AddressTypeValues = type === undefined
-    ? { code: '', name: '', sortOrder: 100, isActive: true }
-    : { code: type.code, name: type.name, sortOrder: type.sortOrder, isActive: type.isActive };
+  const defaults: AddressTypeValues =
+    type === undefined
+      ? { code: '', name: '', sortOrder: 100, isActive: true }
+      : { code: type.code, name: type.name, sortOrder: type.sortOrder, isActive: type.isActive };
   const form = useForm<AddressTypeValues>({ resolver: zodResolver(addressTypeSchema) as Resolver<AddressTypeValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [type?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(form.formState.isDirty);
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await orgApi.saveAddressType({ ...values, id: type?.id ?? null, rowVersion: type?.rowVersion ?? null });
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: orgKeys.lookups });
-      notify(t('common.saved'));
-      onDone();
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await orgApi.saveAddressType({ ...values, id: type?.id ?? null, rowVersion: type?.rowVersion ?? null });
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: orgKeys.lookups });
+        notify(t('common.saved'));
+        onDone();
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>

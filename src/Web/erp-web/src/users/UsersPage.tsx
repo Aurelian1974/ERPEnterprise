@@ -65,9 +65,15 @@ export function UsersPage() {
   const canSeeEmployees = user.permissions.includes('Core.Employee.View');
 
   if (lookups.data === undefined) {
-    return lookups.isError
-      ? <div className="page"><LoadError onRetry={() => void lookups.refetch()} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return lookups.isError ? (
+      <div className="page">
+        <LoadError onRetry={() => void lookups.refetch()} />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
   const data = list.data;
   const counters = data?.counters;
@@ -82,7 +88,9 @@ export function UsersPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.admin')} › {t('menu.users')}</div>
+      <div className="crumb">
+        {t('menu.admin')} › {t('menu.users')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('user.title')}</h1>
@@ -104,15 +112,26 @@ export function UsersPage() {
 
       {counters !== undefined && (
         <div className="tiles users-tiles" aria-label={t('user.tiles')}>
-          <Tile label={t('user.tile.active')} value={counters.activeCount}
+          <Tile
+            label={t('user.tile.active')}
+            value={counters.activeCount}
             note={counters.licensedUsers == null ? t('user.tile.noLimit') : t('user.tile.ofLicensed', { count: counters.licensedUsers })}
-            kind={counters.licensedUsers != null && counters.activeCount >= counters.licensedUsers ? 'warn' : undefined} />
+            kind={counters.licensedUsers != null && counters.activeCount >= counters.licensedUsers ? 'warn' : undefined}
+          />
           <Tile label={t('user.tile.employees')} value={counters.employeeCount} note={t('user.tile.employeesNote')} />
           <Tile label={t('user.tile.externals')} value={counters.externalCount} note={t('user.tile.externalsNote')} />
-          <Tile label={t('user.tile.expiring')} value={counters.expiringCount} note={t('user.tile.expiringNote')}
-            kind={counters.expiringCount > 0 ? 'warn' : undefined} />
-          <Tile label={t('user.tile.noTwoFactor')} value={counters.withoutTwoFactorCount} note={t('user.tile.noTwoFactorNote')}
-            kind={counters.withoutTwoFactorCount > 0 ? 'bad' : undefined} />
+          <Tile
+            label={t('user.tile.expiring')}
+            value={counters.expiringCount}
+            note={t('user.tile.expiringNote')}
+            kind={counters.expiringCount > 0 ? 'warn' : undefined}
+          />
+          <Tile
+            label={t('user.tile.noTwoFactor')}
+            value={counters.withoutTwoFactorCount}
+            note={t('user.tile.noTwoFactorNote')}
+            kind={counters.withoutTwoFactorCount > 0 ? 'bad' : undefined}
+          />
         </div>
       )}
 
@@ -159,21 +178,32 @@ export function UsersPage() {
         <section className="card detail-card">
           {selection.creating ? (
             <div className="company-panel">
-              <UserForm key="new" user={undefined} lookups={lookups.data} section="account" currentUserId={user.userId}
+              <UserForm
+                key="new"
+                user={undefined}
+                lookups={lookups.data}
+                section="account"
+                currentUserId={user.userId}
                 onSaved={(saved, userName) => {
                   if (saved.temporaryPassword != null) {
                     setIssued({ userName, password: saved.temporaryPassword });
                   }
                   selection.select(saved.id);
                 }}
-                onCancel={selection.clear} />
+                onCancel={selection.clear}
+              />
               <p className="muted small">{t('user.saveFirst')}</p>
             </div>
           ) : selection.id === undefined ? (
             <p className="muted empty-detail">{t('user.select')}</p>
           ) : (
-            <UserPanel key={selection.id} userId={selection.id} lookups={lookups.data} currentUserId={user.userId}
-              onPassword={(userName, password) => setIssued({ userName, password })} />
+            <UserPanel
+              key={selection.id}
+              userId={selection.id}
+              lookups={lookups.data}
+              currentUserId={user.userId}
+              onPassword={(userName, password) => setIssued({ userName, password })}
+            />
           )}
         </section>
       </div>
@@ -181,7 +211,17 @@ export function UsersPage() {
   );
 }
 
-function Tile({ label, value, note, kind }: { readonly label: string; readonly value: number; readonly note: string; readonly kind?: 'warn' | 'bad' | undefined }) {
+function Tile({
+  label,
+  value,
+  note,
+  kind,
+}: {
+  readonly label: string;
+  readonly value: number;
+  readonly note: string;
+  readonly kind?: 'warn' | 'bad' | undefined;
+}) {
   return (
     <div className={kind === undefined ? 'tile' : `tile ${kind}`}>
       <span className="tile-label">{label}</span>
@@ -191,7 +231,13 @@ function Tile({ label, value, note, kind }: { readonly label: string; readonly v
   );
 }
 
-function Filters({ lookups, companyId, roleId, onCompany, onRole }: {
+function Filters({
+  lookups,
+  companyId,
+  roleId,
+  onCompany,
+  onRole,
+}: {
   readonly lookups: UserLookups;
   readonly companyId: number | undefined;
   readonly roleId: number | undefined;
@@ -200,47 +246,88 @@ function Filters({ lookups, companyId, roleId, onCompany, onRole }: {
 }) {
   return (
     <div className="chips-row property-filter">
-      <select className="chip" aria-label={t('user.filter.company')} value={companyId ?? ''}
-        onChange={(e) => onCompany(e.target.value === '' ? undefined : Number(e.target.value))}>
+      <select
+        className="chip"
+        aria-label={t('user.filter.company')}
+        value={companyId ?? ''}
+        onChange={(e) => onCompany(e.target.value === '' ? undefined : Number(e.target.value))}
+      >
         <option value="">{t('user.filter.anyCompany')}</option>
         {lookups.companies.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
         ))}
       </select>
-      <select className="chip" aria-label={t('user.filter.role')} value={roleId ?? ''} onChange={(e) => onRole(e.target.value === '' ? undefined : Number(e.target.value))}>
+      <select
+        className="chip"
+        aria-label={t('user.filter.role')}
+        value={roleId ?? ''}
+        onChange={(e) => onRole(e.target.value === '' ? undefined : Number(e.target.value))}
+      >
         <option value="">{t('user.filter.anyRole')}</option>
         {lookups.roles.map((r) => (
-          <option key={r.id} value={r.id}>{r.name}</option>
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
         ))}
       </select>
     </div>
   );
 }
 
-function UserRow({ item, today, current, onSelect }: { readonly item: UserListItem; readonly today: string; readonly current: boolean; readonly onSelect: () => void }) {
+function UserRow({
+  item,
+  today,
+  current,
+  onSelect,
+}: {
+  readonly item: UserListItem;
+  readonly today: string;
+  readonly current: boolean;
+  readonly onSelect: () => void;
+}) {
   const status = userStatus(item, today);
   const kind = kindOf(item);
-  const linked = kind === UserKind.Employee
-    ? t('user.linkedEmployee', { no: item.employeeNo ?? '' })
-    : kind === UserKind.External ? [item.organizationName, accessTypeLabel(item.externalAccessType)].filter(Boolean).join(' · ') : t('user.kind.system');
+  const linked =
+    kind === UserKind.Employee
+      ? t('user.linkedEmployee', { no: item.employeeNo ?? '' })
+      : kind === UserKind.External
+        ? [item.organizationName, accessTypeLabel(item.externalAccessType)].filter(Boolean).join(' · ')
+        : t('user.kind.system');
   return (
     <tr className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()} onClick={onSelect}>
       <td>
         <div className="user-cell">
-          <span className="avatar small" aria-hidden="true">{initials(item.displayName)}</span>
+          <span className="avatar small" aria-hidden="true">
+            {initials(item.displayName)}
+          </span>
           <div>
-            <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-              e.stopPropagation();
-              onSelect();
-            }}>
+            <button
+              type="button"
+              className="row-link"
+              aria-current={current ? 'true' : undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect();
+              }}
+            >
               {item.displayName}
             </button>
-            <div className="muted small">{item.userName} · {linked}</div>
+            <div className="muted small">
+              {item.userName} · {linked}
+            </div>
           </div>
         </div>
       </td>
-      <td><span className={kind === UserKind.External ? 'tag supplier' : 'tag customer'}>{kindLabel(kind)}</span></td>
-      <td className="small">{roleLines(item.roles).map((line) => <div key={line}>{line}</div>)}</td>
+      <td>
+        <span className={kind === UserKind.External ? 'tag supplier' : 'tag customer'}>{kindLabel(kind)}</span>
+      </td>
+      <td className="small">
+        {roleLines(item.roles).map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </td>
       <td>{item.twoFactorEnabled == null ? t('common.none') : t(item.twoFactorEnabled ? 'common.yes' : 'common.no')}</td>
       <td>
         <span className={`pill ${status.kind}`}>{status.text}</span>
@@ -260,9 +347,16 @@ function PasswordBanner({ issued, onClose }: { readonly issued: IssuedPassword; 
         <div className="small">{t('user.password.hint')}</div>
       </div>
       <div className="actions">
-        <button type="button" className="btn ghost" onClick={() => {
-          void navigator.clipboard?.writeText(issued.password).then(() => notify(t('user.password.copied')), () => notify(t('user.password.copyFailed'), 'error'));
-        }}>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            void navigator.clipboard?.writeText(issued.password).then(
+              () => notify(t('user.password.copied')),
+              () => notify(t('user.password.copyFailed'), 'error'),
+            );
+          }}
+        >
           {t('user.password.copy')}
         </button>
         <button type="button" className="btn primary" onClick={onClose}>
@@ -276,7 +370,12 @@ function PasswordBanner({ issued, onClose }: { readonly issued: IssuedPassword; 
 type UserTab = UserSection | 'security' | 'substitutes' | 'sessions' | 'history';
 
 /** Fisa utilizatorului cu tab-urile machetei; un panou se monteaza la prima vizita si apoi doar se ascunde (UI-18). */
-function UserPanel({ userId, lookups, currentUserId, onPassword }: {
+function UserPanel({
+  userId,
+  lookups,
+  currentUserId,
+  onPassword,
+}: {
   readonly userId: number;
   readonly lookups: UserLookups;
   readonly currentUserId: number;
@@ -326,11 +425,12 @@ function UserPanel({ userId, lookups, currentUserId, onPassword }: {
     <div className="company-panel">
       <div className="panel-head">
         <div className="user-cell">
-          <span className="avatar" aria-hidden="true">{initials(data.displayName)}</span>
+          <span className="avatar" aria-hidden="true">
+            {initials(data.displayName)}
+          </span>
           <div>
             <h2>
-              {data.displayName} <span className={`pill ${status.kind}`}>{status.text}</span>{' '}
-              <span className="tag type">{kindLabel(kindOf(data))}</span>
+              {data.displayName} <span className={`pill ${status.kind}`}>{status.text}</span> <span className="tag type">{kindLabel(kindOf(data))}</span>
             </h2>
             <div className="muted">{subtitle}</div>
             <div className="chips-row">

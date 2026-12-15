@@ -61,7 +61,15 @@ export const FREQUENCIES = [1, 2, 3, 4] as const;
 
 const pill = (tone: string) => `pill ${tone}`.trim();
 export const INVOICE_PILL: Record<number, string> = { 1: pill(''), 3: pill('info'), 4: pill('ok'), 8: pill('off'), 9: pill('off') };
-export const EINV_PILL: Record<number, string> = { 0: pill('off'), 1: pill('warn'), 2: pill('info'), 3: pill('ok'), 4: pill('bad'), 5: pill('bad'), 6: pill('bad') };
+export const EINV_PILL: Record<number, string> = {
+  0: pill('off'),
+  1: pill('warn'),
+  2: pill('info'),
+  3: pill('ok'),
+  4: pill('bad'),
+  5: pill('bad'),
+  6: pill('bad'),
+};
 export const PLAN_PILL: Record<number, string> = { 1: pill(''), 3: pill('ok'), 4: pill('off'), 5: pill('warn') };
 export const MASS_PILL: Record<number, string> = { 1: pill(''), 2: pill('info'), 3: pill('ok'), 5: pill('bad') };
 
@@ -154,7 +162,8 @@ export function useOpenAdvances(partnerId: number | undefined) {
   return useQuery({
     queryKey: invoiceKeys.advances(partnerId ?? 0),
     enabled: partnerId !== undefined,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/partners/{partnerId}/open-advances', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/partners/{partnerId}/open-advances', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
   });
 }
 
@@ -176,9 +185,16 @@ export function useInvoiceAssetPreview(assetId: number | undefined, docDate: str
     queryKey: invoiceKeys.assetPreview(assetId ?? 0, docDate, netPrice ?? 0, discountPct),
     enabled: assetId !== undefined && netPrice !== undefined,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/invoices/assets/{assetId}/preview', {
-      params: { path: { assetId: assetId ?? 0 }, query: discountPct > 0 ? { docDate, netPrice: netPrice ?? 0, discountPct } : { docDate, netPrice: netPrice ?? 0 } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/sales/invoices/assets/{assetId}/preview', {
+          params: {
+            path: { assetId: assetId ?? 0 },
+            query: discountPct > 0 ? { docDate, netPrice: netPrice ?? 0, discountPct } : { docDate, netPrice: netPrice ?? 0 },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -240,7 +256,10 @@ export function useEInvoiceRules() {
 }
 
 export function useScheduleTemplates() {
-  return useQuery({ queryKey: invoiceKeys.templates, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/payment-schedule-templates', { signal })) });
+  return useQuery({
+    queryKey: invoiceKeys.templates,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/payment-schedule-templates', { signal })),
+  });
 }
 
 const byId = (id: number) => ({ params: { path: { id } } });
@@ -267,9 +286,12 @@ export const invoicesApi = {
     return unwrap(await api.POST('/api/sales/invoices/advance', { body }));
   },
   async settleAdvances(id: number, advanceIds: readonly number[] | null, rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/invoices/{id}/settle-advances', {
-      ...byId(id), body: { invoiceId: id, advances: advanceIds === null ? null : advanceIds.map((a) => ({ advanceInvoiceId: a })), rowVersion },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/invoices/{id}/settle-advances', {
+        ...byId(id),
+        body: { invoiceId: id, advances: advanceIds === null ? null : advanceIds.map((a) => ({ advanceInvoiceId: a })), rowVersion },
+      }),
+    );
   },
   async preview(filter: MassFilter) {
     return unwrap(await api.POST('/api/sales/mass-invoicing/preview', { body: { filter } }));
@@ -285,9 +307,12 @@ export const invoicesApi = {
   async planAction(action: 'activate' | 'close' | 'delete', id: number, rowVersion: string) {
     const body = { id, rowVersion };
     switch (action) {
-      case 'activate': return unwrap(await api.POST('/api/sales/billing-plans/{id}/activate', { ...byId(id), body }));
-      case 'close': return unwrap(await api.POST('/api/sales/billing-plans/{id}/close', { ...byId(id), body }));
-      default: return unwrap(await api.POST('/api/sales/billing-plans/{id}/delete', { ...byId(id), body }));
+      case 'activate':
+        return unwrap(await api.POST('/api/sales/billing-plans/{id}/activate', { ...byId(id), body }));
+      case 'close':
+        return unwrap(await api.POST('/api/sales/billing-plans/{id}/close', { ...byId(id), body }));
+      default:
+        return unwrap(await api.POST('/api/sales/billing-plans/{id}/delete', { ...byId(id), body }));
     }
   },
   async suspendPlan(id: number, reason: string, rowVersion: string) {
@@ -313,12 +338,17 @@ export const invoicesApi = {
     return unwrap(await api.POST('/api/sales/invoices/{id}/e-invoice/submit', byId(id)));
   },
   async recordResponse(id: number, status: number, uploadIndex: number | null, messages: readonly string[] | null) {
-    return unwrap(await api.POST('/api/sales/invoices/{id}/e-invoice/response', {
-      ...byId(id), body: { invoiceId: id, status: status as S['SalesEInvoiceStatus'], uploadIndex, messages: messages === null ? null : [...messages] },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/invoices/{id}/e-invoice/response', {
+        ...byId(id),
+        body: { invoiceId: id, status: status as S['SalesEInvoiceStatus'], uploadIndex, messages: messages === null ? null : [...messages] },
+      }),
+    );
   },
   async correctEInvoice(id: number, buyerReference: string | null, rowVersion: string) {
-    return unwrap(await api.POST('/api/sales/invoices/{id}/e-invoice/correct', { ...byId(id), body: { invoiceId: id, buyerReference, lines: null, rowVersion } }));
+    return unwrap(
+      await api.POST('/api/sales/invoices/{id}/e-invoice/correct', { ...byId(id), body: { invoiceId: id, buyerReference, lines: null, rowVersion } }),
+    );
   },
   async saveSettings(body: SaveInvoicingSettings) {
     return unwrap(await api.PUT('/api/sales/invoicing-settings', { body }));
@@ -341,8 +371,10 @@ export const invoicesApi = {
  * Ce se poate face cu factura in starea ei (permisiunile se verifica separat). Raspunsul ANAF se inregistreaza pe o incercare pregatita:
  * dupa „Trimite” (incercarea ramane de trimis cand transmiterea automata nu e activa) sau pe factura incarcata.
  */
-export function invoiceActions(h: Pick<InvoiceHeader, 'status' | 'invoiceKind' | 'eInvoiceStatus' | 'advanceSettledAmount'> & Partial<Pick<InvoiceHeader,
-  'currencyCode' | 'amountDue'>>, pendingAttempt = false) {
+export function invoiceActions(
+  h: Pick<InvoiceHeader, 'status' | 'invoiceKind' | 'eInvoiceStatus' | 'advanceSettledAmount'> & Partial<Pick<InvoiceHeader, 'currencyCode' | 'amountDue'>>,
+  pendingAttempt = false,
+) {
   const draft = h.status === InvoiceStatus.draft;
   const issued = h.status === InvoiceStatus.validated || h.status === InvoiceStatus.paid;
   const e = h.eInvoiceStatus;
@@ -361,7 +393,14 @@ export function invoiceActions(h: Pick<InvoiceHeader, 'status' | 'invoiceKind' |
 
 /** Chitanța nouă în casă pornită din factură (v5-07): clientul, restul de plată și factura, citite de documentul de casă. */
 export function cashReceiptPath(h: Pick<InvoiceHeader, 'id' | 'number' | 'partnerId' | 'partnerName' | 'amountDue'>): string {
-  const query = new URLSearchParams({ nou: '1', fel: '1', partener: String(h.partnerId), nume: h.partnerName, suma: Number(h.amountDue).toFixed(2), factura: String(h.id) });
+  const query = new URLSearchParams({
+    nou: '1',
+    fel: '1',
+    partener: String(h.partnerId),
+    nume: h.partnerName,
+    suma: Number(h.amountDue).toFixed(2),
+    factura: String(h.id),
+  });
   if (h.number != null) query.set('numar', h.number);
   return `/finante/trezorerie/casa/document?${query.toString()}`;
 }
@@ -393,7 +432,10 @@ export const validTime = (text: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text
 
 /** Orele de trimitere e-Factura „HH:mm,HH:mm” (cel putin una cand modul e la ore fixe). */
 export function validSendTimes(text: string) {
-  const parts = text.split(',').map((p) => p.trim()).filter((p) => p !== '');
+  const parts = text
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
   return parts.length > 0 && parts.every(validTime);
 }
 

@@ -9,8 +9,21 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
-import { bankApi, bankKeys, filterLines, LineStatus, lineStatusLabel, lineStatusPill, remainder, useBankAccounts, useBankLine, useBankReconciliation, type BankLineDetail,
-  type BankReconciliation, type LineFilter } from './bankApi';
+import {
+  bankApi,
+  bankKeys,
+  filterLines,
+  LineStatus,
+  lineStatusLabel,
+  lineStatusPill,
+  remainder,
+  useBankAccounts,
+  useBankLine,
+  useBankReconciliation,
+  type BankLineDetail,
+  type BankReconciliation,
+  type LineFilter,
+} from './bankApi';
 import { formatAmount } from './cashApi';
 import { InvoiceSelect } from './InvoicePicker';
 import { Role } from './settlementApi';
@@ -70,7 +83,10 @@ export function BankReconcilePage() {
       const refused = results.filter((r) => !r.validated);
       notify(t('bank.validated', { count: results.length - refused.length }));
       if (refused.length > 0) {
-        const name = (id: number) => { const l = data.lines.find((x) => x.id === id); return l === undefined ? String(id) : `${isoToRo(l.bookingDate)} ${formatAmount(l.amount)}`; };
+        const name = (id: number) => {
+          const l = data.lines.find((x) => x.id === id);
+          return l === undefined ? String(id) : `${isoToRo(l.bookingDate)} ${formatAmount(l.amount)}`;
+        };
         notify(t('bank.refusedLines', { count: refused.length, details: refused.map((r) => `${name(r.id)}: ${r.message ?? ''}`).join('; ') }), 'error');
       }
       setChecked(new Set());
@@ -116,23 +132,41 @@ export function BankReconcilePage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.bank')} › {t('menu.bankReconcile')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.bank')} › {t('menu.bankReconcile')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('bank.reconcile.title')}</h1>
           <div className="sub2">{t('bank.reconcile.subtitle')}</div>
         </div>
         <div className="actions">
-          {user.permissions.includes('Fin.BankStatement.Reconcile') &&
-            <button type="button" className="btn ghost" onClick={() => void match()}><RefreshCw size={14} aria-hidden="true" /> {t('bank.runMatching')}</button>}
+          {user.permissions.includes('Fin.BankStatement.Reconcile') && (
+            <button type="button" className="btn ghost" onClick={() => void match()}>
+              <RefreshCw size={14} aria-hidden="true" /> {t('bank.runMatching')}
+            </button>
+          )}
         </div>
       </div>
-      {bankAccounts.length === 0 && accounts.data !== undefined ? <p className="muted">{t('bank.noAccounts')}</p> : (
+      {bankAccounts.length === 0 && accounts.data !== undefined ? (
+        <p className="muted">{t('bank.noAccounts')}</p>
+      ) : (
         <>
           <section className="card cash-summary bank-summary" aria-label={t('bank.reconcile.title')}>
-            <label className="cash-pick">{t('bank.account')}
-              <select className="cell-input" value={account ?? ''} onChange={(e) => { setParams({ cont: e.target.value }); setSelected(undefined); setChecked(new Set()); }}>
-                {bankAccounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} · ${a.name}`}</option>)}
+            <label className="cash-pick">
+              {t('bank.account')}
+              <select
+                className="cell-input"
+                value={account ?? ''}
+                onChange={(e) => {
+                  setParams({ cont: e.target.value });
+                  setSelected(undefined);
+                  setChecked(new Set());
+                }}
+              >
+                {bankAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>{`${a.code} · ${a.name}`}</option>
+                ))}
               </select>
             </label>
             {data !== undefined && <Summary data={data} />}
@@ -143,63 +177,108 @@ export function BankReconcilePage() {
               <section className="card" aria-label={t('bank.openLines')}>
                 <div className="chips-row" role="group" aria-label={t('bank.filter.label')}>
                   {lineFilters.map((f) => (
-                    <button key={f.value} type="button" className={filter === f.value ? 'chip on' : 'chip'} aria-pressed={filter === f.value}
-                      onClick={() => setFilter(f.value)}>{t(f.label)}</button>
+                    <button
+                      key={f.value}
+                      type="button"
+                      className={filter === f.value ? 'chip on' : 'chip'}
+                      aria-pressed={filter === f.value}
+                      onClick={() => setFilter(f.value)}
+                    >
+                      {t(f.label)}
+                    </button>
                   ))}
                 </div>
-                {lines.length === 0 ? <p className="muted">{t('bank.noOpenLines')}</p> : (
+                {lines.length === 0 ? (
+                  <p className="muted">{t('bank.noOpenLines')}</p>
+                ) : (
                   <table className="partner-list cash-list" aria-busy={screen.isFetching}>
                     <thead>
                       <tr>
-                        <th scope="col"><span className="sr-only">{t('bank.select')}</span></th>
+                        <th scope="col">
+                          <span className="sr-only">{t('bank.select')}</span>
+                        </th>
                         <th scope="col">{t('bank.col.date')}</th>
                         <th scope="col">{t('bank.col.counterparty')}</th>
-                        <th scope="col" className="num">{t('bank.col.amount')}</th>
+                        <th scope="col" className="num">
+                          {t('bank.col.amount')}
+                        </th>
                         <th scope="col">{t('bank.col.status')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {lines.map((l) => (
                         <tr key={l.id} className={l.id === current ? 'selected' : undefined} onClick={() => setSelected(l.id)} aria-selected={l.id === current}>
-                          <td><input type="checkbox" checked={checked.has(l.id)} aria-label={t('bank.select')}
-                            disabled={l.matchStatus !== LineStatus.Explained} onChange={() => setChecked((set) => toggle(set, l.id))} /></td>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={checked.has(l.id)}
+                              aria-label={t('bank.select')}
+                              disabled={l.matchStatus !== LineStatus.Explained}
+                              onChange={() => setChecked((set) => toggle(set, l.id))}
+                            />
+                          </td>
                           <td className="small">{isoToRo(l.bookingDate)}</td>
                           <td>
                             <strong>{l.partnerName ?? l.counterpartyName ?? '—'}</strong>
                             <div className="mono small">{l.remittanceInfo}</div>
                           </td>
                           <td className={l.amount.startsWith('-') ? 'num neg' : 'num pos'}>{formatAmount(l.amount)}</td>
-                          <td><span className={lineStatusPill(l.matchStatus)}>{t(lineStatusLabel(l.matchStatus))}</span></td>
+                          <td>
+                            <span className={lineStatusPill(l.matchStatus)}>{t(lineStatusLabel(l.matchStatus))}</span>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 )}
                 <h2 className="section-title">{t('bank.unconfirmedOrders')}</h2>
-                {data.unconfirmedOrders.length === 0 ? <p className="muted">{t('bank.noUnconfirmed')}</p> : (
+                {data.unconfirmedOrders.length === 0 ? (
+                  <p className="muted">{t('bank.noUnconfirmed')}</p>
+                ) : (
                   <table className="partner-list cash-list">
                     <tbody>
                       {data.unconfirmedOrders.map((o) => (
                         <tr key={o.id}>
                           <td className="small">{isoToRo(o.documentDate)}</td>
-                          <td><strong>{o.number}</strong> · {o.beneficiaryName}
-                            <div className="muted small">{o.batchNumber == null ? t(o.isApproved ? 'bank.order.approved' : 'bank.order.awaitingApproval')
-                              : t('bank.order.inBatch', { batch: o.batchNumber })}</div></td>
+                          <td>
+                            <strong>{o.number}</strong> · {o.beneficiaryName}
+                            <div className="muted small">
+                              {o.batchNumber == null
+                                ? t(o.isApproved ? 'bank.order.approved' : 'bank.order.awaitingApproval')
+                                : t('bank.order.inBatch', { batch: o.batchNumber })}
+                            </div>
+                          </td>
                           <td className="num neg">{formatAmount(o.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 )}
-                <div className="muted small footer-hint">{t('bank.keys')} · {t('bank.selectedCount', { count: checked.size })}</div>
+                <div className="muted small footer-hint">
+                  {t('bank.keys')} · {t('bank.selectedCount', { count: checked.size })}
+                </div>
               </section>
               <aside className="card cash-side">
-                {current === undefined ? <p className="muted">{t('bank.pickLine')}</p>
-                  : <LinePanel key={current} id={current} data={data} canReconcile={user.permissions.includes('Fin.BankStatement.Reconcile')}
-                    onChanged={refresh} />}
+                {current === undefined ? (
+                  <p className="muted">{t('bank.pickLine')}</p>
+                ) : (
+                  <LinePanel
+                    key={current}
+                    id={current}
+                    data={data}
+                    canReconcile={user.permissions.includes('Fin.BankStatement.Reconcile')}
+                    onChanged={refresh}
+                  />
+                )}
                 <div className="actions">
-                  <button type="button" className="btn primary" disabled={checked.size === 0 || !user.permissions.includes('Fin.BankStatement.Validate')}
-                    onClick={() => void validate()}>{t('bank.validateSelection')} <kbd>F9</kbd></button>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={checked.size === 0 || !user.permissions.includes('Fin.BankStatement.Validate')}
+                    onClick={() => void validate()}
+                  >
+                    {t('bank.validateSelection')} <kbd>F9</kbd>
+                  </button>
                 </div>
               </aside>
             </div>
@@ -220,35 +299,76 @@ function toggle(set: ReadonlySet<number>, id: number): ReadonlySet<number> {
 function Summary({ data }: { readonly data: BankReconciliation }) {
   return (
     <>
-      <div className="cash-stat"><span className="label">{t('bank.statement')}</span><strong>{data.statementNo == null ? '—'
-        : `nr. ${data.statementNo} · ${data.statementDate == null ? '' : isoToRo(data.statementDate)}`}</strong></div>
-      <div className="cash-stat"><span className="label">{t('bank.statementBalance')}</span><strong>{formatAmount(data.statementBalance)}</strong></div>
-      <div className="cash-stat out"><span className="label">{t('bank.unconfirmed')}</span><strong>{formatAmount(data.unconfirmedAmount)}</strong></div>
-      <div className="cash-stat current"><span className="label">{t('bank.bookBalance')}</span><strong>{formatAmount(data.bookBalance)}</strong></div>
+      <div className="cash-stat">
+        <span className="label">{t('bank.statement')}</span>
+        <strong>{data.statementNo == null ? '—' : `nr. ${data.statementNo} · ${data.statementDate == null ? '' : isoToRo(data.statementDate)}`}</strong>
+      </div>
+      <div className="cash-stat">
+        <span className="label">{t('bank.statementBalance')}</span>
+        <strong>{formatAmount(data.statementBalance)}</strong>
+      </div>
+      <div className="cash-stat out">
+        <span className="label">{t('bank.unconfirmed')}</span>
+        <strong>{formatAmount(data.unconfirmedAmount)}</strong>
+      </div>
+      <div className="cash-stat current">
+        <span className="label">{t('bank.bookBalance')}</span>
+        <strong>{formatAmount(data.bookBalance)}</strong>
+      </div>
       <div className="muted small">{t('bank.openLineCount', { count: data.openLineCount })}</div>
     </>
   );
 }
 
-function LinePanel({ id, data, canReconcile, onChanged }: { readonly id: number; readonly data: BankReconciliation; readonly canReconcile: boolean;
-  readonly onChanged: () => Promise<void> }) {
+function LinePanel({
+  id,
+  data,
+  canReconcile,
+  onChanged,
+}: {
+  readonly id: number;
+  readonly data: BankReconciliation;
+  readonly canReconcile: boolean;
+  readonly onChanged: () => Promise<void>;
+}) {
   const line = useBankLine(id);
   const detail = line.data;
   if (detail === undefined) {
-    return line.isError ? <LoadError message={line.error.message} onRetry={() => void line.refetch()} /> : <p role="status" className="muted">{t('app.loading')}</p>;
+    return line.isError ? (
+      <LoadError message={line.error.message} onRetry={() => void line.refetch()} />
+    ) : (
+      <p role="status" className="muted">
+        {t('app.loading')}
+      </p>
+    );
   }
   return <LineEditor key={detail.rowVersion} line={detail} data={data} canReconcile={canReconcile} onChanged={onChanged} />;
 }
 
-function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: BankLineDetail; readonly data: BankReconciliation;
-  readonly canReconcile: boolean; readonly onChanged: () => Promise<void> }) {
+function LineEditor({
+  line,
+  data,
+  canReconcile,
+  onChanged,
+}: {
+  readonly line: BankLineDetail;
+  readonly data: BankReconciliation;
+  readonly canReconcile: boolean;
+  readonly onChanged: () => Promise<void>;
+}) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [parts, setParts] = useState<PartDraft[]>(() => line.parts.map((p) => ({
-    operationTypeId: p.operationTypeId, amount: p.amount, counterTreasuryAccountId: p.counterTreasuryAccountId ?? null, note: p.note ?? '',
-    paymentOrderId: p.paymentOrderId ?? null, settlementRef: p.settlementRef ?? null,
-  })));
+  const [parts, setParts] = useState<PartDraft[]>(() =>
+    line.parts.map((p) => ({
+      operationTypeId: p.operationTypeId,
+      amount: p.amount,
+      counterTreasuryAccountId: p.counterTreasuryAccountId ?? null,
+      note: p.note ?? '',
+      paymentOrderId: p.paymentOrderId ?? null,
+      settlementRef: p.settlementRef ?? null,
+    })),
+  );
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const incoming = !line.amount.startsWith('-');
@@ -260,11 +380,25 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
   const save = exclusive(async (draft: readonly PartDraft[]) => {
     setError(undefined);
     try {
-      await bankApi.explain(line.id, draft.map((p) => ({
-        operationTypeId: p.operationTypeId, amount: p.amount.replace(',', '.'), partnerId: typeById.get(p.operationTypeId)?.requiresPartner ? line.partnerId ?? null : null,
-        employeeId: null, settlementRef: p.settlementRef, cashDocumentId: null, counterTreasuryAccountId: p.counterTreasuryAccountId, budgetObligationRef: null,
-        costCenterId: null, projectId: null, note: p.note.trim() === '' ? null : p.note.trim(), paymentOrderId: p.paymentOrderId, cardSettlementExpectedId: null,
-      })), line.rowVersion);
+      await bankApi.explain(
+        line.id,
+        draft.map((p) => ({
+          operationTypeId: p.operationTypeId,
+          amount: p.amount.replace(',', '.'),
+          partnerId: typeById.get(p.operationTypeId)?.requiresPartner ? (line.partnerId ?? null) : null,
+          employeeId: null,
+          settlementRef: p.settlementRef,
+          cashDocumentId: null,
+          counterTreasuryAccountId: p.counterTreasuryAccountId,
+          budgetObligationRef: null,
+          costCenterId: null,
+          projectId: null,
+          note: p.note.trim() === '' ? null : p.note.trim(),
+          paymentOrderId: p.paymentOrderId,
+          cardSettlementExpectedId: null,
+        })),
+        line.rowVersion,
+      );
       if (remember && draft.length === 1) {
         await bankApi.remember(line.id);
       }
@@ -282,10 +416,14 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
 
   return (
     <div className="bank-line">
-      <h2>{`${formatAmount(line.amount)} ${line.currencyCode}`} · {line.partnerName ?? line.counterpartyName ?? '—'}
-        {' '}<span className={lineStatusPill(line.matchStatus)}>{t(lineStatusLabel(line.matchStatus))}</span></h2>
-      <p className="muted small">{t('bank.bankData', { date: isoToRo(line.bookingDate), reference: line.bankReference })}
-        {line.counterpartyIban == null ? '' : ` · IBAN ${line.counterpartyIban}`}</p>
+      <h2>
+        {`${formatAmount(line.amount)} ${line.currencyCode}`} · {line.partnerName ?? line.counterpartyName ?? '—'}{' '}
+        <span className={lineStatusPill(line.matchStatus)}>{t(lineStatusLabel(line.matchStatus))}</span>
+      </h2>
+      <p className="muted small">
+        {t('bank.bankData', { date: isoToRo(line.bookingDate), reference: line.bankReference })}
+        {line.counterpartyIban == null ? '' : ` · IBAN ${line.counterpartyIban}`}
+      </p>
       <p className="mono small">{line.remittanceInfo}</p>
 
       {(line.suggestions ?? []).length > 0 && (
@@ -294,10 +432,28 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
           {(line.suggestions ?? []).map((s, index) => (
             <div key={`${s.paymentOrderId ?? index}`} className="suggestion">
               <span className="pill info">{`${s.score}%`}</span>
-              <span>{s.description} · {formatAmount(s.amount)}</span>
+              <span>
+                {s.description} · {formatAmount(s.amount)}
+              </span>
               {!locked && supplierType !== undefined && s.paymentOrderId != null && (
-                <button type="button" className="btn ghost small" onClick={() => void save([{ operationTypeId: supplierType.id, amount: line.amount,
-                  counterTreasuryAccountId: null, note: '', paymentOrderId: s.paymentOrderId ?? null, settlementRef: null }])}>{t('bank.accept')}</button>
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() =>
+                    void save([
+                      {
+                        operationTypeId: supplierType.id,
+                        amount: line.amount,
+                        counterTreasuryAccountId: null,
+                        note: '',
+                        paymentOrderId: s.paymentOrderId ?? null,
+                        settlementRef: null,
+                      },
+                    ])
+                  }
+                >
+                  {t('bank.accept')}
+                </button>
               )}
             </div>
           ))}
@@ -310,8 +466,12 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
           <tr>
             <th scope="col">{t('bank.col.type')}</th>
             <th scope="col">{t('bank.col.detail')}</th>
-            <th scope="col" className="num">{t('bank.col.amount')}</th>
-            <th scope="col"><span className="sr-only">{t('bank.removePart')}</span></th>
+            <th scope="col" className="num">
+              {t('bank.col.amount')}
+            </th>
+            <th scope="col">
+              <span className="sr-only">{t('bank.removePart')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -320,37 +480,88 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
             return (
               <tr key={index}>
                 <td>
-                  <select className="cell-input" value={p.operationTypeId} disabled={locked} aria-label={t('bank.col.type')}
-                    onChange={(e) => update(index, { operationTypeId: Number(e.target.value) })}>
-                    {(type === undefined || types.includes(type) ? types : [type, ...types]).map((ty) => <option key={ty.id} value={ty.id}>{ty.name}</option>)}
+                  <select
+                    className="cell-input"
+                    value={p.operationTypeId}
+                    disabled={locked}
+                    aria-label={t('bank.col.type')}
+                    onChange={(e) => update(index, { operationTypeId: Number(e.target.value) })}
+                  >
+                    {(type === undefined || types.includes(type) ? types : [type, ...types]).map((ty) => (
+                      <option key={ty.id} value={ty.id}>
+                        {ty.name}
+                      </option>
+                    ))}
                   </select>
                 </td>
                 <td>
                   {type?.requiresCounterAccount ? (
-                    <select className="cell-input" value={p.counterTreasuryAccountId ?? ''} disabled={locked} aria-label={t('bank.counterAccount')}
-                      onChange={(e) => update(index, { counterTreasuryAccountId: e.target.value === '' ? null : Number(e.target.value) })}>
+                    <select
+                      className="cell-input"
+                      value={p.counterTreasuryAccountId ?? ''}
+                      disabled={locked}
+                      aria-label={t('bank.counterAccount')}
+                      onChange={(e) => update(index, { counterTreasuryAccountId: e.target.value === '' ? null : Number(e.target.value) })}
+                    >
                       <option value="">{t('bank.counterAccount')}</option>
-                      {data.accounts.filter((a) => a.id !== data.treasuryAccountId).map((a) => <option key={a.id} value={a.id}>{a.code}</option>)}
+                      {data.accounts
+                        .filter((a) => a.id !== data.treasuryAccountId)
+                        .map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.code}
+                          </option>
+                        ))}
                     </select>
                   ) : type?.requiresPartner ? (
                     <>
                       <span className="small">{line.partnerName ?? t('bank.noPartner')}</span>
-                      {incoming && p.settlementRef?.startsWith('EF:') === true && <span className="muted small">{t('bank.collectsPaper', { id: p.settlementRef?.slice(3) ?? '' })}</span>}
+                      {incoming && p.settlementRef?.startsWith('EF:') === true && (
+                        <span className="muted small">{t('bank.collectsPaper', { id: p.settlementRef?.slice(3) ?? '' })}</span>
+                      )}
                       {incoming && line.partnerId != null && p.settlementRef?.startsWith('EF:') !== true && (
-                        <InvoiceSelect value={p.settlementRef} partnerId={line.partnerId} role={Role.Customer} label={t('order.col.invoice')} disabled={locked}
-                          onChange={(value) => update(index, { settlementRef: value })} />
+                        <InvoiceSelect
+                          value={p.settlementRef}
+                          partnerId={line.partnerId}
+                          role={Role.Customer}
+                          label={t('order.col.invoice')}
+                          disabled={locked}
+                          onChange={(value) => update(index, { settlementRef: value })}
+                        />
                       )}
                     </>
                   ) : (
-                    <input className="cell-input" value={p.note} disabled={locked} aria-label={t('bank.note')} placeholder={t('bank.note')}
-                      onChange={(e) => update(index, { note: e.target.value })} />
+                    <input
+                      className="cell-input"
+                      value={p.note}
+                      disabled={locked}
+                      aria-label={t('bank.note')}
+                      placeholder={t('bank.note')}
+                      onChange={(e) => update(index, { note: e.target.value })}
+                    />
                   )}
                   {p.paymentOrderId != null && <div className="muted small">{t('bank.confirmsOrder', { id: p.paymentOrderId })}</div>}
                 </td>
-                <td><input className="cell-input num" value={p.amount.replace('.', ',')} disabled={locked} aria-label={t('bank.col.amount')}
-                  onChange={(e) => update(index, { amount: e.target.value })} /></td>
-                <td>{!locked && <button type="button" className="btn ghost small" aria-label={t('bank.removePart')}
-                  onClick={() => setParts(parts.filter((_, i) => i !== index))}>×</button>}</td>
+                <td>
+                  <input
+                    className="cell-input num"
+                    value={p.amount.replace('.', ',')}
+                    disabled={locked}
+                    aria-label={t('bank.col.amount')}
+                    onChange={(e) => update(index, { amount: e.target.value })}
+                  />
+                </td>
+                <td>
+                  {!locked && (
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      aria-label={t('bank.removePart')}
+                      onClick={() => setParts(parts.filter((_, i) => i !== index))}
+                    >
+                      ×
+                    </button>
+                  )}
+                </td>
               </tr>
             );
           })}
@@ -358,27 +569,59 @@ function LineEditor({ line, data, canReconcile, onChanged }: { readonly line: Ba
       </table>
       {!locked && (
         <div className="row-between">
-          <button type="button" className="btn ghost small" disabled={types.length === 0}
-            onClick={() => setParts([...parts, { operationTypeId: types[0]?.id ?? 0, amount: rest, counterTreasuryAccountId: null, note: '', paymentOrderId: null, settlementRef: null }])}>
-            {t('bank.newPart')}</button>
-          <span className="small">{t('bank.remainder')} <strong className={rest === '0.00' ? 'pos' : 'neg'}>{formatAmount(rest)}</strong></span>
+          <button
+            type="button"
+            className="btn ghost small"
+            disabled={types.length === 0}
+            onClick={() =>
+              setParts([
+                ...parts,
+                { operationTypeId: types[0]?.id ?? 0, amount: rest, counterTreasuryAccountId: null, note: '', paymentOrderId: null, settlementRef: null },
+              ])
+            }
+          >
+            {t('bank.newPart')}
+          </button>
+          <span className="small">
+            {t('bank.remainder')} <strong className={rest === '0.00' ? 'pos' : 'neg'}>{formatAmount(rest)}</strong>
+          </span>
         </div>
       )}
       {!locked && (
-        <label className="check"><input type="checkbox" checked={remember} disabled={parts.length !== 1} onChange={(e) => setRemember(e.target.checked)} />
-          {t('bank.remember')}</label>
+        <label className="check">
+          <input type="checkbox" checked={remember} disabled={parts.length !== 1} onChange={(e) => setRemember(e.target.checked)} />
+          {t('bank.remember')}
+        </label>
       )}
       <ErrorBanner message={error} />
       {!locked && (
         <div className="actions">
           {unknownType !== undefined && (
-            <button type="button" className="btn ghost" onClick={() => void save([{ operationTypeId: unknownType.id, amount: line.amount, counterTreasuryAccountId: null,
-              note: t('bank.toClarify'), paymentOrderId: null, settlementRef: null }])}>{t('bank.toClarifyButton')}</button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() =>
+                void save([
+                  {
+                    operationTypeId: unknownType.id,
+                    amount: line.amount,
+                    counterTreasuryAccountId: null,
+                    note: t('bank.toClarify'),
+                    paymentOrderId: null,
+                    settlementRef: null,
+                  },
+                ])
+              }
+            >
+              {t('bank.toClarifyButton')}
+            </button>
           )}
           {!incoming && line.matchStatus !== LineStatus.Explained && supplierType !== undefined && line.partnerId != null && (
             <NewOrderButton line={line} typeId={supplierType.id} onDone={onChanged} />
           )}
-          <button type="button" className="btn primary" disabled={parts.length > 0 && rest !== '0.00'} onClick={() => void save(parts)}>{t('bank.saveExplanation')}</button>
+          <button type="button" className="btn primary" disabled={parts.length > 0 && rest !== '0.00'} onClick={() => void save(parts)}>
+            {t('bank.saveExplanation')}
+          </button>
         </div>
       )}
     </div>
@@ -392,19 +635,33 @@ function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetai
     const invoice = window.prompt(t('bank.newOrder.invoice'));
     if (invoice === null || invoice.trim() === '') return;
     try {
-      await unwrap(await api.POST('/api/finance/bank-statement-lines/{id}/payment-order', {
-        params: { path: { id: line.id } },
-        body: {
-          bankStatementLineId: line.id, lineRowVersion: line.rowVersion, purpose: 1, partnerId: line.partnerId ?? null, employeeId: null, partnerBankAccountId: null,
-          beneficiaryFiscalCode: null, budgetObligationRef: null, lines: [{ operationTypeId: typeId, amount: line.amount.slice(1), settlementRef: invoice.trim(),
-            costCenterId: null, projectId: null }], confirmAnafInactive: false, confirmWarnings: false,
-        },
-      }));
+      await unwrap(
+        await api.POST('/api/finance/bank-statement-lines/{id}/payment-order', {
+          params: { path: { id: line.id } },
+          body: {
+            bankStatementLineId: line.id,
+            lineRowVersion: line.rowVersion,
+            purpose: 1,
+            partnerId: line.partnerId ?? null,
+            employeeId: null,
+            partnerBankAccountId: null,
+            beneficiaryFiscalCode: null,
+            budgetObligationRef: null,
+            lines: [{ operationTypeId: typeId, amount: line.amount.slice(1), settlementRef: invoice.trim(), costCenterId: null, projectId: null }],
+            confirmAnafInactive: false,
+            confirmWarnings: false,
+          },
+        }),
+      );
       notify(t('bank.newOrder.done'));
       await onDone();
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
   };
-  return <button type="button" className="btn ghost" onClick={() => void create()}>{t('bank.newOrder')}</button>;
+  return (
+    <button type="button" className="btn ghost" onClick={() => void create()}>
+      {t('bank.newOrder')}
+    </button>
+  );
 }

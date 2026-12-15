@@ -9,7 +9,15 @@ import type { Option } from './Field';
  * serverului (cautarea fara text, incarcata o data la afisarea campului), iar textul tastat in filtru aduce rezultatele
  * potrivite. Valoarea formularului e id-ul numeric sau null.
  */
-export function SearchSelectField<T extends FieldValues>({ control, name, label, disabled, className, current, search }: {
+export function SearchSelectField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  disabled,
+  className,
+  current,
+  search,
+}: {
   readonly control: Control<T>;
   readonly name: FieldPath<T>;
   readonly label: string;
@@ -43,14 +51,17 @@ export function SearchSelectField<T extends FieldValues>({ control, name, label,
     const [selected, options] = JSON.parse(key) as [Option | null, Option[]];
     return selected === null ? options : [selected, ...options.filter((o) => o.value !== selected.value)];
   }, [key]);
-  const filtering = useMemo(() => (args: FilteringEventArgs) => {
-    args.preventDefaultAction = true;
-    const text = args.text.trim();
-    void search(text).then(
-      (options) => args.updateData(options as unknown as { [key: string]: object }[]),
-      () => args.updateData([]),
-    );
-  }, [search]);
+  const filtering = useMemo(
+    () => (args: FilteringEventArgs) => {
+      args.preventDefaultAction = true;
+      const text = args.text.trim();
+      void search(text).then(
+        (options) => args.updateData(options as unknown as { [key: string]: object }[]),
+        () => args.updateData([]),
+      );
+    },
+    [search],
+  );
   return (
     <Controller
       control={control}

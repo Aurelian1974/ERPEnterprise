@@ -4,7 +4,16 @@ import { searchQuery } from './partnerApi';
 import { anafBadge, anafToForm, applies, displayFiscalCode, fromFormProps, propError, roToIso, toFormProps } from './partnerModel';
 
 const definition = (id: number, dataType: number, changes: Partial<PropertyDefinition> = {}): PropertyDefinition => ({
-  id, code: `P${id}`, name: `Proprietatea ${id}`, dataType, appliesTo: 3, section: 'Comercial', sortOrder: id, isRequired: false, isFilterable: false, ...changes,
+  id,
+  code: `P${id}`,
+  name: `Proprietatea ${id}`,
+  dataType,
+  appliesTo: 3,
+  section: 'Comercial',
+  sortOrder: id,
+  isRequired: false,
+  isFilterable: false,
+  ...changes,
 });
 
 describe('proprietățile partenerului (02.01, 3.2)', () => {
@@ -65,9 +74,21 @@ describe('lista partenerilor', () => {
 
 describe('datele ANAF în fișă', () => {
   const company = {
-    fiscalCode: '14080700', name: 'REALITATEA MEDIA SA', tradeRegisterNo: 'J40/6736/2001', vatPayer: false, vatOnCollection: true, anafInactive: true,
-    splitVat: false, eInvoiceRegistered: false, registrationState: null, address: 'Str. Frumoasă nr. 20', city: 'Sector 1 Mun. București',
-    countyCode: 'B', postalCode: '010987', phone: null, checkedAt: '2026-11-20T08:30:00Z',
+    fiscalCode: '14080700',
+    name: 'REALITATEA MEDIA SA',
+    tradeRegisterNo: 'J40/6736/2001',
+    vatPayer: false,
+    vatOnCollection: true,
+    anafInactive: true,
+    splitVat: false,
+    eInvoiceRegistered: false,
+    registrationState: null,
+    address: 'Str. Frumoasă nr. 20',
+    city: 'Sector 1 Mun. București',
+    countyCode: 'B',
+    postalCode: '010987',
+    phone: null,
+    checkedAt: '2026-11-20T08:30:00Z',
   };
 
   it('TVA la încasare cere plătitor; județul se ia doar dacă există în nomenclator; câmpurile goale ANAF nu șterg datele', () => {

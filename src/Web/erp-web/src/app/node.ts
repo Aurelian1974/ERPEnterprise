@@ -45,10 +45,14 @@ type ContextUser = Pick<CurrentUser, 'companyId' | 'companies' | 'wholeCompany' 
 export function contextOptions(user: ContextUser): ContextOption[] {
   const options: ContextOption[] = user.wholeCompany ? [{ value: '', text: t('header.wholeCompany') }] : [];
   for (const node of user.nodes) {
-    options.push(node.branchId != null
-      ? { value: `b${node.branchId}`, text: node.name }
-      : { value: `l${node.locationId ?? 0}`, text: node.parentBranchId != null && user.nodes.some((n) => n.branchId === node.parentBranchId)
-        ? `↳ ${node.name}` : node.name });
+    options.push(
+      node.branchId != null
+        ? { value: `b${node.branchId}`, text: node.name }
+        : {
+            value: `l${node.locationId ?? 0}`,
+            text: node.parentBranchId != null && user.nodes.some((n) => n.branchId === node.parentBranchId) ? `↳ ${node.name}` : node.name,
+          },
+    );
   }
   return options;
 }
@@ -65,8 +69,7 @@ export function effectiveContext(user: ContextUser, stored: string | undefined):
 /** Numele nodului curent: firma (toata firma) sau punctul de lucru / locatia. */
 export function contextName(user: ContextUser, key: string): string {
   const company = user.companies.find((c) => c.id === user.companyId)?.name ?? '';
-  const node = key === '' ? undefined
-    : user.nodes.find((n) => (key.startsWith('b') ? n.branchId : n.locationId) === Number(key.slice(1)));
+  const node = key === '' ? undefined : user.nodes.find((n) => (key.startsWith('b') ? n.branchId : n.locationId) === Number(key.slice(1)));
   return node === undefined ? company : `${company} › ${node.name}`;
 }
 

@@ -41,12 +41,24 @@ export function AssetLabelsTab({ asset, canPrint }: { readonly asset: AssetDetai
       {error !== undefined && <ErrorBanner message={error} />}
       {printable ? (
         <div className="toolbar">
-          <label>{t('fa.label.copies')}{' '}
-            <input type="number" min={1} max={100} value={copies} onChange={(e) => setCopies(e.target.value)} aria-invalid={count === undefined}
-              style={{ width: '5em' }} />
+          <label>
+            {t('fa.label.copies')}{' '}
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={copies}
+              onChange={(e) => setCopies(e.target.value)}
+              aria-invalid={count === undefined}
+              style={{ width: '5em' }}
+            />
           </label>
-          <button type="button" className="btn" disabled={busy || count === undefined} onClick={() => void print(1)}>{t('fa.label.pdf')}</button>
-          <button type="button" className="btn ghost" disabled={busy || count === undefined} onClick={() => void print(2)}>{t('fa.label.zpl')}</button>
+          <button type="button" className="btn" disabled={busy || count === undefined} onClick={() => void print(1)}>
+            {t('fa.label.pdf')}
+          </button>
+          <button type="button" className="btn ghost" disabled={busy || count === undefined} onClick={() => void print(2)}>
+            {t('fa.label.zpl')}
+          </button>
           {count === undefined && <span className="field-error">{t('fa.label.copiesInvalid')}</span>}
         </div>
       ) : (
@@ -57,13 +69,24 @@ export function AssetLabelsTab({ asset, canPrint }: { readonly asset: AssetDetai
       {history.data !== undefined && history.data.length === 0 && <p className="muted">{t('fa.label.historyEmpty')}</p>}
       {history.data !== undefined && history.data.length > 0 && (
         <table className="simple">
-          <thead><tr><th>{t('fa.label.when')}</th><th>{t('fa.label.who')}</th><th>{t('fa.label.format')}</th><th>{t('fa.label.output')}</th>
-            <th className="num">{t('fa.label.copies')}</th><th>{t('fa.label.kind')}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{t('fa.label.when')}</th>
+              <th>{t('fa.label.who')}</th>
+              <th>{t('fa.label.format')}</th>
+              <th>{t('fa.label.output')}</th>
+              <th className="num">{t('fa.label.copies')}</th>
+              <th>{t('fa.label.kind')}</th>
+            </tr>
+          </thead>
           <tbody>
             {history.data.map((h, index) => (
               <tr key={`${h.printedAt}-${String(index)}`}>
-                <td>{new Date(h.printedAt).toLocaleString('ro-RO')}</td><td>{h.printedBy}</td><td className="mono">{h.labelFormatCode}</td>
-                <td>{h.output === 2 ? 'ZPL' : 'PDF'}</td><td className="num">{h.copies}</td>
+                <td>{new Date(h.printedAt).toLocaleString('ro-RO')}</td>
+                <td>{h.printedBy}</td>
+                <td className="mono">{h.labelFormatCode}</td>
+                <td>{h.output === 2 ? 'ZPL' : 'PDF'}</td>
+                <td className="num">{h.copies}</td>
                 <td>{h.isReprint ? <span className="pill warn">{t('fa.label.reprint')}</span> : t('fa.label.first')}</td>
               </tr>
             ))}

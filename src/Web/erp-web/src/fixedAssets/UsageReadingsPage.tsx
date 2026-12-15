@@ -10,11 +10,19 @@ import { formatAmount } from '../finance/cashApi';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
-  monthLabel, parseReadingsCsv, previousMonth, saveUsageReadings, unitsOf, useUsageReadings, type UsageReadingInput, type UsageReadingRow,
+  monthLabel,
+  parseReadingsCsv,
+  previousMonth,
+  saveUsageReadings,
+  unitsOf,
+  useUsageReadings,
+  type UsageReadingInput,
+  type UsageReadingRow,
 } from './depreciationApi';
 
 const number = (value: string | null | undefined) => (value == null ? '—' : Number(value).toLocaleString('ro-RO', { maximumFractionDigits: 4 }));
-const sourceKey = (source: number | null | undefined): TextKey => (source === 2 ? 'fa.reading.source.import' : source === 3 ? 'fa.reading.source.event' : 'fa.reading.source.manual');
+const sourceKey = (source: number | null | undefined): TextKey =>
+  source === 2 ? 'fa.reading.source.import' : source === 3 ? 'fa.reading.source.event' : 'fa.reading.source.manual';
 
 /** Ce s-a scris in tabel pentru o fisa: unitatile si contorul, ca text. */
 interface Draft {
@@ -40,7 +48,8 @@ export function UsageReadingsPage() {
   const rows = readings.data ?? [];
   const read = rows.filter((r) => r.units != null).length;
 
-  const draftOf = (r: UsageReadingRow): Draft => drafts.get(r.assetId) ?? { units: r.units?.replace('.', ',') ?? '', meter: r.meterValue?.replace('.', ',') ?? '' };
+  const draftOf = (r: UsageReadingRow): Draft =>
+    drafts.get(r.assetId) ?? { units: r.units?.replace('.', ',') ?? '', meter: r.meterValue?.replace('.', ',') ?? '' };
   const edit = (assetId: number, next: Draft) => setDrafts((current) => new Map(current).set(assetId, next));
   const changed = rows.filter((r) => {
     const d = drafts.get(r.assetId);
@@ -67,10 +76,21 @@ export function UsageReadingsPage() {
     }
   };
 
-  const onSave = () => void save(changed.map((r) => {
-    const d = draftOf(r);
-    return { assetId: r.assetId, inventoryNumber: null, periodMonth: month, units: unitsOf(d.units) ?? 0, meterValue: d.meter === '' ? null : unitsOf(d.meter) ?? null };
-  }), 1, 'fa.reading.saved');
+  const onSave = () =>
+    void save(
+      changed.map((r) => {
+        const d = draftOf(r);
+        return {
+          assetId: r.assetId,
+          inventoryNumber: null,
+          periodMonth: month,
+          units: unitsOf(d.units) ?? 0,
+          meterValue: d.meter === '' ? null : (unitsOf(d.meter) ?? null),
+        };
+      }),
+      1,
+      'fa.reading.saved',
+    );
 
   const onImport = async (input: HTMLInputElement) => {
     const selected = input.files?.[0];
@@ -88,7 +108,9 @@ export function UsageReadingsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.depreciation')} › {t('menu.faReadings')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('fa.menu.depreciation')} › {t('menu.faReadings')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faReadings')}</h1>
@@ -97,22 +119,40 @@ export function UsageReadingsPage() {
         {canEnter && (
           <div className="actions">
             <input ref={file} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void onImport(e.currentTarget)} />
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => file.current?.click()}>{t('fa.reading.import')}</button>
-            <button type="button" className="btn" disabled={busy || changed.length === 0 || invalid} onClick={onSave}>{t('fa.reading.save')}</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => file.current?.click()}>
+              {t('fa.reading.import')}
+            </button>
+            <button type="button" className="btn" disabled={busy || changed.length === 0 || invalid} onClick={onSave}>
+              {t('fa.reading.save')}
+            </button>
           </div>
         )}
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
       <div className="toolbar">
-        <label>{t('fa.reading.month')}{' '}
-          <input type="month" value={month.slice(0, 7)} onChange={(e) => { if (e.target.value !== '') { setMonth(`${e.target.value}-01`); setDrafts(new Map()); } }} />
+        <label>
+          {t('fa.reading.month')}{' '}
+          <input
+            type="month"
+            value={month.slice(0, 7)}
+            onChange={(e) => {
+              if (e.target.value !== '') {
+                setMonth(`${e.target.value}-01`);
+                setDrafts(new Map());
+              }
+            }}
+          />
         </label>
         {readings.data !== undefined && (
           <span className="muted">{t('fa.reading.summary', { month: monthLabel(month), total: rows.length, read, missing: rows.length - read })}</span>
         )}
       </div>
       {readings.isError && <LoadError message={problemMessage(readings.error)} onRetry={() => void readings.refetch()} />}
-      {readings.data === undefined && !readings.isError && <p className="muted" role="status">{t('app.loading')}</p>}
+      {readings.data === undefined && !readings.isError && (
+        <p className="muted" role="status">
+          {t('app.loading')}
+        </p>
+      )}
       {readings.data !== undefined && rows.length === 0 && <p className="muted">{t('fa.reading.none')}</p>}
       {rows.length > 0 && (
         <table className="simple">
@@ -120,12 +160,24 @@ export function UsageReadingsPage() {
             <tr>
               <th scope="col">{t('fa.reading.asset')}</th>
               <th scope="col">{t('fa.reading.unit')}</th>
-              <th scope="col" className="num">{t('fa.reading.total')}</th>
-              <th scope="col" className="num">{t('fa.reading.before')}</th>
-              <th scope="col" className="num">{t('fa.reading.previous')}</th>
-              <th scope="col" className="num">{t('fa.reading.units')}</th>
-              <th scope="col" className="num">{t('fa.reading.meter')}</th>
-              <th scope="col" className="num">{t('fa.reading.bookAmount')}</th>
+              <th scope="col" className="num">
+                {t('fa.reading.total')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.reading.before')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.reading.previous')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.reading.units')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.reading.meter')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.reading.bookAmount')}
+              </th>
               <th scope="col">{t('fa.reading.source')}</th>
             </tr>
           </thead>
@@ -137,28 +189,56 @@ export function UsageReadingsPage() {
               const badMeter = d.meter !== '' && unitsOf(d.meter) === undefined;
               return (
                 <tr key={r.assetId}>
-                  <td><Link to={`/mijloace-fixe/fise?id=${String(r.assetId)}`}><span className="mono">{r.inventoryNumber ?? '—'}</span> {r.name}</Link></td>
+                  <td>
+                    <Link to={`/mijloace-fixe/fise?id=${String(r.assetId)}`}>
+                      <span className="mono">{r.inventoryNumber ?? '—'}</span> {r.name}
+                    </Link>
+                  </td>
                   <td>{r.unitsBasis ?? '—'}</td>
                   <td className="num">{number(r.unitsTotal)}</td>
                   <td className="num">{number(r.unitsBefore)}</td>
                   <td className="num">{number(r.previousUnits)}</td>
                   <td className="num">
                     {editable ? (
-                      <input aria-label={t('fa.reading.unitsOf', { number: r.inventoryNumber ?? '' })} inputMode="decimal" value={d.units} aria-invalid={badUnits}
-                        style={{ width: '7em', textAlign: 'right' }} placeholder={t('fa.reading.missing')} onChange={(e) => edit(r.assetId, { ...d, units: e.target.value })} />
-                    ) : r.units == null ? <span className="pill warn">{t('fa.reading.missing')}</span> : number(r.units)}
+                      <input
+                        aria-label={t('fa.reading.unitsOf', { number: r.inventoryNumber ?? '' })}
+                        inputMode="decimal"
+                        value={d.units}
+                        aria-invalid={badUnits}
+                        style={{ width: '7em', textAlign: 'right' }}
+                        placeholder={t('fa.reading.missing')}
+                        onChange={(e) => edit(r.assetId, { ...d, units: e.target.value })}
+                      />
+                    ) : r.units == null ? (
+                      <span className="pill warn">{t('fa.reading.missing')}</span>
+                    ) : (
+                      number(r.units)
+                    )}
                     {badUnits && <div className="field-error">{t('fa.reading.unitsInvalid')}</div>}
                   </td>
                   <td className="num">
                     {editable ? (
-                      <input aria-label={t('fa.reading.meterOf', { number: r.inventoryNumber ?? '' })} inputMode="decimal" value={d.meter} aria-invalid={badMeter}
-                        style={{ width: '7em', textAlign: 'right' }} onChange={(e) => edit(r.assetId, { ...d, meter: e.target.value })} />
-                    ) : number(r.meterValue)}
+                      <input
+                        aria-label={t('fa.reading.meterOf', { number: r.inventoryNumber ?? '' })}
+                        inputMode="decimal"
+                        value={d.meter}
+                        aria-invalid={badMeter}
+                        style={{ width: '7em', textAlign: 'right' }}
+                        onChange={(e) => edit(r.assetId, { ...d, meter: e.target.value })}
+                      />
+                    ) : (
+                      number(r.meterValue)
+                    )}
                   </td>
                   <td className="num">{r.bookAmount == null ? '—' : formatAmount(r.bookAmount)}</td>
                   <td>
                     {r.units == null ? '' : `${t(sourceKey(r.source))}${r.enteredBy == null ? '' : ` · ${r.enteredBy}`}`}
-                    {r.isLocked && <> <span className="pill">{t('fa.reading.locked')}</span></>}
+                    {r.isLocked && (
+                      <>
+                        {' '}
+                        <span className="pill">{t('fa.reading.locked')}</span>
+                      </>
+                    )}
                   </td>
                 </tr>
               );

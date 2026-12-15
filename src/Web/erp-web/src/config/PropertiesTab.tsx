@@ -31,7 +31,10 @@ export const listTypes: readonly number[] = [5, 6];
 
 const optionSchema = z.object({
   id: z.number().nullable(),
-  code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/, t('property.option.required')),
+  code: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/, t('property.option.required')),
   label: required.max(100, t('validation.maxLength', { max: 100 })),
   isActive: z.boolean(),
 });
@@ -84,8 +87,11 @@ export function PropertiesTab() {
   const [showInactive, setShowInactive] = useState(false);
   const companies = useMemo(() => new Map((lookups.data?.companies ?? []).map((c) => [c.id, c.name])), [lookups.data]);
 
-  const visible = (definitions.data ?? []).filter((d) => (showInactive || d.isActive)
-    && (search.trim() === '' || `${d.code} ${d.name}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO'))));
+  const visible = (definitions.data ?? []).filter(
+    (d) =>
+      (showInactive || d.isActive) &&
+      (search.trim() === '' || `${d.code} ${d.name}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO'))),
+  );
   const sections = [...new Set(visible.map((d) => d.section))];
 
   return (
@@ -94,18 +100,30 @@ export function PropertiesTab() {
         <div className="card-head">
           <div className={entities.length === 3 ? 'segmented three' : 'segmented two'} role="tablist" aria-label={t('property.title')}>
             {entities.map((key, index) => (
-              <button key={key} type="button" role="tab" aria-selected={entity === key} className={entity === key ? 'on' : ''}
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={entity === key}
+                className={entity === key ? 'on' : ''}
                 onClick={() => {
                   setEntity(key);
                   setSelected(undefined);
-                }}>
+                }}
+              >
                 {t(`property.entity.${key}`, { count: all[index]?.data?.length ?? 0 })}
               </button>
             ))}
           </div>
           <div className="chips-row">
-            <input className="search" type="search" placeholder={t('property.search')} aria-label={t('property.search')} value={search}
-              onChange={(e) => setSearch(e.target.value)} />
+            <input
+              className="search"
+              type="search"
+              placeholder={t('property.search')}
+              aria-label={t('property.search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
             <button type="button" className={showInactive ? 'chip on' : 'chip'} aria-pressed={showInactive} onClick={() => setShowInactive(!showInactive)}>
               {t('property.showInactive')}
             </button>
@@ -114,7 +132,9 @@ export function PropertiesTab() {
             </button>
           </div>
         </div>
-        <h2 id="properties-title" className="sr-only">{t('property.title')}</h2>
+        <h2 id="properties-title" className="sr-only">
+          {t('property.title')}
+        </h2>
         {definitions.isError ? (
           <LoadError onRetry={() => void definitions.refetch()} />
         ) : visible.length === 0 ? (
@@ -135,29 +155,40 @@ export function PropertiesTab() {
             {sections.map((section) => (
               <tbody key={section}>
                 <tr className="section-row">
-                  <th colSpan={7} scope="colgroup">{section}</th>
+                  <th colSpan={7} scope="colgroup">
+                    {section}
+                  </th>
                 </tr>
-                {visible.filter((d) => d.section === section).map((d) => {
-                  const current = selected !== 'new' && selected?.id === d.id;
-                  return (
-                    <tr key={d.id} className={[current ? 'current' : '', d.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => setSelected(d)}>
-                      <td className="mono">
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          setSelected(d);
-                        }}>
-                          {d.code}
-                        </button>
-                      </td>
-                      <td>{d.name}</td>
-                      <td><span className="tag type">{t(typeKey(d.dataType))}</span></td>
-                      <td>{t(appliesKey(d.appliesTo))}</td>
-                      <td>{d.isRequired && <span className="pill warn">{t('property.required')}</span>}</td>
-                      <td>{d.isFilterable && <Check size={16} aria-label={t('property.col.filter')} />}</td>
-                      <td>{d.companyId == null ? t('property.scope.groupShort') : (companies.get(d.companyId) ?? String(d.companyId))}</td>
-                    </tr>
-                  );
-                })}
+                {visible
+                  .filter((d) => d.section === section)
+                  .map((d) => {
+                    const current = selected !== 'new' && selected?.id === d.id;
+                    return (
+                      <tr key={d.id} className={[current ? 'current' : '', d.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => setSelected(d)}>
+                        <td className="mono">
+                          <button
+                            type="button"
+                            className="row-link"
+                            aria-current={current ? 'true' : undefined}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelected(d);
+                            }}
+                          >
+                            {d.code}
+                          </button>
+                        </td>
+                        <td>{d.name}</td>
+                        <td>
+                          <span className="tag type">{t(typeKey(d.dataType))}</span>
+                        </td>
+                        <td>{t(appliesKey(d.appliesTo))}</td>
+                        <td>{d.isRequired && <span className="pill warn">{t('property.required')}</span>}</td>
+                        <td>{d.isFilterable && <Check size={16} aria-label={t('property.col.filter')} />}</td>
+                        <td>{d.companyId == null ? t('property.scope.groupShort') : (companies.get(d.companyId) ?? String(d.companyId))}</td>
+                      </tr>
+                    );
+                  })}
               </tbody>
             ))}
           </table>
@@ -168,18 +199,27 @@ export function PropertiesTab() {
         {selected === undefined ? (
           <p className="muted empty-detail">{t('org.selectNode')}</p>
         ) : (
-          <DefinitionForm key={selected === 'new' ? `new-${entity}` : `${selected.id}-${selected.rowVersion}`} entity={entity}
+          <DefinitionForm
+            key={selected === 'new' ? `new-${entity}` : `${selected.id}-${selected.rowVersion}`}
+            entity={entity}
             definition={selected === 'new' ? undefined : selected}
             sections={[...new Set((definitions.data ?? []).map((d) => d.section))]}
             companies={(lookups.data?.companies ?? []).map((c) => ({ value: String(c.id), text: c.name }))}
-            onDone={(next) => setSelected(next)} />
+            onDone={(next) => setSelected(next)}
+          />
         )}
       </section>
     </div>
   );
 }
 
-function DefinitionForm({ entity, definition, sections, companies, onDone }: {
+function DefinitionForm({
+  entity,
+  definition,
+  sections,
+  companies,
+  onDone,
+}: {
   readonly entity: Entity;
   readonly definition: Definition | undefined;
   readonly sections: readonly string[];
@@ -189,12 +229,34 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: Values = definition === undefined
-    ? { code: '', name: '', dataType: 1, appliesTo: 3, section: sections[0] ?? '', sortOrder: 100, isRequired: false, isFilterable: false,
-        companyId: null, isActive: true, options: [] }
-    : { code: definition.code, name: definition.name, dataType: definition.dataType, appliesTo: definition.appliesTo, section: definition.section,
-        sortOrder: definition.sortOrder, isRequired: definition.isRequired, isFilterable: definition.isFilterable, companyId: definition.companyId ?? null,
-        isActive: definition.isActive, options: definition.options.map((o) => ({ id: o.id, code: o.code, label: o.label, isActive: o.isActive })) };
+  const defaults: Values =
+    definition === undefined
+      ? {
+          code: '',
+          name: '',
+          dataType: 1,
+          appliesTo: 3,
+          section: sections[0] ?? '',
+          sortOrder: 100,
+          isRequired: false,
+          isFilterable: false,
+          companyId: null,
+          isActive: true,
+          options: [],
+        }
+      : {
+          code: definition.code,
+          name: definition.name,
+          dataType: definition.dataType,
+          appliesTo: definition.appliesTo,
+          section: definition.section,
+          sortOrder: definition.sortOrder,
+          isRequired: definition.isRequired,
+          isFilterable: definition.isFilterable,
+          companyId: definition.companyId ?? null,
+          isActive: definition.isActive,
+          options: definition.options.map((o) => ({ id: o.id, code: o.code, label: o.label, isActive: o.isActive })),
+        };
   const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [definition?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(form.formState.isDirty);
@@ -214,37 +276,41 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
   const typeOptions = useMemo<Option[]>(() => [1, 2, 3, 4, 5, 6, 7].map((type) => ({ value: String(type), text: t(typeKey(type)) })), []);
   const appliesOptions = useMemo<Option[]>(() => [1, 2, 3].map((value) => ({ value: String(value), text: t(appliesKey(value)) })), []);
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    const body = {
-      ...values,
-      id: definition?.id ?? null,
-      entityType: entity,
-      appliesTo: entity === 'Partner' ? values.appliesTo : 3,
-      isFilterable: entity === 'Asset' ? false : values.isFilterable,
-      rowVersion: definition?.rowVersion ?? null,
-      options: isList ? values.options.map((o, index) => ({ ...o, sortOrder: (index + 1) * 10 })) : [],
-    };
-    try {
-      const saved = definition === undefined
-        ? unwrap(await api.POST('/api/core/property-definitions', { body }))
-        : unwrap(await api.PUT('/api/core/property-definitions/{id}', { params: { path: { id: definition.id } }, body }));
-      form.reset(form.getValues());
-      guard.markClean();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: definitionsKey(entity) }),
-        queryClient.invalidateQueries({ queryKey: partnerKeys.lookups }),
-        queryClient.invalidateQueries({ queryKey: ['core', 'items', 'lookups'] }),
-      ]);
-      notify(t('common.saved'));
-      const fresh = queryClient.getQueryData<Definition[]>(definitionsKey(entity))?.find((d) => d.id === saved.id);
-      onDone(fresh);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      const body = {
+        ...values,
+        id: definition?.id ?? null,
+        entityType: entity,
+        appliesTo: entity === 'Partner' ? values.appliesTo : 3,
+        isFilterable: entity === 'Asset' ? false : values.isFilterable,
+        rowVersion: definition?.rowVersion ?? null,
+        options: isList ? values.options.map((o, index) => ({ ...o, sortOrder: (index + 1) * 10 })) : [],
+      };
+      try {
+        const saved =
+          definition === undefined
+            ? unwrap(await api.POST('/api/core/property-definitions', { body }))
+            : unwrap(await api.PUT('/api/core/property-definitions/{id}', { params: { path: { id: definition.id } }, body }));
+        form.reset(form.getValues());
+        guard.markClean();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: definitionsKey(entity) }),
+          queryClient.invalidateQueries({ queryKey: partnerKeys.lookups }),
+          queryClient.invalidateQueries({ queryKey: ['core', 'items', 'lookups'] }),
+        ]);
+        notify(t('common.saved'));
+        const fresh = queryClient.getQueryData<Definition[]>(definitionsKey(entity))?.find((d) => d.id === saved.id);
+        onDone(fresh);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
@@ -260,31 +326,55 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
       <ErrorBanner message={error} />
       <div className="form-body">
         <div className="grid g2">
-          <TextField control={form.control} name="code" label={definition === undefined ? t('property.field.code') : t('property.field.code')}
-            upper disabled={definition !== undefined} />
-          <SelectField control={form.control} name="dataType" label={used ? `${t('property.field.dataType')} · ${t('property.locked')}` : t('property.field.dataType')}
-            options={typeOptions} numeric disabled={used} />
+          <TextField
+            control={form.control}
+            name="code"
+            label={definition === undefined ? t('property.field.code') : t('property.field.code')}
+            upper
+            disabled={definition !== undefined}
+          />
+          <SelectField
+            control={form.control}
+            name="dataType"
+            label={used ? `${t('property.field.dataType')} · ${t('property.locked')}` : t('property.field.dataType')}
+            options={typeOptions}
+            numeric
+            disabled={used}
+          />
           <TextField control={form.control} name="name" label={t('property.field.name')} className="span2" />
           <TextField control={form.control} name="section" label={t('property.field.section')} />
           {entity === 'Partner' && (
             <SelectField control={form.control} name="appliesTo" label={t('property.field.appliesTo')} options={appliesOptions} numeric />
           )}
           <NumberField control={form.control} name="sortOrder" label={t('property.field.sortOrder')} min={0} max={9999} grouping={false} />
-          <SelectField control={form.control} name="companyId" label={t('property.field.scope')} options={companies} allowEmpty={t('property.scope.group')} numeric />
+          <SelectField
+            control={form.control}
+            name="companyId"
+            label={t('property.field.scope')}
+            options={companies}
+            allowEmpty={t('property.scope.group')}
+            numeric
+          />
         </div>
         <SwitchField control={form.control} name="isRequired" label={t('property.field.required')} />
         {entity !== 'Asset' && <SwitchField control={form.control} name="isFilterable" label={t('property.field.filterable')} disabled={!canFilter} />}
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} onText={t('common.activeF')} />
         {isList && (
           <section aria-labelledby="options-title">
-            <h3 id="options-title" className="section">{t('property.options')}</h3>
+            <h3 id="options-title" className="section">
+              {t('property.options')}
+            </h3>
             {form.formState.errors.options?.message !== undefined && (
-              <span className="field-error" role="alert">{form.formState.errors.options.message}</span>
+              <span className="field-error" role="alert">
+                {form.formState.errors.options.message}
+              </span>
             )}
             <table className="simple options-table">
               <thead>
                 <tr>
-                  <th scope="col"><span className="sr-only">{t('property.option.up')}</span></th>
+                  <th scope="col">
+                    <span className="sr-only">{t('property.option.up')}</span>
+                  </th>
                   <th scope="col">{t('property.option.code')}</th>
                   <th scope="col">{t('property.option.label')}</th>
                   <th scope="col">{t('property.option.active')}</th>
@@ -296,19 +386,41 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
                   return (
                     <tr key={field.id}>
                       <td className="order">
-                        <button type="button" className="icon-link" aria-label={`${t('property.option.up')} (${index + 1})`} disabled={index === 0}
-                          onClick={() => options.move(index, index - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
-                        <button type="button" className="icon-link" aria-label={`${t('property.option.down')} (${index + 1})`}
-                          disabled={index === options.fields.length - 1} onClick={() => options.move(index, index + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
+                        <button
+                          type="button"
+                          className="icon-link"
+                          aria-label={`${t('property.option.up')} (${index + 1})`}
+                          disabled={index === 0}
+                          onClick={() => options.move(index, index - 1)}
+                        >
+                          <ArrowUp size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-link"
+                          aria-label={`${t('property.option.down')} (${index + 1})`}
+                          disabled={index === options.fields.length - 1}
+                          onClick={() => options.move(index, index + 1)}
+                        >
+                          <ArrowDown size={14} aria-hidden="true" />
+                        </button>
                       </td>
                       <td>
-                        <input className="cell-input mono" aria-label={`${t('property.option.code')} ${index + 1}`} {...form.register(`options.${index}.code`)}
+                        <input
+                          className="cell-input mono"
+                          aria-label={`${t('property.option.code')} ${index + 1}`}
+                          {...form.register(`options.${index}.code`)}
                           readOnly={form.getValues(`options.${index}.id`) !== null}
-                          aria-invalid={optionErrors?.code !== undefined} />
+                          aria-invalid={optionErrors?.code !== undefined}
+                        />
                       </td>
                       <td>
-                        <input className="cell-input" aria-label={`${t('property.option.label')} ${index + 1}`} {...form.register(`options.${index}.label`)}
-                          aria-invalid={optionErrors?.label !== undefined} />
+                        <input
+                          className="cell-input"
+                          aria-label={`${t('property.option.label')} ${index + 1}`}
+                          {...form.register(`options.${index}.label`)}
+                          aria-invalid={optionErrors?.label !== undefined}
+                        />
                       </td>
                       <td>
                         <input type="checkbox" aria-label={`${t('property.option.active')} ${index + 1}`} {...form.register(`options.${index}.isActive`)} />
@@ -319,7 +431,9 @@ function DefinitionForm({ entity, definition, sections, companies, onDone }: {
               </tbody>
             </table>
             {Array.isArray(form.formState.errors.options) && form.formState.errors.options.some((o) => o !== undefined) && (
-              <span className="field-error" role="alert">{t('property.option.required')}</span>
+              <span className="field-error" role="alert">
+                {t('property.option.required')}
+              </span>
             )}
           </section>
         )}

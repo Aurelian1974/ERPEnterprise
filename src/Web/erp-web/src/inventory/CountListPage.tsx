@@ -37,7 +37,9 @@ export function CountListPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.countSection')} › {t('menu.countLists')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.countSection')} › {t('menu.countLists')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.countLists')}</h1>
@@ -48,21 +50,40 @@ export function CountListPage() {
         <CountSelect value={countId} onChange={(id) => choose({ count: id, list: 1 })} minStatus={CountStatus.Counting} />
         {count.data !== undefined && (
           <select className="chip" aria-label={t('inv.count.list')} value={listNo ?? ''} onChange={(e) => choose({ list: Number(e.target.value) })}>
-            {count.data.lists.map((l) => <option key={l.listNo} value={l.listNo}>{`L${String(l.listNo).padStart(2, '0')} · ${l.name}`}</option>)}
+            {count.data.lists.map((l) => (
+              <option key={l.listNo} value={l.listNo}>{`L${String(l.listNo).padStart(2, '0')} · ${l.name}`}</option>
+            ))}
           </select>
         )}
       </div>
       {count.data !== undefined && list !== undefined && (
         <>
           <p className="muted small">
-            {[`${count.data.number} · L${String(list.listNo).padStart(2, '0')} ${list.name}`, list.team,
-              t(count.data.isBlind ? (showBook ? 'inv.list.blindWithBook' : 'inv.list.blind') : 'inv.count.open')].filter(Boolean).join(' · ')}
+            {[
+              `${count.data.number} · L${String(list.listNo).padStart(2, '0')} ${list.name}`,
+              list.team,
+              t(count.data.isBlind ? (showBook ? 'inv.list.blindWithBook' : 'inv.list.blind') : 'inv.count.open'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <div className="kpi-row">
-            <div className="kpi"><div className="kpi-label">{t('inv.list.countedKeys')}</div><div className="kpi-value">{`${list.countedKeys} / ${list.bookKeys}`}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('inv.list.newLines')}</div><div className="kpi-value">{rows.filter((l) => !l.inSnapshot).length}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('inv.list.recounts')}</div><div className="kpi-value">{rows.filter((l) => l.recountRound != null).length}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('inv.list.scans')}</div><div className="kpi-value">{list.scans}</div></div>
+            <div className="kpi">
+              <div className="kpi-label">{t('inv.list.countedKeys')}</div>
+              <div className="kpi-value">{`${list.countedKeys} / ${list.bookKeys}`}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('inv.list.newLines')}</div>
+              <div className="kpi-value">{rows.filter((l) => !l.inSnapshot).length}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('inv.list.recounts')}</div>
+              <div className="kpi-value">{rows.filter((l) => l.recountRound != null).length}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('inv.list.scans')}</div>
+              <div className="kpi-value">{list.scans}</div>
+            </div>
           </div>
           <div className="split partners">
             <section className="card list-card" aria-label={t('menu.countLists')}>
@@ -70,9 +91,11 @@ export function CountListPage() {
               <LinesTable countId={count.data.id} lines={rows} showBook={showBook} counting={count.data.status === CountStatus.Counting} />
             </section>
             <section className="card detail-card">
-              {count.data.status === CountStatus.Counting && list.status === 1
-                ? <EntryPanel countId={count.data.id} uid={count.data.uid} listNo={list.listNo} />
-                : <p className="muted">{t(list.status === 2 ? 'inv.list.closedHint' : 'inv.list.notCounting')}</p>}
+              {count.data.status === CountStatus.Counting && list.status === 1 ? (
+                <EntryPanel countId={count.data.id} uid={count.data.uid} listNo={list.listNo} />
+              ) : (
+                <p className="muted">{t(list.status === 2 ? 'inv.list.closedHint' : 'inv.list.notCounting')}</p>
+              )}
               {count.data.status === CountStatus.Counting && <CloseListButton countId={count.data.id} listNo={list.listNo} closed={list.status === 2} />}
             </section>
           </div>
@@ -82,15 +105,31 @@ export function CountListPage() {
   );
 }
 
-function LinesTable({ countId, lines, showBook, counting }: {
-  readonly countId: number; readonly lines: readonly CountListLine[]; readonly showBook: boolean; readonly counting: boolean;
+function LinesTable({
+  countId,
+  lines,
+  showBook,
+  counting,
+}: {
+  readonly countId: number;
+  readonly lines: readonly CountListLine[];
+  readonly showBook: boolean;
+  readonly counting: boolean;
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const recount = async (line: CountListLine) => {
     try {
-      await countsApi.recount({ inventoryCountId: countId, itemVariantId: line.itemVariantId, lotId: line.lotId ?? null, serialId: line.serialId ?? null,
-        binCode: line.binCode ?? null, listNo: null, round: line.round2 == null ? 2 : 3, reason: null });
+      await countsApi.recount({
+        inventoryCountId: countId,
+        itemVariantId: line.itemVariantId,
+        lotId: line.lotId ?? null,
+        serialId: line.serialId ?? null,
+        binCode: line.binCode ?? null,
+        listNo: null,
+        round: line.round2 == null ? 2 : 3,
+        reason: null,
+      });
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
       notify(t('inv.list.recountRequested'));
     } catch (e) {
@@ -104,10 +143,20 @@ function LinesTable({ countId, lines, showBook, counting }: {
         <tr>
           <th scope="col">{t('inv.list.key')}</th>
           <th scope="col">{t('inv.list.item')}</th>
-          {showBook && <th scope="col" className="num">{t('inv.list.book')}</th>}
-          <th scope="col" className="num">R1</th>
-          <th scope="col" className="num">R2</th>
-          <th scope="col" className="num">R3</th>
+          {showBook && (
+            <th scope="col" className="num">
+              {t('inv.list.book')}
+            </th>
+          )}
+          <th scope="col" className="num">
+            R1
+          </th>
+          <th scope="col" className="num">
+            R2
+          </th>
+          <th scope="col" className="num">
+            R3
+          </th>
           <th scope="col">{t('inv.count.state')}</th>
           {counting && <th scope="col" />}
         </tr>
@@ -121,21 +170,35 @@ function LinesTable({ countId, lines, showBook, counting }: {
                 {keyLabel(l)}
                 {l.newExpiryDate != null && <div className="muted small">{t('inv.list.newLot', { date: isoToRo(l.newExpiryDate) })}</div>}
               </td>
-              <td>{l.variantName}<div className="muted small">{l.baseUomCode}</div></td>
+              <td>
+                {l.variantName}
+                <div className="muted small">{l.baseUomCode}</div>
+              </td>
               {showBook && <td className="num">{l.bookQty == null ? '—' : qtyToRo(l.bookQty)}</td>}
               <td className="num">{l.round1 == null ? '—' : qtyToRo(l.round1)}</td>
               <td className="num">{l.round2 == null ? '—' : qtyToRo(l.round2)}</td>
               <td className="num">{l.round3 == null ? '—' : qtyToRo(l.round3)}</td>
               <td>
-                <span className={`pill ${state === 'inv.count.line.recount' || state === 'inv.count.line.toFind' ? 'warn' : state === 'inv.count.line.found'
-                  || state === 'inv.count.line.foreignSerial' ? 'violet' : 'ok'}`}>
+                <span
+                  className={`pill ${
+                    state === 'inv.count.line.recount' || state === 'inv.count.line.toFind'
+                      ? 'warn'
+                      : state === 'inv.count.line.found' || state === 'inv.count.line.foreignSerial'
+                        ? 'violet'
+                        : 'ok'
+                  }`}
+                >
                   {t(state, { round: l.recountRound ?? 2, warehouse: l.foreignWarehouseCode ?? '' })}
                 </span>
               </td>
               {counting && (
-                <td>{l.isCounted && l.serialId == null && l.round3 == null && (
-                  <button type="button" className="btn ghost" onClick={() => void recount(l)}>{t('inv.list.requestRecount')}</button>
-                )}</td>
+                <td>
+                  {l.isCounted && l.serialId == null && l.round3 == null && (
+                    <button type="button" className="btn ghost" onClick={() => void recount(l)}>
+                      {t('inv.list.requestRecount')}
+                    </button>
+                  )}
+                </td>
               )}
             </tr>
           );
@@ -165,8 +228,23 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
     if (value === '') return;
     const qtyApi = scanQty.trim() === '' ? null : quantityForApi(scanQty);
     try {
-      const result = await countsApi.recordScans(uid, listNo, [{ clientLineId: newClientLineId(), round, code: value, itemVariantId: null, lotId: null,
-        lotCode: null, expiryDate: null, confirmNewExpiry: false, serialNo: null, uomId: null, qty: qtyApi, isZeroConfirmed: false, binCode: null }]);
+      const result = await countsApi.recordScans(uid, listNo, [
+        {
+          clientLineId: newClientLineId(),
+          round,
+          code: value,
+          itemVariantId: null,
+          lotId: null,
+          lotCode: null,
+          expiryDate: null,
+          confirmNewExpiry: false,
+          serialNo: null,
+          uomId: null,
+          qty: qtyApi,
+          isZeroConfirmed: false,
+          binCode: null,
+        },
+      ]);
       await refresh();
       setCode('');
       setScanQty('');
@@ -182,9 +260,23 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
     const qtyApi = zero ? '0' : quantityForApi(qty);
     if (qtyApi === null) return;
     try {
-      await countsApi.record({ inventoryCountId: countId, listNo, clientLineId: newClientLineId(), round, itemVariantId: variant.id, lotId: null,
-        lotCode: lotCode.trim() === '' ? null : lotCode.trim(), expiryDate: expiry === '' ? null : expiry, confirmNewExpiry: confirmExpiry, serialId: null,
-        serialNo: serial.trim() === '' ? null : serial.trim(), uomId: null, qty: qtyApi, isZeroConfirmed: zero, binCode: null });
+      await countsApi.record({
+        inventoryCountId: countId,
+        listNo,
+        clientLineId: newClientLineId(),
+        round,
+        itemVariantId: variant.id,
+        lotId: null,
+        lotCode: lotCode.trim() === '' ? null : lotCode.trim(),
+        expiryDate: expiry === '' ? null : expiry,
+        confirmNewExpiry: confirmExpiry,
+        serialId: null,
+        serialNo: serial.trim() === '' ? null : serial.trim(),
+        uomId: null,
+        qty: qtyApi,
+        isZeroConfirmed: zero,
+        binCode: null,
+      });
       await refresh();
       setQty('');
       setSerial('');
@@ -201,18 +293,46 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
       <h2 className="form-title">{t('inv.list.scanTitle')}</h2>
       <div className="form-grid">
         <select className="chip" aria-label={t('inv.list.round')} value={round} onChange={(e) => setRound(Number(e.target.value))}>
-          {[1, 2, 3].map((r) => <option key={r} value={r}>{t('inv.list.roundN', { round: r })}</option>)}
+          {[1, 2, 3].map((r) => (
+            <option key={r} value={r}>
+              {t('inv.list.roundN', { round: r })}
+            </option>
+          ))}
         </select>
-        <input className="cell-input" placeholder={t('inv.list.code')} aria-label={t('inv.list.code')} value={code} autoFocus
-          onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { void scan(); } }} />
-        <input className="cell-input num" placeholder={t('inv.list.qtyOptional')} aria-label={t('inv.list.qtyOptional')} value={scanQty}
-          onChange={(e) => setScanQty(e.target.value)} />
-        <button type="button" className="btn" disabled={code.trim() === ''} onClick={() => void scan()}>{t('inv.list.scan')}</button>
+        <input
+          className="cell-input"
+          placeholder={t('inv.list.code')}
+          aria-label={t('inv.list.code')}
+          value={code}
+          autoFocus
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              void scan();
+            }
+          }}
+        />
+        <input
+          className="cell-input num"
+          placeholder={t('inv.list.qtyOptional')}
+          aria-label={t('inv.list.qtyOptional')}
+          value={scanQty}
+          onChange={(e) => setScanQty(e.target.value)}
+        />
+        <button type="button" className="btn" disabled={code.trim() === ''} onClick={() => void scan()}>
+          {t('inv.list.scan')}
+        </button>
       </div>
       <h3>{t('inv.list.manualTitle')}</h3>
       <div className="form-grid">
         <VariantPicker value={variant} onChange={setVariant} />
-        <input className="cell-input" placeholder={t('inv.list.lotCode')} aria-label={t('inv.list.lotCode')} value={lotCode} onChange={(e) => setLotCode(e.target.value)} />
+        <input
+          className="cell-input"
+          placeholder={t('inv.list.lotCode')}
+          aria-label={t('inv.list.lotCode')}
+          value={lotCode}
+          onChange={(e) => setLotCode(e.target.value)}
+        />
         <label className="picker">
           <span className="muted small">{t('inv.list.expiry')}</span>
           <DateInput value={expiry} onChange={setExpiry} />
@@ -220,9 +340,21 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
         <label className="chip">
           <input type="checkbox" checked={confirmExpiry} onChange={(e) => setConfirmExpiry(e.target.checked)} /> {t('inv.list.confirmExpiry')}
         </label>
-        <input className="cell-input" placeholder={t('inv.list.serial')} aria-label={t('inv.list.serial')} value={serial} onChange={(e) => setSerial(e.target.value)} />
-        <input className="cell-input num" placeholder={t('inv.prop.qty')} aria-label={t('inv.prop.qty')} value={qty} disabled={zero}
-          onChange={(e) => setQty(e.target.value)} />
+        <input
+          className="cell-input"
+          placeholder={t('inv.list.serial')}
+          aria-label={t('inv.list.serial')}
+          value={serial}
+          onChange={(e) => setSerial(e.target.value)}
+        />
+        <input
+          className="cell-input num"
+          placeholder={t('inv.prop.qty')}
+          aria-label={t('inv.prop.qty')}
+          value={qty}
+          disabled={zero}
+          onChange={(e) => setQty(e.target.value)}
+        />
         <label className="chip">
           <input type="checkbox" checked={zero} onChange={(e) => setZero(e.target.checked)} /> {t('inv.list.zeroConfirmed')}
         </label>
@@ -250,7 +382,9 @@ function CloseListButton({ countId, listNo, closed }: { readonly countId: number
   });
   return (
     <div className="chips-row">
-      <button type="button" className={closed ? 'btn ghost' : 'btn'} onClick={() => void run()}>{t(closed ? 'inv.list.reopen' : 'inv.list.close')}</button>
+      <button type="button" className={closed ? 'btn ghost' : 'btn'} onClick={() => void run()}>
+        {t(closed ? 'inv.list.reopen' : 'inv.list.close')}
+      </button>
     </div>
   );
 }

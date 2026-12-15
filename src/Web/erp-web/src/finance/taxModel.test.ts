@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 
-const line = (rowCode: string, columnCode: string, value: string, isManual = false) =>
-  ({ rowCode, columnCode, label: rowCode, isManual, calculatedValue: value, manualValue: null, manualReason: null });
+const line = (rowCode: string, columnCode: string, value: string, isManual = false) => ({
+  rowCode,
+  columnCode,
+  label: rowCode,
+  isManual,
+  calculatedValue: value,
+  manualValue: null,
+  manualReason: null,
+});
 
 describe('taxModel', () => {
   it('computes month ranges and the previous month', () => {
@@ -20,8 +27,13 @@ describe('taxModel', () => {
   });
 
   it('separates the prorata adjustment from the manual rows (C4.3b, C4.2b)', () => {
-    const s = d300Sections([line('L-REG', 'VAT', '50.00'), line('PRORATA', 'PERCENT', '60.00'), line('PRORATA', 'VAT', '40.00'),
-      line('ADJUST', 'COLLECTED', '0.00', true), line('CARRIED', 'VAT', '500.00', true)]);
+    const s = d300Sections([
+      line('L-REG', 'VAT', '50.00'),
+      line('PRORATA', 'PERCENT', '60.00'),
+      line('PRORATA', 'VAT', '40.00'),
+      line('ADJUST', 'COLLECTED', '0.00', true),
+      line('CARRIED', 'VAT', '500.00', true),
+    ]);
     expect(s.sales.map((l) => l.rowCode)).toEqual(['L-REG']);
     expect(s.adjustments.map((l) => l.rowCode)).toEqual(['PRORATA']);
     expect(s.manual.map((l) => `${l.rowCode}/${l.columnCode}`)).toEqual(['ADJUST/COLLECTED', 'CARRIED/VAT']);
@@ -29,8 +41,17 @@ describe('taxModel', () => {
   });
 
   it('counts the calendar items', () => {
-    const item = (status: number | null, needsReview = false) =>
-      ({ formCode: 'D300', formName: '', periodFrom: '', periodTo: '', dueDate: '', returnId: null, status, needsReview, amountDue: null });
+    const item = (status: number | null, needsReview = false) => ({
+      formCode: 'D300',
+      formName: '',
+      periodFrom: '',
+      periodTo: '',
+      dueDate: '',
+      returnId: null,
+      status,
+      needsReview,
+      amountDue: null,
+    });
     expect(calendarSummary([item(null), item(3), item(4, true)])).toEqual({ toFile: 2, review: 1, ready: 1, filed: 1 });
   });
 });

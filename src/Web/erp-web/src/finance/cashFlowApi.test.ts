@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { buildChart, defaultRecurrenceDay, firstBreach, needsRecurrenceDay, periodLabel, signedAmount, type CashFlowPeriod } from './cashFlowApi';
 
-const period = (start: string, end: string, closingRon: string): CashFlowPeriod => ({ start, end, openingRon: '0.00', inflowsRon: '0.00', outflowsRon: '0.00', closingRon });
+const period = (start: string, end: string, closingRon: string): CashFlowPeriod => ({
+  start,
+  end,
+  openingRon: '0.00',
+  inflowsRon: '0.00',
+  outflowsRon: '0.00',
+  closingRon,
+});
 
 describe('cashFlowApi', () => {
   it('eticheteaza perioadele', () => {
@@ -11,7 +18,11 @@ describe('cashFlowApi', () => {
   });
 
   it('gaseste prima perioada sub prag', () => {
-    const periods = [period('2026-11-16', '2026-11-22', '500000.00'), period('2026-11-23', '2026-11-29', '399999.99'), period('2026-11-30', '2026-12-06', '100.00')];
+    const periods = [
+      period('2026-11-16', '2026-11-22', '500000.00'),
+      period('2026-11-23', '2026-11-29', '399999.99'),
+      period('2026-11-30', '2026-12-06', '100.00'),
+    ];
     expect(firstBreach(periods, '400000.00')?.start).toBe('2026-11-23');
     expect(firstBreach(periods, '50.00')).toBeUndefined();
   });

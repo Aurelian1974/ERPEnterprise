@@ -5,7 +5,18 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import type { components } from '../api/schema';
 import { problemText } from '../purchasing/purchasingApi';
-import { combinationCount, useItemModel, useItemModelActions, useItemVariants, useValueList, type ItemModel, type ModelAttribute, type SlotValue, type Variant, type VariantPage } from './modelApi';
+import {
+  combinationCount,
+  useItemModel,
+  useItemModelActions,
+  useItemVariants,
+  useValueList,
+  type ItemModel,
+  type ModelAttribute,
+  type SlotValue,
+  type Variant,
+  type VariantPage,
+} from './modelApi';
 
 type Schemas = components['schemas'];
 type SaveModel = Schemas['SaveItemModel'];
@@ -20,24 +31,64 @@ export function ItemModelTab({ itemId, canManage, active }: { readonly itemId: n
   const variants = useItemVariants(itemId, active);
   if (model.data === undefined || variants.data === undefined) {
     const failed = model.error ?? variants.error;
-    return failed !== null ? <LoadError message={problemText(failed)} onRetry={() => { void model.refetch(); void variants.refetch(); }} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return failed !== null ? (
+      <LoadError
+        message={problemText(failed)}
+        onRetry={() => {
+          void model.refetch();
+          void variants.refetch();
+        }}
+      />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return (
     <div className="tab-body variants-tab">
-      {model.data.header.itemFamilyId == null ? <p className="muted">{t('model.noFamily')}</p>
-        : <ModelEditor key={JSON.stringify(model.data.allowed) + JSON.stringify(model.data.attributes)} itemId={itemId} model={model.data} variants={variants.data} canManage={canManage} />}
+      {model.data.header.itemFamilyId == null ? (
+        <p className="muted">{t('model.noFamily')}</p>
+      ) : (
+        <ModelEditor
+          key={JSON.stringify(model.data.allowed) + JSON.stringify(model.data.attributes)}
+          itemId={itemId}
+          model={model.data}
+          variants={variants.data}
+          canManage={canManage}
+        />
+      )}
       <VariantsTable itemId={itemId} page={variants.data} canManage={canManage} />
     </div>
   );
 }
 
-function ModelEditor({ itemId, model, variants, canManage }: { readonly itemId: number; readonly model: ItemModel; readonly variants: VariantPage; readonly canManage: boolean }) {
+function ModelEditor({
+  itemId,
+  model,
+  variants,
+  canManage,
+}: {
+  readonly itemId: number;
+  readonly model: ItemModel;
+  readonly variants: VariantPage;
+  readonly canManage: boolean;
+}) {
   const { saveModel, generate } = useItemModelActions(itemId);
   const { notify } = useNotifier();
   const locked = model.header.firstUsedAt != null;
-  const [values, setValues] = useState<Record<number, { number: string; text: string; valueId: number | null }>>(() => Object.fromEntries(model.attributes.map((a) => [a.attributeId, {
-    number: a.numberValue == null ? '' : String(a.numberValue), text: a.textValue ?? '', valueId: a.valueId ?? null,
-  }])));
+  const [values, setValues] = useState<Record<number, { number: string; text: string; valueId: number | null }>>(() =>
+    Object.fromEntries(
+      model.attributes.map((a) => [
+        a.attributeId,
+        {
+          number: a.numberValue == null ? '' : String(a.numberValue),
+          text: a.textValue ?? '',
+          valueId: a.valueId ?? null,
+        },
+      ]),
+    ),
+  );
   const [allowed, setAllowed] = useState<SlotValue[]>(() => (model.allowed.length > 0 ? model.allowed : model.palette).map((a) => ({ ...a })));
   const [error, setError] = useState<string | undefined>();
   const proposed = model.allowed.length === 0 && model.palette.length > 0;
@@ -50,10 +101,14 @@ function ModelEditor({ itemId, model, variants, canManage }: { readonly itemId: 
         return [];
       }
       if (a.dataType === 1) {
-        return v.number.trim() === '' ? [] : [{ attributeId: a.attributeId, numberValue: Number(v.number.replace(',', '.')), textValue: null, valueId: null, measureSystemValueId: null }];
+        return v.number.trim() === ''
+          ? []
+          : [{ attributeId: a.attributeId, numberValue: Number(v.number.replace(',', '.')), textValue: null, valueId: null, measureSystemValueId: null }];
       }
       if (a.dataType === 2) {
-        return v.text.trim() === '' ? [] : [{ attributeId: a.attributeId, numberValue: null, textValue: v.text.trim(), valueId: null, measureSystemValueId: null }];
+        return v.text.trim() === ''
+          ? []
+          : [{ attributeId: a.attributeId, numberValue: null, textValue: v.text.trim(), valueId: null, measureSystemValueId: null }];
       }
       return v.valueId === null ? [] : [{ attributeId: a.attributeId, numberValue: null, textValue: null, valueId: v.valueId, measureSystemValueId: null }];
     }),
@@ -81,20 +136,37 @@ function ModelEditor({ itemId, model, variants, canManage }: { readonly itemId: 
     }
   };
   const count = combinationCount(model.slots, allowed, variants.variants.filter((v) => v.axis1ValueId != null).length);
-  const toggle = (slot: number, valueId: number) => setAllowed((current) => (current.some((a) => a.slot === slot && a.valueId === valueId)
-    ? current.filter((a) => !(a.slot === slot && a.valueId === valueId)) : [...current, { slot, valueId }]));
+  const toggle = (slot: number, valueId: number) =>
+    setAllowed((current) =>
+      current.some((a) => a.slot === slot && a.valueId === valueId)
+        ? current.filter((a) => !(a.slot === slot && a.valueId === valueId))
+        : [...current, { slot, valueId }],
+    );
 
   return (
     <section className="card" aria-labelledby="model-title">
       <h3 id="model-title">{t('model.title')}</h3>
       <ErrorBanner message={error} />
-      {locked && <p className="muted" role="status">{t('model.locked')}</p>}
-      {proposed && <p className="muted" role="status">{t('model.proposed')}</p>}
+      {locked && (
+        <p className="muted" role="status">
+          {t('model.locked')}
+        </p>
+      )}
+      {proposed && (
+        <p className="muted" role="status">
+          {t('model.proposed')}
+        </p>
+      )}
       {model.attributes.length > 0 && (
         <div className="grid g3">
           {model.attributes.map((a) => (
-            <AttributeInput key={a.attributeId} attribute={a} value={values[a.attributeId] ?? { number: '', text: '', valueId: null }} disabled={!canManage || locked}
-              onChange={(next) => setValues({ ...values, [a.attributeId]: next })} />
+            <AttributeInput
+              key={a.attributeId}
+              attribute={a}
+              value={values[a.attributeId] ?? { number: '', text: '', valueId: null }}
+              disabled={!canManage || locked}
+              onChange={(next) => setValues({ ...values, [a.attributeId]: next })}
+            />
           ))}
         </div>
       )}
@@ -104,9 +176,13 @@ function ModelEditor({ itemId, model, variants, canManage }: { readonly itemId: 
       {canManage && (
         <div className="form-footer">
           <span className="muted small">{model.header.variantCreationMode === 2 ? t('model.modeImmediate') : t('model.modeFirstUse')}</span>
-          <button type="button" className="btn ghost" disabled={saveModel.isPending} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn ghost" disabled={saveModel.isPending} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
           {model.slots.length > 0 && (
-            <button type="button" className="btn primary" disabled={saveModel.isPending || generate.isPending || count === 0} onClick={() => void create()}>{t('variant.generateCount', { count })}</button>
+            <button type="button" className="btn primary" disabled={saveModel.isPending || generate.isPending || count === 0} onClick={() => void create()}>
+              {t('variant.generateCount', { count })}
+            </button>
           )}
         </div>
       )}
@@ -114,21 +190,46 @@ function ModelEditor({ itemId, model, variants, canManage }: { readonly itemId: 
   );
 }
 
-function AttributeInput({ attribute, value, disabled, onChange }: {
-  readonly attribute: ModelAttribute; readonly value: { number: string; text: string; valueId: number | null }; readonly disabled: boolean;
+function AttributeInput({
+  attribute,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly attribute: ModelAttribute;
+  readonly value: { number: string; text: string; valueId: number | null };
+  readonly disabled: boolean;
   readonly onChange: (next: { number: string; text: string; valueId: number | null }) => void;
 }) {
   const list = useValueList(attribute.valueListId ?? undefined);
   const label = `${attribute.name}${attribute.isRequired ? ' *' : ''}`;
   return (
-    <label className="field"><span className="label">{label}</span>
+    <label className="field">
+      <span className="label">{label}</span>
       {attribute.dataType === 3 ? (
-        <select className="cell-input" value={value.valueId ?? ''} disabled={disabled} onChange={(e) => onChange({ ...value, valueId: e.target.value === '' ? null : Number(e.target.value) })}>
+        <select
+          className="cell-input"
+          value={value.valueId ?? ''}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...value, valueId: e.target.value === '' ? null : Number(e.target.value) })}
+        >
           <option value="">{t('common.none')}</option>
-          {(list.data?.values ?? []).filter((v) => v.isActive || v.id === value.valueId).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          {(list.data?.values ?? [])
+            .filter((v) => v.isActive || v.id === value.valueId)
+            .map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
         </select>
       ) : attribute.dataType === 1 ? (
-        <input className="cell-input num" inputMode="decimal" value={value.number} disabled={disabled} onChange={(e) => onChange({ ...value, number: e.target.value })} />
+        <input
+          className="cell-input num"
+          inputMode="decimal"
+          value={value.number}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...value, number: e.target.value })}
+        />
       ) : (
         <input className="cell-input" value={value.text} maxLength={250} disabled={disabled} onChange={(e) => onChange({ ...value, text: e.target.value })} />
       )}
@@ -136,21 +237,39 @@ function AttributeInput({ attribute, value, disabled, onChange }: {
   );
 }
 
-function SlotPicker({ slot, name, valueListId, allowed, disabled, onToggle }: {
-  readonly slot: number; readonly name: string; readonly valueListId: number; readonly allowed: readonly SlotValue[]; readonly disabled: boolean;
+function SlotPicker({
+  slot,
+  name,
+  valueListId,
+  allowed,
+  disabled,
+  onToggle,
+}: {
+  readonly slot: number;
+  readonly name: string;
+  readonly valueListId: number;
+  readonly allowed: readonly SlotValue[];
+  readonly disabled: boolean;
   readonly onToggle: (slot: number, valueId: number) => void;
 }) {
   const list = useValueList(valueListId);
   return (
     <fieldset>
       <legend>{t('model.allowed', { name })}</legend>
-      {(list.data?.values ?? []).filter((v) => v.isActive).map((v) => (
-        <label key={v.id} className="check">
-          <input type="checkbox" checked={allowed.some((a) => a.slot === slot && a.valueId === v.id)} disabled={disabled} onChange={() => onToggle(slot, v.id)} />
-          {v.colorHex != null && <span className="swatch" style={{ backgroundColor: v.colorHex }} aria-hidden="true" />}
-          {v.name} <span className="muted small">{v.code}</span>
-        </label>
-      ))}
+      {(list.data?.values ?? [])
+        .filter((v) => v.isActive)
+        .map((v) => (
+          <label key={v.id} className="check">
+            <input
+              type="checkbox"
+              checked={allowed.some((a) => a.slot === slot && a.valueId === v.id)}
+              disabled={disabled}
+              onChange={() => onToggle(slot, v.id)}
+            />
+            {v.colorHex != null && <span className="swatch" style={{ backgroundColor: v.colorHex }} aria-hidden="true" />}
+            {v.name} <span className="muted small">{v.code}</span>
+          </label>
+        ))}
     </fieldset>
   );
 }
@@ -163,11 +282,19 @@ function VariantsTable({ itemId, page, canManage }: { readonly itemId: number; r
     <table className="simple">
       <thead>
         <tr>
-          <th scope="col">{t('variant.sku')}</th><th scope="col">{t('field.name')}</th><th scope="col">{t('variant.axes')}</th><th scope="col">{t('variant.barcodes')}</th>
-          <th scope="col">{t('dim.state')}</th>{canManage && <th scope="col" aria-label={t('common.save')} />}
+          <th scope="col">{t('variant.sku')}</th>
+          <th scope="col">{t('field.name')}</th>
+          <th scope="col">{t('variant.axes')}</th>
+          <th scope="col">{t('variant.barcodes')}</th>
+          <th scope="col">{t('dim.state')}</th>
+          {canManage && <th scope="col" aria-label={t('common.save')} />}
         </tr>
       </thead>
-      <tbody>{page.variants.map((v) => <VariantRow key={`${v.id}-${v.rowVersion}`} itemId={itemId} variant={v} canManage={canManage} />)}</tbody>
+      <tbody>
+        {page.variants.map((v) => (
+          <VariantRow key={`${v.id}-${v.rowVersion}`} itemId={itemId} variant={v} canManage={canManage} />
+        ))}
+      </tbody>
     </table>
   );
 }
@@ -192,12 +319,46 @@ function VariantRow({ itemId, variant, canManage }: { readonly itemId: number; r
 
   return (
     <tr className={variant.isActive ? '' : 'inactive'}>
-      <td><input className="cell-input" value={code} maxLength={50} disabled={!canManage || used} aria-label={t('variant.sku')} onChange={(e) => setCode(e.target.value)} /></td>
-      <td><input className="cell-input" value={name} maxLength={250} disabled={!canManage} aria-label={t('field.name')} onChange={(e) => setName(e.target.value)} /></td>
+      <td>
+        <input
+          className="cell-input"
+          value={code}
+          maxLength={50}
+          disabled={!canManage || used}
+          aria-label={t('variant.sku')}
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </td>
+      <td>
+        <input
+          className="cell-input"
+          value={name}
+          maxLength={250}
+          disabled={!canManage}
+          aria-label={t('field.name')}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </td>
       <td>{variant.axisText ?? t('common.none')}</td>
       <td className="num">{variant.barcodeCount}</td>
-      <td><label className="check"><input type="checkbox" checked={isActive} disabled={!canManage} onChange={(e) => setIsActive(e.target.checked)} />{t('common.active')}</label></td>
-      {canManage && <td><button type="button" className="btn ghost small" disabled={saveVariant.isPending || !dirty || code.trim() === '' || name.trim() === ''} onClick={() => void save()}>{t('common.save')}</button></td>}
+      <td>
+        <label className="check">
+          <input type="checkbox" checked={isActive} disabled={!canManage} onChange={(e) => setIsActive(e.target.checked)} />
+          {t('common.active')}
+        </label>
+      </td>
+      {canManage && (
+        <td>
+          <button
+            type="button"
+            className="btn ghost small"
+            disabled={saveVariant.isPending || !dirty || code.trim() === '' || name.trim() === ''}
+            onClick={() => void save()}
+          >
+            {t('common.save')}
+          </button>
+        </td>
+      )}
     </tr>
   );
 }

@@ -27,7 +27,11 @@ export function fromCents(cents: number): string {
 }
 
 /** Totalurile debit si credit ale liniilor si diferenta (debit − credit), in bani; liniile cu suma invalida nu se aduna. */
-export function balance(lines: readonly Pick<EntryLine, 'side' | 'amountRon'>[]): { readonly debit: number; readonly credit: number; readonly difference: number } {
+export function balance(lines: readonly Pick<EntryLine, 'side' | 'amountRon'>[]): {
+  readonly debit: number;
+  readonly credit: number;
+  readonly difference: number;
+} {
   let debit = 0;
   let credit = 0;
   for (const line of lines) {
@@ -64,11 +68,17 @@ export function formula(lines: readonly EntryLine[]): string[] {
   if (credit.length === 1 && c !== undefined) {
     return [`% = ${c.code}  ${total}`, ...debit.map(row)];
   }
-  return [`% = %  ${total}`, ...debit.map((l) => `  D ${l.code}  ${formatAmount(fromCents(l.cents))}`),
-    ...credit.map((l) => `  C ${l.code}  ${formatAmount(fromCents(l.cents))}`)];
+  return [
+    `% = %  ${total}`,
+    ...debit.map((l) => `  D ${l.code}  ${formatAmount(fromCents(l.cents))}`),
+    ...credit.map((l) => `  C ${l.code}  ${formatAmount(fromCents(l.cents))}`),
+  ];
 }
 
-interface Grouped { readonly code: string; readonly cents: number }
+interface Grouped {
+  readonly code: string;
+  readonly cents: number;
+}
 
 function group(lines: readonly EntryLine[]): Grouped[] {
   const map = new Map<string, number>();

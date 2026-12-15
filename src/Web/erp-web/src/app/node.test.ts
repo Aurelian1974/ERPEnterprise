@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { contextName, contextOptions, contextOwner, contextQuery, effectiveContext } from './node';
 
 const user = (wholeCompany: boolean) => ({
-  companyId: 3, companies: [{ id: 3, code: 'EX', name: 'Exemplu SRL' }], wholeCompany,
+  companyId: 3,
+  companies: [{ id: 3, code: 'EX', name: 'Exemplu SRL' }],
+  wholeCompany,
   nodes: [
     { branchId: 5, locationId: null, parentBranchId: null, name: 'Punct Nord' },
     { branchId: null, locationId: 9, parentBranchId: 5, name: 'Magazin' },

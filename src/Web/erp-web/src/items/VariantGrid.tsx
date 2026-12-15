@@ -6,13 +6,27 @@ import { problemText } from '../purchasing/purchasingApi';
 import { useItemVariants } from './modelApi';
 
 /** O linie de document pe varianta: valorile axelor si cantitatea (șir, conform regulii JSON pentru cantități). */
-export type VariantGridLine = { readonly variantId: number; readonly value1: number | null; readonly value2: number | null; readonly value3: number | null; readonly quantity: string };
+export type VariantGridLine = {
+  readonly variantId: number;
+  readonly value1: number | null;
+  readonly value2: number | null;
+  readonly value3: number | null;
+  readonly quantity: string;
+};
 
 /**
  * Grila de introducere a variantelor într-un document (Nucleu 3.3.1, §15): primul slot pe rânduri, al doilea pe coloane (al treilea slot, dacă există, se alege deasupra).
  * Fiecare celulă cu cantitate cere varianta de la server (o creează la prima utilizare, dacă familia o permite) și întoarce liniile completate prin onApply.
  */
-export function VariantGrid({ itemId, onApply, onCancel }: { readonly itemId: number; readonly onApply: (lines: readonly VariantGridLine[]) => void; readonly onCancel: () => void }) {
+export function VariantGrid({
+  itemId,
+  onApply,
+  onCancel,
+}: {
+  readonly itemId: number;
+  readonly onApply: (lines: readonly VariantGridLine[]) => void;
+  readonly onCancel: () => void;
+}) {
   const page = useItemVariants(itemId);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [third, setThird] = useState<number | null>(null);
@@ -25,9 +39,13 @@ export function VariantGrid({ itemId, onApply, onCancel }: { readonly itemId: nu
   const columns = useMemo(() => allowed.filter((a) => a.slot === 2), [allowed]);
   const thirds = useMemo(() => allowed.filter((a) => a.slot === 3), [allowed]);
   if (page.data === undefined) {
-    return <p className="muted" role="status">{t('app.loading')}</p>;
+    return (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
-  const thirdValue = slots.some((s) => s.slot === 3) ? third ?? thirds[0]?.valueId ?? null : null;
+  const thirdValue = slots.some((s) => s.slot === 3) ? (third ?? thirds[0]?.valueId ?? null) : null;
   const key = (row: number, column: number | null) => `${row}:${column ?? 0}:${thirdValue ?? 0}`;
   const filled = Object.entries(quantities).filter(([, q]) => q.trim() !== '' && Number(q.replace(',', '.')) > 0);
 
@@ -38,11 +56,19 @@ export function VariantGrid({ itemId, onApply, onCancel }: { readonly itemId: nu
       const lines: VariantGridLine[] = [];
       for (const [cell, quantity] of filled) {
         const [r, c, th] = cell.split(':').map(Number);
-        const ensured = unwrap(await api.POST('/api/core/items/{id}/variants/ensure', {
-          params: { path: { id: itemId } },
-          body: { itemId, value1: r ?? null, value2: c === 0 ? null : c ?? null, value3: th === 0 ? null : th ?? null },
-        }));
-        lines.push({ variantId: ensured.variantId, value1: r ?? null, value2: c === 0 ? null : c ?? null, value3: th === 0 ? null : th ?? null, quantity: quantity.trim().replace(',', '.') });
+        const ensured = unwrap(
+          await api.POST('/api/core/items/{id}/variants/ensure', {
+            params: { path: { id: itemId } },
+            body: { itemId, value1: r ?? null, value2: c === 0 ? null : (c ?? null), value3: th === 0 ? null : (th ?? null) },
+          }),
+        );
+        lines.push({
+          variantId: ensured.variantId,
+          value1: r ?? null,
+          value2: c === 0 ? null : (c ?? null),
+          value3: th === 0 ? null : (th ?? null),
+          quantity: quantity.trim().replace(',', '.'),
+        });
       }
       onApply(lines);
     } catch (e) {
@@ -56,17 +82,37 @@ export function VariantGrid({ itemId, onApply, onCancel }: { readonly itemId: nu
 
   return (
     <div className="variant-grid" role="group" aria-label={t('variant.grid')}>
-      {error !== undefined && <p role="alert" className="error">{error}</p>}
+      {error !== undefined && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {thirds.length > 0 && (
-        <label className="field"><span className="label">{slots.find((s) => s.slot === 3)?.attributeName}</span>
+        <label className="field">
+          <span className="label">{slots.find((s) => s.slot === 3)?.attributeName}</span>
           <select className="cell-input" value={thirdValue ?? ''} onChange={(e) => setThird(Number(e.target.value))}>
-            {thirds.map((v) => <option key={v.valueId} value={v.valueId}>{v.name}</option>)}
-          </select></label>
+            {thirds.map((v) => (
+              <option key={v.valueId} value={v.valueId}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       <table className="simple">
         <thead>
-          <tr><th scope="col">{slots.find((s) => s.slot === 1)?.attributeName}</th>
-            {columns.length === 0 ? <th scope="col">{t('variant.quantity')}</th> : columns.map((c) => <th key={c.valueId} scope="col">{nameOf(2, c.valueId)}</th>)}</tr>
+          <tr>
+            <th scope="col">{slots.find((s) => s.slot === 1)?.attributeName}</th>
+            {columns.length === 0 ? (
+              <th scope="col">{t('variant.quantity')}</th>
+            ) : (
+              columns.map((c) => (
+                <th key={c.valueId} scope="col">
+                  {nameOf(2, c.valueId)}
+                </th>
+              ))
+            )}
+          </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
@@ -74,9 +120,13 @@ export function VariantGrid({ itemId, onApply, onCancel }: { readonly itemId: nu
               <th scope="row">{nameOf(1, r.valueId)}</th>
               {(columns.length === 0 ? [null] : columns.map((c) => c.valueId)).map((c) => (
                 <td key={c ?? 0}>
-                  <input className="cell-input num" inputMode="decimal" value={quantities[key(r.valueId, c)] ?? ''}
+                  <input
+                    className="cell-input num"
+                    inputMode="decimal"
+                    value={quantities[key(r.valueId, c)] ?? ''}
                     aria-label={`${nameOf(1, r.valueId)}${c === null ? '' : ` ${nameOf(2, c)}`}`}
-                    onChange={(e) => setQuantities({ ...quantities, [key(r.valueId, c)]: e.target.value })} />
+                    onChange={(e) => setQuantities({ ...quantities, [key(r.valueId, c)]: e.target.value })}
+                  />
                 </td>
               ))}
             </tr>
@@ -84,8 +134,12 @@ export function VariantGrid({ itemId, onApply, onCancel }: { readonly itemId: nu
         </tbody>
       </table>
       <div className="form-footer">
-        <button type="button" className="btn ghost" onClick={onCancel}>{t('common.cancel')}</button>
-        <button type="button" className="btn primary" disabled={busy || filled.length === 0} onClick={() => void apply()}>{t('variant.apply', { count: filled.length })}</button>
+        <button type="button" className="btn ghost" onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button type="button" className="btn primary" disabled={busy || filled.length === 0} onClick={() => void apply()}>
+          {t('variant.apply', { count: filled.length })}
+        </button>
       </div>
     </div>
   );

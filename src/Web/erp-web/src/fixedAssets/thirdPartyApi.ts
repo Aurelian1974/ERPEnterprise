@@ -55,10 +55,21 @@ const nullable = (text: string) => (text.trim() === '' ? null : text.trim());
 
 export function saveBody(d: ThirdPartyDraft) {
   return {
-    id: d.id, kind: d.kind, inventoryNumber: nullable(d.inventoryNumber), name: d.name.trim(), ownerPartnerId: d.owner?.id ?? 0,
-    contractNumber: nullable(d.contractNumber), contractStart: nullable(d.contractStart), contractEnd: nullable(d.contractEnd),
-    declaredValue: d.declaredValue, locationId: d.locationId, employeeId: d.employeeId === 0 ? null : d.employeeId, receivedOn: d.receivedOn,
-    notes: nullable(d.notes), rowVersion: d.rowVersion, allocateNumber: d.allocateNumber && d.inventoryNumber.trim() === '',
+    id: d.id,
+    kind: d.kind,
+    inventoryNumber: nullable(d.inventoryNumber),
+    name: d.name.trim(),
+    ownerPartnerId: d.owner?.id ?? 0,
+    contractNumber: nullable(d.contractNumber),
+    contractStart: nullable(d.contractStart),
+    contractEnd: nullable(d.contractEnd),
+    declaredValue: d.declaredValue,
+    locationId: d.locationId,
+    employeeId: d.employeeId === 0 ? null : d.employeeId,
+    receivedOn: d.receivedOn,
+    notes: nullable(d.notes),
+    rowVersion: d.rowVersion,
+    allocateNumber: d.allocateNumber && d.inventoryNumber.trim() === '',
   };
 }
 
@@ -71,23 +82,29 @@ export function useThirdPartyAssets(filter: ThirdPartyFilter) {
   return useQuery({
     queryKey: thirdPartyKeys.list(filter),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/third-party-assets', {
-      params: {
-        query: {
-          ...(filter.status === undefined ? {} : { status: filter.status }),
-          ...(filter.ownerPartnerId === undefined ? {} : { ownerPartnerId: filter.ownerPartnerId }),
-          ...(filter.expiringDays === undefined ? {} : { expiringDays: filter.expiringDays }),
-        },
-      },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/third-party-assets', {
+          params: {
+            query: {
+              ...(filter.status === undefined ? {} : { status: filter.status }),
+              ...(filter.ownerPartnerId === undefined ? {} : { ownerPartnerId: filter.ownerPartnerId }),
+              ...(filter.expiringDays === undefined ? {} : { expiringDays: filter.expiringDays }),
+            },
+          },
+          signal,
+        }),
+      ),
   });
 }
 
 export const thirdPartyApi = {
   save: async (d: ThirdPartyDraft) => unwrap(await api.POST('/api/fixed-assets/third-party-assets', { body: saveBody(d) })),
   close: async (id: number, cancel: boolean, returnedOn: string | null, rowVersion: string) =>
-    unwrap(await api.POST('/api/fixed-assets/third-party-assets/{id}/close', {
-      params: { path: { id } }, body: { id, cancel, returnedOn, rowVersion },
-    })),
+    unwrap(
+      await api.POST('/api/fixed-assets/third-party-assets/{id}/close', {
+        params: { path: { id } },
+        body: { id, cancel, returnedOn, rowVersion },
+      }),
+    ),
 };

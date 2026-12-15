@@ -5,7 +5,18 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import {
-  expiryKindLabel, expiryTone, lotKeys, lotsApi, LotStatus, lotStatusLabel, lotStatusTone, lotTotals, qtyToRo, useLot, useLots, type Lot,
+  expiryKindLabel,
+  expiryTone,
+  lotKeys,
+  lotsApi,
+  LotStatus,
+  lotStatusLabel,
+  lotStatusTone,
+  lotTotals,
+  qtyToRo,
+  useLot,
+  useLots,
+  type Lot,
 } from './lotsApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
@@ -27,7 +38,9 @@ export function LotsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.lots')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stock')} › {t('menu.lots')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.lots')}</h1>
@@ -36,14 +49,28 @@ export function LotsPage() {
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.lots')}>
-          <input className="cell-input" placeholder={t('inv.lot.search')} aria-label={t('inv.lot.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className="cell-input"
+            placeholder={t('inv.lot.search')}
+            aria-label={t('inv.lot.search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <div className="chips-row">
             <VariantPicker value={variant} onChange={setVariant} />
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
-            <select className="chip" aria-label={t('inv.lot.statusFilter')} value={status ?? ''}
-              onChange={(e) => setStatus(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('inv.lot.statusFilter')}
+              value={status ?? ''}
+              onChange={(e) => setStatus(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('inv.lot.allStatuses')}</option>
-              {Object.values(LotStatus).map((s) => <option key={s} value={s}>{t(lotStatusLabel(s))}</option>)}
+              {Object.values(LotStatus).map((s) => (
+                <option key={s} value={s}>
+                  {t(lotStatusLabel(s))}
+                </option>
+              ))}
             </select>
           </div>
           {lots.isError && <LoadError message={lots.error.message} onRetry={() => void lots.refetch()} />}
@@ -56,12 +83,20 @@ export function LotsPage() {
                   <tr key={`${r.lotId}-${r.warehouseId}`} className={selected === r.lotId ? 'selected' : undefined} onClick={() => setSelected(r.lotId)}>
                     <td>
                       <code>{r.lotCode}</code>{' '}
-                      {r.status === LotStatus.Available && tone !== undefined
-                        ? <span className={`pill ${tone}`}>{t(tone === 'bad' ? 'inv.lot.status.expired' : 'inv.lot.expiringSoon')}</span>
-                        : <span className={`pill ${lotStatusTone(r.status)}`}>{t(lotStatusLabel(r.status))}</span>}
+                      {r.status === LotStatus.Available && tone !== undefined ? (
+                        <span className={`pill ${tone}`}>{t(tone === 'bad' ? 'inv.lot.status.expired' : 'inv.lot.expiringSoon')}</span>
+                      ) : (
+                        <span className={`pill ${lotStatusTone(r.status)}`}>{t(lotStatusLabel(r.status))}</span>
+                      )}
                       <div className="muted small">
-                        {[r.variantCode, r.warehouseCode, r.expiryDate == null ? t('inv.lot.noExpiry') : `${t('inv.lot.exp')} ${isoToRo(r.expiryDate)}`,
-                          r.daysLeft == null ? null : t('inv.lot.daysLeft', { count: r.daysLeft })].filter(Boolean).join(' · ')}
+                        {[
+                          r.variantCode,
+                          r.warehouseCode,
+                          r.expiryDate == null ? t('inv.lot.noExpiry') : `${t('inv.lot.exp')} ${isoToRo(r.expiryDate)}`,
+                          r.daysLeft == null ? null : t('inv.lot.daysLeft', { count: r.daysLeft }),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </div>
                     </td>
                     <td className="num">{qtyToRo(r.qtyOnHand)}</td>
@@ -123,8 +158,14 @@ function LotCard({ lot }: { readonly lot: Lot }) {
       </h2>
       <div className="muted small">{`CKU ${lot.ckuCode} · id ${lot.ckuUid}`}</div>
       <div className="muted small">
-        {[`SKU ${lot.variantCode} ${lot.variantName}`, lot.supplierName === null || lot.supplierName === undefined ? null : `${t('inv.lot.supplier')} ${lot.supplierName}`,
-          lot.firstReceiptDate == null ? null : `${t('inv.lot.firstReceipt')} ${isoToRo(lot.firstReceiptDate)}`, lot.statusReason ?? null].filter(Boolean).join(' · ')}
+        {[
+          `SKU ${lot.variantCode} ${lot.variantName}`,
+          lot.supplierName === null || lot.supplierName === undefined ? null : `${t('inv.lot.supplier')} ${lot.supplierName}`,
+          lot.firstReceiptDate == null ? null : `${t('inv.lot.firstReceipt')} ${isoToRo(lot.firstReceiptDate)}`,
+          lot.statusReason ?? null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </div>
       <fieldset className="form-body plain" disabled={lot.isTechnical}>
         <div className="grid g4">
@@ -150,21 +191,37 @@ function LotCard({ lot }: { readonly lot: Lot }) {
         <thead>
           <tr>
             <th scope="col">{t('inv.col.warehouse')}</th>
-            <th scope="col" className="num">{t('inv.lot.inStock')}</th>
-            <th scope="col" className="num">{t('inv.lot.available')}</th>
+            <th scope="col" className="num">
+              {t('inv.lot.inStock')}
+            </th>
+            <th scope="col" className="num">
+              {t('inv.lot.available')}
+            </th>
             <th scope="col">{t('inv.lot.why')}</th>
           </tr>
         </thead>
         <tbody>
           {lot.stock.map((s) => (
             <tr key={s.warehouseId}>
-              <td><code>{s.warehouseCode}</code></td>
-              <td className="num"><strong>{qtyToRo(s.qtyOnHand)}</strong></td>
+              <td>
+                <code>{s.warehouseCode}</code>
+              </td>
+              <td className="num">
+                <strong>{qtyToRo(s.qtyOnHand)}</strong>
+              </td>
               <td className="num">{lot.status === LotStatus.Available ? qtyToRo(s.qtyOnHand) : '0'}</td>
-              <td className="muted small">{lot.status === LotStatus.Available ? '' : t('inv.lot.notAvailableBecause', { status: t(lotStatusLabel(lot.status)) })}</td>
+              <td className="muted small">
+                {lot.status === LotStatus.Available ? '' : t('inv.lot.notAvailableBecause', { status: t(lotStatusLabel(lot.status)) })}
+              </td>
             </tr>
           ))}
-          {lot.stock.length === 0 && <tr><td colSpan={4} className="muted">{t('inv.lot.noStock')}</td></tr>}
+          {lot.stock.length === 0 && (
+            <tr>
+              <td colSpan={4} className="muted">
+                {t('inv.lot.noStock')}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
       <h3 className="section-title">{t('inv.lot.history')}</h3>
@@ -183,8 +240,14 @@ function LotCard({ lot }: { readonly lot: Lot }) {
             <tr key={i}>
               <td>{`${isoToRo(h.changedAt.slice(0, 10))}, ${h.changedAt.slice(11, 16)}`}</td>
               <td>{h.fromStatus == null ? '—' : <span className={`pill ${lotStatusTone(h.fromStatus)}`}>{t(lotStatusLabel(h.fromStatus))}</span>}</td>
-              <td><span className={`pill ${lotStatusTone(h.toStatus)}`}>{t(lotStatusLabel(h.toStatus))}</span></td>
-              <td>{[h.reason, h.sourceDocumentType === null || h.sourceDocumentType === undefined ? null : `${h.sourceDocumentType} ${h.sourceDocumentId ?? ''}`].filter(Boolean).join(' · ')}</td>
+              <td>
+                <span className={`pill ${lotStatusTone(h.toStatus)}`}>{t(lotStatusLabel(h.toStatus))}</span>
+              </td>
+              <td>
+                {[h.reason, h.sourceDocumentType === null || h.sourceDocumentType === undefined ? null : `${h.sourceDocumentType} ${h.sourceDocumentId ?? ''}`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </td>
               <td>{h.changedByName ?? t('inv.lot.system')}</td>
             </tr>
           ))}
@@ -192,18 +255,41 @@ function LotCard({ lot }: { readonly lot: Lot }) {
       </table>
       {!lot.isTechnical && (
         <div className="form-footer">
-          <input className="cell-input" placeholder={t('inv.lot.reasonPlaceholder')} aria-label={t('inv.lot.reason')} value={reason}
-            onChange={(e) => setReason(e.target.value)} />
+          <input
+            className="cell-input"
+            placeholder={t('inv.lot.reasonPlaceholder')}
+            aria-label={t('inv.lot.reason')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
           <div className="actions">
             {changed && (
-              <button type="button" className="btn ghost" disabled={reason.trim() === ''} onClick={() => void run(() => lotsApi.update({
-                id: lot.lotId, supplierLotCode: supplierLot.trim() === '' ? null : supplierLot.trim(), countryOfOriginCode: lot.countryOfOriginCode ?? null,
-                productionDate: production === '' ? null : production, expiryDate: expiry === '' ? null : expiry, reason: reason.trim(), rowVersion: lot.rowVersion,
-              }))}>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={reason.trim() === ''}
+                onClick={() =>
+                  void run(() =>
+                    lotsApi.update({
+                      id: lot.lotId,
+                      supplierLotCode: supplierLot.trim() === '' ? null : supplierLot.trim(),
+                      countryOfOriginCode: lot.countryOfOriginCode ?? null,
+                      productionDate: production === '' ? null : production,
+                      expiryDate: expiry === '' ? null : expiry,
+                      reason: reason.trim(),
+                      rowVersion: lot.rowVersion,
+                    }),
+                  )
+                }
+              >
                 {t('inv.lot.saveAttributes')}
               </button>
             )}
-            {canBlock && <button type="button" className="btn ghost" disabled={reason.trim() === ''} onClick={() => void status(LotStatus.Blocked)}>{t('inv.lot.block')}</button>}
+            {canBlock && (
+              <button type="button" className="btn ghost" disabled={reason.trim() === ''} onClick={() => void status(LotStatus.Blocked)}>
+                {t('inv.lot.block')}
+              </button>
+            )}
             {canRelease && (
               <button type="button" className="btn primary" onClick={() => void status(LotStatus.Available)}>
                 {t(lot.status === LotStatus.Quarantine ? 'inv.lot.release' : 'inv.lot.unblock')}

@@ -18,7 +18,13 @@ export const CONSERVATION_START_BEHAVIOR = 'Conservation.Start';
 /** Regimurile din masca liniei (1 BOOK, 2 TAX, 4 IFRS), în ordinea afișării. */
 export function suspendedBooks(mask: number | null | undefined): string[] {
   const value = mask ?? 0;
-  return [['BOOK', 1], ['TAX', 2], ['IFRS', 4]].filter(([, bit]) => (value & Number(bit)) !== 0).map(([code]) => String(code));
+  return [
+    ['BOOK', 1],
+    ['TAX', 2],
+    ['IFRS', 4],
+  ]
+    .filter(([, bit]) => (value & Number(bit)) !== 0)
+    .map(([code]) => String(code));
 }
 
 /** Masca regimurilor suspendate după setările firmei (ciorna): BOOK și IFRS după setarea contabilă, TAX după cea fiscală. */
@@ -63,9 +69,13 @@ export function useConservations(status: number | undefined) {
   return useQuery({
     queryKey: conservationKeys.list(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/conservations', {
-      params: { query: status === undefined ? {} : { status } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/conservations', {
+          params: { query: status === undefined ? {} : { status } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -80,27 +90,49 @@ export function useConservation(id: number | undefined) {
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
 
 const header = (d: ConservationDraft) => ({
-  documentDate: d.date, effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth, reasonId: d.reasonId,
-  expectedEndDate: d.expectedEnd === '' ? null : d.expectedEnd, notes: text(d.notes), assetIds: d.assets.map((a) => a.id),
+  documentDate: d.date,
+  effectiveMonth: d.effectiveMonth === '' ? null : d.effectiveMonth,
+  reasonId: d.reasonId,
+  expectedEndDate: d.expectedEnd === '' ? null : d.expectedEnd,
+  notes: text(d.notes),
+  assetIds: d.assets.map((a) => a.id),
 });
 
 export const conservationApi = {
-  create: async (d: ConservationDraft) => unwrap(await api.POST('/api/fixed-assets/conservations', {
-    body: { transactionTypeId: d.transactionTypeId ?? 0, ...header(d) },
-  })),
-  save: async (id: number, d: ConservationDraft, rowVersion: string) => unwrap(await api.PUT('/api/fixed-assets/conservations/{id}', {
-    params: { path: { id } }, body: { id, ...header(d), rowVersion },
-  })),
-  end: async (id: number, date: string, effectiveMonth: string | null) => unwrap(await api.POST('/api/fixed-assets/conservations/{id}/end', {
-    params: { path: { id } }, body: { sourceConservationId: id, documentDate: date, effectiveMonth },
-  })),
-  validate: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/conservations/{id}/validate', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) => unwrap(await api.POST(
-    '/api/fixed-assets/conservations/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } },
-  )),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/conservations/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  create: async (d: ConservationDraft) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/conservations', {
+        body: { transactionTypeId: d.transactionTypeId ?? 0, ...header(d) },
+      }),
+    ),
+  save: async (id: number, d: ConservationDraft, rowVersion: string) =>
+    unwrap(
+      await api.PUT('/api/fixed-assets/conservations/{id}', {
+        params: { path: { id } },
+        body: { id, ...header(d), rowVersion },
+      }),
+    ),
+  end: async (id: number, date: string, effectiveMonth: string | null) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/conservations/{id}/end', {
+        params: { path: { id } },
+        body: { sourceConservationId: id, documentDate: date, effectiveMonth },
+      }),
+    ),
+  validate: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/conservations/{id}/validate', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  reverse: async (id: number, rowVersion: string, reason: string, reversalDate: string | null) =>
+    unwrap(await api.POST('/api/fixed-assets/conservations/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } })),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/conservations/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
 };

@@ -23,9 +23,13 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
   const books = useMemo(() => bookOrder((rows ?? []).map((r) => r.bookCode)), [rows]);
 
   if (plan.data === undefined) {
-    return plan.isError
-      ? <LoadError message={problemMessage(plan.error)} onRetry={() => void plan.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return plan.isError ? (
+      <LoadError message={problemMessage(plan.error)} onRetry={() => void plan.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const data = plan.data;
   if (data.rows.length === 0) {
@@ -51,7 +55,9 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
             <tr>
               <th scope="col">{t('fa.plan.month')}</th>
               {books.map((b) => (
-                <th key={b} scope="col" className="num" colSpan={data.valuesVisible ? 2 : 1}>{b}</th>
+                <th key={b} scope="col" className="num" colSpan={data.valuesVisible ? 2 : 1}>
+                  {b}
+                </th>
               ))}
               <th scope="col">{t('fa.plan.phase')}</th>
             </tr>
@@ -59,8 +65,12 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
               <tr>
                 <th scope="col" />
                 {books.map((b) => [
-                  <th key={`${b}-a`} scope="col" className="num small">{t('fa.plan.amount')}</th>,
-                  <th key={`${b}-n`} scope="col" className="num small">{t('fa.plan.remaining')}</th>,
+                  <th key={`${b}-a`} scope="col" className="num small">
+                    {t('fa.plan.amount')}
+                  </th>,
+                  <th key={`${b}-n`} scope="col" className="num small">
+                    {t('fa.plan.remaining')}
+                  </th>,
                 ])}
                 <th scope="col" />
               </tr>
@@ -74,17 +84,30 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
                 <tr key={m.periodMonth} className={realized ? 'muted' : undefined}>
                   <td>
                     {monthLabel(m.periodMonth)}
-                    {realized && <> <span className="pill">{t('fa.plan.realized')}</span></>}
+                    {realized && (
+                      <>
+                        {' '}
+                        <span className="pill">{t('fa.plan.realized')}</span>
+                      </>
+                    )}
                   </td>
                   {books.map((b) => {
                     const r = m.books.get(b);
                     const suspended = r?.isSuspended === true;
-                    return data.valuesVisible
-                      ? [
-                          <td key={`${b}-a`} className="num">{r === undefined ? '' : suspended ? t('fa.plan.suspended') : amount(r.amount)}</td>,
-                          <td key={`${b}-n`} className="num">{r === undefined ? '' : amount(r.closingNet)}</td>,
-                        ]
-                      : <td key={b} className="num">{r === undefined ? '' : suspended ? t('fa.plan.suspended') : '✓'}</td>;
+                    return data.valuesVisible ? (
+                      [
+                        <td key={`${b}-a`} className="num">
+                          {r === undefined ? '' : suspended ? t('fa.plan.suspended') : amount(r.amount)}
+                        </td>,
+                        <td key={`${b}-n`} className="num">
+                          {r === undefined ? '' : amount(r.closingNet)}
+                        </td>,
+                      ]
+                    ) : (
+                      <td key={b} className="num">
+                        {r === undefined ? '' : suspended ? t('fa.plan.suspended') : '✓'}
+                      </td>
+                    );
                   })}
                   <td>{first === undefined ? '' : `${t('fa.plan.year', { year: operatingYear(first.monthNo) })} · ${t(phaseKey(first.methodPhase))}`}</td>
                 </tr>
@@ -99,18 +122,26 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
               <th scope="col">{t('fa.plan.operatingYear')}</th>
               <th scope="col">{t('fa.plan.book')}</th>
               <th scope="col">{t('fa.plan.period')}</th>
-              {data.valuesVisible && <th scope="col" className="num">{t('fa.plan.amount')}</th>}
+              {data.valuesVisible && (
+                <th scope="col" className="num">
+                  {t('fa.plan.amount')}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
-            {[...data.years].sort((a, b) => a.operatingYear - b.operatingYear || books.indexOf(a.bookCode) - books.indexOf(b.bookCode)).map((y) => (
-              <tr key={`${y.bookCode}-${String(y.operatingYear)}`}>
-                <td>{y.operatingYear}</td>
-                <td className="mono">{y.bookCode}</td>
-                <td>{monthLabel(y.fromMonth)} – {monthLabel(y.toMonth)}</td>
-                {data.valuesVisible && <td className="num">{amount(y.amount)}</td>}
-              </tr>
-            ))}
+            {[...data.years]
+              .sort((a, b) => a.operatingYear - b.operatingYear || books.indexOf(a.bookCode) - books.indexOf(b.bookCode))
+              .map((y) => (
+                <tr key={`${y.bookCode}-${String(y.operatingYear)}`}>
+                  <td>{y.operatingYear}</td>
+                  <td className="mono">{y.bookCode}</td>
+                  <td>
+                    {monthLabel(y.fromMonth)} – {monthLabel(y.toMonth)}
+                  </td>
+                  {data.valuesVisible && <td className="num">{amount(y.amount)}</td>}
+                </tr>
+              ))}
           </tbody>
         </table>
       )}
@@ -122,8 +153,14 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
             <th scope="col">{t('fa.plan.book')}</th>
             <th scope="col">{t('fa.plan.version')}</th>
             <th scope="col">{t('fa.plan.period')}</th>
-            <th scope="col" className="num">{t('fa.plan.months')}</th>
-            {data.valuesVisible && <th scope="col" className="num">{t('fa.plan.amount')}</th>}
+            <th scope="col" className="num">
+              {t('fa.plan.months')}
+            </th>
+            {data.valuesVisible && (
+              <th scope="col" className="num">
+                {t('fa.plan.amount')}
+              </th>
+            )}
             <th scope="col">{t('fa.plan.source')}</th>
             <th scope="col">{t('fa.plan.createdAt')}</th>
           </tr>
@@ -132,8 +169,12 @@ export function DepreciationPlanTab({ assetId }: { readonly assetId: number }) {
           {data.versions.map((v) => (
             <tr key={`${v.bookCode}-${String(v.planVersion)}`}>
               <td className="mono">{v.bookCode}</td>
-              <td>v{v.planVersion} {v.isCurrent && <span className="pill ok">{t('fa.plan.current')}</span>}</td>
-              <td>{monthLabel(v.fromMonth)} – {monthLabel(v.toMonth)}</td>
+              <td>
+                v{v.planVersion} {v.isCurrent && <span className="pill ok">{t('fa.plan.current')}</span>}
+              </td>
+              <td>
+                {monthLabel(v.fromMonth)} – {monthLabel(v.toMonth)}
+              </td>
               <td className="num">{v.months}</td>
               {data.valuesVisible && <td className="num">{amount(v.amount)}</td>}
               <td>{t(sourceKey(v.sourceDocumentType))}</td>
@@ -168,7 +209,9 @@ function PrintSheet({ assetId, books }: { readonly assetId: number; readonly boo
   return (
     <>
       {books.map((b) => (
-        <button key={b} type="button" className="btn ghost" title={t('fa.plan.printSheetTitle', { book: b })} disabled={busy} onClick={() => void print(b)}>{t('fa.plan.printSheet', { book: b })}</button>
+        <button key={b} type="button" className="btn ghost" title={t('fa.plan.printSheetTitle', { book: b })} disabled={busy} onClick={() => void print(b)}>
+          {t('fa.plan.printSheet', { book: b })}
+        </button>
       ))}
       {error !== undefined && <ErrorBanner message={error} />}
     </>

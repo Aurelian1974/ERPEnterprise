@@ -8,8 +8,20 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import {
-  fixedAssetApi, fixedAssetKeys, lifeRange, parseAmount, useAssetGroup, useAssetGroups, useClassifications, useDepreciationProfiles,
-  useFixedAssetNomenclatures, useFixedAssetSettings, type AssetGroupBook, type AssetGroupEdit, type ClassificationNode, type DepreciationProfile,
+  fixedAssetApi,
+  fixedAssetKeys,
+  lifeRange,
+  parseAmount,
+  useAssetGroup,
+  useAssetGroups,
+  useClassifications,
+  useDepreciationProfiles,
+  useFixedAssetNomenclatures,
+  useFixedAssetSettings,
+  type AssetGroupBook,
+  type AssetGroupEdit,
+  type ClassificationNode,
+  type DepreciationProfile,
 } from './fixedAssetsApi';
 
 const NATURES = [1, 2, 3, 4, 5] as const;
@@ -69,26 +81,52 @@ export function groupErrors(d: GroupDraft, classifications: readonly Classificat
 /** Corpul trimis serverului: textele numerice convertite, clasa din cod, regimurile golite pentru naturile fara amortizare. */
 export function groupBody(d: GroupDraft, classifications: readonly ClassificationNode[]): AssetGroupEdit {
   const g = d.group;
-  const optional = (text: string) => (text.trim() === '' ? null : parseAmount(text) ?? null);
+  const optional = (text: string) => (text.trim() === '' ? null : (parseAmount(text) ?? null));
   const trimmed = (s: string | null) => (s == null || s.trim() === '' ? null : s.trim());
   return {
     ...g,
-    code: g.code.trim(), name: g.name.trim(), assetAccountCode: g.assetAccountCode.trim(),
-    depreciationAccountCode: trimmed(g.depreciationAccountCode), depreciationExpenseAccountCode: trimmed(g.depreciationExpenseAccountCode),
-    impairmentAccountCode: trimmed(g.impairmentAccountCode), revaluationReserveAccountCode: trimmed(g.revaluationReserveAccountCode),
+    code: g.code.trim(),
+    name: g.name.trim(),
+    assetAccountCode: g.assetAccountCode.trim(),
+    depreciationAccountCode: trimmed(g.depreciationAccountCode),
+    depreciationExpenseAccountCode: trimmed(g.depreciationExpenseAccountCode),
+    impairmentAccountCode: trimmed(g.impairmentAccountCode),
+    revaluationReserveAccountCode: trimmed(g.revaluationReserveAccountCode),
     defaultClassificationId: classifications.find((c) => c.code === d.classificationCode.trim())?.id ?? null,
-    nonDeductibleShare: optional(d.nonDeductible), fiscalDepreciationCap: optional(d.cap), minCapitalizationAmount: optional(d.minCapitalization),
+    nonDeductibleShare: optional(d.nonDeductible),
+    fiscalDepreciationCap: optional(d.cap),
+    minCapitalizationAmount: optional(d.minCapitalization),
     books: hasBooks(g.nature) ? g.books : [],
     intangibleKind: g.nature === 2 ? g.intangibleKind : 0,
   };
 }
 
 const newGroup = (): AssetGroupEdit => ({
-  id: null, code: '', name: '', nature: 1, defaultClassificationId: null, assetAccountCode: '', depreciationAccountCode: null,
-  depreciationExpenseAccountCode: null, impairmentAccountCode: null, revaluationReserveAccountCode: null, revaluationAffectsTax: false,
-  nonDeductibleShare: null, fiscalDepreciationCap: null, minCapitalizationAmount: null, allowBelowThreshold: false, componentPolicy: 0,
-  trackSerialNumber: false, requireResponsible: true, requireLocation: true, labelFormatId: null, inventoryNumberSeriesId: null, isActive: true,
-  books: [], rowVersion: null, intangibleKind: 0,
+  id: null,
+  code: '',
+  name: '',
+  nature: 1,
+  defaultClassificationId: null,
+  assetAccountCode: '',
+  depreciationAccountCode: null,
+  depreciationExpenseAccountCode: null,
+  impairmentAccountCode: null,
+  revaluationReserveAccountCode: null,
+  revaluationAffectsTax: false,
+  nonDeductibleShare: null,
+  fiscalDepreciationCap: null,
+  minCapitalizationAmount: null,
+  allowBelowThreshold: false,
+  componentPolicy: 0,
+  trackSerialNumber: false,
+  requireResponsible: true,
+  requireLocation: true,
+  labelFormatId: null,
+  inventoryNumberSeriesId: null,
+  isActive: true,
+  books: [],
+  rowVersion: null,
+  intangibleKind: 0,
 });
 
 /** Mijloace fixe › Clasificare › Grupe (02.15 M1 3.5; macheta m1-03): lista grupelor firmei si fisa grupei cu conturile si regimurile. */
@@ -105,33 +143,64 @@ export function AssetGroupsPage() {
 
   return (
     <div className="page wide fa-page">
-      <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.classification')} › {t('menu.faGroups')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('fa.menu.classification')} › {t('menu.faGroups')}
+      </div>
       <div className="head">
         <h1>{t('menu.faGroups')}</h1>
-        {canSave && <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('fa.grp.new')}</button>}
+        {canSave && (
+          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            {t('fa.grp.new')}
+          </button>
+        )}
       </div>
       <div className="sub2">{t('fa.grp.subtitle')}</div>
       {groups.isError && <LoadError message={groups.error.message} onRetry={() => void groups.refetch()} />}
       <div className="split">
         <section className="card list-card" aria-label={t('menu.faGroups')}>
           <div className="toolbar">
-            <input className="cell-input" type="search" value={search} placeholder={t('fa.grp.search')} aria-label={t('fa.grp.search')} onChange={(e) => setSearch(e.target.value)} />
+            <input
+              className="cell-input"
+              type="search"
+              value={search}
+              placeholder={t('fa.grp.search')}
+              aria-label={t('fa.grp.search')}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-          {groups.data === undefined && !groups.isError && <p className="muted" role="status">{t('app.loading')}</p>}
+          {groups.data === undefined && !groups.isError && (
+            <p className="muted" role="status">
+              {t('app.loading')}
+            </p>
+          )}
           <table className="simple pick-list" aria-busy={groups.isFetching}>
-            <thead><tr><th scope="col">{t('fa.grp.group')}</th><th scope="col">{t('fa.grp.accounts')}</th><th scope="col">{t('fa.grp.tax')}</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.grp.group')}</th>
+                <th scope="col">{t('fa.grp.accounts')}</th>
+                <th scope="col">{t('fa.grp.tax')}</th>
+              </tr>
+            </thead>
             <tbody>
               {rows.map((g) => (
                 <tr key={g.id}>
                   <td>
-                    <button type="button" className="link-button" aria-current={g.id === selected} onClick={() => setSelected(g.id)}><span className="mono">{g.code}</span></button>
+                    <button type="button" className="link-button" aria-current={g.id === selected} onClick={() => setSelected(g.id)}>
+                      <span className="mono">{g.code}</span>
+                    </button>
                     {!g.isActive && <span className="pill bad">{t('common.inactive')}</span>}
-                    <div className="muted small">{g.name} · {t(`fa.nature.${g.nature}` as TextKey)}</div>
+                    <div className="muted small">
+                      {g.name} · {t(`fa.nature.${g.nature}` as TextKey)}
+                    </div>
                   </td>
-                  <td className="mono">{g.assetAccountCode}{g.depreciationAccountCode != null && ` / ${g.depreciationAccountCode}`}</td>
+                  <td className="mono">
+                    {g.assetAccountCode}
+                    {g.depreciationAccountCode != null && ` / ${g.depreciationAccountCode}`}
+                  </td>
                   <td className="small">
                     {g.classificationCode != null && <span className="mono">{g.classificationCode} </span>}
-                    {g.taxProfileCode ?? ''}{g.taxLifeMonths != null && ` · ${t('fa.grp.months', { n: g.taxLifeMonths })}`}
+                    {g.taxProfileCode ?? ''}
+                    {g.taxLifeMonths != null && ` · ${t('fa.grp.months', { n: g.taxLifeMonths })}`}
                   </td>
                 </tr>
               ))}
@@ -152,7 +221,13 @@ export function AssetGroupsPage() {
 function ExistingGroup({ id, canSave, onSaved }: { readonly id: number; readonly canSave: boolean; readonly onSaved: (id: number) => void }) {
   const group = useAssetGroup(id);
   if (group.data === undefined) {
-    return group.isError ? <LoadError message={group.error.message} onRetry={() => void group.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return group.isError ? (
+      <LoadError message={group.error.message} onRetry={() => void group.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return <GroupLoader key={group.data.rowVersion ?? ''} initial={group.data} canSave={canSave} onSaved={onSaved} />;
 }
@@ -161,13 +236,27 @@ function ExistingGroup({ id, canSave, onSaved }: { readonly id: number; readonly
 function GroupLoader(props: { readonly initial: AssetGroupEdit; readonly canSave: boolean; readonly onSaved: (id: number) => void }) {
   const catalog = useClassifications();
   if (catalog.data === undefined) {
-    return catalog.isError ? <LoadError message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return catalog.isError ? (
+      <LoadError message={catalog.error.message} onRetry={() => void catalog.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return <GroupForm {...props} classifications={catalog.data} />;
 }
 
-function GroupForm({ initial, canSave, onSaved, classifications }: {
-  readonly initial: AssetGroupEdit; readonly canSave: boolean; readonly onSaved: (id: number) => void; readonly classifications: readonly ClassificationNode[];
+function GroupForm({
+  initial,
+  canSave,
+  onSaved,
+  classifications,
+}: {
+  readonly initial: AssetGroupEdit;
+  readonly canSave: boolean;
+  readonly onSaved: (id: number) => void;
+  readonly classifications: readonly ClassificationNode[];
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -206,56 +295,132 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
     }
   };
 
-  const text = (label: TextKey, key: 'code' | 'name' | 'assetAccountCode' | 'depreciationAccountCode' | 'depreciationExpenseAccountCode' | 'impairmentAccountCode'
-    | 'revaluationReserveAccountCode', mono = true) => (
-    <label className="stacked">{t(label)}
-      <input className={mono ? 'cell-input mono' : 'cell-input'} value={g[key] ?? ''} maxLength={key === 'name' ? 100 : 20} aria-invalid={errors[key] !== undefined}
-        onChange={(e) => set({ [key]: e.target.value })} />
-      {errors[key] !== undefined && <span className="field-error" role="alert">{t(errors[key])}</span>}
+  const text = (
+    label: TextKey,
+    key:
+      | 'code'
+      | 'name'
+      | 'assetAccountCode'
+      | 'depreciationAccountCode'
+      | 'depreciationExpenseAccountCode'
+      | 'impairmentAccountCode'
+      | 'revaluationReserveAccountCode',
+    mono = true,
+  ) => (
+    <label className="stacked">
+      {t(label)}
+      <input
+        className={mono ? 'cell-input mono' : 'cell-input'}
+        value={g[key] ?? ''}
+        maxLength={key === 'name' ? 100 : 20}
+        aria-invalid={errors[key] !== undefined}
+        onChange={(e) => set({ [key]: e.target.value })}
+      />
+      {errors[key] !== undefined && (
+        <span className="field-error" role="alert">
+          {t(errors[key])}
+        </span>
+      )}
     </label>
   );
   const numberField = (label: TextKey, key: 'nonDeductible' | 'cap' | 'minCapitalization', unit: string) => (
-    <label className="stacked">{t(label)}
+    <label className="stacked">
+      {t(label)}
       <span className="with-unit">
-        <input className="cell-input num" inputMode="decimal" value={draft[key]} aria-invalid={errors[key] !== undefined} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+        <input
+          className="cell-input num"
+          inputMode="decimal"
+          value={draft[key]}
+          aria-invalid={errors[key] !== undefined}
+          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+        />
         <span className="muted">{unit}</span>
       </span>
-      {errors[key] !== undefined && <span className="field-error" role="alert">{t(errors[key])}</span>}
+      {errors[key] !== undefined && (
+        <span className="field-error" role="alert">
+          {t(errors[key])}
+        </span>
+      )}
     </label>
   );
-  const check = (label: TextKey, key: 'revaluationAffectsTax' | 'allowBelowThreshold' | 'trackSerialNumber' | 'requireResponsible' | 'requireLocation' | 'isActive') => (
-    <label className="check inline"><input type="checkbox" checked={g[key]} onChange={(e) => set({ [key]: e.target.checked })} />{t(label)}</label>
+  const check = (
+    label: TextKey,
+    key: 'revaluationAffectsTax' | 'allowBelowThreshold' | 'trackSerialNumber' | 'requireResponsible' | 'requireLocation' | 'isActive',
+  ) => (
+    <label className="check inline">
+      <input type="checkbox" checked={g[key]} onChange={(e) => set({ [key]: e.target.checked })} />
+      {t(label)}
+    </label>
   );
 
   return (
     <>
-      <h2>{initial.id == null ? t('fa.grp.newTitle') : <><span className="mono">{initial.code}</span> {initial.name}</>}</h2>
+      <h2>
+        {initial.id == null ? (
+          t('fa.grp.newTitle')
+        ) : (
+          <>
+            <span className="mono">{initial.code}</span> {initial.name}
+          </>
+        )}
+      </h2>
       <fieldset disabled={!canSave}>
         <legend>{t('fa.grp.general')}</legend>
         <div className="cols3">
           {text('fa.nom.code', 'code')}
           {text('fa.nom.name', 'name', false)}
-          <label className="stacked">{t('fa.grp.nature')}
+          <label className="stacked">
+            {t('fa.grp.nature')}
             <select className="cell-input" value={g.nature} onChange={(e) => set({ nature: Number(e.target.value) })}>
-              {NATURES.map((n) => <option key={n} value={n}>{t(`fa.nature.${n}` as TextKey)}</option>)}
+              {NATURES.map((n) => (
+                <option key={n} value={n}>
+                  {t(`fa.nature.${n}` as TextKey)}
+                </option>
+              ))}
             </select>
           </label>
           {g.nature === 2 && (
-            <label className="stacked">{t('fa.grp.intangibleKind')}
+            <label className="stacked">
+              {t('fa.grp.intangibleKind')}
               <select className="cell-input" value={g.intangibleKind} onChange={(e) => set({ intangibleKind: Number(e.target.value) })}>
-                {[0, 1, 2].map((k) => <option key={k} value={k}>{t(`fa.grp.intangibleKind.${String(k)}` as TextKey)}</option>)}
+                {[0, 1, 2].map((k) => (
+                  <option key={k} value={k}>
+                    {t(`fa.grp.intangibleKind.${String(k)}` as TextKey)}
+                  </option>
+                ))}
               </select>
             </label>
           )}
           {g.nature === 1 && (
-            <label className="stacked">{t('fa.grp.classification')}
-              <input className="cell-input mono" list="fa-classes" value={draft.classificationCode} aria-invalid={errors.classification !== undefined}
-                onChange={(e) => setDraft({ ...draft, classificationCode: e.target.value })} />
+            <label className="stacked">
+              {t('fa.grp.classification')}
+              <input
+                className="cell-input mono"
+                list="fa-classes"
+                value={draft.classificationCode}
+                aria-invalid={errors.classification !== undefined}
+                onChange={(e) => setDraft({ ...draft, classificationCode: e.target.value })}
+              />
               <datalist id="fa-classes">
-                {classifications.filter((c) => c.isSelectable && c.validTo == null).map((c) => <option key={c.id} value={c.code}>{c.name}</option>)}
+                {classifications
+                  .filter((c) => c.isSelectable && c.validTo == null)
+                  .map((c) => (
+                    <option key={c.id} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
               </datalist>
-              {node !== undefined && <span className="muted small">{node.name}{lifeRange(node.minLifeYears, node.maxLifeYears) !== undefined && ` · ${lifeRange(node.minLifeYears, node.maxLifeYears)}`}</span>}
-              {errors.classification !== undefined && <span className="field-error" role="alert">{t(errors.classification)}</span>}
+              {node !== undefined && (
+                <span className="muted small">
+                  {node.name}
+                  {lifeRange(node.minLifeYears, node.maxLifeYears) !== undefined && ` · ${lifeRange(node.minLifeYears, node.maxLifeYears)}`}
+                </span>
+              )}
+              {errors.classification !== undefined && (
+                <span className="field-error" role="alert">
+                  {t(errors.classification)}
+                </span>
+              )}
             </label>
           )}
         </div>
@@ -274,8 +439,18 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
       {hasBooks(g.nature) && (
         <fieldset disabled={!canSave}>
           <legend>{t('fa.grp.books')}</legend>
-          <BooksGrid books={g.books} bookCodes={bookCodes} profiles={profiles.data ?? []} node={g.nature === 1 ? node : undefined} onChange={(books) => set({ books })} />
-          {errors.books !== undefined && <p className="field-error" role="alert">{t(errors.books)}</p>}
+          <BooksGrid
+            books={g.books}
+            bookCodes={bookCodes}
+            profiles={profiles.data ?? []}
+            node={g.nature === 1 ? node : undefined}
+            onChange={(books) => set({ books })}
+          />
+          {errors.books !== undefined && (
+            <p className="field-error" role="alert">
+              {t(errors.books)}
+            </p>
+          )}
         </fieldset>
       )}
       <fieldset disabled={!canSave}>
@@ -291,22 +466,48 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
       <fieldset disabled={!canSave}>
         <legend>{t('fa.grp.records')}</legend>
         <div className="cols3">
-          <label className="stacked">{t('fa.grp.componentPolicy')}
+          <label className="stacked">
+            {t('fa.grp.componentPolicy')}
             <select className="cell-input" value={g.componentPolicy} onChange={(e) => set({ componentPolicy: Number(e.target.value) })}>
-              {[0, 1, 2].map((v) => <option key={v} value={v}>{t(`fa.component.${v}` as TextKey)}</option>)}
+              {[0, 1, 2].map((v) => (
+                <option key={v} value={v}>
+                  {t(`fa.component.${v}` as TextKey)}
+                </option>
+              ))}
             </select>
           </label>
-          <label className="stacked">{t('fa.grp.label')}
-            <select className="cell-input" value={g.labelFormatId ?? ''} onChange={(e) => set({ labelFormatId: e.target.value === '' ? null : Number(e.target.value) })}>
+          <label className="stacked">
+            {t('fa.grp.label')}
+            <select
+              className="cell-input"
+              value={g.labelFormatId ?? ''}
+              onChange={(e) => set({ labelFormatId: e.target.value === '' ? null : Number(e.target.value) })}
+            >
               <option value="">{t('fa.grp.fromSettings')}</option>
-              {(nomenclatures.data?.labelFormats ?? []).filter((l) => l.isActive || l.id === g.labelFormatId).map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+              {(nomenclatures.data?.labelFormats ?? [])
+                .filter((l) => l.isActive || l.id === g.labelFormatId)
+                .map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.code} · {l.name}
+                  </option>
+                ))}
             </select>
           </label>
-          <label className="stacked">{t('fa.grp.series')}
-            <select className="cell-input" value={g.inventoryNumberSeriesId ?? ''} onChange={(e) => set({ inventoryNumberSeriesId: e.target.value === '' ? null : Number(e.target.value) })}>
+          <label className="stacked">
+            {t('fa.grp.series')}
+            <select
+              className="cell-input"
+              value={g.inventoryNumberSeriesId ?? ''}
+              onChange={(e) => set({ inventoryNumberSeriesId: e.target.value === '' ? null : Number(e.target.value) })}
+            >
               <option value="">{t('fa.grp.defaultSeries')}</option>
-              {(nomenclatures.data?.inventoryNumberSeries ?? []).filter((s) => s.kind === 1 && (s.isActive || s.id === g.inventoryNumberSeriesId))
-                .map((s) => <option key={s.id} value={s.id}>{s.prefix}</option>)}
+              {(nomenclatures.data?.inventoryNumberSeries ?? [])
+                .filter((s) => s.kind === 1 && (s.isActive || s.id === g.inventoryNumberSeriesId))
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.prefix}
+                  </option>
+                ))}
             </select>
           </label>
         </div>
@@ -318,8 +519,12 @@ function GroupForm({ initial, canSave, onSaved, classifications }: {
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>{t('common.cancel')}</button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || invalid} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn primary" disabled={!dirty || saving || invalid} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </>
@@ -335,9 +540,18 @@ export function proposedLife(book: string, node: ClassificationNode | undefined)
   return Math.round(years * 12);
 }
 
-function BooksGrid({ books, bookCodes, profiles, node, onChange }: {
-  readonly books: readonly AssetGroupBook[]; readonly bookCodes: readonly string[]; readonly profiles: readonly DepreciationProfile[];
-  readonly node: ClassificationNode | undefined; readonly onChange: (books: AssetGroupBook[]) => void;
+function BooksGrid({
+  books,
+  bookCodes,
+  profiles,
+  node,
+  onChange,
+}: {
+  readonly books: readonly AssetGroupBook[];
+  readonly bookCodes: readonly string[];
+  readonly profiles: readonly DepreciationProfile[];
+  readonly node: ClassificationNode | undefined;
+  readonly onChange: (books: AssetGroupBook[]) => void;
 }) {
   const update = (code: string, patch: Partial<AssetGroupBook> | null) => {
     const rest = books.filter((b) => b.bookCode !== code);
@@ -348,7 +562,11 @@ function BooksGrid({ books, bookCodes, profiles, node, onChange }: {
     }
     const firstProfile = profiles.find((p) => p.isActive && (p.allowedBooks & (BOOK_BITS[code] ?? 0)) !== 0);
     const base: AssetGroupBook = current ?? {
-      bookCode: code, depreciationProfileId: firstProfile?.id ?? 0, defaultLifeMonths: proposedLife(code, node) ?? null, startConvention: null, allowedProfileIds: [],
+      bookCode: code,
+      depreciationProfileId: firstProfile?.id ?? 0,
+      defaultLifeMonths: proposedLife(code, node) ?? null,
+      startConvention: null,
+      allowedProfileIds: [],
     };
     onChange([...rest, { ...base, ...patch }].sort((a, b) => bookCodes.indexOf(a.bookCode) - bookCodes.indexOf(b.bookCode)));
   };
@@ -357,8 +575,13 @@ function BooksGrid({ books, bookCodes, profiles, node, onChange }: {
     <table className="simple">
       <thead>
         <tr>
-          <th scope="col">{t('fa.grp.book')}</th><th scope="col">{t('fa.grp.profile')}</th><th scope="col" className="num">{t('fa.grp.life')}</th>
-          <th scope="col">{t('fa.prof.start')}</th><th scope="col">{t('fa.grp.allowedProfiles')}</th>
+          <th scope="col">{t('fa.grp.book')}</th>
+          <th scope="col">{t('fa.grp.profile')}</th>
+          <th scope="col" className="num">
+            {t('fa.grp.life')}
+          </th>
+          <th scope="col">{t('fa.prof.start')}</th>
+          <th scope="col">{t('fa.grp.allowedProfiles')}</th>
         </tr>
       </thead>
       <tbody>
@@ -374,37 +597,71 @@ function BooksGrid({ books, bookCodes, profiles, node, onChange }: {
                   {t(`fa.book.${code}` as TextKey)}
                 </label>
               </td>
-              {book === undefined ? <td colSpan={4} className="muted">{t('fa.grp.bookOff')}</td> : (
+              {book === undefined ? (
+                <td colSpan={4} className="muted">
+                  {t('fa.grp.bookOff')}
+                </td>
+              ) : (
                 <>
                   <td>
-                    <select className="cell-input" value={book.depreciationProfileId} aria-label={t('fa.grp.profile')}
-                      onChange={(e) => update(code, { depreciationProfileId: Number(e.target.value) })}>
-                      {fit.map((p) => <option key={p.id} value={p.id ?? 0}>{p.code} · {t(`fa.method.${p.method}` as TextKey)}</option>)}
+                    <select
+                      className="cell-input"
+                      value={book.depreciationProfileId}
+                      aria-label={t('fa.grp.profile')}
+                      onChange={(e) => update(code, { depreciationProfileId: Number(e.target.value) })}
+                    >
+                      {fit.map((p) => (
+                        <option key={p.id} value={p.id ?? 0}>
+                          {p.code} · {t(`fa.method.${p.method}` as TextKey)}
+                        </option>
+                      ))}
                     </select>
                   </td>
                   <td className="num">
-                    <input className="cell-input num" inputMode="numeric" value={book.defaultLifeMonths ?? ''} aria-label={t('fa.grp.life')}
-                      onChange={(e) => update(code, { defaultLifeMonths: /^\d{1,4}$/.test(e.target.value) ? Number(e.target.value) : null })} />
+                    <input
+                      className="cell-input num"
+                      inputMode="numeric"
+                      value={book.defaultLifeMonths ?? ''}
+                      aria-label={t('fa.grp.life')}
+                      onChange={(e) => update(code, { defaultLifeMonths: /^\d{1,4}$/.test(e.target.value) ? Number(e.target.value) : null })}
+                    />
                     {proposed !== undefined && <span className="muted small block">{t('fa.grp.proposed', { n: proposed })}</span>}
                   </td>
                   <td>
-                    <select className="cell-input" value={book.startConvention ?? ''} aria-label={t('fa.prof.start')}
-                      onChange={(e) => update(code, { startConvention: e.target.value === '' ? null : Number(e.target.value) })}>
+                    <select
+                      className="cell-input"
+                      value={book.startConvention ?? ''}
+                      aria-label={t('fa.prof.start')}
+                      onChange={(e) => update(code, { startConvention: e.target.value === '' ? null : Number(e.target.value) })}
+                    >
                       <option value="">{t('fa.grp.fromProfile')}</option>
-                      {[1, 2, 3].map((v) => <option key={v} value={v}>{t(`fa.start.${v}` as TextKey)}</option>)}
+                      {[1, 2, 3].map((v) => (
+                        <option key={v} value={v}>
+                          {t(`fa.start.${v}` as TextKey)}
+                        </option>
+                      ))}
                     </select>
                   </td>
                   <td>
                     <div className="check-grid">
-                      {fit.filter((p) => p.id !== book.depreciationProfileId).map((p) => (
-                        <label key={p.id} className="check inline small">
-                          <input type="checkbox" checked={book.allowedProfileIds.includes(p.id ?? 0)}
-                            onChange={(e) => update(code, {
-                              allowedProfileIds: e.target.checked ? [...book.allowedProfileIds, p.id ?? 0] : book.allowedProfileIds.filter((i) => i !== p.id),
-                            })} />
-                          {p.code}
-                        </label>
-                      ))}
+                      {fit
+                        .filter((p) => p.id !== book.depreciationProfileId)
+                        .map((p) => (
+                          <label key={p.id} className="check inline small">
+                            <input
+                              type="checkbox"
+                              checked={book.allowedProfileIds.includes(p.id ?? 0)}
+                              onChange={(e) =>
+                                update(code, {
+                                  allowedProfileIds: e.target.checked
+                                    ? [...book.allowedProfileIds, p.id ?? 0]
+                                    : book.allowedProfileIds.filter((i) => i !== p.id),
+                                })
+                              }
+                            />
+                            {p.code}
+                          </label>
+                        ))}
                     </div>
                   </td>
                 </>

@@ -10,8 +10,15 @@ describe('due schedule helpers', () => {
   });
 
   it('lists the observations and refuses blocked or disputed invoices for payment orders', () => {
-    const base = { anafInactive: false, eInvoiceStatus: 4, spvExempt: false, isDisputed: false, isBlockedForPayment: false, partnerBlocked: false,
-      partnerBankAccountId: 3 };
+    const base = {
+      anafInactive: false,
+      eInvoiceStatus: 4,
+      spvExempt: false,
+      isDisputed: false,
+      isBlockedForPayment: false,
+      partnerBlocked: false,
+      partnerBankAccountId: 3,
+    };
     expect(notes(base)).toEqual([]);
     expect(notes({ ...base, anafInactive: true, eInvoiceStatus: 5 })).toEqual(['due.note.anaf', 'settle.einv.missing']);
     expect(notes({ ...base, eInvoiceStatus: 5, spvExempt: true, partnerBankAccountId: null })).toEqual(['due.note.noAccount']);

@@ -15,11 +15,28 @@ import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps, type PropInput } from '../partners/partnerModel';
-import { fromRo, groupPath, ITEM_TYPES, itemApi, itemKeys, ItemType, percentText, toRo, usePackagingItems, type ItemDetail, type ItemLookups, type Saved } from './itemApi';
+import {
+  fromRo,
+  groupPath,
+  ITEM_TYPES,
+  itemApi,
+  itemKeys,
+  ItemType,
+  percentText,
+  toRo,
+  usePackagingItems,
+  type ItemDetail,
+  type ItemLookups,
+  type Saved,
+} from './itemApi';
 import { CnCodePicker } from './CnCodePicker';
 import { ItemCpvField } from './ItemCpvField';
 
-const measure = z.string().trim().nullable().refine((v) => v === null || v === '' || /^\d{1,13}([.,]\d{1,6})?$/.test(v), t('validation.number'));
+const measure = z
+  .string()
+  .trim()
+  .nullable()
+  .refine((v) => v === null || v === '' || /^\d{1,13}([.,]\d{1,6})?$/.test(v), t('validation.number'));
 const propValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
 
 function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) {
@@ -40,13 +57,18 @@ function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) 
       grossWeightKg: measure,
       volumeM3: measure,
       isActive: z.boolean(),
-      uoms: z.array(z.object({
-        uomId: z.number().int().min(1, t('common.required')),
-        factorToBase: z.string().trim().regex(/^\d{1,13}([.,]\d{1,6})?$/, t('validation.number')),
-        isDefaultSales: z.boolean(),
-        isDefaultPurchase: z.boolean(),
-        isDefaultPos: z.boolean(),
-      })),
+      uoms: z.array(
+        z.object({
+          uomId: z.number().int().min(1, t('common.required')),
+          factorToBase: z
+            .string()
+            .trim()
+            .regex(/^\d{1,13}([.,]\d{1,6})?$/, t('validation.number')),
+          isDefaultSales: z.boolean(),
+          isDefaultPurchase: z.boolean(),
+          isDefaultPos: z.boolean(),
+        }),
+      ),
       props: z.record(z.string(), propValue),
     })
     .superRefine((v, ctx) => {
@@ -68,8 +90,23 @@ type Schema = ReturnType<typeof itemSchema>;
 type ItemInput = z.input<Schema>;
 type ItemValues = z.output<Schema>;
 
-const fields = ['code', 'name', 'itemType', 'itemGroupId', 'isStockable', 'defaultVatRateId', 'cnCode', 'depositItemId', 'uomSetId', 'pricePrecision',
-  'quantityPrecision', 'netWeightKg', 'grossWeightKg', 'volumeM3', 'isActive'];
+const fields = [
+  'code',
+  'name',
+  'itemType',
+  'itemGroupId',
+  'isStockable',
+  'defaultVatRateId',
+  'cnCode',
+  'depositItemId',
+  'uomSetId',
+  'pricePrecision',
+  'quantityPrecision',
+  'netWeightKg',
+  'grossWeightKg',
+  'volumeM3',
+  'isActive',
+];
 
 function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups): ItemInput {
   const definitions = lookups.properties;
@@ -77,18 +114,48 @@ function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups): ItemIn
     const vat = lookups.vatRates.find((v) => v.code === 'S21' && v.validTo == null) ?? lookups.vatRates.find((v) => v.validTo == null);
     const set = lookups.uomSets.find((s) => s.code === 'BUC') ?? lookups.uomSets.find((s) => s.isActive);
     return {
-      code: null, name: '', itemType: ItemType.Merchandise, itemGroupId: null, isStockable: true, defaultVatRateId: vat?.id ?? 0, cnCode: null,
-      depositItemId: null, uomSetId: set?.id ?? 0, pricePrecision: null, quantityPrecision: null, netWeightKg: null, grossWeightKg: null, volumeM3: null,
-      isActive: true, uoms: [], props: toFormProps(definitions, []),
+      code: null,
+      name: '',
+      itemType: ItemType.Merchandise,
+      itemGroupId: null,
+      isStockable: true,
+      defaultVatRateId: vat?.id ?? 0,
+      cnCode: null,
+      depositItemId: null,
+      uomSetId: set?.id ?? 0,
+      pricePrecision: null,
+      quantityPrecision: null,
+      netWeightKg: null,
+      grossWeightKg: null,
+      volumeM3: null,
+      isActive: true,
+      uoms: [],
+      props: toFormProps(definitions, []),
     };
   }
   return {
-    code: item.code, name: item.name, itemType: item.itemType, itemGroupId: item.itemGroupId ?? null, isStockable: item.isStockable,
-    defaultVatRateId: item.defaultVatRateId, cnCode: item.cnCode ?? null, depositItemId: item.depositItemId ?? null, uomSetId: item.uomSetId,
-    pricePrecision: item.pricePrecision ?? null, quantityPrecision: item.quantityPrecision ?? null, netWeightKg: toRo(item.netWeightKg),
-    grossWeightKg: toRo(item.grossWeightKg), volumeM3: toRo(item.volumeM3), isActive: item.isActive,
-    uoms: item.uoms.map((u) => ({ uomId: u.uomId, factorToBase: toRo(u.factorToBase) ?? '', isDefaultSales: u.isDefaultSales,
-      isDefaultPurchase: u.isDefaultPurchase, isDefaultPos: u.isDefaultPos })),
+    code: item.code,
+    name: item.name,
+    itemType: item.itemType,
+    itemGroupId: item.itemGroupId ?? null,
+    isStockable: item.isStockable,
+    defaultVatRateId: item.defaultVatRateId,
+    cnCode: item.cnCode ?? null,
+    depositItemId: item.depositItemId ?? null,
+    uomSetId: item.uomSetId,
+    pricePrecision: item.pricePrecision ?? null,
+    quantityPrecision: item.quantityPrecision ?? null,
+    netWeightKg: toRo(item.netWeightKg),
+    grossWeightKg: toRo(item.grossWeightKg),
+    volumeM3: toRo(item.volumeM3),
+    isActive: item.isActive,
+    uoms: item.uoms.map((u) => ({
+      uomId: u.uomId,
+      factorToBase: toRo(u.factorToBase) ?? '',
+      isDefaultSales: u.isDefaultSales,
+      isDefaultPurchase: u.isDefaultPurchase,
+      isDefaultPos: u.isDefaultPos,
+    })),
     props: toFormProps(definitions, item.properties),
   };
 }
@@ -112,7 +179,15 @@ export type ItemSection = 'general' | 'uom' | 'properties';
  * Fisa articolului, tab-urile Date generale, UM si conversii si Proprietati (macheta 05/05b), intr-un singur formular cu o
  * singura salvare. `section` alege partea vizibila; undefined = ramane montat, ascuns, pe alte tab-uri (UI-18).
  */
-export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel, newOwner }: {
+export function ItemForm({
+  item,
+  lookups,
+  section,
+  canManage,
+  onSaved,
+  onCancel,
+  newOwner,
+}: {
   /** Proprietarul unui articol nou: nodul din antet (cheia din org/owner si numele afisat). */
   readonly newOwner?: NewOwner;
   readonly item: ItemDetail | undefined;
@@ -150,13 +225,18 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
 
   const typeOptions = useMemo<Option[]>(() => ITEM_TYPES.map((type) => ({ value: String(type), text: t(`item.type.${type}` as TextKey) })), []);
   const groupOptions = useMemo<Option[]>(
-    () => lookups.groups.filter((g) => g.isActive || g.id === item?.itemGroupId).map((g) => ({ value: String(g.id), text: groupPath(lookups.groups, g.id) }))
-      .sort((a, b) => a.text.localeCompare(b.text, 'ro')),
+    () =>
+      lookups.groups
+        .filter((g) => g.isActive || g.id === item?.itemGroupId)
+        .map((g) => ({ value: String(g.id), text: groupPath(lookups.groups, g.id) }))
+        .sort((a, b) => a.text.localeCompare(b.text, 'ro')),
     [lookups.groups, item?.itemGroupId],
   );
   const vatOptions = useMemo<Option[]>(
-    () => lookups.vatRates.filter((v) => v.validTo == null || v.id === item?.defaultVatRateId)
-      .map((v) => ({ value: String(v.id), text: `${percentText(v.percent)} · ${v.category} · ${v.name}` })),
+    () =>
+      lookups.vatRates
+        .filter((v) => v.validTo == null || v.id === item?.defaultVatRateId)
+        .map((v) => ({ value: String(v.id), text: `${percentText(v.percent)} · ${v.category} · ${v.name}` })),
     [lookups.vatRates, item?.defaultVatRateId],
   );
   const setOptions = useMemo<Option[]>(
@@ -169,38 +249,42 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
   );
   const precisionOptions = useMemo<Option[]>(() => [0, 1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), text: String(n) })), []);
   // Lista nativa (<select>), nu componenta Syncfusion: nu are nevoie de referinta stabila.
-  const unitOptions: Option[] = lookups.units.filter((u) => u.isActive && u.id !== baseLine?.uomId)
+  const unitOptions: Option[] = lookups.units
+    .filter((u) => u.isActive && u.id !== baseLine?.uomId)
     .map((u) => ({ value: String(u.id), text: `${u.code} · ${u.name}` }));
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    const { props, uoms: exceptionValues, ...rest } = values;
-    try {
-      const saved = await itemApi.save({
-        ...rest,
-        id: item?.id ?? null,
-        rowVersion: item?.rowVersion ?? null,
-        // Proprietarul unui articol nou vine din nodul din antet; unul existent il pastreaza (21.11.2026).
-        ...(item === undefined ? ownerFields(newOwner?.key ?? OWNER_COMPANY) : {}),
-        netWeightKg: fromRo(rest.netWeightKg),
-        grossWeightKg: fromRo(rest.grossWeightKg),
-        volumeM3: fromRo(rest.volumeM3),
-        cnCode: rest.cnCode === null ? null : rest.cnCode.replace(/ /g, ''),
-        uoms: exceptionValues.map((u) => ({ ...u, factorToBase: fromRo(u.factorToBase) ?? '0', isBase: false })),
-        properties: fromFormProps(definitions, props as Record<string, PropInput>),
-      });
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: itemKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved);
-    } catch (e) {
-      const propFields = definitions.map((d) => `props.${propKey(d.id)}`);
-      const message = applyServerErrors(remapPropertyErrors(e), form.setError, [...fields, ...propFields]);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      const { props, uoms: exceptionValues, ...rest } = values;
+      try {
+        const saved = await itemApi.save({
+          ...rest,
+          id: item?.id ?? null,
+          rowVersion: item?.rowVersion ?? null,
+          // Proprietarul unui articol nou vine din nodul din antet; unul existent il pastreaza (21.11.2026).
+          ...(item === undefined ? ownerFields(newOwner?.key ?? OWNER_COMPANY) : {}),
+          netWeightKg: fromRo(rest.netWeightKg),
+          grossWeightKg: fromRo(rest.grossWeightKg),
+          volumeM3: fromRo(rest.volumeM3),
+          cnCode: rest.cnCode === null ? null : rest.cnCode.replace(/ /g, ''),
+          uoms: exceptionValues.map((u) => ({ ...u, factorToBase: fromRo(u.factorToBase) ?? '0', isBase: false })),
+          properties: fromFormProps(definitions, props as Record<string, PropInput>),
+        });
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: itemKeys.all });
+        notify(t('common.saved'));
+        onSaved(saved);
+      } catch (e) {
+        const propFields = definitions.map((d) => `props.${propKey(d.id)}`);
+        const message = applyServerErrors(remapPropertyErrors(e), form.setError, [...fields, ...propFields]);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   const readOnly = !canManage;
   const info = item === undefined ? undefined : t('common.lastChanged', { name: item.modifiedByName, date: formatDate(new Date(item.lastChangedAt)) });
@@ -208,7 +292,13 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
   const example = conversionExample(set?.lines ?? [], uoms, units);
 
   return (
-    <form className="node-form partner-form" noValidate hidden={section === undefined} onSubmit={(e) => void submit(e)} aria-label={item?.name ?? t('item.newTitle')}>
+    <form
+      className="node-form partner-form"
+      noValidate
+      hidden={section === undefined}
+      onSubmit={(e) => void submit(e)}
+      aria-label={item?.name ?? t('item.newTitle')}
+    >
       {isNew && <h2 className="form-title">{t('item.newTitle')}</h2>}
       <ErrorBanner message={error} />
       <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'general'}>
@@ -216,29 +306,68 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
           <TextField control={form.control} name="code" label={isNew ? t('item.field.codeAuto') : t('item.field.code')} upper />
           <TextField control={form.control} name="name" label={t('item.field.name')} className="span2" />
           <SelectField control={form.control} name="itemType" label={t('item.field.type')} options={typeOptions} numeric />
-          <SelectField control={form.control} name="itemGroupId" label={t('item.field.group')} options={groupOptions} allowEmpty={t('item.field.noGroup')} numeric />
-          <SwitchField control={form.control} name="isStockable" label={t('item.field.stockable')} onText={t('item.field.stockableOn')}
-            disabled={itemType === ItemType.Service} />
+          <SelectField
+            control={form.control}
+            name="itemGroupId"
+            label={t('item.field.group')}
+            options={groupOptions}
+            allowEmpty={t('item.field.noGroup')}
+            numeric
+          />
+          <SwitchField
+            control={form.control}
+            name="isStockable"
+            label={t('item.field.stockable')}
+            onText={t('item.field.stockableOn')}
+            disabled={itemType === ItemType.Service}
+          />
           <SelectField control={form.control} name="defaultVatRateId" label={t('item.field.vat')} options={vatOptions} numeric />
-          <Controller control={form.control} name="cnCode" render={({ field, fieldState }) => (
-            <div className="field">
-              <span className="label">{t('item.field.cnCode')}</span>
-              <CnCodePicker value={field.value === null ? null : field.value.replace(/ /g, '')} onChange={field.onChange} disabled={readOnly} />
-              {fieldState.error !== undefined && <span className="field-error" role="alert">{fieldState.error.message}</span>}
-            </div>
-          )} />
+          <Controller
+            control={form.control}
+            name="cnCode"
+            render={({ field, fieldState }) => (
+              <div className="field">
+                <span className="label">{t('item.field.cnCode')}</span>
+                <CnCodePicker value={field.value === null ? null : field.value.replace(/ /g, '')} onChange={field.onChange} disabled={readOnly} />
+                {fieldState.error !== undefined && (
+                  <span className="field-error" role="alert">
+                    {fieldState.error.message}
+                  </span>
+                )}
+              </div>
+            )}
+          />
           {item !== undefined && <ItemCpvField itemId={item.id} code={item.cpvCode ?? null} name={item.cpvName ?? null} disabled={readOnly} />}
-          <SelectField control={form.control} name="depositItemId" label={t('item.field.deposit')} options={depositOptions} allowEmpty={t('item.field.noDeposit')} numeric />
+          <SelectField
+            control={form.control}
+            name="depositItemId"
+            label={t('item.field.deposit')}
+            options={depositOptions}
+            allowEmpty={t('item.field.noDeposit')}
+            numeric
+          />
           <SelectField control={form.control} name="uomSetId" label={t('item.field.uomSet')} options={setOptions} numeric />
           <div className="field">
             <span className="label">{t('item.field.baseUom')}</span>
             <span className="readonly">{baseUom === undefined ? t('common.none') : `${baseUom.code} (${baseUom.uneceCode})`}</span>
           </div>
           <div className="grid g2 tight">
-            <SelectField control={form.control} name="pricePrecision" label={t('item.field.pricePrecision')} options={precisionOptions}
-              allowEmpty={t('item.field.precisionPolicy')} numeric />
-            <SelectField control={form.control} name="quantityPrecision" label={t('item.field.quantityPrecision')} options={precisionOptions}
-              allowEmpty={t('item.field.precisionPolicy')} numeric />
+            <SelectField
+              control={form.control}
+              name="pricePrecision"
+              label={t('item.field.pricePrecision')}
+              options={precisionOptions}
+              allowEmpty={t('item.field.precisionPolicy')}
+              numeric
+            />
+            <SelectField
+              control={form.control}
+              name="quantityPrecision"
+              label={t('item.field.quantityPrecision')}
+              options={precisionOptions}
+              allowEmpty={t('item.field.precisionPolicy')}
+              numeric
+            />
           </div>
           <OwnerDisplay text={item === undefined ? (newOwner?.name ?? '') : ownerLabel(item.ownerLevel, item.ownerName)} />
           <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
@@ -252,7 +381,9 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
             <tr>
               <th scope="col">{t('item.uom.col.uom')}</th>
               <th scope="col">{t('item.uom.col.unece')}</th>
-              <th scope="col" className="num">{t('item.uom.col.factor', { base: uomName })}</th>
+              <th scope="col" className="num">
+                {t('item.uom.col.factor', { base: uomName })}
+              </th>
               <th scope="col">{t('item.uom.col.defaults')}</th>
               <th scope="col">{t('item.uom.col.source')}</th>
             </tr>
@@ -262,7 +393,9 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
               const unit = units.get(line.uomId);
               return (
                 <tr key={line.uomId}>
-                  <td><strong>{unit?.code}</strong> · {unit?.name}</td>
+                  <td>
+                    <strong>{unit?.code}</strong> · {unit?.name}
+                  </td>
                   <td className="mono">{unit?.uneceCode}</td>
                   <td className="num">{toRo(line.factorToBase)}</td>
                   <td>
@@ -288,31 +421,49 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
                 <th scope="col">{t('item.uom.sales')}</th>
                 <th scope="col">{t('item.uom.purchase')}</th>
                 <th scope="col">{t('item.uom.pos')}</th>
-                <th scope="col"><span className="sr-only">{t('item.uom.remove')}</span></th>
+                <th scope="col">
+                  <span className="sr-only">{t('item.uom.remove')}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {exceptions.fields.map((field, index) => (
                 <tr key={field.id}>
                   <td>
-                    <select className="cell-input" aria-label={`${t('item.uom.col.uom')} ${index + 1}`}
-                      {...form.register(`uoms.${index}.uomId`, { valueAsNumber: true })}>
+                    <select
+                      className="cell-input"
+                      aria-label={`${t('item.uom.col.uom')} ${index + 1}`}
+                      {...form.register(`uoms.${index}.uomId`, { valueAsNumber: true })}
+                    >
                       <option value={0}>{t('common.select')}</option>
-                      {unitOptions.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+                      {unitOptions.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.text}
+                        </option>
+                      ))}
                     </select>
                   </td>
                   <td>
-                    <input className="cell-input num" aria-label={`${t('item.uom.col.factor', { base: uomName })} ${index + 1}`}
-                      aria-invalid={form.formState.errors.uoms?.[index]?.factorToBase !== undefined} {...form.register(`uoms.${index}.factorToBase`)} />
+                    <input
+                      className="cell-input num"
+                      aria-label={`${t('item.uom.col.factor', { base: uomName })} ${index + 1}`}
+                      aria-invalid={form.formState.errors.uoms?.[index]?.factorToBase !== undefined}
+                      {...form.register(`uoms.${index}.factorToBase`)}
+                    />
                   </td>
                   {(['isDefaultSales', 'isDefaultPurchase', 'isDefaultPos'] as const).map((flag) => (
                     <td key={flag}>
-                      <input type="checkbox" aria-label={`${t(flag === 'isDefaultSales' ? 'item.uom.sales' : flag === 'isDefaultPurchase' ? 'item.uom.purchase' : 'item.uom.pos')} ${index + 1}`}
-                        {...form.register(`uoms.${index}.${flag}`)} />
+                      <input
+                        type="checkbox"
+                        aria-label={`${t(flag === 'isDefaultSales' ? 'item.uom.sales' : flag === 'isDefaultPurchase' ? 'item.uom.purchase' : 'item.uom.pos')} ${index + 1}`}
+                        {...form.register(`uoms.${index}.${flag}`)}
+                      />
                     </td>
                   ))}
                   <td>
-                    <button type="button" className="icon-link" onClick={() => exceptions.remove(index)} aria-label={`${t('item.uom.remove')} ${index + 1}`}><X size={14} aria-hidden="true" /></button>
+                    <button type="button" className="icon-link" onClick={() => exceptions.remove(index)} aria-label={`${t('item.uom.remove')} ${index + 1}`}>
+                      <X size={14} aria-hidden="true" />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -321,8 +472,11 @@ export function ItemForm({ item, lookups, section, canManage, onSaved, onCancel,
         )}
         {canManage && (
           <div>
-            <button type="button" className="btn ghost small" onClick={() => exceptions.append({ uomId: 0, factorToBase: '', isDefaultSales: false,
-              isDefaultPurchase: false, isDefaultPos: false })}>
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => exceptions.append({ uomId: 0, factorToBase: '', isDefaultSales: false, isDefaultPurchase: false, isDefaultPos: false })}
+            >
               {t('item.uom.addException')}
             </button>
           </div>
@@ -364,8 +518,10 @@ interface FormUom {
 }
 
 /** Liniile efective ale articolului: setul, cu exceptiile articolului in locul liniei din set (sau adaugate). */
-export function effectiveLines(setLines: readonly { uomId: number; factorToBase: string; isBase: boolean; isDefaultSales: boolean; isDefaultPurchase: boolean; isDefaultPos: boolean }[],
-  exceptions: readonly FormUom[] | undefined) {
+export function effectiveLines(
+  setLines: readonly { uomId: number; factorToBase: string; isBase: boolean; isDefaultSales: boolean; isDefaultPurchase: boolean; isDefaultPos: boolean }[],
+  exceptions: readonly FormUom[] | undefined,
+) {
   const own = (exceptions ?? []).filter((e) => e.uomId > 0);
   const lines = setLines.map((l) => {
     const exception = own.find((e) => e.uomId === l.uomId);
@@ -398,7 +554,11 @@ function conversionExample(setLines: Parameters<typeof effectiveLines>[0], excep
 }
 
 /** Proprietatile articolului (aceleasi tipuri si reguli ca la parteneri; toate se aplica oricarui articol). */
-function ItemProperties({ control, definitions, lookups }: {
+function ItemProperties({
+  control,
+  definitions,
+  lookups,
+}: {
   readonly control: never;
   readonly definitions: readonly PropertyDefinition[];
   readonly lookups: ItemLookups;
@@ -414,26 +574,33 @@ function ItemProperties({ control, definitions, lookups }: {
         <section key={section} aria-label={section}>
           <h3 className="section">{section}</h3>
           <div className="grid g3">
-            {definitions.filter((d) => d.section === section).map((definition) => {
-              const name = `props.${propKey(definition.id)}`;
-              const label = definition.isRequired ? `${definition.name} *` : definition.name;
-              const options = lookups.options.filter((o) => o.propertyDefinitionId === definition.id && o.isActive)
-                .map((o) => ({ value: String(o.id), text: o.label }));
-              switch (definition.dataType) {
-                case DataType.Bool:
-                  return <SwitchField key={definition.id} control={control} name={name as never} label={label} />;
-                case DataType.List:
-                  return <SelectField key={definition.id} control={control} name={name as never} label={label} options={options} allowEmpty={t('common.none')} />;
-                case DataType.MultiList:
-                  return <MultiSelectField key={definition.id} control={control} name={name as never} label={label} options={options} />;
-                case DataType.User:
-                  return <SelectField key={definition.id} control={control} name={name as never} label={label} options={users} allowEmpty={t('common.none')} />;
-                case DataType.Date:
-                  return <DateField key={definition.id} control={control} name={name as never} label={label} />;
-                default:
-                  return <TextField key={definition.id} control={control} name={name as never} label={label} />;
-              }
-            })}
+            {definitions
+              .filter((d) => d.section === section)
+              .map((definition) => {
+                const name = `props.${propKey(definition.id)}`;
+                const label = definition.isRequired ? `${definition.name} *` : definition.name;
+                const options = lookups.options
+                  .filter((o) => o.propertyDefinitionId === definition.id && o.isActive)
+                  .map((o) => ({ value: String(o.id), text: o.label }));
+                switch (definition.dataType) {
+                  case DataType.Bool:
+                    return <SwitchField key={definition.id} control={control} name={name as never} label={label} />;
+                  case DataType.List:
+                    return (
+                      <SelectField key={definition.id} control={control} name={name as never} label={label} options={options} allowEmpty={t('common.none')} />
+                    );
+                  case DataType.MultiList:
+                    return <MultiSelectField key={definition.id} control={control} name={name as never} label={label} options={options} />;
+                  case DataType.User:
+                    return (
+                      <SelectField key={definition.id} control={control} name={name as never} label={label} options={users} allowEmpty={t('common.none')} />
+                    );
+                  case DataType.Date:
+                    return <DateField key={definition.id} control={control} name={name as never} label={label} />;
+                  default:
+                    return <TextField key={definition.id} control={control} name={name as never} label={label} />;
+                }
+              })}
           </div>
         </section>
       ))}

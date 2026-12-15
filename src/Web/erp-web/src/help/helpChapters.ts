@@ -47,7 +47,11 @@ export const helpChapters: readonly HelpChapter[] = [
     screen: { path: '/achizitii/comenzi', label: 'menu.purchaseOrders' },
     flow: ['help.po.flow.1', 'help.po.flow.2', 'help.po.flow.3', 'help.po.flow.4', 'help.po.flow.5', 'help.po.flow.6'],
     sections: [
-      { title: 'help.po.steps.title', steps: true, items: ['help.po.steps.1', 'help.po.steps.2', 'help.po.steps.3', 'help.po.steps.4', 'help.po.steps.5', 'help.po.steps.6'] },
+      {
+        title: 'help.po.steps.title',
+        steps: true,
+        items: ['help.po.steps.1', 'help.po.steps.2', 'help.po.steps.3', 'help.po.steps.4', 'help.po.steps.5', 'help.po.steps.6'],
+      },
       { title: 'help.po.header.title', items: ['help.po.header.1', 'help.po.header.2', 'help.po.header.3', 'help.po.header.4'] },
       { title: 'help.po.price.title', items: ['help.po.price.1', 'help.po.price.2', 'help.po.price.3'] },
       { title: 'help.po.status.title', items: ['help.po.status.1', 'help.po.status.2', 'help.po.status.3', 'help.po.status.4'] },
@@ -71,8 +75,19 @@ export const helpChapters: readonly HelpChapter[] = [
     screen: { path: '/nomenclatoare/familii-articole', label: 'menu.itemFamilies' },
     sections: [
       { title: 'help.family.before.title', items: ['help.family.before.1', 'help.family.before.2'] },
-      { title: 'help.family.steps.title', steps: true,
-        items: ['help.family.steps.1', 'help.family.steps.2', 'help.family.steps.3', 'help.family.steps.4', 'help.family.steps.5', 'help.family.steps.6', 'help.family.steps.7'] },
+      {
+        title: 'help.family.steps.title',
+        steps: true,
+        items: [
+          'help.family.steps.1',
+          'help.family.steps.2',
+          'help.family.steps.3',
+          'help.family.steps.4',
+          'help.family.steps.5',
+          'help.family.steps.6',
+          'help.family.steps.7',
+        ],
+      },
       { title: 'help.family.templates.title', items: ['help.family.templates.1', 'help.family.templates.2', 'help.family.templates.3'] },
       { title: 'help.family.stock.title', items: ['help.family.stock.1', 'help.family.stock.2'] },
       { title: 'help.family.cn.title', items: ['help.family.cn.1', 'help.family.cn.2', 'help.family.cn.3'] },

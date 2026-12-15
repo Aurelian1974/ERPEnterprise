@@ -16,8 +16,17 @@ import { t } from '../i18n';
 import { HistoryView } from '../partners/PartnerTabs';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { Pager, useDebounced } from '../partners/PartnersPage';
-import { employeeApi, employeeKeys, useEmployee, useEmployeeHistory, useEmployeeLookups, useEmployees, type EmployeeCriteria, type EmployeeDetail,
-  type EmployeeLookups } from './employeeApi';
+import {
+  employeeApi,
+  employeeKeys,
+  useEmployee,
+  useEmployeeHistory,
+  useEmployeeLookups,
+  useEmployees,
+  type EmployeeCriteria,
+  type EmployeeDetail,
+  type EmployeeLookups,
+} from './employeeApi';
 
 function useSelection() {
   const [params, setParams] = useSearchParams();
@@ -53,15 +62,23 @@ export function EmployeesPage() {
   const canManageUsers = user.permissions.includes('Core.User.Manage');
 
   if (lookups.data === undefined) {
-    return lookups.isError
-      ? <div className="page"><LoadError onRetry={() => void lookups.refetch()} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return lookups.isError ? (
+      <div className="page">
+        <LoadError onRetry={() => void lookups.refetch()} />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
   const data = list.data;
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.admin')} › {t('menu.employees')}</div>
+      <div className="crumb">
+        {t('menu.admin')} › {t('menu.employees')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('employee.title')}</h1>
@@ -83,14 +100,25 @@ export function EmployeesPage() {
 
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.employees')}>
-          <TextBoxComponent placeholder={t('employee.searchPlaceholder')} value={search} input={(args: { value: string }) => setSearch(args.value)}
-            showClearButton htmlAttributes={{ 'aria-label': t('employee.searchPlaceholder') }} />
+          <TextBoxComponent
+            placeholder={t('employee.searchPlaceholder')}
+            value={search}
+            input={(args: { value: string }) => setSearch(args.value)}
+            showClearButton
+            htmlAttributes={{ 'aria-label': t('employee.searchPlaceholder') }}
+          />
           <div className="chips-row">
-            <select className="chip" aria-label={t('employee.filter.company')} value={companyId ?? ''}
-              onChange={(e) => setCompanyId(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('employee.filter.company')}
+              value={companyId ?? ''}
+              onChange={(e) => setCompanyId(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('user.filter.anyCompany')}</option>
               {lookups.data.companies.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </select>
             <button type="button" className={withoutUser ? 'chip on' : 'chip'} aria-pressed={withoutUser} onClick={() => setWithoutUser(!withoutUser)}>
@@ -116,12 +144,21 @@ export function EmployeesPage() {
                 {data.items.map((item) => {
                   const current = item.id === selection.id;
                   return (
-                    <tr key={item.id} className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => selection.select(item.id)}>
+                    <tr
+                      key={item.id}
+                      className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()}
+                      onClick={() => selection.select(item.id)}
+                    >
                       <td>
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          selection.select(item.id);
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selection.select(item.id);
+                          }}
+                        >
                           {`${item.lastName} ${item.firstName}`}
                         </button>
                         <div className="muted small">
@@ -129,7 +166,10 @@ export function EmployeesPage() {
                           {item.leaveDate == null ? '' : ` · ${t('employee.leftOn', { date: isoToRo(item.leaveDate) })}`}
                         </div>
                       </td>
-                      <td className="small">{item.companyName}{item.branchName == null ? '' : <div className="muted">{item.branchName}</div>}</td>
+                      <td className="small">
+                        {item.companyName}
+                        {item.branchName == null ? '' : <div className="muted">{item.branchName}</div>}
+                      </td>
                       <td className="small">{[item.department, item.jobTitle].filter(Boolean).join(' · ') || t('common.none')}</td>
                       <td className="small">{item.userName ?? <span className="muted">{t('employee.noUser')}</span>}</td>
                     </tr>
@@ -143,7 +183,14 @@ export function EmployeesPage() {
 
         <section className="card detail-card">
           {selection.creating ? (
-            <EmployeeForm key="new" employee={undefined} lookups={lookups.data} canManage={canManage} onSaved={(id) => selection.select(id)} onCancel={selection.clear} />
+            <EmployeeForm
+              key="new"
+              employee={undefined}
+              lookups={lookups.data}
+              canManage={canManage}
+              onSaved={(id) => selection.select(id)}
+              onCancel={selection.clear}
+            />
           ) : selection.id === undefined ? (
             <p className="muted empty-detail">{t('employee.select')}</p>
           ) : (
@@ -155,7 +202,12 @@ export function EmployeesPage() {
   );
 }
 
-function EmployeePanel({ employeeId, lookups, canManage, canManageUsers }: {
+function EmployeePanel({
+  employeeId,
+  lookups,
+  canManage,
+  canManageUsers,
+}: {
   readonly employeeId: number;
   readonly lookups: EmployeeLookups;
   readonly canManage: boolean;
@@ -165,9 +217,7 @@ function EmployeePanel({ employeeId, lookups, canManage, canManageUsers }: {
   const [tab, setTab] = useState<'general' | 'history'>('general');
   const history = useEmployeeHistory(employeeId, tab === 'history');
   if (employee.data === undefined) {
-    return employee.isError
-      ? <LoadError message={employee.error.message} onRetry={() => void employee.refetch()} />
-      : <p role="status">{t('app.loading')}</p>;
+    return employee.isError ? <LoadError message={employee.error.message} onRetry={() => void employee.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = employee.data;
   return (
@@ -183,7 +233,9 @@ function EmployeePanel({ employeeId, lookups, canManage, canManageUsers }: {
             {data.userId == null ? (
               <span className="chip static">{t('employee.noUser')}</span>
             ) : canManageUsers ? (
-              <Link className="chip static" to={`/admin/utilizatori?id=${data.userId}`}>{t('employee.userChip', { userName: data.userName ?? '' })}</Link>
+              <Link className="chip static" to={`/admin/utilizatori?id=${data.userId}`}>
+                {t('employee.userChip', { userName: data.userName ?? '' })}
+              </Link>
             ) : (
               <span className="chip static">{t('employee.userChip', { userName: data.userName ?? '' })}</span>
             )}
@@ -192,14 +244,22 @@ function EmployeePanel({ employeeId, lookups, canManage, canManageUsers }: {
       </div>
       <div className="tabs" role="tablist" aria-label={`${data.firstName} ${data.lastName}`}>
         {(['general', 'history'] as const).map((key) => (
-          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
-            className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`tab-${key}`}
+            aria-selected={tab === key}
+            tabIndex={tab === key ? 0 : -1}
+            className={tab === key ? 'tab on' : 'tab'}
+            onClick={() => setTab(key)}
             onKeyDown={(event) => {
               if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
                 event.preventDefault();
                 setTab(tab === 'general' ? 'history' : 'general');
               }
-            }}>
+            }}
+          >
             {t(key === 'general' ? 'employee.tab.general' : 'partner.tab.history')}
           </button>
         ))}
@@ -216,7 +276,10 @@ function EmployeePanel({ employeeId, lookups, canManage, canManageUsers }: {
   );
 }
 
-const roDate = z.string().trim().refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date'));
+const roDate = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date'));
 
 const employeeSchema = z
   .object({
@@ -246,19 +309,60 @@ const employeeSchema = z
 type EmployeeInput = z.input<typeof employeeSchema>;
 type EmployeeValues = z.output<typeof employeeSchema>;
 
-const fields = ['companyId', 'branchId', 'employeeNo', 'firstName', 'lastName', 'department', 'jobTitle', 'workEmail', 'phone', 'hireDate', 'leaveDate', 'isActive'];
+const fields = [
+  'companyId',
+  'branchId',
+  'employeeNo',
+  'firstName',
+  'lastName',
+  'department',
+  'jobTitle',
+  'workEmail',
+  'phone',
+  'hireDate',
+  'leaveDate',
+  'isActive',
+];
 
 function defaultsFor(employee: EmployeeDetail | undefined, lookups: EmployeeLookups): EmployeeInput {
   return employee === undefined
-    ? { companyId: lookups.companies[0]?.id ?? null, branchId: null, employeeNo: '', firstName: '', lastName: '', department: null, jobTitle: null,
-        workEmail: null, phone: null, hireDate: '', leaveDate: '', isActive: true }
-    : { companyId: employee.companyId, branchId: employee.branchId ?? null, employeeNo: employee.employeeNo, firstName: employee.firstName,
-        lastName: employee.lastName, department: employee.department ?? null, jobTitle: employee.jobTitle ?? null, workEmail: employee.workEmail ?? null,
-        phone: employee.phone ?? null, hireDate: employee.hireDate == null ? '' : isoToRo(employee.hireDate),
-        leaveDate: employee.leaveDate == null ? '' : isoToRo(employee.leaveDate), isActive: employee.isActive };
+    ? {
+        companyId: lookups.companies[0]?.id ?? null,
+        branchId: null,
+        employeeNo: '',
+        firstName: '',
+        lastName: '',
+        department: null,
+        jobTitle: null,
+        workEmail: null,
+        phone: null,
+        hireDate: '',
+        leaveDate: '',
+        isActive: true,
+      }
+    : {
+        companyId: employee.companyId,
+        branchId: employee.branchId ?? null,
+        employeeNo: employee.employeeNo,
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        department: employee.department ?? null,
+        jobTitle: employee.jobTitle ?? null,
+        workEmail: employee.workEmail ?? null,
+        phone: employee.phone ?? null,
+        hireDate: employee.hireDate == null ? '' : isoToRo(employee.hireDate),
+        leaveDate: employee.leaveDate == null ? '' : isoToRo(employee.leaveDate),
+        isActive: employee.isActive,
+      };
 }
 
-function EmployeeForm({ employee, lookups, canManage, onSaved, onCancel }: {
+function EmployeeForm({
+  employee,
+  lookups,
+  canManage,
+  onSaved,
+  onCancel,
+}: {
   readonly employee: EmployeeDetail | undefined;
   readonly lookups: EmployeeLookups;
   readonly canManage: boolean;
@@ -290,41 +394,48 @@ function EmployeeForm({ employee, lookups, canManage, onSaved, onCancel }: {
     }
   }, [companyId, form, lookups.branches]);
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      const saved = await employeeApi.save({
-        ...values,
-        id: employee?.id ?? null,
-        rowVersion: employee?.rowVersion ?? null,
-        companyId: values.companyId ?? 0,
-        hireDate: roToIso(values.hireDate) ?? null,
-        leaveDate: roToIso(values.leaveDate) ?? null,
-      });
-      form.reset(form.getValues());
-      guard.markClean();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: employeeKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['core', 'users'] }),
-      ]);
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, fields);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        const saved = await employeeApi.save({
+          ...values,
+          id: employee?.id ?? null,
+          rowVersion: employee?.rowVersion ?? null,
+          companyId: values.companyId ?? 0,
+          hireDate: roToIso(values.hireDate) ?? null,
+          leaveDate: roToIso(values.leaveDate) ?? null,
+        });
+        form.reset(form.getValues());
+        guard.markClean();
+        await Promise.all([queryClient.invalidateQueries({ queryKey: employeeKeys.all }), queryClient.invalidateQueries({ queryKey: ['core', 'users'] })]);
+        notify(t('common.saved'));
+        onSaved(saved.id);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, fields);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
-  const info = employee === undefined ? undefined : t('common.lastChanged', { name: employee.modifiedByName, date: formatDate(new Date(employee.lastChangedAt)) });
+  const info =
+    employee === undefined ? undefined : t('common.lastChanged', { name: employee.modifiedByName, date: formatDate(new Date(employee.lastChangedAt)) });
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)} aria-label={employee === undefined ? t('employee.newTitle') : employee.employeeNo}>
       {isNew && <h2 className="form-title">{t('employee.newTitle')}</h2>}
       <ErrorBanner message={error} />
       <fieldset className="form-body plain" disabled={!canManage}>
         <div className="grid g3">
-          <SelectField control={form.control} name="companyId" label={`${t('employee.field.company')} *`} options={companies} numeric
-            disabled={employee?.userId != null} />
+          <SelectField
+            control={form.control}
+            name="companyId"
+            label={`${t('employee.field.company')} *`}
+            options={companies}
+            numeric
+            disabled={employee?.userId != null}
+          />
           <SelectField control={form.control} name="branchId" label={t('field.branch')} options={branches} allowEmpty={t('common.none')} numeric />
           <TextField control={form.control} name="employeeNo" label={`${t('employee.field.employeeNo')} *`} upper />
           <TextField control={form.control} name="lastName" label={`${t('user.field.lastName')} *`} />

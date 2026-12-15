@@ -32,9 +32,12 @@ export function ExpenseReceipts({ reportId, canAttach }: { readonly reportId: nu
     setError(undefined);
     setBusy(true);
     try {
-      unwrap(await api.POST('/api/finance/expense-reports/{id}/receipts', {
-        params: { path: { id: reportId } }, body: { id: reportId, fileName: file.name, content: await fileToBase64(file) },
-      }));
+      unwrap(
+        await api.POST('/api/finance/expense-reports/{id}/receipts', {
+          params: { path: { id: reportId } },
+          body: { id: reportId, fileName: file.name, content: await fileToBase64(file) },
+        }),
+      );
       notify(t('receipt.attached'));
       await queryClient.invalidateQueries({ queryKey: receiptKeys(reportId) });
     } catch (e) {
@@ -60,27 +63,51 @@ export function ExpenseReceipts({ reportId, canAttach }: { readonly reportId: nu
       <legend>{t('receipt.title')}</legend>
       {error !== undefined && <ErrorBanner message={error} />}
       {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-      {list.data !== undefined && (list.data.length === 0 ? <p className="muted small">{t('receipt.empty')}</p> : (
-        <table className="partner-list cash-list">
-          <thead>
-            <tr><th scope="col">{t('receipt.col.file')}</th><th scope="col">{t('receipt.col.added')}</th><th scope="col">{t('receipt.col.hash')}</th></tr>
-          </thead>
-          <tbody>
-            {list.data.map((r) => (
-              <tr key={r.id}>
-                <td><button type="button" className="link" onClick={() => void download(r.id)}>{r.fileName}</button></td>
-                <td>{r.createdByName ?? ''} · {new Date(r.createdAt).toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest' })}</td>
-                <td className="muted small" title={r.sha256}>{r.sha256.slice(0, 12)}…</td>
+      {list.data !== undefined &&
+        (list.data.length === 0 ? (
+          <p className="muted small">{t('receipt.empty')}</p>
+        ) : (
+          <table className="partner-list cash-list">
+            <thead>
+              <tr>
+                <th scope="col">{t('receipt.col.file')}</th>
+                <th scope="col">{t('receipt.col.added')}</th>
+                <th scope="col">{t('receipt.col.hash')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      ))}
+            </thead>
+            <tbody>
+              {list.data.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <button type="button" className="link" onClick={() => void download(r.id)}>
+                      {r.fileName}
+                    </button>
+                  </td>
+                  <td>
+                    {r.createdByName ?? ''} · {new Date(r.createdAt).toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest' })}
+                  </td>
+                  <td className="muted small" title={r.sha256}>
+                    {r.sha256.slice(0, 12)}…
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
       {canAttach && (
         <label className="btn ghost">
           {t('receipt.attach')}
-          <input ref={input} type="file" hidden disabled={busy} accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff"
-            onChange={(e) => { const file = e.target.files?.[0]; if (file !== undefined) void attach(file); }} />
+          <input
+            ref={input}
+            type="file"
+            hidden
+            disabled={busy}
+            accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file !== undefined) void attach(file);
+            }}
+          />
         </label>
       )}
     </fieldset>

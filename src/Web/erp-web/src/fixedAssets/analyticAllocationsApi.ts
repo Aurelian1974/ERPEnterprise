@@ -33,9 +33,12 @@ export const analyticAllocationApi = {
     return unwrap(await api.POST('/api/fixed-assets/analytic-allocations', { body: { date, notes } }));
   },
   async reverse(id: number, rowVersion: string, reason: string, reversalDate: string | null) {
-    return unwrap(await api.POST('/api/fixed-assets/analytic-allocations/{id}/reverse', {
-      params: { path: { id } }, body: { id, reason, reversalDate, rowVersion },
-    }));
+    return unwrap(
+      await api.POST('/api/fixed-assets/analytic-allocations/{id}/reverse', {
+        params: { path: { id } },
+        body: { id, reason, reversalDate, rowVersion },
+      }),
+    );
   },
 };
 
@@ -45,6 +48,9 @@ export function useAnalyticAllocations() {
 
 export function useAllocationPreview(date: string) {
   return useQuery({
-    queryKey: analyticAllocationKeys.preview(date), queryFn: () => analyticAllocationApi.preview(date), enabled: date !== '', placeholderData: keepPreviousData,
+    queryKey: analyticAllocationKeys.preview(date),
+    queryFn: () => analyticAllocationApi.preview(date),
+    enabled: date !== '',
+    placeholderData: keepPreviousData,
   });
 }

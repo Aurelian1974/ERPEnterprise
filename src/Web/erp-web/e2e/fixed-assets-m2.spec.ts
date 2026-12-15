@@ -38,8 +38,22 @@ async function newAsset(page: Page, name: string): Promise<{ readonly assetId: n
   if (employee === undefined) {
     const created = await page.request.post('/api/core/employees', {
       headers,
-      data: { id: null, companyId: company, branchId: null, employeeNo: `E2E-MF-${Date.now().toString(36).slice(-5)}`, firstName: 'Ana', lastName: 'Gestionar',
-        department: null, jobTitle: 'Administrator patrimoniu', workEmail: null, phone: null, hireDate: null, leaveDate: null, isActive: true, rowVersion: null },
+      data: {
+        id: null,
+        companyId: company,
+        branchId: null,
+        employeeNo: `E2E-MF-${Date.now().toString(36).slice(-5)}`,
+        firstName: 'Ana',
+        lastName: 'Gestionar',
+        department: null,
+        jobTitle: 'Administrator patrimoniu',
+        workEmail: null,
+        phone: null,
+        hireDate: null,
+        leaveDate: null,
+        isActive: true,
+        rowVersion: null,
+      },
     });
     expect(created.ok(), await created.text()).toBeTruthy();
     employee = ((await created.json()) as { id: number }).id;
@@ -48,15 +62,37 @@ async function newAsset(page: Page, name: string): Promise<{ readonly assetId: n
   const created = await page.request.post('/api/fixed-assets/intakes', {
     headers,
     data: {
-      id: null, transactionTypeId: transaction?.id, documentDate: today, accountingDate: null, partnerId: null, sourceDocumentRef: 'PV E2E', currencyCode: null,
-      exchangeRate: null, commissionImmediately: false, notes: null, rowVersion: null,
-      lines: [{ name, assetGroupId: group?.id, classificationId: null, intakeValue: 6500, pieces: 1, locationId: l.locations[0]?.id,
-        responsibleEmployeeId: employee, warrantyUntil: today }],
+      id: null,
+      transactionTypeId: transaction?.id,
+      documentDate: today,
+      accountingDate: null,
+      partnerId: null,
+      sourceDocumentRef: 'PV E2E',
+      currencyCode: null,
+      exchangeRate: null,
+      commissionImmediately: false,
+      notes: null,
+      rowVersion: null,
+      lines: [
+        {
+          name,
+          assetGroupId: group?.id,
+          classificationId: null,
+          intakeValue: 6500,
+          pieces: 1,
+          locationId: l.locations[0]?.id,
+          responsibleEmployeeId: employee,
+          warrantyUntil: today,
+        },
+      ],
     },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   const draft = (await created.json()) as { id: number; rowVersion: string };
-  const validated = await page.request.post(`/api/fixed-assets/intakes/${String(draft.id)}/validate`, { headers, data: { id: draft.id, rowVersion: draft.rowVersion } });
+  const validated = await page.request.post(`/api/fixed-assets/intakes/${String(draft.id)}/validate`, {
+    headers,
+    data: { id: draft.id, rowVersion: draft.rowVersion },
+  });
   expect(validated.ok(), await validated.text()).toBeTruthy();
   const intake = (await (await page.request.get(`/api/fixed-assets/intakes/${String(draft.id)}`, { headers })).json()) as { lines: { assetId: number }[] };
   return { assetId: intake.lines[0]?.assetId ?? 0, intakeId: draft.id };
@@ -70,7 +106,12 @@ test('Ecranele M2 se deschid; fișa nouă apare în rapoarte și își tipăreș
   await expect(page.getByRole('heading', { name: 'Fișe mijloace fixe' })).toBeVisible();
   await expect(page.locator('.detail-card').getByText(name).first()).toBeVisible();
   await page.screenshot({ path: `${shots}/m2-01-02-fise.png`, fullPage: true });
-  for (const [tab, file] of [['Regimuri', 'regimuri'], ['Date tehnice', 'date-tehnice'], ['Loc și responsabili', 'loc'], ['Istoric', 'istoric']] as const) {
+  for (const [tab, file] of [
+    ['Regimuri', 'regimuri'],
+    ['Date tehnice', 'date-tehnice'],
+    ['Loc și responsabili', 'loc'],
+    ['Istoric', 'istoric'],
+  ] as const) {
     await page.getByRole('tab', { name: tab }).click();
     await page.screenshot({ path: `${shots}/m2-02-${file}.png`, fullPage: true });
   }
@@ -82,7 +123,12 @@ test('Ecranele M2 se deschid; fișa nouă apare în rapoarte și își tipăreș
   expect(file.suggestedFilename()).toMatch(/^eticheta-MF-.*\.pdf$/);
   await file.saveAs(`${shots}/eticheta.pdf`);
   await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Eticheta a fost tipărită.' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'ET-40x20-QR' }).or(page.getByRole('cell', { name: 'ET-50x25' })).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole('cell', { name: 'ET-40x20-QR' })
+      .or(page.getByRole('cell', { name: 'ET-50x25' }))
+      .first(),
+  ).toBeVisible();
   await page.screenshot({ path: `${shots}/m2-02-etichete.png`, fullPage: true });
 
   await page.goto('/mijloace-fixe/rapoarte');

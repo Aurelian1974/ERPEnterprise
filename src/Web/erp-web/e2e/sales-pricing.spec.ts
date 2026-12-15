@@ -33,8 +33,25 @@ test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare c
   // Un articol nou (setul de UM 1 „BUC”, cota 1 „S21”); salvarea lui creează varianta implicită.
   const item = await page.request.post('/api/core/items', {
     headers,
-    data: { id: null, code: null, name: `Articol ${code}`, itemType: 1, uomSetId: 1, defaultVatRateId: 1, itemGroupId: null, pricePrecision: null, quantityPrecision: null,
-      isStockable: true, cnCode: null, depositItemId: null, netWeightKg: null, grossWeightKg: null, volumeM3: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: null,
+      name: `Articol ${code}`,
+      itemType: 1,
+      uomSetId: 1,
+      defaultVatRateId: 1,
+      itemGroupId: null,
+      pricePrecision: null,
+      quantityPrecision: null,
+      isStockable: true,
+      cnCode: null,
+      depositItemId: null,
+      netWeightKg: null,
+      grossWeightKg: null,
+      volumeM3: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(item.ok(), await item.text()).toBeTruthy();
   const itemId = ((await item.json()) as { id: number }).id;
@@ -44,8 +61,20 @@ test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare c
   const today = new Date().toISOString().slice(0, 10);
   const line = await page.request.post(`/api/sales/price-lists/${list?.id ?? 0}/lines`, {
     headers,
-    data: { id: null, priceListId: list?.id, itemVariantId: variant.id, itemId: null, minQty: 0, price: 12.34, minPrice: null, validFrom: today, validTo: null,
-      isTemporary: false, reasonCodeId: null, notes: null },
+    data: {
+      id: null,
+      priceListId: list?.id,
+      itemVariantId: variant.id,
+      itemId: null,
+      minQty: 0,
+      price: 12.34,
+      minPrice: null,
+      validFrom: today,
+      validTo: null,
+      isTemporary: false,
+      reasonCodeId: null,
+      notes: null,
+    },
   });
   expect(line.ok(), await line.text()).toBeTruthy();
 
@@ -53,7 +82,9 @@ test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare c
   await page.getByRole('button', { name: new RegExp(`^${code}`) }).click();
   await expect(page.getByRole('cell', { name: '12,34' })).toBeVisible();
 
-  const quote = await page.request.get(`/api/sales/price-quote?itemVariantId=${variant.id}&qty=1&date=${today}&currencyCode=RON&priceListId=${list?.id ?? 0}`, { headers });
+  const quote = await page.request.get(`/api/sales/price-quote?itemVariantId=${variant.id}&qty=1&date=${today}&currencyCode=RON&priceListId=${list?.id ?? 0}`, {
+    headers,
+  });
   expect(quote.ok(), await quote.text()).toBeTruthy();
   expect(((await quote.json()) as { line: { listPrice: number } }).line.listPrice).toBe(12.34);
 

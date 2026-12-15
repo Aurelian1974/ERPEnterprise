@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { dayLabel, daysDesc, formatRate, nextBankingDay, rateRows } from './ratesModel';
 
-const rate = (currencyCode: string, rateDate: string, value: string) =>
-  ({ currencyCode, rateDate, rate: value, multiplier: currencyCode === 'HUF' ? 100 : 1, importedAt: `${rateDate}T11:04:00Z` });
+const rate = (currencyCode: string, rateDate: string, value: string) => ({
+  currencyCode,
+  rateDate,
+  rate: value,
+  multiplier: currencyCode === 'HUF' ? 100 : 1,
+  importedAt: `${rateDate}T11:04:00Z`,
+});
 
 describe('cursurile valutare', () => {
   it('zilele intervalului merg de la cea mai nouă și au numele zilei', () => {
@@ -12,7 +17,8 @@ describe('cursurile valutare', () => {
 
   it('documentele unei zile iau ultimul curs dinaintea ei: vineri pentru sâmbătă, duminică și luni', () => {
     const rows = rateRows({
-      from: '2026-11-07', to: '2026-11-10',
+      from: '2026-11-07',
+      to: '2026-11-10',
       bnrRates: [rate('EUR', '2026-11-09', '5.0798'), rate('HUF', '2026-11-09', '1.3119')],
       previousRates: [rate('EUR', '2026-11-06', '5.079')],
     });

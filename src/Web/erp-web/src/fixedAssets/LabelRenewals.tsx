@@ -35,8 +35,20 @@ export function LabelRenewals({ countId }: { readonly countId: number }) {
     try {
       const assets = rows.flatMap((r) => (r.assetId == null ? [] : [{ id: r.assetId, code: r.inventoryNumber }]));
       const records = rows.flatMap((r) => (r.inUseRecordId == null ? [] : [{ id: r.inUseRecordId, code: r.inventoryNumber }]));
-      if (assets.length > 0) await printLabels(assets.map((a) => a.id), assets.map((a) => a.code), 1, 1);
-      if (records.length > 0) await printInUseLabels(records.map((r) => r.id), records.map((r) => r.code), 1, 1);
+      if (assets.length > 0)
+        await printLabels(
+          assets.map((a) => a.id),
+          assets.map((a) => a.code),
+          1,
+          1,
+        );
+      if (records.length > 0)
+        await printInUseLabels(
+          records.map((r) => r.id),
+          records.map((r) => r.code),
+          1,
+          1,
+        );
       notify(t('fa.inv.renewalsPrinted'));
       await queryClient.invalidateQueries({ queryKey: renewalKeys.of(countId) });
     } catch (e) {
@@ -50,18 +62,37 @@ export function LabelRenewals({ countId }: { readonly countId: number }) {
     <>
       <h3>{`${t('fa.inv.renewals')} (${String(rows.length)})`}</h3>
       <p className="muted small">{t('fa.inv.renewalsHint')}</p>
-      {rows.length === 0 ? <p className="muted">{t('fa.inv.renewalsEmpty')}</p> : (
+      {rows.length === 0 ? (
+        <p className="muted">{t('fa.inv.renewalsEmpty')}</p>
+      ) : (
         <>
           <table className="simple">
-            <thead><tr><th scope="col">{t('fa.inv.code')}</th><th scope="col">{t('fa.bt.name')}</th><th scope="col">{t('fa.inv.location')}</th>
-              <th scope="col">{t('fa.inv.scannedAt')}</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">{t('fa.inv.code')}</th>
+                <th scope="col">{t('fa.bt.name')}</th>
+                <th scope="col">{t('fa.inv.location')}</th>
+                <th scope="col">{t('fa.inv.scannedAt')}</th>
+              </tr>
+            </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.lineId}><td>{r.inventoryNumber}</td><td>{r.name}</td><td>{r.locationName ?? '—'}</td><td>{formatDateTime(r.scannedAt)}</td></tr>
+                <tr key={r.lineId}>
+                  <td>{r.inventoryNumber}</td>
+                  <td>{r.name}</td>
+                  <td>{r.locationName ?? '—'}</td>
+                  <td>{formatDateTime(r.scannedAt)}</td>
+                </tr>
               ))}
             </tbody>
           </table>
-          {canPrint && <div className="actions"><button type="button" className="btn" disabled={busy} onClick={() => void print()}>{t('fa.inv.renewalsPrint')}</button></div>}
+          {canPrint && (
+            <div className="actions">
+              <button type="button" className="btn" disabled={busy} onClick={() => void print()}>
+                {t('fa.inv.renewalsPrint')}
+              </button>
+            </div>
+          )}
         </>
       )}
     </>

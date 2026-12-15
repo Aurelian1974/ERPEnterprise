@@ -37,9 +37,10 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: BankValues = account === undefined
-    ? { iban: '', bankName: '', currency: 'RON', isDefault: company.bankAccounts.length === 0, isActive: true }
-    : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
+  const defaults: BankValues =
+    account === undefined
+      ? { iban: '', bankName: '', currency: 'RON', isDefault: company.bankAccounts.length === 0, isActive: true }
+      : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
   const form = useForm<BankValues>({ resolver: zodResolver(bankSchema) as Resolver<BankValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   // Moneda din nomenclatorul de valute (02.01, 3.5): cele active, plus cea a contului.
@@ -48,27 +49,33 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
   // Contul deschis in editare intra in garda modificarilor nesalvate (UI-18) cat timp formularul exista.
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   // Handler stabil (UI-12): o functie noua la fiecare randare face grila sa se relege.
-  const onRowSelected = useCallback((args: { data: BankAccount }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: BankAccount }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await orgApi.saveBankAccount({ ...values, id: account?.id ?? null, companyId: company.id, rowVersion: account?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: orgKeys.company(company.id) });
-      notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await orgApi.saveBankAccount({ ...values, id: account?.id ?? null, companyId: company.id, rowVersion: account?.rowVersion ?? null });
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: orgKeys.company(company.id) });
+        notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -82,12 +89,7 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
       {company.bankAccounts.length === 0 ? (
         <p className="muted">{t('bank.empty')}</p>
       ) : (
-        <GridComponent
-          dataSource={company.bankAccounts}
-          rowSelected={onRowSelected}
-          allowSorting
-          height="auto"
-        >
+        <GridComponent dataSource={company.bankAccounts} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="iban" headerText={t('field.iban')} width="260" />
             <ColumnDirective field="bankName" headerText={t('field.bank')} />
@@ -152,11 +154,36 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
   const [error, setError] = useState<string | undefined>();
   const types = lookups.addressTypes;
   const defaultType = types.find((x) => x.isActive)?.id ?? 0;
-  const defaults: AddressInput = address === undefined
-    ? { addressType: defaultType, name: null, address: '', countryCode: ROMANIA, countyCode: null, city: '', citySirutaCode: null, postalCode: null, phone: null, email: null, isDefault: false, isActive: true }
-    : { addressType: address.addressType, name: address.name ?? null, address: address.address, countryCode: address.countryCode,
-        countyCode: address.countyCode ?? null, city: address.city, citySirutaCode: address.citySirutaCode, postalCode: address.postalCode ?? null,
-        phone: address.phone ?? null, email: address.email ?? null, isDefault: address.isDefault, isActive: address.isActive };
+  const defaults: AddressInput =
+    address === undefined
+      ? {
+          addressType: defaultType,
+          name: null,
+          address: '',
+          countryCode: ROMANIA,
+          countyCode: null,
+          city: '',
+          citySirutaCode: null,
+          postalCode: null,
+          phone: null,
+          email: null,
+          isDefault: false,
+          isActive: true,
+        }
+      : {
+          addressType: address.addressType,
+          name: address.name ?? null,
+          address: address.address,
+          countryCode: address.countryCode,
+          countyCode: address.countyCode ?? null,
+          city: address.city,
+          citySirutaCode: address.citySirutaCode,
+          postalCode: address.postalCode ?? null,
+          phone: address.phone ?? null,
+          email: address.email ?? null,
+          isDefault: address.isDefault,
+          isActive: address.isActive,
+        };
   const form = useForm<AddressInput, unknown, AddressValues>({
     resolver: zodResolver(addressSchema) as Resolver<AddressInput, unknown, AddressValues>,
     defaultValues: defaults,
@@ -174,27 +201,33 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
     () => types.filter((x) => x.isActive || x.id === address?.addressType).map((x) => ({ value: String(x.id), text: x.name })),
     [types, address?.addressType],
   );
-  const onRowSelected = useCallback((args: { data: CompanyAddress }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: CompanyAddress }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await orgApi.saveAddress({ ...values, id: address?.id ?? null, companyId: company.id, rowVersion: address?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: orgKeys.company(company.id) });
-      notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await orgApi.saveAddress({ ...values, id: address?.id ?? null, companyId: company.id, rowVersion: address?.rowVersion ?? null });
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: orgKeys.company(company.id) });
+        notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -231,7 +264,13 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
               <TextField control={form.control} name="name" label={t('field.addressName')} className="span2" />
               <TextField control={form.control} name="address" label={t('field.address')} className="span2" />
               <SelectField control={form.control} name="countryCode" label={t('field.country')} options={countryOptions(lookups)} />
-              <SelectField control={form.control} name="countyCode" label={t('field.county')} options={countyOptions(lookups, country)} allowEmpty={t('common.none')} />
+              <SelectField
+                control={form.control}
+                name="countyCode"
+                label={t('field.county')}
+                options={countyOptions(lookups, country)}
+                allowEmpty={t('common.none')}
+              />
               <CityField form={form} label={t('field.city')} />
               <TextField control={form.control} name="postalCode" label={t('field.postalCode')} />
               <TextField control={form.control} name="phone" label={t('field.phone')} />
@@ -268,7 +307,13 @@ type ContactInput = z.input<typeof contactSchema>;
 type ContactValues = z.output<typeof contactSchema>;
 
 /** Persoanele de contact (ale firmei, ale unui punct de lucru sau ale unei locații): cel putin un telefon sau un e-mail. */
-export function ContactsSection({ companyId, contacts, canManage, branchId, locationId }: {
+export function ContactsSection({
+  companyId,
+  contacts,
+  canManage,
+  branchId,
+  locationId,
+}: {
   readonly companyId: number;
   readonly contacts: readonly CompanyContact[];
   readonly canManage: boolean;
@@ -280,41 +325,57 @@ export function ContactsSection({ companyId, contacts, canManage, branchId, loca
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: ContactInput = contact === undefined
-    ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
-    : { name: contact.name, role: contact.role ?? null, phone: contact.phone ?? null, email: contact.email ?? null, notes: contact.notes ?? null,
-        isActive: contact.isActive };
+  const defaults: ContactInput =
+    contact === undefined
+      ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
+      : {
+          name: contact.name,
+          role: contact.role ?? null,
+          phone: contact.phone ?? null,
+          email: contact.email ?? null,
+          notes: contact.notes ?? null,
+          isActive: contact.isActive,
+        };
   const form = useForm<ContactInput, unknown, ContactValues>({
     resolver: zodResolver(contactSchema) as Resolver<ContactInput, unknown, ContactValues>,
     defaultValues: defaults,
   });
   useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
-  const onRowSelected = useCallback((args: { data: CompanyContact }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: CompanyContact }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await orgApi.saveContact({ ...values, id: contact?.id ?? null, companyId, branchId: branchId ?? null, locationId: locationId ?? null,
-        rowVersion: contact?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: orgKeys.company(companyId) }),
-        queryClient.invalidateQueries({ queryKey: orgKeys.tree }),
-      ]);
-      notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await orgApi.saveContact({
+          ...values,
+          id: contact?.id ?? null,
+          companyId,
+          branchId: branchId ?? null,
+          locationId: locationId ?? null,
+          rowVersion: contact?.rowVersion ?? null,
+        });
+        form.reset(form.getValues());
+        guard.markClean();
+        await Promise.all([queryClient.invalidateQueries({ queryKey: orgKeys.company(companyId) }), queryClient.invalidateQueries({ queryKey: orgKeys.tree })]);
+        notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -435,7 +496,13 @@ export function CompanyVersionsTab({ companyId, active }: { readonly companyId: 
     enabled: active,
   });
   if (query.data === undefined) {
-    return query.isError ? <ErrorBanner message={query.error.message} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? (
+      <ErrorBanner message={query.error.message} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
   const day = (iso: string) => (iso.startsWith('1900') ? t('company.version.always') : formatDate(new Date(`${iso}T12:00:00Z`)));
@@ -460,9 +527,18 @@ export function CompanyVersionsTab({ companyId, active }: { readonly companyId: 
                 {v.validFrom > today && <span className="pill warn">{t('company.version.scheduled')}</span>}
               </td>
               <td>{v.name}</td>
-              <td>{v.vatPayer ? t('field.vatPayer') : t('company.version.noVat')}{v.vatOnCollection ? ` · ${t('field.vatOnCollection')}` : ''}</td>
-              <td>{v.address}, {v.city}{v.countyCode == null ? '' : `, ${v.countyCode}`}</td>
-              <td>{v.tradeRegisterNo}{v.shareCapital == null ? '' : ` · ${formatAmount(v.shareCapital)} lei`}</td>
+              <td>
+                {v.vatPayer ? t('field.vatPayer') : t('company.version.noVat')}
+                {v.vatOnCollection ? ` · ${t('field.vatOnCollection')}` : ''}
+              </td>
+              <td>
+                {v.address}, {v.city}
+                {v.countyCode == null ? '' : `, ${v.countyCode}`}
+              </td>
+              <td>
+                {v.tradeRegisterNo}
+                {v.shareCapital == null ? '' : ` · ${formatAmount(v.shareCapital)} lei`}
+              </td>
               <td className="muted small">{v.modifiedByName}</td>
             </tr>
           ))}

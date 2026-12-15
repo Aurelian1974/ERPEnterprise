@@ -36,21 +36,33 @@ export const DocumentTypes = {
 
 /** Comportamentele intrarilor fara sursa (formularul complet); celelalte se genereaza din sursa si se completeaza pe loc. */
 export const MANUAL_INTAKE_BEHAVIORS: readonly string[] = ['Intake.OwnProduction', 'Intake.Contribution', 'Intake.Donation', 'Intake.FinanceLease'];
-export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = ['Intake.FromSupplierInvoice', 'Intake.FromReceipt', 'Intake.FromConstruction', 'Intake.CountSurplus',
-  'Intake.IntraGroup'];
+export const GENERATED_INTAKE_BEHAVIORS: readonly string[] = [
+  'Intake.FromSupplierInvoice',
+  'Intake.FromReceipt',
+  'Intake.FromConstruction',
+  'Intake.CountSurplus',
+  'Intake.IntraGroup',
+];
 export const INTRA_GROUP_BEHAVIOR = 'Intake.IntraGroup';
 
 export type GroupTransferLife = components['schemas']['GroupTransferLifeDto'];
 
 /** Durata pe regimurile ciornei MFI-GRP: rămasă la vânzător (pe regimul cu același profil, dacă o are) sau întreagă, propusă de grupa primitorului. */
-export function applyGroupLives(books: readonly (readonly BookDraft[])[], lineNumbers: readonly number[], lives: readonly GroupTransferLife[],
-  fromSeller: boolean): BookDraft[][] {
-  return books.map((lineBooks, i) => lineBooks.map((b) => {
-    const life = lives.find((l) => l.lineNumber === lineNumbers[i] && l.bookCode === b.bookCode);
-    if (life === undefined) return b;
-    const months = fromSeller && life.depreciationProfileId === b.profileId && life.sellerRemainingMonths !== null ? life.sellerRemainingMonths : life.groupMonths;
-    return { ...b, life: String(months) };
-  }));
+export function applyGroupLives(
+  books: readonly (readonly BookDraft[])[],
+  lineNumbers: readonly number[],
+  lives: readonly GroupTransferLife[],
+  fromSeller: boolean,
+): BookDraft[][] {
+  return books.map((lineBooks, i) =>
+    lineBooks.map((b) => {
+      const life = lives.find((l) => l.lineNumber === lineNumbers[i] && l.bookCode === b.bookCode);
+      if (life === undefined) return b;
+      const months =
+        fromSeller && life.depreciationProfileId === b.profileId && life.sellerRemainingMonths !== null ? life.sellerRemainingMonths : life.groupMonths;
+      return { ...b, life: String(months) };
+    }),
+  );
 }
 
 /** Starea documentelor M2: 1 ciorna, 2 validat, 3 stornat, 4 anulat. */
@@ -110,8 +122,13 @@ export function useGroupInvoiceMatches(invoiceId: number | undefined, enabled = 
   return useQuery({
     queryKey: [...faDocumentKeys.pending, 'group-matches', invoiceId ?? 0] as const,
     enabled,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/group-invoice-matches', {
-      params: { query: invoiceId === undefined ? {} : { invoiceId } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/group-invoice-matches', {
+          params: { query: invoiceId === undefined ? {} : { invoiceId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -131,7 +148,8 @@ export function useCommissionings(status: number | undefined) {
   return useQuery({
     queryKey: faDocumentKeys.commissioningList(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/commissionings', { params: { query: status === undefined ? {} : { status } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/fixed-assets/commissionings', { params: { query: status === undefined ? {} : { status } }, signal })),
   });
 }
 
@@ -147,7 +165,8 @@ export function useConstructions(status: number | undefined) {
   return useQuery({
     queryKey: faDocumentKeys.constructionList(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/constructions', { params: { query: status === undefined ? {} : { status } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/fixed-assets/constructions', { params: { query: status === undefined ? {} : { status } }, signal })),
   });
 }
 
@@ -203,7 +222,9 @@ export const faDocumentApi = {
     return unwrap(await api.POST('/api/fixed-assets/commissionings/{id}/validate', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
   },
   async reverseCommissioning(id: number, rowVersion: string, reason: string, reversalDate: string | null) {
-    return unwrap(await api.POST('/api/fixed-assets/commissionings/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } }));
+    return unwrap(
+      await api.POST('/api/fixed-assets/commissionings/{id}/reverse', { params: { path: { id } }, body: { id, reason, reversalDate, rowVersion } }),
+    );
   },
   async cancelCommissioning(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/fixed-assets/commissionings/{id}/cancel', { params: { path: { id } }, body: { id, ...version(rowVersion) } }));
@@ -229,7 +250,9 @@ export const faDocumentApi = {
     return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/stock-issues', { params: { path: { id: body.constructionId } }, body }));
   },
   async reverseCost(costId: number, reason: string, reversalDate: string | null) {
-    return unwrap(await api.POST('/api/fixed-assets/construction-costs/{costId}/reverse', { params: { path: { costId } }, body: { costId, reason, reversalDate } }));
+    return unwrap(
+      await api.POST('/api/fixed-assets/construction-costs/{costId}/reverse', { params: { path: { costId } }, body: { costId, reason, reversalDate } }),
+    );
   },
   async settle(body: S['SettleConstruction']) {
     return unwrap(await api.POST('/api/fixed-assets/constructions/{id}/settle', { params: { path: { id: body.constructionId } }, body }));
@@ -237,34 +260,58 @@ export const faDocumentApi = {
 };
 
 /** Liniile ciornei generate ca detalii editabile (valorile si sursele raman pe server). */
-export const detailsOf = (intake: Intake): IntakeLineDetail[] => intake.lines.map((l) => ({
-  lineNumber: l.lineNumber,
-  name: l.name,
-  assetGroupId: l.assetGroupId,
-  classificationId: l.classificationId,
-  locationId: l.locationId,
-  responsibleEmployeeId: l.responsibleEmployeeId,
-  costCenterId: l.costCenterId,
-  departmentId: l.departmentId,
-  custodyId: l.custodyId ?? null,
-  serialNumber: l.serialNumber,
-  manufactureYear: l.manufactureYear,
-  warrantyUntil: l.warrantyUntil,
-  notes: l.notes,
-  books: l.books.map((b) => ({
-    bookCode: b.bookCode, depreciationProfileId: b.depreciationProfileId, usefulLifeMonths: b.usefulLifeMonths, lifeReasonId: b.lifeReasonId,
-    priorDepreciationMonths: b.priorDepreciationMonths, priorAccumulatedDepreciation: requestNumber(b.priorAccumulatedDepreciation), salvageValue: requestNumber(b.salvageValue),
-    unitsTotal: requestNumberOrNull(b.unitsTotal),
-  })),
-}));
+export const detailsOf = (intake: Intake): IntakeLineDetail[] =>
+  intake.lines.map((l) => ({
+    lineNumber: l.lineNumber,
+    name: l.name,
+    assetGroupId: l.assetGroupId,
+    classificationId: l.classificationId,
+    locationId: l.locationId,
+    responsibleEmployeeId: l.responsibleEmployeeId,
+    costCenterId: l.costCenterId,
+    departmentId: l.departmentId,
+    custodyId: l.custodyId ?? null,
+    serialNumber: l.serialNumber,
+    manufactureYear: l.manufactureYear,
+    warrantyUntil: l.warrantyUntil,
+    notes: l.notes,
+    books: l.books.map((b) => ({
+      bookCode: b.bookCode,
+      depreciationProfileId: b.depreciationProfileId,
+      usefulLifeMonths: b.usefulLifeMonths,
+      lifeReasonId: b.lifeReasonId,
+      priorDepreciationMonths: b.priorDepreciationMonths,
+      priorAccumulatedDepreciation: requestNumber(b.priorAccumulatedDepreciation),
+      salvageValue: requestNumber(b.salvageValue),
+      unitsTotal: requestNumberOrNull(b.unitsTotal),
+    })),
+  }));
 
 /** Liniile ciornei manuale ca linii de formular (o fisa pe linie; bucatile s-au desfacut la salvare). */
-export const inputsOf = (intake: Intake): IntakeLineInput[] => intake.lines.map((l) => ({
-  name: l.name, assetGroupId: l.assetGroupId, classificationId: l.classificationId, intakeValue: requestNumber(l.intakeValue), pieces: 1, nonDeductibleVat: requestNumber(l.nonDeductibleVat),
-  additionalCost: requestNumber(l.additionalCost), itemId: l.itemId, itemVariantId: l.itemVariantId, locationId: l.locationId, responsibleEmployeeId: l.responsibleEmployeeId,
-  costCenterId: l.costCenterId, departmentId: l.departmentId, serialNumber: l.serialNumber, manufactureYear: l.manufactureYear, warrantyUntil: l.warrantyUntil,
-  parentLineNumber: l.parentLineNumber, supplierPartnerId: l.supplierPartnerId, notes: l.notes, books: null, custodyId: l.custodyId ?? null,
-}));
+export const inputsOf = (intake: Intake): IntakeLineInput[] =>
+  intake.lines.map((l) => ({
+    name: l.name,
+    assetGroupId: l.assetGroupId,
+    classificationId: l.classificationId,
+    intakeValue: requestNumber(l.intakeValue),
+    pieces: 1,
+    nonDeductibleVat: requestNumber(l.nonDeductibleVat),
+    additionalCost: requestNumber(l.additionalCost),
+    itemId: l.itemId,
+    itemVariantId: l.itemVariantId,
+    locationId: l.locationId,
+    responsibleEmployeeId: l.responsibleEmployeeId,
+    costCenterId: l.costCenterId,
+    departmentId: l.departmentId,
+    serialNumber: l.serialNumber,
+    manufactureYear: l.manufactureYear,
+    warrantyUntil: l.warrantyUntil,
+    parentLineNumber: l.parentLineNumber,
+    supplierPartnerId: l.supplierPartnerId,
+    notes: l.notes,
+    books: null,
+    custodyId: l.custodyId ?? null,
+  }));
 
 /** Cate bucati se pot genera dintr-o linie a cozii: doar rest intreg (o fisa pe bucata). */
 export const wholePieces = (remaining: string) => {

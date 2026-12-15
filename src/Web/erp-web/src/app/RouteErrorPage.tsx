@@ -14,7 +14,9 @@ export function RouteErrorPage() {
       <p className="sub2">{t('routeError.text')}</p>
       <pre className="muted small route-error-detail">{detail}</pre>
       <p className="actions">
-        <button type="button" className="btn primary" onClick={() => window.location.reload()}>{t('routeError.reload')}</button>
+        <button type="button" className="btn primary" onClick={() => window.location.reload()}>
+          {t('routeError.reload')}
+        </button>
         <Link to="/">{t('notFound.back')}</Link>
       </p>
     </div>

@@ -133,7 +133,9 @@ html:root {
 /* Campul: contur rotunjit, inel de focus moale, iconita care raspunde la mouse */
 html .e-input-group.erp-date {
   border-radius: var(--radius-sm);
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
 }
 
 html .e-input-group.erp-date.e-input-focus {
@@ -159,7 +161,9 @@ html .e-input-group.erp-date .e-input-group-icon.e-date-icon {
   margin: 3px 4px 3px 0;
   min-width: 26px;
   border-radius: 6px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 html .e-input-group.erp-date:not(.e-disabled) .e-input-group-icon.e-date-icon:hover,
@@ -274,7 +278,9 @@ html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td span.e-day
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
 
 html .e-datepicker.e-popup-wrapper.erp-date .e-calendar .e-content td.e-other-month span.e-day {

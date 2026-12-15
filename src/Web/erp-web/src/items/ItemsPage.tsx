@@ -31,8 +31,21 @@ import { useItemVariants } from './modelApi';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
 import { ItemForm, effectiveLines, type ItemSection } from './ItemForm';
 import {
-  groupPath, ITEM_TYPES, itemApi, itemKeys, itemSearchQuery, PAGE_SIZE, percentText, useItem, useItemHistory, useItemLookups, useItems,
-  type ItemBarcode, type ItemCriteria, type ItemDetail, type ItemLookups,
+  groupPath,
+  ITEM_TYPES,
+  itemApi,
+  itemKeys,
+  itemSearchQuery,
+  PAGE_SIZE,
+  percentText,
+  useItem,
+  useItemHistory,
+  useItemLookups,
+  useItems,
+  type ItemBarcode,
+  type ItemCriteria,
+  type ItemDetail,
+  type ItemLookups,
 } from './itemApi';
 
 type Chip = 'all' | 'stockable' | 'nonStockable';
@@ -115,18 +128,30 @@ export function ItemsPage() {
   }
 
   if (lookups.data === undefined) {
-    return lookups.isError
-      ? <div className="page"><LoadError message={t('app.loadError')} onRetry={() => void lookups.refetch()} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return lookups.isError ? (
+      <div className="page">
+        <LoadError message={t('app.loadError')} onRetry={() => void lookups.refetch()} />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
   const data = list.data;
   const groups = lookups.data.groups;
   const filterable = lookups.data.properties.filter((p) => p.isFilterable && [DataType.Bool, DataType.List, DataType.MultiList].includes(p.dataType as 4));
-  const chips: [Chip, string][] = [['all', t('item.filter.all')], ['stockable', t('item.filter.stockable')], ['nonStockable', t('item.filter.nonStockable')]];
+  const chips: [Chip, string][] = [
+    ['all', t('item.filter.all')],
+    ['stockable', t('item.filter.stockable')],
+    ['nonStockable', t('item.filter.nonStockable')],
+  ];
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.nomenclatures')} › {t('menu.items')}</div>
+      <div className="crumb">
+        {t('menu.nomenclatures')} › {t('menu.items')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('item.title')}</h1>
@@ -164,14 +189,35 @@ export function ItemsPage() {
                 {label}
               </button>
             ))}
-            <select className="chip" aria-label={t('item.filter.group')} value={groupId ?? ''} onChange={(e) => setGroupId(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('item.filter.group')}
+              value={groupId ?? ''}
+              onChange={(e) => setGroupId(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('item.filter.anyGroup')}</option>
-              {groups.filter((g) => g.isActive).map((g) => ({ id: g.id, text: groupPath(groups, g.id) })).sort((a, b) => a.text.localeCompare(b.text, 'ro'))
-                .map((g) => <option key={g.id} value={g.id}>{g.text}</option>)}
+              {groups
+                .filter((g) => g.isActive)
+                .map((g) => ({ id: g.id, text: groupPath(groups, g.id) }))
+                .sort((a, b) => a.text.localeCompare(b.text, 'ro'))
+                .map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.text}
+                  </option>
+                ))}
             </select>
-            <select className="chip" aria-label={t('item.filter.type')} value={itemType ?? ''} onChange={(e) => setItemType(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('item.filter.type')}
+              value={itemType ?? ''}
+              onChange={(e) => setItemType(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('item.filter.anyType')}</option>
-              {ITEM_TYPES.map((type) => <option key={type} value={type}>{t(typeKey(type))}</option>)}
+              {ITEM_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(typeKey(type))}
+                </option>
+              ))}
             </select>
             <OwnerFilter options={ownerOptions.data} context={context} value={owner} onChange={setOwner} />
             <button type="button" className={showInactive ? 'chip on' : 'chip'} aria-pressed={showInactive} onClick={() => setShowInactive(!showInactive)}>
@@ -180,22 +226,43 @@ export function ItemsPage() {
           </div>
           {filterable.length > 0 && (
             <div className="chips-row property-filter">
-              <select className="chip" aria-label={t('partner.filter.property')} value={propertyId ?? ''}
+              <select
+                className="chip"
+                aria-label={t('partner.filter.property')}
+                value={propertyId ?? ''}
                 onChange={(e) => {
                   setPropertyId(e.target.value === '' ? undefined : Number(e.target.value));
                   setPropertyValue(undefined);
-                }}>
+                }}
+              >
                 <option value="">{t('partner.filter.noProperty')}</option>
-                {filterable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {filterable.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
               </select>
               {property !== undefined && (
-                <select className="chip" aria-label={t('partner.filter.value')} value={propertyValue ?? ''}
-                  onChange={(e) => setPropertyValue(e.target.value === '' ? undefined : e.target.value)}>
+                <select
+                  className="chip"
+                  aria-label={t('partner.filter.value')}
+                  value={propertyValue ?? ''}
+                  onChange={(e) => setPropertyValue(e.target.value === '' ? undefined : e.target.value)}
+                >
                   <option value="">{t('common.select')}</option>
                   {(property.dataType === DataType.Bool
-                    ? [{ value: 'true', text: t('common.yes') }, { value: 'false', text: t('common.no') }]
-                    : lookups.data.options.filter((o) => o.propertyDefinitionId === property.id && o.isActive).map((o) => ({ value: String(o.id), text: o.label })))
-                    .map((v) => <option key={v.value} value={v.value}>{v.text}</option>)}
+                    ? [
+                        { value: 'true', text: t('common.yes') },
+                        { value: 'false', text: t('common.no') },
+                      ]
+                    : lookups.data.options
+                        .filter((o) => o.propertyDefinitionId === property.id && o.isActive)
+                        .map((o) => ({ value: String(o.id), text: o.label }))
+                  ).map((v) => (
+                    <option key={v.value} value={v.value}>
+                      {v.text}
+                    </option>
+                  ))}
                 </select>
               )}
             </div>
@@ -224,18 +291,31 @@ export function ItemsPage() {
                 {data.items.map((item) => {
                   const current = item.id === selection.id;
                   return (
-                    <tr key={item.id} className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => selection.select(item.id)}>
+                    <tr
+                      key={item.id}
+                      className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()}
+                      onClick={() => selection.select(item.id)}
+                    >
                       <td>
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          selection.select(item.id);
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selection.select(item.id);
+                          }}
+                        >
                           {item.name}
                         </button>
                         <div className="muted small">{item.barcode == null ? item.code : `${item.code} · ${item.barcode}`}</div>
                       </td>
-                      <td><span className="tag type">{t(typeKey(item.itemType))}</span></td>
-                      <td><span className={item.isStockable ? 'pill ok' : 'pill violet'}>{t(item.isStockable ? 'item.stockable' : 'item.nonStockable')}</span></td>
+                      <td>
+                        <span className="tag type">{t(typeKey(item.itemType))}</span>
+                      </td>
+                      <td>
+                        <span className={item.isStockable ? 'pill ok' : 'pill violet'}>{t(item.isStockable ? 'item.stockable' : 'item.nonStockable')}</span>
+                      </td>
                       <td>{percentText(item.vatPercent)}</td>
                       <td className="small">{ownerLabel(item.ownerLevel, item.ownerName)}</td>
                     </tr>
@@ -244,9 +324,7 @@ export function ItemsPage() {
               </tbody>
             </table>
           )}
-          {data !== undefined && data.total > 0 && (
-            <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />
-          )}
+          {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />}
         </section>
 
         <section className="card detail-card">
@@ -267,11 +345,17 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
     <div className="pager">
-      <span className="muted">{t('partner.pageInfo', { from: (page - 1) * PAGE_SIZE + 1, to: Math.min(page * PAGE_SIZE, total), total: total.toLocaleString('ro-RO') })}</span>
+      <span className="muted">
+        {t('partner.pageInfo', { from: (page - 1) * PAGE_SIZE + 1, to: Math.min(page * PAGE_SIZE, total), total: total.toLocaleString('ro-RO') })}
+      </span>
       <div className="actions">
-        <button type="button" className="btn ghost" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('partner.prevPage')}>‹</button>
+        <button type="button" className="btn ghost" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('partner.prevPage')}>
+          ‹
+        </button>
         <span>{`${page} / ${pages}`}</span>
-        <button type="button" className="btn ghost" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t('partner.nextPage')}>›</button>
+        <button type="button" className="btn ghost" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t('partner.nextPage')}>
+          ›
+        </button>
       </div>
     </div>
   );
@@ -280,7 +364,12 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
 const formTabs: readonly ItemSection[] = ['general', 'uom', 'properties'];
 const formTabLabel: Record<ItemSection, TextKey> = { general: 'item.tab.general', uom: 'item.tab.uom', properties: 'item.tab.properties' };
 
-function NewItemPanel({ lookups, canManage, onSaved, onCancel }: {
+function NewItemPanel({
+  lookups,
+  canManage,
+  onSaved,
+  onCancel,
+}: {
   readonly lookups: ItemLookups;
   readonly canManage: boolean;
   readonly onSaved: (id: number) => void;
@@ -294,22 +383,39 @@ function NewItemPanel({ lookups, canManage, onSaved, onCancel }: {
     <div className="company-panel">
       <div className="tabs" role="tablist" aria-label={t('item.newTitle')}>
         {formTabs.map((key, index) => (
-          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={section === key} aria-controls="item-form"
-            tabIndex={section === key ? 0 : -1} className={section === key ? 'tab on' : 'tab'} onClick={() => setSection(key)}
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`tab-${key}`}
+            aria-selected={section === key}
+            aria-controls="item-form"
+            tabIndex={section === key ? 0 : -1}
+            className={section === key ? 'tab on' : 'tab'}
+            onClick={() => setSection(key)}
             onKeyDown={(event) => {
               const target = tabKeyTarget(index, event.key, formTabs.length);
               if (target !== undefined) {
                 event.preventDefault();
                 setSection(formTabs[target] ?? 'general');
               }
-            }}>
+            }}
+          >
             {t(formTabLabel[key])}
           </button>
         ))}
       </div>
       <div id="item-form" role="tabpanel" aria-labelledby={`tab-${section}`}>
-        <ItemForm key="new" item={undefined} lookups={lookups} section={section} canManage={canManage} onSaved={(saved) => onSaved(saved.id)} onCancel={onCancel}
-          newOwner={newOwner} />
+        <ItemForm
+          key="new"
+          item={undefined}
+          lookups={lookups}
+          section={section}
+          canManage={canManage}
+          onSaved={(saved) => onSaved(saved.id)}
+          onCancel={onCancel}
+          newOwner={newOwner}
+        />
       </div>
       <p className="muted small">{t('item.saveFirst')}</p>
     </div>
@@ -332,9 +438,7 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
   const history = useItemHistory(itemId, tab === 'history');
 
   if (item.data === undefined) {
-    return item.isError
-      ? <LoadError message={item.error.message} onRetry={() => void item.refetch()} />
-      : <p role="status">{t('app.loading')}</p>;
+    return item.isError ? <LoadError message={item.error.message} onRetry={() => void item.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = item.data;
   const tabs: [ItemTab, string][] = [
@@ -427,7 +531,8 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
       {panel('block', <ItemBlockTab itemId={itemId} active={tab === 'block'} canManage={canManage} />)}
       {panel('dimensions', <DefaultDimensionsTab source={2} sourceId={itemId} active={tab === 'dimensions'} canManage={canManageDimensions} />)}
       {showStock && panel('stock', <ItemStockTab itemId={itemId} active={tab === 'stock'} canManage={user.permissions.includes('Inv.ItemSettings.Manage')} />)}
-      {showPurchasing && panel('purchasing', <ItemPurchaseTab itemId={itemId} active={tab === 'purchasing'} canManage={user.permissions.includes('Purch.Settings.Manage')} />)}
+      {showPurchasing &&
+        panel('purchasing', <ItemPurchaseTab itemId={itemId} active={tab === 'purchasing'} canManage={user.permissions.includes('Purch.Settings.Manage')} />)}
       {panel('history', <HistoryView history={history} />)}
     </div>
   );
@@ -449,52 +554,76 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: BarcodeValues = barcode === undefined
-    ? { barcode: '', barcodeType: 1, uomId: null, variantId: null, isActive: true }
-    : { barcode: barcode.barcode, barcodeType: barcode.barcodeType, uomId: barcode.uomId ?? null, variantId: barcode.variantId ?? null, isActive: barcode.isActive };
+  const defaults: BarcodeValues =
+    barcode === undefined
+      ? { barcode: '', barcodeType: 1, uomId: null, variantId: null, isActive: true }
+      : {
+          barcode: barcode.barcode,
+          barcodeType: barcode.barcodeType,
+          uomId: barcode.uomId ?? null,
+          variantId: barcode.variantId ?? null,
+          isActive: barcode.isActive,
+        };
   const form = useForm<BarcodeValues>({ resolver: zodResolver(barcodeSchema) as Resolver<BarcodeValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   const units = useMemo(() => new Map(lookups.units.map((u) => [u.id, u])), [lookups.units]);
   const set = lookups.uomSets.find((s) => s.id === item.uomSetId);
   const uomOptions = useMemo<Option[]>(
-    () => effectiveLines(set?.lines ?? [], item.uoms).filter((l) => !l.isBase).map((l) => ({ value: String(l.uomId), text: `${units.get(l.uomId)?.code ?? ''} (${l.factorToBase})` })),
+    () =>
+      effectiveLines(set?.lines ?? [], item.uoms)
+        .filter((l) => !l.isBase)
+        .map((l) => ({ value: String(l.uomId), text: `${units.get(l.uomId)?.code ?? ''} (${l.factorToBase})` })),
     [set, item.uoms, units],
   );
   const typeOptions = useMemo<Option[]>(() => [1, 2, 3, 4].map((type) => ({ value: String(type), text: t(`item.barcode.type.${type}` as TextKey) })), []);
   const variants = useItemVariants(item.id);
   const variantOptions = useMemo<Option[]>(
-    () => (variants.data?.variants ?? []).filter((v) => v.isActive || v.id === barcode?.variantId).map((v) => ({ value: String(v.id), text: `${v.code} · ${v.name}` })),
+    () =>
+      (variants.data?.variants ?? [])
+        .filter((v) => v.isActive || v.id === barcode?.variantId)
+        .map((v) => ({ value: String(v.id), text: `${v.code} · ${v.name}` })),
     [variants.data, barcode?.variantId],
   );
   const rows = useMemo(
-    () => item.barcodes.map((b) => ({ ...b, typeText: t(`item.barcode.type.${b.barcodeType}` as TextKey), uomText: b.uomId == null ? t('item.barcode.baseUom') : (units.get(b.uomId)?.code ?? '') })),
+    () =>
+      item.barcodes.map((b) => ({
+        ...b,
+        typeText: t(`item.barcode.type.${b.barcodeType}` as TextKey),
+        uomText: b.uomId == null ? t('item.barcode.baseUom') : (units.get(b.uomId)?.code ?? ''),
+      })),
     [item.barcodes, units],
   );
-  const onRowSelected = useCallback((args: { data: ItemBarcode }) => {
-    if (canManage) {
-      setSelected(args.data);
-    }
-  }, [canManage]);
+  const onRowSelected = useCallback(
+    (args: { data: ItemBarcode }) => {
+      if (canManage) {
+        setSelected(args.data);
+      }
+    },
+    [canManage],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      await itemApi.saveBarcode({ ...values, id: barcode?.id ?? null, itemId: item.id, rowVersion: barcode?.rowVersion ?? null });
-      form.reset(form.getValues());
-      guard.markClean();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: itemKeys.detail(item.id) }),
-        queryClient.invalidateQueries({ queryKey: itemKeys.history(item.id) }),
-      ]);
-      notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        await itemApi.saveBarcode({ ...values, id: barcode?.id ?? null, itemId: item.id, rowVersion: barcode?.rowVersion ?? null });
+        form.reset(form.getValues());
+        guard.markClean();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: itemKeys.detail(item.id) }),
+          queryClient.invalidateQueries({ queryKey: itemKeys.history(item.id) }),
+        ]);
+        notify(t('common.saved'));
+        setSelected(undefined);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <div className="tab-body">
@@ -524,9 +653,23 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
             <div className="grid g3">
               <TextField control={form.control} name="barcode" label={t('item.barcode.code')} />
               <SelectField control={form.control} name="barcodeType" label={t('item.barcode.type')} options={typeOptions} numeric />
-              <SelectField control={form.control} name="uomId" label={t('item.barcode.uom')} options={uomOptions} allowEmpty={t('item.barcode.baseUom')} numeric />
+              <SelectField
+                control={form.control}
+                name="uomId"
+                label={t('item.barcode.uom')}
+                options={uomOptions}
+                allowEmpty={t('item.barcode.baseUom')}
+                numeric
+              />
               {variantOptions.length > 0 && (
-                <SelectField control={form.control} name="variantId" label={t('item.barcode.variant')} options={variantOptions} allowEmpty={t('item.barcode.noVariant')} numeric />
+                <SelectField
+                  control={form.control}
+                  name="variantId"
+                  label={t('item.barcode.variant')}
+                  options={variantOptions}
+                  allowEmpty={t('item.barcode.noVariant')}
+                  numeric
+                />
               )}
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>

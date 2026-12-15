@@ -2,10 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { invoiceChoices, invoiceText } from './InvoicePicker';
 import type { OpenItem } from './settlementApi';
 
-const item = (id: number, role: number, kind: number, open: string, extra: Partial<OpenItem> = {}): OpenItem => ({ openItemId: id, role, kind,
-  sourceDocumentType: 'Sales.Invoice', sourceDocumentId: id, documentNo: `F-${id}`, documentDate: '2026-11-01', dueDate: '2026-11-15', currencyCode: 'RON',
-  amount: open, openAmount: open, isDisputed: false, disputeNote: null, isBlockedForPayment: false, eInvoiceStatus: 2, isVatOnCollection: false, vatAmount: '0.00',
-  vatNonExigibleRon: '0.00', closedAt: null, rowVersion: 'AA==', ...extra });
+const item = (id: number, role: number, kind: number, open: string, extra: Partial<OpenItem> = {}): OpenItem => ({
+  openItemId: id,
+  role,
+  kind,
+  sourceDocumentType: 'Sales.Invoice',
+  sourceDocumentId: id,
+  documentNo: `F-${id}`,
+  documentDate: '2026-11-01',
+  dueDate: '2026-11-15',
+  currencyCode: 'RON',
+  amount: open,
+  openAmount: open,
+  isDisputed: false,
+  disputeNote: null,
+  isBlockedForPayment: false,
+  eInvoiceStatus: 2,
+  isVatOnCollection: false,
+  vatAmount: '0.00',
+  vatNonExigibleRon: '0.00',
+  closedAt: null,
+  rowVersion: 'AA==',
+  ...extra,
+});
 
 describe('invoiceChoices', () => {
   it('offers the receivables of a customer or the payables of a supplier, never payments', () => {

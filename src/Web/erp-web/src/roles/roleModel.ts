@@ -39,8 +39,7 @@ export function groupPermissions(permissions: readonly Permission[]): ModuleGrou
     module,
     resources: [...resources].map(([code, list]) => ({
       code,
-      permissions: [...list].sort((a, b) => actionOrder(splitCode(a.code).action) - actionOrder(splitCode(b.code).action)
-        || a.code.localeCompare(b.code)),
+      permissions: [...list].sort((a, b) => actionOrder(splitCode(a.code).action) - actionOrder(splitCode(b.code).action) || a.code.localeCompare(b.code)),
     })),
   }));
 }
@@ -86,9 +85,11 @@ export interface DraftOverride {
 
 /** Exceptiile editabile ale utilizatorului in vedere: pe firma aleasa sau, pe „toate firmele”, cele cu CompanyId null. */
 export function localOverrides(overrides: readonly PermissionOverride[], userId: number, companyId: number | null): Map<number, DraftOverride> {
-  return new Map(overrides
-    .filter((o) => o.userId === userId && o.companyId === companyId)
-    .map((o) => [o.permissionId, { effect: o.effect as Effect, reason: o.reason ?? '' }]));
+  return new Map(
+    overrides
+      .filter((o) => o.userId === userId && o.companyId === companyId)
+      .map((o) => [o.permissionId, { effect: o.effect as Effect, reason: o.reason ?? '' }]),
+  );
 }
 
 /** Exceptiile pentru toate firmele vazute dintr-o firma (pe „toate firmele” ele sunt chiar cele locale). */

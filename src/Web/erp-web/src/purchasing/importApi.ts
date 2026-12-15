@@ -23,22 +23,40 @@ export type TradeNomenclatures = components['schemas']['TradeNomenclaturesDto'];
 
 export const CustomsStatus = { draft: 1, validated: 3, reversed: 4, cancelled: 9 } as const;
 export const CUSTOMS_STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.customs.status.1', 3: 'purch.customs.status.3', 4: 'purch.customs.status.4', 9: 'purch.customs.status.9',
+  1: 'purch.customs.status.1',
+  3: 'purch.customs.status.3',
+  4: 'purch.customs.status.4',
+  9: 'purch.customs.status.9',
 };
 export const CUSTOMS_STATUS_PILL: Record<number, string> = { 1: 'pill warn', 3: 'pill ok', 4: 'pill off', 9: 'pill bad' };
 export const VAT_MODE_LABEL: Record<number, TextKey> = { 1: 'purch.customs.vatMode.1', 2: 'purch.customs.vatMode.2' };
 
 /** Componenta costului pe linia NIR-ului (A6 3.2). */
 export const COMPONENT_LABEL: Record<number, TextKey> = {
-  1: 'purch.cost.component.1', 2: 'purch.cost.component.2', 3: 'purch.cost.component.3', 4: 'purch.cost.component.4', 5: 'purch.cost.component.5',
-  6: 'purch.cost.component.6', 7: 'purch.cost.component.7', 8: 'purch.cost.component.8', 9: 'purch.cost.component.9',
+  1: 'purch.cost.component.1',
+  2: 'purch.cost.component.2',
+  3: 'purch.cost.component.3',
+  4: 'purch.cost.component.4',
+  5: 'purch.cost.component.5',
+  6: 'purch.cost.component.6',
+  7: 'purch.cost.component.7',
+  8: 'purch.cost.component.8',
+  9: 'purch.cost.component.9',
 };
 /** Baza de repartizare (A6 3.4, S3 3.3). */
 export const BASIS_LABEL: Record<number, TextKey> = {
-  1: 'purch.cost.basis.1', 2: 'purch.cost.basis.2', 3: 'purch.cost.basis.3', 4: 'purch.cost.basis.4', 5: 'purch.cost.basis.5',
+  1: 'purch.cost.basis.1',
+  2: 'purch.cost.basis.2',
+  3: 'purch.cost.basis.3',
+  4: 'purch.cost.basis.4',
+  5: 'purch.cost.basis.5',
 };
 export const SHIPMENT_STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.shipment.status.1', 2: 'purch.shipment.status.2', 3: 'purch.shipment.status.3', 4: 'purch.shipment.status.4', 5: 'purch.shipment.status.5',
+  1: 'purch.shipment.status.1',
+  2: 'purch.shipment.status.2',
+  3: 'purch.shipment.status.3',
+  4: 'purch.shipment.status.4',
+  5: 'purch.shipment.status.5',
   6: 'purch.shipment.status.6',
 };
 /** Propunerile importului INS: nou, eliminat, modificat; decizia: nedecis, acceptat, respins. */
@@ -151,9 +169,13 @@ export function useCountryGroups() {
 export function useCnCodes(query: string, parentKey: string) {
   return useQuery({
     queryKey: importKeys.cn(query, parentKey),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/cn-codes', {
-      params: { query: { ...(query === '' ? {} : { Query: query }), ...(parentKey === '' ? {} : { ParentKey: parentKey }), Top: 200 } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/core/cn-codes', {
+          params: { query: { ...(query === '' ? {} : { Query: query }), ...(parentKey === '' ? {} : { ParentKey: parentKey }), Top: 200 } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -200,9 +222,11 @@ export const importApi = {
     return unwrap(await api.POST('/api/purchasing/import-shipments', { body }));
   },
   async generateCustoms(invoiceId: number, mrn: string, declarationDate: string, customsExchangeRate: number, vatPaymentMode: number) {
-    return unwrap(await api.POST('/api/purchasing/customs-declarations/generate', {
-      body: { invoiceId, mrn: mrn.trim(), declarationDate, customsExchangeRate, vatPaymentMode },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/customs-declarations/generate', {
+        body: { invoiceId, mrn: mrn.trim(), declarationDate, customsExchangeRate, vatPaymentMode },
+      }),
+    );
   },
   async validateCustoms(id: number) {
     return unwrap(await api.POST('/api/purchasing/customs-declarations/{id}/validate', { params: { path: { id } } }));
@@ -214,33 +238,54 @@ export const importApi = {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/vies', { params: { path: { id: invoiceId } } }));
   },
   async keepReverseCharge(invoiceId: number, reason: string) {
-    return unwrap(await api.POST('/api/purchasing/invoices/{id}/keep-reverse-charge', { params: { path: { id: invoiceId } }, body: { invoiceId, reason: reason.trim() } }));
+    return unwrap(
+      await api.POST('/api/purchasing/invoices/{id}/keep-reverse-charge', { params: { path: { id: invoiceId } }, body: { invoiceId, reason: reason.trim() } }),
+    );
   },
   async applyImportCosts(receiptId: number, declarationId: number | null, costLines: { invoiceLineId: number; component: number }[]) {
-    return unwrap(await api.POST('/api/purchasing/receipts/{id}/import-costs', {
-      params: { path: { id: receiptId } }, body: { receiptId, declarationId, costLines: costLines.map((c) => ({ ...c, basis: null })) },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/receipts/{id}/import-costs', {
+        params: { path: { id: receiptId } },
+        body: { receiptId, declarationId, costLines: costLines.map((c) => ({ ...c, basis: null })) },
+      }),
+    );
   },
   async allocate(invoiceId: number, invoiceLineIds: number[], receiptIds: number[], component: number, basis: number | null) {
-    return unwrap(await api.POST('/api/purchasing/landed-costs', {
-      body: { invoiceId, invoiceLineIds, receiptIds, component, basis, manualAmounts: null, allocationDate: null },
-    }));
+    return unwrap(
+      await api.POST('/api/purchasing/landed-costs', {
+        body: { invoiceId, invoiceLineIds, receiptIds, component, basis, manualAmounts: null, allocationDate: null },
+      }),
+    );
   },
   async analyzeNomenclatures(year: number, fileName: string, fileBase64: string, nomenclatures: string[]) {
     return unwrap(await api.POST('/api/core/trade-nomenclatures/imports', { body: { year, fileName, fileBase64, nomenclatures } }));
   },
-  async decideNomenclature(batchId: number, lineId: number | null, nomenclature: string | null, changeKind: number | null, decision: number, reason: string | null,
-    replacementCode: string | null, reviewItems: boolean) {
-    return unwrap(await api.POST('/api/core/trade-nomenclatures/imports/{id}/decisions', {
-      params: { path: { id: batchId } }, body: { batchId, lineId, nomenclature, changeKind, decision, reason, replacementCode, reviewItems },
-    }));
+  async decideNomenclature(
+    batchId: number,
+    lineId: number | null,
+    nomenclature: string | null,
+    changeKind: number | null,
+    decision: number,
+    reason: string | null,
+    replacementCode: string | null,
+    reviewItems: boolean,
+  ) {
+    return unwrap(
+      await api.POST('/api/core/trade-nomenclatures/imports/{id}/decisions', {
+        params: { path: { id: batchId } },
+        body: { batchId, lineId, nomenclature, changeKind, decision, reason, replacementCode, reviewItems },
+      }),
+    );
   },
   async applyNomenclatures(batchId: number) {
     return unwrap(await api.POST('/api/core/trade-nomenclatures/imports/{id}/apply', { params: { path: { id: batchId } } }));
   },
   async saveDeliveryTermFlags(code: string, mainCarriagePaidBySeller: boolean, insurancePaidBySeller: boolean) {
-    return unwrap(await api.PUT('/api/core/trade-nomenclatures/delivery-terms/{code}', {
-      params: { path: { code } }, body: { code, mainCarriagePaidBySeller, insurancePaidBySeller },
-    }));
+    return unwrap(
+      await api.PUT('/api/core/trade-nomenclatures/delivery-terms/{code}', {
+        params: { path: { code } },
+        body: { code, mainCarriagePaidBySeller, insurancePaidBySeller },
+      }),
+    );
   },
 };

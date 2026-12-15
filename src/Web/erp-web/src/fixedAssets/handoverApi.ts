@@ -41,10 +41,14 @@ export function documentPlan(kind: string, resolution: Resolution): DocumentPlan
     return { target: 'transfer', transactionCode: 'BMF-MAN', documentType: 'FixedAssets.AssetTransfer', needsLocation: resolution !== 1 };
   }
   switch (resolution) {
-    case 2: return { target: 'operation', transactionCode: 'OBR-MAN', documentType: 'FixedAssets.InUseReturn', needsLocation: true };
-    case 4: return { target: 'operation', transactionCode: 'OBC-LIP', documentType: 'FixedAssets.InUseWriteOff', needsLocation: false };
-    case 5: return { target: 'operation', transactionCode: 'OBC-MAN', documentType: 'FixedAssets.InUseWriteOff', needsLocation: false };
-    default: return { target: 'operation', transactionCode: 'OBT-MAN', documentType: 'FixedAssets.InUseTransfer', needsLocation: resolution === 3 };
+    case 2:
+      return { target: 'operation', transactionCode: 'OBR-MAN', documentType: 'FixedAssets.InUseReturn', needsLocation: true };
+    case 4:
+      return { target: 'operation', transactionCode: 'OBC-LIP', documentType: 'FixedAssets.InUseWriteOff', needsLocation: false };
+    case 5:
+      return { target: 'operation', transactionCode: 'OBC-MAN', documentType: 'FixedAssets.InUseWriteOff', needsLocation: false };
+    default:
+      return { target: 'operation', transactionCode: 'OBT-MAN', documentType: 'FixedAssets.InUseTransfer', needsLocation: resolution === 3 };
   }
 }
 
@@ -56,9 +60,12 @@ export const locationsFor = <L extends { readonly isInUseStorage?: boolean }>(re
 export function documentLink(type: string | null, id: number | null): string | undefined {
   if (type === null || id === null) return undefined;
   switch (type) {
-    case 'FixedAssets.AssetTransfer': return `/mijloace-fixe/bonuri-miscare?id=${String(id)}`;
-    case 'FixedAssets.AssetDisposal': return `/mijloace-fixe/iesiri?id=${String(id)}`;
-    default: return `/mijloace-fixe/miscari-folosinta?id=${String(id)}`;
+    case 'FixedAssets.AssetTransfer':
+      return `/mijloace-fixe/bonuri-miscare?id=${String(id)}`;
+    case 'FixedAssets.AssetDisposal':
+      return `/mijloace-fixe/iesiri?id=${String(id)}`;
+    default:
+      return `/mijloace-fixe/miscari-folosinta?id=${String(id)}`;
   }
 }
 
@@ -74,9 +81,13 @@ export function useHandovers(status: number | undefined) {
   return useQuery({
     queryKey: handoverKeys.list(status),
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/handovers', {
-      params: { query: status === undefined ? {} : { status } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/fixed-assets/handovers', {
+          params: { query: status === undefined ? {} : { status } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -113,62 +124,125 @@ export interface GenerateContext {
 
 export const handoverApi = {
   open: async (employeeId: number, leaveDate: string, successorEmployeeId: number | null, notes: string) =>
-    unwrap(await api.POST('/api/fixed-assets/handovers', {
-      body: { employeeId, leaveDate, successorEmployeeId, notes: notes.trim() === '' ? null : notes.trim() },
-    })),
+    unwrap(
+      await api.POST('/api/fixed-assets/handovers', {
+        body: { employeeId, leaveDate, successorEmployeeId, notes: notes.trim() === '' ? null : notes.trim() },
+      }),
+    ),
   resolve: async (id: number, itemId: number, resolution: number | null, documentType: string | null, documentId: number | null, rowVersion: string) =>
-    unwrap(await api.POST('/api/fixed-assets/handovers/{id}/resolve', {
-      params: { path: { id } }, body: { id, itemId, resolution, documentType, documentId, rowVersion },
-    })),
-  close: async (id: number, rowVersion: string, withholdingBasis: number | null) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/close', {
-    params: { path: { id } }, body: { id, rowVersion, withholdingBasis },
-  })),
-  attach: async (id: number, file: File) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/attachments', {
-    params: { path: { id } }, body: { id, fileName: file.name, content: await fileToBase64(file) },
-  })),
+    unwrap(
+      await api.POST('/api/fixed-assets/handovers/{id}/resolve', {
+        params: { path: { id } },
+        body: { id, itemId, resolution, documentType, documentId, rowVersion },
+      }),
+    ),
+  close: async (id: number, rowVersion: string, withholdingBasis: number | null) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/handovers/{id}/close', {
+        params: { path: { id } },
+        body: { id, rowVersion, withholdingBasis },
+      }),
+    ),
+  attach: async (id: number, file: File) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/handovers/{id}/attachments', {
+        params: { path: { id } },
+        body: { id, fileName: file.name, content: await fileToBase64(file) },
+      }),
+    ),
   download: async (id: number, attachment: HandoverAttachment) => {
-    const blob = unwrap(await api.GET('/api/fixed-assets/handovers/{id}/attachments/{attachmentId}', {
-      params: { path: { id, attachmentId: attachment.id } }, parseAs: 'blob',
-    }));
+    const blob = unwrap(
+      await api.GET('/api/fixed-assets/handovers/{id}/attachments/{attachmentId}', {
+        params: { path: { id, attachmentId: attachment.id } },
+        parseAs: 'blob',
+      }),
+    );
     saveBlob(blob, attachment.fileName);
   },
-  addWage: async (validFrom: string, amount: number, legalReference: string) => unwrap(await api.POST('/api/fixed-assets/minimum-wages', {
-    body: { validFrom, amount, legalReference: legalReference.trim() },
-  })),
+  addWage: async (validFrom: string, amount: number, legalReference: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/minimum-wages', {
+        body: { validFrom, amount, legalReference: legalReference.trim() },
+      }),
+    ),
   /** Adaugă bunurile primite de persoană după deschidere (o dare ulterioară), fără anularea predării; întoarce numărul pozițiilor adăugate. */
-  refresh: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/refresh', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
-  cancel: async (id: number, rowVersion: string) => unwrap(await api.POST('/api/fixed-assets/handovers/{id}/cancel', {
-    params: { path: { id } }, body: { id, rowVersion },
-  })),
+  refresh: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/handovers/{id}/refresh', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
+  cancel: async (id: number, rowVersion: string) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/handovers/{id}/cancel', {
+        params: { path: { id } },
+        body: { id, rowVersion },
+      }),
+    ),
   /** Creează ciorna documentului care rezolvă poziția, precompletată; se completează și se validează în ecranul ei. Întoarce Id-ul. */
   generate: async (item: HandoverItem, resolution: Resolution, c: GenerateContext): Promise<number> => {
     const plan = documentPlan(item.kind, resolution);
     const notes = 'Predare la plecare';
     if (plan.target === 'transfer') {
       const toSuccessor = resolution === 1 ? c.successorId : null;
-      return (await unwrap(await api.POST('/api/fixed-assets/transfers', {
-        body: {
-          transactionTypeId: c.transactionId, documentDate: c.date, reasonId: null, fromEmployeeId: c.employeeId, toEmployeeId: toSuccessor, notes,
-          lines: [{ assetId: item.assetId ?? 0, locationId: c.locationId, responsibleEmployeeId: toSuccessor, costCenterId: null, departmentId: null }],
-        },
-      }))).id;
+      return (
+        await unwrap(
+          await api.POST('/api/fixed-assets/transfers', {
+            body: {
+              transactionTypeId: c.transactionId,
+              documentDate: c.date,
+              reasonId: null,
+              fromEmployeeId: c.employeeId,
+              toEmployeeId: toSuccessor,
+              notes,
+              lines: [{ assetId: item.assetId ?? 0, locationId: c.locationId, responsibleEmployeeId: toSuccessor, costCenterId: null, departmentId: null }],
+            },
+          }),
+        )
+      ).id;
     }
     if (plan.target === 'disposal') {
-      return (await unwrap(await api.POST('/api/fixed-assets/disposals', {
-        body: { transactionTypeId: c.transactionId, documentDate: c.date, reasonId: null, partnerId: null, notes, lines: [{ assetId: item.assetId ?? 0 }], members: null, isSponsorship: false },
-      }))).id;
+      return (
+        await unwrap(
+          await api.POST('/api/fixed-assets/disposals', {
+            body: {
+              transactionTypeId: c.transactionId,
+              documentDate: c.date,
+              reasonId: null,
+              partnerId: null,
+              notes,
+              lines: [{ assetId: item.assetId ?? 0 }],
+              members: null,
+              isSponsorship: false,
+            },
+          }),
+        )
+      ).id;
     }
-    return (await unwrap(await api.POST('/api/fixed-assets/in-use/operations', {
-      body: {
-        transactionTypeId: c.transactionId, documentDate: c.date, reason: notes, notes: null,
-        lines: [{
-          lineNumber: 1, inUseRecordId: item.inUseRecordId ?? 0, quantity: Number(item.quantity),
-          toEmployeeId: resolution === 1 ? c.successorId : null, toLocationId: plan.needsLocation ? c.locationId : null,
-          condition: resolution === 2 ? 1 : null, treatment: resolution === 4 ? 1 : null, chargeEmployeeId: resolution === 4 ? c.employeeId : null,
-        }],
-      },
-    }))).id;
+    return (
+      await unwrap(
+        await api.POST('/api/fixed-assets/in-use/operations', {
+          body: {
+            transactionTypeId: c.transactionId,
+            documentDate: c.date,
+            reason: notes,
+            notes: null,
+            lines: [
+              {
+                lineNumber: 1,
+                inUseRecordId: item.inUseRecordId ?? 0,
+                quantity: Number(item.quantity),
+                toEmployeeId: resolution === 1 ? c.successorId : null,
+                toLocationId: plan.needsLocation ? c.locationId : null,
+                condition: resolution === 2 ? 1 : null,
+                treatment: resolution === 4 ? 1 : null,
+                chargeEmployeeId: resolution === 4 ? c.employeeId : null,
+              },
+            ],
+          },
+        }),
+      )
+    ).id;
   },
 };

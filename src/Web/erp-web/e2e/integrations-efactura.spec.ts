@@ -41,7 +41,10 @@ async function connectCompany(page: Page): Promise<void> {
   await form.getByRole('button', { name: 'Salvează' }).click();
   await expect(toast(page, 'Conexiunea ANAF a fost salvată.')).toBeVisible();
 
-  await page.getByRole('row', { name: new RegExp(name) }).getByRole('button', { name: 'Conectează la ANAF' }).click();
+  await page
+    .getByRole('row', { name: new RegExp(name) })
+    .getByRole('button', { name: 'Conectează la ANAF' })
+    .click();
   await expect(page).toHaveURL(/\/admin\/config\/integrari-anaf\?anaf=ok/);
   await expect(page.getByText('Aplicația a fost autorizată la ANAF.')).toBeVisible();
 
@@ -64,7 +67,7 @@ test('e-Factura prin Integrări: factura validată pleacă singură în SPV, iar
   await pickPartner(page, form, customer.code, customer.name);
   await form.getByLabel('Suma cu TVA').fill('242');
   const rate = form.getByLabel('Cota TVA');
-  await rate.selectOption(await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value') ?? { index: 1 });
+  await rate.selectOption((await rate.locator('option').filter({ hasText: /^S21/ }).first().getAttribute('value')) ?? { index: 1 });
   await form.getByRole('button', { name: 'Emite avansul' }).click();
   await expect(page).toHaveURL(/\/vanzari\/facturi\/\d+$/);
   await page.getByRole('button', { name: 'Validează' }).click();
@@ -74,11 +77,16 @@ test('e-Factura prin Integrări: factura validată pleacă singură în SPV, iar
   const title = page.getByRole('heading', { level: 2, name: /^e-Factura/ });
   const einv = page.locator('section.card', { has: title });
   await expect(einv.getByRole('cell', { name: 'De trimis' }).first()).toBeVisible();
-  await expect.poll(async () => {
-    await page.reload();
-    await expect(title).toBeVisible();
-    return title.textContent();
-  }, { timeout: 8 * 60_000, intervals: [15_000] }).toContain('Validată');
+  await expect
+    .poll(
+      async () => {
+        await page.reload();
+        await expect(title).toBeVisible();
+        return title.textContent();
+      },
+      { timeout: 8 * 60_000, intervals: [15_000] },
+    )
+    .toContain('Validată');
   await expect(einv.getByRole('cell', { name: 'Validată', exact: true }).first()).toBeVisible();
   await expect(einv.getByRole('cell', { name: '5001' }).first()).toBeVisible();
   await expect(einv.getByRole('button', { name: 'Trimite' })).toHaveCount(0);

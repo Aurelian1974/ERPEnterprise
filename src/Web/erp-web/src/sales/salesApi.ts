@@ -101,7 +101,8 @@ export function useDeliveryPoints(partnerId: number | undefined) {
   return useQuery({
     queryKey: salesKeys.points(partnerId ?? 0),
     enabled: partnerId !== undefined,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/customers/{partnerId}/delivery-points', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/customers/{partnerId}/delivery-points', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
   });
 }
 
@@ -109,7 +110,8 @@ export function useExposure(partnerId: number | undefined, enabled: boolean) {
   return useQuery({
     queryKey: salesKeys.exposure(partnerId ?? 0),
     enabled: enabled && partnerId !== undefined,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/customers/{partnerId}/exposure', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/customers/{partnerId}/exposure', { params: { path: { partnerId: partnerId ?? 0 } }, signal })),
   });
 }
 
@@ -117,7 +119,8 @@ export function useCreditReleases(partnerId: number | undefined, enabled = true)
   return useQuery({
     queryKey: salesKeys.releases(partnerId),
     enabled,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/credit-releases', { params: { query: partnerId === undefined ? {} : { partnerId } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/credit-releases', { params: { query: partnerId === undefined ? {} : { partnerId } }, signal })),
   });
 }
 
@@ -202,7 +205,9 @@ export const salesApi = {
 /** Utilizatorii pentru legarea agentului (cere Core.User.Manage; fara drept lista ramane goala si se pastreaza legatura existenta). */
 export async function searchUsers(text: string): Promise<Option[]> {
   try {
-    const page = unwrap(await api.GET('/api/core/users', { params: { query: text === '' ? { Page: 1, PageSize: 20 } : { Search: text, Page: 1, PageSize: 20 } } }));
+    const page = unwrap(
+      await api.GET('/api/core/users', { params: { query: text === '' ? { Page: 1, PageSize: 20 } : { Search: text, Page: 1, PageSize: 20 } } }),
+    );
     return page.items.map((u) => ({ value: String(u.id), text: u.displayName === '' ? u.userName : `${u.displayName} · ${u.userName}` }));
   } catch (e) {
     if (e instanceof ApiError) {
@@ -279,7 +284,11 @@ export function zoneTree(zones: readonly SalesZone[]): { zone: SalesZone; depth:
   };
   walk(null, 0);
   // Zonele al caror parinte lipseste din lista (inactiv filtrat) apar la radacina.
-  for (const zone of zones) if (!seen.has(zone.id)) { seen.add(zone.id); result.push({ zone, depth: 0 }); }
+  for (const zone of zones)
+    if (!seen.has(zone.id)) {
+      seen.add(zone.id);
+      result.push({ zone, depth: 0 });
+    }
   return result;
 }
 

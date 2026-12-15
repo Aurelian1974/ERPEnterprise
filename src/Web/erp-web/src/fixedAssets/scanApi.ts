@@ -76,13 +76,22 @@ export function scannedCode(text: string): string {
   return (end < 0 ? text : text.slice(0, end)).trim();
 }
 
-export function newScan(countId: number, locationId: number,
+export function newScan(
+  countId: number,
+  locationId: number,
   fields: Partial<Pick<QueuedScan, 'code' | 'quantity' | 'condition' | 'description' | 'labelRenewal'>>,
-  now: Date = new Date()): QueuedScan {
+  now: Date = new Date(),
+): QueuedScan {
   const code = scannedCode(fields.code ?? '');
   return {
-    countId, locationId, scanId: crypto.randomUUID(), code: code === '' ? null : code, quantity: fields.quantity ?? null,
-    condition: fields.condition ?? null, description: fields.description?.trim() || null, scannedAt: now.toISOString(),
+    countId,
+    locationId,
+    scanId: crypto.randomUUID(),
+    code: code === '' ? null : code,
+    quantity: fields.quantity ?? null,
+    condition: fields.condition ?? null,
+    description: fields.description?.trim() || null,
+    scannedAt: now.toISOString(),
     labelRenewal: fields.labelRenewal === true,
   };
 }
@@ -99,9 +108,13 @@ export function applyScan(list: ScanList, scan: QueuedScan): { list: ScanList; o
   const index = list.lines.findIndex((l) => l.labelCode.toUpperCase() === key);
   const line = list.lines[index];
   if (line === undefined) return { list, outcome: 'unknown' };
-  const found = line.lineKind !== 2 ? 1 : scan.quantity ?? (line.foundQuantity ?? 0) + 1;
+  const found = line.lineKind !== 2 ? 1 : (scan.quantity ?? (line.foundQuantity ?? 0) + 1);
   const updated: ScanLine = {
-    ...line, foundQuantity: found, foundLocationId: scan.locationId, condition: scan.condition ?? line.condition, scannedAt: scan.scannedAt,
+    ...line,
+    foundQuantity: found,
+    foundLocationId: scan.locationId,
+    condition: scan.condition ?? line.condition,
+    scannedAt: scan.scannedAt,
     labelRenewal: line.labelRenewal || scan.labelRenewal === true,
   };
   const lines = list.lines.map((l, i) => (i === index ? updated : l));
@@ -113,7 +126,11 @@ export function applyScan(list: ScanList, scan: QueuedScan): { list: ScanList; o
  * Căutarea bunului cu eticheta deteriorată (M7 4.3): după cod, denumire sau serie, fără diacritice și majuscule; textul gol păstrează toată lista.
  */
 export function matchesSearch(line: ScanLine, text: string): boolean {
-  const fold = (v: string | null | undefined) => (v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const fold = (v: string | null | undefined) =>
+    (v ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
   const needle = fold(text.trim());
   return needle === '' || [line.labelCode, line.name, line.serialNumber].some((v) => fold(v).includes(needle));
 }
@@ -137,28 +154,50 @@ export function useScanScope() {
 }
 
 export const scanApi = {
-  list: async (countId: number, locationId: number) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/scan-list', {
-    params: { path: { id: countId }, query: { locationId } },
-  })),
+  list: async (countId: number, locationId: number) =>
+    unwrap(
+      await api.GET('/api/fixed-assets/asset-counts/{id}/scan-list', {
+        params: { path: { id: countId }, query: { locationId } },
+      }),
+    ),
   /** Căutarea etichetei deteriorate în tot inventarul (plan 5.1, E9), numai online. */
-  search: async (countId: number, text: string) => unwrap(await api.GET('/api/fixed-assets/asset-counts/{id}/scan-search', {
-    params: { path: { id: countId }, query: { text: text.trim() } },
-  })),
+  search: async (countId: number, text: string) =>
+    unwrap(
+      await api.GET('/api/fixed-assets/asset-counts/{id}/scan-search', {
+        params: { path: { id: countId }, query: { text: text.trim() } },
+      }),
+    ),
   /** Trimite scanările; o eroare de rețea aruncă (coada rămâne), o eroare a serverului întoarce problema. */
-  send: async (countId: number, scans: readonly QueuedScan[]) => api.POST('/api/fixed-assets/asset-counts/{id}/scans', {
-    params: { path: { id: countId } },
-    body: {
-      id: countId,
-      scans: scans.map((s) => ({ scanId: s.scanId, locationId: s.locationId, code: s.code, quantity: s.quantity, condition: s.condition,
-        description: s.description, scannedAt: s.scannedAt, labelRenewal: s.labelRenewal === true })),
-    },
-  }),
-  finish: async (countId: number, locationId: number) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/locations/{locationId}/finish', {
-    params: { path: { id: countId, locationId } },
-  })),
-  photo: async (countId: number, scanId: string, file: File) => unwrap(await api.POST('/api/fixed-assets/asset-counts/{id}/scans/{scanId}/photo', {
-    params: { path: { id: countId, scanId } }, body: { id: countId, scanId, fileName: file.name, content: await fileToBase64(file) },
-  })),
+  send: async (countId: number, scans: readonly QueuedScan[]) =>
+    api.POST('/api/fixed-assets/asset-counts/{id}/scans', {
+      params: { path: { id: countId } },
+      body: {
+        id: countId,
+        scans: scans.map((s) => ({
+          scanId: s.scanId,
+          locationId: s.locationId,
+          code: s.code,
+          quantity: s.quantity,
+          condition: s.condition,
+          description: s.description,
+          scannedAt: s.scannedAt,
+          labelRenewal: s.labelRenewal === true,
+        })),
+      },
+    }),
+  finish: async (countId: number, locationId: number) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/locations/{locationId}/finish', {
+        params: { path: { id: countId, locationId } },
+      }),
+    ),
+  photo: async (countId: number, scanId: string, file: File) =>
+    unwrap(
+      await api.POST('/api/fixed-assets/asset-counts/{id}/scans/{scanId}/photo', {
+        params: { path: { id: countId, scanId } },
+        body: { id: countId, scanId, fileName: file.name, content: await fileToBase64(file) },
+      }),
+    ),
 };
 
 /**

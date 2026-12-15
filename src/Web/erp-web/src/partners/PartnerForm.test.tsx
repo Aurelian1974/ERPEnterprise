@@ -29,13 +29,24 @@ vi.mock('../org/CityField', async () => {
   const { Controller } = await import('react-hook-form');
   return {
     CityField: ({ form, label }: { form: { control: never; setValue: (name: string, value: unknown) => void }; label: string }) => (
-      <Controller control={form.control} name="city" render={({ field, fieldState }) => (
-        <label>{label}<input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => {
-          field.onChange(e.target.value);
-          form.setValue('citySirutaCode', e.target.value === '' ? null : 146272);
-        }} />
-          {fieldState.error === undefined ? null : <span role="alert">{fieldState.error.message}</span>}</label>
-      )} />
+      <Controller
+        control={form.control}
+        name="city"
+        render={({ field, fieldState }) => (
+          <label>
+            {label}
+            <input
+              aria-label={label}
+              value={(field.value as string | null) ?? ''}
+              onChange={(e) => {
+                field.onChange(e.target.value);
+                form.setValue('citySirutaCode', e.target.value === '' ? null : 146272);
+              }}
+            />
+            {fieldState.error === undefined ? null : <span role="alert">{fieldState.error.message}</span>}
+          </label>
+        )}
+      />
     ),
   };
 });
@@ -45,32 +56,62 @@ vi.mock('../components/Field', async () => {
   type Props = { control: never; name: string; label: string; disabled?: boolean; hint?: import('react').ReactNode };
   const Error = ({ message }: { message: string | undefined }) => (message === undefined ? null : <span role="alert">{message}</span>);
   const select = ({ control, name, label }: Props) => (
-    <Controller control={control} name={name} render={({ field, fieldState }) => (
-      <label>{label}<input aria-label={label} value={String(field.value ?? '')} onChange={(e) => field.onChange(e.target.value === '' ? null : e.target.value)} />
-        <Error message={fieldState.error?.message} /></label>
-    )} />
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <label>
+          {label}
+          <input aria-label={label} value={String(field.value ?? '')} onChange={(e) => field.onChange(e.target.value === '' ? null : e.target.value)} />
+          <Error message={fieldState.error?.message} />
+        </label>
+      )}
+    />
   );
   return {
     ErrorBanner: ({ message }: { message: string | undefined }) => (message === undefined ? null : <div role="alert">{message}</div>),
     TextField: ({ control, name, label, hint }: Props) => (
-      <Controller control={control} name={name} render={({ field, fieldState }) => (
-        <div><label>{label}<input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} />
-          <Error message={fieldState.error?.message} /></label>{hint}</div>
-      )} />
+      <Controller
+        control={control}
+        name={name}
+        render={({ field, fieldState }) => (
+          <div>
+            <label>
+              {label}
+              <input aria-label={label} value={(field.value as string | null) ?? ''} onChange={(e) => field.onChange(e.target.value)} />
+              <Error message={fieldState.error?.message} />
+            </label>
+            {hint}
+          </div>
+        )}
+      />
     ),
     SelectField: select,
     MultiSelectField: select,
     SwitchField: ({ control, name, label, disabled }: Props) => (
-      <Controller control={control} name={name} render={({ field }) => (
-        <input type="checkbox" role="switch" aria-label={label} checked={field.value === true} disabled={disabled === true}
-          onChange={(e) => field.onChange(e.target.checked)} />
-      )} />
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label={label}
+            checked={field.value === true}
+            disabled={disabled === true}
+            onChange={(e) => field.onChange(e.target.checked)}
+          />
+        )}
+      />
     ),
   };
 });
 
 const orgLookups: OrgLookups = {
-  countries: [{ code: 'RO', name: 'România' }, { code: 'DE', name: 'Germania' }],
+  countries: [
+    { code: 'RO', name: 'România' },
+    { code: 'DE', name: 'Germania' },
+  ],
   counties: [{ code: 'SV', countryCode: 'RO', name: 'Suceava' }],
   precisionPolicies: [],
   documentTypes: [],
@@ -79,19 +120,51 @@ const orgLookups: OrgLookups = {
 
 const lookups: PartnerLookups = {
   groups: [],
-  properties: [{ id: 10, code: 'SEGMENT', name: 'Segment', dataType: 5, appliesTo: 1, section: 'Comercial', sortOrder: 10, isRequired: true, isFilterable: true }],
+  properties: [
+    { id: 10, code: 'SEGMENT', name: 'Segment', dataType: 5, appliesTo: 1, section: 'Comercial', sortOrder: 10, isRequired: true, isFilterable: true },
+  ],
   options: [{ id: 101, propertyDefinitionId: 10, code: 'RETAIL', label: 'Retail', isActive: true }],
   users: [],
   companies: [],
 };
 
 const partner = (changes: Partial<PartnerDetail> = {}): PartnerDetail => ({
-  id: 5, code: 'AGN', name: 'Agro Nord Distribuție SRL', partnerType: 1, fiscalCode: '33445566', hasPersonalId: false, isCustomer: true, isSupplier: false,
-  partnerGroupId: null, vatPayer: true, vatOnCollection: false, anafInactive: false, anafCheckedAt: null, tradeRegisterNo: 'J33/567/2012',
-  address: 'Str. Gării nr. 21', city: 'Suceava', citySirutaCode: 146272, documentLanguage: null, countyCode: 'SV', countryCode: 'RO', postalCode: '720004', phone: null, email: null,
-  intraGroupCompanyId: null, isActive: true, createdAt: '2025-02-03T08:00:00Z', modifiedByName: 'Ana Ionescu', lastChangedAt: '2026-11-10T09:12:00Z',
-  rowVersion: 'AAAAAAAAB9E=', addresses: [], bankAccounts: [], contacts: [], properties: [{ propertyDefinitionId: 10, valueOptionId: 101 }],
-  ownerLevel: 0, ownerNodeId: null, ownerName: null,
+  id: 5,
+  code: 'AGN',
+  name: 'Agro Nord Distribuție SRL',
+  partnerType: 1,
+  fiscalCode: '33445566',
+  hasPersonalId: false,
+  isCustomer: true,
+  isSupplier: false,
+  partnerGroupId: null,
+  vatPayer: true,
+  vatOnCollection: false,
+  anafInactive: false,
+  anafCheckedAt: null,
+  tradeRegisterNo: 'J33/567/2012',
+  address: 'Str. Gării nr. 21',
+  city: 'Suceava',
+  citySirutaCode: 146272,
+  documentLanguage: null,
+  countyCode: 'SV',
+  countryCode: 'RO',
+  postalCode: '720004',
+  phone: null,
+  email: null,
+  intraGroupCompanyId: null,
+  isActive: true,
+  createdAt: '2025-02-03T08:00:00Z',
+  modifiedByName: 'Ana Ionescu',
+  lastChangedAt: '2026-11-10T09:12:00Z',
+  rowVersion: 'AAAAAAAAB9E=',
+  addresses: [],
+  bankAccounts: [],
+  contacts: [],
+  properties: [{ propertyDefinitionId: 10, valueOptionId: 101 }],
+  ownerLevel: 0,
+  ownerNodeId: null,
+  ownerName: null,
   ...changes,
 });
 
@@ -99,8 +172,16 @@ function renderForm(detail: PartnerDetail | undefined, section: PartnerSection =
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NotifierProvider>
-        <PartnerForm partner={detail} lookups={lookups} orgLookups={orgLookups} section={section} canManage canViewPersonalData={canViewPersonalData}
-          onSaved={() => undefined} onCancel={() => undefined} />
+        <PartnerForm
+          partner={detail}
+          lookups={lookups}
+          orgLookups={orgLookups}
+          section={section}
+          canManage
+          canViewPersonalData={canViewPersonalData}
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />
       </NotifierProvider>
     </QueryClientProvider>,
   );
@@ -124,7 +205,11 @@ describe('fișa partenerului', () => {
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).toMatchObject({
-      id: 5, rowVersion: 'AAAAAAAAB9E=', fiscalCode: '33445566', changePersonalId: false, personalId: null,
+      id: 5,
+      rowVersion: 'AAAAAAAAB9E=',
+      fiscalCode: '33445566',
+      changePersonalId: false,
+      personalId: null,
       properties: [{ propertyDefinitionId: 10, valueOptionId: 101 }],
     });
   });
@@ -183,9 +268,21 @@ describe('fișa partenerului', () => {
 
   it('„Preia de la ANAF” completează formularul, iar data verificării se salvează cu fișa', async () => {
     lookupAnaf.mockResolvedValue({
-      fiscalCode: '33445566', name: 'AGRO NORD DISTRIBUȚIE SRL', tradeRegisterNo: 'J33/567/2012', vatPayer: true, vatOnCollection: true,
-      anafInactive: false, splitVat: false, eInvoiceRegistered: true, registrationState: 'INREGISTRAT din data 03.02.2012',
-      address: 'Str. Gării nr. 21', city: 'Suceava', countyCode: 'SV', postalCode: '720004', phone: null, checkedAt: '2026-11-20T08:30:00Z',
+      fiscalCode: '33445566',
+      name: 'AGRO NORD DISTRIBUȚIE SRL',
+      tradeRegisterNo: 'J33/567/2012',
+      vatPayer: true,
+      vatOnCollection: true,
+      anafInactive: false,
+      splitVat: false,
+      eInvoiceRegistered: true,
+      registrationState: 'INREGISTRAT din data 03.02.2012',
+      address: 'Str. Gării nr. 21',
+      city: 'Suceava',
+      countyCode: 'SV',
+      postalCode: '720004',
+      phone: null,
+      checkedAt: '2026-11-20T08:30:00Z',
       citySirutaCode: 146272,
     });
     renderForm(partner({ vatOnCollection: false, address: 'Veche', city: 'Veche' }));
@@ -201,16 +298,34 @@ describe('fișa partenerului', () => {
     submit();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).toMatchObject({
-      name: 'AGRO NORD DISTRIBUȚIE SRL', vatOnCollection: true, address: 'Str. Gării nr. 21', city: 'Suceava', citySirutaCode: 146272, countyCode: 'SV',
+      name: 'AGRO NORD DISTRIBUȚIE SRL',
+      vatOnCollection: true,
+      address: 'Str. Gării nr. 21',
+      city: 'Suceava',
+      citySirutaCode: 146272,
+      countyCode: 'SV',
       anafCheckedAt: '2026-11-20T08:30:00Z',
     });
   });
 
   it('localitatea ANAF negăsită sau ambiguă în județ rămâne de ales din listă înainte de salvare (N1.10, N1.11)', async () => {
     lookupAnaf.mockResolvedValue({
-      fiscalCode: '33445566', name: 'AGRO NORD DISTRIBUȚIE SRL', tradeRegisterNo: null, vatPayer: true, vatOnCollection: false,
-      anafInactive: false, splitVat: false, eInvoiceRegistered: false, registrationState: null,
-      address: 'Str. Mare 1', city: 'Avrămești', countyCode: 'SV', postalCode: null, phone: null, checkedAt: '2026-11-20T08:30:00Z', citySirutaCode: null,
+      fiscalCode: '33445566',
+      name: 'AGRO NORD DISTRIBUȚIE SRL',
+      tradeRegisterNo: null,
+      vatPayer: true,
+      vatOnCollection: false,
+      anafInactive: false,
+      splitVat: false,
+      eInvoiceRegistered: false,
+      registrationState: null,
+      address: 'Str. Mare 1',
+      city: 'Avrămești',
+      countyCode: 'SV',
+      postalCode: null,
+      phone: null,
+      checkedAt: '2026-11-20T08:30:00Z',
+      citySirutaCode: null,
     });
     renderForm(partner());
 

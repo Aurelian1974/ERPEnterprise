@@ -25,8 +25,7 @@ export const ro = {
   'home.greeting': 'Bună ziua, {name}',
   'home.openPeriod': 'Perioada deschisă: {period}',
   'home.welcomeTitle': 'Bun venit în ERP',
-  'home.welcomeText':
-    'Ecranele modulelor apar în meniu pe măsură ce sunt disponibile și numai dacă rolul dumneavoastră are acces la ele.',
+  'home.welcomeText': 'Ecranele modulelor apar în meniu pe măsură ce sunt disponibile și numai dacă rolul dumneavoastră are acces la ele.',
   'home.modulesTitle': 'Module active în licență',
   'home.noModules': 'Licența nu are module active.',
   'home.actionsTitle': 'Acțiuni rapide',
@@ -113,7 +112,8 @@ export const ro = {
   'menu.companies': 'Firme și structură',
   'menu.config': 'Configurare',
   'org.title': 'Firme și structură organizatorică',
-  'org.subtitle': 'Grupuri, firme, sucursale și puncte de lucru, locații · {groups} grupuri, {companies} firme, {branches} sedii secundare, {locations} locații',
+  'org.subtitle':
+    'Grupuri, firme, sucursale și puncte de lucru, locații · {groups} grupuri, {companies} firme, {branches} sedii secundare, {locations} locații',
   'org.add': '+ Adaugă',
   'org.addGroup': 'Grup',
   'org.addCompany': 'Firmă',
@@ -191,7 +191,8 @@ export const ro = {
   'field.addressName': 'Denumire',
   'field.isDefaultAddress': 'Implicită pe tip',
   'addressType.title': 'Tipuri de adrese',
-  'addressType.hint': 'Tipurile de adrese ale firmelor (livrare, facturare etc.). Cele de sistem nu se pot dezactiva, iar codul nu se schimbă după creare; un tip inactiv nu mai poate fi ales pentru adrese noi.',
+  'addressType.hint':
+    'Tipurile de adrese ale firmelor (livrare, facturare etc.). Cele de sistem nu se pot dezactiva, iar codul nu se schimbă după creare; un tip inactiv nu mai poate fi ales pentru adrese noi.',
   'addressType.new': '+ Tip de adresă',
   'addressType.code': 'Cod',
   'addressType.name': 'Denumire',
@@ -258,7 +259,8 @@ export const ro = {
   'intg.oauth.refused': 'ANAF a refuzat autorizarea. Verificați client id-ul, secretul și adresa de callback declarate în portalul ANAF, apoi reluați.',
   'intg.oauth.failed': 'Autorizarea ANAF nu a reușit. Reluați „Conectează la ANAF”; dacă eroarea persistă, verificați conexiunea serverului la ANAF.',
   'intg.connections': 'Conexiuni ANAF',
-  'intg.connections.hint': 'Înregistrați aplicația în portalul ANAF cu adresa de callback de mai jos, apoi completați client id-ul și secretul. „Conectează la ANAF” cere certificatul SPV al reprezentantului.',
+  'intg.connections.hint':
+    'Înregistrați aplicația în portalul ANAF cu adresa de callback de mai jos, apoi completați client id-ul și secretul. „Conectează la ANAF” cere certificatul SPV al reprezentantului.',
   'intg.connections.empty': 'Nu există nicio conexiune ANAF. Fără conexiune, facturile se încarcă manual în SPV.',
   'intg.connection.name': 'Nume',
   'intg.connection.environment': 'Mediu',
@@ -384,8 +386,10 @@ export const ro = {
   'intg.xml.valid': 'XML valid',
   'intg.xml.invalid': 'XML cu erori',
   'intg.xml.invalidCount': 'ANAF a găsit {count} probleme în XML.',
-  'intg.xml.help': 'Validatorul se alege automat după conținut (CreditNote → FCN) și se poate schimba. Serviciul ANAF de validare este public; răspunsul poate dura câteva secunde.',
-  'intg.spv.help': 'Lista SPV se sincronizează automat în fiecare oră; ANAF păstrează mesajele 60 de zile. O cerere cu eroare de transmitere se reia automat; „Reîncearcă” o pune imediat în coadă.',
+  'intg.xml.help':
+    'Validatorul se alege automat după conținut (CreditNote → FCN) și se poate schimba. Serviciul ANAF de validare este public; răspunsul poate dura câteva secunde.',
+  'intg.spv.help':
+    'Lista SPV se sincronizează automat în fiecare oră; ANAF păstrează mesajele 60 de zile. O cerere cu eroare de transmitere se reia automat; „Reîncearcă” o pune imediat în coadă.',
   'license.title': 'Licența instalării',
   'license.modules': 'Module',
   'license.modulesHint': '{active} din {total} licențiate · cele gri nu apar în meniu',
@@ -409,11 +413,13 @@ export const ro = {
   'license.loadedAt': 'Încărcată',
   'license.history': 'Istoric',
   'license.none': 'Instalarea nu are o licență validă: aplicația funcționează doar pentru consultare.',
-  'license.explain': 'Licența e un fișier semnat, păstrat în baza de date și verificat la pornire și la fiecare 5 minute, fără conexiune la internet. După expirare urmează 15 zile de grație, apoi aplicația trece în doar citire. O licență mai veche decât cea activă nu se poate încărca.',
+  'license.explain':
+    'Licența e un fișier semnat, păstrat în baza de date și verificat la pornire și la fiecare 5 minute, fără conexiune la internet. După expirare urmează 15 zile de grație, apoi aplicația trece în doar citire. O licență mai veche decât cea activă nu se poate încărca.',
   'license.file': 'Fișierul de licență (.lic)',
   'license.upload': 'Încarcă licență nouă',
   'license.uploaded': 'Licența {id} a fost încărcată.',
-  'license.clockBehind': 'Ceasul serverului este în urma ultimei date văzute de aplicație. Verificați data și ora serverului; licența se socotește după data cea mai mare.',
+  'license.clockBehind':
+    'Ceasul serverului este în urma ultimei date văzute de aplicație. Verificați data și ora serverului; licența se socotește după data cea mai mare.',
   'license.state.Valid': 'Validă',
   'license.state.ExpiringSoon': 'Expiră în curând',
   'license.state.Grace': 'Perioadă de grație',
@@ -544,13 +550,15 @@ export const ro = {
   'validation.personalId': 'CNP-ul are 13 cifre.',
   'config.tab.partnerGroups': 'Grupe de parteneri',
   'partnerGroup.title': 'Grupe de parteneri',
-  'partnerGroup.hint': 'Grupele folosite în filtrele și rapoartele de parteneri (distribuitori, retail, servicii). O grupă cu parteneri activi nu se poate dezactiva.',
+  'partnerGroup.hint':
+    'Grupele folosite în filtrele și rapoartele de parteneri (distribuitori, retail, servicii). O grupă cu parteneri activi nu se poate dezactiva.',
   'partnerGroup.new': '+ Grupă',
   'partnerGroup.empty': 'Nu există grupe de parteneri.',
   'config.tab.settings': 'Setări',
   'settings.title': 'Setări',
   'settings.smtp.title': 'Email (SMTP)',
-  'settings.smtp.hint': 'Serverul prin care pleacă emailurile aplicației (confirmări de sold, notificări). Parola se păstrează criptată și nu se afișează niciodată.',
+  'settings.smtp.hint':
+    'Serverul prin care pleacă emailurile aplicației (confirmări de sold, notificări). Parola se păstrează criptată și nu se afișează niciodată.',
   'settings.smtp.host': 'Server SMTP',
   'settings.smtp.port': 'Port',
   'settings.smtp.security': 'Criptare',
@@ -605,7 +613,8 @@ export const ro = {
   'outbox.detail.showPayload': 'Vezi conținutul',
   'outbox.detail.hidePayload': 'Ascunde conținutul',
   'settings.retention.title': 'Păstrarea datelor tehnice',
-  'settings.retention.hint': 'Un job zilnic (la 02:30) șterge datele tehnice mai vechi decât duratele de mai jos. Mesajele interne nelivrate, documentele și jurnalul de audit nu se șterg.',
+  'settings.retention.hint':
+    'Un job zilnic (la 02:30) șterge datele tehnice mai vechi decât duratele de mai jos. Mesajele interne nelivrate, documentele și jurnalul de audit nu se șterg.',
   'settings.retention.outboxDays': 'Mesaje interne procesate (zile)',
   'settings.retention.idempotencyHours': 'Chei de protecție la retrimitere (ore)',
   'settings.retention.loginEventDays': 'Jurnalul autentificărilor (zile)',
@@ -614,7 +623,8 @@ export const ro = {
   'settings.retention.default': 'Implicit: {value}',
   'settings.retention.range': 'Valoarea este între {min} și {max}.',
   'settings.anaf.title': 'Serviciul web ANAF',
-  'settings.anaf.hint': 'Adresa serviciului ANAF de verificare a contribuabililor (registrele TVA, TVA la încasare, inactivi, plată defalcată, RO e-Factura), folosit de butonul „Preia de la ANAF” din fișa partenerului. Când ANAF publică o versiune nouă a serviciului, actualizați adresa aici.',
+  'settings.anaf.hint':
+    'Adresa serviciului ANAF de verificare a contribuabililor (registrele TVA, TVA la încasare, inactivi, plată defalcată, RO e-Factura), folosit de butonul „Preia de la ANAF” din fișa partenerului. Când ANAF publică o versiune nouă a serviciului, actualizați adresa aici.',
   'settings.anaf.url': 'Adresa serviciului (POST)',
   'settings.anaf.default': 'Implicit: {url}',
   'settings.anaf.useDefault': 'Folosește adresa implicită',
@@ -691,10 +701,12 @@ export const ro = {
   'import.step.report': 'Raport de validare',
   'import.step.confirm': 'Confirmare',
   'import.template': 'Descarcă șablonul Excel',
-  'import.templateHint': 'Completați foaia „Parteneri” din șablon (sau un export din lista de parteneri). Coloanele marcate cu * sunt obligatorii; valorile permise sunt în foaia „Liste”.',
+  'import.templateHint':
+    'Completați foaia „Parteneri” din șablon (sau un export din lista de parteneri). Coloanele marcate cu * sunt obligatorii; valorile permise sunt în foaia „Liste”.',
   'import.file': 'Fișierul Excel (.xlsx)',
   'import.anaf': 'Verificare ANAF: completează datele după CUI',
-  'import.anafHint': 'Pentru persoanele juridice române: câmpurile goale se completează de la ANAF, iar plătitor TVA, TVA la încasare și inactiv se iau de la ANAF.',
+  'import.anafHint':
+    'Pentru persoanele juridice române: câmpurile goale se completează de la ANAF, iar plătitor TVA, TVA la încasare și inactiv se iau de la ANAF.',
   'import.validate': 'Validează fișierul',
   'import.validating': 'Se validează…',
   'import.tile.total': 'Rânduri în fișier',
@@ -713,7 +725,8 @@ export const ro = {
   'import.col.value': 'Valoare',
   'import.col.problem': 'Problemă',
   'import.next': 'Ce urmează',
-  'import.nextText': 'Se importă doar cele {count} rânduri valide, în loturi de câte 500. Rândurile cu erori le descărcați ca Excel, cu o coloană „Eroare”, le corectați și le încărcați din nou.',
+  'import.nextText':
+    'Se importă doar cele {count} rânduri valide, în loturi de câte 500. Rândurile cu erori le descărcați ca Excel, cu o coloană „Eroare”, le corectați și le încărcați din nou.',
   'import.mode': 'Mod',
   'import.modeText': 'Adăugare și actualizare (un rând cu același cod sau CUI actualizează partenerul existent)',
   'import.anafLabel': 'Verificare ANAF',
@@ -776,7 +789,8 @@ export const ro = {
   'item.tab.trade': 'Comerț exterior',
   'purch.item.tab': 'Achiziții',
   'purch.item.title': 'Achiziții',
-  'purch.item.hint': 'Felul liniei propus pe factura de furnizor pentru acest serviciu. Pe factura în ciornă se poate schimba; taxele refacturate se propun doar pe linia fără TVA.',
+  'purch.item.hint':
+    'Felul liniei propus pe factura de furnizor pentru acest serviciu. Pe factura în ciornă se poate schimba; taxele refacturate se propun doar pe linia fără TVA.',
   'purch.item.kind': 'Felul liniei pe factura de furnizor',
   'purch.item.kind.service': 'Serviciu obișnuit',
   'purch.item.kind.landed': 'Cost de achiziție (transport, vamă; intră în costul mărfii)',
@@ -854,7 +868,8 @@ export const ro = {
   'help.center.errWhat': 'Ce înseamnă și ce faceți',
   'help.center.matches': '{count} capitole găsite',
   'help.po.title': 'Comenzile către furnizori',
-  'help.po.intro': 'Comanda către furnizor stabilește ce cumpărați, de la cine, la ce preț estimat și când trebuie să ajungă marfa. Până la trimitere este un document intern, care se modifică liber; comanda trimisă angajează firma și stă la baza recepției (NIR) și a verificării facturii.',
+  'help.po.intro':
+    'Comanda către furnizor stabilește ce cumpărați, de la cine, la ce preț estimat și când trebuie să ajungă marfa. Până la trimitere este un document intern, care se modifică liber; comanda trimisă angajează firma și stă la baza recepției (NIR) și a verificării facturii.',
   'help.po.flow.1': 'Necesar',
   'help.po.flow.2': 'Comandă',
   'help.po.flow.3': 'Aprobare',
@@ -862,70 +877,98 @@ export const ro = {
   'help.po.flow.5': 'Recepție (NIR)',
   'help.po.flow.6': 'Factură',
   'help.po.steps.title': 'Pașii pentru o comandă nouă',
-  'help.po.steps.1': 'Apăsați „Comandă nouă” și alegeți furnizorul. Moneda, termenul de plată și termenul de livrare se preiau din tab-ul Achiziții al partenerului.',
+  'help.po.steps.1':
+    'Apăsați „Comandă nouă” și alegeți furnizorul. Moneda, termenul de plată și termenul de livrare se preiau din tab-ul Achiziții al partenerului.',
   'help.po.steps.2': 'Verificați Data cerută (când vreți marfa) și Data de livrare (data comenzii plus termenul de livrare al furnizorului).',
   'help.po.steps.3': 'Adăugați liniile: articolul, cantitatea și UM. Prețul și reducerea propuse apar în câmpuri; completați-le doar dacă negociați alt preț.',
   'help.po.steps.4': 'Opțional, scrieți Nota către furnizor (apare pe comanda tipărită) și Nota internă (rămâne în firmă).',
   'help.po.steps.5': 'Apăsați „Salvează”: comanda rămâne Ciornă și se poate lista cu „Listează”.',
   'help.po.steps.6': 'Apăsați „Trimite spre aprobare”. După aprobare, „Trimite furnizorului” trimite comanda pe email, cu PDF-ul atașat.',
   'help.po.header.title': 'Antetul comenzii',
-  'help.po.header.1': 'Gestiunea nu se alege pe comandă: fiecare recepție (NIR) din comandă își alege gestiunea în care intră marfa, deci aceeași comandă poate fi primită în gestiuni diferite.',
-  'help.po.header.2': 'Data de livrare se calculează și se fixează la salvare: data comenzii plus termenul de livrare (zile) din condițiile furnizorului. Fără termen, este data comenzii.',
+  'help.po.header.1':
+    'Gestiunea nu se alege pe comandă: fiecare recepție (NIR) din comandă își alege gestiunea în care intră marfa, deci aceeași comandă poate fi primită în gestiuni diferite.',
+  'help.po.header.2':
+    'Data de livrare se calculează și se fixează la salvare: data comenzii plus termenul de livrare (zile) din condițiile furnizorului. Fără termen, este data comenzii.',
   'help.po.header.3': 'Termenul de plată se preia de la furnizor și se poate schimba pe comandă; peste 60 de zile primiți o avertizare (Legea 72/2013).',
   'help.po.header.4': 'Furnizorul, moneda și gestiunea nu se mai schimbă după aprobare; pentru altă combinație anulați comanda și faceți una nouă.',
   'help.po.price.title': 'De unde vine prețul',
-  'help.po.price.1': 'Prețul propus se caută în ordine: lista de prețuri activă a furnizorului la data comenzii, apoi ultimul preț de achiziție din catalogul furnizorului (actualizat la validarea fiecărei facturi). Propunerea apare cu gri în câmpul Preț; treceți cu mouse-ul peste el ca să vedeți sursa.',
+  'help.po.price.1':
+    'Prețul propus se caută în ordine: lista de prețuri activă a furnizorului la data comenzii, apoi ultimul preț de achiziție din catalogul furnizorului (actualizat la validarea fiecărei facturi). Propunerea apare cu gri în câmpul Preț; treceți cu mouse-ul peste el ca să vedeți sursa.',
   'help.po.price.2': 'Un preț scris de mână mai mare decât cel propus peste toleranța din setările Achizițiilor cere un motiv, pe care îl vede aprobatorul.',
   'help.po.price.3': 'Valoarea estimată din subsolul liniilor este orientativă; valorile oficiale ale comenzii le calculează serverul la salvare.',
   'help.po.status.title': 'Stările comenzii',
   'help.po.status.1': 'Ciornă: se modifică liber; o ciornă nenumerotată se poate șterge. Numărul se alocă la trimiterea spre aprobare.',
-  'help.po.status.2': 'De aprobat: blocată la modificare. Aprobatorul o aprobă, o returnează cu comentariu sau o respinge; comenzile sub pragul primului nivel se aprobă automat.',
+  'help.po.status.2':
+    'De aprobat: blocată la modificare. Aprobatorul o aprobă, o returnează cu comentariu sau o respinge; comenzile sub pragul primului nivel se aprobă automat.',
   'help.po.status.3': 'Aprobată: se poate trimite furnizorului. O modificare o readuce în ciornă.',
-  'help.po.status.4': 'Trimisă și Confirmată: furnizorul a primit-o (și a confirmat cantitățile și datele). Închisă: toate liniile au fost primite sau închise manual; facturarea poate continua.',
+  'help.po.status.4':
+    'Trimisă și Confirmată: furnizorul a primit-o (și a confirmat cantitățile și datele). Închisă: toate liniile au fost primite sau închise manual; facturarea poate continua.',
   'help.po.after.title': 'După trimitere',
-  'help.po.after.1': 'Orice modificare după trimitere creează o revizie, care se retrimite furnizorului; o creștere a valorii peste toleranță readuce comanda la aprobare.',
-  'help.po.after.2': 'Recepția se face din Achiziții › Recepții (NIR), alegând comanda și gestiunea; cantitatea primită scade restul de primit pe fiecare linie.',
+  'help.po.after.1':
+    'Orice modificare după trimitere creează o revizie, care se retrimite furnizorului; o creștere a valorii peste toleranță readuce comanda la aprobare.',
+  'help.po.after.2':
+    'Recepția se face din Achiziții › Recepții (NIR), alegând comanda și gestiunea; cantitatea primită scade restul de primit pe fiecare linie.',
   'help.po.after.3': 'O comandă fără nicio recepție sau factură se poate anula; după prima recepție, restul nelivrat se închide cu „Închide restul”.',
-  'help.po.err.53201': 'Comanda nu se poate modifica în starea ei actuală (de exemplu este De aprobat). Retrageți-o în ciornă sau așteptați decizia aprobatorului.',
+  'help.po.err.53201':
+    'Comanda nu se poate modifica în starea ei actuală (de exemplu este De aprobat). Retrageți-o în ciornă sau așteptați decizia aprobatorului.',
   'help.po.err.53202': 'O linie nu are articol ales. Alegeți articolul sau ștergeți linia.',
   'help.po.err.53204': 'Prețul scris de mână depășește prețul propus peste toleranță. Completați motivul prețului pe linie.',
   'help.po.err.53207': 'Suma livrărilor eșalonate ale unei linii diferă de cantitatea ei. Corectați cantitățile livrărilor.',
   'help.po.err.53210': 'Furnizorul, moneda sau gestiunea nu se schimbă după aprobare. Anulați comanda și faceți una nouă.',
   'help.po.err.53212': 'Gestiunea aleasă nu există, este inactivă sau nu aparține firmei. Alegeți altă gestiune la recepție.',
   'help.po.field.requestedDate': 'Data la care vreți să primiți marfa. Implicit este data de livrare; o puteți schimba.',
-  'help.po.field.deliveryDate': 'Data comenzii plus termenul de livrare al furnizorului (tab-ul Achiziții al partenerului). Se calculează singură și se fixează la salvare.',
+  'help.po.field.deliveryDate':
+    'Data comenzii plus termenul de livrare al furnizorului (tab-ul Achiziții al partenerului). Se calculează singură și se fixează la salvare.',
   'help.po.field.paymentTerm': 'Zilele de plată ale facturii, preluate de la furnizor. Peste 60 de zile apare o avertizare (Legea 72/2013).',
   'help.po.field.advance': 'Procentul din valoare plătit înainte de livrare, dacă furnizorul cere avans.',
-  'help.po.field.price': 'Gol = se folosește prețul propus (lista de prețuri, apoi ultimul preț de achiziție), arătat cu gri. Scrieți un preț doar dacă ați negociat altul.',
+  'help.po.field.price':
+    'Gol = se folosește prețul propus (lista de prețuri, apoi ultimul preț de achiziție), arătat cu gri. Scrieți un preț doar dacă ați negociat altul.',
   'help.po.field.discount': 'Reducerea în procente față de preț. Gol = reducerea din lista de prețuri a furnizorului.',
   'help.family.title': 'Cum lucrați cu familiile de articole',
-  'help.family.intro': 'O familie grupează articole de același fel (de exemplu Ață, Nasturi, Tricouri) și le dă o configurare comună: codul NC8, axele variantelor (culoare, mărime), atributele care descriu modelul, felul în care se formează denumirea și SKU-ul variantelor și arborele de stoc. Un articol fără familie are o singură variantă, cu SKU-ul egal cu codul articolului.',
+  'help.family.intro':
+    'O familie grupează articole de același fel (de exemplu Ață, Nasturi, Tricouri) și le dă o configurare comună: codul NC8, axele variantelor (culoare, mărime), atributele care descriu modelul, felul în care se formează denumirea și SKU-ul variantelor și arborele de stoc. Un articol fără familie are o singură variantă, cu SKU-ul egal cu codul articolului.',
   'help.family.before.title': 'Înainte de a începe',
-  'help.family.before.1': 'Axele și atributele se aleg din atributele definite în Administrare › Configurare › Nomenclatoare › Atribute; o axă trebuie să fie un atribut de tip listă, cu valorile din Liste de valori (de exemplu lista de culori sau de mărimi).',
+  'help.family.before.1':
+    'Axele și atributele se aleg din atributele definite în Administrare › Configurare › Nomenclatoare › Atribute; o axă trebuie să fie un atribut de tip listă, cu valorile din Liste de valori (de exemplu lista de culori sau de mărimi).',
   'help.family.before.2': 'Codul NC8 se alege din nomenclatorul Nomenclatoare › Coduri NC8, actualizat anual din Nomenclatoare › Import nomenclatoare INS.',
   'help.family.steps.title': 'Pașii pentru o familie nouă',
   'help.family.steps.1': 'Apăsați „Adaugă familie” și completați Codul (unic, fără deosebire între majuscule și minuscule) și Denumirea.',
-  'help.family.steps.2': 'Opțional, alegeți Codul NC8: tastați cifrele (de exemplu 2201 sau 2201 10) sau un cuvânt din denumire, fără să conteze majusculele sau diacriticele, și alegeți din listă.',
-  'help.family.steps.3': 'La Axele variantelor alegeți, în ordine, până la 3 atribute de tip listă (Axa 1, apoi Axa 2, Axa 3). Fiecare combinație de valori ale axelor este o variantă cu SKU propriu. Fără axe, fiecare articol are o singură variantă.',
-  'help.family.steps.4': 'La Crearea variantelor alegeți „La prima utilizare” pentru liste mari: varianta apare când este folosită prima dată pe un document. Alegeți „Imediat” pentru liste mici: toate combinațiile permise se creează la salvarea articolului (cel mult 500).',
+  'help.family.steps.2':
+    'Opțional, alegeți Codul NC8: tastați cifrele (de exemplu 2201 sau 2201 10) sau un cuvânt din denumire, fără să conteze majusculele sau diacriticele, și alegeți din listă.',
+  'help.family.steps.3':
+    'La Axele variantelor alegeți, în ordine, până la 3 atribute de tip listă (Axa 1, apoi Axa 2, Axa 3). Fiecare combinație de valori ale axelor este o variantă cu SKU propriu. Fără axe, fiecare articol are o singură variantă.',
+  'help.family.steps.4':
+    'La Crearea variantelor alegeți „La prima utilizare” pentru liste mari: varianta apare când este folosită prima dată pe un document. Alegeți „Imediat” pentru liste mici: toate combinațiile permise se creează la salvarea articolului (cel mult 500).',
   'help.family.steps.5': 'Completați șabloanele de denumire și SKU (vedeți secțiunea despre șabloane) sau lăsați-le goale pentru forma implicită.',
-  'help.family.steps.6': 'La Atribute de identitate adăugați caracteristicile care descriu modelul (de exemplu Compoziția). Bifa „Obligatoriu” cere valoarea la salvarea articolului.',
+  'help.family.steps.6':
+    'La Atribute de identitate adăugați caracteristicile care descriu modelul (de exemplu Compoziția). Bifa „Obligatoriu” cere valoarea la salvarea articolului.',
   'help.family.steps.7': 'Când familia are axe, apar Arborele de stoc și Valorile implicite (vedeți secțiunea despre stoc). Apăsați „Salvează”.',
   'help.family.templates.title': 'Șabloanele de denumire și SKU',
-  'help.family.templates.1': 'Jetoanele se înlocuiesc la crearea fiecărei variante: {ITEM} este codul articolului în SKU și denumirea lui în denumire; {AX1}, {AX2}, {AX3} sunt codul valorii axei în SKU și numele ei în denumire; {Cod șablon} este valoarea atributului de identitate cu acel cod.',
-  'help.family.templates.2': 'Exemplu: cu axele Culoare și Mărime, șablonul SKU {ITEM}-{AX1}-{AX2} dă TRICOU-ROS-M, iar șablonul de denumire {ITEM} {AX1} {AX2} dă „Tricou bumbac Roșu M”. Goale, șabloanele sunt {ITEM}-{AX1}-{AX2}-{AX3} și {ITEM} {AX1} {AX2} {AX3}.',
-  'help.family.templates.3': 'Schimbarea unui șablon se aplică doar variantelor create după aceea; variantele existente și documentele emise își păstrează denumirea.',
+  'help.family.templates.1':
+    'Jetoanele se înlocuiesc la crearea fiecărei variante: {ITEM} este codul articolului în SKU și denumirea lui în denumire; {AX1}, {AX2}, {AX3} sunt codul valorii axei în SKU și numele ei în denumire; {Cod șablon} este valoarea atributului de identitate cu acel cod.',
+  'help.family.templates.2':
+    'Exemplu: cu axele Culoare și Mărime, șablonul SKU {ITEM}-{AX1}-{AX2} dă TRICOU-ROS-M, iar șablonul de denumire {ITEM} {AX1} {AX2} dă „Tricou bumbac Roșu M”. Goale, șabloanele sunt {ITEM}-{AX1}-{AX2}-{AX3} și {ITEM} {AX1} {AX2} {AX3}.',
+  'help.family.templates.3':
+    'Schimbarea unui șablon se aplică doar variantelor create după aceea; variantele existente și documentele emise își păstrează denumirea.',
   'help.family.stock.title': 'Arborele de stoc și valorile implicite',
-  'help.family.stock.1': 'Arborele de stoc spune cum se grupează stocul modelului în rapoarte: până la 3 niveluri, fiecare pe o axă, afișată fie pe grupa valorii (adâncimea 1–3 din grupele listei de valori), fie pe valoarea însăși. „Ascunde nivelul de grupă când are o singură valoare” scoate nivelurile care nu adaugă informație.',
-  'help.family.stock.2': 'Valorile implicite sunt valorile permise propuse articolelor noi ale familiei pe fiecare axă, când grupa articolului nu are propria paletă. Pe fiecare articol valorile permise se pot restrânge sau extinde din tab-ul Variante.',
+  'help.family.stock.1':
+    'Arborele de stoc spune cum se grupează stocul modelului în rapoarte: până la 3 niveluri, fiecare pe o axă, afișată fie pe grupa valorii (adâncimea 1–3 din grupele listei de valori), fie pe valoarea însăși. „Ascunde nivelul de grupă când are o singură valoare” scoate nivelurile care nu adaugă informație.',
+  'help.family.stock.2':
+    'Valorile implicite sunt valorile permise propuse articolelor noi ale familiei pe fiecare axă, când grupa articolului nu are propria paletă. Pe fiecare articol valorile permise se pot restrânge sau extinde din tab-ul Variante.',
   'help.family.cn.title': 'Codul NC8 al familiei și articolele',
-  'help.family.cn.1': 'Articolele familiei care nu au cod NC8 propriu preiau codul familiei; acesta se folosește la Achiziții, la import (DVI) și în Intrastat. Coloana Articole arată câte articole active are familia și câte dintre ele urmează codul ei.',
-  'help.family.cn.2': 'Când schimbați codul unei familii existente, prima apăsare pe „Salvează” arată câte articole vor primi codul nou și câte își păstrează codul propriu; „Confirmă și salvează” aplică schimbarea.',
-  'help.family.cn.3': 'Pe articol, tab-ul Comerț exterior arată familia și de unde vine codul; „Revino la codul familiei” renunță la codul propriu al articolului.',
+  'help.family.cn.1':
+    'Articolele familiei care nu au cod NC8 propriu preiau codul familiei; acesta se folosește la Achiziții, la import (DVI) și în Intrastat. Coloana Articole arată câte articole active are familia și câte dintre ele urmează codul ei.',
+  'help.family.cn.2':
+    'Când schimbați codul unei familii existente, prima apăsare pe „Salvează” arată câte articole vor primi codul nou și câte își păstrează codul propriu; „Confirmă și salvează” aplică schimbarea.',
+  'help.family.cn.3':
+    'Pe articol, tab-ul Comerț exterior arată familia și de unde vine codul; „Revino la codul familiei” renunță la codul propriu al articolului.',
   'help.family.lock.title': 'Ce nu se mai poate schimba',
-  'help.family.lock.1': 'După prima validare a unui document cu o variantă din familie, axele și atributele de identitate existente se blochează. Se pot schimba în continuare codul NC8, denumirea, șabloanele, arborele de stoc și se pot adăuga valori noi în liste.',
-  'help.family.lock.2': 'Dacă o familie folosită are nevoie de o axă nouă, se creează o familie nouă, iar articolele se mută în ea (stocul se mută printr-o ieșire și o intrare).',
-  'help.family.lock.3': 'O familie dezactivată nu mai poate fi aleasă pentru alte articole; articolele care o au deja o păstrează. Adăugarea și modificarea familiilor cer dreptul de administrare a familiilor de articole.',
+  'help.family.lock.1':
+    'După prima validare a unui document cu o variantă din familie, axele și atributele de identitate existente se blochează. Se pot schimba în continuare codul NC8, denumirea, șabloanele, arborele de stoc și se pot adăuga valori noi în liste.',
+  'help.family.lock.2':
+    'Dacă o familie folosită are nevoie de o axă nouă, se creează o familie nouă, iar articolele se mută în ea (stocul se mută printr-o ieșire și o intrare).',
+  'help.family.lock.3':
+    'O familie dezactivată nu mai poate fi aleasă pentru alte articole; articolele care o au deja o păstrează. Adăugarea și modificarea familiilor cer dreptul de administrare a familiilor de articole.',
   'item.field.code': 'Cod *',
   'item.field.codeAuto': 'Cod (gol = din seria „Cod articol”)',
   'item.field.name': 'Denumire *',
@@ -962,9 +1005,11 @@ export const ro = {
   'item.uom.exceptionsHint': 'O excepție are prioritate față de linia din set (de exemplu bax de 12 în loc de 6), fără a schimba setul.',
   'item.uom.addException': '+ Excepție',
   'item.uom.remove': 'Elimină',
-  'item.uom.example': 'Exemplu: {expression} = {total} în UM de bază. Stocul și costul se țin mereu în UM de bază; documentele păstrează UM și cantitatea introduse.',
+  'item.uom.example':
+    'Exemplu: {expression} = {total} în UM de bază. Stocul și costul se țin mereu în UM de bază; documentele păstrează UM și cantitatea introduse.',
   'item.uom.measures': 'Masă și volum',
-  'item.uom.rule': 'Setul se poate folosi la mai multe articole. Factorii vor putea fi modificați doar cât timp articolul nu are stoc sau documente (regula se aplică odată cu modulele Stocuri și Vânzări).',
+  'item.uom.rule':
+    'Setul se poate folosi la mai multe articole. Factorii vor putea fi modificați doar cât timp articolul nu are stoc sau documente (regula se aplică odată cu modulele Stocuri și Vânzări).',
   'item.barcode.add': '+ Cod de bare',
   'item.barcode.edit': 'Cod de bare',
   'item.barcode.empty': 'Articolul nu are coduri de bare.',
@@ -1002,7 +1047,8 @@ export const ro = {
   'nom.usedM': 'folosit',
   'nom.newRow': 'Nou, nesalvat',
   'nom.changedRow': 'Modificat',
-  'nom.vat.hint': 'O cotă folosită nu se modifică și nu se șterge. Pentru o schimbare de lege se adaugă o cotă nouă cu „Valabil de la”, iar cea veche primește „Valabil până la” (P6). Documentele iau cota valabilă la data faptului generator.',
+  'nom.vat.hint':
+    'O cotă folosită nu se modifică și nu se șterge. Pentru o schimbare de lege se adaugă o cotă nouă cu „Valabil de la”, iar cea veche primește „Valabil până la” (P6). Documentele iau cota valabilă la data faptului generator.',
   'nom.vat.code': 'Cod',
   'nom.vat.name': 'Denumire',
   'nom.vat.percent': 'Procent',
@@ -1041,7 +1087,8 @@ export const ro = {
   'import.entity': 'Entitate',
   'import.entity.Partner': 'Parteneri',
   'import.entity.Item': 'Articole',
-  'import.itemTemplateHint': 'Completați foaia „Articole” din șablon (sau un export din lista de articole). Setul de UM, cota TVA și grupa se dau prin cod (foaia „Liste”). Excepțiile de UM, celelalte coduri de bare și proprietățile se completează din fișă.',
+  'import.itemTemplateHint':
+    'Completați foaia „Articole” din șablon (sau un export din lista de articole). Setul de UM, cota TVA și grupa se dau prin cod (foaia „Liste”). Excepțiile de UM, celelalte coduri de bare și proprietățile se completează din fișă.',
   'import.modeTextItem': 'Adăugare și actualizare (un rând cu același cod actualizează articolul existent)',
   // Utilizatori (machetele 06, 06b, 06c) si angajati (fisa minima din Nucleu, 02.01, 3.4)
   'common.actions': 'Acțiuni',
@@ -1091,7 +1138,8 @@ export const ro = {
   'user.kind.isExternal': 'Utilizatorul nu este angajat',
   'user.kind.employeeHint': 'Contul se leagă de fișa de angajat și urmează starea contractului.',
   'user.kind.externalHint': 'Persoană externă: auditor, consultant, contabil extern sau cont tehnic.',
-  'user.systemHint': 'Administratorul integrat, creat la instalare: numele de utilizator nu se schimbă, iar contul nu se poate dezactiva dacă e ultimul administrator activ.',
+  'user.systemHint':
+    'Administratorul integrat, creat la instalare: numele de utilizator nu se schimbă, iar contul nu se poate dezactiva dacă e ultimul administrator activ.',
   'user.accessType.AUDITOR': 'Auditor',
   'user.accessType.CONSULTANT': 'Consultant',
   'user.accessType.ACCOUNTANT': 'Contabil extern',
@@ -1122,7 +1170,8 @@ export const ro = {
   'user.preferences.immediate': 'Imediat',
   'user.preferences.dailyDigest': 'Rezumat zilnic',
   'user.preferences.critical': 'critică',
-  'user.preferences.hint': 'Notificările critice nu se pot opri în aplicație, doar pe email. Notificările și emailurile pornesc odată cu modulul de notificări și serverul SMTP; până atunci preferințele doar se păstrează.',
+  'user.preferences.hint':
+    'Notificările critice nu se pot opri în aplicație, doar pe email. Notificările și emailurile pornesc odată cu modulul de notificări și serverul SMTP; până atunci preferințele doar se păstrează.',
   'notification.type.Core.ExternalAccessExpiring': 'Conturi externe care expiră',
   'notification.type.Core.AccountLocked': 'Cont blocat după încercări greșite',
   'notification.type.Core.LicenseExpiring': 'Licența expiră în curând',
@@ -1133,7 +1182,8 @@ export const ro = {
   'user.tab.history': 'Istoric',
   'user.tab.substitutes': 'Înlocuitori',
   'substitutes.title': 'Înlocuitori pe perioadă',
-  'substitutes.note': 'În perioada aleasă, înlocuitorul vede și decide documentele de aprobat ale acestui utilizator (Achiziții, Finanțe). Decizia rămâne înregistrată „în locul” aprobatorului; autorul unui document nu îl poate aproba nici ca înlocuitor.',
+  'substitutes.note':
+    'În perioada aleasă, înlocuitorul vede și decide documentele de aprobat ale acestui utilizator (Achiziții, Finanțe). Decizia rămâne înregistrată „în locul” aprobatorului; autorul unui document nu îl poate aproba nici ca înlocuitor.',
   'substitutes.none': 'Nu există înlocuitori.',
   'substitutes.current': '(în curs)',
   'substitutes.add': 'Adaugă înlocuitor',
@@ -1168,9 +1218,11 @@ export const ro = {
   'user.twoFactor.pending': 'Obligatorie, încă neactivată',
   'user.twoFactor.requiredExternal': 'Obligatorie',
   'user.twoFactor.technical': 'Nu se aplică (fără autentificare interactivă)',
-  'user.externalHint': 'Accesul extern durează cel mult {months} luni. La expirare contul se dezactivează automat; prelungirea cere o nouă dată și se trece în istoric.',
+  'user.externalHint':
+    'Accesul extern durează cel mult {months} luni. La expirare contul se dezactivează automat; prelungirea cere o nouă dată și se trece în istoric.',
   'user.employee.company': 'Firmă angajatoare',
-  'user.employeeHint': 'Numele, emailul și funcția vin din fișa angajatului și nu se editează aici. La încetarea contractului, contul se dezactivează automat la data încetării.',
+  'user.employeeHint':
+    'Numele, emailul și funcția vin din fișa angajatului și nu se editează aici. La încetarea contractului, contul se dezactivează automat la data încetării.',
   'user.roles.company': 'Grup / firmă / punct de lucru / locație',
   'user.roles.groupNode': 'Grupul {name}',
   'user.roles.installation': 'Instalare',
@@ -1188,7 +1240,8 @@ export const ro = {
   'user.roles.add': '+ Adaugă rol',
   'user.roles.remove': 'Elimină rolul',
   'user.roles.empty': 'Utilizatorul nu are niciun rol; nu vede niciun ecran.',
-  'user.roles.hint': 'Un rol se atribuie pe un grup de firme, pe o firmă, pe un punct de lucru sau pe o locație; „Toate firmele” e permis doar Administratorului. Pe un punct de lucru sau o locație, utilizatorul adaugă și modifică doar articolele și partenerii acelui nod. Restricțiile pe gestiuni și centre de cost apar odată cu dimensiunile.',
+  'user.roles.hint':
+    'Un rol se atribuie pe un grup de firme, pe o firmă, pe un punct de lucru sau pe o locație; „Toate firmele” e permis doar Administratorului. Pe un punct de lucru sau o locație, utilizatorul adaugă și modifică doar articolele și partenerii acelui nod. Restricțiile pe gestiuni și centre de cost apar odată cu dimensiunile.',
   'user.roles.selfHint': 'Nu vă puteți schimba propriile roluri; cereți altui administrator.',
   'user.validation.userName': 'Numele de utilizator are 2–50 de caractere: litere, cifre, „.”, „_”, „-” sau „@”.',
   'user.validation.untilBeforeFrom': 'Accesul nu poate expira înainte să înceapă.',
@@ -1264,7 +1317,8 @@ export const ro = {
   'employee.field.workEmail': 'E-mail serviciu',
   'employee.field.hireDate': 'Data angajării (zz.ll.aaaa)',
   'employee.field.leaveDate': 'Data încetării (zz.ll.aaaa)',
-  'employee.hint': 'Numele și emailul se preiau în contul de utilizator legat. De la data încetării utilizatorul nu se mai poate autentifica, iar contul se dezactivează automat.',
+  'employee.hint':
+    'Numele și emailul se preiau în contul de utilizator legat. De la data încetării utilizatorul nu se mai poate autentifica, iar contul se dezactivează automat.',
   'employee.validation.employeeNo': 'Marca are 1–20 caractere: litere, cifre, „.”, „_”, „/” sau „-”.',
   'employee.validation.leaveBeforeHire': 'Data încetării nu poate fi înaintea datei angajării.',
   'config.family.security': 'Securitate',
@@ -1319,7 +1373,8 @@ export const ro = {
   'role.legend.none': 'fără drept',
   'role.legend.global': 'excepție pe toate firmele',
   'role.legend.redundant': 'excepție fără efect',
-  'role.hint.users': 'Apăsați pe o căsuță a unui utilizator: dreptul moștenit devine revocat, iar lipsa lui devine adăugată. Încă o apăsare readuce moștenirea. Drepturile rolului se schimbă din vederea „Pe rol”.',
+  'role.hint.users':
+    'Apăsați pe o căsuță a unui utilizator: dreptul moștenit devine revocat, iar lipsa lui devine adăugată. Încă o apăsare readuce moștenirea. Drepturile rolului se schimbă din vederea „Pe rol”.',
   'role.hint.allCompanies': 'Pe „Toate firmele” excepțiile se aplică pe orice firmă; moștenirea arată rolurile utilizatorului de pe toate firmele.',
   'role.lock.admin': 'Administratorul are toate drepturile; nu primește excepții.',
   'role.lock.self': 'Nu vă puteți schimba propriile drepturi.',
@@ -1385,7 +1440,8 @@ export const ro = {
   'config.tab.rates': 'Cursuri valutare',
   'rates.bnr.title': 'Cursuri BNR',
   'rates.bnr.subtitle': 'Doar citire · preluate automat zilnic după ora 13:00',
-  'rates.bnr.hint': 'Cursul BNR se memorează cu zecimalele publicate de BNR, în coloana decimal(19,6). HUF, JPY și altele se publică la 100 de unități: multiplicatorul e salvat lângă curs. Documentele unei zile iau ultimul curs publicat înaintea ei: cursul de vineri după-amiază se folosește sâmbătă, duminică și luni.',
+  'rates.bnr.hint':
+    'Cursul BNR se memorează cu zecimalele publicate de BNR, în coloana decimal(19,6). HUF, JPY și altele se publică la 100 de unități: multiplicatorul e salvat lângă curs. Documentele unei zile iau ultimul curs publicat înaintea ei: cursul de vineri după-amiază se folosește sâmbătă, duminică și luni.',
   'rates.interval': 'Intervalul',
   'rates.lastDays': 'Ultimele {count} zile',
   'rates.col.date': 'Data',
@@ -1407,7 +1463,8 @@ export const ro = {
   'rates.manual.title': 'Cursuri manuale',
   'rates.manual.new': '+ Curs manual',
   'rates.manual.empty': 'Nu există cursuri manuale în interval.',
-  'rates.manual.hint': 'Cursurile manuale servesc contractelor cu curs fix sau rapoartelor interne. Nu înlocuiesc cursul BNR pe documentele fiscale. Necesită dreptul Core.ExchangeRate.ManageManual; orice modificare intră în audit.',
+  'rates.manual.hint':
+    'Cursurile manuale servesc contractelor cu curs fix sau rapoartelor interne. Nu înlocuiesc cursul BNR pe documentele fiscale. Necesită dreptul Core.ExchangeRate.ManageManual; orice modificare intră în audit.',
   'rates.manual.reasonRequired': 'Motivul este obligatoriu pentru un curs manual.',
   'rates.manual.reasonPlaceholder': 'de exemplu: curs fix din contract',
   'rates.multiplier': 'Pentru unități',
@@ -1440,7 +1497,8 @@ export const ro = {
   'dim.validTo': 'Valabil până la',
   'dim.noEnd': 'fără sfârșit',
   'dim.validity': 'Valabil {from} — {to}',
-  'dim.hint': 'O valoare folosită nu se șterge, se dezactivează. Valorile de tip Gestiune și Șantier se creează și din modulele Stocuri și Construcții, cu același drept Core.Dimension.Manage.',
+  'dim.hint':
+    'O valoare folosită nu se șterge, se dezactivează. Valorile de tip Gestiune și Șantier se creează și din modulele Stocuri și Construcții, cu același drept Core.Dimension.Manage.',
   'dim.children': '{count} valori subordonate active',
   'dim.deactivate': 'Dezactivează',
   'dim.activate': 'Activează',
@@ -1462,7 +1520,8 @@ export const ro = {
   'precision.mode.3': 'În jos',
   'precision.mode.4': 'În sus',
   'precision.where': 'Unde se aplică (ierarhie)',
-  'precision.hierarchy': 'Se caută întâi pe lista de prețuri (odată cu Vânzările), apoi pe articol, apoi pe firmă. Prima precizie găsită se aplică. Toate calculele trec prin IPrecisionService (NET-14); interfața nu rotunjește singură (UI-05).',
+  'precision.hierarchy':
+    'Se caută întâi pe lista de prețuri (odată cu Vânzările), apoi pe articol, apoi pe firmă. Prima precizie găsită se aplică. Toate calculele trec prin IPrecisionService (NET-14); interfața nu rotunjește singură (UI-05).',
   'precision.level': 'Nivel',
   'precision.whereCol': 'Unde',
   'precision.policy': 'Politică',
@@ -1476,7 +1535,8 @@ export const ro = {
   'precision.priceShort': 'Preț',
   'precision.quantityShort': 'Cant.',
   'precision.amountShort': 'Valoare',
-  'precision.example': 'Exemplu: 3,250 kg × 12,345678 lei. Cu prețul rotunjit la 2 zecimale valoarea iese 40,14 lei; cu 4 sau 6 zecimale iese 40,12 lei. Diferența apare pe documentele cu multe linii.',
+  'precision.example':
+    'Exemplu: 3,250 kg × 12,345678 lei. Cu prețul rotunjit la 2 zecimale valoarea iese 40,14 lei; cu 4 sau 6 zecimale iese 40,12 lei. Diferența apare pe documentele cu multe linii.',
   'precision.onlyNew': 'Schimbarea afectează doar documentele noi. Documentele validate își păstrează valorile.',
   'config.tab.transactions': 'Tranzacții',
   'tx.title': 'Tranzacții',
@@ -1520,7 +1580,8 @@ export const ro = {
   'tx.sortOrder': 'Ordinea în listă',
   'tx.defaults': 'Valori implicite (JSON)',
   'tx.description': 'Când se folosește',
-  'tx.fromCode': 'Comportamentul, sursele și efectul în stoc vin din cod. Pe o tranzacție proprie se schimbă doar denumirea, drepturile, valorile implicite, toleranța și semnalele de contare. Comportamentul nu se mai schimbă după prima folosire.',
+  'tx.fromCode':
+    'Comportamentul, sursele și efectul în stoc vin din cod. Pe o tranzacție proprie se schimbă doar denumirea, drepturile, valorile implicite, toleranța și semnalele de contare. Comportamentul nu se mai schimbă după prima folosire.',
   'tx.shippedHint': 'Tranzacție livrată: se schimbă doar denumirea, descrierea, ordinea, activitatea și drepturile.',
   'tx.noSources': 'Comportamentul nu preia documente sursă.',
   'tx.src.document': 'Document sursă',
@@ -1567,8 +1628,10 @@ export const ro = {
   'wizard.noLines': 'Documentele alese nu au linii de preluat.',
   'wizard.inTolerance': '+{excess} · {pct} % din linie · în toleranța de {tolerance} %',
   'wizard.overMax': 'Peste maxim: cel mult {max}',
-  'wizard.overHint': 'Cantitatea depășește maximul preluabil (restul plus toleranța). Peste maxim generarea e refuzată; diferența se tratează ca linie manuală.',
-  'wizard.keepsLink': 'Liniile generate păstrează legătura cu sursa: articolul și UM-ul nu se mai schimbă, cantitatea și prețul da. Legăturile rămân „în ciornă” până la validarea documentului.',
+  'wizard.overHint':
+    'Cantitatea depășește maximul preluabil (restul plus toleranța). Peste maxim generarea e refuzată; diferența se tratează ca linie manuală.',
+  'wizard.keepsLink':
+    'Liniile generate păstrează legătura cu sursa: articolul și UM-ul nu se mai schimbă, cantitatea și prețul da. Legăturile rămân „în ciornă” până la validarea documentului.',
   'wizard.selected': '{count} linii selectate din {total}',
   'wizard.back': '« Înapoi',
   'wizard.next': 'Continuă',
@@ -1594,7 +1657,8 @@ export const ro = {
   'block.since': 'Blocat din {date}, de {user}.',
   'block.saved': 'Blocarea a fost salvată.',
   'block.unblocked': 'Blocarea a fost ridicată.',
-  'block.partner.hint': 'Blocarea e comună tuturor firmelor din grup. Partenerul blocat la plăți poate primi în continuare facturi; documentele noi pentru scopul blocat se refuză la validare, cu motivul de aici. Istoricul blocărilor e în tab-ul Istoric.',
+  'block.partner.hint':
+    'Blocarea e comună tuturor firmelor din grup. Partenerul blocat la plăți poate primi în continuare facturi; documentele noi pentru scopul blocat se refuză la validare, cu motivul de aici. Istoricul blocărilor e în tab-ul Istoric.',
   'block.item.hint': 'Articolul blocat nu se mai poate adăuga pe documentele noi pentru scopul blocat; documentele existente nu se schimbă.',
   'credit.title': 'Limita de credit',
   'credit.perCompany': 'pentru firma curentă',
@@ -1604,7 +1668,8 @@ export const ro = {
   'credit.action.1': 'Avertizare (utilizatorul confirmă)',
   'credit.action.2': 'Blocare (documentul nu se validează)',
   'credit.invalid': 'Limita de credit este o sumă pozitivă, cu cel mult 2 zecimale.',
-  'credit.hint': 'Se compară soldul neîncasat al clientului pe firmă plus documentul curent cu limita. Soldul vine din modulele Finanțe și Vânzări; până la ele se compară doar documentul curent.',
+  'credit.hint':
+    'Se compară soldul neîncasat al clientului pe firmă plus documentul curent cu limita. Soldul vine din modulele Finanțe și Vânzări; până la ele se compară doar documentul curent.',
   'lang.ro': 'Română',
   'lang.en': 'Engleză',
   'lang.de': 'Germană',
@@ -1639,11 +1704,13 @@ export const ro = {
   'itemTr.remove': 'Șterge',
   'itemTr.add': '+ Limbă',
   'itemTr.duplicate': 'O limbă apare de două ori.',
-  'itemTr.hint': 'Documentele pentru un partener cu altă limbă a documentelor (fișa partenerului) folosesc denumirea tradusă; fără traducere, denumirea în română.',
+  'itemTr.hint':
+    'Documentele pentru un partener cu altă limbă a documentelor (fișa partenerului) folosesc denumirea tradusă; fără traducere, denumirea în română.',
   'seriesRule.title': 'Reguli de alegere a seriei',
   'seriesRule.add': '+ Regulă',
   'seriesRule.edit': 'Regula de alegere a seriei',
-  'seriesRule.hint': 'Pe un document se poate alege oricare serie deschisă a tipului de document. Fără alegere, se aplică prima regulă potrivită (în ordine); fără regulă, seria implicită. Exemplu: facturile către parteneri non-UE din seria EXP.',
+  'seriesRule.hint':
+    'Pe un document se poate alege oricare serie deschisă a tipului de document. Fără alegere, se aplică prima regulă potrivită (în ordine); fără regulă, seria implicită. Exemplu: facturile către parteneri non-UE din seria EXP.',
   'seriesRule.empty': 'Nicio regulă: documentele folosesc seria implicită, dacă utilizatorul nu alege alta.',
   'seriesRule.documentType': 'Tip de document',
   'seriesRule.priority': 'Ordine',
@@ -1668,8 +1735,10 @@ export const ro = {
   'defdim.posting.2': 'Obligatorie (o valoare trebuie aleasă)',
   'defdim.posting.3': 'Fixă (doar valoarea dată)',
   'defdim.fixedNeedsValue': 'Regula „fixă” pentru {type} cere o valoare.',
-  'defdim.hint.1': 'Pentru firma curentă. Pe documentele cu acest partener valorile se propun automat; o regulă obligatorie sau fixă se verifică la validare. Valoarea articolului are prioritate față de cea a partenerului, iar a partenerului față de a locației.',
-  'defdim.hint.2': 'Pentru firma curentă. Pe liniile cu acest articol valorile se propun automat și au prioritate față de cele ale partenerului și ale locației; o regulă obligatorie sau fixă se verifică la validare.',
+  'defdim.hint.1':
+    'Pentru firma curentă. Pe documentele cu acest partener valorile se propun automat; o regulă obligatorie sau fixă se verifică la validare. Valoarea articolului are prioritate față de cea a partenerului, iar a partenerului față de a locației.',
+  'defdim.hint.2':
+    'Pentru firma curentă. Pe liniile cu acest articol valorile se propun automat și au prioritate față de cele ale partenerului și ale locației; o regulă obligatorie sau fixă se verifică la validare.',
   'defdim.hint.3': 'Pentru documentele emise din această locație (de exemplu centrul de cost al magazinului). Articolul și partenerul au prioritate.',
   'dimType.add': '+ Tip',
   'dimType.edit': 'Tipul de dimensiune',
@@ -1677,7 +1746,8 @@ export const ro = {
   'dimType.order': 'Ordinea în liste',
   'dimType.system': 'Tip livrat cu programul: se poate redenumi, dar nu se dezactivează.',
   'dimComb.title': 'Combinații blocate',
-  'dimComb.hint': 'Pentru firma curentă. Două tipuri fără valori = nu se folosesc împreună pe același document; două valori = perechea e blocată (de exemplu un proiect cu alt centru de cost decât al lui).',
+  'dimComb.hint':
+    'Pentru firma curentă. Două tipuri fără valori = nu se folosesc împreună pe același document; două valori = perechea e blocată (de exemplu un proiect cu alt centru de cost decât al lui).',
   'dimComb.first': 'Prima dimensiune',
   'dimComb.second': 'A doua dimensiune',
   'dimComb.valueA': 'Valoarea primei dimensiuni',
@@ -1701,13 +1771,16 @@ export const ro = {
   'company.version.vat': 'Regim TVA',
   'company.version.noVat': 'Neplătitor de TVA',
   'company.version.by': 'Modificat de',
-  'company.version.hint': 'Documentele iau datele firmei valabile la data lor. Celelalte câmpuri (cod, CUI, contact, setări) nu au istoric pe perioade; modificările lor sunt în tab-ul Istoric.',
+  'company.version.hint':
+    'Documentele iau datele firmei valabile la data lor. Celelalte câmpuri (cod, CUI, contact, setări) nu au istoric pe perioade; modificările lor sunt în tab-ul Istoric.',
   'config.tab.duplicates': 'Dubluri',
   'dup.title': 'Dubluri posibile',
   'dup.partners': 'Parteneri',
   'dup.items': 'Articole',
-  'dup.hint.partners': 'Perechi de parteneri activi cu aceeași denumire (fără diacritice, punctuație și formă juridică), același e-mail, telefon sau IBAN. CUI-ul e oricum unic. La unire, adresele, conturile, contactele, proprietățile și codurile articolelor trec pe partenerul păstrat, iar celălalt se dezactivează; documentele modulelor se mută automat.',
-  'dup.hint.items': 'Perechi de articole active cu aceeași denumire (fără diacritice și punctuație). La unire, codurile de bare, UM, codurile la parteneri, traducerile și proprietățile trec pe articolul păstrat, iar celălalt se dezactivează.',
+  'dup.hint.partners':
+    'Perechi de parteneri activi cu aceeași denumire (fără diacritice, punctuație și formă juridică), același e-mail, telefon sau IBAN. CUI-ul e oricum unic. La unire, adresele, conturile, contactele, proprietățile și codurile articolelor trec pe partenerul păstrat, iar celălalt se dezactivează; documentele modulelor se mută automat.',
+  'dup.hint.items':
+    'Perechi de articole active cu aceeași denumire (fără diacritice și punctuație). La unire, codurile de bare, UM, codurile la parteneri, traducerile și proprietățile trec pe articolul păstrat, iar celălalt se dezactivează.',
   'dup.none': 'Nu am găsit dubluri.',
   'dup.first': 'Prima înregistrare',
   'dup.second': 'A doua înregistrare',
@@ -1723,13 +1796,16 @@ export const ro = {
   'dup.stays': 'Ce rămâne neschimbat',
   'dup.refused': 'Unirea a fost refuzată:',
   'dup.moves.partners.1': 'adresele, conturile bancare, contactele, proprietățile și codurile articolelor;',
-  'dup.moves.partners.2': 'ciornele și documentele deschise din Vânzări, Achiziții, Stocuri, Finanțe și Mijloace fixe (comenzi, rezervări, bunurile terților încă deținute);',
-  'dup.moves.partners.3': 'condițiile comerciale, listele de prețuri, catalogul furnizorului, regulile și profilul financiar, numai unde partenerul păstrat nu are deja unele;',
+  'dup.moves.partners.2':
+    'ciornele și documentele deschise din Vânzări, Achiziții, Stocuri, Finanțe și Mijloace fixe (comenzi, rezervări, bunurile terților încă deținute);',
+  'dup.moves.partners.3':
+    'condițiile comerciale, listele de prețuri, catalogul furnizorului, regulile și profilul financiar, numai unde partenerul păstrat nu are deja unele;',
   'dup.moves.partners.4': 'soldul, partidele deschise, decontările și rapoartele se văd pe partenerul păstrat.',
   'dup.stays.partners.1': 'documentele validate rămân pe partenerul inițial (sunt imutabile), dar se adună la cel păstrat;',
   'dup.stays.partners.2': 'condițiile și codurile pe care partenerul păstrat le are deja.',
   'dup.moves.items.1': 'codurile de bare, UM, codurile la parteneri, traducerile și proprietățile;',
-  'dup.moves.items.2': 'ciornele, catalogul furnizorilor, codurile clienților, listele de prețuri și regulile, pentru varianta fără axe și în UM cu același factor;',
+  'dup.moves.items.2':
+    'ciornele, catalogul furnizorilor, codurile clienților, listele de prețuri și regulile, pentru varianta fără axe și în UM cu același factor;',
   'dup.moves.items.3': 'rapoartele de vânzări și achiziții se văd pe articolul păstrat.',
   'dup.stays.items.1': 'documentele validate, variantele cu axe, liniile în alte UM și liniile cu loturi;',
   'dup.stays.items.2': 'rapoartele de stoc rămân pe variantă (un articol cu stoc nu se poate uni).',
@@ -1750,7 +1826,8 @@ export const ro = {
   'attr.select': 'Alegeți un atribut din listă sau adăugați unul nou.',
   'attr.values': 'Valori',
   'attr.addValue': '+ Valoare',
-  'attr.hint': 'Atributele de identitate și de axă (mărime, culoare, material, dimensiune) sunt comune grupului. O axă a familiei este un atribut de tip listă. Tipul și lista nu se mai schimbă după prima utilizare.',
+  'attr.hint':
+    'Atributele de identitate și de axă (mărime, culoare, material, dimensiune) sunt comune grupului. O axă a familiei este un atribut de tip listă. Tipul și lista nu se mai schimbă după prima utilizare.',
   'attr.dataType': 'Tip',
   'attr.type.1': 'Număr',
   'attr.type.2': 'Text',
@@ -1763,37 +1840,50 @@ export const ro = {
   'vl.add': '+ Listă',
   'vl.edit': 'Lista de valori',
   'vl.select': 'Alegeți o listă sau adăugați una nouă.',
-  'vl.hint': 'O listă (mărimi, culori, sisteme de măsură) alimentează axele și atributele de tip listă. Grupele au cel mult 3 niveluri; valorile și grupele nu se șterg, se dezactivează.',
+  'vl.hint':
+    'O listă (mărimi, culori, sisteme de măsură) alimentează axele și atributele de tip listă. Grupele au cel mult 3 niveluri; valorile și grupele nu se șterg, se dezactivează.',
   'vl.groups': 'Grupe',
   'vl.addGroup': '+ Grupă',
   'vl.parent': 'Grupa părinte',
   'vl.group': 'Grupa',
   'vl.color': 'Culoare de afișare (opțional)',
-  'vl.valuesHint': 'Culoarea de afișare este opțională: o mostră arătată lângă valoare, utilă la listele de culori. La celelalte liste (grosimi, mărimi) lăsați câmpul gol.',
+  'vl.valuesHint':
+    'Culoarea de afișare este opțională: o mostră arătată lângă valoare, utilă la listele de culori. La celelalte liste (grosimi, mărimi) lăsați câmpul gol.',
   'help.vl.title': 'Cum lucrați cu listele de valori',
-  'help.vl.intro': 'O listă de valori este un set închis de valori, de exemplu culori, mărimi sau grosimi. Listele sunt folosite de atributele de tip listă, iar un astfel de atribut poate fi axă de variante într-o familie de articole: fiecare combinație de valori ale axelor devine o variantă (de exemplu Roșu / M).',
+  'help.vl.intro':
+    'O listă de valori este un set închis de valori, de exemplu culori, mărimi sau grosimi. Listele sunt folosite de atributele de tip listă, iar un astfel de atribut poate fi axă de variante într-o familie de articole: fiecare combinație de valori ale axelor devine o variantă (de exemplu Roșu / M).',
   'help.vl.use.title': 'Unde se folosesc',
-  'help.vl.use.1': 'Lista → atributul de tip Listă (tab-ul Atribute) → axa familiei (Nomenclatoare › Familii de articole). Fără un atribut de tip listă legat de ea, lista nu apare la axe.',
+  'help.vl.use.1':
+    'Lista → atributul de tip Listă (tab-ul Atribute) → axa familiei (Nomenclatoare › Familii de articole). Fără un atribut de tip listă legat de ea, lista nu apare la axe.',
   'help.vl.use.2': 'Codul valorii intră în SKU-ul variantei, iar denumirea ei în denumirea variantei, după șabloanele familiei.',
   'help.vl.steps.title': 'Pașii pentru o listă nouă',
   'help.vl.steps.1': 'Apăsați „+ Listă”, completați Codul și Denumirea și apăsați „Salvează”. Grupele și valorile apar abia după salvarea listei.',
   'help.vl.steps.2': 'Opțional, apăsați „+ Grupă” pentru grupe de valori (de exemplu Nuanțe de roșu) și salvați fiecare rând cu „Salvează” de pe rând.',
-  'help.vl.steps.3': 'Apăsați „+ Valoare”, completați Codul și Denumirea (restul câmpurilor sunt opționale) și apăsați „Salvează” de pe rând. Repetați pentru fiecare valoare.',
-  'help.vl.steps.4': 'În tab-ul Atribute creați un atribut de tip Listă legat de această listă. Din acel moment atributul poate fi ales ca axă în familiile de articole.',
+  'help.vl.steps.3':
+    'Apăsați „+ Valoare”, completați Codul și Denumirea (restul câmpurilor sunt opționale) și apăsați „Salvează” de pe rând. Repetați pentru fiecare valoare.',
+  'help.vl.steps.4':
+    'În tab-ul Atribute creați un atribut de tip Listă legat de această listă. Din acel moment atributul poate fi ales ca axă în familiile de articole.',
   'help.vl.fields.title': 'Câmpurile unei valori',
-  'help.vl.fields.1': 'Cod: unic în listă, fără deosebire între majuscule și minuscule. Apare în SKU, deci folosiți un cod scurt, fără spații (de exemplu ROS, M, 05).',
+  'help.vl.fields.1':
+    'Cod: unic în listă, fără deosebire între majuscule și minuscule. Apare în SKU, deci folosiți un cod scurt, fără spații (de exemplu ROS, M, 05).',
   'help.vl.fields.2': 'Denumire: textul afișat în liste și în denumirea variantei (de exemplu Roșu, Medium, 0,5 mm).',
   'help.vl.fields.3': 'Grupa (opțional): grupa din care face parte valoarea, folosită la gruparea stocului în rapoarte.',
-  'help.vl.fields.4': 'Culoare de afișare (opțional): un cod #RRGGBB pentru mostra arătată lângă valoare. Are rost doar la listele de culori; la celelalte liste rămâne gol.',
-  'help.vl.fields.5': 'Ordinea în liste: valorile se afișează de la numărul mic la cel mare. Folosiți-o ca mărimile să apară în ordinea lor firească (S, M, L, XL), nu alfabetic.',
+  'help.vl.fields.4':
+    'Culoare de afișare (opțional): un cod #RRGGBB pentru mostra arătată lângă valoare. Are rost doar la listele de culori; la celelalte liste rămâne gol.',
+  'help.vl.fields.5':
+    'Ordinea în liste: valorile se afișează de la numărul mic la cel mare. Folosiți-o ca mărimile să apară în ordinea lor firească (S, M, L, XL), nu alfabetic.',
   'help.vl.groups.title': 'Grupele',
-  'help.vl.groups.1': 'Grupele adună valori apropiate, de exemplu Nuanțe de roșu (Roșu, Vișiniu, Corai) sau Mărimi copii. Pot avea până la 3 niveluri: alegeți Grupa părinte pentru o subgrupă.',
-  'help.vl.groups.2': 'În familia de articole, arborele de stoc poate arăta stocul pe grupa valorii, la adâncimea 1, 2 sau 3, în loc de fiecare valoare în parte.',
+  'help.vl.groups.1':
+    'Grupele adună valori apropiate, de exemplu Nuanțe de roșu (Roșu, Vișiniu, Corai) sau Mărimi copii. Pot avea până la 3 niveluri: alegeți Grupa părinte pentru o subgrupă.',
+  'help.vl.groups.2':
+    'În familia de articole, arborele de stoc poate arăta stocul pe grupa valorii, la adâncimea 1, 2 sau 3, în loc de fiecare valoare în parte.',
   'help.vl.palette.title': 'Paleta grupelor de articole',
-  'help.vl.palette.1': 'Pentru o grupă de articole (din nomenclatorul de articole), bifați valorile care se propun ca permise pentru articolele noi din grupă, apoi apăsați „Salvează”. Paleta se moștenește de la grupa părinte și are prioritate față de valorile implicite ale familiei.',
+  'help.vl.palette.1':
+    'Pentru o grupă de articole (din nomenclatorul de articole), bifați valorile care se propun ca permise pentru articolele noi din grupă, apoi apăsați „Salvează”. Paleta se moștenește de la grupa părinte și are prioritate față de valorile implicite ale familiei.',
   'help.vl.palette.2': 'Valorile permise se pot restrânge sau extinde apoi pe fiecare articol, în tab-ul Variante.',
   'help.vl.inactive.title': 'Dezactivare',
-  'help.vl.inactive.1': 'Listele, grupele și valorile nu se șterg, se dezactivează (debifați Activ și salvați). O valoare inactivă nu mai este propusă pentru alegeri noi; variantele care o folosesc deja rămân neschimbate.',
+  'help.vl.inactive.1':
+    'Listele, grupele și valorile nu se șterg, se dezactivează (debifați Activ și salvați). O valoare inactivă nu mai este propusă pentru alegeri noi; variantele care o folosesc deja rămân neschimbate.',
   'vl.palette': 'Paleta grupelor de articole',
   'vl.paletteHint': 'Valorile alese devin valorile permise propuse pentru modelele din grupă (se moștenesc de la grupa părinte).',
   'vl.paletteGroup': 'Grupa de articole',
@@ -1870,7 +1960,8 @@ export const ro = {
   'audit.recordHistory': 'Tot istoricul înregistrării',
   'audit.recordFilter': 'Doar înregistrarea {entity} #{id}',
   'audit.clearRecord': 'Toate înregistrările',
-  'audit.partialScope': 'Vedeți jurnalul firmelor pe care aveți dreptul de audit. Intrările fără firmă (utilizatori, roluri, nomenclatoare comune) și jurnalul de autentificări cer dreptul de audit pe toate firmele.',
+  'audit.partialScope':
+    'Vedeți jurnalul firmelor pe care aveți dreptul de audit. Intrările fără firmă (utilizatori, roluri, nomenclatoare comune) și jurnalul de autentificări cer dreptul de audit pe toate firmele.',
   'audit.verb.save': 'Salvare',
   'audit.verb.create': 'Creare',
   'audit.verb.update': 'Modificare',
@@ -1882,7 +1973,8 @@ export const ro = {
   'audit.login.failure': 'Eșuată',
   'audit.login.unknownUser': 'cont inexistent',
   'audit.login.browser': 'Browser',
-  'audit.login.hint': 'Fiecare încercare de autentificare, reușită sau nu, cu IP-ul și browserul. Se păstrează un an (fluxul 4.9). Mesajul de pe ecranul de autentificare nu spune dacă utilizatorul există; aici apare motivul real.',
+  'audit.login.hint':
+    'Fiecare încercare de autentificare, reușită sau nu, cu IP-ul și browserul. Se păstrează un an (fluxul 4.9). Mesajul de pe ecranul de autentificare nu spune dacă utilizatorul există; aici apare motivul real.',
   'audit.login.reason.InvalidCredentials': 'Utilizator sau parolă greșite',
   'audit.login.reason.LockedOut': 'Cont blocat după încercări greșite',
   'audit.login.reason.NotAllowed': 'Cont inactiv sau acces expirat',
@@ -2069,7 +2161,8 @@ export const ro = {
   'treasury.hint.gl': 'devine legătură spre planul de conturi în partea contabilă',
   'treasury.hint.glProposed': 'gol = {symbol}; devine legătură spre planul de conturi în partea contabilă',
   'treasury.hint.maxBalance': 'opțional, mai strict decât plafonul legal de 50.000 lei',
-  'treasury.hint.rules': 'Moneda se blochează după primul document. Un cont cu sold diferit de zero nu se poate dezactiva. Pentru bancă și card, IBAN-ul se alege din conturile firmei (Nucleu), nu se copiază.',
+  'treasury.hint.rules':
+    'Moneda se blochează după primul document. Un cont cu sold diferit de zero nu se poate dezactiva. Pentru bancă și card, IBAN-ul se alege din conturile firmei (Nucleu), nu se copiază.',
   'treasury.validation.code': 'Codul are 1–30 de caractere: litere, cifre, „.”, „_”, „/” sau „-”.',
   'treasury.validation.gl': 'Simbolul are 3–6 cifre, opțional cu analitic (de exemplu 5311 sau 5311.01).',
   'treasury.validation.bankAccount': 'Alegeți contul bancar al firmei, în moneda contului.',
@@ -2161,7 +2254,8 @@ export const ro = {
   'cash.total': 'Total {amount} {currency} · în lei {ron}',
   'cash.totalLabel': 'Total document',
   'cash.ronEquivalent': 'Echivalent {ron} lei la cursul {rate} din {date}',
-  'cash.sideHint': 'După validare documentul primește numărul din serie și mișcă soldul zilei. Un document validat se corectează doar prin storno, în ziua curentă.',
+  'cash.sideHint':
+    'După validare documentul primește numărul din serie și mișcă soldul zilei. Un document validat se corectează doar prin storno, în ziua curentă.',
   'cash.keys': 'F2 încasare · F3 plată (din ecranul Casa) · F9 validează ciorna',
   'cash.delete': 'Șterge ciorna',
   'cash.saveDraft': 'Salvează ciorna',
@@ -2263,7 +2357,8 @@ export const ro = {
   'advance.createdHint': 'Dispoziția de plată a avansului e o ciornă: casierul o validează când predă banii, iar avansul devine acordat.',
   'advance.openPayment': 'Deschide dispoziția de plată',
   'advance.sideHint': 'Alegeți „Avans nou” pentru a acorda un avans. Decontul se introduce din Deconturi de cheltuieli.',
-  'advance.rule': 'Un angajat cu un avans nedecontat după termen primește un avans nou doar cu confirmare, care intră în audit. Avansurile din casă fără deplasare au plafon pe zi și persoană.',
+  'advance.rule':
+    'Un angajat cu un avans nedecontat după termen primește un avans nou doar cu confirmare, care intră în audit. Avansurile din casă fără deplasare au plafon pe zi și persoană.',
   'report.title': 'Deconturi de cheltuieli',
   'report.subtitle': 'Justificarea avansului: facturi pe firmă, bonuri fiscale și diurnă',
   'report.new': '+ Decont nou',
@@ -2313,9 +2408,11 @@ export const ro = {
   'settings.operations': 'Tipuri de operațiuni',
   'settings.expenses': 'Cheltuieli și diurnă',
   'settings.limits': 'Plafoane de numerar',
-  'settings.operations.hint': 'Tipurile livrate nu se șterg și nu își schimbă codul, sensul sau cerințele; se pot redenumi sau dezactiva. „Plafon” spune ce plafon de numerar se verifică la casă. Contul e doar o referință pentru partea contabilă.',
+  'settings.operations.hint':
+    'Tipurile livrate nu se șterg și nu își schimbă codul, sensul sau cerințele; se pot redenumi sau dezactiva. „Plafon” spune ce plafon de numerar se verifică la casă. Contul e doar o referință pentru partea contabilă.',
   'settings.expenses.hint': 'O schimbare de sumă se face ca versiune nouă, cu altă dată de vigoare: deconturile vechi își păstrează sumele.',
-  'settings.limits.hint': 'Plafoanele legale (Legea 70/2015) vin doar cu versiunile produsului. Firma poate adăuga plafoane proprii, mai stricte; se verifică amândouă.',
+  'settings.limits.hint':
+    'Plafoanele legale (Legea 70/2015) vin doar cu versiunile produsului. Firma poate adăuga plafoane proprii, mai stricte; se verifică amândouă.',
   'settings.direction': 'Sens',
   'settings.in': 'Intrare',
   'settings.out': 'Ieșire',
@@ -2456,10 +2553,12 @@ export const ro = {
   'cfg.settings.minSample': 'Facturi minime în istoric',
   'cfg.settings.history': 'Luni de istoric',
   'cfg.settings.autoSnapshot': 'Instantaneu automat al prognozei, în fiecare luni dimineață',
-  'cfg.settings.autoSnapshotHelp': 'Instantaneele se compară mai târziu cu realizatul; un client cu mai puține facturi decât minimul se prognozează la scadență.',
+  'cfg.settings.autoSnapshotHelp':
+    'Instantaneele se compară mai târziu cu realizatul; un client cu mai puține facturi decât minimul se prognozează la scadență.',
   'cfg.settings.saved': 'Setările prognozei au fost salvate.',
   'cfg.buckets.title': 'Intervale de întârziere',
-  'cfg.buckets.help': 'Intervalele acoperă toată axa zilelor de întârziere, în ordine, fără goluri și fără suprapuneri; un câmp gol înseamnă fără limită. La salvare se recalculează istoricul de plată.',
+  'cfg.buckets.help':
+    'Intervalele acoperă toată axa zilelor de întârziere, în ordine, fără goluri și fără suprapuneri; un câmp gol înseamnă fără limită. La salvare se recalculează istoricul de plată.',
   'cfg.buckets.code': 'Cod',
   'cfg.buckets.name': 'Denumire',
   'cfg.buckets.from': 'De la (zile)',
@@ -2476,7 +2575,8 @@ export const ro = {
   'cfg.cat.active': 'Activă',
   'cfg.cat.inactive': 'Inactivă',
   'cfg.alerts.title': 'Alerte de cash-flow',
-  'cfg.alerts.help': 'Notificare când soldul prognozat scade sub prag în orizontul ales. Pragul din graficul Prognoză cash-flow este cel al regulii pentru toată firma.',
+  'cfg.alerts.help':
+    'Notificare când soldul prognozat scade sub prag în orizontul ales. Pragul din graficul Prognoză cash-flow este cel al regulii pentru toată firma.',
   'cfg.alerts.account': 'Cont',
   'cfg.alerts.company': 'Toată firma',
   'cfg.alerts.min': 'Sold minim (lei)',
@@ -2599,7 +2699,8 @@ export const ro = {
   'bank.acceptGap': 'Acceptă golul',
   'bank.acceptGap.prompt': 'Motivul acceptării golului de continuitate (apare în audit):',
   'bank.acceptGap.done': 'Golul a fost acceptat.',
-  'bank.gapBanner': '{account}: extrasul {number} nu continuă soldul extrasului anterior. Liniile lui se validează după importul extraselor lipsă sau după „Acceptă golul” (motiv, permisiune, audit).',
+  'bank.gapBanner':
+    '{account}: extrasul {number} nu continuă soldul extrasului anterior. Liniile lui se validează după importul extraselor lipsă sau după „Acceptă golul” (motiv, permisiune, audit).',
   'bank.status.imported': 'Importat',
   'bank.status.reconciling': 'În reconciliere',
   'bank.status.closed': 'Închis',
@@ -2689,7 +2790,8 @@ export const ro = {
   'order.filter.unconfirmed': 'Neconfirmate',
   'order.filter.rejected': 'Respinse',
   'order.empty': 'Niciun ordin de plată pentru filtrul ales.',
-  'order.noBankAccount': 'Firma nu are un cont de trezorerie de tip Bancă, din care se emit ordinele de plată. Adăugați unul legat de contul bancar (IBAN) al firmei:',
+  'order.noBankAccount':
+    'Firma nu are un cont de trezorerie de tip Bancă, din care se emit ordinele de plată. Adăugați unul legat de contul bancar (IBAN) al firmei:',
   'order.noBankAccountLink': 'Conturi de trezorerie',
   'order.col.order': 'OP · beneficiar',
   'order.col.document': 'Document',
@@ -2768,7 +2870,8 @@ export const ro = {
   'rules.col.usage': 'Folosiri',
   'rules.autoValidate': 'Validează automat',
   'rules.explainOnly': 'Doar explică',
-  'rules.hint': 'Ordinea se schimbă prin tragere (sau cu ↑ ↓). Regulile se aplică după potrivirile standard (OP-uri, perechi interne, card, facturi), în ordinea priorității; prima regulă care se potrivește câștigă.',
+  'rules.hint':
+    'Ordinea se schimbă prin tragere (sau cu ↑ ↓). Regulile se aplică după potrivirile standard (OP-uri, perechi interne, card, facturi), în ordinea priorității; prima regulă care se potrivește câștigă.',
   'rules.pick': 'Alegeți o regulă din listă sau creați una nouă.',
   'rules.in': 'intrare',
   'rules.out': 'ieșire',
@@ -2793,7 +2896,8 @@ export const ro = {
   'rules.action': 'Acțiune',
   'rules.note': 'Notă generată',
   'rules.autoValidateLabel': 'Validează automat',
-  'rules.autoValidateHint': 'Validarea automată e permisă doar pentru tipuri fără partener (comisioane, dobânzi). O plată către partener cere un OP: regula doar o explică.',
+  'rules.autoValidateHint':
+    'Validarea automată e permisă doar pentru tipuri fără partener (comisioane, dobânzi). O plată către partener cere un OP: regula doar o explică.',
   'rules.deactivate': 'Dezactivează',
   'rules.activate': 'Activează',
   'rules.invalidAmount': 'Sumele sunt numere cu cel mult 2 zecimale.',
@@ -2811,9 +2915,11 @@ export const ro = {
   'cfg.bank.profile': 'Profil',
   'cfg.bank.folder': 'Folder de import',
   'cfg.bank.detect': 'Recunoscut după conținut (CAMT.053 / MT940)',
-  'cfg.bank.folderHint': 'Folderul e citit de importul automat (de implementat în Worker); profilul alege cum se citește extrasul și cum se scrie fișierul de plăți.',
+  'cfg.bank.folderHint':
+    'Folderul e citit de importul automat (de implementat în Worker); profilul alege cum se citește extrasul și cum se scrie fișierul de plăți.',
   'cfg.bank.csvMapping': 'Maparea CSV (JSON)',
-  'cfg.bank.csvHint': 'separatorul, codarea, rândul de antet, formatul datei și al numerelor și coloana fiecărui câmp (după antet sau numărul coloanei); suma sau debit + credit',
+  'cfg.bank.csvHint':
+    'separatorul, codarea, rândul de antet, formatul datei și al numerelor și coloana fiecărui câmp (după antet sau numărul coloanei); suma sau debit + credit',
   'cfg.bank.paymentOptions': 'Opțiunile băncii pentru plăți (JSON)',
   'cfg.bank.maxRemittance': 'Lungimea maximă a detaliilor plății',
   'cfg.bank.newAcquirer': 'Procesator nou',
@@ -3242,9 +3348,11 @@ export const ro = {
   'pen.to': 'Până la',
   'pen.partner': 'Partener (opțional)',
   'pen.approvedBy': 'Aprobat de {user}, {date}',
-  'pen.salesNote': 'Finanțe nu emite factura: aprobarea publică „Penalități calculate”, iar Vânzări creează facturile de penalități ca ciorne, una pe partener.',
+  'pen.salesNote':
+    'Finanțe nu emite factura: aprobarea publică „Penalități calculate”, iar Vânzări creează facturile de penalități ca ciorne, una pe partener.',
   'pen.baseNote': 'Baza scade la fiecare plată parțială; penalitatea pe un interval se oprește în ziua plății.',
-  'pen.refRate': 'Rata de referință BNR de la {date}: {rate}%. Dobânda legală penalizatoare între profesioniști = rata de referință + 8 puncte, adică {legal}% pe an (OG 13/2011). Se aplică partenerilor fără penalitate în contract.',
+  'pen.refRate':
+    'Rata de referință BNR de la {date}: {rate}%. Dobânda legală penalizatoare între profesioniști = rata de referință + 8 puncte, adică {legal}% pe an (OG 13/2011). Se aplică partenerilor fără penalitate în contract.',
   'pen.refRateMissing': 'Nu există nicio rată de referință BNR; adăugați-o înainte de a calcula dobânda legală.',
   'pen.rates': 'Ratele de referință BNR',
   'pen.rateFrom': 'Valabilă de la',
@@ -3252,12 +3360,14 @@ export const ro = {
   'pen.rateAdd': 'Salvează rata',
   'pen.rateDelete': 'Șterge',
   'pen.rateSaved': 'Rata de referință a fost salvată.',
-  'pen.ratesHelp': 'Rata de referință BNR valabilă de la fiecare dată (de regulă 1 ianuarie și 1 iulie). Dobânda legală penalizatoare între profesioniști = rata de referință + 8 puncte procentuale (OG 13/2011); se aplică partenerilor fără penalitate în contract. Ratele sunt comune tuturor firmelor.',
+  'pen.ratesHelp':
+    'Rata de referință BNR valabilă de la fiecare dată (de regulă 1 ianuarie și 1 iulie). Dobânda legală penalizatoare între profesioniști = rata de referință + 8 puncte procentuale (OG 13/2011); se aplică partenerilor fără penalitate în contract. Ratele sunt comune tuturor firmelor.',
   'pen.legalRate': 'Dobânda legală (% pe an)',
   'config.tab.referenceRates': 'Rate de referință BNR',
   'config.tab.openingBalances': 'Solduri inițiale',
   'open.title': 'Solduri inițiale parteneri',
-  'open.help': 'Un rând pe factură deschisă sau plată nealocată la data pornirii, cu restul de plată. Partenerii trebuie să existe în Nucleu (cod sau CUI). Totalul pe rol se compară cu soldul conturilor 4111, 401 din balanța de pornire.',
+  'open.help':
+    'Un rând pe factură deschisă sau plată nealocată la data pornirii, cu restul de plată. Partenerii trebuie să existe în Nucleu (cod sau CUI). Totalul pe rol se compară cu soldul conturilor 4111, 401 din balanța de pornire.',
   'open.template': 'Descarcă șablonul',
   'open.file': 'Fișierul Excel',
   'open.upload': 'Încarcă și validează',
@@ -3280,7 +3390,8 @@ export const ro = {
   'open.col.totalRon': 'Sold în lei',
   'open.col.row': 'Rândul',
   'open.check.title': 'Comparația cu balanța de pornire',
-  'open.check.hint': 'Partidele inițiale în lei (cele deja importate și rândurile valide ale fișierului) față de soldul conturilor de clienți și furnizori din balanța de pornire, la ziua dinaintea startului ({date}).',
+  'open.check.hint':
+    'Partidele inițiale în lei (cele deja importate și rândurile valide ale fișierului) față de soldul conturilor de clienți și furnizori din balanța de pornire, la ziua dinaintea startului ({date}).',
   'open.check.noBalance': 'Balanța de pornire nu este încă importată; comparația se face și la validarea ei (Contabilitate › Solduri inițiale).',
   'open.check.imported': 'Partide inițiale (lei)',
   'open.check.balance': 'Sold în balanța de pornire',
@@ -3346,7 +3457,8 @@ export const ro = {
   'fx.run.status.3': 'Stornat',
   'fx.run.empty': 'Nicio rulare în anul ales.',
   'fx.run.pick': 'Alegeți o rulare sau generați luna.',
-  'fx.run.rule': 'O singură reevaluare validată pe lună și firmă, la cursul BNR din ultima zi bancară a lunii. Se stornează doar în ordine inversă și doar cu perioada deschisă.',
+  'fx.run.rule':
+    'O singură reevaluare validată pe lună și firmă, la cursul BNR din ultima zi bancară a lunii. Se stornează doar în ordine inversă și doar cu perioada deschisă.',
   'fx.run.meta': 'Data reevaluării {date} · curs BNR din {rateDate} (ultima zi bancară)',
   'fx.run.stale': 'Au apărut alocări cu dată în lună după generare. Regenerați rularea înainte de validare.',
   'fx.run.gain': 'Câștig',
@@ -3362,7 +3474,8 @@ export const ro = {
   'fx.run.kind.customer': 'Client',
   'fx.run.kind.supplier': 'Furnizor',
   'fx.run.correction': 'Corecție (plată cu dată în luna reevaluată)',
-  'fx.run.note': 'La validare, valoarea în lei a fiecărei facturi și a fiecărui cont devine cea nouă; plățile ulterioare calculează diferența de curs față de ea.',
+  'fx.run.note':
+    'La validare, valoarea în lei a fiecărei facturi și a fiecărui cont devine cea nouă; plățile ulterioare calculează diferența de curs față de ea.',
   'fx.run.month': 'Luna',
   'fx.run.year': 'Anul',
   'fx.diff.title': 'Diferențe de curs',
@@ -3391,7 +3504,8 @@ export const ro = {
   'fx.diff.reversal': 'inversare',
   'fx.diff.correction': 'corecție reevaluare',
   'fx.diff.empty': 'Nicio diferență de curs în interval.',
-  'fx.diff.note': 'Doar citire: diferențele se nasc la alocare (Decontări), la schimbul valutar (Bancă) și la plata facturilor în lei indexate. Pozitiv = câștig pentru firmă. Nu se emit facturi de diferență de curs.',
+  'fx.diff.note':
+    'Doar citire: diferențele se nasc la alocare (Decontări), la schimbul valutar (Bancă) și la plata facturilor în lei indexate. Pozitiv = câștig pentru firmă. Nu se emit facturi de diferență de curs.',
   'fx.exp.title': 'Poziția valutară',
   'fx.exp.subtitle': 'Ce avem și ce datorăm în fiecare monedă, la cursul zilei',
   'fx.exp.asOf': 'La data',
@@ -3413,15 +3527,18 @@ export const ro = {
   'fx.exp.noRate': 'fără curs',
   'fx.set.title': 'Multivalută',
   'fx.set.cross': 'Plata în altă monedă decât factura',
-  'fx.set.crossHelp': 'Regula implicită a firmei; se poate schimba pe profilul financiar al partenerului. Operatorul poate tasta alt curs la alocare dacă are dreptul Fin.Fx.ManualCrossRate.',
+  'fx.set.crossHelp':
+    'Regula implicită a firmei; se poate schimba pe profilul financiar al partenerului. Operatorul poate tasta alt curs la alocare dacă are dreptul Fin.Fx.ManualCrossRate.',
   'fx.set.rule.1': 'BNR din ziua plății',
   'fx.set.rule.2': 'BNR din ziua plății + marjă',
   'fx.set.rule.3': 'BNR din ziua facturii',
   'fx.set.markup': 'Marjă implicită peste BNR (%)',
   'fx.set.revalueAdvances': 'Reevaluarea avansurilor (avansurile nu sunt elemente monetare; implicit oprită)',
-  'fx.set.realizeOutflow': 'Diferența realizată la ieșirea din contul în valută, la valoarea medie ponderată a soldului (oprită: totul se regularizează la reevaluarea lunară)',
+  'fx.set.realizeOutflow':
+    'Diferența realizată la ieșirea din contul în valută, la valoarea medie ponderată a soldului (oprită: totul se regularizează la reevaluarea lunară)',
   'fx.set.block': 'Blochează alocările cu dată într-o lună reevaluată (oprit: se acceptă și se corectează în luna următoare)',
-  'fx.set.fixed': 'Cursul de reevaluare e cel din ultima zi bancară a lunii, iar diferențele de curs nu se facturează (768 / 668). Schimbarea unei setări se aplică de la salvare; rulările validate nu se recalculează.',
+  'fx.set.fixed':
+    'Cursul de reevaluare e cel din ultima zi bancară a lunii, iar diferențele de curs nu se facturează (768 / 668). Schimbarea unei setări se aplică de la salvare; rulările validate nu se recalculează.',
   'fx.set.saved': 'Setările multivalută au fost salvate.',
   'menu.accounting': 'Contabilitate',
   'menu.chartsSection': 'Planuri de conturi',
@@ -3494,10 +3611,12 @@ export const ro = {
   'rec.problem.amount': 'Suma fixă e lipsă sau zero.',
   'rec.problem.balanceAccount': 'Contul soldului nu există.',
   'rec.problem.fraction': 'Fracția e între 0 și 1 (numitor întreg pozitiv).',
-  'rec.help': 'Liniile „din sold” iau fracția din soldul absolut al contului la data notei; fără sold, nu se creează ciornă. Ciornele se validează ca orice notă manuală.',
+  'rec.help':
+    'Liniile „din sold” iau fracția din soldul absolut al contului la data notei; fără sold, nu se creează ciornă. Ciornele se validează ca orice notă manuală.',
   'chart.split': 'Împarte contul',
   'chart.splitTitle': 'Împarte contul {code} pe analitice',
-  'chart.splitHelp': 'Soldul contului, pe fiecare combinație de dimensiuni, până la data aleasă trece pe analiticele de mai jos printr-o notă de reclasificare datată la acea zi. Analiticele trebuie create înainte, cu „Valabil de la” cel mult data aleasă; până la ea contul vechi rămâne postabil. Nota se creează ca ciornă: o validați din Jurnal.',
+  'chart.splitHelp':
+    'Soldul contului, pe fiecare combinație de dimensiuni, până la data aleasă trece pe analiticele de mai jos printr-o notă de reclasificare datată la acea zi. Analiticele trebuie create înainte, cu „Valabil de la” cel mult data aleasă; până la ea contul vechi rămâne postabil. Nota se creează ca ciornă: o validați din Jurnal.',
   'chart.splitDate': 'Data împărțirii',
   'chart.splitJournal': 'Jurnal',
   'chart.splitTargets': 'Analitice și procente din sold',
@@ -3560,7 +3679,8 @@ export const ro = {
   'chart.dim.WAREHOUSE': 'Gestiune',
   'chart.dim.SITE': 'Șantier',
   'chart.importTitle': 'Import conturi analitice din Excel',
-  'chart.importHelp': 'Contul părinte e simbolul de dinaintea ultimului punct (5121.01 → 5121): un cont din plan sau un rând din fișier. Conturile existente se sar; rândurile cu erori nu se importă.',
+  'chart.importHelp':
+    'Contul părinte e simbolul de dinaintea ultimului punct (5121.01 → 5121): un cont din plan sau un rând din fișier. Conturile existente se sar; rândurile cu erori nu se importă.',
   'chart.template': 'Descarcă șablonul',
   'chart.file': 'Fișierul Excel',
   'chart.importResult': '{total} rânduri: {valid} de importat, {existing} există deja, {errors} cu erori, {imported} importate.',
@@ -3614,7 +3734,8 @@ export const ro = {
   'map.subtitle': 'Cum ajunge fiecare linie de notă din planul românesc în planul alternativ',
   'map.new': '+ Regulă',
   'map.import': 'Import reguli din Excel',
-  'map.importHelp': 'Coloanele: prioritate, tip sursă, cont sursă sau interval, parte, semn, vigoare și țintele. Rândurile greșite sunt respinse într-un fișier de erori; fișierul poate fi reîncărcat.',
+  'map.importHelp':
+    'Coloanele: prioritate, tip sursă, cont sursă sau interval, parte, semn, vigoare și țintele. Rândurile greșite sunt respinse într-un fișier de erori; fișierul poate fi reîncărcat.',
   'map.imported': 'Regulile au fost importate.',
   'map.checked': 'Fișierul a fost verificat.',
   'map.noCharts': 'Nu există încă un plan alternativ. Creați-l din Planuri alternative.',
@@ -3689,7 +3810,8 @@ export const ro = {
   'check.overlapLine': 'Regulile {winner} și {loser} se pot potrivi pe aceleași linii ({accounts}); câștigă {winner}.',
   'check.laterHint': 'Liniile nemapate cu rulaj și înghețarea lunilor se văd deocamdată prin API.',
   'recalc.title': 'Recalcularea mapării',
-  'recalc.help': 'După schimbarea regulilor, liniile notelor din interval se mapează din nou în fundal, câte o lună pe firmă; lunile înghețate se sar și se listează.',
+  'recalc.help':
+    'După schimbarea regulilor, liniile notelor din interval se mapează din nou în fundal, câte o lună pe firmă; lunile înghețate se sar și se listează.',
   'recalc.from': 'De la',
   'recalc.to': 'Până la',
   'recalc.start': 'Recalculează în fundal',
@@ -3755,7 +3877,8 @@ export const ro = {
   'close.autoSoftCloseOff': 'oprită',
   'close.autoSoftCloseSaved': 'Ziua închiderii operative automate a fost salvată.',
   'recon.title': 'Concordanțe',
-  'recon.subtitle': 'Soldul contabil față de evidența operativă: clienți și furnizori pe partener, case, stocuri, 408, bănci, avansuri spre decontare, TVA neexigibilă',
+  'recon.subtitle':
+    'Soldul contabil față de evidența operativă: clienți și furnizori pe partener, case, stocuri, 408, bănci, avansuri spre decontare, TVA neexigibilă',
   'recon.asOf': 'La data',
   'recon.none': 'Nicio diferență: contabilitatea e egală cu evidența operativă.',
   'recon.area': 'Zona',
@@ -3798,7 +3921,8 @@ export const ro = {
   'year.closed': 'Anul a fost închis.',
   'year.step.appropriation': '4. Repartizarea profitului (după hotărârea AGA)',
   'year.step.lock': '5. Blocarea anului',
-  'appropriation.hint': 'După închiderea anului, profitul rămas în 1171 se repartizează din hotărârea AGA: dividende (457), rezerve (106x) sau capital (1012). Șablonul scrie nota manuală ciornă, validată apoi din Note contabile.',
+  'appropriation.hint':
+    'După închiderea anului, profitul rămas în 1171 se repartizează din hotărârea AGA: dividende (457), rezerve (106x) sau capital (1012). Șablonul scrie nota manuală ciornă, validată apoi din Note contabile.',
   'appropriation.decision': 'Hotărârea AGA nr. {number} din {date}',
   'appropriation.draft': 'notă ciornă',
   'appropriation.posted': 'nota {number}',
@@ -3935,7 +4059,8 @@ export const ro = {
   'models.simulate': 'Simulează',
   'models.simulationHint': 'Arată liniile pe care le-ar scrie azi contarea pentru documentul notei; e aceeași funcție ca la contarea reală.',
   'models.newModel': 'Model nou',
-  'models.newModelHint': 'Un model pe tip de eveniment. Pentru un document al unui eveniment care are deja model (de exemplu chitanța, în modelul încasărilor), adăugați o variantă modelului existent.',
+  'models.newModelHint':
+    'Un model pe tip de eveniment. Pentru un document al unui eveniment care are deja model (de exemplu chitanța, în modelul încasărilor), adăugați o variantă modelului existent.',
   'models.eventType': 'Tipul de eveniment (numele tehnic)',
   'models.modelName': 'Numele modelului',
   'models.journalPick': 'Jurnalul notelor',
@@ -3943,7 +4068,8 @@ export const ro = {
   'models.createModel': 'Creează modelul',
   'models.modelCreated': 'Modelul de contare a fost creat.',
   'models.newVariant': 'Variantă nouă',
-  'models.newVariantHint': 'Variantele se încearcă în ordinea priorității (numărul mai mic întâi); prima ale cărei condiții se potrivesc face nota. Liniile pornesc de la varianta aleasă.',
+  'models.newVariantHint':
+    'Variantele se încearcă în ordinea priorității (numărul mai mic întâi); prima ale cărei condiții se potrivesc face nota. Liniile pornesc de la varianta aleasă.',
   'models.variantName': 'Numele variantei',
   'models.variantNameExample': 'Chitanță',
   'models.priority': 'Prioritate (1–999)',
@@ -3981,7 +4107,8 @@ export const ro = {
   'roles.currency': 'Monedă',
   'roles.add': '+ Atribuire',
   'roles.saved': 'Conturile implicite au fost salvate.',
-  'roles.ownHint': 'Atribuirile firmei înlocuiesc implicitul instalării pentru rolul lor; condiția pe tipul partenerului alege analiticul (de exemplu 401.02 pentru UE).',
+  'roles.ownHint':
+    'Atribuirile firmei înlocuiesc implicitul instalării pentru rolul lor; condiția pe tipul partenerului alege analiticul (de exemplu 401.02 pentru UE).',
   'roles.partnerHint': 'Analiticul pe categorie se alege singur după tipul partenerului; nu se pune cont pe fiecare partener.',
   'roles.kind.1': 'juridică RO',
   'roles.kind.2': 'juridică UE',
@@ -4137,7 +4264,8 @@ export const ro = {
   'manual.addDebit': '+ Linie debit',
   'manual.addCredit': '+ Linie credit',
   'manual.difference': 'Diferență',
-  'manual.checksHint': 'Conturile ținute de module (clienți, furnizori, stocuri, trezorerie, TVA) cer un drept separat; conturile din clasele 6 și 7 cer centrul de cost.',
+  'manual.checksHint':
+    'Conturile ținute de module (clienți, furnizori, stocuri, trezorerie, TVA) cer un drept separat; conturile din clasele 6 și 7 cer centrul de cost.',
   'manual.partner': 'Partener',
   'manual.alt.title': 'Efect în planurile alternative',
   'manual.alt.unmapped': 'nemapat',
@@ -4217,7 +4345,8 @@ export const ro = {
   'period.yearCreated': 'Anul financiar a fost creat.',
   'period.closedBy': 'închisă de {name} pe {date}',
   'period.means.1': 'Modulele validează documente datate în lună; contabilitatea scrie note.',
-  'period.means.2': 'Închisă operativ: modulele nu mai validează documente datate în lună; contabilitatea mai poate scrie note și le poate conta pe cele din coadă.',
+  'period.means.2':
+    'Închisă operativ: modulele nu mai validează documente datate în lună; contabilitatea mai poate scrie note și le poate conta pe cele din coadă.',
   'period.means.3': 'Închisă: nimic nu se mai scrie în lună până la redeschidere.',
   'period.means.4': 'Blocată odată cu anul financiar, după depunerea situațiilor financiare.',
   'period.softClose': 'Închide operativ',
@@ -4338,13 +4467,16 @@ export const ro = {
   'tax.noPaymentAccount': 'Fără propunere de OP',
   'tax.budgetIban': 'IBAN-ul contului unic al Trezoreriei',
   'tax.saftContact': 'Persoana de contact SAF-T',
-  'tax.saftContactHint': 'Numele complet din antetul fișierelor SAF-T; D406 active nu se generează fără ea, fără telefonul firmei și fără un cont bancar activ.',
+  'tax.saftContactHint':
+    'Numele complet din antetul fișierelor SAF-T; D406 active nu se generează fără ea, fără telefonul firmei și fără un cont bancar activ.',
   'tax.declarantLastName': 'Numele declarantului',
   'tax.declarantFirstName': 'Prenumele declarantului',
   'tax.declarantFunction': 'Funcția declarantului',
   'tax.caen': 'Codul CAEN',
-  'tax.declarantHint': 'Declarantul și codul CAEN al activității principale (patru cifre, nomenclatorul în vigoare) sunt cerute de D101; fără ele fișierul nu se generează.',
-  'tax.paymentHint': 'Cu ambele completate, la depunerea unei declarații cu sumă de plată se propune un OP ciornă către buget; altfel Contabilul șef primește doar notificarea.',
+  'tax.declarantHint':
+    'Declarantul și codul CAEN al activității principale (patru cifre, nomenclatorul în vigoare) sunt cerute de D101; fără ele fișierul nu se generează.',
+  'tax.paymentHint':
+    'Cu ambele completate, la depunerea unei declarații cu sumă de plată se propune un OP ciornă către buget; altfel Contabilul șef primește doar notificarea.',
   'tax.manualRows': 'Rânduri completate manual',
   'tax.manualValue': 'Valoare',
   'tax.manualReason': 'Motiv',
@@ -4386,7 +4518,8 @@ export const ro = {
   'tax.submitted': 'Depunerea a fost înregistrată.',
   'tax.taxDue': 'Impozitul trimestrului: {amount} lei (cota {rate}%)',
   'tax.toFile': 'De depus',
-  'tax.treatmentHint': 'Tratamentul fiscal stă pe cont (deductibil, nedeductibil, protocol, neimpozabil, social, sponsorizare); limitele vin din regulile versionate, iar pierderea fiscală din fișele anuale anterioare.',
+  'tax.treatmentHint':
+    'Tratamentul fiscal stă pe cont (deductibil, nedeductibil, protocol, neimpozabil, social, sponsorizare); limitele vin din regulile versionate, iar pierderea fiscală din fișele anuale anterioare.',
   'tax.showAccounts': 'Conturile',
   'stmt.form.F40': 'F40 Active imobilizate',
   'stmt.form.F30': 'F30 Date informative',
@@ -4405,7 +4538,8 @@ export const ro = {
   'stmt.f40.3': 'Reduceri',
   'stmt.f40.4': 'Din care casări',
   'stmt.f40.5': 'Sold final',
-  'stmt.f30Hint': 'Datele fără sursă contabilă (de exemplu numărul mediu de salariați, F30_0171) se completează pe elementul formularului ANAF, cu motiv. Rezultatul (F30_0011–F30_0032) se completează automat.',
+  'stmt.f30Hint':
+    'Datele fără sursă contabilă (de exemplu numărul mediu de salariați, F30_0171) se completează pe elementul formularului ANAF, cu motiv. Rezultatul (F30_0011–F30_0032) se completează automat.',
   'stmt.element': 'Elementul',
   'stmt.amount': 'Valoarea',
   'stmt.reason': 'Motivul',
@@ -4564,7 +4698,8 @@ export const ro = {
   'rep.addRow': '+ Rând',
   'rep.save': 'Salvează',
   'rep.saved': 'Raportul a fost salvat.',
-  'rep.grammar': 'Formule: SD, SC, SN (solduri), RD, RC (rulaje fără închideri) pe conturi, intervale 701..708 și liste; filtru „| CC=cod” sau „| PR=cod”; rânduri [cod]; MAX, MIN, ABS.',
+  'rep.grammar':
+    'Formule: SD, SC, SN (solduri), RD, RC (rulaje fără închideri) pe conturi, intervale 701..708 și liste; filtru „| CC=cod” sau „| PR=cod”; rânduri [cod]; MAX, MIN, ABS.',
   'menu.warehouses': 'Gestiuni',
   'menu.depots': 'Depozite',
   'inv.warehouses.title': 'Gestiuni',
@@ -4624,7 +4759,8 @@ export const ro = {
   'inv.purpose.returns': 'Retur de la clienți',
   'inv.purpose.packaging': 'Ambalaje SGR',
   'inv.hint.negative': 'Implicit din setările firmei · nu se aplică loturilor și seriilor',
-  'inv.hint.locked': 'Codul, tipul și baza de evaluare nu se mai schimbă după prima mișcare. Pentru alt tip se creează o gestiune nouă și stocul se mută prin transfer.',
+  'inv.hint.locked':
+    'Codul, tipul și baza de evaluare nu se mai schimbă după prima mișcare. Pentru alt tip se creează o gestiune nouă și stocul se mută prin transfer.',
   'inv.validation.code': 'Codul are 1–20 de caractere: litere, cifre, „.”, „_”, „/” sau „-”.',
   'inv.validation.thirdParty': 'Alegeți partenerul care deține sau păstrează bunurile.',
   'inv.validation.priceList': 'Magazinul la preț cu amănuntul cere lista de prețuri.',
@@ -4724,7 +4860,8 @@ export const ro = {
   'inv.doc.CI': 'Intrare în custodie',
   'inv.doc.CE': 'Ieșire din custodie',
   'inv.doc.RC': 'Intrare din recuperări (NIR-REC)',
-  'inv.doc.rcHint': 'Intrarea din recuperări vine din casarea unui mijloc fix sau a unor obiecte de inventar și se validează la data documentului (cu dreptul de antedatare). Nu se modifică și nu se anulează aici; stornarea se face odată cu casarea.',
+  'inv.doc.rcHint':
+    'Intrarea din recuperări vine din casarea unui mijloc fix sau a unor obiecte de inventar și se validează la data documentului (cu dreptul de antedatare). Nu se modifică și nu se anulează aici; stornarea se face odată cu casarea.',
   'inv.doc.new': '+ {type}',
   'inv.doc.empty': 'Niciun document nu corespunde filtrului.',
   'inv.doc.select': 'Alegeți un document din listă sau creați unul nou.',
@@ -4978,7 +5115,8 @@ export const ro = {
   'inv.exp.action.discount': 'Reducere de preț',
   'inv.exp.action.priority': 'Vânzare cu prioritate',
   'inv.exp.empty': 'Niciun lot nu expiră în orizontul ales.',
-  'inv.exp.note': 'Lotul cu dată limită de consum trece automat în starea Expirat la 00:05 și poate ieși doar prin casare sau retur. Cel cu durabilitate minimală rămâne în stoc, dar vânzarea după termen cere dreptul „Vânzare după data durabilității minimale”.',
+  'inv.exp.note':
+    'Lotul cu dată limită de consum trece automat în starea Expirat la 00:05 și poate ieși doar prin casare sau retur. Cel cu durabilitate minimală rămâne în stoc, dar vânzarea după termen cere dreptul „Vânzare după data durabilității minimale”.',
   'inv.prop.subtitle': 'Propunerea FEFO pentru o ieșire, cu condițiile clientului, la data livrării',
   'inv.prop.qty': 'Cantitatea',
   'inv.prop.customer': 'Client (opțional)',
@@ -4995,7 +5133,8 @@ export const ro = {
   'inv.prop.notNeeded': 'nu e nevoie',
   'inv.prop.total': 'Total',
   'inv.prop.short': 'lipsesc {qty}',
-  'inv.prop.note': 'Se poate alege alt lot decât cel propus; atunci documentul cere un motiv, iar la validare se verifică din nou starea, cantitatea și zilele rămase.',
+  'inv.prop.note':
+    'Se poate alege alt lot decât cel propus; atunci documentul cere un motiv, iar la validare se verifică din nou starea, cantitatea și zilele rămase.',
   'inv.serial.subtitle': 'Bucățile urmărite pe serie: starea, locul, clientul, garanția, istoricul',
   'inv.serial.search': 'Serie, IMEI, client…',
   'inv.serial.empty': 'Nu sunt serii pentru filtrele alese.',
@@ -5066,7 +5205,8 @@ export const ro = {
   'inv.recall.outcome.returned': 'Returnat',
   'inv.recall.outcome.destroyed': 'Distrus la client',
   'inv.recall.outcome.none': 'Nu mai are',
-  'inv.recall.closeRule': 'Retragerea se închide când stocul loturilor ajunge la 0 și fiecare client are un rezultat notat. Lotul rămâne Retras și după închidere.',
+  'inv.recall.closeRule':
+    'Retragerea se închide când stocul loturilor ajunge la 0 și fiecare client are un rezultat notat. Lotul rămâne Retras și după închidere.',
   'inv.recall.hint': 'Validarea publică RetragereValidata',
   'inv.recall.validate': 'Validează retragerea',
   'inv.recall.close': 'Închide retragerea',
@@ -5411,7 +5551,8 @@ export const ro = {
   'inv.diff.choosePlus': 'Plusul',
   'inv.diff.addPair': 'Adaugă perechea',
   'inv.diff.pairSaved': 'Perechea a fost salvată.',
-  'inv.diff.pairsHint': 'Compensarea se face doar între sortimente din aceeași grupă de confuzie aprobată, în cantitate egală; pe același SKU e corecție de lot.',
+  'inv.diff.pairsHint':
+    'Compensarea se face doar între sortimente din aceeași grupă de confuzie aprobată, în cantitate egală; pe același SKU e corecție de lot.',
   'inv.fin.subtitle': 'Verificările, documentele generate și semnăturile, înainte de înregistrarea diferențelor',
   'inv.fin.finalize': 'Finalizează inventarul',
   'inv.fin.done': 'Inventarul a fost finalizat; diferențele sunt înregistrate.',
@@ -5566,7 +5707,8 @@ export const ro = {
   'inv.cfg.buckets.duplicate': 'Două intervale încep în aceeași zi.',
   'inv.cfg.buckets.count': 'Între 1 și 10 intervale.',
   'inv.cfg.buckets.pct': 'Procentul de depreciere este între 0 și 100.',
-  'inv.cfg.declarationsPending': 'Pragurile Intrastat, procentul de transport și codurile SAF-T ale tipurilor de mișcare vin cu D406 stocuri și Intrastat (de făcut).',
+  'inv.cfg.declarationsPending':
+    'Pragurile Intrastat, procentul de transport și codurile SAF-T ale tipurilor de mișcare vin cu D406 stocuri și Intrastat (de făcut).',
   // 02.05, S7.5: rapoartele de stoc.
   'menu.stockReports': 'Rapoarte de stoc',
   'menu.stockBalance': 'Balanța de stocuri',
@@ -5723,7 +5865,8 @@ export const ro = {
   'purch.cfg.hours': 'ore',
   'purch.cfg.saved': 'Setările de achiziții au fost salvate.',
   'purch.perfcfg.title': 'Performanța furnizorilor',
-  'purch.perfcfg.subtitle': 'Ponderile scorului, pragurile claselor, fereastra livrării la timp și campania de evaluare. Se aplică la următorul calcul al performanței.',
+  'purch.perfcfg.subtitle':
+    'Ponderile scorului, pragurile claselor, fereastra livrării la timp și campania de evaluare. Se aplică la următorul calcul al performanței.',
   'purch.perfcfg.saved': 'Setările performanței au fost salvate.',
   'purch.perfcfg.score': 'Scorul',
   'purch.perfcfg.weightDelivery': 'Livrare',
@@ -5768,7 +5911,8 @@ export const ro = {
   'purch.perfcfg.err.weights': 'Ponderile trebuie să dea împreună 100.',
   'purch.perfcfg.err.classes': 'Pragul clasei B trebuie să fie sub pragul clasei A.',
   'purch.perfcfg.criteria': 'Criteriile manuale ale evaluării',
-  'purch.perfcfg.criteriaHelp': 'Fiecare criteriu se notează 1–5 în evaluare. Un criteriu folosit nu se șterge, se dezactivează; evaluările deja create își păstrează criteriile.',
+  'purch.perfcfg.criteriaHelp':
+    'Fiecare criteriu se notează 1–5 în evaluare. Un criteriu folosit nu se șterge, se dezactivează; evaluările deja create își păstrează criteriile.',
   'purch.perfcfg.criteriaSaved': 'Criteriile de evaluare au fost salvate.',
   'purch.perfcfg.col.code': 'Cod',
   'purch.perfcfg.col.name': 'Criteriu',
@@ -5821,7 +5965,8 @@ export const ro = {
   'purch.cfg.orders': 'Comenzi la furnizor',
   'purch.cfg.days': 'zile',
   'purch.cfg.sendMode': 'Trimiterea comenzii',
-  'purch.cfg.sendModeHelp': 'La cerere: achizitorul trimite comanda aprobată. Automat: comanda pleacă la ultima aprobare, dacă furnizorul are canal de trimitere.',
+  'purch.cfg.sendModeHelp':
+    'La cerere: achizitorul trimite comanda aprobată. Automat: comanda pleacă la ultima aprobare, dacă furnizorul are canal de trimitere.',
   'purch.cfg.sendMode.1': 'La cerere',
   'purch.cfg.sendMode.2': 'Automat după aprobare',
   'purch.cfg.confirmationRequired': 'Confirmarea furnizorului e cerută',
@@ -5839,7 +5984,8 @@ export const ro = {
   'purch.cfg.autoLearnHelp': 'Potrivirea confirmată manual se salvează în catalogul furnizorului.',
   'purch.cfg.autoDraft': 'Ciornă automată',
   'purch.cfg.autoDraftHelp': 'Factura potrivită complet devine ciornă fără să aștepte în inbox.',
-  'purch.cfg.precedence': 'Precedența: tranzacție → furnizor → firmă. Carantina la recepție o cere modelul articolului (Stocuri), nu firma. Modificările intră în audit.',
+  'purch.cfg.precedence':
+    'Precedența: tranzacție → furnizor → firmă. Carantina la recepție o cere modelul articolului (Stocuri), nu firma. Modificările intră în audit.',
   'menu.purchaseOrders': 'Comenzi',
   'purch.order.title': 'Comenzi la furnizori',
   'purch.order.subtitle': 'Comenzile deschise, cu ce e de aprobat, de trimis, de confirmat și ce întârzie.',
@@ -5857,7 +6003,8 @@ export const ro = {
   'purch.order.count': '{count} comenzi deschise · {total}',
   'purch.order.count.one': '1 comandă deschisă · {total}',
   'purch.order.count.zero': 'Nicio comandă deschisă.',
-  'purch.order.note': '„Primit” și „Facturat” se calculează din legături (NIR-uri și facturi), separat. Jobul zilnic trimite reamintirile către furnizori și notifică achizitorul.',
+  'purch.order.note':
+    '„Primit” și „Facturat” se calculează din legături (NIR-uri și facturi), separat. Jobul zilnic trimite reamintirile către furnizori și notifică achizitorul.',
   'purch.order.col.order': 'Comandă',
   'purch.order.col.supplier': 'Furnizor',
   'purch.order.col.status': 'Stare',
@@ -5954,7 +6101,8 @@ export const ro = {
   'purch.order.stepDone': 'aprobat',
   'purch.order.stepWaiting': 'în așteptare',
   'purch.order.stepNext': 'urmează',
-  'purch.order.approverNote': 'Aprobatorul nu modifică liniile comenzii. Dacă ceva trebuie schimbat, returnează comanda cu un comentariu; achizitorul o corectează și o retrimite.',
+  'purch.order.approverNote':
+    'Aprobatorul nu modifică liniile comenzii. Dacă ceva trebuie schimbat, returnează comanda cu un comentariu; achizitorul o corectează și o retrimite.',
   'purch.order.comment': 'Comentariu',
   'purch.order.commentNeeded': 'Returnarea și respingerea cer un comentariu.',
   'purch.order.decided.1': 'Comanda a fost aprobată.',
@@ -5988,7 +6136,8 @@ export const ro = {
   'purch.order.send.confirmationOptional': 'nu e cerută: trimiterea ține loc de confirmare',
   'purch.order.send.noEmail': 'fără adresă',
   'purch.order.send.offline': 'fără email',
-  'purch.order.send.offlineNote': 'Furnizorul nu are adresă de email: comanda se marchează doar trimisă, fără email, iar PDF-ul rămâne pe comandă. Transmite-o furnizorului pe alt canal sau completează adresa de email și trimite din nou.',
+  'purch.order.send.offlineNote':
+    'Furnizorul nu are adresă de email: comanda se marchează doar trimisă, fără email, iar PDF-ul rămâne pe comandă. Transmite-o furnizorului pe alt canal sau completează adresa de email și trimite din nou.',
   'purch.order.send.markSent': 'Marchează ca trimisă',
   'purch.order.send.noAttachment': 'fără email; PDF-ul se păstrează pe comandă',
   'purch.order.edit.supplierEmail': 'Email furnizor',
@@ -6017,11 +6166,13 @@ export const ro = {
   'purch.order.confirm.backlogDate': 'Restanța pe',
   'purch.order.confirm.accept': 'Acceptă',
   'purch.order.confirm.contest': 'Contestă',
-  'purch.order.confirm.rules': 'Restul închis dispare din stocul proiectat și din necesar; „Restanță” îl lasă pe o livrare nouă, neconfirmată. O dată mai târzie mută proiectatul pe data confirmată. Un preț acceptat peste toleranță trece printr-o revizie.',
+  'purch.order.confirm.rules':
+    'Restul închis dispare din stocul proiectat și din necesar; „Restanță” îl lasă pe o livrare nouă, neconfirmată. O dată mai târzie mută proiectatul pe data confirmată. Un preț acceptat peste toleranță trece printr-o revizie.',
   'purch.order.confirm.received': 'Confirmarea primită',
   'purch.order.confirm.supplierRef': 'Numărul lor de confirmare',
   'purch.order.confirm.journal': 'Jurnalul păstrează fiecare confirmare; dacă furnizorul revine cu altă dată, o înregistrezi la fel.',
-  'purch.order.confirm.needsDecision': 'Salvarea cere o decizie pe fiecare diferență, iar cantitățile și prețurile trebuie să fie valide (cantitatea confirmată nu depășește cea comandată).',
+  'purch.order.confirm.needsDecision':
+    'Salvarea cere o decizie pe fiecare diferență, iar cantitățile și prețurile trebuie să fie valide (cantitatea confirmată nu depășește cea comandată).',
   'purch.order.confirm.cancel': 'Renunță',
   'purch.order.confirm.save': 'Salvează confirmarea',
   'purch.order.confirm.saved': 'Confirmarea a fost salvată.',
@@ -6037,7 +6188,8 @@ export const ro = {
   'purch.order.rev.withReapproval': 'cu reaprobare',
   'purch.order.rev.noReapproval': 'fără reaprobare',
   'purch.order.rev.notSentYet': 'nu s-a trimis furnizorului',
-  'purch.order.rev.note': 'Fiecare revizie păstrează instantaneul versiunii anterioare. Furnizorul lucrează pe ultima versiune trimisă, până la aprobare. Fără reaprobare: data, nota, scăderea cantității sau a prețului, închiderea unei linii. Cu reaprobare: creșterea valorii peste toleranță, o linie nouă.',
+  'purch.order.rev.note':
+    'Fiecare revizie păstrează instantaneul versiunii anterioare. Furnizorul lucrează pe ultima versiune trimisă, până la aprobare. Fără reaprobare: data, nota, scăderea cantității sau a prețului, închiderea unei linii. Cu reaprobare: creșterea valorii peste toleranță, o linie nouă.',
   'purch.order.rev.compare': 'Comparație',
   'purch.order.rev.from': 'De la revizia',
   'purch.order.rev.to': 'la revizia',
@@ -6052,12 +6204,14 @@ export const ro = {
   'purch.order.rev.lineField': 'Linia {line} · {field}',
   'purch.order.rev.none': 'Comanda nu a fost revizuită încă.',
   'purch.order.rev.noDifference': 'Versiunile alese sunt identice.',
-  'purch.order.rev.reapproval': 'Valoarea crește de la {before} la {after} lei, peste valoarea aprobată ({approved}) cu toleranța firmei: comanda cere reaprobare și nu se retrimite până la aprobare.',
+  'purch.order.rev.reapproval':
+    'Valoarea crește de la {before} la {after} lei, peste valoarea aprobată ({approved}) cu toleranța firmei: comanda cere reaprobare și nu se retrimite până la aprobare.',
   'purch.order.rev.back': 'Înapoi la comandă',
   'purch.order.rev.withdraw': 'Retrage revizia',
   'purch.order.rev.withdrawn': 'Revizia a fost retrasă.',
   'purch.order.rev.new': 'Revizie nouă',
-  'purch.order.rev.formNote': 'Cantitatea și prețul liniilor, data cerută și motivul. O linie cu mai multe livrări își păstrează cantitatea; furnizorul, moneda și gestiunea nu se schimbă.',
+  'purch.order.rev.formNote':
+    'Cantitatea și prețul liniilor, data cerută și motivul. O linie cu mai multe livrări își păstrează cantitatea; furnizorul, moneda și gestiunea nu se schimbă.',
   'purch.order.rev.reason': 'Motivul reviziei',
   'purch.order.rev.requestedDate': 'Data cerută',
   'purch.order.rev.multiDelivery': 'Linia are mai multe livrări; cantitatea nu se schimbă aici.',
@@ -6097,7 +6251,8 @@ export const ro = {
   'purch.order.edit.currencyChanged': 'Prețurile liniilor nu se convertesc: verificați-le în noua monedă.',
   'purch.order.edit.estimateLabel': 'Total estimat fără TVA',
   'purch.order.edit.estimateNote': '{count} din {lines} linii cu preț; valorile oficiale le calculează serverul',
-  'purch.order.edit.priceNote': 'Prețul gol se completează din lista furnizorului sau din ultimul preț; un preț introdus manual peste cel propus, peste toleranță, cere motiv. Livrarea unei linii noi e la data cerută din antet. Valorile le calculează serverul.',
+  'purch.order.edit.priceNote':
+    'Prețul gol se completează din lista furnizorului sau din ultimul preț; un preț introdus manual peste cel propus, peste toleranță, cere motiv. Livrarea unei linii noi e la data cerută din antet. Valorile le calculează serverul.',
   'purch.order.edit.err.order': 'Data cerută nu poate fi înaintea datei comenzii.',
   'purch.order.edit.err.invalid': 'Valoarea nu este validă.',
   'purch.order.edit.err.noLines': 'Comanda trebuie să aibă cel puțin o linie.',
@@ -6161,7 +6316,8 @@ export const ro = {
   'purch.price.qty': 'Cantitate',
   'purch.price.orderDate': 'Data comenzii',
   'purch.price.propose': 'Propune prețul',
-  'purch.price.draftNote': 'Lista e ciornă: simularea folosește numai listele active (sau expirate, pentru date din trecut). Activați lista ca să vedeți prețul propus din ea.',
+  'purch.price.draftNote':
+    'Lista e ciornă: simularea folosește numai listele active (sau expirate, pentru date din trecut). Activați lista ca să vedeți prețul propus din ea.',
   'purch.price.noPriceDraft': 'Nu există preț: lista curentă e ciornă și nu este luată în calcul. Activați-o și reluați simularea.',
   'purch.price.noPrice': 'Nu există preț pentru această combinație: linia rămâne fără preț.',
   'purch.price.discountOf': 'reducere {pct} %',
@@ -6169,7 +6325,8 @@ export const ro = {
   'purch.price.source.1': 'contract-cadru',
   'purch.price.source.2': 'listă de prețuri',
   'purch.price.source.3': 'ultimul preț de achiziție',
-  'purch.price.order': 'Ordinea propunerii: contract-cadru → lista activă la data comenzii, cu cel mai mare prag ≤ cantitatea → ultimul preț de achiziție → fără preț. Prețul din listă nu schimbă costul din stoc.',
+  'purch.price.order':
+    'Ordinea propunerii: contract-cadru → lista activă la data comenzii, cu cel mai mare prag ≤ cantitatea → ultimul preț de achiziție → fără preț. Prețul din listă nu schimbă costul din stoc.',
   'purch.import.template': 'Șablon Excel',
   'purch.import.choose': 'Alege fișierul…',
   'purch.import.check': 'Verifică',
@@ -6228,7 +6385,8 @@ export const ro = {
   'purch.cat.saved': 'Rândul de catalog a fost salvat.',
   'purch.cat.importExcel': 'Import Excel',
   'purch.cat.importTitle': 'Import Excel în catalog',
-  'purch.cat.importHelp': 'Fișierul poate conține mai mulți furnizori. „Verifică” nu scrie nimic; „Importă” scrie rândurile valide, iar reluarea fișierului actualizează rândurile existente.',
+  'purch.cat.importHelp':
+    'Fișierul poate conține mai mulți furnizori. „Verifică” nu scrie nimic; „Importă” scrie rândurile valide, iar reluarea fișierului actualizează rândurile existente.',
   'purch.cat.learnedNote': 'Rând învățat la potrivirea unei linii confirmate manual; poate fi completat sau dezactivat.',
   'purch.cat.f.code': 'Cod la furnizor',
   'purch.cat.f.name': 'Denumire la furnizor',
@@ -6239,7 +6397,8 @@ export const ro = {
   'purch.cat.f.allCompanies': 'Valabil în toate firmele',
   'purch.cat.err.identity': 'Completați codul, denumirea sau GTIN-ul furnizorului.',
   'purch.cat.err.gtin': 'GTIN-ul are 8–14 cifre.',
-  'purch.cat.rule.help': 'Pentru liniile fără cod (servicii, chirii, utilități): tipar simplu pe denumire, cu * pentru orice text, de exemplu „Chirie * contract 12/2024*”. Se aplică în ordinea priorității.',
+  'purch.cat.rule.help':
+    'Pentru liniile fără cod (servicii, chirii, utilități): tipar simplu pe denumire, cu * pentru orice text, de exemplu „Chirie * contract 12/2024*”. Se aplică în ordinea priorității.',
   'purch.cat.rule.none': 'Nicio regulă de potrivire.',
   'purch.cat.rule.pattern': 'Tipar',
   'purch.cat.rule.patternExample': 'de exemplu: Chirie * contract 12/2024*',
@@ -6249,7 +6408,8 @@ export const ro = {
   'purch.cat.rule.add': 'Regulă nouă',
   'purch.cat.rule.saved': 'Regula a fost salvată.',
   'purch.cat.rule.deleted': 'Regula a fost ștearsă.',
-  'purch.cat.uom.help': 'Unii furnizori trimit alt cod de UM decât cel așteptat (de exemplu H87 pentru un bax). Maparea pe furnizor are prioritate față de codul UN/ECE din Nucleu.',
+  'purch.cat.uom.help':
+    'Unii furnizori trimit alt cod de UM decât cel așteptat (de exemplu H87 pentru un bax). Maparea pe furnizor are prioritate față de codul UN/ECE din Nucleu.',
   'purch.cat.uom.none': 'Nicio mapare de UM.',
   'purch.cat.uom.supplierCode': 'Cod UM la furnizor',
   'purch.cat.uom.ours': 'UM la noi',
@@ -6317,14 +6477,16 @@ export const ro = {
   'purch.receipt.today.openOrder': 'Deschide comanda',
   'purch.receipt.today.kpi.working': 'NIR în lucru',
   'purch.receipt.today.kpi.workingDetail': '{counting} în numărare',
-  'purch.receipt.today.empty': 'Nimic de recepționat acum: nicio comandă așteptată, niciun aviz sosit, niciun NIR în lucru. Începeți cu un aviz sau cu un NIR nou.',
+  'purch.receipt.today.empty':
+    'Nimic de recepționat acum: nicio comandă așteptată, niciun aviz sosit, niciun NIR în lucru. Începeți cu un aviz sau cu un NIR nou.',
   'purch.receipt.today.recent': 'NIR validate recent',
   'purch.receipt.today.recentNone': 'Nu există încă NIR validate.',
   'purch.receipt.today.col.date': 'Data',
   'purch.receipt.today.col.invoiced': 'Facturat',
   'purch.receipt.today.none': 'Nimic de recepționat pentru filtrul ales.',
   'purch.receipt.today.count': '{rows} rânduri · {notes} avize sosite · {orders} comenzi așteptate',
-  'purch.receipt.today.note': 'Lista pornește din comenzile cu livrare așteptată, din avizele înregistrate și din NIR-urile în lucru. Carantina loturilor e o stare din Stocuri.',
+  'purch.receipt.today.note':
+    'Lista pornește din comenzile cu livrare așteptată, din avizele înregistrate și din NIR-urile în lucru. Carantina loturilor e o stare din Stocuri.',
   'purch.receipt.today.lots': 'Deschide loturile',
   'purch.receipt.wizard.docNo': 'Numărul avizului furnizorului',
   'purch.receipt.wizard.docDate': 'Data avizului',
@@ -6409,7 +6571,8 @@ export const ro = {
   'purch.receipt.diff.auto': 'calculată',
   'purch.receipt.diff.save': 'Salvează deciziile',
   'purch.receipt.diff.saved': 'Deciziile au fost salvate.',
-  'purch.receipt.diff.note': 'Refuzul scoate cantitatea din stoc; lipsa reclamată și refuzurile cer comisie, după setările recepției. Restul comenzii rămâne deschis.',
+  'purch.receipt.diff.note':
+    'Refuzul scoate cantitatea din stoc; lipsa reclamată și refuzurile cer comisie, după setările recepției. Restul comenzii rămâne deschis.',
   'purch.receipt.role.1': 'Președinte',
   'purch.receipt.role.2': 'Membru',
   'purch.receipt.role.3': 'Delegat extern',
@@ -6467,7 +6630,8 @@ export const ro = {
   'purch.receipt.act.return': 'Retur la furnizor',
   'purch.receipt.serviceConfirmation': 'Confirmare de prestare (servicii, fără stoc)',
   'purch.cfg.receiveServices': 'Confirmarea serviciilor pe NIR',
-  'purch.cfg.receiveServicesHelp': 'Liniile de servicii ale comenzii se confirmă pe un NIR separat, fără stoc; cheltuiala intră pe 408 în luna prestării. Altfel serviciile le preia factura.',
+  'purch.cfg.receiveServicesHelp':
+    'Liniile de servicii ale comenzii se confirmă pe un NIR separat, fără stoc; cheltuiala intră pe 408 în luna prestării. Altfel serviciile le preia factura.',
   'purch.receipt.retail.title': 'La amănunt (prețul de vânzare al gestiunii)',
   'purch.receipt.retail.price': 'Preț cu TVA',
   'purch.receipt.retail.amount': 'Valoare la amănunt',
@@ -6530,7 +6694,8 @@ export const ro = {
   'purch.receipt.manual.driver': 'Șofer',
   'purch.receipt.manual.notes': 'Observații',
   'purch.receipt.manual.qty': 'Cantitate',
-  'purch.receipt.manual.receiptHint': 'Prețul gol se propune din lista furnizorului. Cantitatea se numără și se acceptă pe fișa NIR-ului; fără document al furnizorului, validarea cere dreptul special.',
+  'purch.receipt.manual.receiptHint':
+    'Prețul gol se propune din lista furnizorului. Cantitatea se numără și se acceptă pe fișa NIR-ului; fără document al furnizorului, validarea cere dreptul special.',
   'purch.receipt.manual.noteHint': 'Lotul și termenul declarate pe aviz se propun pe rândul de urmărire al NIR-ului.',
   'purch.receipt.manual.receiptSaved': 'NIR-ul manual a fost salvat în ciornă.',
   'purch.receipt.manual.noteSaved': 'Avizul manual a fost înregistrat.',
@@ -6720,7 +6885,8 @@ export const ro = {
   'purch.imp.component': 'Componentă',
   'purch.imp.countries': 'Țări (coduri ISO, despărțite prin virgulă)',
   'purch.imp.customsEdit': 'Modifică DVI-ul',
-  'purch.imp.customsHint': 'Lăsați taxa vamală, antidumpingul sau TVA-ul goale ca să fie calculate din ratele vamale; o valoare scrisă din DVI se păstrează și se compară cu cea propusă.',
+  'purch.imp.customsHint':
+    'Lăsați taxa vamală, antidumpingul sau TVA-ul goale ca să fie calculate din ratele vamale; o valoare scrisă din DVI se păstrează și se compară cu cea propusă.',
   'purch.imp.customsSaved': 'DVI-ul a fost salvat.',
   'purch.imp.description': 'Descriere',
   'purch.imp.dispatch': 'Țara de expediere',
@@ -6846,7 +7012,8 @@ export const ro = {
   'nomen.cn.su': 'UM suplimentară',
   'nomen.cn.review': 'Coduri NC8 de revizuit',
   'menu.addressCity': 'Adrese fără localitate SIRUTA',
-  'addressCity.intro': 'Adresele din România care nu au putut fi legate automat de nomenclatorul SIRUTA. Alegeți propunerea potrivită sau căutați altă localitate din județ.',
+  'addressCity.intro':
+    'Adresele din România care nu au putut fi legate automat de nomenclatorul SIRUTA. Alegeți propunerea potrivită sau căutați altă localitate din județ.',
   'addressCity.organization': 'Organizația firmei curente',
   'addressCity.partners': 'Parteneri',
   'addressCity.owner': 'Firmă sau partener',
@@ -6893,7 +7060,8 @@ export const ro = {
   'nomen.ins.rejectReason': 'Respinsă la revizuire',
   'nomen.ins.rejected': 'Propunerea a fost respinsă.',
   'nomen.ins.apply': 'Aplică selecția',
-  'nomen.ins.applyConfirm': 'Aplicați deciziile în nomenclatoare? Codurile acceptate se actualizează pe articole și pe variante; operația nu se poate anula din ecran.',
+  'nomen.ins.applyConfirm':
+    'Aplicați deciziile în nomenclatoare? Codurile acceptate se actualizează pe articole și pe variante; operația nu se poate anula din ecran.',
   'nomen.ins.applied': 'Propunerile acceptate au fost aplicate.',
   'nomen.ins.change.1': 'Nou',
   'nomen.ins.change.2': 'Eliminat',
@@ -7068,7 +7236,8 @@ export const ro = {
   'purch.rfq.quotations': 'Oferte primite',
   'purch.form.newRequest': 'Referat nou',
   'purch.form.editRequest': 'Modificarea referatului',
-  'purch.form.requestSubtitle': 'Ciorna se trimite la aprobare din fișa referatului; prețul estimat al liniilor din catalog îl propune serverul dacă rămâne gol.',
+  'purch.form.requestSubtitle':
+    'Ciorna se trimite la aprobare din fișa referatului; prețul estimat al liniilor din catalog îl propune serverul dacă rămâne gol.',
   'purch.form.requestHint': 'Linia fără articol din catalog cere descrierea, felul bunului, unitatea de măsură și prețul estimat.',
   'purch.form.requestSaved': 'Referatul a fost salvat.',
   'purch.form.notDraft': 'Se modifică doar referatul în ciornă.',
@@ -7172,7 +7341,8 @@ export const ro = {
   'purch.cmp.rating': 'rating',
   'purch.cmp.reason': 'Motiv',
   'purch.cmp.quotes': '{count} oferte',
-  'purch.cmp.hint': 'Prețul comparabil e în lei fără TVA, pe UM de bază, cu reducerea, cursul BNR al zilei și transportul repartizat pe valoarea liniilor atribuite aceluiași furnizor. Motivul e obligatoriu când nu alegeți cea mai bună ofertă sau când, peste prag, sunt prea puține oferte.',
+  'purch.cmp.hint':
+    'Prețul comparabil e în lei fără TVA, pe UM de bază, cu reducerea, cursul BNR al zilei și transportul repartizat pe valoarea liniilor atribuite aceluiași furnizor. Motivul e obligatoriu când nu alegeți cea mai bună ofertă sau când, peste prag, sunt prea puține oferte.',
   'purch.rules.requests': 'Referate',
   'purch.rules.orders': 'Comenzi',
   'purch.rules.level': 'Nivel',
@@ -7189,7 +7359,8 @@ export const ro = {
   'purch.rules.addUser': 'Adaugă un aprobator…',
   'purch.rules.removeUser': 'Elimină aprobatorul {name}',
   'purch.rules.costCenterHint': 'Responsabilul centrului de cost al documentului.',
-  'purch.rules.invalid': 'Corectați regulile marcate: rolul ales, destui utilizatori pentru minim, niveluri consecutive de la 1 (cel mult 3) și praguri crescătoare.',
+  'purch.rules.invalid':
+    'Corectați regulile marcate: rolul ales, destui utilizatori pentru minim, niveluri consecutive de la 1 (cel mult 3) și praguri crescătoare.',
   'purch.rules.empty': 'Nicio regulă: documentele se aprobă automat la trimitere.',
   'purch.rules.save': 'Salvează regulile',
   'purch.rules.saved': 'Regulile au fost salvate.',
@@ -7378,9 +7549,11 @@ export const ro = {
   'purch.analysis.alternatives': 'Alternative în catalog',
   'purch.analysis.noDependency': 'Niciun articol dependent de un singur furnizor.',
   'purch.analysis.comparison': 'Comparație cu anul trecut',
-  'purch.reports.periodHint': 'Perioada se aplică exportului. Fără ea, fiecare raport are perioada lui: ultimele 12 luni, iar rapoartele de stare (comenzi deschise, referate în aprobare, liste care expiră, importuri deschise) arată situația curentă.',
+  'purch.reports.periodHint':
+    'Perioada se aplică exportului. Fără ea, fiecare raport are perioada lui: ultimele 12 luni, iar rapoartele de stare (comenzi deschise, referate în aprobare, liste care expiră, importuri deschise) arată situația curentă.',
   'purch.analysis.priceHistory': 'Istoricul prețurilor',
-  'purch.analysis.priceHistoryHint': 'Alegeți articolul: prețul facturat pe furnizori și, punctat, costul complet din recepții (cu cheltuielile de achiziție), în lei pe UM de bază, fără TVA.',
+  'purch.analysis.priceHistoryHint':
+    'Alegeți articolul: prețul facturat pe furnizori și, punctat, costul complet din recepții (cu cheltuielile de achiziție), în lei pe UM de bază, fără TVA.',
   'purch.analysis.priceHistoryChart': 'Graficul istoricului de prețuri al articolului ales',
   'purch.analysis.pricePerUnit': 'Lei / UM de bază',
   'purch.analysis.fullCostOf': '{supplier} · cost complet',
@@ -7400,7 +7573,8 @@ export const ro = {
   'purch.analysis.previous': 'Anul trecut',
   'purch.analysis.delta': 'Diferența',
   'purch.analysis.paymentTerms': 'Termenul mediu de plată',
-  'purch.analysis.paymentTermsHint': 'Zile de la data facturii, ponderate cu valoarea: până la scadență (contractual) și până la achitare (real, doar facturile achitate).',
+  'purch.analysis.paymentTermsHint':
+    'Zile de la data facturii, ponderate cu valoarea: până la scadență (contractual) și până la achitare (real, doar facturile achitate).',
   'purch.analysis.termsDays': 'Termen din condiții',
   'purch.analysis.invoices': 'Facturi',
   'purch.analysis.invoiced': 'Facturat',
@@ -7440,7 +7614,8 @@ export const ro = {
   'branch.designatedSeat': 'Sediu desemnat în UAT',
   'branch.kindHint': 'Sucursala are CUI și înmatriculare proprii la registrul comerțului; punctul de lucru este doar mențiune la ORC.',
   'legal.title': 'Structura juridică',
-  'legal.intro': 'Fiecare nod spune ce este și cui îi aparține. Statutul fiscal al sediilor secundare se calculează din numărul de salariați, UAT și sediul desemnat.',
+  'legal.intro':
+    'Fiecare nod spune ce este și cui îi aparține. Statutul fiscal al sediilor secundare se calculează din numărul de salariați, UAT și sediul desemnat.',
   'legal.tag.mother': '[SOCIETATE-MAMĂ]',
   'legal.tag.subsidiaryCompany': '[FILIALĂ a {mother}, {percent}%]',
   'legal.tag.participation': '[PARTICIPAȚIE {percent}% a {holder} în]',
@@ -7813,7 +7988,8 @@ export const ro = {
   'sales.terms.blockHelp': 'Clientul este blocat (comenzile și livrările se opresc indiferent de credit)',
   'sales.terms.blockReason': 'Motivul blocării',
   'sales.terms.blockReasonRequired': 'Motivul blocării este obligatoriu.',
-  'sales.terms.precedence': 'Câmpurile goale se iau de la grupa comercială, apoi de la firmă. Peste {max} de zile termenul primește avertizare (Legea 72/2013).',
+  'sales.terms.precedence':
+    'Câmpurile goale se iau de la grupa comercială, apoi de la firmă. Peste {max} de zile termenul primește avertizare (Legea 72/2013).',
   'sales.exp.limit': 'Limită de credit',
   'sales.exp.noLimit': 'Fără limită',
   'sales.exp.balance': 'Sold de încasat (Finanțe)',
@@ -7845,7 +8021,8 @@ export const ro = {
   'sales.rel.state.2': 'consumată',
   'sales.rel.state.3': 'revocată',
   'sales.rel.state.4': 'expirată',
-  'sales.rel.grantHelp': 'Deblocarea acordată aici acoperă un singur document al clientului, până la valoarea dată, și expiră după valabilitatea din setări. Deblocarea pe un document anume se acordă din comandă.',
+  'sales.rel.grantHelp':
+    'Deblocarea acordată aici acoperă un singur document al clientului, până la valoarea dată, și expiră după valabilitatea din setări. Deblocarea pe un document anume se acordă din comandă.',
   'sales.rel.note': 'O deblocare se consumă o singură dată, în tranzacția documentului pe care îl lasă să treacă.',
   'sales.cust.subtitle': 'Clienții cu condiții în firma curentă; agenții văd doar portofoliul lor.',
   'sales.cust.open': 'Deschide un client',
@@ -7886,7 +8063,8 @@ export const ro = {
   'sales.cat.isListed': 'Articol listat la client',
   'sales.cat.allCompanies': 'Valabil în toate firmele grupului',
   'sales.cat.note': 'Rândurile „învățate” se creează când un operator confirmă potrivirea unei linii din comanda importată.',
-  'sales.dp.hint': 'Punctele de livrare sunt adresele de tip livrare ale clientului; adresele se adaugă în fișa partenerului. Un singur punct implicit pe client.',
+  'sales.dp.hint':
+    'Punctele de livrare sunt adresele de tip livrare ale clientului; adresele se adaugă în fișa partenerului. Un singur punct implicit pe client.',
   'sales.dp.empty': 'Clientul nu are adrese de livrare.',
   'sales.dp.col.address': 'Adresă',
   'sales.dp.col.code': 'Cod punct',
@@ -7932,7 +8110,8 @@ export const ro = {
   'sales.pf.substituteFrom': 'Înlocuire de la',
   'sales.pf.substituteTo': 'Înlocuire până la',
   'sales.pf.substituteNote': 'Înlocuitorul primește comenzile și notificările clienților în perioada dată; pe documente agentul rămâne titularul.',
-  'sales.pf.proposalNote': 'Agentul propus pe un document nou: utilizatorul, dacă e agent și are clientul în portofoliu → agentul principal al clientului → al zonei punctului de livrare → al grupei comerciale. Mutarea unui client nu schimbă documentele deja înregistrate.',
+  'sales.pf.proposalNote':
+    'Agentul propus pe un document nou: utilizatorul, dacă e agent și are clientul în portofoliu → agentul principal al clientului → al zonei punctului de livrare → al grupei comerciale. Mutarea unui client nu schimbă documentele deja înregistrate.',
   'sales.pf.moveHelp': 'Rândurile deschise ale lui {name} se închid în ziua dinaintea datei și se deschid, cu aceleași valori, la agentul ales.',
   'sales.pf.moveTo': 'Către agentul',
   'sales.pf.moveDate': 'De la data',
@@ -8029,7 +8208,8 @@ export const ro = {
   'sales.doc.addDelivery': 'Adaugă livrare',
   'sales.doc.removeDelivery': 'Elimină livrarea',
   'sales.doc.schedulesHelpQuote': 'Livrările cerute de client; fără ele, linia se livrează la data cerută din antet.',
-  'sales.doc.schedulesHelpOrder': 'Livrările cerute; data promisă se calculează la confirmare din disponibilul proiectat. O dată scrisă de mână mai devreme decât calculul cere dreptul de forțare.',
+  'sales.doc.schedulesHelpOrder':
+    'Livrările cerute; data promisă se calculează la confirmare din disponibilul proiectat. O dată scrisă de mână mai devreme decât calculul cere dreptul de forțare.',
   'sales.doc.priceNoteQuote': 'Prețul gol se ia din lista de prețuri la data prețului; un preț scris de mână rămâne garantat la revizie.',
   'sales.doc.priceNoteOrder': 'Prețul gol se ia din lista de prețuri (sau din oferta acceptată); un preț scris de mână poate cere aprobare.',
   'sales.doc.err.invalid': 'Valoare nevalidă.',
@@ -8045,7 +8225,8 @@ export const ro = {
 
   'sales.appr.title': 'Aprobare',
   'sales.appr.waiting': 'Documentul așteaptă aprobarea de nivel {level}.',
-  'sales.appr.help': 'Aprobă un utilizator cu rolul nivelului cerut, altul decât cel care a creat documentul. Respingerea întoarce documentul în ciornă și cere un comentariu.',
+  'sales.appr.help':
+    'Aprobă un utilizator cu rolul nivelului cerut, altul decât cel care a creat documentul. Respingerea întoarce documentul în ciornă și cere un comentariu.',
   'sales.appr.comment': 'Comentariu',
   'sales.appr.approve': 'Aprobă',
   'sales.appr.reject': 'Respinge',
@@ -8206,7 +8387,8 @@ export const ro = {
   'sales.order.editSubtitle': 'Gestiunea și data cerută sunt obligatorii la confirmare; condițiile goale vin din fișa clientului.',
   'sales.order.editLocked': 'Comanda se modifică doar în ciornă; după confirmare faceți o revizie.',
   'sales.order.reviseLocked': 'Revizia se face doar pe o comandă confirmată.',
-  'sales.order.reviseHelp': 'Revizia păstrează un instantaneu; liniile livrate sau facturate nu se pot schimba, iar o creștere peste toleranță cere reaprobare.',
+  'sales.order.reviseHelp':
+    'Revizia păstrează un instantaneu; liniile livrate sau facturate nu se pot schimba, iar o creștere peste toleranță cere reaprobare.',
   'sales.order.customerRef': 'Referința clientului',
   'sales.order.customerRefDate': 'Data comenzii clientului',
   'sales.order.advancePct': 'Avans %',
@@ -8299,7 +8481,8 @@ export const ro = {
   'sales.order.promise.applySplit': 'Aplică împărțirea',
   'sales.order.promise.splitReason': 'Împărțirea livrării după disponibil',
   'sales.order.promise.splitDone': 'Livrarea a fost împărțită după disponibil.',
-  'sales.order.promise.analysisHelp': 'Disponibilul ține cont de cantitatea deja rezervată pentru comandă și de {days} zile de pregătire. La comanda confirmată, împărțirea creează o revizie.',
+  'sales.order.promise.analysisHelp':
+    'Disponibilul ține cont de cantitatea deja rezervată pentru comandă și de {days} zile de pregătire. La comanda confirmată, împărțirea creează o revizie.',
   'sales.order.promise.help': 'Data promisă este prima zi în care disponibilul proiectat al gestiunii acoperă livrarea, plus zilele de pregătire.',
   'sales.order.confirmTitle': 'Confirmarea comenzii {number}',
   'sales.order.confirmSummary': '{partner} · net {net} · total {total} {currency}',
@@ -8443,7 +8626,8 @@ export const ro = {
   'sales.imp.hasHeader': 'Primul rând e antet',
   'sales.imp.active': 'Activ',
   'sales.imp.columns': 'Coloanele (JSON)',
-  'sales.imp.columnsHelp': 'Numărul coloanei (de la 1) pentru fiecare câmp: CustomerOrderRef, CustomerOrderDate, BuyerFiscalCode, BuyerGln, DeliveryGln, RequestedDate, OurCode, Gtin, CustomerCode, Name, UomCode, Qty, UnitPrice. Cantitatea și un cod sau denumirea sunt obligatorii.',
+  'sales.imp.columnsHelp':
+    'Numărul coloanei (de la 1) pentru fiecare câmp: CustomerOrderRef, CustomerOrderDate, BuyerFiscalCode, BuyerGln, DeliveryGln, RequestedDate, OurCode, Gtin, CustomerCode, Name, UomCode, Qty, UnitPrice. Cantitatea și un cod sau denumirea sunt obligatorii.',
 
   'sales.dcfg.title': 'Oferte și comenzi',
   'sales.dcfg.subtitle': 'Valabilitatea ofertelor, data promisă, aprobarea pe valoare, avansul și importul comenzilor.',
@@ -8493,7 +8677,8 @@ export const ro = {
   'sales.dcfg.importPriceTolerancePct': 'Toleranța de preț la import',
   'sales.dcfg.importPriceTolerancePctHelp': 'Diferența admisă între prețul clientului și prețul nostru.',
   'sales.dcfg.rules': 'Regulile de aprobare pe valoare',
-  'sales.dcfg.rulesHelp': 'Fiecare rol confirmă singur până la valoarea netă maximă în lei și zilele de plată peste condiții; peste ele, documentul urcă la nivelul următor.',
+  'sales.dcfg.rulesHelp':
+    'Fiecare rol confirmă singur până la valoarea netă maximă în lei și zilele de plată peste condiții; peste ele, documentul urcă la nivelul următor.',
   'sales.dcfg.role': 'Rol',
   'sales.dcfg.chooseRole': '— alegeți rolul',
   'sales.dcfg.appliesTo': 'Se aplică la',
@@ -8868,10 +9053,12 @@ export const ro = {
   'sales.ret.manual': 'Retur fără aviz (RC-MAN)',
   'sales.ret.manualSub': 'Client: {customer}',
   'sales.ret.deposit': 'Retur ambalaje SGR (RC-SGR)',
-  'sales.ret.depositHelp': 'Ambalaje SGR goale: intră în gestiunea de ambalaje SGR, iar garanția (prețul ambalajului din lista clientului, fără TVA) se creditează pe nota de credit. Nu se primesc mai multe ambalaje decât s-au livrat clientului în fereastra de verificare.',
+  'sales.ret.depositHelp':
+    'Ambalaje SGR goale: intră în gestiunea de ambalaje SGR, iar garanția (prețul ambalajului din lista clientului, fără TVA) se creditează pe nota de credit. Nu se primesc mai multe ambalaje decât s-au livrat clientului în fereastra de verificare.',
   'sales.ret.depositWarehouse': 'Gestiune ambalaje SGR',
   'sales.ret.depositSource': 'Ambalaje SGR, fără aviz',
-  'sales.ret.manualHelp': 'Fără aviz sursă: marfa intră în gestiunea de retur la costul introdus (gol = costul curent al articolului) și nu se creditează pe retur; nota de credit se face pe valoare.',
+  'sales.ret.manualHelp':
+    'Fără aviz sursă: marfa intră în gestiunea de retur la costul introdus (gol = costul curent al articolului) și nu se creditează pe retur; nota de credit se face pe valoare.',
   'sales.ret.warehouse': 'Gestiunea în care revine marfa',
   'sales.ret.currentCost': 'costul curent',
   'sales.ret.policyOverride': 'Excepție de la politică',
@@ -9259,7 +9446,8 @@ export const ro = {
   'sales.icfg.cashPaymentLimitAmount': 'Plafonul (lei)',
   'sales.icfg.cashPaymentLimitAmountHelp': 'Suma maximă încasată numerar de la o persoană juridică pe zi.',
   'sales.erule.title': 'Aplicarea e-Factura',
-  'sales.erule.help': 'Pentru fiecare tip de client, dacă factura se trimite în SPV, de la ce dată. Regulile livrate se pot doar dezactiva; o schimbare a legii se introduce ca regulă nouă cu data de început. Regula firmei are prioritate față de cea livrată.',
+  'sales.erule.help':
+    'Pentru fiecare tip de client, dacă factura se trimite în SPV, de la ce dată. Regulile livrate se pot doar dezactiva; o schimbare a legii se introduce ca regulă nouă cu data de început. Regula firmei are prioritate față de cea livrată.',
   'sales.erule.systemHelp': 'Regulă livrată: se poate doar activa sau dezactiva.',
   'sales.erule.none': 'nu se trimite (nicio regulă în vigoare)',
   'sales.erule.new': '+ Regulă e-Factura',
@@ -9274,7 +9462,8 @@ export const ro = {
   'sales.erule.mode.2': 'După setarea „clienți străini”',
   'sales.erule.legalBasis': 'Temeiul legal',
   'sales.tpl.title': 'Șabloane de scadențe',
-  'sales.tpl.help': 'Plata în tranșe: procentul din suma de plată și zilele de la data facturii. Șablonul se alege pe condițiile clientului. Șabloanele livrate sunt doar de citit.',
+  'sales.tpl.help':
+    'Plata în tranșe: procentul din suma de plată și zilele de la data facturii. Șablonul se alege pe condițiile clientului. Șabloanele livrate sunt doar de citit.',
   'sales.tpl.new': '+ Șablon de scadențe',
   'sales.tpl.lines': 'Tranșe',
   'sales.tpl.line': '{pct}% la {days} zile',
@@ -9293,7 +9482,8 @@ export const ro = {
   'sales.tpl.err.sum': 'Procentele tranșelor trebuie să însumeze exact 100%.',
   'config.tab.publicHolidays': 'Sărbători legale',
   'holiday.title': 'Sărbători legale',
-  'holiday.help': 'Zilele libere legale (Codul muncii, art. 139). Termenul de trimitere e-Factura sare peste ele, ca peste sâmbete și duminici. Anii 2026–2030 sunt livrați; pentru anii următori adăugați Paștele, Rusaliile și zilele nou stabilite prin lege.',
+  'holiday.help':
+    'Zilele libere legale (Codul muncii, art. 139). Termenul de trimitere e-Factura sare peste ele, ca peste sâmbete și duminici. Anii 2026–2030 sunt livrați; pentru anii următori adăugați Paștele, Rusaliile și zilele nou stabilite prin lege.',
   'holiday.year': 'Anul',
   'holiday.date': 'Data',
   'holiday.name': 'Sărbătoarea',
@@ -9385,7 +9575,8 @@ export const ro = {
   'sales.dr.tierBasis.4': 'Valoarea documentului',
   'sales.dr.tier.threshold': 'De la',
   'sales.dr.targets': 'Condiții ({count})',
-  'sales.dr.targetsHelp': 'Fără condiții, regula se aplică tuturor clienților și articolelor. Condițiile de același fel se leagă prin „sau”, cele de feluri diferite prin „și”.',
+  'sales.dr.targetsHelp':
+    'Fără condiții, regula se aplică tuturor clienților și articolelor. Condițiile de același fel se leagă prin „sau”, cele de feluri diferite prin „și”.',
   'sales.dr.target.kind': 'Condiție',
   'sales.dr.target.value': 'Valoare',
   'sales.dr.target.rule': 'Regulă',
@@ -9551,7 +9742,8 @@ export const ro = {
   'sales.pcfg.err.pct': 'Introduceți un procent valid.',
   'sales.pcfg.levels': 'Niveluri de aprobare a excepțiilor de preț',
   'sales.pcfg.levelsNone': 'Nu sunt definite niveluri de aprobare.',
-  'sales.pcfg.levelsHelp': 'Nivelul 0 este plafonul propriu al rolului; nivelurile următoare aprobă excepțiile peste el. Regulile se administrează din Documente › Reguli de aprobare.',
+  'sales.pcfg.levelsHelp':
+    'Nivelul 0 este plafonul propriu al rolului; nivelurile următoare aprobă excepțiile peste el. Regulile se administrează din Documente › Reguli de aprobare.',
   'sales.pcfg.level.manual': 'Discount manual maxim',
   'sales.pcfg.level.total': 'Discount total maxim',
   'sales.pcfg.level.margin': 'Marjă minimă',
@@ -9598,7 +9790,8 @@ export const ro = {
   'sales.an.import.row': 'Rând',
   'sales.an.import.code': 'Cod',
   'sales.an.import.error': 'Eroare',
-  'sales.an.import.help': 'Un rând pune sau înlocuiește ținta dimensiunii și măsurii; valoarea goală o șterge. Clientul se dă prin cod sau CUI. Fișierul se importă numai dacă toate rândurile sunt corecte.',
+  'sales.an.import.help':
+    'Un rând pune sau înlocuiește ținta dimensiunii și măsurii; valoarea goală o șterge. Clientul se dă prin cod sau CUI. Fișierul se importă numai dacă toate rândurile sunt corecte.',
   'sales.an.total': 'Total',
   'sales.an.unassigned': '(neatribuit)',
   'sales.an.final': 'Definitiv',
@@ -9660,11 +9853,13 @@ export const ro = {
   'sales.an.svc.byCustomer': 'Pe client',
   'sales.an.svc.otifShort': 'OTIF',
   'sales.an.svc.fillShort': 'Umplere',
-  'sales.an.margin.subtitle': 'Vânzarea netă, costul și marja pe agent, client, grupă, articol, canal, zonă sau lună. Marja e provizorie până la închiderea lunii.',
+  'sales.an.margin.subtitle':
+    'Vânzarea netă, costul și marja pe agent, client, grupă, articol, canal, zonă sau lună. Marja e provizorie până la închiderea lunii.',
   'sales.an.margin.finalize': 'Marchează definitivă luna {month}',
   'sales.an.margin.finalized': '{rows} rânduri au marja definitivă până în {month}.',
   'sales.an.margin.changes': 'Corecții de cost în perioadă:',
-  'sales.an.margin.help': 'Costul rândurilor provizorii urmează corecțiile din Stocuri; după ce luna e marcată definitivă, o corecție apare ca rând de ajustare în luna ei.',
+  'sales.an.margin.help':
+    'Costul rândurilor provizorii urmează corecțiile din Stocuri; după ce luna e marcată definitivă, o corecție apare ca rând de ajustare în luna ei.',
   'sales.an.adjust.1': 'Recalculare',
   'sales.an.adjust.2': 'Regularizare stoc negativ',
   'sales.an.adjust.3': 'Costuri adăugate',
@@ -9752,7 +9947,8 @@ export const ro = {
   'sales.cr.col.share': 'Pondere',
   'sales.cr.col.cumulative': 'Cumulat',
   'sales.cr.col.class': 'Clasa',
-  'sales.cr.activity.summary': 'Inactiv: fără comandă sau factură de peste {days} zile. În scădere: vânzarea a scăzut cu cel puțin {pct} % față de aceeași perioadă a anului trecut.',
+  'sales.cr.activity.summary':
+    'Inactiv: fără comandă sau factură de peste {days} zile. În scădere: vânzarea a scăzut cu cel puțin {pct} % față de aceeași perioadă a anului trecut.',
   'sales.cr.activity.empty': 'Nu există clienți inactivi sau în scădere.',
   'sales.cr.col.lastOrder': 'Ultima comandă',
   'sales.cr.col.lastInvoice': 'Ultima factură',
@@ -9778,13 +9974,16 @@ export const ro = {
   'sales.cr.promotion': 'promoție',
   'sales.cr.help.orderBook': 'Restul nelivrat al comenzilor confirmate, la valoarea liniei fără TVA și cursul comenzii. Avizele în ciornă nu scad restul.',
   'sales.cr.help.uninvoiced': 'Avizele validate cu rest de facturat, fără consignație și fără avizul intern al facturii.',
-  'sales.cr.help.abc': 'Vânzarea netă din facturi minus notele de credit. Clientul care trece un prag rămâne în clasa pragului. Pragurile se stabilesc în Configurare › Vânzări › Rapoarte și comisioane.',
+  'sales.cr.help.abc':
+    'Vânzarea netă din facturi minus notele de credit. Clientul care trece un prag rămâne în clasa pragului. Pragurile se stabilesc în Configurare › Vânzări › Rapoarte și comisioane.',
   'sales.cr.help.activity': 'Activitatea se măsoară până la sfârșitul perioadei (cel mult azi); comparația e cu aceleași zile ale anului trecut.',
   'sales.cr.help.prices': 'Prețul net în lei pe UM de bază, față de prețul de bază curent din lista în lei a clientului.',
-  'sales.cr.help.promotions': 'Discountul acordat pe comenzile confirmate și pe facturile fără sursă din perioadă; vânzarea și marja vin din facturile perioadei cu linii din documentele cu regula.',
+  'sales.cr.help.promotions':
+    'Discountul acordat pe comenzile confirmate și pe facturile fără sursă din perioadă; vânzarea și marja vin din facturile perioadei cu linii din documentele cu regula.',
   'sales.an.svc.lostTitle': 'Vânzări pierdute pe articol și motiv',
   'sales.an.svc.noLost': 'Nicio linie închisă fără livrare în perioadă.',
-  'sales.an.svc.help': 'O linie livrată integral după data promisă e completă, dar nu la timp. Toleranțele se stabilesc în Configurare › Vânzări › Rapoarte și comisioane.',
+  'sales.an.svc.help':
+    'O linie livrată integral după data promisă e completă, dar nu la timp. Toleranțele se stabilesc în Configurare › Vânzări › Rapoarte și comisioane.',
   'sales.an.trace.subtitle': 'Documentele din amonte și din aval ale unui document de vânzare, cu ce așteaptă fiecare ramură.',
   'sales.an.trace.type': 'Tip document',
   'sales.an.trace.id': 'Număr sau #identificator',
@@ -10017,7 +10216,8 @@ export const ro = {
   'fa.bmf.select': 'Alegeți un bon de mișcare din listă.',
   'fa.bmf.pending': '{count} neprimite',
   'fa.bmf.receiptRequired': 'confirmarea primitorului obligatorie',
-  'fa.bmf.noteHint': 'Locul se schimbă la data bonului; amortizarea lunii merge pe centrul de cost valabil la sfârșitul lunii. Nota contabilă apare numai dacă firma ține analitice de imobilizări pe loc sau gestiune.',
+  'fa.bmf.noteHint':
+    'Locul se schimbă la data bonului; amortizarea lunii merge pe centrul de cost valabil la sfârșitul lunii. Nota contabilă apare numai dacă firma ține analitice de imobilizări pe loc sau gestiune.',
   'fa.bmf.from': 'De la',
   'fa.bmf.to': 'La',
   'fa.bmf.receipt': 'Primire',
@@ -10051,7 +10251,8 @@ export const ro = {
   'fa.bmf.dateRequired': 'Completați data bonului.',
   'fa.bmf.linesRequired': 'Adăugați cel puțin o fișă.',
   'menu.faValueChanges': 'Modernizări',
-  'fa.mvm.subtitle': 'Modernizarea unui bun în funcțiune, din factură sau manuală (producție proprie ori investiție), ca valoare adăugată bunului sau ca componentă nouă.',
+  'fa.mvm.subtitle':
+    'Modernizarea unui bun în funcțiune, din factură sau manuală (producție proprie ori investiție), ca valoare adăugată bunului sau ca componentă nouă.',
   'fa.mvm.new': '+ Modernizare',
   'fa.mvm.empty': 'Nicio modernizare.',
   'fa.mvm.select': 'Alegeți un document din listă.',
@@ -10073,7 +10274,8 @@ export const ro = {
   'fa.mvm.componentName': 'Denumirea componentei',
   'fa.mvm.remainingLife': 'Durata rămasă (luni)',
   'fa.mvm.lifeUnchanged': 'neschimbată',
-  'fa.mvm.lifeHint': 'Durata rămasă se numără de la luna de efect; goală, bunul își păstrează durata. La un bun amortizat complet și la o componentă nouă e obligatorie.',
+  'fa.mvm.lifeHint':
+    'Durata rămasă se numără de la luna de efect; goală, bunul își păstrează durata. La un bun amortizat complet și la o componentă nouă e obligatorie.',
   'fa.mvm.books': 'Efectul pe regimuri',
   'fa.mvm.book': 'Regim',
   'fa.mvm.gross': 'Valoare brută',
@@ -10090,7 +10292,8 @@ export const ro = {
   'fa.mvm.lifeInvalid': 'Durata rămasă e un număr întreg de luni, între 1 și 1.200.',
   'fa.mvm.sourceRequired': 'Alegeți linia facturii pentru fiecare bun.',
   'menu.faImpairments': 'Deprecieri',
-  'fa.dep.subtitle': 'Ajustarea pentru depreciere când valoarea recuperabilă scade sub valoarea netă, cu raportul de evaluare atașat, și reluarea ei ulterioară.',
+  'fa.dep.subtitle':
+    'Ajustarea pentru depreciere când valoarea recuperabilă scade sub valoarea netă, cu raportul de evaluare atașat, și reluarea ei ulterioară.',
   'fa.dep.new': '+ Depreciere',
   'fa.dep.empty': 'Nicio depreciere.',
   'fa.dep.kind.impairment': 'Depreciere',
@@ -10104,11 +10307,14 @@ export const ro = {
   'fa.dep.amount': 'Deprecierea',
   'fa.dep.reversalAmount': 'Reluarea',
   'fa.dep.computed': 'din valoarea recuperabilă',
-  'fa.dep.linesHint': 'Completați valoarea recuperabilă din raport (deprecierea = valoarea netă − valoarea recuperabilă, calculată la validare) sau direct suma deprecierii. Deprecierea nu poate depăși valoarea netă.',
-  'fa.dep.reversalHint': 'Completați valoarea recuperabilă nouă (reluarea = valoarea recuperabilă − valoarea netă) sau suma reluării; cel mult deprecierea rămasă din documentul sursă.',
+  'fa.dep.linesHint':
+    'Completați valoarea recuperabilă din raport (deprecierea = valoarea netă − valoarea recuperabilă, calculată la validare) sau direct suma deprecierii. Deprecierea nu poate depăși valoarea netă.',
+  'fa.dep.reversalHint':
+    'Completați valoarea recuperabilă nouă (reluarea = valoarea recuperabilă − valoarea netă) sau suma reluării; cel mult deprecierea rămasă din documentul sursă.',
   'fa.dep.valueRequired': 'Pe fiecare bun completați fie valoarea recuperabilă (cel puțin zero), fie suma (mai mare decât zero), nu amândouă.',
   'fa.dep.impairment': 'Depreciere',
-  'fa.dep.taxHint': 'Fiscal: deprecierea nu e deductibilă și nu schimbă regimul fiscal; cheltuiala 6813 apare ca nedeductibilă, iar reluarea (7813) ca venit neimpozabil.',
+  'fa.dep.taxHint':
+    'Fiscal: deprecierea nu e deductibilă și nu schimbă regimul fiscal; cheltuiala 6813 apare ca nedeductibilă, iar reluarea (7813) ca venit neimpozabil.',
   'fa.dep.attachments': 'Documente justificative',
   'fa.dep.noAttachments': 'Niciun document atașat. Validarea cere raportul de evaluare, dacă tranzacția îl cere.',
   'fa.dep.attach': 'Atașează fișier',
@@ -10116,7 +10322,8 @@ export const ro = {
   'fa.dep.startReversal': '↺ Reluare depreciere',
   'fa.dep.noTransaction': 'Tranzacția de depreciere (MVM-DEP) nu este activă.',
   'menu.faRevaluations': 'Reevaluări',
-  'fa.rev.subtitle': 'Reevaluarea ocazională la valoarea justă din raportul de evaluare atașat: amortizarea eliminată sau recalculată, rezerva din reevaluare și planul refăcut.',
+  'fa.rev.subtitle':
+    'Reevaluarea ocazională la valoarea justă din raportul de evaluare atașat: amortizarea eliminată sau recalculată, rezerva din reevaluare și planul refăcut.',
   'fa.rev.new': '+ Reevaluare',
   'fa.rev.empty': 'Nicio reevaluare.',
   'fa.rev.kind': 'Reevaluare ocazională',
@@ -10127,7 +10334,8 @@ export const ro = {
   'fa.rev.replacementCostInvalid': 'Costul de înlocuire din raport este pozitiv și cel puțin egal cu valoarea justă.',
   'fa.rev.netChange': 'Variația valorii nete',
   'fa.rev.lifeUnchanged': 'neschimbată',
-  'fa.rev.linesHint': 'Completați valoarea justă din raport; efectul îl calculează serverul la validare, după metoda firmei (netă sau brută). Creșterea recuperează întâi cheltuiala din reevaluările anterioare (7813), restul în rezervă (105); scăderea consumă întâi rezerva, restul pe cheltuială (6813). Durata rămasă e opțională; bunul amortizat complet o cere.',
+  'fa.rev.linesHint':
+    'Completați valoarea justă din raport; efectul îl calculează serverul la validare, după metoda firmei (netă sau brută). Creșterea recuperează întâi cheltuiala din reevaluările anterioare (7813), restul în rezervă (105); scăderea consumă întâi rezerva, restul pe cheltuială (6813). Durata rămasă e opțională; bunul amortizat complet o cere.',
   'fa.rev.fairValueRequired': 'Pe fiecare bun completați valoarea justă (cel puțin zero).',
   'fa.rev.noTransaction': 'Tranzacția de reevaluare (MVM-REV) nu este activă.',
   'fa.rev.reserve': 'Rezervă',
@@ -10135,10 +10343,12 @@ export const ro = {
   'fa.rev.depreciationDelta': 'Δ amortizare',
   'fa.rev.impairmentDelta': 'Δ depreciere',
   'fa.rev.reserveDelta': 'Δ rezervă',
-  'fa.rev.booksHint': 'Pe fiscal, reevaluarea se înregistrează numai pentru grupele cu „reevaluarea afectează fiscalul”; transferul lunar al surplusului (105 = 1175) apare în amortizarea lunii, iar cel de pe fiscal devine rezervă impozabilă.',
+  'fa.rev.booksHint':
+    'Pe fiscal, reevaluarea se înregistrează numai pentru grupele cu „reevaluarea afectează fiscalul”; transferul lunar al surplusului (105 = 1175) apare în amortizarea lunii, iar cel de pe fiscal devine rezervă impozabilă.',
   'fa.rev.newMass': '+ Reevaluare în masă',
   'fa.rev.kindMass': 'Reevaluare în masă',
-  'fa.rev.massHint': 'Reevaluare în masă: fișele fără valoare justă rămân neschimbate în ciornă și apar ca avertisment; documentul se validează doar întreg, deci completați-le sau scoateți-le.',
+  'fa.rev.massHint':
+    'Reevaluare în masă: fișele fără valoare justă rămân neschimbate în ciornă și apar ca avertisment; documentul se validează doar întreg, deci completați-le sau scoateți-le.',
   'fa.rev.import': 'Importul raportului evaluatorului',
   'fa.rev.printRecord': 'Proces-verbal de reevaluare',
   'fa.grp.origin': 'Proveniența (transfer în grup)',
@@ -10177,7 +10387,8 @@ export const ro = {
   'fa.rev.op.loss': 'scădere peste rezervă',
   'fa.rev.filter': 'Filtrul fișelor',
   'fa.rev.all': 'Toate',
-  'fa.rev.filterHint': 'Intră fișele în funcțiune, în conservare sau amortizate complet, după amplasarea curentă; clasa din catalog cuprinde și subclasele ei. Valorile vin apoi din importul raportului.',
+  'fa.rev.filterHint':
+    'Intră fișele în funcțiune, în conservare sau amortizate complet, după amplasarea curentă; clasa din catalog cuprinde și subclasele ei. Valorile vin apoi din importul raportului.',
   'fa.rev.createMass': 'Creează ciorna',
   'fa.rev.noMassTransaction': 'Tranzacția de reevaluare în masă (MVM-REVM) nu este activă.',
   'menu.faEstimates': 'Estimări și reclasificări',
@@ -10201,9 +10412,11 @@ export const ro = {
   'fa.cns.months': 'Luni suspendate',
   'fa.cns.suspendMonth': 'Suspendare din luna',
   'fa.cns.resumeMonth': 'Reluare din luna',
-  'fa.cns.startHint': 'Se pun în conservare fișele în funcțiune sau amortizate complet, cel mult o conservare deschisă pe fișă. Amortizarea lunii documentului se calculează încă.',
+  'fa.cns.startHint':
+    'Se pun în conservare fișele în funcțiune sau amortizate complet, cel mult o conservare deschisă pe fișă. Amortizarea lunii documentului se calculează încă.',
   'fa.cns.endHint': 'Fișele punerii încă în conservare; scoateți-le pe cele care rămân în conservare.',
-  'fa.cns.startDone': 'La repunere (CNS-REP, generată din acest document), amortizarea se reia din luna următoare, iar durata se prelungește cu lunile suspendate. Fără notă contabilă.',
+  'fa.cns.startDone':
+    'La repunere (CNS-REP, generată din acest document), amortizarea se reia din luna următoare, iar durata se prelungește cu lunile suspendate. Fără notă contabilă.',
   'fa.cns.endDone': 'Amortizarea regimurilor suspendate s-a reluat; durata s-a prelungit cu lunile suspendate. Fără notă contabilă.',
   'fa.cns.startEnd': 'Repunere în funcțiune…',
   'fa.cns.noTransaction': 'Tranzacția de punere în conservare (CNS-PUN) nu este activă.',
@@ -10217,7 +10430,8 @@ export const ro = {
   'inv.doc.receiverLocation': 'Locația primitoare',
   'inv.doc.addReceiver': 'Adaugă primitor',
   'inv.doc.addReceiverHint': 'Încă o linie cu același articol, pentru alt primitor; împărțiți cantitatea între linii.',
-  'inv.doc.receiverHint': 'Obiectele de inventar se dau în folosință la validare, persoanei sau locației de pe linie; pe celelalte articole primitorul se ignoră.',
+  'inv.doc.receiverHint':
+    'Obiectele de inventar se dau în folosință la validare, persoanei sau locației de pe linie; pe celelalte articole primitorul se ignoră.',
   'menu.faInUse': 'Obiecte în folosință',
   'menu.faInUseIssues': 'Dare în folosință',
   'fa.inuse.subtitle': 'Obiectele de inventar date în folosință, pe persoană și locație, ținute în afara bilanțului (8035).',
@@ -10269,7 +10483,8 @@ export const ro = {
   'fa.inuse.quantityInvalid': 'Cantitatea fiecărei linii este un număr mai mare decât zero.',
   'fa.inuse.valueInvalid': 'Valoarea unitară este un număr pozitiv cu cel mult 6 zecimale.',
   'fa.inuse.importOpening': 'Import preluare inițială',
-  'fa.inuse.importHint': 'Fișier CSV (UTF-8, separatorul „;”), un rând pe poziție: codul articolului obiect de inventar, marca persoanei și/sau codul locației, centrul de cost (opțional), cantitatea, valoarea unitară, nota. Un rând greșit respinge fișierul.',
+  'fa.inuse.importHint':
+    'Fișier CSV (UTF-8, separatorul „;”), un rând pe poziție: codul articolului obiect de inventar, marca persoanei și/sau codul locației, centrul de cost (opțional), cantitatea, valoarea unitară, nota. Un rând greșit respinge fișierul.',
   'fa.inuse.importFile': 'Fișierul CSV',
   'fa.inuse.importRun': 'Importă în ciornă',
   'fa.inuse.imported': 'Ciorna preluării a fost creată: {rows} rânduri, {value}.',
@@ -10401,7 +10616,8 @@ export const ro = {
   'fa.inv.printLists': 'Liste de inventariere (PDF)',
   'fa.inv.locationLabels': 'Etichetele locațiilor (PDF)',
   'fa.inv.groups': 'Grupe',
-  'fa.inv.groupsHint': 'Restrâng numai mijloacele fixe; fără bife = toate grupele. Două inventare cu grupe diferite pot rula în aceeași locație dacă nu au în comun obiectele în folosință sau bunurile terților.',
+  'fa.inv.groupsHint':
+    'Restrâng numai mijloacele fixe; fără bife = toate grupele. Două inventare cu grupe diferite pot rula în aceeași locație dacă nu au în comun obiectele în folosință sau bunurile terților.',
   'fa.inv.decisionAttach': 'Atașează decizia semnată',
   'fa.inv.decisionReplace': 'Înlocuiește decizia',
   'fa.inv.decisionDownload': 'Decizia: {name}',
@@ -10447,7 +10663,8 @@ export const ro = {
   'fa.diff.saved': 'Rezolvările au fost salvate.',
   'fa.diff.validate': 'Validează inventarul',
   'fa.diff.unfinishedReason': 'Motivul validării cu locații neîncheiate',
-  'fa.diff.unfinishedHelp': 'Comisia nu a încheiat toate locațiile pe telefon. Validați numai dacă știți de ce (de exemplu o locație inaccesibilă); motivul rămâne pe inventar și în jurnal.',
+  'fa.diff.unfinishedHelp':
+    'Comisia nu a încheiat toate locațiile pe telefon. Validați numai dacă știți de ce (de exemplu o locație inaccesibilă); motivul rămâne pe inventar și în jurnal.',
   'fa.diff.validateUnfinished': 'Validează cu locații neîncheiate',
   'fa.diff.validated': 'Inventarul a fost validat; ciornele documentelor au fost generate.',
   'fa.diff.close': 'Închide inventarul',
@@ -10606,7 +10823,8 @@ export const ro = {
   'fa.bt.cancelled': 'Înregistrarea a fost anulată.',
   'fa.bt.empty': 'Nu există bunuri ale terților pentru filtrul ales.',
   'fa.bt.count': 'Bunuri: {count}',
-  'fa.bt.note': 'Bunurile terților nu sunt active ale firmei: se țin în afara bilanțului (8031 luate cu chirie sau în leasing operațional, 8033 primite în custodie sau comodat). Felul, valoarea și data primirii nu se mai schimbă după înregistrare; o greșeală se anulează.',
+  'fa.bt.note':
+    'Bunurile terților nu sunt active ale firmei: se țin în afara bilanțului (8031 luate cu chirie sau în leasing operațional, 8033 primite în custodie sau comodat). Felul, valoarea și data primirii nu se mai schimbă după înregistrare; o greșeală se anulează.',
   'fa.sheet.subtitle': 'Obiectele de inventar ale persoanei sau ale locației la o dată, cu mișcările perioadei și, opțional, mijloacele fixe ale persoanei.',
   'fa.sheet.print': 'Tipărește fișa (PDF)',
   'fa.sheet.unconfirmed': 'Primirea neconfirmată în {year}',
@@ -10671,13 +10889,15 @@ export const ro = {
   'fa.inuse.op.treatmentRequired': 'Fiecare linie de lipsă are tratamentul.',
   'fa.inuse.op.chargeRequired': 'Lipsa imputată cere angajatul sau terțul și o valoare pozitivă.',
   'fa.inuse.op.committeeRequired': 'Casarea cere cel puțin un membru al comisiei.',
-  'fa.imf.subtitle': 'Scoaterea mijloacelor fixe din evidență: casarea cu comisia și aprobarea, donația și aportul cu beneficiarul și contractul; vânzarea pornește din factura de vânzare.',
+  'fa.imf.subtitle':
+    'Scoaterea mijloacelor fixe din evidență: casarea cu comisia și aprobarea, donația și aportul cu beneficiarul și contractul; vânzarea pornește din factura de vânzare.',
   'fa.imf.newScrap': '+ Casare',
   'fa.imf.newShortage': '+ Lipsă',
   'fa.imf.newDonation': '+ Donație',
   'fa.imf.newToInventoryObject': '+ Trecere în OB',
   'fa.imf.decision': 'Decizia (obligatorie pentru fișele neamortizate complet)',
-  'fa.imf.toInventoryObjectHint': 'Fișa iese din mijloace fixe (28xx = 21x, valoarea netă 303 = 21x, apoi 603 = 303 sau, la eroarea din exercițiile anterioare, 1174 = 303) și devine obiect de inventar în folosință cu valoarea de intrare, persoana și locul de pe fișă (8035). Fișele neamortizate complet pe ambele regimuri cer decizia motivată.',
+  'fa.imf.toInventoryObjectHint':
+    'Fișa iese din mijloace fixe (28xx = 21x, valoarea netă 303 = 21x, apoi 603 = 303 sau, la eroarea din exercițiile anterioare, 1174 = 303) și devine obiect de inventar în folosință cu valoarea de intrare, persoana și locul de pe fișă (8035). Fișele neamortizate complet pe ambele regimuri cer decizia motivată.',
   'fa.imf.toInUseCause': 'Motivul trecerii',
   'fa.imf.calamity': 'Calamitate sau forță majoră (cheltuială deductibilă)',
   'fa.imf.toInUseCause.choose': '— alegeți motivul —',
@@ -10698,7 +10918,8 @@ export const ro = {
   'fa.imf.chargeAmount': 'Valoarea imputată',
   'fa.imf.chargeDue': 'Scadența',
   'fa.imf.chargeDecision': 'Actul de imputare',
-  'fa.imf.shortageHint': 'Valoarea imputată este cel puțin valoarea netă a fișei cu componentele ei (de regulă valoarea de înlocuire) și nu are TVA: suma imputată nu este o livrare; TVA-ul dedus se ajustează pentru bunul de capital. Lipsa neimputabilă e semnalată ca nedeductibilă.',
+  'fa.imf.shortageHint':
+    'Valoarea imputată este cel puțin valoarea netă a fișei cu componentele ei (de regulă valoarea de înlocuire) și nu are TVA: suma imputată nu este o livrare; TVA-ul dedus se ajustează pentru bunul de capital. Lipsa neimputabilă e semnalată ca nedeductibilă.',
   'fa.imf.treatmentRequired': 'Alegeți tratamentul fiecărei fișe lipsă.',
   'fa.imf.chargePersonRequired': 'Lipsa imputată are o singură persoană: angajatul sau terțul.',
   'fa.imf.chargeAmountInvalid': 'Valoarea imputată este un număr pozitiv.',
@@ -10714,8 +10935,10 @@ export const ro = {
   'fa.imf.condition': 'Starea bunului',
   'fa.imf.contractValue': 'Valoarea din contract',
   'fa.imf.contractValueInvalid': 'Valoarea din contract este un număr pozitiv sau zero.',
-  'fa.imf.contractValueDiffers': 'Valoarea din contract diferă de valoarea netă contabilă la fișele {numbers}; cheltuiala și baza creditului fiscal rămân valoarea netă.',
-  'fa.imf.donationHint': 'La validare, valoarea netă trece pe cheltuieli cu donațiile (6582). Sponsorizarea și livrarea fără plată sunt semnalate pentru impozitul pe profit și TVA.',
+  'fa.imf.contractValueDiffers':
+    'Valoarea din contract diferă de valoarea netă contabilă la fișele {numbers}; cheltuiala și baza creditului fiscal rămân valoarea netă.',
+  'fa.imf.donationHint':
+    'La validare, valoarea netă trece pe cheltuieli cu donațiile (6582). Sponsorizarea și livrarea fără plată sunt semnalate pentru impozitul pe profit și TVA.',
   'fa.imf.contributionHint': 'La validare, titlurile (261, 262, 263, 265) primesc valoarea de aport; diferența față de valoarea netă trece pe 768 sau 668.',
   'fa.imf.partnerRequired': 'Alegeți partenerul.',
   'fa.imf.contractRequired': 'Treceți contractul sau actul de aport.',
@@ -10740,7 +10963,8 @@ export const ro = {
   'fa.imf.componentOf': 'componentă a {number}',
   'fa.imf.estimateHint': 'Valori estimate la data ieșirii, cu cota lunii ieșirii; valoarea netă contabilă de {net} lei merge pe cheltuială (6583) la validare.',
   'fa.imf.postedHint': 'Valori la ieșire; valoarea netă contabilă de {net} lei a mers pe cheltuială (6583), rezerva din reevaluare în 1175.',
-  'fa.imf.linesHint': 'Se scot din evidență fișele în funcțiune, în conservare, amortizate complet sau în curs de punere în funcțiune; componentele active se adaugă automat la salvare.',
+  'fa.imf.linesHint':
+    'Se scot din evidență fișele în funcțiune, în conservare, amortizate complet sau în curs de punere în funcțiune; componentele active se adaugă automat la salvare.',
   'fa.imf.unapproved': 'neaprobată',
   'fa.imf.approved': 'aprobată',
   'fa.imf.approvedBy': 'Aprobată de {name} pe {date}',
@@ -10751,7 +10975,8 @@ export const ro = {
   'fa.imf.saveResetsApproval': 'Salvarea modificărilor anulează aprobarea; ieșirea trebuie aprobată din nou.',
   'fa.imf.noTransaction': 'Tranzacția {code} nu este activă.',
   'fa.imf.recoveries': 'Materiale recuperate',
-  'fa.imf.recoveriesHint': 'La validare, materialele intră în gestiunea aleasă prin intrarea din recuperări (NIR-REC), la prețul de valorificare: „3xx = 7588”. Stornarea casării le scoate din gestiune, dacă n-au ieșit între timp.',
+  'fa.imf.recoveriesHint':
+    'La validare, materialele intră în gestiunea aleasă prin intrarea din recuperări (NIR-REC), la prețul de valorificare: „3xx = 7588”. Stornarea casării le scoate din gestiune, dacă n-au ieșit între timp.',
   'fa.imf.noRecoveries': 'Fără materiale recuperate.',
   'fa.imf.warehouse': 'Gestiunea materialelor',
   'fa.imf.materialCode': 'Codul articolului',
@@ -10768,7 +10993,8 @@ export const ro = {
   'fa.imf.recoveryDocument': 'Intrate în stoc prin {number}.',
   'fa.fvmf.title': 'Facturi de vânzare a mijloacelor fixe',
   'fa.fvmf.subtitle': 'Factura FV-MF emisă cu dreptul de emitere a vânzării mijloacelor fixe; celelalte facturi rămân ale Vânzărilor.',
-  'fa.imf.recoveryPending': 'Intrarea materialelor recuperate (NIR-REC) așteaptă validarea gestionarului în Stocuri › Încărcări și descărcări, la data documentului: data e în afara limitei de antedatare.',
+  'fa.imf.recoveryPending':
+    'Intrarea materialelor recuperate (NIR-REC) așteaptă validarea gestionarului în Stocuri › Încărcări și descărcări, la data documentului: data e în afara limitei de antedatare.',
   'fa.imf.record': 'Proces-verbal de scoatere din funcțiune',
   'fa.imf.chargeDecisionPdf': 'Decizie de imputare',
   'fa.inuse.op.anyPerson': 'Orice persoană',
@@ -10797,7 +11023,8 @@ export const ro = {
   'fa.cdm.lifeDefault': 'a sursei',
   'fa.cdm.lifeKeep': 'durata ei rămasă',
   'fa.cdm.existing': 'Fișa țintă existentă (opțional)',
-  'fa.cdm.existingHint': 'Sursele se adaugă la o fișă existentă din aceeași grupă, care își păstrează numărul. Durata rămasă a fișei se păstrează sau, completată pe linie, se prelungește pe toate regimurile.',
+  'fa.cdm.existingHint':
+    'Sursele se adaugă la o fișă existentă din aceeași grupă, care își păstrează numărul. Durata rămasă a fișei se păstrează sau, completată pe linie, se prelungește pe toate regimurile.',
   'fa.cdm.chooseExisting': 'Alege fișa țintă',
   'fa.cdm.newTarget': 'Fișă nouă',
   'fa.cdm.sameAsSource': 'ca la sursă',
@@ -10809,8 +11036,10 @@ export const ro = {
   'fa.cdm.movement': 'Mișcarea',
   'fa.cdm.out': 'Ieșire de pe sursă',
   'fa.cdm.in': 'Intrare pe fișa rezultată',
-  'fa.cdm.mergeHint': 'Sursele (din aceeași grupă, în funcțiune sau amortizate complet, fără componente active) trec în starea „Compusă”; fișa nouă preia brutul, amortizarea, deprecierea și rezerva pe fiecare regim. Fără notă contabilă.',
-  'fa.cdm.splitHint': 'Amortizarea, deprecierea și rezerva urmează aceeași proporție pe fiecare regim; diferența de rotunjire merge pe ultima fișă. Fără notă contabilă.',
+  'fa.cdm.mergeHint':
+    'Sursele (din aceeași grupă, în funcțiune sau amortizate complet, fără componente active) trec în starea „Compusă”; fișa nouă preia brutul, amortizarea, deprecierea și rezerva pe fiecare regim. Fără notă contabilă.',
+  'fa.cdm.splitHint':
+    'Amortizarea, deprecierea și rezerva urmează aceeași proporție pe fiecare regim; diferența de rotunjire merge pe ultima fișă. Fără notă contabilă.',
   'fa.cdm.mergeDone': 'Sursele sunt compuse; fișa nouă amortizează valoarea rămasă pe durata rămasă, din luna efectului.',
   'fa.cdm.splitDone': 'Valorile s-au împărțit; fișele rezultate amortizează valoarea rămasă pe durata rămasă, din luna efectului.',
   'fa.cdm.noTransaction': 'Tranzacția documentului (CDM-CMP sau CDM-DSC) nu este activă.',
@@ -10840,8 +11069,10 @@ export const ro = {
   'fa.est.unchanged': 'neschimbată',
   'fa.est.life': 'Durata (luni)',
   'fa.est.remaining': 'Luni rămase',
-  'fa.est.estimateHint': 'Completați cel puțin o estimare pe linie. Planul se recalculează de la luna efectului; pe regimul fiscal se schimbă numai durata, în intervalul clasei din catalog.',
-  'fa.est.reclassHint': 'Fișa trece în grupa nouă cu valoarea, amortizarea, deprecierea și rezerva ei; nota mută soldurile între conturile grupelor. Natura grupei nu se schimbă.',
+  'fa.est.estimateHint':
+    'Completați cel puțin o estimare pe linie. Planul se recalculează de la luna efectului; pe regimul fiscal se schimbă numai durata, în intervalul clasei din catalog.',
+  'fa.est.reclassHint':
+    'Fișa trece în grupa nouă cu valoarea, amortizarea, deprecierea și rezerva ei; nota mută soldurile între conturile grupelor. Natura grupei nu se schimbă.',
   'fa.est.changeRequired': 'Fiecare linie cere cel puțin o estimare nouă (durata, metoda sau valoarea reziduală).',
   'fa.est.salvageInvalid': 'Valoarea reziduală trebuie să fie o sumă pozitivă.',
   'fa.est.groupRequired': 'Fiecare linie cere grupa nouă.',
@@ -10876,7 +11107,8 @@ export const ro = {
   'fa.tax.cap': 'plafon {cap} / lună',
   'fa.tax.share': 'cotă nedeductibilă {share} %',
   'fa.tax.cappedMonths': '{capped} plafonate din {months}',
-  'fa.tax.limitedNote': 'Plafonul lunar (1.500 lei la autoturismele M1, art. 28 alin. 14 Cod fiscal) și cota nedeductibilă se setează pe grupa de mijloace fixe; plafonul se aplică pe luna la care se referă amortizarea. Limita de 50 % pentru uz mixt nu privește amortizarea.',
+  'fa.tax.limitedNote':
+    'Plafonul lunar (1.500 lei la autoturismele M1, art. 28 alin. 14 Cod fiscal) și cota nedeductibilă se setează pe grupa de mijloace fixe; plafonul se aplică pe luna la care se referă amortizarea. Limita de 50 % pentru uz mixt nu privește amortizarea.',
   'fa.forecast.subtitle': 'Amortizarea pe următorii ani, pe grupe, din planurile curente, cu investițiile în curs după data estimată de punere în funcțiune.',
   'fa.forecast.export': '⇩ Export lunar (CSV)',
   'fa.forecast.from': 'De la luna',
@@ -10907,7 +11139,8 @@ export const ro = {
   'fa.forecast.dateSaved': 'Data PIF estimată pentru {number} a fost salvată.',
   'fa.run.debit': 'Debit',
   'fa.run.credit': 'Credit',
-  'fa.run.closeHint': 'După validare, închiderea lunii (C3) vede amortizarea ca îndeplinită. Contul de cheltuială e cel al modelului de contare livrat; modelul se poate schimba din Finanțe.',
+  'fa.run.closeHint':
+    'După validare, închiderea lunii (C3) vede amortizarea ca îndeplinită. Contul de cheltuială e cel al modelului de contare livrat; modelul se poate schimba din Finanțe.',
   'fa.run.history': 'Lunile din {year}',
   'fa.run.number': 'Numărul',
   'fa.reading.subtitle': 'Unitățile folosite în lună (ore, km, cicluri) pentru bunurile amortizate pe unități produse.',
@@ -10937,13 +11170,15 @@ export const ro = {
   'fa.reading.imported': 'Citirile din fișier au fost importate ({count} fișe).',
   'fa.reading.importEmpty': 'Fișierul nu are citiri. Coloanele: număr de inventar; lună (aaaa-ll sau ll.aaaa); unități; contor (opțional).',
   'fa.reading.importRejected': 'Rânduri cu date invalide în fișier: {rows}. Corectați-le și importați din nou; nu s-a salvat nimic.',
-  'fa.reading.note': 'Cota = valoarea amortizabilă rămasă × unitățile lunii / unitățile rămase din estimare. Fără citire, cota lunii e 0 și fișa apare ca excepție în fișa de amortizare lunară; citirea se poate introduce până la validare. Suma citirilor nu poate depăși totalul estimat (se schimbă prin documentul de modificare, M4).',
+  'fa.reading.note':
+    'Cota = valoarea amortizabilă rămasă × unitățile lunii / unitățile rămase din estimare. Fără citire, cota lunii e 0 și fișa apare ca excepție în fișa de amortizare lunară; citirea se poate introduce până la validare. Suma citirilor nu poate depăși totalul estimat (se schimbă prin documentul de modificare, M4).',
   'fa.report.section.register': 'Registru',
   'fa.report.section.depreciation': 'Amortizare',
   'fa.report.section.operations': 'Operații',
   'fa.report.section.disposals': 'Ieșiri',
   'fa.report.section.inUse': 'Obiecte în folosință',
-  'fa.report.subtitle': 'Fișele fără PIF, garanțiile, intrările, amortizarea lunii, fișele amortizate complet și operațiile: bunuri pe responsabil, mișcări, modernizări și reevaluări, deprecieri, conservare.',
+  'fa.report.subtitle':
+    'Fișele fără PIF, garanțiile, intrările, amortizarea lunii, fișele amortizate complet și operațiile: bunuri pe responsabil, mișcări, modernizări și reevaluări, deprecieri, conservare.',
   'fa.report.withoutCommissioning': 'Fișe fără PIF',
   'fa.report.warrantyExpiring': 'Garanții care expiră',
   'fa.report.intakes': 'Intrări în perioadă',
@@ -11100,7 +11335,8 @@ export const ro = {
   'fa.report.disposalResults': 'Rezultatul din cedări',
   'fa.report.charges': 'Imputări',
   'fa.report.recoveredMaterials': 'Materiale recuperate',
-  'fa.report.disposalsNote': 'Ieșirile validate și nestornate; rezultatul este venitul liniei (prețul facturii, valoarea de aport) minus valoarea netă contabilă.',
+  'fa.report.disposalsNote':
+    'Ieșirile validate și nestornate; rezultatul este venitul liniei (prețul facturii, valoarea de aport) minus valoarea netă contabilă.',
   'fa.report.partner': 'Partener',
   'fa.report.taxNet': 'Netă fiscală',
   'fa.report.income': 'Venit',
@@ -11179,11 +11415,13 @@ export const ro = {
   'fa.intake.parentInvalid': 'Componenta se leagă de o linie anterioară principală, de o singură bucată.',
   'fa.intake.booksOf': 'Regimurile liniei {number}',
   'fa.intake.booksAfterSave': 'Regimurile se propun din grupă la salvare; după salvare, profilul, durata și motivul se pot modifica aici.',
-  'fa.intake.booksFromGroup': 'Regimurile (profilul și durata) se propun din grupă la salvare și se pot modifica apoi pe fiecare fișă; linia cu mai multe bucăți se desface în fișe de câte o bucată, iar componenta se leagă de o linie principală de o singură bucată.',
+  'fa.intake.booksFromGroup':
+    'Regimurile (profilul și durata) se propun din grupă la salvare și se pot modifica apoi pe fiecare fișă; linia cu mai multe bucăți se desface în fișe de câte o bucată, iar componenta se leagă de o linie principală de o singură bucată.',
   'fa.intake.groupLives': 'Durata pe regimuri (aceeași politică de amortizare):',
   'fa.intake.groupLivesSeller': 'Durata rămasă de la vânzător',
   'fa.intake.groupLivesFull': 'Durata întreagă a grupei',
-  'fa.intake.generatedHelp': 'Ciorna e generată din document: valorile și bucățile rămân cele generate (pentru ele anulați ciorna și generați din nou); completați fișele.',
+  'fa.intake.generatedHelp':
+    'Ciorna e generată din document: valorile și bucățile rămân cele generate (pentru ele anulați ciorna și generați din nou); completați fișele.',
   'fa.open.subtitle': 'Fișele existente la implementare, cu amortizarea deja calculată; soldurile vin din balanța de deschidere.',
   'fa.open.template': 'Șablon Excel',
   'fa.open.noRight': 'Nu aveți dreptul de preluare inițială a mijloacelor fixe.',
@@ -11328,7 +11566,8 @@ export const ro = {
   'fa.inc.addLabor': 'Adaugă manopera',
   'fa.inc.laborAdded': 'Manopera a fost adăugată.',
   'fa.inc.interest': 'Dobândă capitalizabilă',
-  'fa.inc.interestHelp': 'Cu politica firmei de capitalizare în BOOK, dobânda se contează „231 = 722” și cere centrul de cost; altfel intră doar în regimul IFRS, fără notă, și mărește valoarea IFRS a fișelor la decontare.',
+  'fa.inc.interestHelp':
+    'Cu politica firmei de capitalizare în BOOK, dobânda se contează „231 = 722” și cere centrul de cost; altfel intră doar în regimul IFRS, fără notă, și mărește valoarea IFRS a fișelor la decontare.',
   'fa.inc.addInterest': 'Adaugă dobânda',
   'fa.inc.interestAdded': 'Dobânda a fost adăugată la investiție.',
   'fa.inc.ifrsOnly': 'doar IFRS',
@@ -11353,7 +11592,8 @@ export const ro = {
   'fa.inc.partialAmount': 'Suma de decontat (gol = tot)',
   'fa.inc.newAsset': 'Fișa nouă {number}',
   'fa.inc.addAsset': 'Adaugă fișă',
-  'fa.inc.settleHelp': 'Serverul repartizează suma după metodă (diferența de rotunjire pe cea mai mare parte) și creează ciorna de intrare, completată apoi în ecranul intrării.',
+  'fa.inc.settleHelp':
+    'Serverul repartizează suma după metodă (diferența de rotunjire pe cea mai mare parte) și creează ciorna de intrare, completată apoi în ecranul intrării.',
   'fa.inc.settleAction': 'Creează decontarea',
   'fa.inc.settledDone': 'Decontarea a fost creată ca ciornă de intrare.',
   'fa.inc.cancel': 'Anulează investiția',
@@ -11399,7 +11639,8 @@ export const ro = {
   'fa.asset.tab.labels': 'Etichete',
   'fa.asset.tab.subsidies': 'Subvenții',
   'fa.propertyVat.title': 'Regimul TVA la vânzare (imobil)',
-  'fa.propertyVat.hint': 'Felul imobilului și opțiunea de taxare stabilesc regimul TVA propus pe factura de vânzare (art. 292 alin. (2) lit. f) și art. 331 alin. (2) lit. g) din Codul fiscal).',
+  'fa.propertyVat.hint':
+    'Felul imobilului și opțiunea de taxare stabilesc regimul TVA propus pe factura de vânzare (art. 292 alin. (2) lit. f) și art. 331 alin. (2) lit. g) din Codul fiscal).',
   'fa.propertyVat.class': 'Felul imobilului',
   'fa.propertyVat.class.none': '— neclasificat —',
   'fa.propertyVat.class.1': 'Construcție nouă',
@@ -11408,7 +11649,8 @@ export const ro = {
   'fa.propertyVat.class.4': 'Teren neconstruibil',
   'fa.propertyVat.option': 'Opțiunea de taxare exercitată',
   'fa.propertyVat.saved': 'Clasificarea pentru TVA a fost salvată.',
-  'fa.subsidy.hint': 'Subvențiile pentru investiții primite pentru acest mijloc fix. Încasarea se înregistrează în Finanțe; rularea de amortizare le reia lunar pe venituri (7584), proporțional cu amortizarea.',
+  'fa.subsidy.hint':
+    'Subvențiile pentru investiții primite pentru acest mijloc fix. Încasarea se înregistrează în Finanțe; rularea de amortizare le reia lunar pe venituri (7584), proporțional cu amortizarea.',
   'fa.subsidy.empty': 'Nu există subvenții pe această fișă.',
   'fa.subsidy.account': 'Cont subvenție',
   'fa.subsidy.account.4751': '4751 Subvenții guvernamentale pentru investiții',
@@ -11588,7 +11830,8 @@ export const ro = {
   'fa.cfg.books': 'Regimuri',
   'fa.cfg.ifrs': 'Regimul IFRS',
   'fa.plp.withholding': 'Reținerea din salariu',
-  'fa.plp.withholdingHelp': 'Cu sume imputate, alegeți temeiul înainte de închidere. Cu acordul scris al angajatului, atașat, se reține cel mult echivalentul a 5 salarii minime brute (Codul muncii art. 254); peste plafon sau fără acord, reținerea cere titlu executoriu.',
+  'fa.plp.withholdingHelp':
+    'Cu sume imputate, alegeți temeiul înainte de închidere. Cu acordul scris al angajatului, atașat, se reține cel mult echivalentul a 5 salarii minime brute (Codul muncii art. 254); peste plafon sau fără acord, reținerea cere titlu executoriu.',
   'fa.plp.basis': 'Temeiul reținerii',
   'fa.plp.basis.1': 'Acordul scris al angajatului (atașat)',
   'fa.plp.basis.2': 'Titlu executoriu (atașat)',
@@ -11601,9 +11844,11 @@ export const ro = {
   'fa.cfg.wageAdd': 'Adaugă salariul minim',
   'fa.cfg.wageAdded': 'Salariul minim a fost adăugat.',
   'fa.cfg.ifrsHelp': 'Al treilea regim de amortizare, necontat, raportat din modul. Odată activat, nu se mai dezactivează.',
-  'fa.cfg.ifrsCopyWarn': 'La salvare, fișele existente primesc regimul IFRS copiat din regimul contabil (durata, metoda, planul și valorile); diferențele IFRS se ajustează apoi prin documente pe regimul IFRS. Planul de conturi IFRS din Finanțe nu există încă: regimul IFRS nu se contează.',
+  'fa.cfg.ifrsCopyWarn':
+    'La salvare, fișele existente primesc regimul IFRS copiat din regimul contabil (durata, metoda, planul și valorile); diferențele IFRS se ajustează apoi prin documente pe regimul IFRS. Planul de conturi IFRS din Finanțe nu există încă: regimul IFRS nu se contează.',
   'fa.cfg.interestInBook': 'Dobânda capitalizabilă și în BOOK',
-  'fa.cfg.interestInBookHelp': 'Politica firmei: dobânda investițiilor în curs intră și în valoarea contabilă („231 = 722”). Nebifat, dobânda intră doar în regimul IFRS.',
+  'fa.cfg.interestInBookHelp':
+    'Politica firmei: dobânda investițiilor în curs intră și în valoarea contabilă („231 = 722”). Nebifat, dobânda intră doar în regimul IFRS.',
   'fa.cfg.ifrsSince': 'Activ din {date}.',
   'fa.cfg.intake': 'Intrări',
   'fa.cfg.intakeMode': 'Imobilizările din facturi',
@@ -11629,14 +11874,16 @@ export const ro = {
   'fa.cfg.postingDetail.2': 'Pe fiecare bun',
   'fa.cfg.analytics': 'Analitice de imobilizări',
   'fa.cfg.placementAnalytics': 'Analiticul de loc',
-  'fa.cfg.placementAnalyticsHelp': 'Conturile 21x, 28xx și 29x se țin pe analitice după locul bunului (de exemplu 2131.CJ); bonul de mișcare mută valoarea și amortizarea între analitice.',
+  'fa.cfg.placementAnalyticsHelp':
+    'Conturile 21x, 28xx și 29x se țin pe analitice după locul bunului (de exemplu 2131.CJ); bonul de mișcare mută valoarea și amortizarea între analitice.',
   'fa.cfg.placementAnalytics.0': 'Fără',
   'fa.cfg.placementAnalytics.1': 'Pe locație',
   'fa.cfg.placementAnalytics.2': 'Pe punctul de lucru',
   'fa.cfg.custodyAnalytics': 'Analitic pe gestiune',
   'fa.cfg.custodyAnalyticsHelp': 'Adaugă codul gestiunii la analitic (de exemplu 2131.CJ.G01). Conturile analitice se creează în planul de conturi.',
   'fa.alloc.title': 'Repartizarea soldurilor pe analitice',
-  'fa.alloc.subtitle': 'La activarea analiticelor pe o firmă cu solduri: valoarea brută, amortizarea și deprecierea trec de pe contul sintetic al grupei pe analiticul locului și al gestiunii fiecărei fișe, printr-o notă de reclasificare. Faceți-o după crearea conturilor analitice, înaintea altor operații.',
+  'fa.alloc.subtitle':
+    'La activarea analiticelor pe o firmă cu solduri: valoarea brută, amortizarea și deprecierea trec de pe contul sintetic al grupei pe analiticul locului și al gestiunii fiecărei fișe, printr-o notă de reclasificare. Faceți-o după crearea conturilor analitice, înaintea altor operații.',
   'fa.alloc.new': 'Repartizare nouă',
   'fa.alloc.number': 'Număr',
   'fa.alloc.date': 'Data repartizării',
@@ -11667,11 +11914,14 @@ export const ro = {
   'fa.cfg.surplus': 'Transferul rezervei din reevaluare',
   'fa.cfg.surplusHelp': 'Când trece surplusul din reevaluare în rezultatul reportat (105 = 1175).',
   'fa.cfg.contributionReserve': 'Rezerva din reevaluare impozabilă la aport',
-  'fa.cfg.contributionReserveHelp': 'La aportul simplu, rezerva rămasă pe fișă intră în rezultatul fiscal al perioadei aportului (rândul 8 din D101). Debifat, rezerva nu se impozitează la aport. Notați poziția aleasă în politica fiscală.',
+  'fa.cfg.contributionReserveHelp':
+    'La aportul simplu, rezerva rămasă pe fișă intră în rezultatul fiscal al perioadei aportului (rândul 8 din D101). Debifat, rezerva nu se impozitează la aport. Notați poziția aleasă în politica fiscală.',
   'fa.cfg.policyText': 'Politica contabilă pentru fișele cu valoarea netă zero',
   'fa.cfg.labelLink': 'Adresa aplicației pentru codul QR',
-  'fa.cfg.labelLinkHelp': 'Adresa completă la care utilizatorii deschid aplicația (de exemplu https://erp.firma.ro). Cu ea, codul QR al etichetei duce la fișa mijlocului fix, după autentificare; goală, codul QR conține doar numărul de inventar. Se aplică etichetelor tipărite de acum înainte.',
-  'fa.cfg.policyTextHelp': 'Textul tipărit în procesul-verbal de reevaluare când o fișă reevaluată avea valoarea netă zero (de exemplu regula aplicată pentru costul de înlocuire).',
+  'fa.cfg.labelLinkHelp':
+    'Adresa completă la care utilizatorii deschid aplicația (de exemplu https://erp.firma.ro). Cu ea, codul QR al etichetei duce la fișa mijlocului fix, după autentificare; goală, codul QR conține doar numărul de inventar. Se aplică etichetelor tipărite de acum înainte.',
+  'fa.cfg.policyTextHelp':
+    'Textul tipărit în procesul-verbal de reevaluare când o fișă reevaluată avea valoarea netă zero (de exemplu regula aplicată pentru costul de înlocuire).',
   'fa.cfg.surplus.1': 'Lunar, pe măsura amortizării',
   'fa.cfg.surplus.2': 'Doar la ieșire',
   'fa.cfg.inventoryObjects': 'Obiecte de inventar',
@@ -11682,7 +11932,8 @@ export const ro = {
   'fa.cfg.belowThreshold.3': 'Se întreabă la intrare',
   'fa.cfg.inUseTracking': 'Evidența în folosință',
   'fa.cfg.inUseTrackingHelp': 'Urmărirea obiectelor de inventar date în folosință.',
-  'fa.cfg.inUseTrackingWarning': 'Fără evidență nu se țin poziții pe persoană și locație, deci obiectele de inventar nu se mai pot inventaria pe listă. Rămâne numai înregistrarea valorică în 8035 la trecerea unui mijloc fix în obiecte de inventar; scoaterea din 8035 se face prin notă contabilă.',
+  'fa.cfg.inUseTrackingWarning':
+    'Fără evidență nu se țin poziții pe persoană și locație, deci obiectele de inventar nu se mai pot inventaria pe listă. Rămâne numai înregistrarea valorică în 8035 la trecerea unui mijloc fix în obiecte de inventar; scoaterea din 8035 se face prin notă contabilă.',
   'fa.cfg.inUseTracking.1': 'Pe persoană și locație',
   'fa.cfg.inUseTracking.0': 'Fără evidență (nerecomandat)',
   'fa.cfg.autoInUse': 'Dare în folosință din bonul de consum',
@@ -11696,7 +11947,8 @@ export const ro = {
   'fa.cfg.approvals': 'Documente cu aprobare',
   'fa.cfg.approvalsHelp': 'Documentele bifate trec prin „De aprobat” înainte de validare.',
   'fa.threshold.title': 'Pragul de capitalizare',
-  'fa.threshold.subtitle': 'Valoarea minimă de la care un bun corporal devine mijloc fix. Rândurile existente nu se modifică; schimbarea legii se adaugă ca rând nou.',
+  'fa.threshold.subtitle':
+    'Valoarea minimă de la care un bun corporal devine mijloc fix. Rândurile existente nu se modifică; schimbarea legii se adaugă ca rând nou.',
   'fa.threshold.validFrom': 'Aplicabil de la',
   'fa.threshold.amount': 'Prag (lei)',
   'fa.threshold.reference': 'Actul normativ',

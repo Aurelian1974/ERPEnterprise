@@ -16,8 +16,21 @@ describe('returul la furnizor (A4 4.11)', () => {
 
   it('păstrează rândul de urmărire al liniilor din NIR și prețul doar pe cele manuale', () => {
     const detail = {
-      header: { id: 5, partnerId: 1, warehouseId: 2, returnDate: '2026-12-02', currencyCode: 'RON', reasonId: null, reason: 'Defect', expectCreditNote: true,
-        transportUit: null, vehicleNo: null, driverName: null, notes: null, rowVersion: 'AAA=' },
+      header: {
+        id: 5,
+        partnerId: 1,
+        warehouseId: 2,
+        returnDate: '2026-12-02',
+        currencyCode: 'RON',
+        reasonId: null,
+        reason: 'Defect',
+        expectCreditNote: true,
+        transportUit: null,
+        vehicleNo: null,
+        driverName: null,
+        notes: null,
+        rowVersion: 'AAA=',
+      },
       lines: [
         { id: 10, sourceTrackingId: 99, itemVariantId: 3, uomId: 4, qty: 5, lotId: 8, serialId: null, unitPrice: 2, vatRateId: 1 },
         { id: 11, sourceTrackingId: null, itemVariantId: 6, uomId: 4, qty: 1, lotId: null, serialId: null, unitPrice: 9, vatRateId: 2 },

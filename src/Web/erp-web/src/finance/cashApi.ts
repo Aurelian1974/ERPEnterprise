@@ -55,12 +55,15 @@ export type DayFilter = 'all' | 'in' | 'out' | 'drafts';
 
 export function filterDay(documents: readonly CashDayDocument[], filter: DayFilter): CashDayDocument[] {
   return documents.filter((d) =>
-    filter === 'all' ? true : filter === 'drafts' ? d.status === CashStatus.Draft : directionOf(d.kind) === (filter === 'in' ? Direction.In : Direction.Out));
+    filter === 'all' ? true : filter === 'drafts' ? d.status === CashStatus.Draft : directionOf(d.kind) === (filter === 'in' ? Direction.In : Direction.Out),
+  );
 }
 
 /** Suma unui document de casa pe coloana Incasare sau Plata (o stornare are suma negativa pe coloana documentului initial). */
 export function amountColumns(document: CashDayDocument): { readonly cashIn: string | undefined; readonly cashOut: string | undefined } {
-  return directionOf(document.kind) === Direction.In ? { cashIn: document.totalAmount, cashOut: undefined } : { cashIn: undefined, cashOut: document.totalAmount };
+  return directionOf(document.kind) === Direction.In
+    ? { cashIn: document.totalAmount, cashOut: undefined }
+    : { cashIn: undefined, cashOut: document.totalAmount };
 }
 
 /** Suma invarianta „1234.50” afisata romaneste „1.234,50” (fara calcule cu number pe bani: doar formatarea sirului). */
@@ -84,10 +87,13 @@ export const cashKeys = {
 export function useCashDesk(accountId: number | undefined, day: string | undefined) {
   return useQuery({
     queryKey: cashKeys.desk(accountId, day),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/cash-desk', {
-      params: { query: { ...(accountId === undefined ? {} : { TreasuryAccountId: accountId }), ...(day === undefined ? {} : { Day: day }) } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/cash-desk', {
+          params: { query: { ...(accountId === undefined ? {} : { TreasuryAccountId: accountId }), ...(day === undefined ? {} : { Day: day }) } },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }
@@ -125,10 +131,13 @@ export type CashRegisterEntry = components['schemas']['CashRegisterEntryDto'];
 export function useCashRegister(accountId: number | undefined, from: string, to: string) {
   return useQuery({
     queryKey: ['finance', 'cash', 'register', accountId ?? 0, from, to] as const,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/cash-register', {
-      params: { query: { TreasuryAccountId: accountId ?? 0, From: from, To: to } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/cash-register', {
+          params: { query: { TreasuryAccountId: accountId ?? 0, From: from, To: to } },
+          signal,
+        }),
+      ),
     enabled: accountId !== undefined,
     placeholderData: keepPreviousData,
   });

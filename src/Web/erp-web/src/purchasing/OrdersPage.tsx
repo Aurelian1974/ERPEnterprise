@@ -4,8 +4,18 @@ import { useCurrentUser } from '../api/session';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
-  ORDER_VIEWS, OrderStatus, OrderView, STATUS_LABEL, STATUS_PILL, moneyText, orderAlert, orderLabel, pctText, useOrders,
-  type OrderRow, type OrderViewKey,
+  ORDER_VIEWS,
+  OrderStatus,
+  OrderView,
+  STATUS_LABEL,
+  STATUS_PILL,
+  moneyText,
+  orderAlert,
+  orderLabel,
+  pctText,
+  useOrders,
+  type OrderRow,
+  type OrderViewKey,
 } from './ordersApi';
 import { problemText } from './purchasingApi';
 import { LoadError } from '../components/LoadError';
@@ -21,7 +31,10 @@ export function totalsByCurrency(rows: readonly OrderRow[]): { currency: string;
   return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
-const totalsText = (rows: readonly OrderRow[]) => totalsByCurrency(rows).map((x) => `${moneyText(x.amount)} ${x.currency}`).join(' + ');
+const totalsText = (rows: readonly OrderRow[]) =>
+  totalsByCurrency(rows)
+    .map((x) => `${moneyText(x.amount)} ${x.currency}`)
+    .join(' + ');
 
 /**
  * Achizitii › Comenzi (02.04, A3 4.5; macheta a3-01): comenzile la furnizori cu vederile „De aprobat”, „De trimis”, „Neconfirmate”, „Intarziate”,
@@ -55,14 +68,20 @@ export function OrdersPage() {
 
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › {t('menu.purchaseOrders')}</div>
+      <div className="crumb">
+        {t('module.Purchasing')} › {t('menu.purchaseOrders')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('purch.order.title')}</h1>
           <div className="sub2">{t('purch.order.subtitle')}</div>
         </div>
         <div className="actions">
-          {canManage && <Link className="btn primary" to="/achizitii/comenzi/nou">{t('purch.order.new')}</Link>}
+          {canManage && (
+            <Link className="btn primary" to="/achizitii/comenzi/nou">
+              {t('purch.order.new')}
+            </Link>
+          )}
           <PageHelp chapter="comenzi-furnizor" />
         </div>
       </div>
@@ -74,8 +93,14 @@ export function OrdersPage() {
       </div>
       <section className="card">
         <div className="toolbar-row">
-          <input className="cell-input search" type="search" value={search} placeholder={t('purch.order.search')} aria-label={t('purch.order.search')}
-            onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className="cell-input search"
+            type="search"
+            value={search}
+            placeholder={t('purch.order.search')}
+            aria-label={t('purch.order.search')}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <div className="chips-row" role="group" aria-label={t('purch.order.views')}>
             {ORDER_VIEWS.map((key) => (
               <button key={key} type="button" className={view === key ? 'chip on' : 'chip'} aria-pressed={view === key} onClick={() => setView(key)}>
@@ -84,7 +109,14 @@ export function OrdersPage() {
             ))}
           </div>
         </div>
-        {current.data === undefined && (current.isError ? <LoadError message={problemText(current.error)} onRetry={() => void current.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>)}
+        {current.data === undefined &&
+          (current.isError ? (
+            <LoadError message={problemText(current.error)} onRetry={() => void current.refetch()} />
+          ) : (
+            <p className="muted" role="status">
+              {t('app.loading')}
+            </p>
+          ))}
         {current.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.order.none')}</p>}
         {rows.length > 0 && (
           <table className="simple">
@@ -93,19 +125,31 @@ export function OrdersPage() {
                 <th scope="col">{t('purch.order.col.order')}</th>
                 <th scope="col">{t('purch.order.col.supplier')}</th>
                 <th scope="col">{t('purch.order.col.status')}</th>
-                <th scope="col" className="num">{t('purch.order.col.net')}</th>
+                <th scope="col" className="num">
+                  {t('purch.order.col.net')}
+                </th>
                 <th scope="col">{t('purch.order.col.next')}</th>
-                <th scope="col" className="num">{t('purch.order.col.received')}</th>
-                <th scope="col" className="num">{t('purch.order.col.invoiced')}</th>
+                <th scope="col" className="num">
+                  {t('purch.order.col.received')}
+                </th>
+                <th scope="col" className="num">
+                  {t('purch.order.col.invoiced')}
+                </th>
                 <th scope="col">{t('purch.order.col.alert')}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => <OrderListRow key={r.id} row={r} onOpen={() => void navigate(`/achizitii/comenzi/${r.id}`)} />)}
+              {rows.map((r) => (
+                <OrderListRow key={r.id} row={r} onOpen={() => void navigate(`/achizitii/comenzi/${r.id}`)} />
+              ))}
             </tbody>
           </table>
         )}
-        <p className="muted small">{open.length === 0 ? t('purch.order.count.zero') : t(open.length === 1 ? 'purch.order.count.one' : 'purch.order.count', { count: open.length, total: totalsText(open) })}</p>
+        <p className="muted small">
+          {open.length === 0
+            ? t('purch.order.count.zero')
+            : t(open.length === 1 ? 'purch.order.count.one' : 'purch.order.count', { count: open.length, total: totalsText(open) })}
+        </p>
         <p className="muted small">{t('purch.order.note')}</p>
       </section>
     </div>
@@ -117,12 +161,25 @@ function OrderListRow({ row, onOpen }: { readonly row: OrderRow; readonly onOpen
   return (
     <tr className="clickable" onClick={onOpen}>
       <td>
-        <button type="button" className="link-button" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{orderLabel(row.number, row.id)}</button>
+        <button
+          type="button"
+          className="link-button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+        >
+          {orderLabel(row.number, row.id)}
+        </button>
         {row.revision > 0 && <span className="muted small"> · {t('purch.order.revisionShort', { revision: row.revision })}</span>}
       </td>
       <td>{row.partnerName}</td>
-      <td><span className={STATUS_PILL[row.status] ?? 'pill'}>{t(STATUS_LABEL[row.status] ?? 'purch.order.status.1')}</span></td>
-      <td className="num">{moneyText(row.netAmount)} <span className="muted small">{row.currencyCode}</span></td>
+      <td>
+        <span className={STATUS_PILL[row.status] ?? 'pill'}>{t(STATUS_LABEL[row.status] ?? 'purch.order.status.1')}</span>
+      </td>
+      <td className="num">
+        {moneyText(row.netAmount)} <span className="muted small">{row.currencyCode}</span>
+      </td>
       <td className="small">{row.nextExpectedDate === null ? '—' : isoToRo(row.nextExpectedDate)}</td>
       <td className="num">{pctText(row.receivedPct)}</td>
       <td className="num">{pctText(row.invoicedPct)}</td>

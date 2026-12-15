@@ -24,7 +24,8 @@ export const priceKeys = {
 export function usePriceLists(status: number | undefined) {
   return useQuery({
     queryKey: priceKeys.list(status),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/price-lists', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/price-lists', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
   });
 }
 
@@ -102,13 +103,34 @@ let nextKey = 1;
 export const newKey = () => nextKey++;
 
 export const emptyLine = (): LineDraft => ({
-  key: newKey(), itemVariantId: null, itemId: null, variantLabel: '', uomId: null, minQty: '0', unitPrice: '', discountPct: '0', validFrom: null, validTo: null,
+  key: newKey(),
+  itemVariantId: null,
+  itemId: null,
+  variantLabel: '',
+  uomId: null,
+  minQty: '0',
+  unitPrice: '',
+  discountPct: '0',
+  validFrom: null,
+  validTo: null,
 });
 
 export function newDraft(today: string): ListDraft {
   return {
-    header: { id: null, partnerId: null, partnerName: '', code: '', name: '', currencyCode: 'RON', pricesIncludeVat: false, validFrom: today, validTo: '', notes: '',
-      status: PriceListStatus.draft, rowVersion: null },
+    header: {
+      id: null,
+      partnerId: null,
+      partnerName: '',
+      code: '',
+      name: '',
+      currencyCode: 'RON',
+      pricesIncludeVat: false,
+      validFrom: today,
+      validTo: '',
+      notes: '',
+      status: PriceListStatus.draft,
+      rowVersion: null,
+    },
     lines: [emptyLine()],
   };
 }
@@ -119,12 +141,30 @@ export function draftOfList(detail: PriceListDetail): ListDraft {
   const h = detail.header;
   return {
     header: {
-      id: h.id, partnerId: h.partnerId, partnerName: h.partnerName, code: h.code, name: h.name, currencyCode: h.currencyCode, pricesIncludeVat: h.pricesIncludeVat,
-      validFrom: h.validFrom, validTo: h.validTo ?? '', notes: h.notes ?? '', status: h.status, rowVersion: h.rowVersion,
+      id: h.id,
+      partnerId: h.partnerId,
+      partnerName: h.partnerName,
+      code: h.code,
+      name: h.name,
+      currencyCode: h.currencyCode,
+      pricesIncludeVat: h.pricesIncludeVat,
+      validFrom: h.validFrom,
+      validTo: h.validTo ?? '',
+      notes: h.notes ?? '',
+      status: h.status,
+      rowVersion: h.rowVersion,
     },
     lines: detail.lines.map((l) => ({
-      key: newKey(), itemVariantId: l.itemVariantId, itemId: null, variantLabel: `${l.variantCode} · ${l.variantName}`, uomId: l.uomId, minQty: text(l.minQty), unitPrice: text(l.unitPrice),
-      discountPct: text(l.discountPct), validFrom: l.validFrom, validTo: l.validTo,
+      key: newKey(),
+      itemVariantId: l.itemVariantId,
+      itemId: null,
+      variantLabel: `${l.variantCode} · ${l.variantName}`,
+      uomId: l.uomId,
+      minQty: text(l.minQty),
+      unitPrice: text(l.unitPrice),
+      discountPct: text(l.discountPct),
+      validFrom: l.validFrom,
+      validTo: l.validTo,
     })),
   };
 }
@@ -176,11 +216,24 @@ export const hasErrors = (e: ListErrors) => Object.keys(e.header).length > 0 || 
 export function toSaveList(d: ListDraft): SavePriceList {
   const h = d.header;
   return {
-    id: h.id, partnerId: h.partnerId ?? 0, code: h.code.trim(), name: h.name.trim(), currencyCode: h.currencyCode, pricesIncludeVat: h.pricesIncludeVat,
-    validFrom: h.validFrom, validTo: h.validTo === '' ? null : h.validTo, sourceQuotationId: null, notes: h.notes.trim() === '' ? null : h.notes.trim(),
+    id: h.id,
+    partnerId: h.partnerId ?? 0,
+    code: h.code.trim(),
+    name: h.name.trim(),
+    currencyCode: h.currencyCode,
+    pricesIncludeVat: h.pricesIncludeVat,
+    validFrom: h.validFrom,
+    validTo: h.validTo === '' ? null : h.validTo,
+    sourceQuotationId: null,
+    notes: h.notes.trim() === '' ? null : h.notes.trim(),
     lines: d.lines.map((l) => ({
-      itemVariantId: l.itemVariantId ?? 0, uomId: l.uomId ?? 0, minQty: parseDecimal(l.minQty), unitPrice: parseDecimal(l.unitPrice),
-      discountPct: parseDecimal(l.discountPct), validFrom: l.validFrom, validTo: l.validTo,
+      itemVariantId: l.itemVariantId ?? 0,
+      uomId: l.uomId ?? 0,
+      minQty: parseDecimal(l.minQty),
+      unitPrice: parseDecimal(l.unitPrice),
+      discountPct: parseDecimal(l.discountPct),
+      validFrom: l.validFrom,
+      validTo: l.validTo,
     })),
     rowVersion: h.rowVersion,
   };

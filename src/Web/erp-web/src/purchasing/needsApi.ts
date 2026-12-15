@@ -26,22 +26,62 @@ export type ApprovalRuleInput = S['PurchaseApprovalRuleInput'];
 
 export const RequestStatus = { draft: 1, pending: 2, approved: 3, closed: 4, rejected: 7, cancelled: 9 } as const;
 export const REQUEST_STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.req.status.1', 2: 'purch.req.status.2', 3: 'purch.req.status.3', 4: 'purch.req.status.4', 7: 'purch.req.status.7', 9: 'purch.req.status.9',
+  1: 'purch.req.status.1',
+  2: 'purch.req.status.2',
+  3: 'purch.req.status.3',
+  4: 'purch.req.status.4',
+  7: 'purch.req.status.7',
+  9: 'purch.req.status.9',
 };
-export const NEED_STATUS_LABEL: Record<number, TextKey> = { 1: 'purch.need.status.1', 3: 'purch.need.status.3', 4: 'purch.need.status.4', 9: 'purch.need.status.9' };
-export const NEED_ORIGIN_LABEL: Record<number, TextKey> = { 1: 'purch.need.origin.1', 2: 'purch.need.origin.2', 3: 'purch.need.origin.3', 4: 'purch.need.origin.4' };
+export const NEED_STATUS_LABEL: Record<number, TextKey> = {
+  1: 'purch.need.status.1',
+  3: 'purch.need.status.3',
+  4: 'purch.need.status.4',
+  9: 'purch.need.status.9',
+};
+export const NEED_ORIGIN_LABEL: Record<number, TextKey> = {
+  1: 'purch.need.origin.1',
+  2: 'purch.need.origin.2',
+  3: 'purch.need.origin.3',
+  4: 'purch.need.origin.4',
+};
 export const NEED_ACTION_LABEL: Record<number, TextKey> = { 1: 'purch.need.action.1', 2: 'purch.need.action.2', 3: 'purch.need.action.3' };
 export const RfqStatus = { draft: 1, sent: 3, closed: 4, awarded: 5, cancelled: 9 } as const;
-export const RFQ_STATUS_LABEL: Record<number, TextKey> = { 1: 'purch.rfq.status.1', 3: 'purch.rfq.status.3', 4: 'purch.rfq.status.4', 5: 'purch.rfq.status.5', 9: 'purch.rfq.status.9' };
+export const RFQ_STATUS_LABEL: Record<number, TextKey> = {
+  1: 'purch.rfq.status.1',
+  3: 'purch.rfq.status.3',
+  4: 'purch.rfq.status.4',
+  5: 'purch.rfq.status.5',
+  9: 'purch.rfq.status.9',
+};
 export const RFQ_SUPPLIER_LABEL: Record<number, TextKey> = {
-  1: 'purch.rfq.supplier.1', 2: 'purch.rfq.supplier.2', 3: 'purch.rfq.supplier.3', 4: 'purch.rfq.supplier.4', 5: 'purch.rfq.supplier.5',
+  1: 'purch.rfq.supplier.1',
+  2: 'purch.rfq.supplier.2',
+  3: 'purch.rfq.supplier.3',
+  4: 'purch.rfq.supplier.4',
+  5: 'purch.rfq.supplier.5',
 };
 export const QUOTE_STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.quote.status.1', 3: 'purch.quote.status.3', 4: 'purch.quote.status.4', 5: 'purch.quote.status.5', 6: 'purch.quote.status.6', 8: 'purch.quote.status.8',
+  1: 'purch.quote.status.1',
+  3: 'purch.quote.status.3',
+  4: 'purch.quote.status.4',
+  5: 'purch.quote.status.5',
+  6: 'purch.quote.status.6',
+  8: 'purch.quote.status.8',
   9: 'purch.quote.status.9',
 };
 /** Culorile stărilor: ciornă / de lucru (warn), bune (ok), închise (off), respinse sau anulate (bad). */
-export const STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill warn', 3: 'pill ok', 4: 'pill off', 5: 'pill ok', 6: 'pill bad', 7: 'pill bad', 8: 'pill off', 9: 'pill bad' };
+export const STATUS_PILL: Record<number, string> = {
+  1: 'pill warn',
+  2: 'pill warn',
+  3: 'pill ok',
+  4: 'pill off',
+  5: 'pill ok',
+  6: 'pill bad',
+  7: 'pill bad',
+  8: 'pill off',
+  9: 'pill bad',
+};
 
 /** Valoarea estimată a referatului: cantitatea aprobată (sau cerută) × prețul estimat, fără liniile respinse (A2 3.1). */
 export function requestValue(lines: readonly RequestLine[]): number {
@@ -50,14 +90,18 @@ export function requestValue(lines: readonly RequestLine[]): number {
 
 /** Atribuirea implicită: cea mai bună ofertă pe fiecare linie, pentru toată cantitatea (punctul de plecare al ecranului a2-05). */
 export function bestSelection(comparison: Comparison): AwardInput[] {
-  return comparison.lines.flatMap((l) => (l.bestQuotationLineId === null || l.bestQuotationLineId === undefined
-    ? [] : [{ rfqLineId: l.rfqLineId, quotationLineId: l.bestQuotationLineId, qty: l.qty, reason: null }]));
+  return comparison.lines.flatMap((l) =>
+    l.bestQuotationLineId === null || l.bestQuotationLineId === undefined
+      ? []
+      : [{ rfqLineId: l.rfqLineId, quotationLineId: l.bestQuotationLineId, qty: l.qty, reason: null }],
+  );
 }
 
 /** Selecția salvată (cantitățile atribuite din comparare), sau cea mai bună ofertă dacă nu e nimic atribuit. */
 export function currentSelection(comparison: Comparison): AwardInput[] {
-  const saved = comparison.lines.flatMap((l) => l.candidates.filter((c) => c.awardedQty > 0)
-    .map((c) => ({ rfqLineId: l.rfqLineId, quotationLineId: c.quotationLineId, qty: c.awardedQty, reason: null })));
+  const saved = comparison.lines.flatMap((l) =>
+    l.candidates.filter((c) => c.awardedQty > 0).map((c) => ({ rfqLineId: l.rfqLineId, quotationLineId: c.quotationLineId, qty: c.awardedQty, reason: null })),
+  );
   return saved.length > 0 ? saved : bestSelection(comparison);
 }
 
@@ -97,7 +141,10 @@ export function useRequest(id: number | undefined) {
 }
 
 export function useNeeds() {
-  return useQuery({ queryKey: needsKeys.needs, queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/needs', { params: { query: {} }, signal })) });
+  return useQuery({
+    queryKey: needsKeys.needs,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/needs', { params: { query: {} }, signal })),
+  });
 }
 
 export function useNeed(id: number | undefined) {
@@ -109,7 +156,10 @@ export function useNeed(id: number | undefined) {
 }
 
 export function useRfqs() {
-  return useQuery({ queryKey: needsKeys.rfqs, queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/rfqs', { params: { query: {} }, signal })) });
+  return useQuery({
+    queryKey: needsKeys.rfqs,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/rfqs', { params: { query: {} }, signal })),
+  });
 }
 
 export function useRfq(id: number | undefined) {
@@ -123,9 +173,13 @@ export function useRfq(id: number | undefined) {
 export function useQuotations(rfqId: number | undefined) {
   return useQuery({
     queryKey: needsKeys.quotations(rfqId),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/quotations', {
-      params: { query: rfqId === undefined ? {} : { rfqId } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/purchasing/quotations', {
+          params: { query: rfqId === undefined ? {} : { rfqId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -143,9 +197,14 @@ export function useComparison(rfqId: number | undefined, selection: readonly Awa
     queryKey: [...needsKeys.comparison(rfqId ?? 0), selection ?? null],
     enabled: rfqId !== undefined,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => unwrap(await api.POST('/api/purchasing/rfqs/{id}/comparison', {
-      params: { path: { id: rfqId ?? 0 } }, body: { rfqId: rfqId ?? 0, selection: selection === undefined ? null : [...selection] }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.POST('/api/purchasing/rfqs/{id}/comparison', {
+          params: { path: { id: rfqId ?? 0 } },
+          body: { rfqId: rfqId ?? 0, selection: selection === undefined ? null : [...selection] },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -165,9 +224,10 @@ export function useApprovalRules(documentType: string) {
 }
 
 export const needsApi = {
-  saveRequest: async (body: S['SavePurchaseRequest']) => (body.id === null
-    ? unwrap(await api.POST('/api/purchasing/requests', { body }))
-    : unwrap(await api.PUT('/api/purchasing/requests/{id}', { params: { path: { id: body.id } }, body }))),
+  saveRequest: async (body: S['SavePurchaseRequest']) =>
+    body.id === null
+      ? unwrap(await api.POST('/api/purchasing/requests', { body }))
+      : unwrap(await api.PUT('/api/purchasing/requests/{id}', { params: { path: { id: body.id } }, body })),
   saveRfq: async (body: S['SaveRfq']) => unwrap(await api.POST('/api/purchasing/rfqs', { body })),
   saveQuotation: async (body: S['SaveSupplierQuotation']) => unwrap(await api.POST('/api/purchasing/quotations', { body })),
   submitRequest: async (id: number) => unwrap(await api.POST('/api/purchasing/requests/{id}/submit', { params: { path: { id } } })),
@@ -179,27 +239,46 @@ export const needsApi = {
   calculateNeed: async (warehouseIds: number[]) =>
     unwrap(await api.POST('/api/purchasing/needs/calculate', { body: { warehouseIds, includeRequests: true, includeMinimum: true, includeMrp: true } })),
   saveNeedLine: async (line: NeedLine, changes: { qtyBase?: number; partnerId?: number | null; unitPrice?: number | null; action?: number }) =>
-    unwrap(await api.PUT('/api/purchasing/needs/lines/{lineId}', {
-      params: { path: { lineId: line.id } },
-      body: {
-        lineId: line.id, itemVariantId: line.itemVariantId ?? null, qtyBase: changes.qtyBase ?? line.qtyBase,
-        partnerId: changes.partnerId === undefined ? (line.partnerId ?? null) : changes.partnerId,
-        unitPrice: changes.unitPrice === undefined ? (line.unitPrice ?? null) : changes.unitPrice, currencyCode: line.currencyCode ?? null,
-        purchaseUomId: line.purchaseUomId ?? null, uomFactor: line.uomFactor, action: changes.action ?? line.action, notes: line.notes ?? null,
-      },
-    })),
+    unwrap(
+      await api.PUT('/api/purchasing/needs/lines/{lineId}', {
+        params: { path: { lineId: line.id } },
+        body: {
+          lineId: line.id,
+          itemVariantId: line.itemVariantId ?? null,
+          qtyBase: changes.qtyBase ?? line.qtyBase,
+          partnerId: changes.partnerId === undefined ? (line.partnerId ?? null) : changes.partnerId,
+          unitPrice: changes.unitPrice === undefined ? (line.unitPrice ?? null) : changes.unitPrice,
+          currencyCode: line.currencyCode ?? null,
+          purchaseUomId: line.purchaseUomId ?? null,
+          uomFactor: line.uomFactor,
+          action: changes.action ?? line.action,
+          notes: line.notes ?? null,
+        },
+      }),
+    ),
   codeNeedLine: async (lineId: number, itemVariantId: number) =>
-    unwrap(await api.POST('/api/purchasing/needs/lines/{lineId}/code', { params: { path: { lineId } }, body: { lineId, itemVariantId, purchaseUomId: null, uomFactor: null } })),
+    unwrap(
+      await api.POST('/api/purchasing/needs/lines/{lineId}/code', {
+        params: { path: { lineId } },
+        body: { lineId, itemVariantId, purchaseUomId: null, uomFactor: null },
+      }),
+    ),
   closeRequestLine: async (requestId: number, lineId: number, reason: string) =>
     unwrap(await api.POST('/api/purchasing/requests/{id}/lines/{lineId}/close', { params: { path: { id: requestId, lineId } }, body: { reason } })),
   priceListFromQuotation: async (quotationId: number, code: string, name: string) =>
-    unwrap(await api.POST('/api/purchasing/quotations/{id}/price-list', { params: { path: { id: quotationId } },
-      body: { quotationId, code, name, validFrom: null, validTo: null } })),
+    unwrap(
+      await api.POST('/api/purchasing/quotations/{id}/price-list', {
+        params: { path: { id: quotationId } },
+        body: { quotationId, code, name, validFrom: null, validTo: null },
+      }),
+    ),
   validateNeed: async (id: number) => unwrap(await api.POST('/api/purchasing/needs/{id}/validate', { params: { path: { id } } })),
   ordersFromNeed: async (id: number) => unwrap(await api.POST('/api/purchasing/needs/{id}/orders', { params: { path: { id } } })),
   rfqsFromNeed: async (id: number) => unwrap(await api.POST('/api/purchasing/needs/{id}/rfqs', { params: { path: { id } } })),
   inviteSupplier: async (rfqId: number, partnerId: number, contactEmail: string | null) =>
-    unwrap(await api.POST('/api/purchasing/rfqs/{id}/suppliers', { params: { path: { id: rfqId } }, body: { rfqId, partnerId, contactEmail, language: 'ro' } })),
+    unwrap(
+      await api.POST('/api/purchasing/rfqs/{id}/suppliers', { params: { path: { id: rfqId } }, body: { rfqId, partnerId, contactEmail, language: 'ro' } }),
+    ),
   sendRfq: async (id: number) => unwrap(await api.POST('/api/purchasing/rfqs/{id}/send', { params: { path: { id } } })),
   declineRfq: async (rfqId: number, partnerId: number, reason: string) =>
     unwrap(await api.POST('/api/purchasing/rfqs/{id}/decline', { params: { path: { id: rfqId } }, body: { rfqId, partnerId, reason } })),

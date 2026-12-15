@@ -28,16 +28,44 @@ export const MRN_PATTERN = /^[A-Z0-9]{18}$/;
 export const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 
 export interface CustomsLineDraft {
-  key: string; id: number | null; ncCode: string; originCountryCode: string; preferenceCode: string; proofOfOriginType: string; proofOfOriginNo: string;
-  netMassKg: string; supplementaryQty: string; invoiceValueCurrency: string; customsValueRon: string; dutyRatePct: string; dutyRon: string;
-  additionalDutyRatePct: string; additionalDutyRon: string; exciseRon: string; otherTaxesRon: string; vatRatePct: string; vatRon: string;
+  key: string;
+  id: number | null;
+  ncCode: string;
+  originCountryCode: string;
+  preferenceCode: string;
+  proofOfOriginType: string;
+  proofOfOriginNo: string;
+  netMassKg: string;
+  supplementaryQty: string;
+  invoiceValueCurrency: string;
+  customsValueRon: string;
+  dutyRatePct: string;
+  dutyRon: string;
+  additionalDutyRatePct: string;
+  additionalDutyRon: string;
+  exciseRon: string;
+  otherTaxesRon: string;
+  vatRatePct: string;
+  vatRon: string;
   invoiceLineIds: number[];
 }
 
 export interface CustomsDraft {
-  mrn: string; declarationDate: string; customsOfficeCode: string; dispatchCountryCode: string; originCountryCode: string; preferenceCode: string;
-  proofOfOriginType: string; proofOfOriginNo: string; customsExchangeRate: string; customsRegime: string; vatPaymentMode: number; notes: string;
-  brokerPartnerId: number | null; lines: CustomsLineDraft[]; rowVersion: string;
+  mrn: string;
+  declarationDate: string;
+  customsOfficeCode: string;
+  dispatchCountryCode: string;
+  originCountryCode: string;
+  preferenceCode: string;
+  proofOfOriginType: string;
+  proofOfOriginNo: string;
+  customsExchangeRate: string;
+  customsRegime: string;
+  vatPaymentMode: number;
+  notes: string;
+  brokerPartnerId: number | null;
+  lines: CustomsLineDraft[];
+  rowVersion: string;
 }
 
 let lineSeq = 0;
@@ -45,9 +73,26 @@ const newKey = () => `n${String(++lineSeq)}`;
 
 export function emptyCustomsLine(): CustomsLineDraft {
   return {
-    key: newKey(), id: null, ncCode: '', originCountryCode: '', preferenceCode: '', proofOfOriginType: '', proofOfOriginNo: '', netMassKg: '', supplementaryQty: '',
-    invoiceValueCurrency: '0', customsValueRon: '', dutyRatePct: '', dutyRon: '', additionalDutyRatePct: '', additionalDutyRon: '', exciseRon: '0', otherTaxesRon: '0',
-    vatRatePct: '', vatRon: '', invoiceLineIds: [],
+    key: newKey(),
+    id: null,
+    ncCode: '',
+    originCountryCode: '',
+    preferenceCode: '',
+    proofOfOriginType: '',
+    proofOfOriginNo: '',
+    netMassKg: '',
+    supplementaryQty: '',
+    invoiceValueCurrency: '0',
+    customsValueRon: '',
+    dutyRatePct: '',
+    dutyRon: '',
+    additionalDutyRatePct: '',
+    additionalDutyRon: '',
+    exciseRon: '0',
+    otherTaxesRon: '0',
+    vatRatePct: '',
+    vatRon: '',
+    invoiceLineIds: [],
   };
 }
 
@@ -55,16 +100,40 @@ export function emptyCustomsLine(): CustomsLineDraft {
 export function customsDraft(detail: CustomsDetail): CustomsDraft {
   const h = detail.header;
   return {
-    mrn: h.mrn, declarationDate: h.declarationDate, customsOfficeCode: h.customsOfficeCode ?? '', dispatchCountryCode: h.dispatchCountryCode ?? '',
-    originCountryCode: h.originCountryCode ?? '', preferenceCode: h.preferenceCode, proofOfOriginType: h.proofOfOriginType ?? '', proofOfOriginNo: h.proofOfOriginNo ?? '',
-    customsExchangeRate: text(h.customsExchangeRate), customsRegime: h.customsRegime, vatPaymentMode: h.vatPaymentMode, notes: h.notes ?? '',
-    brokerPartnerId: h.brokerPartnerId ?? null, rowVersion: h.rowVersion,
+    mrn: h.mrn,
+    declarationDate: h.declarationDate,
+    customsOfficeCode: h.customsOfficeCode ?? '',
+    dispatchCountryCode: h.dispatchCountryCode ?? '',
+    originCountryCode: h.originCountryCode ?? '',
+    preferenceCode: h.preferenceCode,
+    proofOfOriginType: h.proofOfOriginType ?? '',
+    proofOfOriginNo: h.proofOfOriginNo ?? '',
+    customsExchangeRate: text(h.customsExchangeRate),
+    customsRegime: h.customsRegime,
+    vatPaymentMode: h.vatPaymentMode,
+    notes: h.notes ?? '',
+    brokerPartnerId: h.brokerPartnerId ?? null,
+    rowVersion: h.rowVersion,
     lines: detail.lines.map((l) => ({
-      key: `l${String(l.id)}`, id: l.id, ncCode: l.ncCode, originCountryCode: l.originCountryCode ?? '', preferenceCode: l.preferenceCode,
-      proofOfOriginType: l.proofOfOriginType ?? '', proofOfOriginNo: l.proofOfOriginNo ?? '', netMassKg: text(l.netMassKg), supplementaryQty: text(l.supplementaryQty),
-      invoiceValueCurrency: text(l.invoiceValueCurrency), customsValueRon: text(l.customsValueRon), dutyRatePct: text(l.dutyRatePct), dutyRon: text(l.dutyRon),
-      additionalDutyRatePct: text(l.additionalDutyRatePct), additionalDutyRon: text(l.additionalDutyRon), exciseRon: text(l.exciseRon),
-      otherTaxesRon: text(l.otherTaxesRon), vatRatePct: text(l.vatRatePct), vatRon: text(l.vatRon),
+      key: `l${String(l.id)}`,
+      id: l.id,
+      ncCode: l.ncCode,
+      originCountryCode: l.originCountryCode ?? '',
+      preferenceCode: l.preferenceCode,
+      proofOfOriginType: l.proofOfOriginType ?? '',
+      proofOfOriginNo: l.proofOfOriginNo ?? '',
+      netMassKg: text(l.netMassKg),
+      supplementaryQty: text(l.supplementaryQty),
+      invoiceValueCurrency: text(l.invoiceValueCurrency),
+      customsValueRon: text(l.customsValueRon),
+      dutyRatePct: text(l.dutyRatePct),
+      dutyRon: text(l.dutyRon),
+      additionalDutyRatePct: text(l.additionalDutyRatePct),
+      additionalDutyRon: text(l.additionalDutyRon),
+      exciseRon: text(l.exciseRon),
+      otherTaxesRon: text(l.otherTaxesRon),
+      vatRatePct: text(l.vatRatePct),
+      vatRon: text(l.vatRon),
       invoiceLineIds: detail.sources.filter((s) => s.lineId === l.id).map((s) => s.invoiceLineId),
     })),
   };
@@ -76,14 +145,18 @@ export function customsProblems(d: CustomsDraft): Record<string, TextKey> {
   if (!MRN_PATTERN.test(d.mrn.trim().toUpperCase())) problems.mrn = 'purch.imp.err.mrn';
   if (d.declarationDate === '') problems.declarationDate = 'purch.imp.err.required';
   if (!(parseDecimal(d.customsExchangeRate) > 0)) problems.customsExchangeRate = 'purch.imp.err.positive';
-  for (const [key, value] of [['dispatchCountryCode', d.dispatchCountryCode], ['originCountryCode', d.originCountryCode]] as const) {
+  for (const [key, value] of [
+    ['dispatchCountryCode', d.dispatchCountryCode],
+    ['originCountryCode', d.originCountryCode],
+  ] as const) {
     if (value.trim() !== '' && !COUNTRY_PATTERN.test(value.trim().toUpperCase())) problems[key] = 'purch.imp.err.country';
   }
   if (d.lines.length === 0) problems.lines = 'purch.imp.err.noLines';
   d.lines.forEach((l, i) => {
     const at = (field: string) => `lines.${String(i)}.${field}`;
     if (!CN_PATTERN.test(l.ncCode.replaceAll(' ', ''))) problems[at('ncCode')] = 'purch.imp.err.cn';
-    if (l.originCountryCode.trim() !== '' && !COUNTRY_PATTERN.test(l.originCountryCode.trim().toUpperCase())) problems[at('originCountryCode')] = 'purch.imp.err.country';
+    if (l.originCountryCode.trim() !== '' && !COUNTRY_PATTERN.test(l.originCountryCode.trim().toUpperCase()))
+      problems[at('originCountryCode')] = 'purch.imp.err.country';
     for (const field of ['netMassKg', 'invoiceValueCurrency', 'customsValueRon', 'exciseRon', 'otherTaxesRon', 'vatRatePct'] as const) {
       if (invalidRequired(l[field])) problems[at(field)] = 'purch.imp.err.number';
     }
@@ -97,33 +170,79 @@ export function customsProblems(d: CustomsDraft): Record<string, TextKey> {
 
 export function customsPayload(id: number, d: CustomsDraft): SaveCustoms {
   return {
-    id, mrn: d.mrn.trim().toUpperCase(), declarationDate: d.declarationDate, customsOfficeCode: optional(d.customsOfficeCode), brokerPartnerId: d.brokerPartnerId,
-    dispatchCountryCode: code(d.dispatchCountryCode), originCountryCode: code(d.originCountryCode), preferenceCode: optional(d.preferenceCode),
-    proofOfOriginType: optional(d.proofOfOriginType), proofOfOriginNo: optional(d.proofOfOriginNo), customsExchangeRate: parseDecimal(d.customsExchangeRate),
-    customsRegime: optional(d.customsRegime), vatPaymentMode: d.vatPaymentMode, notes: optional(d.notes), rowVersion: d.rowVersion,
+    id,
+    mrn: d.mrn.trim().toUpperCase(),
+    declarationDate: d.declarationDate,
+    customsOfficeCode: optional(d.customsOfficeCode),
+    brokerPartnerId: d.brokerPartnerId,
+    dispatchCountryCode: code(d.dispatchCountryCode),
+    originCountryCode: code(d.originCountryCode),
+    preferenceCode: optional(d.preferenceCode),
+    proofOfOriginType: optional(d.proofOfOriginType),
+    proofOfOriginNo: optional(d.proofOfOriginNo),
+    customsExchangeRate: parseDecimal(d.customsExchangeRate),
+    customsRegime: optional(d.customsRegime),
+    vatPaymentMode: d.vatPaymentMode,
+    notes: optional(d.notes),
+    rowVersion: d.rowVersion,
     lines: d.lines.map((l): CustomsLineInput => ({
-      id: l.id, ncCode: l.ncCode.replaceAll(' ', ''), originCountryCode: code(l.originCountryCode), preferenceCode: optional(l.preferenceCode),
-      proofOfOriginType: optional(l.proofOfOriginType), proofOfOriginNo: optional(l.proofOfOriginNo), netMassKg: parseDecimal(l.netMassKg),
-      supplementaryQty: optionalNumber(l.supplementaryQty), invoiceValueCurrency: parseDecimal(l.invoiceValueCurrency), customsValueRon: parseDecimal(l.customsValueRon),
-      dutyRatePct: optionalNumber(l.dutyRatePct), dutyRon: optionalNumber(l.dutyRon), additionalDutyRatePct: optionalNumber(l.additionalDutyRatePct),
-      additionalDutyRon: optionalNumber(l.additionalDutyRon), exciseRon: parseDecimal(l.exciseRon), otherTaxesRon: parseDecimal(l.otherTaxesRon),
-      vatRatePct: parseDecimal(l.vatRatePct), vatRon: optionalNumber(l.vatRon), invoiceLineIds: l.invoiceLineIds,
+      id: l.id,
+      ncCode: l.ncCode.replaceAll(' ', ''),
+      originCountryCode: code(l.originCountryCode),
+      preferenceCode: optional(l.preferenceCode),
+      proofOfOriginType: optional(l.proofOfOriginType),
+      proofOfOriginNo: optional(l.proofOfOriginNo),
+      netMassKg: parseDecimal(l.netMassKg),
+      supplementaryQty: optionalNumber(l.supplementaryQty),
+      invoiceValueCurrency: parseDecimal(l.invoiceValueCurrency),
+      customsValueRon: parseDecimal(l.customsValueRon),
+      dutyRatePct: optionalNumber(l.dutyRatePct),
+      dutyRon: optionalNumber(l.dutyRon),
+      additionalDutyRatePct: optionalNumber(l.additionalDutyRatePct),
+      additionalDutyRon: optionalNumber(l.additionalDutyRon),
+      exciseRon: parseDecimal(l.exciseRon),
+      otherTaxesRon: parseDecimal(l.otherTaxesRon),
+      vatRatePct: parseDecimal(l.vatRatePct),
+      vatRon: optionalNumber(l.vatRon),
+      invoiceLineIds: l.invoiceLineIds,
     })),
   };
 }
 
-export interface TradeLineDraft { lineId: number; lineNumber: number; originCountryCode: string; cnCode: string; netMassKg: string; supplementaryQty: string }
+export interface TradeLineDraft {
+  lineId: number;
+  lineNumber: number;
+  originCountryCode: string;
+  cnCode: string;
+  netMassKg: string;
+  supplementaryQty: string;
+}
 export interface TradeDraft {
-  incoterm: string; incotermPlace: string; transportModeCode: string; transactionNatureCode: string; containerOrVehicleNo: string; dispatchCountryCode: string;
-  supplyDate: string; lines: TradeLineDraft[];
+  incoterm: string;
+  incotermPlace: string;
+  transportModeCode: string;
+  transactionNatureCode: string;
+  containerOrVehicleNo: string;
+  dispatchCountryCode: string;
+  supplyDate: string;
+  lines: TradeLineDraft[];
 }
 
 export function tradeDraft(t: InvoiceTrade): TradeDraft {
   return {
-    incoterm: t.incoterm ?? '', incotermPlace: t.incotermPlace ?? '', transportModeCode: t.transportModeCode ?? '', transactionNatureCode: t.transactionNatureCode ?? '',
-    containerOrVehicleNo: t.containerOrVehicleNo ?? '', dispatchCountryCode: t.dispatchCountryCode ?? '', supplyDate: t.supplyDate ?? '',
+    incoterm: t.incoterm ?? '',
+    incotermPlace: t.incotermPlace ?? '',
+    transportModeCode: t.transportModeCode ?? '',
+    transactionNatureCode: t.transactionNatureCode ?? '',
+    containerOrVehicleNo: t.containerOrVehicleNo ?? '',
+    dispatchCountryCode: t.dispatchCountryCode ?? '',
+    supplyDate: t.supplyDate ?? '',
     lines: t.lines.map((l) => ({
-      lineId: l.lineId, lineNumber: l.lineNumber, originCountryCode: l.originCountryCode ?? '', cnCode: l.cnCode ?? '', netMassKg: text(l.netMassKg),
+      lineId: l.lineId,
+      lineNumber: l.lineNumber,
+      originCountryCode: l.originCountryCode ?? '',
+      cnCode: l.cnCode ?? '',
+      netMassKg: text(l.netMassKg),
       supplementaryQty: text(l.supplementaryQty),
     })),
   };
@@ -131,11 +250,13 @@ export function tradeDraft(t: InvoiceTrade): TradeDraft {
 
 export function tradeProblems(d: TradeDraft): Record<string, TextKey> {
   const problems: Record<string, TextKey> = {};
-  if (d.dispatchCountryCode.trim() !== '' && !COUNTRY_PATTERN.test(d.dispatchCountryCode.trim().toUpperCase())) problems.dispatchCountryCode = 'purch.imp.err.country';
+  if (d.dispatchCountryCode.trim() !== '' && !COUNTRY_PATTERN.test(d.dispatchCountryCode.trim().toUpperCase()))
+    problems.dispatchCountryCode = 'purch.imp.err.country';
   d.lines.forEach((l, i) => {
     const at = (field: string) => `lines.${String(i)}.${field}`;
     if (l.cnCode.trim() !== '' && !CN_PATTERN.test(l.cnCode.replaceAll(' ', ''))) problems[at('cnCode')] = 'purch.imp.err.cn';
-    if (l.originCountryCode.trim() !== '' && !COUNTRY_PATTERN.test(l.originCountryCode.trim().toUpperCase())) problems[at('originCountryCode')] = 'purch.imp.err.country';
+    if (l.originCountryCode.trim() !== '' && !COUNTRY_PATTERN.test(l.originCountryCode.trim().toUpperCase()))
+      problems[at('originCountryCode')] = 'purch.imp.err.country';
     if (invalidOptional(l.netMassKg)) problems[at('netMassKg')] = 'purch.imp.err.number';
     if (invalidOptional(l.supplementaryQty)) problems[at('supplementaryQty')] = 'purch.imp.err.number';
   });
@@ -144,31 +265,72 @@ export function tradeProblems(d: TradeDraft): Record<string, TextKey> {
 
 export function tradePayload(d: TradeDraft): TradeSave {
   return {
-    incoterm: code(d.incoterm), incotermPlace: optional(d.incotermPlace), transportModeCode: optional(d.transportModeCode),
-    transactionNatureCode: optional(d.transactionNatureCode), containerOrVehicleNo: optional(d.containerOrVehicleNo), dispatchCountryCode: code(d.dispatchCountryCode),
+    incoterm: code(d.incoterm),
+    incotermPlace: optional(d.incotermPlace),
+    transportModeCode: optional(d.transportModeCode),
+    transactionNatureCode: optional(d.transactionNatureCode),
+    containerOrVehicleNo: optional(d.containerOrVehicleNo),
+    dispatchCountryCode: code(d.dispatchCountryCode),
     supplyDate: d.supplyDate === '' ? null : d.supplyDate,
     lines: d.lines.map((l) => ({
-      lineId: l.lineId, originCountryCode: code(l.originCountryCode), cnCode: l.cnCode.trim() === '' ? null : l.cnCode.replaceAll(' ', ''),
-      netMassKg: optionalNumber(l.netMassKg), supplementaryQty: optionalNumber(l.supplementaryQty),
+      lineId: l.lineId,
+      originCountryCode: code(l.originCountryCode),
+      cnCode: l.cnCode.trim() === '' ? null : l.cnCode.replaceAll(' ', ''),
+      netMassKg: optionalNumber(l.netMassKg),
+      supplementaryQty: optionalNumber(l.supplementaryQty),
     })),
   };
 }
 
 /** Rata vamală (A6 3.1): pe o țară, pe un grup sau erga omnes (niciuna). */
 export interface DutyRateDraft {
-  id: number | null; cnCode: string; scope: 'all' | 'country' | 'group'; countryCode: string; countryGroupId: number | null; preferenceCode: string;
-  measureType: number; ratePct: string; proofOfOriginType: string; validFrom: string; validTo: string;
+  id: number | null;
+  cnCode: string;
+  scope: 'all' | 'country' | 'group';
+  countryCode: string;
+  countryGroupId: number | null;
+  preferenceCode: string;
+  measureType: number;
+  ratePct: string;
+  proofOfOriginType: string;
+  validFrom: string;
+  validTo: string;
 }
 
 export function dutyRateDraft(rate: DutyRate | undefined, today: string): DutyRateDraft {
   if (rate === undefined) {
-    return { id: null, cnCode: '', scope: 'all', countryCode: '', countryGroupId: null, preferenceCode: '100', measureType: 1, ratePct: '', proofOfOriginType: '',
-      validFrom: today, validTo: '' };
+    return {
+      id: null,
+      cnCode: '',
+      scope: 'all',
+      countryCode: '',
+      countryGroupId: null,
+      preferenceCode: '100',
+      measureType: 1,
+      ratePct: '',
+      proofOfOriginType: '',
+      validFrom: today,
+      validTo: '',
+    };
   }
-  const scope = rate.countryCode !== null && rate.countryCode !== undefined ? 'country' : rate.countryGroupId !== null && rate.countryGroupId !== undefined ? 'group' : 'all';
+  const scope =
+    rate.countryCode !== null && rate.countryCode !== undefined
+      ? 'country'
+      : rate.countryGroupId !== null && rate.countryGroupId !== undefined
+        ? 'group'
+        : 'all';
   return {
-    id: rate.id, cnCode: rate.cnCode, scope, countryCode: rate.countryCode ?? '', countryGroupId: rate.countryGroupId ?? null, preferenceCode: rate.preferenceCode,
-    measureType: rate.measureType, ratePct: decimalText(rate.ratePct), proofOfOriginType: rate.proofOfOriginType ?? '', validFrom: rate.validFrom, validTo: rate.validTo ?? '',
+    id: rate.id,
+    cnCode: rate.cnCode,
+    scope,
+    countryCode: rate.countryCode ?? '',
+    countryGroupId: rate.countryGroupId ?? null,
+    preferenceCode: rate.preferenceCode,
+    measureType: rate.measureType,
+    ratePct: decimalText(rate.ratePct),
+    proofOfOriginType: rate.proofOfOriginType ?? '',
+    validFrom: rate.validFrom,
+    validTo: rate.validTo ?? '',
   };
 }
 
@@ -186,18 +348,38 @@ export function dutyRateProblems(d: DutyRateDraft): Record<string, TextKey> {
 
 export function dutyRatePayload(d: DutyRateDraft): SaveDutyRate {
   return {
-    id: d.id, cnCode: d.cnCode.replaceAll(' ', ''), countryCode: d.scope === 'country' ? d.countryCode.trim().toUpperCase() : null,
-    countryGroupId: d.scope === 'group' ? d.countryGroupId : null, preferenceCode: optional(d.preferenceCode), measureType: d.measureType,
-    ratePct: parseDecimal(d.ratePct), proofOfOriginType: optional(d.proofOfOriginType), validFrom: d.validFrom, validTo: d.validTo === '' ? null : d.validTo,
+    id: d.id,
+    cnCode: d.cnCode.replaceAll(' ', ''),
+    countryCode: d.scope === 'country' ? d.countryCode.trim().toUpperCase() : null,
+    countryGroupId: d.scope === 'group' ? d.countryGroupId : null,
+    preferenceCode: optional(d.preferenceCode),
+    measureType: d.measureType,
+    ratePct: parseDecimal(d.ratePct),
+    proofOfOriginType: optional(d.proofOfOriginType),
+    validFrom: d.validFrom,
+    validTo: d.validTo === '' ? null : d.validTo,
   };
 }
 
 /** Țările grupului, scrise despărțite prin virgulă sau spațiu; codurile se normalizează și se deduplică. */
 export function countryList(value: string): string[] {
-  return [...new Set(value.split(/[\s,;]+/).map((c) => c.trim().toUpperCase()).filter((c) => c !== ''))];
+  return [
+    ...new Set(
+      value
+        .split(/[\s,;]+/)
+        .map((c) => c.trim().toUpperCase())
+        .filter((c) => c !== ''),
+    ),
+  ];
 }
 
-export interface CountryGroupDraft { id: number | null; code: string; name: string; isActive: boolean; countries: string }
+export interface CountryGroupDraft {
+  id: number | null;
+  code: string;
+  name: string;
+  isActive: boolean;
+  countries: string;
+}
 
 export function countryGroupProblems(d: CountryGroupDraft): Record<string, TextKey> {
   const problems: Record<string, TextKey> = {};
@@ -213,24 +395,77 @@ export function countryGroupPayload(d: CountryGroupDraft): SaveCountryGroup {
   return { id: d.id, code: d.code.trim().toUpperCase(), name: d.name.trim(), isActive: d.isActive, countries: countryList(d.countries) };
 }
 
-export interface ExpectedCostDraft { key: string; id: number | null; component: number; description: string; estimatedRon: string; invoiceId: number | null }
+export interface ExpectedCostDraft {
+  key: string;
+  id: number | null;
+  component: number;
+  description: string;
+  estimatedRon: string;
+  invoiceId: number | null;
+}
 export interface ShipmentDraft {
-  id: number | null; number: string; partner: { id: number; name: string } | undefined; incoterm: string; incotermPlace: string; transportModeCode: string;
-  containerOrVehicleNo: string; uit: string; etd: string; eta: string; arrivedAt: string; status: number; notes: string;
-  documents: ImportShipment['documents']; expectedCosts: ExpectedCostDraft[]; rowVersion: string | null;
+  id: number | null;
+  number: string;
+  partner: { id: number; name: string } | undefined;
+  incoterm: string;
+  incotermPlace: string;
+  transportModeCode: string;
+  containerOrVehicleNo: string;
+  uit: string;
+  etd: string;
+  eta: string;
+  arrivedAt: string;
+  status: number;
+  notes: string;
+  documents: ImportShipment['documents'];
+  expectedCosts: ExpectedCostDraft[];
+  rowVersion: string | null;
 }
 
 export function shipmentDraft(s: ImportShipment | undefined): ShipmentDraft {
   if (s === undefined) {
-    return { id: null, number: '', partner: undefined, incoterm: '', incotermPlace: '', transportModeCode: '', containerOrVehicleNo: '', uit: '', etd: '', eta: '',
-      arrivedAt: '', status: 1, notes: '', documents: [], expectedCosts: [], rowVersion: null };
+    return {
+      id: null,
+      number: '',
+      partner: undefined,
+      incoterm: '',
+      incotermPlace: '',
+      transportModeCode: '',
+      containerOrVehicleNo: '',
+      uit: '',
+      etd: '',
+      eta: '',
+      arrivedAt: '',
+      status: 1,
+      notes: '',
+      documents: [],
+      expectedCosts: [],
+      rowVersion: null,
+    };
   }
   return {
-    id: s.id, number: s.number, partner: { id: s.partnerId, name: s.partnerName }, incoterm: s.incoterm ?? '', incotermPlace: s.incotermPlace ?? '',
-    transportModeCode: s.transportModeCode ?? '', containerOrVehicleNo: s.containerOrVehicleNo ?? '', uit: s.uit ?? '', etd: s.etd ?? '', eta: s.eta ?? '',
-    arrivedAt: s.arrivedAt ?? '', status: s.status, notes: s.notes ?? '', documents: s.documents, rowVersion: s.rowVersion,
+    id: s.id,
+    number: s.number,
+    partner: { id: s.partnerId, name: s.partnerName },
+    incoterm: s.incoterm ?? '',
+    incotermPlace: s.incotermPlace ?? '',
+    transportModeCode: s.transportModeCode ?? '',
+    containerOrVehicleNo: s.containerOrVehicleNo ?? '',
+    uit: s.uit ?? '',
+    etd: s.etd ?? '',
+    eta: s.eta ?? '',
+    arrivedAt: s.arrivedAt ?? '',
+    status: s.status,
+    notes: s.notes ?? '',
+    documents: s.documents,
+    rowVersion: s.rowVersion,
     expectedCosts: s.expectedCosts.map((c, i) => ({
-      key: `c${String(c.id ?? i)}`, id: c.id ?? null, component: c.component, description: c.description, estimatedRon: text(c.estimatedRon), invoiceId: c.invoiceId ?? null,
+      key: `c${String(c.id ?? i)}`,
+      id: c.id ?? null,
+      component: c.component,
+      description: c.description,
+      estimatedRon: text(c.estimatedRon),
+      invoiceId: c.invoiceId ?? null,
     })),
   };
 }
@@ -252,11 +487,26 @@ export function shipmentProblems(d: ShipmentDraft): Record<string, TextKey> {
 
 export function shipmentPayload(d: ShipmentDraft): SaveShipment {
   return {
-    id: d.id, number: optional(d.number), partnerId: d.partner?.id ?? 0, incoterm: code(d.incoterm), incotermPlace: optional(d.incotermPlace),
-    transportModeCode: optional(d.transportModeCode), containerOrVehicleNo: optional(d.containerOrVehicleNo), uit: optional(d.uit), etd: d.etd === '' ? null : d.etd,
-    eta: d.eta === '' ? null : d.eta, arrivedAt: d.arrivedAt === '' ? null : d.arrivedAt, status: d.status, notes: optional(d.notes), documents: d.documents,
+    id: d.id,
+    number: optional(d.number),
+    partnerId: d.partner?.id ?? 0,
+    incoterm: code(d.incoterm),
+    incotermPlace: optional(d.incotermPlace),
+    transportModeCode: optional(d.transportModeCode),
+    containerOrVehicleNo: optional(d.containerOrVehicleNo),
+    uit: optional(d.uit),
+    etd: d.etd === '' ? null : d.etd,
+    eta: d.eta === '' ? null : d.eta,
+    arrivedAt: d.arrivedAt === '' ? null : d.arrivedAt,
+    status: d.status,
+    notes: optional(d.notes),
+    documents: d.documents,
     expectedCosts: d.expectedCosts.map((c) => ({
-      id: c.id, component: c.component, description: c.description.trim(), estimatedRon: optionalNumber(c.estimatedRon), invoiceId: c.invoiceId,
+      id: c.id,
+      component: c.component,
+      description: c.description.trim(),
+      estimatedRon: optionalNumber(c.estimatedRon),
+      invoiceId: c.invoiceId,
     })),
     rowVersion: d.rowVersion,
   };

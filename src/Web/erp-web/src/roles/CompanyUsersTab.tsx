@@ -6,7 +6,11 @@ import { RolesByUser } from './RolesTab';
 export function CompanyUsersTab({ companyId, currentUserId }: { readonly companyId: number; readonly currentUserId: number }) {
   const access = useCompanyAccess(companyId);
   if (access.data === undefined) {
-    return <p className="muted" role="status">{access.isError ? access.error.message : t('app.loading')}</p>;
+    return (
+      <p className="muted" role="status">
+        {access.isError ? access.error.message : t('app.loading')}
+      </p>
+    );
   }
   return (
     <div className="tab-body">

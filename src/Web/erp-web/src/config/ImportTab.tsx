@@ -67,9 +67,13 @@ export function ImportTab() {
       {jobId === undefined ? (
         <UploadStep key={entity} entity={entity} onEntity={(next) => setParams(next === 'Item' ? { entitate: 'Item' } : {})} onValidated={open} />
       ) : job.data === undefined ? (
-        job.isError
-          ? <LoadError message={job.error.message} onRetry={() => void job.refetch()} />
-          : <p className="muted" role="status">{t('app.loading')}</p>
+        job.isError ? (
+          <LoadError message={job.error.message} onRetry={() => void job.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )
       ) : (
         <Report job={job.data} onChanged={open} />
       )}
@@ -77,9 +81,17 @@ export function ImportTab() {
         <span>
           {history.data === undefined || history.data.length === 0
             ? t('import.historyEmpty')
-            : `${t('import.history', { count: history.data.length })} · ${history.data.slice(0, 3).map((h) => t('import.historyItem', {
-                file: h.fileName, date: formatDate(new Date(h.createdAt)), rows: h.totalRows.toLocaleString('ro-RO'), status: t(statusKey(h.status)).toLocaleLowerCase('ro-RO'),
-              })).join(' · ')}`}
+            : `${t('import.history', { count: history.data.length })} · ${history.data
+                .slice(0, 3)
+                .map((h) =>
+                  t('import.historyItem', {
+                    file: h.fileName,
+                    date: formatDate(new Date(h.createdAt)),
+                    rows: h.totalRows.toLocaleString('ro-RO'),
+                    status: t(statusKey(h.status)).toLocaleLowerCase('ro-RO'),
+                  }),
+                )
+                .join(' · ')}`}
         </span>
         <span>{t('import.footer')}</span>
       </div>
@@ -98,7 +110,9 @@ function Steps({ current, entity }: { readonly current: number; readonly entity:
         const state = number < current || (current === 1 && number <= 3) ? 'done' : number === current ? 'current' : 'todo';
         return (
           <li key={key} className={`step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-            <span className="step-mark" aria-hidden="true">{state === 'done' && current > 1 ? <Check size={14} strokeWidth={2.5} /> : number}</span>
+            <span className="step-mark" aria-hidden="true">
+              {state === 'done' && current > 1 ? <Check size={14} strokeWidth={2.5} /> : number}
+            </span>
             {key === 'import.step.entity' ? t(key, { entity: t(entity === 'Item' ? 'import.entity.Item' : 'import.entity.Partner') }) : t(key)}
           </li>
         );
@@ -107,7 +121,11 @@ function Steps({ current, entity }: { readonly current: number; readonly entity:
   );
 }
 
-function UploadStep({ entity, onEntity, onValidated }: {
+function UploadStep({
+  entity,
+  onEntity,
+  onValidated,
+}: {
   readonly entity: Entity;
   readonly onEntity: (entity: Entity) => void;
   readonly onValidated: (job: ImportJob) => void;
@@ -121,8 +139,11 @@ function UploadStep({ entity, onEntity, onValidated }: {
 
   async function template() {
     try {
-      await downloadFile(entity === 'Item' ? '/api/core/import/items/template' : '/api/core/import/partners/template', {},
-        entity === 'Item' ? 'sablon-import-articole.xlsx' : 'sablon-import-parteneri.xlsx');
+      await downloadFile(
+        entity === 'Item' ? '/api/core/import/items/template' : '/api/core/import/partners/template',
+        {},
+        entity === 'Item' ? 'sablon-import-articole.xlsx' : 'sablon-import-parteneri.xlsx',
+      );
     } catch (e) {
       notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
     }
@@ -136,9 +157,10 @@ function UploadStep({ entity, onEntity, onValidated }: {
     setError(undefined);
     try {
       const fileBase64 = await fileToBase64(file);
-      const job = entity === 'Item'
-        ? unwrap(await api.POST('/api/core/import/items', { body: { fileName: file.name, fileBase64 } }))
-        : unwrap(await api.POST('/api/core/import/partners', { body: { fileName: file.name, fileBase64, anafCheck } }));
+      const job =
+        entity === 'Item'
+          ? unwrap(await api.POST('/api/core/import/items', { body: { fileName: file.name, fileBase64 } }))
+          : unwrap(await api.POST('/api/core/import/partners', { body: { fileName: file.name, fileBase64, anafCheck } }));
       onValidated(job);
     } catch (e) {
       const message = problemMessage(e);
@@ -153,7 +175,9 @@ function UploadStep({ entity, onEntity, onValidated }: {
     <div className="import-upload">
       <ErrorBanner message={error} />
       <div className="field">
-        <span className="label" id="import-entity-label">{t('import.entity')}</span>
+        <span className="label" id="import-entity-label">
+          {t('import.entity')}
+        </span>
         <div className="segmented two" role="radiogroup" aria-labelledby="import-entity-label">
           {(['Partner', 'Item'] as const).map((key) => (
             <button key={key} type="button" role="radio" aria-checked={entity === key} className={entity === key ? 'on' : ''} onClick={() => onEntity(key)}>
@@ -170,8 +194,13 @@ function UploadStep({ entity, onEntity, onValidated }: {
       </div>
       <div className="field">
         <label htmlFor="import-file">{t('import.file')}</label>
-        <input id="import-file" ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          onChange={(e) => setFile(e.target.files?.[0])} />
+        <input
+          id="import-file"
+          ref={input}
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(e) => setFile(e.target.files?.[0])}
+        />
       </div>
       {entity === 'Partner' && (
         <>
@@ -289,7 +318,9 @@ function Report({ job, onChanged }: { readonly job: ImportJob; readonly onChange
                 {issues.slice(0, SHOWN_ISSUES).map((issue, index) => (
                   <tr key={`${issue.row}-${issue.column}-${index}`}>
                     <td className="num">{issue.row === 0 ? '—' : issue.row}</td>
-                    <td><strong>{issue.column}</strong></td>
+                    <td>
+                      <strong>{issue.column}</strong>
+                    </td>
                     <td className="mono">{issue.value ?? '—'}</td>
                     <td className={list === 'errors' ? 'problem bad' : 'problem warn'}>{issue.message}</td>
                   </tr>
@@ -323,12 +354,20 @@ function Report({ job, onChanged }: { readonly job: ImportJob; readonly onChange
         )}
         {pending && (
           <>
-            <button type="button" className="btn primary wide" disabled={busy || job.validRows === 0}
-              onClick={() => void run(async () => unwrap(await api.POST('/api/core/import/{id}/confirm', { params: { path: { id: job.id } } })))}>
+            <button
+              type="button"
+              className="btn primary wide"
+              disabled={busy || job.validRows === 0}
+              onClick={() => void run(async () => unwrap(await api.POST('/api/core/import/{id}/confirm', { params: { path: { id: job.id } } })))}
+            >
               {busy ? t('import.confirming') : t('import.confirm', { count: job.validRows.toLocaleString('ro-RO') })}
             </button>
-            <button type="button" className="btn ghost wide" disabled={busy}
-              onClick={() => void run(async () => unwrap(await api.POST('/api/core/import/{id}/cancel', { params: { path: { id: job.id } } })))}>
+            <button
+              type="button"
+              className="btn ghost wide"
+              disabled={busy}
+              onClick={() => void run(async () => unwrap(await api.POST('/api/core/import/{id}/cancel', { params: { path: { id: job.id } } })))}
+            >
               {t('import.cancel')}
             </button>
           </>

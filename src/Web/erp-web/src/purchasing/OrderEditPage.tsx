@@ -15,8 +15,25 @@ import { t } from '../i18n';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { OrderScreen } from './OrderPage';
 import {
-  OrderStatus, deliveryDateOf, draftOfOrder, priceRequests, useOrderPriceProposals, type ProposedPrice, emptyOrderLine, estimateOrder, lineEstimate, moneyText, newOrderDraft, orderHasErrors, orderKeys, orderSaveApi, toSaveOrder, validateOrder,
-  type OrderDraft, type OrderLineDraft, useOrderSupplierTerms,
+  OrderStatus,
+  deliveryDateOf,
+  draftOfOrder,
+  priceRequests,
+  useOrderPriceProposals,
+  type ProposedPrice,
+  emptyOrderLine,
+  estimateOrder,
+  lineEstimate,
+  moneyText,
+  newOrderDraft,
+  orderHasErrors,
+  orderKeys,
+  orderSaveApi,
+  toSaveOrder,
+  validateOrder,
+  type OrderDraft,
+  type OrderLineDraft,
+  useOrderSupplierTerms,
 } from './ordersApi';
 import { UomSelect } from './UomSelect';
 import { problemText } from './purchasingApi';
@@ -31,8 +48,16 @@ const signature = (d: OrderDraft) => JSON.stringify({ ...d, lines: d.lines.map((
 export function NewOrderPage() {
   return (
     <div className="page wide purchasing-page">
-      <div className="crumb">{t('module.Purchasing')} › <Link to="/achizitii/comenzi">{t('menu.purchaseOrders')}</Link> › {t('purch.order.new')}</div>
-      <div className="head"><div><h1>{t('purch.order.new')}</h1><div className="sub2">{t('purch.order.edit.subtitle')}</div></div><PageHelp chapter="comenzi-furnizor" /></div>
+      <div className="crumb">
+        {t('module.Purchasing')} › <Link to="/achizitii/comenzi">{t('menu.purchaseOrders')}</Link> › {t('purch.order.new')}
+      </div>
+      <div className="head">
+        <div>
+          <h1>{t('purch.order.new')}</h1>
+          <div className="sub2">{t('purch.order.edit.subtitle')}</div>
+        </div>
+        <PageHelp chapter="comenzi-furnizor" />
+      </div>
       <OrderForm initial={newOrderDraft(today())} />
     </div>
   );
@@ -41,9 +66,13 @@ export function NewOrderPage() {
 export function EditOrderPage() {
   return (
     <OrderScreen title={(o) => t('purch.order.edit.heading', { number: o.header.number ?? `#${o.header.id}` })} crumb="purch.order.edit.crumb">
-      {(order) => (order.header.status === OrderStatus.draft || order.header.status === OrderStatus.approved
-        ? <OrderForm key={order.header.rowVersion} initial={draftOfOrder(order)} currencyLocked={order.header.status !== OrderStatus.draft} />
-        : <p className="banner warn">{t('purch.order.edit.locked')}</p>)}
+      {(order) =>
+        order.header.status === OrderStatus.draft || order.header.status === OrderStatus.approved ? (
+          <OrderForm key={order.header.rowVersion} initial={draftOfOrder(order)} currencyLocked={order.header.status !== OrderStatus.draft} />
+        ) : (
+          <p className="banner warn">{t('purch.order.edit.locked')}</p>
+        )
+      }
     </OrderScreen>
   );
 }
@@ -76,12 +105,25 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
   const proposals = useOrderPriceProposals(draft.partnerId, draft.docDate, currency, priceRequests(draft.lines)).data;
   const estimate = estimateOrder(draft.lines, proposals);
   const partner = usePartner(draft.partnerId ?? undefined);
-  const supplierAddress = partner.data === undefined ? ''
-    : [partner.data.address, partner.data.city, partner.data.countyCode, partner.data.countryCode].filter((x) => x !== null && x.trim() !== '').join(', ');
+  const supplierAddress =
+    partner.data === undefined
+      ? ''
+      : [partner.data.address, partner.data.city, partner.data.countyCode, partner.data.countryCode].filter((x) => x !== null && x.trim() !== '').join(', ');
   const proposalOf = (l: OrderLineDraft) => proposals?.get(l.key);
-  const setLine = (key: number, patch: Partial<OrderLineDraft>) => setDraft({ ...draft, lines: draft.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
-  const headerError = (key: keyof typeof errors.header) => (showErrors && errors.header[key] !== undefined
-    ? <span className="field-error" role="alert">{t(errors.header[key] === 'order' ? 'purch.order.edit.err.order' : errors.header[key] === 'required' ? 'common.required' : 'purch.order.edit.err.invalid')}</span> : null);
+  const setLine = (key: number, patch: Partial<OrderLineDraft>) =>
+    setDraft({ ...draft, lines: draft.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
+  const headerError = (key: keyof typeof errors.header) =>
+    showErrors && errors.header[key] !== undefined ? (
+      <span className="field-error" role="alert">
+        {t(
+          errors.header[key] === 'order'
+            ? 'purch.order.edit.err.order'
+            : errors.header[key] === 'required'
+              ? 'common.required'
+              : 'purch.order.edit.err.invalid',
+        )}
+      </span>
+    ) : null;
 
   // Selectorul isi declanseaza onChange si la montare: aceeasi varianta doar completeaza articolul (pentru setul de UM), fara sa goleasca UM-ul.
   const pickVariant = (l: OrderLineDraft, v: { id: number; label: string; itemId?: number } | undefined) => {
@@ -119,82 +161,181 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
         {/* Antetul in patru grupuri: furnizorul, datele, conditiile comerciale, transmiterea; dedesubt notele. */}
         <div className="order-header">
           <div className="form-grid order-group">
-            <label>{t('purch.order.edit.supplier')}
-              {isNew
-                ? <PartnerPicker value={draft.partnerId === null ? undefined : { id: draft.partnerId, name: draft.partnerName }} placeholder={t('purch.order.edit.supplier')}
-                    onChange={(p) => set({ partnerId: p?.id ?? null, partnerName: p?.name ?? '' })} />
-                : <input className="cell-input" value={draft.partnerName} disabled readOnly />}
+            <label>
+              {t('purch.order.edit.supplier')}
+              {isNew ? (
+                <PartnerPicker
+                  value={draft.partnerId === null ? undefined : { id: draft.partnerId, name: draft.partnerName }}
+                  placeholder={t('purch.order.edit.supplier')}
+                  onChange={(p) => set({ partnerId: p?.id ?? null, partnerName: p?.name ?? '' })}
+                />
+              ) : (
+                <input className="cell-input" value={draft.partnerName} disabled readOnly />
+              )}
               {headerError('partnerId')}
             </label>
-            <div className="field-label">{t('purch.order.edit.supplierAddress')}
-              <div className="cell-input read-box" role="textbox" aria-readonly="true" aria-label={t('purch.order.edit.supplierAddress')}>{supplierAddress}</div>
+            <div className="field-label">
+              {t('purch.order.edit.supplierAddress')}
+              <div className="cell-input read-box" role="textbox" aria-readonly="true" aria-label={t('purch.order.edit.supplierAddress')}>
+                {supplierAddress}
+              </div>
             </div>
           </div>
           <div className="form-grid order-group">
-            <label>{t('purch.order.edit.docDate')}
+            <label>
+              {t('purch.order.edit.docDate')}
               <DateInput value={draft.docDate} required onChange={(v) => set({ docDate: v })} aria-label={t('purch.order.edit.docDate')} />
               {headerError('docDate')}
             </label>
-            <label><span className="label-line">{t('purch.order.edit.requestedDate')}<FieldHelp text="help.po.field.requestedDate" /></span>
+            <label>
+              <span className="label-line">
+                {t('purch.order.edit.requestedDate')}
+                <FieldHelp text="help.po.field.requestedDate" />
+              </span>
               <DateInput value={draft.requestedDate} required onChange={(v) => set({ requestedDate: v })} aria-label={t('purch.order.edit.requestedDate')} />
               {headerError('requestedDate')}
             </label>
-            <label><span className="label-line">{t('purch.order.edit.deliveryDate')}<FieldHelp text="help.po.field.deliveryDate" /></span>
-              <input className="cell-input" value={deliveryDate === '' ? '' : isoToRo(deliveryDate)} readOnly disabled aria-label={t('purch.order.edit.deliveryDate')}
-                title={t('purch.order.edit.deliveryDateHint', { days: terms.data?.leadTimeDays ?? 0 })} />
+            <label>
+              <span className="label-line">
+                {t('purch.order.edit.deliveryDate')}
+                <FieldHelp text="help.po.field.deliveryDate" />
+              </span>
+              <input
+                className="cell-input"
+                value={deliveryDate === '' ? '' : isoToRo(deliveryDate)}
+                readOnly
+                disabled
+                aria-label={t('purch.order.edit.deliveryDate')}
+                title={t('purch.order.edit.deliveryDateHint', { days: terms.data?.leadTimeDays ?? 0 })}
+              />
             </label>
           </div>
           <div className="form-grid order-group">
-            <label>{t('purch.order.edit.currency')}
-              <select className="cell-input" value={currency} disabled={currencyLocked} title={currencyLocked ? t('purch.order.edit.currencyLocked') : undefined} onChange={(e) => set({ currencyCode: e.target.value })}>
-                {currencyOptions(currencies.data, currency).map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+            <label>
+              {t('purch.order.edit.currency')}
+              <select
+                className="cell-input"
+                value={currency}
+                disabled={currencyLocked}
+                title={currencyLocked ? t('purch.order.edit.currencyLocked') : undefined}
+                onChange={(e) => set({ currencyCode: e.target.value })}
+              >
+                {currencyOptions(currencies.data, currency).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.text}
+                  </option>
+                ))}
               </select>
-              {!isNew && !currencyLocked && draft.currencyCode !== initial.currencyCode && <span className="muted small">{t('purch.order.edit.currencyChanged')}</span>}
+              {!isNew && !currencyLocked && draft.currencyCode !== initial.currencyCode && (
+                <span className="muted small">{t('purch.order.edit.currencyChanged')}</span>
+              )}
             </label>
-            <label><span className="label-line">{t('purch.order.edit.paymentTerm')}<FieldHelp text="help.po.field.paymentTerm" /></span>
-              <input className="cell-input num" inputMode="numeric" aria-label={t('purch.order.edit.paymentTerm')} value={paymentTerm} placeholder={t('purch.order.edit.fromSupplier')}
-                onChange={(e) => { setTermTouched(true); set({ paymentTermDays: e.target.value }); }} />
+            <label>
+              <span className="label-line">
+                {t('purch.order.edit.paymentTerm')}
+                <FieldHelp text="help.po.field.paymentTerm" />
+              </span>
+              <input
+                className="cell-input num"
+                inputMode="numeric"
+                aria-label={t('purch.order.edit.paymentTerm')}
+                value={paymentTerm}
+                placeholder={t('purch.order.edit.fromSupplier')}
+                onChange={(e) => {
+                  setTermTouched(true);
+                  set({ paymentTermDays: e.target.value });
+                }}
+              />
               {headerError('paymentTermDays')}
             </label>
-            <label><span className="label-line">{t('purch.order.edit.advance')}<FieldHelp text="help.po.field.advance" /></span>
-              <input className="cell-input num" inputMode="decimal" aria-label={t('purch.order.edit.advance')} value={draft.advancePct} placeholder="0" onChange={(e) => set({ advancePct: e.target.value })} />
+            <label>
+              <span className="label-line">
+                {t('purch.order.edit.advance')}
+                <FieldHelp text="help.po.field.advance" />
+              </span>
+              <input
+                className="cell-input num"
+                inputMode="decimal"
+                aria-label={t('purch.order.edit.advance')}
+                value={draft.advancePct}
+                placeholder="0"
+                onChange={(e) => set({ advancePct: e.target.value })}
+              />
               {headerError('advancePct')}
             </label>
           </div>
           <div className="form-grid order-group">
-            <label>{t('purch.order.edit.language')}
+            <label>
+              {t('purch.order.edit.language')}
               <select className="cell-input" value={draft.language} onChange={(e) => set({ language: e.target.value === 'en' ? 'en' : 'ro' })}>
                 <option value="ro">Română</option>
                 <option value="en">English</option>
               </select>
             </label>
-            <label>{t('purch.order.edit.supplierEmail')}
-              <input className="cell-input" type="email" value={draft.supplierEmail} placeholder={terms.data?.orderEmail ?? terms.data?.partnerEmail ?? t('purch.order.edit.fromSupplier')}
-                onChange={(e) => set({ supplierEmail: e.target.value })} />
+            <label>
+              {t('purch.order.edit.supplierEmail')}
+              <input
+                className="cell-input"
+                type="email"
+                value={draft.supplierEmail}
+                placeholder={terms.data?.orderEmail ?? terms.data?.partnerEmail ?? t('purch.order.edit.fromSupplier')}
+                onChange={(e) => set({ supplierEmail: e.target.value })}
+              />
               {headerError('supplierEmail')}
             </label>
           </div>
         </div>
         <div className="form-grid order-notes">
-          <label>{t('purch.order.noteToSupplier')}
+          <label>
+            {t('purch.order.noteToSupplier')}
             <textarea className="cell-input" rows={2} maxLength={1000} value={draft.noteToSupplier} onChange={(e) => set({ noteToSupplier: e.target.value })} />
           </label>
-          <label>{t('purch.order.edit.internalNote')}
+          <label>
+            {t('purch.order.edit.internalNote')}
             <textarea className="cell-input" rows={2} maxLength={1000} value={draft.internalNote} onChange={(e) => set({ internalNote: e.target.value })} />
           </label>
         </div>
       </section>
       <section className="card">
-        <h2>{t('purch.order.tab.lines')} ({draft.lines.length})</h2>
+        <h2>
+          {t('purch.order.tab.lines')} ({draft.lines.length})
+        </h2>
         <table className="simple inline-table order-lines">
           <thead>
             <tr>
-              <th scope="col" className="num c-no">{t('purch.order.col.no')}</th>
-              <th scope="col" className="c-item">{t('purch.order.col.item')}</th><th scope="col" className="c-uom">{t('purch.order.col.uom')}</th>
-              <th scope="col" className="num c-qty">{t('purch.order.col.qty')}</th><th scope="col" className="num c-price"><span className="label-line">{t('purch.order.edit.unitPrice')}<FieldHelp text="help.po.field.price" /></span></th>
-              <th scope="col" className="num c-disc"><span className="label-line">{t('purch.order.edit.discount')}<FieldHelp text="help.po.field.discount" /></span></th><th scope="col" className="num c-value">{t('purch.order.col.value')}</th>
-              <th scope="col" className="c-reason">{t('purch.order.edit.priceReason')}</th>
-              <th scope="col" className="c-del"><span className="sr-only">{t('purch.price.removeLine')}</span></th>
+              <th scope="col" className="num c-no">
+                {t('purch.order.col.no')}
+              </th>
+              <th scope="col" className="c-item">
+                {t('purch.order.col.item')}
+              </th>
+              <th scope="col" className="c-uom">
+                {t('purch.order.col.uom')}
+              </th>
+              <th scope="col" className="num c-qty">
+                {t('purch.order.col.qty')}
+              </th>
+              <th scope="col" className="num c-price">
+                <span className="label-line">
+                  {t('purch.order.edit.unitPrice')}
+                  <FieldHelp text="help.po.field.price" />
+                </span>
+              </th>
+              <th scope="col" className="num c-disc">
+                <span className="label-line">
+                  {t('purch.order.edit.discount')}
+                  <FieldHelp text="help.po.field.discount" />
+                </span>
+              </th>
+              <th scope="col" className="num c-value">
+                {t('purch.order.col.value')}
+              </th>
+              <th scope="col" className="c-reason">
+                {t('purch.order.edit.priceReason')}
+              </th>
+              <th scope="col" className="c-del">
+                <span className="sr-only">{t('purch.price.removeLine')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -204,29 +345,66 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
                 <tr key={l.key} className={e === undefined ? '' : 'invalid'}>
                   <td className="num line-no">{index + 1}</td>
                   <td>
-                    <VariantPicker value={l.itemVariantId === null ? undefined : { id: l.itemVariantId, label: l.variantLabel }} onChange={(v) => pickVariant(l, v)} />
+                    <VariantPicker
+                      value={l.itemVariantId === null ? undefined : { id: l.itemVariantId, label: l.variantLabel }}
+                      onChange={(v) => pickVariant(l, v)}
+                    />
                   </td>
                   <td>
                     <UomSelect itemId={l.itemId} value={l.uomId} label={t('purch.order.col.uom')} onChange={(id) => setLine(l.key, { uomId: id })} />
                   </td>
                   <td className="num">
-                    <input className="cell-input num" inputMode="decimal" value={l.qty} aria-label={t('purch.order.col.qty')} aria-invalid={e?.qty === true}
-                      disabled={l.schedules.length > 1} title={l.schedules.length > 1 ? t('purch.order.rev.multiDelivery') : undefined} onChange={(ev) => setLine(l.key, { qty: ev.target.value })} />
+                    <input
+                      className="cell-input num"
+                      inputMode="decimal"
+                      value={l.qty}
+                      aria-label={t('purch.order.col.qty')}
+                      aria-invalid={e?.qty === true}
+                      disabled={l.schedules.length > 1}
+                      title={l.schedules.length > 1 ? t('purch.order.rev.multiDelivery') : undefined}
+                      onChange={(ev) => setLine(l.key, { qty: ev.target.value })}
+                    />
                   </td>
                   <td className="num">
-                    <input className="cell-input num" inputMode="decimal" value={l.unitPrice} aria-label={t('purch.order.edit.unitPrice')}
+                    <input
+                      className="cell-input num"
+                      inputMode="decimal"
+                      value={l.unitPrice}
+                      aria-label={t('purch.order.edit.unitPrice')}
                       placeholder={proposalOf(l) == null ? t('purch.order.edit.proposed') : proposedPriceText(proposalOf(l)?.unitPrice ?? 0)}
-                      title={proposalSource(proposalOf(l))} aria-invalid={e?.unitPrice === true} onChange={(ev) => setLine(l.key, { unitPrice: ev.target.value })} />
+                      title={proposalSource(proposalOf(l))}
+                      aria-invalid={e?.unitPrice === true}
+                      onChange={(ev) => setLine(l.key, { unitPrice: ev.target.value })}
+                    />
                   </td>
                   <td className="num">
-                    <input className="cell-input num" inputMode="decimal" value={l.discountPct} aria-label={t('purch.order.edit.discount')} aria-invalid={e?.discountPct === true}
+                    <input
+                      className="cell-input num"
+                      inputMode="decimal"
+                      value={l.discountPct}
+                      aria-label={t('purch.order.edit.discount')}
+                      aria-invalid={e?.discountPct === true}
                       placeholder={proposedPriceText(proposalOf(l)?.discountPct ?? 0)}
-                      onChange={(ev) => setLine(l.key, { discountPct: ev.target.value })} />
+                      onChange={(ev) => setLine(l.key, { discountPct: ev.target.value })}
+                    />
                   </td>
                   <td className="num line-value">{lineEstimate(l, proposalOf(l)) === null ? '—' : moneyText(lineEstimate(l, proposalOf(l)) ?? 0)}</td>
-                  <td><input className="cell-input" value={l.priceReason} maxLength={500} aria-label={t('purch.order.edit.priceReason')} onChange={(ev) => setLine(l.key, { priceReason: ev.target.value })} /></td>
                   <td>
-                    <button type="button" className="icon-btn" aria-label={t('purch.price.removeLine')} onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.key !== l.key) })}>
+                    <input
+                      className="cell-input"
+                      value={l.priceReason}
+                      maxLength={500}
+                      aria-label={t('purch.order.edit.priceReason')}
+                      onChange={(ev) => setLine(l.key, { priceReason: ev.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t('purch.price.removeLine')}
+                      onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.key !== l.key) })}
+                    >
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </td>
@@ -237,26 +415,51 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
           {estimate.count > 0 && (
             <tfoot>
               <tr className="order-total-row">
-                <th scope="row" colSpan={6} className="num">{t('purch.order.edit.estimateLabel')}</th>
-                <td className="num line-total">{moneyText(estimate.total)} {currency}</td>
-                <td colSpan={2} className="muted small">{t('purch.order.edit.estimateNote', { count: estimate.count, lines: draft.lines.length })}</td>
+                <th scope="row" colSpan={6} className="num">
+                  {t('purch.order.edit.estimateLabel')}
+                </th>
+                <td className="num line-total">
+                  {moneyText(estimate.total)} {currency}
+                </td>
+                <td colSpan={2} className="muted small">
+                  {t('purch.order.edit.estimateNote', { count: estimate.count, lines: draft.lines.length })}
+                </td>
               </tr>
             </tfoot>
           )}
         </table>
-        {showErrors && errors.header.lines !== undefined && <p className="field-error" role="alert">{t('purch.order.edit.err.noLines')}</p>}
+        {showErrors && errors.header.lines !== undefined && (
+          <p className="field-error" role="alert">
+            {t('purch.order.edit.err.noLines')}
+          </p>
+        )}
         <button type="button" className="btn ghost add-line" onClick={() => setDraft({ ...draft, lines: [...draft.lines, emptyOrderLine()] })}>
           <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
         </button>
         <p className="muted small">{t('purch.order.edit.priceNote')}</p>
         <ErrorBanner message={error} />
-        {showErrors && orderHasErrors(errors) && <p className="field-error" role="alert">{t('purch.price.err.fix')}</p>}
+        {showErrors && orderHasErrors(errors) && (
+          <p className="field-error" role="alert">
+            {t('purch.price.err.fix')}
+          </p>
+        )}
         <div className="actions">
-          <Link className="btn ghost" to={isNew ? '/achizitii/comenzi' : `/achizitii/comenzi/${draft.id ?? 0}`}>{t('common.cancel')}</Link>
-          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>{t('common.save')}</button>
+          <Link className="btn ghost" to={isNew ? '/achizitii/comenzi' : `/achizitii/comenzi/${draft.id ?? 0}`}>
+            {t('common.cancel')}
+          </Link>
+          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
           {!isNew && (
-            <button type="button" className="btn" title={dirty ? t('purch.order.printSaved') : undefined}
-              onClick={() => { setError(undefined); openPdf(`/api/purchasing/orders/${draft.id ?? 0}/pdf`).catch((e: unknown) => setError(problemText(e))); }}>
+            <button
+              type="button"
+              className="btn"
+              title={dirty ? t('purch.order.printSaved') : undefined}
+              onClick={() => {
+                setError(undefined);
+                openPdf(`/api/purchasing/orders/${draft.id ?? 0}/pdf`).catch((e: unknown) => setError(problemText(e)));
+              }}
+            >
               <Printer size={16} aria-hidden="true" /> {t('purch.order.act.print')}
             </button>
           )}

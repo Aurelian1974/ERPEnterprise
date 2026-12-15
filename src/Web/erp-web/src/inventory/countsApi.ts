@@ -36,15 +36,31 @@ export const CommissionRole = { President: 1, Member: 2, Attends: 3 } as const;
 export const PairKind = { Compensation: 1, LotCorrection: 2 } as const;
 
 export const countTypeLabel = (type: number): TextKey =>
-  (({ 1: 'inv.count.type.annual', 2: 'inv.count.type.periodic', 3: 'inv.count.type.handover', 4: 'inv.count.type.unannounced', 5: 'inv.count.type.event' }) as
-    Record<number, TextKey>)[type] ?? 'inv.count.type.periodic';
+  (
+    ({
+      1: 'inv.count.type.annual',
+      2: 'inv.count.type.periodic',
+      3: 'inv.count.type.handover',
+      4: 'inv.count.type.unannounced',
+      5: 'inv.count.type.event',
+    }) as Record<number, TextKey>
+  )[type] ?? 'inv.count.type.periodic';
 
 export const freezeModeLabel = (mode: number): TextKey =>
-  (({ 1: 'inv.count.freeze.warehouse', 2: 'inv.count.freeze.scope', 3: 'inv.count.freeze.none' }) as Record<number, TextKey>)[mode] ?? 'inv.count.freeze.warehouse';
+  (({ 1: 'inv.count.freeze.warehouse', 2: 'inv.count.freeze.scope', 3: 'inv.count.freeze.none' }) as Record<number, TextKey>)[mode] ??
+  'inv.count.freeze.warehouse';
 
 export const countStatusLabel = (status: number): TextKey =>
-  (({ 1: 'inv.count.status.draft', 2: 'inv.count.status.counting', 3: 'inv.count.status.countingClosed', 4: 'inv.count.status.settled',
-    5: 'inv.count.status.finalized', 6: 'inv.count.status.cancelled' }) as Record<number, TextKey>)[status] ?? 'inv.count.status.draft';
+  (
+    ({
+      1: 'inv.count.status.draft',
+      2: 'inv.count.status.counting',
+      3: 'inv.count.status.countingClosed',
+      4: 'inv.count.status.settled',
+      5: 'inv.count.status.finalized',
+      6: 'inv.count.status.cancelled',
+    }) as Record<number, TextKey>
+  )[status] ?? 'inv.count.status.draft';
 
 /** Pastila starii: gri ciorna si anulat, galben in lucru, violet stabilit, verde finalizat. */
 export const countStatusTone = (status: number): string =>
@@ -143,76 +159,102 @@ export const countKeys = {
   accuracy: (from: string, to: string, warehouse: number | undefined) => ['inventory', 'counts', 'report-accuracy', from, to, warehouse ?? 0] as const,
 };
 
-export const useCounts = (warehouse: number | undefined, openOnly: boolean) => useQuery({
-  queryKey: countKeys.list(warehouse, openOnly),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts', {
-    params: { query: { ...(warehouse === undefined ? {} : { WarehouseId: warehouse }), OpenOnly: openOnly } }, signal,
-  })),
-  placeholderData: keepPreviousData,
-});
+export const useCounts = (warehouse: number | undefined, openOnly: boolean) =>
+  useQuery({
+    queryKey: countKeys.list(warehouse, openOnly),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/counts', {
+          params: { query: { ...(warehouse === undefined ? {} : { WarehouseId: warehouse }), OpenOnly: openOnly } },
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
 
-export const useCount = (id: number | undefined) => useQuery({
-  queryKey: countKeys.detail(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts/{id}', { params: { path: { id: id ?? 0 } }, signal })),
-  enabled: id !== undefined,
-  placeholderData: keepPreviousData,
-});
+export const useCount = (id: number | undefined) =>
+  useQuery({
+    queryKey: countKeys.detail(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts/{id}', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+    placeholderData: keepPreviousData,
+  });
 
-export const useListLines = (id: number | undefined, listNo: number | undefined) => useQuery({
-  queryKey: countKeys.lines(id ?? 0, listNo ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts/{id}/lists/{listNo}/lines', {
-    params: { path: { id: id ?? 0, listNo: listNo ?? 0 } }, signal,
-  })),
-  enabled: id !== undefined && listNo !== undefined,
-  placeholderData: keepPreviousData,
-});
+export const useListLines = (id: number | undefined, listNo: number | undefined) =>
+  useQuery({
+    queryKey: countKeys.lines(id ?? 0, listNo ?? 0),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/counts/{id}/lists/{listNo}/lines', {
+          params: { path: { id: id ?? 0, listNo: listNo ?? 0 } },
+          signal,
+        }),
+      ),
+    enabled: id !== undefined && listNo !== undefined,
+    placeholderData: keepPreviousData,
+  });
 
-export const useDifferences = (id: number | undefined, nonZeroOnly: boolean) => useQuery({
-  queryKey: countKeys.differences(id ?? 0, nonZeroOnly),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts/{id}/differences', {
-    params: { path: { id: id ?? 0 }, query: { nonZeroOnly } }, signal,
-  })),
-  enabled: id !== undefined,
-  placeholderData: keepPreviousData,
-});
+export const useDifferences = (id: number | undefined, nonZeroOnly: boolean) =>
+  useQuery({
+    queryKey: countKeys.differences(id ?? 0, nonZeroOnly),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/counts/{id}/differences', {
+          params: { path: { id: id ?? 0 }, query: { nonZeroOnly } },
+          signal,
+        }),
+      ),
+    enabled: id !== undefined,
+    placeholderData: keepPreviousData,
+  });
 
-export const useSettlement = (id: number | undefined) => useQuery({
-  queryKey: countKeys.settlement(id ?? 0),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts/{id}/settlement', { params: { path: { id: id ?? 0 } }, signal })),
-  enabled: id !== undefined,
-  placeholderData: keepPreviousData,
-});
+export const useSettlement = (id: number | undefined) =>
+  useQuery({
+    queryKey: countKeys.settlement(id ?? 0),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/counts/{id}/settlement', { params: { path: { id: id ?? 0 } }, signal })),
+    enabled: id !== undefined,
+    placeholderData: keepPreviousData,
+  });
 
-export const useShrinkageNorms = () => useQuery({
-  queryKey: countKeys.norms,
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/shrinkage-norms', { signal })),
-});
+export const useShrinkageNorms = () =>
+  useQuery({
+    queryKey: countKeys.norms,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/shrinkage-norms', { signal })),
+  });
 
-export const useConfusableGroups = () => useQuery({
-  queryKey: countKeys.groups,
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/confusable-groups', { signal })),
-});
+export const useConfusableGroups = () =>
+  useQuery({
+    queryKey: countKeys.groups,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/confusable-groups', { signal })),
+  });
 
-export const useStatusReport = (year: number) => useQuery({
-  queryKey: countKeys.status(year),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/reports/inventory-status', { params: { query: { year } }, signal })),
-  placeholderData: keepPreviousData,
-});
+export const useStatusReport = (year: number) =>
+  useQuery({
+    queryKey: countKeys.status(year),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/reports/inventory-status', { params: { query: { year } }, signal })),
+    placeholderData: keepPreviousData,
+  });
 
-export const useAccuracy = (from: string, to: string, warehouse: number | undefined) => useQuery({
-  queryKey: countKeys.accuracy(from, to, warehouse),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/reports/stock-accuracy', {
-    params: { query: { From: from, To: to, ...(warehouse === undefined ? {} : { WarehouseId: warehouse }) } }, signal,
-  })),
-  enabled: from !== '' && to !== '' && from <= to,
-  placeholderData: keepPreviousData,
-});
+export const useAccuracy = (from: string, to: string, warehouse: number | undefined) =>
+  useQuery({
+    queryKey: countKeys.accuracy(from, to, warehouse),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/inventory/reports/stock-accuracy', {
+          params: { query: { From: from, To: to, ...(warehouse === undefined ? {} : { WarehouseId: warehouse }) } },
+          signal,
+        }),
+      ),
+    enabled: from !== '' && to !== '' && from <= to,
+    placeholderData: keepPreviousData,
+  });
 
-export const useItemGroups = () => useQuery({
-  queryKey: ['core', 'items', 'lookups'] as const,
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/items/lookups', { signal })),
-  staleTime: 5 * 60_000,
-});
+export const useItemGroups = () =>
+  useQuery({
+    queryKey: ['core', 'items', 'lookups'] as const,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/items/lookups', { signal })),
+    staleTime: 5 * 60_000,
+  });
 
 export const countsApi = {
   async save(body: SaveCount) {
@@ -228,9 +270,12 @@ export const countsApi = {
     return unwrap(await api.POST('/api/inventory/counts/{id}/lines', { params: { path: { id: body.inventoryCountId } }, body }));
   },
   async recordScans(uid: string, listNo: number, lines: Schemas['TerminalCountLine'][]) {
-    return unwrap(await api.POST('/api/inventory/terminal/counts/{uid}/lists/{listNo}/lines', {
-      params: { path: { uid, listNo } }, body: { uid, listNo, lines },
-    }));
+    return unwrap(
+      await api.POST('/api/inventory/terminal/counts/{uid}/lists/{listNo}/lines', {
+        params: { path: { uid, listNo } },
+        body: { uid, listNo, lines },
+      }),
+    );
   },
   async recount(body: Schemas['RequestRecount']) {
     return unwrap(await api.POST('/api/inventory/counts/{id}/recount', { params: { path: { id: body.inventoryCountId } }, body }));
@@ -248,9 +293,12 @@ export const countsApi = {
     return unwrap(await api.POST('/api/inventory/counts/{id}/settlement/propose', { params: { path: { id } } }));
   },
   async settle(body: Schemas['SettleDifference']) {
-    return unwrap(await api.PUT('/api/inventory/counts/{id}/differences/{differenceId}', {
-      params: { path: { id: body.inventoryCountId, differenceId: body.id } }, body,
-    }));
+    return unwrap(
+      await api.PUT('/api/inventory/counts/{id}/differences/{differenceId}', {
+        params: { path: { id: body.inventoryCountId, differenceId: body.id } },
+        body,
+      }),
+    );
   },
   async savePair(body: Schemas['SaveSettlementPair']) {
     return unwrap(await api.POST('/api/inventory/counts/{id}/settlement/pairs', { params: { path: { id: body.inventoryCountId } }, body }));
@@ -268,14 +316,20 @@ export const countsApi = {
     return unwrap(await api.POST('/api/inventory/counts/{id}/approve', { params: { path: { id } }, body: { id, rowVersion } }));
   },
   async depreciation(body: Schemas['SetDepreciationProposal']) {
-    return unwrap(await api.PUT('/api/inventory/counts/{id}/differences/{differenceId}/depreciation', {
-      params: { path: { id: body.inventoryCountId, differenceId: body.id } }, body,
-    }));
+    return unwrap(
+      await api.PUT('/api/inventory/counts/{id}/differences/{differenceId}/depreciation', {
+        params: { path: { id: body.inventoryCountId, differenceId: body.id } },
+        body,
+      }),
+    );
   },
   async attach(id: number, kind: number, fileName: string, contentType: string, fileBase64: string) {
-    return unwrap(await api.POST('/api/inventory/counts/{id}/documents', {
-      params: { path: { id } }, body: { id, kind, fileName, contentType, fileBase64 },
-    }));
+    return unwrap(
+      await api.POST('/api/inventory/counts/{id}/documents', {
+        params: { path: { id } },
+        body: { id, kind, fileName, contentType, fileBase64 },
+      }),
+    );
   },
   async finalize(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/inventory/counts/{id}/finalize', { params: { path: { id } }, body: { id, rowVersion } }));

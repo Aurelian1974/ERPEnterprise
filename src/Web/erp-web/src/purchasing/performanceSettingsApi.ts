@@ -38,10 +38,21 @@ export const WEIGHT_KEYS = ['scoreWeightDelivery', 'scoreWeightQuality', 'scoreW
 
 /** Câmpurile numerice, cu limitele serverului (usp_PerformanceSettings_Save) și dacă sunt întregi. */
 export const PERFORMANCE_LIMITS = {
-  otdEarlyDays: [0, 30, true], otdLateDays: [0, 30, true], completeTolerancePct: [0, 100, false], scoreWeightDelivery: [0, 100, true],
-  scoreWeightQuality: [0, 100, true], scoreWeightPrice: [0, 100, true], scoreWeightInvoicing: [0, 100, true], scoreWeightResponsiveness: [0, 100, true],
-  classAMin: [0, 100, false], classBMin: [0, 100, false], minDeliveriesForScore: [1, 1000, true], leadTimeProposalDays: [0, 365, false],
-  evaluationFrequencyMonths: [1, 60, true], evaluationMinSpendRon: [0, Number.MAX_SAFE_INTEGER, false], autoWeightPct: [0, 100, true],
+  otdEarlyDays: [0, 30, true],
+  otdLateDays: [0, 30, true],
+  completeTolerancePct: [0, 100, false],
+  scoreWeightDelivery: [0, 100, true],
+  scoreWeightQuality: [0, 100, true],
+  scoreWeightPrice: [0, 100, true],
+  scoreWeightInvoicing: [0, 100, true],
+  scoreWeightResponsiveness: [0, 100, true],
+  classAMin: [0, 100, false],
+  classBMin: [0, 100, false],
+  minDeliveriesForScore: [1, 1000, true],
+  leadTimeProposalDays: [0, 365, false],
+  evaluationFrequencyMonths: [1, 60, true],
+  evaluationMinSpendRon: [0, Number.MAX_SAFE_INTEGER, false],
+  autoWeightPct: [0, 100, true],
   singleSourceSharePct: [0, 100, false],
 } as const;
 export type PerformanceNumberKey = keyof typeof PERFORMANCE_LIMITS;
@@ -66,7 +77,8 @@ export function performanceErrors(d: PerformanceDraft): PerformanceErrors {
     if (Number.isNaN(value) || (integer && !Number.isInteger(value))) errors[key] = 'invalid';
     else if (value < min || value > max) errors[key] = 'range';
   }
-  if (WEIGHT_KEYS.every((k) => errors[k] === undefined) && WEIGHT_KEYS.reduce((sum, k) => sum + parseDecimal(d[k]), 0) !== 100) errors.scoreWeightDelivery = 'weights';
+  if (WEIGHT_KEYS.every((k) => errors[k] === undefined) && WEIGHT_KEYS.reduce((sum, k) => sum + parseDecimal(d[k]), 0) !== 100)
+    errors.scoreWeightDelivery = 'weights';
   if (errors.classAMin === undefined && errors.classBMin === undefined && parseDecimal(d.classBMin) >= parseDecimal(d.classAMin)) errors.classBMin = 'classes';
   return errors;
 }
@@ -91,14 +103,27 @@ export interface CriterionDraft {
 
 export const criterionDrafts = (rows: readonly EvaluationCriterion[]): CriterionDraft[] =>
   rows.map((c) => ({
-    key: `c${String(c.id)}`, id: c.id, code: c.code, name: c.name, isRequired: c.isRequired, hasExpiry: c.hasExpiry, sortOrder: String(c.sortOrder),
-    isActive: c.isActive, usedCount: c.usedCount ?? 0,
+    key: `c${String(c.id)}`,
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    isRequired: c.isRequired,
+    hasExpiry: c.hasExpiry,
+    sortOrder: String(c.sortOrder),
+    isActive: c.isActive,
+    usedCount: c.usedCount ?? 0,
   }));
 
 export const newCriterion = (rows: readonly CriterionDraft[], seq: number): CriterionDraft => ({
-  key: `n${String(seq)}`, id: null, code: '', name: '', isRequired: true, hasExpiry: false,
+  key: `n${String(seq)}`,
+  id: null,
+  code: '',
+  name: '',
+  isRequired: true,
+  hasExpiry: false,
   sortOrder: String(rows.reduce((max, r) => Math.max(max, Number.isInteger(parseDecimal(r.sortOrder)) ? parseDecimal(r.sortOrder) : 0), 0) + 1),
-  isActive: true, usedCount: 0,
+  isActive: true,
+  usedCount: 0,
 });
 
 export type CriteriaErrors = Record<string, 'code' | 'name' | 'sort' | 'duplicate' | 'noActive'>;
@@ -122,6 +147,12 @@ export function criteriaErrors(rows: readonly CriterionDraft[]): CriteriaErrors 
 
 export const criteriaPayload = (rows: readonly CriterionDraft[]): EvaluationCriterion[] =>
   rows.map((r) => ({
-    id: r.id, code: r.code.trim().toUpperCase(), name: r.name.trim(), isRequired: r.isRequired, hasExpiry: r.hasExpiry, sortOrder: parseDecimal(r.sortOrder),
-    isActive: r.isActive, usedCount: 0,
+    id: r.id,
+    code: r.code.trim().toUpperCase(),
+    name: r.name.trim(),
+    isRequired: r.isRequired,
+    hasExpiry: r.hasExpiry,
+    sortOrder: parseDecimal(r.sortOrder),
+    isActive: r.isActive,
+    usedCount: 0,
   }));

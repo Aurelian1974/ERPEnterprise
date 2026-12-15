@@ -58,10 +58,22 @@ export function NotificationBell({ enabled }: { readonly enabled: boolean }) {
   const label = unread > 0 ? t('notifications.unread', { count: unread }) : t('header.notifications');
   return (
     <div className="notif" ref={root}>
-      <button type="button" className="icon-btn notif-btn" aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open}
-        disabled={!enabled} onClick={() => setOpen((value) => !value)}>
+      <button
+        type="button"
+        className="icon-btn notif-btn"
+        aria-label={label}
+        title={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={!enabled}
+        onClick={() => setOpen((value) => !value)}
+      >
         <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
-        {unread > 0 && <span className="notif-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
+        {unread > 0 && (
+          <span className="notif-badge" aria-hidden="true">
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
       </button>
       {open && (
         <div className="notif-panel" role="dialog" aria-label={t('header.notifications')}>

@@ -40,12 +40,22 @@ export function useFamilyActions(itemId?: number) {
   });
   const setFamily = useMutation({
     mutationFn: async (v: { readonly itemId: number; readonly familyId: number | null; readonly resetCnCode: boolean }) =>
-      unwrap(await api.PUT('/api/core/items/{id}/family', { params: { path: { id: v.itemId } }, body: { itemId: v.itemId, familyId: v.familyId, resetCnCode: v.resetCnCode } })),
+      unwrap(
+        await api.PUT('/api/core/items/{id}/family', {
+          params: { path: { id: v.itemId } },
+          body: { itemId: v.itemId, familyId: v.familyId, resetCnCode: v.resetCnCode },
+        }),
+      ),
     onSuccess: refresh,
   });
   const saveTradeInfo = useMutation({
     mutationFn: async (v: { readonly itemId: number; readonly country: string | null; readonly rowVersion: string | null }) =>
-      unwrap(await api.PUT('/api/core/items/{id}/trade-info', { params: { path: { id: v.itemId } }, body: { itemId: v.itemId, countryOfOriginCode: v.country, rowVersion: v.rowVersion } })),
+      unwrap(
+        await api.PUT('/api/core/items/{id}/trade-info', {
+          params: { path: { id: v.itemId } },
+          body: { itemId: v.itemId, countryOfOriginCode: v.country, rowVersion: v.rowVersion },
+        }),
+      ),
     onSuccess: refresh,
   });
   return { save, setFamily, saveTradeInfo };

@@ -8,8 +8,18 @@ export const commonComponents = ['Amount', 'Total', 'Net', 'Vat', 'Base', 'Diffe
 
 /** O linie noua de model: componenta suma, cont fix, toate dimensiunile, grupare pe cont si dimensiuni. */
 export function newLine(side: 1 | 2): LineInput {
-  return { component: 'Amount', filterVatCategory: null, filterOperationTypeCode: null, side, sign: 1, accountKey: 'Fixed', defaultAccountCode: null,
-    copyDimensions: 63, groupBy: 1, descriptionTemplate: '{DocumentNumber}' };
+  return {
+    component: 'Amount',
+    filterVatCategory: null,
+    filterOperationTypeCode: null,
+    side,
+    sign: 1,
+    accountKey: 'Fixed',
+    defaultAccountCode: null,
+    copyDimensions: 63,
+    groupBy: 1,
+    descriptionTemplate: '{DocumentNumber}',
+  };
 }
 
 /** Liniile unei variante noi pornesc de la varianta aleasa (copie), altfel de la o pereche debit / credit. */

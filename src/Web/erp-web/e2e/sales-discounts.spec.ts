@@ -55,17 +55,54 @@ test('Rabaturi: acordul se activează, decontul perioadei încheiate se calculea
   const customer = `${code} Client Rabat SRL`;
   const created = await page.request.post('/api/core/partners', {
     headers,
-    data: { id: null, code: null, name: customer, partnerType: 1, fiscalCode: newFiscalCode(), isCustomer: true, isSupplier: false, partnerGroupId: null,
-      vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Memorandumului 1', city: 'Cluj-Napoca', countyCode: 'CJ',
-      countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true, rowVersion: null },
+    data: {
+      id: null,
+      code: null,
+      name: customer,
+      partnerType: 1,
+      fiscalCode: newFiscalCode(),
+      isCustomer: true,
+      isSupplier: false,
+      partnerGroupId: null,
+      vatPayer: true,
+      vatOnCollection: false,
+      anafInactive: false,
+      tradeRegisterNo: null,
+      address: 'Str. Memorandumului 1',
+      city: 'Cluj-Napoca',
+      countyCode: 'CJ',
+      countryCode: 'RO',
+      postalCode: null,
+      phone: null,
+      email: null,
+      intraGroupCompanyId: null,
+      isActive: true,
+      rowVersion: null,
+    },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   const { id: partnerId } = (await created.json()) as { id: number };
   const year = new Date().getFullYear();
   const saved = await page.request.post('/api/sales/rebate-agreements', {
     headers,
-    data: { id: null, code, name: `Rabat e2e ${code}`, partnerId, periodKind: 1, basis: 1, isRetroactive: true, validFrom: `${year - 1}-01-01`, validTo: `${year + 1}-12-31`,
-      notes: null, targets: [], tiers: [{ threshold: 1000, value: 2 }, { threshold: 5000, value: 3 }], rowVersion: null },
+    data: {
+      id: null,
+      code,
+      name: `Rabat e2e ${code}`,
+      partnerId,
+      periodKind: 1,
+      basis: 1,
+      isRetroactive: true,
+      validFrom: `${year - 1}-01-01`,
+      validTo: `${year + 1}-12-31`,
+      notes: null,
+      targets: [],
+      tiers: [
+        { threshold: 1000, value: 2 },
+        { threshold: 5000, value: 3 },
+      ],
+      rowVersion: null,
+    },
   });
   expect(saved.ok(), await saved.text()).toBeTruthy();
 

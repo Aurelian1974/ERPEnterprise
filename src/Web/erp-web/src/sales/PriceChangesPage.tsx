@@ -12,8 +12,19 @@ import { VariantPicker } from '../inventory/LotPickers';
 import { t, type TextKey } from '../i18n';
 import { dateText, errorText, moneyText, numberText, optionalNumber, parseNumber } from './salesApi';
 import {
-  CHANGE_METHODS, CHANGE_STATUSES, ChangeMethod, ChangeStatus, changePct, pricingApi, pricingKeys, usePriceChange, usePriceChanges, usePriceLists,
-  useRoundingRules, type PriceChange, type PriceChangeLine,
+  CHANGE_METHODS,
+  CHANGE_STATUSES,
+  ChangeMethod,
+  ChangeStatus,
+  changePct,
+  pricingApi,
+  pricingKeys,
+  usePriceChange,
+  usePriceChanges,
+  usePriceLists,
+  useRoundingRules,
+  type PriceChange,
+  type PriceChangeLine,
 } from './pricingApi';
 
 const statusPill: Record<number, string> = { 1: 'pill', 2: 'pill warn', 3: 'pill info', 4: 'pill ok', 9: 'pill off' };
@@ -26,11 +37,13 @@ export function PriceChangesPage() {
   const canPrepare = user.data?.permissions.includes('Sales.PriceChange.Prepare') ?? false;
   const [selected, setSelected] = useState<number | 'new' | undefined>();
   const rows = changes.data ?? [];
-  const currentId = selected === 'new' ? undefined : selected ?? rows[0]?.id;
+  const currentId = selected === 'new' ? undefined : (selected ?? rows[0]?.id);
 
   return (
     <div className="page wide purchasing-page sales-panel">
-      <div className="crumb">{t('module.Sales')} › {t('menu.salesPriceChanges')}</div>
+      <div className="crumb">
+        {t('module.Sales')} › {t('menu.salesPriceChanges')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.salesPriceChanges')}</h1>
@@ -40,11 +53,24 @@ export function PriceChangesPage() {
       <div className="split">
         <section className="card list-card" aria-label={t('menu.salesPriceChanges')}>
           <div className="toolbar">
-            <select className="chip" aria-label={t('sales.pc.status')} value={status ?? ''} onChange={(e) => setStatus(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('sales.pc.status')}
+              value={status ?? ''}
+              onChange={(e) => setStatus(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
               <option value="">{t('sales.pc.allStatuses')}</option>
-              {CHANGE_STATUSES.map((s) => <option key={s} value={s}>{t(`sales.pc.status.${s}` as TextKey)}</option>)}
+              {CHANGE_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`sales.pc.status.${s}` as TextKey)}
+                </option>
+              ))}
             </select>
-            {canPrepare && <button type="button" className="btn ghost" onClick={() => setSelected('new')}>{t('sales.pc.add')}</button>}
+            {canPrepare && (
+              <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+                {t('sales.pc.add')}
+              </button>
+            )}
           </div>
           {changes.isError && <LoadError message={errorText(changes.error)} onRetry={() => void changes.refetch()} />}
           {changes.data !== undefined && rows.length === 0 && <p className="muted">{t('sales.pc.empty')}</p>}
@@ -54,9 +80,14 @@ export function PriceChangesPage() {
                 {rows.map((c) => (
                   <tr key={c.id} className={c.id === currentId ? 'current' : ''} onClick={() => setSelected(c.id)}>
                     <td>
-                      <button type="button" className="link-button" aria-current={c.id === currentId} onClick={() => setSelected(c.id)}>{c.number}</button>
+                      <button type="button" className="link-button" aria-current={c.id === currentId} onClick={() => setSelected(c.id)}>
+                        {c.number}
+                      </button>
                       <span className={statusPill[c.status] ?? 'pill'}>{t(`sales.pc.status.${c.status}` as TextKey)}</span>
-                      <div className="muted small">{c.name} · {c.priceListCode} · {dateText(c.effectiveFrom)}{c.effectiveTo == null ? '' : ` – ${dateText(c.effectiveTo)}`}</div>
+                      <div className="muted small">
+                        {c.name} · {c.priceListCode} · {dateText(c.effectiveFrom)}
+                        {c.effectiveTo == null ? '' : ` – ${dateText(c.effectiveTo)}`}
+                      </div>
                     </td>
                     <td className="num">{t('sales.pc.rows', { count: c.lineCount })}</td>
                   </tr>
@@ -66,9 +97,13 @@ export function PriceChangesPage() {
           )}
         </section>
         <section className="card">
-          {selected === 'new'
-            ? <ChangeEditor key="new" change={undefined} onSaved={(id) => setSelected(id)} />
-            : currentId === undefined ? <p className="muted">{t('sales.pc.pick')}</p> : <ChangeLoader key={currentId} id={currentId} onSaved={(id) => setSelected(id)} />}
+          {selected === 'new' ? (
+            <ChangeEditor key="new" change={undefined} onSaved={(id) => setSelected(id)} />
+          ) : currentId === undefined ? (
+            <p className="muted">{t('sales.pc.pick')}</p>
+          ) : (
+            <ChangeLoader key={currentId} id={currentId} onSaved={(id) => setSelected(id)} />
+          )}
         </section>
       </div>
     </div>
@@ -96,12 +131,25 @@ interface Row {
 }
 
 const rowOf = (l: PriceChangeLine, i: number): Row => ({
-  key: `${l.itemVariantId ?? 0}-${l.itemId ?? 0}-${l.minQty}-${i}`, itemVariantId: l.itemVariantId, itemId: l.itemId,
+  key: `${l.itemVariantId ?? 0}-${l.itemId ?? 0}-${l.minQty}-${i}`,
+  itemVariantId: l.itemVariantId,
+  itemId: l.itemId,
   label: l.itemVariantId == null ? `${l.itemCode} · ${l.itemName} (${t('sales.pl.model')})` : `${l.variantCode ?? ''} · ${l.variantName ?? ''}`,
-  minQty: l.minQty, oldPrice: l.oldPrice, calculatedPrice: l.calculatedPrice, newPrice: numberText(l.newPrice), minPrice: l.minPrice, isExcluded: l.isExcluded,
+  minQty: l.minQty,
+  oldPrice: l.oldPrice,
+  calculatedPrice: l.calculatedPrice,
+  newPrice: numberText(l.newPrice),
+  minPrice: l.minPrice,
+  isExcluded: l.isExcluded,
 });
 
-function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceChange; lines: PriceChangeLine[] } | undefined; readonly onSaved: (id: number) => void }) {
+function ChangeEditor({
+  change,
+  onSaved,
+}: {
+  readonly change: { header: PriceChange; lines: PriceChangeLine[] } | undefined;
+  readonly onSaved: (id: number) => void;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
@@ -113,10 +161,17 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
   const rules = useRoundingRules();
   const h = change?.header;
   const initial = {
-    priceListId: h?.priceListId ?? null as number | null, name: h?.name ?? '', effectiveFrom: h?.effectiveFrom ?? todayIso(),
-    temporary: h?.effectiveTo != null, effectiveTo: h?.effectiveTo ?? null as string | null, method: h?.method ?? ChangeMethod.percent,
-    value: numberText(h?.value), sourcePriceListId: h?.sourcePriceListId ?? null as number | null, roundingRuleId: h?.roundingRuleId ?? null as number | null,
-    filterItemId: h?.filterItemId ?? null as number | null, notes: h?.notes ?? '',
+    priceListId: h?.priceListId ?? (null as number | null),
+    name: h?.name ?? '',
+    effectiveFrom: h?.effectiveFrom ?? todayIso(),
+    temporary: h?.effectiveTo != null,
+    effectiveTo: h?.effectiveTo ?? (null as string | null),
+    method: h?.method ?? ChangeMethod.percent,
+    value: numberText(h?.value),
+    sourcePriceListId: h?.sourcePriceListId ?? (null as number | null),
+    roundingRuleId: h?.roundingRuleId ?? (null as number | null),
+    filterItemId: h?.filterItemId ?? (null as number | null),
+    notes: h?.notes ?? '',
   };
   const [d, setD] = useState(initial);
   const [rows, setRows] = useState<Row[]>((change?.lines ?? []).map(rowOf));
@@ -131,10 +186,19 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
   const value = optionalNumber(d.value);
   const needsValue = d.method !== ChangeMethod.newPrice;
   const valueInvalid = needsValue && (value === null || Number.isNaN(value));
-  const rowInvalid = rows.some((r) => { const p = parseNumber(r.newPrice); return Number.isNaN(p) || p < 0; });
+  const rowInvalid = rows.some((r) => {
+    const p = parseNumber(r.newPrice);
+    return Number.isNaN(p) || p < 0;
+  });
   const list = lists.data?.find((l) => l.id === d.priceListId);
-  const invalid = d.priceListId === null || d.name.trim() === '' || d.effectiveFrom === '' || (d.temporary && d.effectiveTo === null) || valueInvalid
-    || (d.method === ChangeMethod.copy && d.sourcePriceListId === null) || rowInvalid;
+  const invalid =
+    d.priceListId === null ||
+    d.name.trim() === '' ||
+    d.effectiveFrom === '' ||
+    (d.temporary && d.effectiveTo === null) ||
+    valueInvalid ||
+    (d.method === ChangeMethod.copy && d.sourcePriceListId === null) ||
+    rowInvalid;
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: pricingKeys.all });
@@ -150,8 +214,14 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
     setError(undefined);
     try {
       const lines = await pricingApi.preview({
-        priceListId: d.priceListId, effectiveFrom: d.effectiveFrom, method: d.method, value: needsValue ? value : null,
-        sourcePriceListId: d.method === ChangeMethod.copy ? d.sourcePriceListId : null, roundingRuleId: d.roundingRuleId, filterItemGroupId: null, filterItemId: d.filterItemId,
+        priceListId: d.priceListId,
+        effectiveFrom: d.effectiveFrom,
+        method: d.method,
+        value: needsValue ? value : null,
+        sourcePriceListId: d.method === ChangeMethod.copy ? d.sourcePriceListId : null,
+        roundingRuleId: d.roundingRuleId,
+        filterItemGroupId: null,
+        filterItemId: d.filterItemId,
       });
       setRows(lines.map(rowOf));
       if (lines.length === 0) notify(t('sales.pc.noCandidates'), 'error');
@@ -165,11 +235,28 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
     setError(undefined);
     try {
       const saved = await pricingApi.saveChange({
-        id: h?.id ?? null, priceListId: d.priceListId, name: d.name.trim(), effectiveFrom: d.effectiveFrom, effectiveTo: d.temporary ? d.effectiveTo : null,
-        method: d.method, value: needsValue ? value : null, sourcePriceListId: d.method === ChangeMethod.copy ? d.sourcePriceListId : null,
-        roundingRuleId: d.roundingRuleId, filterItemGroupId: null, filterItemId: d.filterItemId, notes: d.notes.trim() === '' ? null : d.notes.trim(),
-        lines: rows.map((r) => ({ itemVariantId: r.itemVariantId, itemId: r.itemId, minQty: r.minQty, oldPrice: r.oldPrice, calculatedPrice: r.calculatedPrice,
-          newPrice: parseNumber(r.newPrice), minPrice: r.minPrice, isExcluded: r.isExcluded })),
+        id: h?.id ?? null,
+        priceListId: d.priceListId,
+        name: d.name.trim(),
+        effectiveFrom: d.effectiveFrom,
+        effectiveTo: d.temporary ? d.effectiveTo : null,
+        method: d.method,
+        value: needsValue ? value : null,
+        sourcePriceListId: d.method === ChangeMethod.copy ? d.sourcePriceListId : null,
+        roundingRuleId: d.roundingRuleId,
+        filterItemGroupId: null,
+        filterItemId: d.filterItemId,
+        notes: d.notes.trim() === '' ? null : d.notes.trim(),
+        lines: rows.map((r) => ({
+          itemVariantId: r.itemVariantId,
+          itemId: r.itemId,
+          minQty: r.minQty,
+          oldPrice: r.oldPrice,
+          calculatedPrice: r.calculatedPrice,
+          newPrice: parseNumber(r.newPrice),
+          minPrice: r.minPrice,
+          isExcluded: r.isExcluded,
+        })),
         rowVersion: h?.rowVersion ?? null,
       });
       guard.markClean();
@@ -195,96 +282,195 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
 
   const addRow = () => {
     if (adding === undefined) return;
-    setRows([...rows, { key: `n-${adding.id}-${rows.length}`, itemVariantId: adding.id, itemId: null, label: adding.label, minQty: 0, oldPrice: null,
-      calculatedPrice: null, newPrice: '', minPrice: null, isExcluded: false }]);
+    setRows([
+      ...rows,
+      {
+        key: `n-${adding.id}-${rows.length}`,
+        itemVariantId: adding.id,
+        itemId: null,
+        label: adding.label,
+        minQty: 0,
+        oldPrice: null,
+        calculatedPrice: null,
+        newPrice: '',
+        minPrice: null,
+        isExcluded: false,
+      },
+    ]);
     setAdding(undefined);
   };
   const patchRow = (key: string, patch: Partial<Row>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const active = rows.filter((r) => !r.isExcluded);
 
   return (
-    <form className="node-form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <h2 className="form-title">{h === undefined ? t('sales.pc.add') : `${h.number} · ${h.name}`}
-        {h !== undefined && <span className={statusPill[h.status] ?? 'pill'}>{t(`sales.pc.status.${h.status}` as TextKey)}</span>}</h2>
+    <form
+      className="node-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <h2 className="form-title">
+        {h === undefined ? t('sales.pc.add') : `${h.number} · ${h.name}`}
+        {h !== undefined && <span className={statusPill[h.status] ?? 'pill'}>{t(`sales.pc.status.${h.status}` as TextKey)}</span>}
+      </h2>
       {h !== undefined && (
-        <div className="muted">{[t('sales.pc.preparedBy', { name: h.preparedByName }), h.approvedByName == null ? null : t('sales.pc.approvedBy', { name: h.approvedByName, at: dateText(h.approvedAt, true) })]
-          .filter((x) => x !== null).join(' · ')}</div>
+        <div className="muted">
+          {[
+            t('sales.pc.preparedBy', { name: h.preparedByName }),
+            h.approvedByName == null ? null : t('sales.pc.approvedBy', { name: h.approvedByName, at: dateText(h.approvedAt, true) }),
+          ]
+            .filter((x) => x !== null)
+            .join(' · ')}
+        </div>
       )}
       <ErrorBanner message={error} />
       <div className="grid g3">
-        <label className="stacked">{t('sales.pc.list')} *
-          <select className="cell-input" value={d.priceListId ?? ''} disabled={!editable || rows.length > 0}
-            onChange={(e) => set({ priceListId: e.target.value === '' ? null : Number(e.target.value) })}>
+        <label className="stacked">
+          {t('sales.pc.list')} *
+          <select
+            className="cell-input"
+            value={d.priceListId ?? ''}
+            disabled={!editable || rows.length > 0}
+            onChange={(e) => set({ priceListId: e.target.value === '' ? null : Number(e.target.value) })}
+          >
             <option value="">{t('sales.pc.chooseList')}</option>
-            {(lists.data ?? []).filter((l) => l.isActive || l.id === d.priceListId).map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+            {(lists.data ?? [])
+              .filter((l) => l.isActive || l.id === d.priceListId)
+              .map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} · {l.name}
+                </option>
+              ))}
           </select>
         </label>
-        <label className="stacked">{t('field.name')} *
+        <label className="stacked">
+          {t('field.name')} *
           <input className="cell-input" value={d.name} maxLength={150} disabled={!editable} onChange={(e) => set({ name: e.target.value })} />
         </label>
-        <label className="stacked">{t('sales.pc.method')}
+        <label className="stacked">
+          {t('sales.pc.method')}
           <select className="cell-input" value={d.method} disabled={!editable} onChange={(e) => set({ method: Number(e.target.value) })}>
-            {CHANGE_METHODS.map((m) => <option key={m} value={m}>{t(`sales.pc.method.${m}` as TextKey)}</option>)}
+            {CHANGE_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {t(`sales.pc.method.${m}` as TextKey)}
+              </option>
+            ))}
           </select>
         </label>
-        <label className="stacked">{t('sales.pc.effectiveFrom')} *
+        <label className="stacked">
+          {t('sales.pc.effectiveFrom')} *
           <DateInput value={d.effectiveFrom} required disabled={!editable} onChange={(v) => set({ effectiveFrom: v })} />
         </label>
         {d.temporary && (
-          <label className="stacked">{t('sales.pc.effectiveTo')} *
+          <label className="stacked">
+            {t('sales.pc.effectiveTo')} *
             <DateInput value={d.effectiveTo} required disabled={!editable} onChange={(v) => set({ effectiveTo: v === '' ? null : v })} />
           </label>
         )}
         {needsValue && (
-          <label className="stacked">{t(d.method === ChangeMethod.amount ? 'sales.pc.valueAmount' : 'sales.pc.valuePct')} *
-            <input className="cell-input num" inputMode="decimal" value={d.value} disabled={!editable} aria-invalid={valueInvalid && d.value.trim() !== ''} onChange={(e) => set({ value: e.target.value })} />
+          <label className="stacked">
+            {t(d.method === ChangeMethod.amount ? 'sales.pc.valueAmount' : 'sales.pc.valuePct')} *
+            <input
+              className="cell-input num"
+              inputMode="decimal"
+              value={d.value}
+              disabled={!editable}
+              aria-invalid={valueInvalid && d.value.trim() !== ''}
+              onChange={(e) => set({ value: e.target.value })}
+            />
           </label>
         )}
         {d.method === ChangeMethod.copy && (
-          <label className="stacked">{t('sales.pc.source')} *
-            <select className="cell-input" value={d.sourcePriceListId ?? ''} disabled={!editable}
-              onChange={(e) => set({ sourcePriceListId: e.target.value === '' ? null : Number(e.target.value) })}>
+          <label className="stacked">
+            {t('sales.pc.source')} *
+            <select
+              className="cell-input"
+              value={d.sourcePriceListId ?? ''}
+              disabled={!editable}
+              onChange={(e) => set({ sourcePriceListId: e.target.value === '' ? null : Number(e.target.value) })}
+            >
               <option value="">{t('sales.pc.chooseList')}</option>
-              {(lists.data ?? []).filter((l) => l.id !== d.priceListId && l.currencyCode === list?.currencyCode && l.pricesIncludeVat === list.pricesIncludeVat)
-                .map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+              {(lists.data ?? [])
+                .filter((l) => l.id !== d.priceListId && l.currencyCode === list?.currencyCode && l.pricesIncludeVat === list.pricesIncludeVat)
+                .map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.code} · {l.name}
+                  </option>
+                ))}
             </select>
           </label>
         )}
-        <label className="stacked">{t('sales.pl.rounding')}
-          <select className="cell-input" value={d.roundingRuleId ?? ''} disabled={!editable} onChange={(e) => set({ roundingRuleId: e.target.value === '' ? null : Number(e.target.value) })}>
+        <label className="stacked">
+          {t('sales.pl.rounding')}
+          <select
+            className="cell-input"
+            value={d.roundingRuleId ?? ''}
+            disabled={!editable}
+            onChange={(e) => set({ roundingRuleId: e.target.value === '' ? null : Number(e.target.value) })}
+          >
             <option value="">{list?.roundingCode == null ? t('sales.pl.roundingNone') : t('sales.pc.listRounding', { code: list.roundingCode })}</option>
-            {(rules.data ?? []).filter((r) => r.isActive).map((r) => <option key={r.id} value={r.id}>{r.code} · {r.name}</option>)}
+            {(rules.data ?? [])
+              .filter((r) => r.isActive)
+              .map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.code} · {r.name}
+                </option>
+              ))}
           </select>
         </label>
-        <label className="stacked wide">{t('field.notes')}
+        <label className="stacked wide">
+          {t('field.notes')}
           <input className="cell-input" value={d.notes} maxLength={500} disabled={!editable} onChange={(e) => set({ notes: e.target.value })} />
         </label>
       </div>
-      <label className="check inline"><input type="checkbox" checked={d.temporary} disabled={!editable} onChange={(e) => set({ temporary: e.target.checked })} />
-        {t('sales.pc.temporary')}</label>
+      <label className="check inline">
+        <input type="checkbox" checked={d.temporary} disabled={!editable} onChange={(e) => set({ temporary: e.target.checked })} />
+        {t('sales.pc.temporary')}
+      </label>
       <p className="muted small">{t(d.temporary ? 'sales.pc.temporaryHelp' : 'sales.pc.permanentHelp')}</p>
 
       <div className="card-head">
         <h3>{t('sales.pc.rowsTitle', { count: active.length })}</h3>
         {editable && (
           <span className="actions">
-            {d.method !== ChangeMethod.newPrice || rows.length === 0
-              ? <button type="button" className="btn" disabled={d.priceListId === null || valueInvalid} onClick={() => void calculate()}>{t('sales.pc.calculate')}</button>
-              : null}
+            {d.method !== ChangeMethod.newPrice || rows.length === 0 ? (
+              <button type="button" className="btn" disabled={d.priceListId === null || valueInvalid} onClick={() => void calculate()}>
+                {t('sales.pc.calculate')}
+              </button>
+            ) : null}
             <VariantPicker value={adding} onChange={setAdding} />
-            <button type="button" className="btn ghost" disabled={adding === undefined} onClick={addRow}>{t('sales.pc.addRow')}</button>
+            <button type="button" className="btn ghost" disabled={adding === undefined} onClick={addRow}>
+              {t('sales.pc.addRow')}
+            </button>
           </span>
         )}
       </div>
       {rows.length === 0 && <p className="muted">{t('sales.pc.noRows')}</p>}
       {rows.length > 0 && (
         <table className="simple">
-          <thead><tr>
-            <th scope="col">{t('sales.pl.col.target')}</th><th scope="col" className="num">{t('sales.pl.col.minQty')}</th>
-            <th scope="col" className="num">{t('sales.pc.col.old')}</th><th scope="col" className="num">{t('sales.pc.col.calculated')}</th>
-            <th scope="col" className="num">{t('sales.pc.col.new')}</th><th scope="col" className="num">{t('sales.pc.col.change')}</th>
-            <th scope="col">{t('sales.pc.col.excluded')}</th>
-          </tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">{t('sales.pl.col.target')}</th>
+              <th scope="col" className="num">
+                {t('sales.pl.col.minQty')}
+              </th>
+              <th scope="col" className="num">
+                {t('sales.pc.col.old')}
+              </th>
+              <th scope="col" className="num">
+                {t('sales.pc.col.calculated')}
+              </th>
+              <th scope="col" className="num">
+                {t('sales.pc.col.new')}
+              </th>
+              <th scope="col" className="num">
+                {t('sales.pc.col.change')}
+              </th>
+              <th scope="col">{t('sales.pc.col.excluded')}</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((r) => {
               const p = parseNumber(r.newPrice);
@@ -296,12 +482,26 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
                   <td className="num">{r.oldPrice == null ? '—' : moneyText(r.oldPrice)}</td>
                   <td className="num">{r.calculatedPrice == null ? '—' : moneyText(r.calculatedPrice)}</td>
                   <td className="num">
-                    <input className="cell-input num narrow" inputMode="decimal" aria-label={t('sales.pc.col.new')} value={r.newPrice} disabled={!editable}
-                      aria-invalid={Number.isNaN(p) || p < 0} onChange={(e) => patchRow(r.key, { newPrice: e.target.value })} />
+                    <input
+                      className="cell-input num narrow"
+                      inputMode="decimal"
+                      aria-label={t('sales.pc.col.new')}
+                      value={r.newPrice}
+                      disabled={!editable}
+                      aria-invalid={Number.isNaN(p) || p < 0}
+                      onChange={(e) => patchRow(r.key, { newPrice: e.target.value })}
+                    />
                   </td>
                   <td className="num">{pct === null ? '—' : `${pct > 0 ? '+' : ''}${numberText(pct)} %`}</td>
-                  <td><input type="checkbox" aria-label={t('sales.pc.col.excluded')} checked={r.isExcluded} disabled={!editable}
-                    onChange={(e) => patchRow(r.key, { isExcluded: e.target.checked })} /></td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={t('sales.pc.col.excluded')}
+                      checked={r.isExcluded}
+                      disabled={!editable}
+                      onChange={(e) => patchRow(r.key, { isExcluded: e.target.checked })}
+                    />
+                  </td>
                 </tr>
               );
             })}
@@ -309,20 +509,33 @@ function ChangeEditor({ change, onSaved }: { readonly change: { header: PriceCha
         </table>
       )}
       <div className="actions end">
-        {editable && <button type="submit" className="btn primary" disabled={!dirty || invalid}>{t('common.save')}</button>}
+        {editable && (
+          <button type="submit" className="btn primary" disabled={!dirty || invalid}>
+            {t('common.save')}
+          </button>
+        )}
         {h !== undefined && !dirty && canPrepare && h.status === ChangeStatus.draft && (
-          <button type="button" className="btn" disabled={h.lineCount === 0} onClick={() => void act('submit')}>{t('sales.pc.submit')}</button>
+          <button type="button" className="btn" disabled={h.lineCount === 0} onClick={() => void act('submit')}>
+            {t('sales.pc.submit')}
+          </button>
         )}
         {h !== undefined && canApprove && h.status === ChangeStatus.pending && (
           <>
-            <button type="button" className="btn ghost" onClick={() => void act('return')}>{t('sales.pc.return')}</button>
-            <button type="button" className="btn primary" onClick={() => void act('approve')}>{t('sales.pc.approve')}</button>
+            <button type="button" className="btn ghost" onClick={() => void act('return')}>
+              {t('sales.pc.return')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => void act('approve')}>
+              {t('sales.pc.approve')}
+            </button>
           </>
         )}
-        {h !== undefined && canPrepare && (h.status === ChangeStatus.draft || h.status === ChangeStatus.pending
-          || (h.status === ChangeStatus.approved && h.effectiveFrom > todayIso())) && (
-          <button type="button" className="btn ghost danger" onClick={() => void act('cancel')}>{t('sales.pc.cancel')}</button>
-        )}
+        {h !== undefined &&
+          canPrepare &&
+          (h.status === ChangeStatus.draft || h.status === ChangeStatus.pending || (h.status === ChangeStatus.approved && h.effectiveFrom > todayIso())) && (
+            <button type="button" className="btn ghost danger" onClick={() => void act('cancel')}>
+              {t('sales.pc.cancel')}
+            </button>
+          )}
       </div>
       {h?.status === ChangeStatus.pending && <p className="muted small">{t('sales.pc.selfApprovalHelp')}</p>}
     </form>

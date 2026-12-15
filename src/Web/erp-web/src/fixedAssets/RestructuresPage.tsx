@@ -16,8 +16,21 @@ import { money, ReversePanel, useDocumentOptions, type DocumentOptions } from '.
 import { OPERATION_STATUSES, operationPill, operationStatusKey, transferApi } from './transfersApi';
 import { nextMonth } from './valueChangesApi';
 import {
-  emptyTarget, MERGE, newRestructureDraft, RESTRUCTURE_DOCUMENT_TYPE, restructureApi, restructureBehavior, restructureErrors, restructureKeys, SPLIT,
-  useRestructure, useRestructures, type Restructure, type RestructureDraft, type RestructureKind, type RestructureTargetDraft,
+  emptyTarget,
+  MERGE,
+  newRestructureDraft,
+  RESTRUCTURE_DOCUMENT_TYPE,
+  restructureApi,
+  restructureBehavior,
+  restructureErrors,
+  restructureKeys,
+  SPLIT,
+  useRestructure,
+  useRestructures,
+  type Restructure,
+  type RestructureDraft,
+  type RestructureKind,
+  type RestructureTargetDraft,
 } from './restructuresApi';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -44,7 +57,9 @@ export function RestructuresPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faRestructures')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faRestructures')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faRestructures')}</h1>
@@ -52,8 +67,12 @@ export function RestructuresPage() {
         </div>
         {canCreate && (
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setParams({ nou: SPLIT })}>{t('fa.cdm.newSplit')}</button>
-            <button type="button" className="btn primary" onClick={() => setParams({ nou: MERGE })}>{t('fa.cdm.newMerge')}</button>
+            <button type="button" className="btn ghost" onClick={() => setParams({ nou: SPLIT })}>
+              {t('fa.cdm.newSplit')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => setParams({ nou: MERGE })}>
+              {t('fa.cdm.newMerge')}
+            </button>
           </div>
         )}
       </div>
@@ -82,17 +101,25 @@ export function RestructuresPage() {
                   return (
                     <tr key={x.id} className={current ? 'current' : undefined} onClick={() => setParams({ id: String(x.id) })}>
                       <td>
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          setParams({ id: String(x.id) });
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setParams({ id: String(x.id) });
+                          }}
+                        >
                           {x.transactionCode} {x.number ?? t('fa.doc.draftNumber')}
                         </button>
                         <div className="muted small">
-                          {t(kindKey(x.restructureKind))} · {dateText(x.documentDate)} · {t('fa.cdm.counts', { sources: x.sourceCount, targets: x.targetCount })}
+                          {t(kindKey(x.restructureKind))} · {dateText(x.documentDate)} ·{' '}
+                          {t('fa.cdm.counts', { sources: x.sourceCount, targets: x.targetCount })}
                         </div>
                       </td>
-                      <td><span className={operationPill(x.status)}>{t(operationStatusKey(x.status))}</span></td>
+                      <td>
+                        <span className={operationPill(x.status)}>{t(operationStatusKey(x.status))}</span>
+                      </td>
                     </tr>
                   );
                 })}
@@ -101,27 +128,37 @@ export function RestructuresPage() {
           )}
         </section>
         <section className="card detail-card">
-          {options.data === undefined
-            ? (options.isError ? <LoadError message={t('app.loadError')} onRetry={options.refetch} /> : <p className="muted" role="status">{t('app.loading')}</p>)
-            : newKind !== undefined && canCreate
-              ? <RestructureForm key={`new-${newKind}`} kind={newKind} options={options.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
-              : selected === undefined
-                ? <p className="muted empty-detail">{t('fa.mvm.select')}</p>
-                : <RestructurePanel key={selected} id={selected} options={options.data} permissions={permissions} />}
+          {options.data === undefined ? (
+            options.isError ? (
+              <LoadError message={t('app.loadError')} onRetry={options.refetch} />
+            ) : (
+              <p className="muted" role="status">
+                {t('app.loading')}
+              </p>
+            )
+          ) : newKind !== undefined && canCreate ? (
+            <RestructureForm key={`new-${newKind}`} kind={newKind} options={options.data} canSave onSaved={(id) => setParams({ id: String(id) })} />
+          ) : selected === undefined ? (
+            <p className="muted empty-detail">{t('fa.mvm.select')}</p>
+          ) : (
+            <RestructurePanel key={selected} id={selected} options={options.data} permissions={permissions} />
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-function RestructurePanel({ id, options, permissions }: {
-  readonly id: number;
-  readonly options: DocumentOptions;
-  readonly permissions: readonly string[];
-}) {
+function RestructurePanel({ id, options, permissions }: { readonly id: number; readonly options: DocumentOptions; readonly permissions: readonly string[] }) {
   const doc = useRestructure(id);
   if (doc.data === undefined) {
-    return doc.isError ? <LoadError message={doc.error.message} onRetry={() => void doc.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return doc.isError ? (
+      <LoadError message={doc.error.message} onRetry={() => void doc.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const data = doc.data;
   const kind: RestructureKind = data.restructureKind === SPLIT ? SPLIT : MERGE;
@@ -129,17 +166,36 @@ function RestructurePanel({ id, options, permissions }: {
     <div className="company-panel">
       <div className="panel-head">
         <div>
-          <h2>{data.transactionCode} {data.number ?? t('fa.doc.draftNumber')} <span className={operationPill(data.status)}>{t(operationStatusKey(data.status))}</span></h2>
-          <div className="muted">{t(kindKey(data.restructureKind))} · {dateText(data.documentDate)} · {t('fa.cdm.from', { month: monthText(data.effectiveMonth) })}</div>
-          {data.reversalReason != null && <div className="muted small">{t('fa.doc.reversedOn', { date: dateText(data.reversalDate), reason: data.reversalReason })}</div>}
+          <h2>
+            {data.transactionCode} {data.number ?? t('fa.doc.draftNumber')}{' '}
+            <span className={operationPill(data.status)}>{t(operationStatusKey(data.status))}</span>
+          </h2>
+          <div className="muted">
+            {t(kindKey(data.restructureKind))} · {dateText(data.documentDate)} · {t('fa.cdm.from', { month: monthText(data.effectiveMonth) })}
+          </div>
+          {data.reversalReason != null && (
+            <div className="muted small">{t('fa.doc.reversedOn', { date: dateText(data.reversalDate), reason: data.reversalReason })}</div>
+          )}
         </div>
       </div>
-      {data.status === 1
-        ? <RestructureForm key={data.rowVersion} kind={kind} document={data} options={options} canSave={permissions.includes('FixedAssets.Restructure.Create')}
-          onSaved={() => undefined} />
-        : <RestructureEffects document={data} />}
-      <RestructureActions document={data} canValidate={permissions.includes('FixedAssets.Restructure.Validate')}
-        canCancel={permissions.includes('FixedAssets.Restructure.Create')} canReverse={permissions.includes('FixedAssets.Operation.Reverse')} />
+      {data.status === 1 ? (
+        <RestructureForm
+          key={data.rowVersion}
+          kind={kind}
+          document={data}
+          options={options}
+          canSave={permissions.includes('FixedAssets.Restructure.Create')}
+          onSaved={() => undefined}
+        />
+      ) : (
+        <RestructureEffects document={data} />
+      )}
+      <RestructureActions
+        document={data}
+        canValidate={permissions.includes('FixedAssets.Restructure.Validate')}
+        canCancel={permissions.includes('FixedAssets.Restructure.Create')}
+        canReverse={permissions.includes('FixedAssets.Operation.Reverse')}
+      />
     </div>
   );
 }
@@ -153,14 +209,22 @@ function RestructureEffects({ document }: { readonly document: Restructure }) {
           <th scope="col">{t('fa.asset.col.asset')}</th>
           <th scope="col">{t('fa.cdm.book')}</th>
           <th scope="col">{t('fa.cdm.movement')}</th>
-          <th scope="col" className="num">{t('fa.mvm.gross')}</th>
-          <th scope="col" className="num">{t('fa.mvm.depreciation')}</th>
+          <th scope="col" className="num">
+            {t('fa.mvm.gross')}
+          </th>
+          <th scope="col" className="num">
+            {t('fa.mvm.depreciation')}
+          </th>
         </tr>
       </thead>
       <tbody>
         {document.effects.map((e) => (
           <tr key={`${e.assetId}-${e.bookCode}-${e.movementType}`}>
-            <td><Link to={`/mijloace-fixe/fise?id=${e.assetId}`} className="mono">{e.inventoryNumber}</Link></td>
+            <td>
+              <Link to={`/mijloace-fixe/fise?id=${e.assetId}`} className="mono">
+                {e.inventoryNumber}
+              </Link>
+            </td>
             <td>{t(`fa.book.${e.bookCode}` as TextKey)}</td>
             <td>{t(e.movementType.endsWith('_OUT') ? 'fa.cdm.out' : 'fa.cdm.in')}</td>
             <td className="num">{money(e.grossDelta)}</td>
@@ -178,20 +242,36 @@ const draftOf = (kind: RestructureKind, document: Restructure | undefined): Rest
   }
   const gross = document.targets.some((x) => x.grossAmount != null);
   return {
-    kind, transactionTypeId: document.transactionTypeId, date: document.documentDate, effectiveMonth: document.effectiveMonth, notes: document.notes ?? '',
+    kind,
+    transactionTypeId: document.transactionTypeId,
+    date: document.documentDate,
+    effectiveMonth: document.effectiveMonth,
+    notes: document.notes ?? '',
     mode: gross ? 'gross' : 'percent',
     sources: document.sources.map((s) => ({ id: s.assetId, inventoryNumber: s.inventoryNumber, name: s.assetName })),
-    existing: document.targetAssetId == null ? null
-      : { id: document.targetAssetId, inventoryNumber: document.targetInventoryNumber ?? '', name: document.targetName ?? '' },
+    existing:
+      document.targetAssetId == null
+        ? null
+        : { id: document.targetAssetId, inventoryNumber: document.targetInventoryNumber ?? '', name: document.targetName ?? '' },
     targets: document.targets.map((x) => ({
-      keepsSource: x.keepsSource, name: x.keepsSource ? '' : (x.name ?? ''), share: decimalText(gross ? x.grossAmount : x.sharePercent),
-      locationId: x.locationId ?? null, costCenterId: x.costCenterId ?? null, life: x.remainingLifeMonths == null ? '' : String(x.remainingLifeMonths),
+      keepsSource: x.keepsSource,
+      name: x.keepsSource ? '' : (x.name ?? ''),
+      share: decimalText(gross ? x.grossAmount : x.sharePercent),
+      locationId: x.locationId ?? null,
+      costCenterId: x.costCenterId ?? null,
+      life: x.remainingLifeMonths == null ? '' : String(x.remainingLifeMonths),
     })),
   };
 };
 
 /** Ciorna: sursele după numărul de inventar și fișele rezultate (denumire, parte, loc, durată rămasă). */
-function RestructureForm({ kind, document, options, canSave, onSaved }: {
+function RestructureForm({
+  kind,
+  document,
+  options,
+  canSave,
+  onSaved,
+}: {
   readonly kind: RestructureKind;
   readonly document?: Restructure;
   readonly options: DocumentOptions;
@@ -200,8 +280,10 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const transaction = useMemo(() => options.lookups.transactions.find((x) => x.documentType === RESTRUCTURE_DOCUMENT_TYPE
-    && x.behavior === restructureBehavior(kind)), [options, kind]);
+  const transaction = useMemo(
+    () => options.lookups.transactions.find((x) => x.documentType === RESTRUCTURE_DOCUMENT_TYPE && x.behavior === restructureBehavior(kind)),
+    [options, kind],
+  );
   const costCenters = useMemo(() => options.lookups.dimensions.filter((d) => d.dimensionType === 'COST_CENTER'), [options]);
   const baseline = useMemo(() => draftOf(kind, document), [kind, document]);
   const [draft, setDraft] = useState(baseline);
@@ -226,70 +308,87 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
     }
   };
 
-  const addSource = () => guarded(async () => {
-    const page = await transferApi.findAsset(search.trim());
-    const exact = page.items.find((a) => a.inventoryNumber.toUpperCase() === search.trim().toUpperCase()) ?? (page.items.length === 1 ? page.items[0] : undefined);
-    if (exact === undefined) {
-      setError(t('fa.bmf.assetNotFound'));
-      return;
-    }
-    const source = { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name };
-    if (split) {
-      setDraft({ ...draft, sources: [source] });
-    } else if (!draft.sources.some((a) => a.id === exact.id)) {
-      setDraft({ ...draft, sources: [...draft.sources, source] });
-    }
-    setSearch('');
-  });
+  const addSource = () =>
+    guarded(async () => {
+      const page = await transferApi.findAsset(search.trim());
+      const exact =
+        page.items.find((a) => a.inventoryNumber.toUpperCase() === search.trim().toUpperCase()) ?? (page.items.length === 1 ? page.items[0] : undefined);
+      if (exact === undefined) {
+        setError(t('fa.bmf.assetNotFound'));
+        return;
+      }
+      const source = { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name };
+      if (split) {
+        setDraft({ ...draft, sources: [source] });
+      } else if (!draft.sources.some((a) => a.id === exact.id)) {
+        setDraft({ ...draft, sources: [...draft.sources, source] });
+      }
+      setSearch('');
+    });
 
   /** Fișa țintă existentă a compunerii (răspunsul 10), după numărul de inventar. */
-  const chooseExisting = () => guarded(async () => {
-    const page = await transferApi.findAsset(targetSearch.trim());
-    const exact = page.items.find((a) => a.inventoryNumber.toUpperCase() === targetSearch.trim().toUpperCase())
-      ?? (page.items.length === 1 ? page.items[0] : undefined);
-    if (exact === undefined) {
-      setError(t('fa.bmf.assetNotFound'));
-      return;
-    }
-    setDraft({ ...draft, existing: { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name } });
-    setTargetSearch('');
-  });
+  const chooseExisting = () =>
+    guarded(async () => {
+      const page = await transferApi.findAsset(targetSearch.trim());
+      const exact =
+        page.items.find((a) => a.inventoryNumber.toUpperCase() === targetSearch.trim().toUpperCase()) ?? (page.items.length === 1 ? page.items[0] : undefined);
+      if (exact === undefined) {
+        setError(t('fa.bmf.assetNotFound'));
+        return;
+      }
+      setDraft({ ...draft, existing: { id: exact.id, inventoryNumber: exact.inventoryNumber, name: exact.name } });
+      setTargetSearch('');
+    });
 
   const setTarget = (index: number, change: Partial<RestructureTargetDraft>) =>
     setDraft({ ...draft, targets: draft.targets.map((x, i) => (i === index ? { ...x, ...change } : x)) });
 
-  const save = () => guarded(async () => {
-    const saved = document === undefined
-      ? await restructureApi.create({ ...draft, transactionTypeId: transaction?.id ?? null })
-      : await restructureApi.save(document.id, draft, document.rowVersion);
-    await queryClient.invalidateQueries({ queryKey: restructureKeys.all });
-    notify(t('fa.doc.saved'));
-    markClean();
-    onSaved(saved.id);
-  });
+  const save = () =>
+    guarded(async () => {
+      const saved =
+        document === undefined
+          ? await restructureApi.create({ ...draft, transactionTypeId: transaction?.id ?? null })
+          : await restructureApi.save(document.id, draft, document.rowVersion);
+      await queryClient.invalidateQueries({ queryKey: restructureKeys.all });
+      notify(t('fa.doc.saved'));
+      markClean();
+      onSaved(saved.id);
+    });
 
   return (
     <>
       <fieldset disabled={!canSave}>
         <legend>{t('fa.doc.header')}</legend>
         <div className="cols3">
-          <label className="stacked">{t('fa.mvm.date')}
+          <label className="stacked">
+            {t('fa.mvm.date')}
             <DateInput value={draft.date} required onChange={(value) => setDraft({ ...draft, date: value })} aria-label={t('fa.mvm.date')} />
           </label>
-          <label className="stacked">{t('fa.cdm.effectMonth')}
-            <input className="cell-input" type="month" value={(draft.effectiveMonth || nextMonth(draft.date)).slice(0, 7)}
-              onChange={(e) => setDraft({ ...draft, effectiveMonth: e.target.value === '' ? '' : `${e.target.value}-01` })} />
+          <label className="stacked">
+            {t('fa.cdm.effectMonth')}
+            <input
+              className="cell-input"
+              type="month"
+              value={(draft.effectiveMonth || nextMonth(draft.date)).slice(0, 7)}
+              onChange={(e) => setDraft({ ...draft, effectiveMonth: e.target.value === '' ? '' : `${e.target.value}-01` })}
+            />
           </label>
           {split && (
-            <label className="stacked">{t('fa.cdm.mode')}
-              <select className="cell-input" value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'gross' ? 'gross' : 'percent' })}>
+            <label className="stacked">
+              {t('fa.cdm.mode')}
+              <select
+                className="cell-input"
+                value={draft.mode}
+                onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'gross' ? 'gross' : 'percent' })}
+              >
                 <option value="percent">{t('fa.cdm.mode.percent')}</option>
                 <option value="gross">{t('fa.cdm.mode.gross')}</option>
               </select>
             </label>
           )}
         </div>
-        <label className="stacked">{t('fa.pif.notes')}
+        <label className="stacked">
+          {t('fa.pif.notes')}
           <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
       </fieldset>
@@ -297,12 +396,25 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
         <legend>{t(split ? 'fa.cdm.source' : 'fa.cdm.sources')}</legend>
         {canSave && (
           <div className="cols3">
-            <label className="stacked">{t('fa.bmf.byNumber')}
-              <input className="cell-input mono" value={search} maxLength={30} onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && search.trim() !== '') { e.preventDefault(); void addSource(); } }} />
+            <label className="stacked">
+              {t('fa.bmf.byNumber')}
+              <input
+                className="cell-input mono"
+                value={search}
+                maxLength={30}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && search.trim() !== '') {
+                    e.preventDefault();
+                    void addSource();
+                  }
+                }}
+              />
             </label>
             <div className="stacked">
-              <button type="button" className="btn ghost" disabled={busy || search.trim() === ''} onClick={() => void addSource()}>{t('fa.bmf.addAsset')}</button>
+              <button type="button" className="btn ghost" disabled={busy || search.trim() === ''} onClick={() => void addSource()}>
+                {t('fa.bmf.addAsset')}
+              </button>
             </div>
           </div>
         )}
@@ -314,7 +426,9 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
                 const balance = document?.sources.find((s) => s.assetId === a.id);
                 return (
                   <tr key={a.id}>
-                    <td><span className="mono">{a.inventoryNumber}</span> {a.name}</td>
+                    <td>
+                      <span className="mono">{a.inventoryNumber}</span> {a.name}
+                    </td>
                     <td className="num">{balance === undefined ? '' : money(balance.grossValue)}</td>
                     <td>
                       <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, sources: draft.sources.filter((x) => x.id !== a.id) })}>
@@ -332,24 +446,41 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
         <fieldset disabled={!canSave}>
           <legend>{t('fa.cdm.existing')}</legend>
           <p className="muted small">{t('fa.cdm.existingHint')}</p>
-          {draft.existing === null
-            ? canSave && (
+          {draft.existing === null ? (
+            canSave && (
               <div className="cols3">
-                <label className="stacked">{t('fa.bmf.byNumber')}
-                  <input className="cell-input mono" value={targetSearch} maxLength={30} onChange={(e) => setTargetSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && targetSearch.trim() !== '') { e.preventDefault(); void chooseExisting(); } }} />
+                <label className="stacked">
+                  {t('fa.bmf.byNumber')}
+                  <input
+                    className="cell-input mono"
+                    value={targetSearch}
+                    maxLength={30}
+                    onChange={(e) => setTargetSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && targetSearch.trim() !== '') {
+                        e.preventDefault();
+                        void chooseExisting();
+                      }
+                    }}
+                  />
                 </label>
                 <div className="stacked">
-                  <button type="button" className="btn ghost" disabled={busy || targetSearch.trim() === ''} onClick={() => void chooseExisting()}>{t('fa.cdm.chooseExisting')}</button>
+                  <button type="button" className="btn ghost" disabled={busy || targetSearch.trim() === ''} onClick={() => void chooseExisting()}>
+                    {t('fa.cdm.chooseExisting')}
+                  </button>
                 </div>
               </div>
             )
-            : (
-              <p>
-                <span className="mono">{draft.existing.inventoryNumber}</span> {draft.existing.name}{' '}
-                {canSave && <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, existing: null })}>{t('fa.cdm.newTarget')}</button>}
-              </p>
-            )}
+          ) : (
+            <p>
+              <span className="mono">{draft.existing.inventoryNumber}</span> {draft.existing.name}{' '}
+              {canSave && (
+                <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, existing: null })}>
+                  {t('fa.cdm.newTarget')}
+                </button>
+              )}
+            </p>
+          )}
         </fieldset>
       )}
       <fieldset disabled={!canSave}>
@@ -358,10 +489,16 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
           <thead>
             <tr>
               <th scope="col">{t('fa.cdm.targetName')}</th>
-              {split && <th scope="col" className="num">{t(draft.mode === 'percent' ? 'fa.cdm.percent' : 'fa.mvm.gross')}</th>}
+              {split && (
+                <th scope="col" className="num">
+                  {t(draft.mode === 'percent' ? 'fa.cdm.percent' : 'fa.mvm.gross')}
+                </th>
+              )}
               <th scope="col">{t('fa.cdm.location')}</th>
               <th scope="col">{t('fa.cdm.costCenter')}</th>
-              <th scope="col" className="num">{t('fa.cdm.life')}</th>
+              <th scope="col" className="num">
+                {t('fa.cdm.life')}
+              </th>
               {split && <th scope="col" />}
             </tr>
           </thead>
@@ -369,35 +506,71 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
             {draft.targets.map((x, i) => (
               <tr key={i}>
                 <td>
-                  {x.keepsSource
-                    ? <span className="muted">{t('fa.cdm.keepsSource')}</span>
-                    : draft.existing !== null
-                      ? <span><span className="mono">{draft.existing.inventoryNumber}</span> {draft.existing.name}</span>
-                      : <input className="cell-input" value={x.name} maxLength={200} aria-label={t('fa.cdm.targetName')}
-                      onChange={(e) => setTarget(i, { name: e.target.value })} />}
+                  {x.keepsSource ? (
+                    <span className="muted">{t('fa.cdm.keepsSource')}</span>
+                  ) : draft.existing !== null ? (
+                    <span>
+                      <span className="mono">{draft.existing.inventoryNumber}</span> {draft.existing.name}
+                    </span>
+                  ) : (
+                    <input
+                      className="cell-input"
+                      value={x.name}
+                      maxLength={200}
+                      aria-label={t('fa.cdm.targetName')}
+                      onChange={(e) => setTarget(i, { name: e.target.value })}
+                    />
+                  )}
                 </td>
                 {split && (
                   <td className="num">
-                    <input className="cell-input num" inputMode="decimal" value={x.share} aria-label={t(draft.mode === 'percent' ? 'fa.cdm.percent' : 'fa.mvm.gross')}
-                      onChange={(e) => setTarget(i, { share: e.target.value })} />
+                    <input
+                      className="cell-input num"
+                      inputMode="decimal"
+                      value={x.share}
+                      aria-label={t(draft.mode === 'percent' ? 'fa.cdm.percent' : 'fa.mvm.gross')}
+                      onChange={(e) => setTarget(i, { share: e.target.value })}
+                    />
                   </td>
                 )}
                 <td>
-                  <select className="cell-input wide-select" value={x.locationId ?? ''} aria-label={t('fa.cdm.location')} disabled={draft.existing !== null} onChange={(e) => setTarget(i, { locationId: idOf(e.target.value) })}>
+                  <select
+                    className="cell-input wide-select"
+                    value={x.locationId ?? ''}
+                    aria-label={t('fa.cdm.location')}
+                    disabled={draft.existing !== null}
+                    onChange={(e) => setTarget(i, { locationId: idOf(e.target.value) })}
+                  >
                     <option value="">{t('fa.cdm.sameAsSource')}</option>
-                    {options.lookups.locations.map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+                    {options.lookups.locations.map((l) => (
+                      <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>
+                    ))}
                   </select>
                 </td>
                 <td>
-                  <select className="cell-input wide-select" value={x.costCenterId ?? ''} aria-label={t('fa.cdm.costCenter')} disabled={draft.existing !== null}
-                    onChange={(e) => setTarget(i, { costCenterId: idOf(e.target.value) })}>
+                  <select
+                    className="cell-input wide-select"
+                    value={x.costCenterId ?? ''}
+                    aria-label={t('fa.cdm.costCenter')}
+                    disabled={draft.existing !== null}
+                    onChange={(e) => setTarget(i, { costCenterId: idOf(e.target.value) })}
+                  >
                     <option value="">{t('fa.cdm.sameAsSource')}</option>
-                    {costCenters.map((c) => <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>)}
+                    {costCenters.map((c) => (
+                      <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>
+                    ))}
                   </select>
                 </td>
                 <td className="num">
-                  <input className="cell-input num" inputMode="numeric" value={x.life} maxLength={4} placeholder={t(draft.existing !== null ? 'fa.cdm.lifeKeep' : 'fa.cdm.lifeDefault')} aria-label={t('fa.cdm.life')}
-                    onChange={(e) => setTarget(i, { life: e.target.value })} />
+                  <input
+                    className="cell-input num"
+                    inputMode="numeric"
+                    value={x.life}
+                    maxLength={4}
+                    placeholder={t(draft.existing !== null ? 'fa.cdm.lifeKeep' : 'fa.cdm.lifeDefault')}
+                    aria-label={t('fa.cdm.life')}
+                    onChange={(e) => setTarget(i, { life: e.target.value })}
+                  />
                 </td>
                 {split && (
                   <td>
@@ -414,12 +587,18 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
         </table>
         {split && canSave && (
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, targets: [...draft.targets, emptyTarget()] })}>{t('fa.cdm.addTarget')}</button>
+            <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, targets: [...draft.targets, emptyTarget()] })}>
+              {t('fa.cdm.addTarget')}
+            </button>
             {!draft.targets.some((x) => x.keepsSource) && (
-              <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, targets: [emptyTarget(true), ...draft.targets] })}>{t('fa.cdm.keepPart')}</button>
+              <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, targets: [emptyTarget(true), ...draft.targets] })}>
+                {t('fa.cdm.keepPart')}
+              </button>
             )}
             {draft.targets[0]?.keepsSource === true && (
-              <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, targets: draft.targets.slice(1) })}>{t('fa.cdm.closeSource')}</button>
+              <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, targets: draft.targets.slice(1) })}>
+                {t('fa.cdm.closeSource')}
+              </button>
             )}
           </div>
         )}
@@ -427,12 +606,26 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
       </fieldset>
       {canSave && (
         <>
-          {transaction === undefined && document === undefined && <p className="field-error" role="alert">{t('fa.cdm.noTransaction')}</p>}
-          {errors.map((key) => <p key={key} className="field-error" role="alert">{t(key)}</p>)}
+          {transaction === undefined && document === undefined && (
+            <p className="field-error" role="alert">
+              {t('fa.cdm.noTransaction')}
+            </p>
+          )}
+          {errors.map((key) => (
+            <p key={key} className="field-error" role="alert">
+              {t(key)}
+            </p>
+          ))}
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn primary" disabled={!dirty || busy || errors.length > 0 || (transaction === undefined && document === undefined)}
-              onClick={() => void save()}>{t('common.save')}</button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={!dirty || busy || errors.length > 0 || (transaction === undefined && document === undefined)}
+              onClick={() => void save()}
+            >
+              {t('common.save')}
+            </button>
           </div>
         </>
       )}
@@ -440,7 +633,12 @@ function RestructureForm({ kind, document, options, canSave, onSaved }: {
   );
 }
 
-function RestructureActions({ document, canValidate, canCancel, canReverse }: {
+function RestructureActions({
+  document,
+  canValidate,
+  canCancel,
+  canReverse,
+}: {
   readonly document: Restructure;
   readonly canValidate: boolean;
   readonly canCancel: boolean;
@@ -469,22 +667,37 @@ function RestructureActions({ document, canValidate, canCancel, canReverse }: {
       {document.status === 3 && <p className="muted small">{t(document.restructureKind === SPLIT ? 'fa.cdm.splitDone' : 'fa.cdm.mergeDone')}</p>}
       <div className="actions">
         {document.status === 1 && canCancel && (
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => {
-            if (window.confirm(t('fa.doc.cancelConfirm'))) {
-              void run(() => restructureApi.cancel(document.id, document.rowVersion), 'fa.doc.cancelled');
-            }
-          }}>{t('fa.doc.cancelDraft')}</button>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(t('fa.doc.cancelConfirm'))) {
+                void run(() => restructureApi.cancel(document.id, document.rowVersion), 'fa.doc.cancelled');
+              }
+            }}
+          >
+            {t('fa.doc.cancelDraft')}
+          </button>
         )}
         {document.status === 1 && canValidate && (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => restructureApi.validate(document.id, document.rowVersion), 'fa.doc.validated')}>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy}
+            onClick={() => void run(() => restructureApi.validate(document.id, document.rowVersion), 'fa.doc.validated')}
+          >
             {t('fa.doc.validate')}
           </button>
         )}
         {document.status !== 9 && (
-          <PdfButton path={`/api/fixed-assets/restructures/${String(document.id)}/pdf`} fileName='pv-restructurare.pdf' label={t('fa.form.record')} />
+          <PdfButton path={`/api/fixed-assets/restructures/${String(document.id)}/pdf`} fileName="pv-restructurare.pdf" label={t('fa.form.record')} />
         )}
         {document.status === 3 && canReverse && (
-          <ReversePanel busy={busy} onReverse={(reason, date) => void run(() => restructureApi.reverse(document.id, document.rowVersion, reason, date), 'fa.doc.reversed')} />
+          <ReversePanel
+            busy={busy}
+            onReverse={(reason, date) => void run(() => restructureApi.reverse(document.id, document.rowVersion, reason, date), 'fa.doc.reversed')}
+          />
         )}
       </div>
     </>

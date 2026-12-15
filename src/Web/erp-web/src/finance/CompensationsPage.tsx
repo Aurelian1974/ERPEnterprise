@@ -50,8 +50,11 @@ export function parseLineAmount(text: string, line: { readonly amount: string; r
 }
 
 /** Liniile de trimis la salvare: cele ramase (nestersa), cu suma editata acolo unde exista; undefined daca vreo suma editata e invalida sau nu ramane nicio linie. */
-export function draftInputs(lines: Compensation['lines'], edits: Readonly<Record<number, string>>, removed: ReadonlySet<number>):
-  { openItemId: number; amount: string }[] | undefined {
+export function draftInputs(
+  lines: Compensation['lines'],
+  edits: Readonly<Record<number, string>>,
+  removed: ReadonlySet<number>,
+): { openItemId: number; amount: string }[] | undefined {
   const kept = lines.filter((l) => !removed.has(l.lineNumber));
   if (kept.length === 0) return undefined;
   const result: { openItemId: number; amount: string }[] = [];
@@ -84,9 +87,19 @@ export function CompensationsPage() {
   const [error, setError] = useState<string | undefined>();
   const list = useQuery({
     queryKey: [...keys.all, 'list', filter, search, year],
-    queryFn: async () => unwrap(await api.GET('/api/finance/compensations', { params: { query: {
-      year, ...(filter === 'drafts' ? { status: 1 } : {}), ...(filter === 'unsigned' ? { withoutSigned: true } : {}),
-      ...(search.trim() === '' ? {} : { search: search.trim() }) } } })),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/finance/compensations', {
+          params: {
+            query: {
+              year,
+              ...(filter === 'drafts' ? { status: 1 } : {}),
+              ...(filter === 'unsigned' ? { withoutSigned: true } : {}),
+              ...(search.trim() === '' ? {} : { search: search.trim() }),
+            },
+          },
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
   const proposals = useQuery({
@@ -101,8 +114,11 @@ export function CompensationsPage() {
     setError(undefined);
     try {
       const lines = unwrap(await api.GET('/api/finance/compensations/propose', { params: { query: { partnerId, currencyCode } } }));
-      const saved = unwrap(await api.POST('/api/finance/compensations', { body: { id: null, documentDate: isoToday(), kind: 1, externalRef: null, currencyCode,
-        note: null, lines, rowVersion: null } }));
+      const saved = unwrap(
+        await api.POST('/api/finance/compensations', {
+          body: { id: null, documentDate: isoToday(), kind: 1, externalRef: null, currencyCode, note: null, lines, rowVersion: null },
+        }),
+      );
       notify(t('comp.created'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
       setFilter('all');
@@ -114,7 +130,9 @@ export function CompensationsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.compensations')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.settlements')} › {t('menu.compensations')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('comp.title')}</h1>
@@ -125,30 +143,50 @@ export function CompensationsPage() {
         <div>
           <section className="card" aria-label={t('comp.title')}>
             <div className="toolbar-row">
-              <input className="cell-input search" type="search" value={search} aria-label={t('comp.search')} placeholder={t('comp.search')}
-                onChange={(e) => setSearch(e.target.value)} />
+              <input
+                className="cell-input search"
+                type="search"
+                value={search}
+                aria-label={t('comp.search')}
+                placeholder={t('comp.search')}
+                onChange={(e) => setSearch(e.target.value)}
+              />
               <div className="chips-row" role="group" aria-label={t('comp.filter')}>
                 {filters.map((f) => (
-                  <button key={f.value} type="button" className={filter === f.value ? 'chip on' : 'chip'} aria-pressed={filter === f.value}
-                    onClick={() => setFilter(f.value)}>{t(f.label)}</button>
+                  <button
+                    key={f.value}
+                    type="button"
+                    className={filter === f.value ? 'chip on' : 'chip'}
+                    aria-pressed={filter === f.value}
+                    onClick={() => setFilter(f.value)}
+                  >
+                    {t(f.label)}
+                  </button>
                 ))}
               </div>
-              <label className="inline-field">{t('comp.year')}
+              <label className="inline-field">
+                {t('comp.year')}
                 <input className="cell-input num year-input" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
               </label>
             </div>
             {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-            {list.data !== undefined && items.length === 0 ? <p className="muted">{t('comp.empty')}</p> : (
+            {list.data !== undefined && items.length === 0 ? (
+              <p className="muted">{t('comp.empty')}</p>
+            ) : (
               <table className="partner-list cash-list" aria-busy={list.isFetching}>
                 <thead>
                   <tr>
                     <th scope="col">{t('comp.col.pv')}</th>
-                    <th scope="col" className="num">{t('settle.col.amount')}</th>
+                    <th scope="col" className="num">
+                      {t('settle.col.amount')}
+                    </th>
                     <th scope="col">{t('bank.col.status')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((c) => <ListRow key={c.id} item={c} selected={c.id === current} onSelect={() => setSelected(c.id)} />)}
+                  {items.map((c) => (
+                    <ListRow key={c.id} item={c} selected={c.id === current} onSelect={() => setSelected(c.id)} />
+                  ))}
                 </tbody>
               </table>
             )}
@@ -156,14 +194,22 @@ export function CompensationsPage() {
           <section className="card">
             <h2>{t('comp.proposals', { count: proposals.data?.length ?? 0 })}</h2>
             <ErrorBanner message={error} />
-            {(proposals.data ?? []).length === 0 ? <p className="muted">{t('comp.noProposals')}</p> : (
+            {(proposals.data ?? []).length === 0 ? (
+              <p className="muted">{t('comp.noProposals')}</p>
+            ) : (
               <ul className="proposal-list">
                 {(proposals.data ?? []).map((p) => (
                   <li key={`${p.partnerId}-${p.currencyCode}`}>
                     <span>{p.partnerName}</span>
-                    <span className="num strong">{formatAmount(p.amount)}{p.currencyCode === 'RON' ? '' : ` ${p.currencyCode}`}</span>
-                    {canCreate && <button type="button" className="btn ghost small" onClick={() => void fromProposal(p.partnerId, p.currencyCode)}>
-                      {t('comp.createDraft')}</button>}
+                    <span className="num strong">
+                      {formatAmount(p.amount)}
+                      {p.currencyCode === 'RON' ? '' : ` ${p.currencyCode}`}
+                    </span>
+                    {canCreate && (
+                      <button type="button" className="btn ghost small" onClick={() => void fromProposal(p.partnerId, p.currencyCode)}>
+                        {t('comp.createDraft')}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -183,10 +229,17 @@ function ListRow({ item: c, selected, onSelect }: { readonly item: CompensationI
   return (
     <tr className={selected ? 'clickable picked' : 'clickable'} tabIndex={0} onClick={onSelect} onKeyDown={(e) => e.key === 'Enter' && onSelect()}>
       <td>
-        <div className="strong">{c.number ?? t('comp.noNumber')} · {t(kindLabels[c.kind] ?? 'comp.kind.1')}</div>
-        <div className="muted small">{c.partners ?? '—'} · {isoToRo(c.documentDate)}</div>
+        <div className="strong">
+          {c.number ?? t('comp.noNumber')} · {t(kindLabels[c.kind] ?? 'comp.kind.1')}
+        </div>
+        <div className="muted small">
+          {c.partners ?? '—'} · {isoToRo(c.documentDate)}
+        </div>
       </td>
-      <td className="num">{formatAmount(c.totalAmount)}{c.currencyCode === 'RON' ? '' : ` ${c.currencyCode}`}</td>
+      <td className="num">
+        {formatAmount(c.totalAmount)}
+        {c.currencyCode === 'RON' ? '' : ` ${c.currencyCode}`}
+      </td>
       <td>
         <span className={statusPills[c.status] ?? 'pill'}>{t(statusLabels[c.status] ?? 'comp.status.draft')}</span>
         {c.status === 2 && !c.hasSignedScan && <span className="pill warn">{t('comp.noScan')}</span>}
@@ -209,14 +262,20 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   });
   if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const c = detail.data;
-  if (c === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
+  if (c === undefined)
+    return (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   const can = (permission: string) => user.permissions.includes(permission);
   const editable = c.status === 1 && can('Fin.Compensation.Create');
   const dirty = removed.size > 0 || Object.keys(edits).length > 0;
   const inputs = draftInputs(c.lines, edits, removed);
-  const shown = editable && dirty && inputs !== undefined
-    ? c.lines.filter((l) => !removed.has(l.lineNumber)).map((l, i) => ({ ...l, amount: inputs[i]?.amount ?? l.amount }))
-    : c.lines;
+  const shown =
+    editable && dirty && inputs !== undefined
+      ? c.lines.filter((l) => !removed.has(l.lineNumber)).map((l, i) => ({ ...l, amount: inputs[i]?.amount ?? l.amount }))
+      : c.lines;
   const receivables = shown.filter((l) => l.role === Role.Customer);
   const payables = shown.filter((l) => l.role === Role.Supplier);
   const balance = balanceOf(shown);
@@ -237,8 +296,20 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   const saveLines = async () => {
     if (inputs === undefined) return;
     await run(async () => {
-      unwrap(await api.POST('/api/finance/compensations', { body: { id, documentDate: c.documentDate, kind: c.kind, externalRef: c.externalRef, currencyCode: c.currencyCode,
-        note: c.note, lines: inputs, rowVersion: c.rowVersion } }));
+      unwrap(
+        await api.POST('/api/finance/compensations', {
+          body: {
+            id,
+            documentDate: c.documentDate,
+            kind: c.kind,
+            externalRef: c.externalRef,
+            currencyCode: c.currencyCode,
+            note: c.note,
+            lines: inputs,
+            rowVersion: c.rowVersion,
+          },
+        }),
+      );
       setEdits({});
       setRemoved(new Set());
     }, 'comp.linesSaved');
@@ -246,39 +317,78 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
 
   const attach = async (picked: File | undefined) => {
     if (picked === undefined) return;
-    await run(async () => unwrap(await api.POST('/api/finance/compensations/{id}/signed', { params: { path: { id } },
-      body: { id, fileName: picked.name, content: await fileToBase64(picked) } })), 'comp.attached');
+    await run(
+      async () =>
+        unwrap(
+          await api.POST('/api/finance/compensations/{id}/signed', {
+            params: { path: { id } },
+            body: { id, fileName: picked.name, content: await fileToBase64(picked) },
+          }),
+        ),
+      'comp.attached',
+    );
   };
 
   return (
     <div className="compensation">
-      <h2>{c.number ?? t('comp.noNumber')} <span className={statusPills[c.status] ?? 'pill'}>{t(statusLabels[c.status] ?? 'comp.status.draft')}</span></h2>
-      <p className="muted small">{t(kindLabels[c.kind] ?? 'comp.kind.1')} · {t('comp.dated', { date: isoToRo(c.documentDate) })} · {c.currencyCode}</p>
+      <h2>
+        {c.number ?? t('comp.noNumber')} <span className={statusPills[c.status] ?? 'pill'}>{t(statusLabels[c.status] ?? 'comp.status.draft')}</span>
+      </h2>
+      <p className="muted small">
+        {t(kindLabels[c.kind] ?? 'comp.kind.1')} · {t('comp.dated', { date: isoToRo(c.documentDate) })} · {c.currencyCode}
+      </p>
       <div className="kpi-row">
-        <div className="kpi"><div className="kpi-label">{t('comp.amount')}</div><div className="kpi-value">{formatAmount(c.totalAmount)}</div></div>
+        <div className="kpi">
+          <div className="kpi-label">{t('comp.amount')}</div>
+          <div className="kpi-value">{formatAmount(c.totalAmount)}</div>
+        </div>
       </div>
       <LinesTable title={t('comp.receivables')} lines={receivables} editor={editable ? { edits, setEdits, removed, setRemoved } : undefined} />
       <LinesTable title={t('comp.payables')} lines={payables} editor={editable ? { edits, setEdits, removed, setRemoved } : undefined} />
       {editable && dirty && (
         <div className="banner warn">
           {inputs === undefined ? t('comp.linesInvalid') : t('comp.linesUnsaved')}
-          <button type="button" className="btn primary small" disabled={inputs === undefined} onClick={() => void saveLines()}>{t('comp.saveLines')}</button>
-          <button type="button" className="btn ghost small" onClick={() => { setEdits({}); setRemoved(new Set()); }}>{t('comp.discardLines')}</button>
+          <button type="button" className="btn primary small" disabled={inputs === undefined} onClick={() => void saveLines()}>
+            {t('comp.saveLines')}
+          </button>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => {
+              setEdits({});
+              setRemoved(new Set());
+            }}
+          >
+            {t('comp.discardLines')}
+          </button>
         </div>
       )}
-      {balance === 0
-        ? <div className="banner info">{t('comp.balanced')}</div>
-        : <div className="banner warn">{t('comp.unbalanced', { amount: formatAmount((balance / 100).toFixed(2)) })}</div>}
+      {balance === 0 ? (
+        <div className="banner info">{t('comp.balanced')}</div>
+      ) : (
+        <div className="banner warn">{t('comp.unbalanced', { amount: formatAmount((balance / 100).toFixed(2)) })}</div>
+      )}
       {vatOnCollection && <p className="muted small">{t('comp.vatNote')}</p>}
       <div className="banner">
-        {c.signedAttachmentId == null ? t('comp.scanMissing') : (
-          <button type="button" className="btn ghost small" onClick={() => void run(async () =>
-            download(unwrap(await api.GET('/api/finance/compensations/{id}/signed', { params: { path: { id } } }))), 'comp.downloaded')}>{t('comp.openScan')}</button>
+        {c.signedAttachmentId == null ? (
+          t('comp.scanMissing')
+        ) : (
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() =>
+              void run(async () => download(unwrap(await api.GET('/api/finance/compensations/{id}/signed', { params: { path: { id } } }))), 'comp.downloaded')
+            }
+          >
+            {t('comp.openScan')}
+          </button>
         )}
         {can('Fin.Compensation.Create') && c.status !== 3 && (
           <>
             <input ref={file} type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" hidden onChange={(e) => void attach(e.target.files?.[0])} />
-            <button type="button" className="btn ghost small" onClick={() => file.current?.click()}>{t('comp.attach')}</button>
+            <button type="button" className="btn ghost small" onClick={() => file.current?.click()}>
+              {t('comp.attach')}
+            </button>
           </>
         )}
       </div>
@@ -286,21 +396,61 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
       <ErrorBanner message={error} />
       <div className="actions">
         {c.status === 1 && can('Fin.Compensation.Create') && (
-          <button type="button" className="btn ghost" onClick={() => window.confirm(t('comp.confirmDelete')) && void run(async () =>
-            unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })), 'comp.deleted')}>
-            {t('comp.delete')}</button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              window.confirm(t('comp.confirmDelete')) &&
+              void run(
+                async () =>
+                  unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })),
+                'comp.deleted',
+              )
+            }
+          >
+            {t('comp.delete')}
+          </button>
         )}
-        <button type="button" className="btn ghost" onClick={() => void run(async () =>
-          download(unwrap(await api.GET('/api/finance/compensations/{id}/pdf', { params: { path: { id } } }))), 'comp.printed')}>{t('comp.print')}</button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() =>
+            void run(async () => download(unwrap(await api.GET('/api/finance/compensations/{id}/pdf', { params: { path: { id } } }))), 'comp.printed')
+          }
+        >
+          {t('comp.print')}
+        </button>
         {c.status === 1 && can('Fin.Compensation.Validate') && (
-          <button type="button" className="btn primary" disabled={balance !== 0 || dirty} onClick={() => void run(async () =>
-            unwrap(await api.POST('/api/finance/compensations/{id}/validate', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })), 'comp.validated')}>
-            {t('comp.validate')}</button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={balance !== 0 || dirty}
+            onClick={() =>
+              void run(
+                async () =>
+                  unwrap(await api.POST('/api/finance/compensations/{id}/validate', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })),
+                'comp.validated',
+              )
+            }
+          >
+            {t('comp.validate')}
+          </button>
         )}
         {c.status === 2 && can('Fin.Compensation.Validate') && (
-          <button type="button" className="btn ghost" onClick={() => window.confirm(t('comp.confirmReverse')) && void run(async () =>
-            unwrap(await api.POST('/api/finance/compensations/{id}/reverse', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })), 'comp.reversed')}>
-            {t('comp.reverse')}</button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              window.confirm(t('comp.confirmReverse')) &&
+              void run(
+                async () =>
+                  unwrap(await api.POST('/api/finance/compensations/{id}/reverse', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })),
+                'comp.reversed',
+              )
+            }
+          >
+            {t('comp.reverse')}
+          </button>
         )}
       </div>
     </div>
@@ -324,31 +474,65 @@ function LinesTable({ title, lines, editor }: { readonly title: string; readonly
         <thead>
           <tr>
             <th scope="col">{t('comp.col.invoice')}</th>
-            <th scope="col" className="num">{t('settle.col.open')}</th>
-            <th scope="col" className="num">{t('comp.col.settled')}</th>
-            {editor !== undefined && <th scope="col"><span className="sr-only">{t('comp.col.remove')}</span></th>}
+            <th scope="col" className="num">
+              {t('settle.col.open')}
+            </th>
+            <th scope="col" className="num">
+              {t('comp.col.settled')}
+            </th>
+            {editor !== undefined && (
+              <th scope="col">
+                <span className="sr-only">{t('comp.col.remove')}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
             <tr key={l.lineNumber}>
-              <td><div className="strong">{l.documentNo}</div><div className="muted small">{l.partnerName}</div></td>
+              <td>
+                <div className="strong">{l.documentNo}</div>
+                <div className="muted small">{l.partnerName}</div>
+              </td>
               <td className="num">{formatAmount(Math.abs(Number(l.openAmount)).toFixed(2))}</td>
-              {editor === undefined ? <td className="num strong">{formatAmount(Math.abs(Number(l.amount)).toFixed(2))}</td> : (
+              {editor === undefined ? (
+                <td className="num strong">{formatAmount(Math.abs(Number(l.amount)).toFixed(2))}</td>
+              ) : (
                 <td className="num">
-                  <input className="cell-input num" inputMode="decimal" aria-label={t('comp.col.settled')} aria-invalid={editor.edits[l.lineNumber] !== undefined && parseLineAmount(editor.edits[l.lineNumber] ?? '', l) === undefined}
+                  <input
+                    className="cell-input num"
+                    inputMode="decimal"
+                    aria-label={t('comp.col.settled')}
+                    aria-invalid={editor.edits[l.lineNumber] !== undefined && parseLineAmount(editor.edits[l.lineNumber] ?? '', l) === undefined}
                     value={editor.edits[l.lineNumber] ?? Math.abs(Number(l.amount)).toFixed(2)}
-                    onChange={(e) => editor.setEdits({ ...editor.edits, [l.lineNumber]: e.target.value })} />
+                    onChange={(e) => editor.setEdits({ ...editor.edits, [l.lineNumber]: e.target.value })}
+                  />
                 </td>
               )}
               {editor !== undefined && (
-                <td><button type="button" className="btn ghost small" aria-label={t('comp.removeLine', { document: l.documentNo })}
-                  onClick={() => editor.setRemoved(new Set([...editor.removed, l.lineNumber]))}>×</button></td>
+                <td>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    aria-label={t('comp.removeLine', { document: l.documentNo })}
+                    onClick={() => editor.setRemoved(new Set([...editor.removed, l.lineNumber]))}
+                  >
+                    ×
+                  </button>
+                </td>
               )}
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><td colSpan={2} className="strong">{t('settle.total')}</td><td className="num strong">{formatAmount(total.toFixed(2))}</td>{editor !== undefined && <td />}</tr></tfoot>
+        <tfoot>
+          <tr>
+            <td colSpan={2} className="strong">
+              {t('settle.total')}
+            </td>
+            <td className="num strong">{formatAmount(total.toFixed(2))}</td>
+            {editor !== undefined && <td />}
+          </tr>
+        </tfoot>
       </table>
     </div>
   );

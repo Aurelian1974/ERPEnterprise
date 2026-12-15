@@ -17,7 +17,10 @@ import { isoToRo, roToIso } from '../partners/partnerModel';
 import { UserKind, externalAccessTypes, userApi, userKeys, type UserDetail, type UserLookups, type UserSaved } from './userApi';
 import { accessTypeLabel, INSTALLATION, isoToday, kindOf, nodeGroups, nodeInput, nodeKey, scopeText, type NodeGroup } from './userModel';
 
-const roDate = z.string().trim().refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date'));
+const roDate = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date'));
 
 function userSchema(maxMonths: number) {
   return z
@@ -99,25 +102,70 @@ export function addMonths(iso: string, months: number): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
 }
 
-const fields = ['kind', 'userName', 'employeeId', 'firstName', 'lastName', 'email', 'phone', 'externalAccessType', 'externalPartnerId', 'sponsorUserId',
-  'accessReason', 'validFrom', 'validUntil', 'language', 'lastCompanyId', 'isActive'];
+const fields = [
+  'kind',
+  'userName',
+  'employeeId',
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'externalAccessType',
+  'externalPartnerId',
+  'sponsorUserId',
+  'accessReason',
+  'validFrom',
+  'validUntil',
+  'language',
+  'lastCompanyId',
+  'isActive',
+];
 
 function defaultsFor(user: UserDetail | undefined, lookups: UserLookups): UserInput {
   if (user === undefined) {
     return {
-      kind: UserKind.Employee, userName: '', employeeId: null, firstName: null, lastName: null, email: null, phone: null, externalAccessType: null,
-      externalPartnerId: null, sponsorUserId: null, accessReason: null, validFrom: isoToRo(isoToday()), validUntil: '', language: 'ro',
-      lastCompanyId: null, isActive: true, roles: [],
-      notificationPreferences: lookups.notificationTypes.map((type) => ({ code: type.code, inApp: type.defaultInApp, email: type.defaultEmail,
-        emailMode: type.defaultEmailMode })),
+      kind: UserKind.Employee,
+      userName: '',
+      employeeId: null,
+      firstName: null,
+      lastName: null,
+      email: null,
+      phone: null,
+      externalAccessType: null,
+      externalPartnerId: null,
+      sponsorUserId: null,
+      accessReason: null,
+      validFrom: isoToRo(isoToday()),
+      validUntil: '',
+      language: 'ro',
+      lastCompanyId: null,
+      isActive: true,
+      roles: [],
+      notificationPreferences: lookups.notificationTypes.map((type) => ({
+        code: type.code,
+        inApp: type.defaultInApp,
+        email: type.defaultEmail,
+        emailMode: type.defaultEmailMode,
+      })),
     };
   }
   return {
-    kind: kindOf(user), userName: user.userName, employeeId: user.employeeId ?? null, firstName: user.firstName ?? null, lastName: user.lastName ?? null,
-    email: user.email ?? null, phone: user.phone ?? null, externalAccessType: user.externalAccessType ?? null,
-    externalPartnerId: user.externalPartnerId ?? null, sponsorUserId: user.sponsorUserId ?? null, accessReason: user.accessReason ?? null,
-    validFrom: user.validFrom == null ? '' : isoToRo(user.validFrom), validUntil: user.validUntil == null ? '' : isoToRo(user.validUntil),
-    language: user.language, lastCompanyId: user.lastCompanyId ?? null, isActive: user.isActive,
+    kind: kindOf(user),
+    userName: user.userName,
+    employeeId: user.employeeId ?? null,
+    firstName: user.firstName ?? null,
+    lastName: user.lastName ?? null,
+    email: user.email ?? null,
+    phone: user.phone ?? null,
+    externalAccessType: user.externalAccessType ?? null,
+    externalPartnerId: user.externalPartnerId ?? null,
+    sponsorUserId: user.sponsorUserId ?? null,
+    accessReason: user.accessReason ?? null,
+    validFrom: user.validFrom == null ? '' : isoToRo(user.validFrom),
+    validUntil: user.validUntil == null ? '' : isoToRo(user.validUntil),
+    language: user.language,
+    lastCompanyId: user.lastCompanyId ?? null,
+    isActive: user.isActive,
     roles: user.roles.map((r) => ({ roleId: r.roleId, node: nodeKey(r) })),
     notificationPreferences: user.notificationPreferences.map((p) => ({ code: p.code, inApp: p.inApp, email: p.email, emailMode: p.emailMode })),
   };
@@ -125,7 +173,11 @@ function defaultsFor(user: UserDetail | undefined, lookups: UserLookups): UserIn
 
 /** Rolurile difera de cele incarcate (adaugate, scoase sau schimbate). */
 export function rolesChanged(before: readonly { roleId: number | null; node: string }[], after: readonly { roleId: number | null; node: string }[]): boolean {
-  const key = (rows: readonly { roleId: number | null; node: string }[]) => rows.map((r) => `${r.roleId ?? ''}|${r.node}`).sort().join(',');
+  const key = (rows: readonly { roleId: number | null; node: string }[]) =>
+    rows
+      .map((r) => `${r.roleId ?? ''}|${r.node}`)
+      .sort()
+      .join(',');
   return key(before) !== key(after);
 }
 
@@ -137,17 +189,29 @@ async function searchPartners(text: string): Promise<Option[]> {
 }
 
 async function searchEmployees(text: string): Promise<Option[]> {
-  const page = unwrap(await api.GET('/api/core/employees', {
-    params: { query: { ...(text === '' ? {} : { Search: text }), IsActive: true, WithoutUser: true, PageSize: 30 } },
+  const page = unwrap(
+    await api.GET('/api/core/employees', {
+      params: { query: { ...(text === '' ? {} : { Search: text }), IsActive: true, WithoutUser: true, PageSize: 30 } },
+    }),
+  );
+  return page.items.map((e) => ({
+    value: String(e.id),
+    text: `${e.firstName} ${e.lastName} · ${t('user.employeeNo', { no: e.employeeNo })} · ${e.companyName}`,
   }));
-  return page.items.map((e) => ({ value: String(e.id), text: `${e.firstName} ${e.lastName} · ${t('user.employeeNo', { no: e.employeeNo })} · ${e.companyName}` }));
 }
 
 /**
  * Fisa utilizatorului, tab-urile Cont si „Roluri și firme” (machetele 06b, 06c), intr-un singur formular cu o singura salvare.
  * `section` alege partea vizibila; undefined = formularul ramane montat, ascuns, pe celelalte tab-uri (UI-18).
  */
-export function UserForm({ user, lookups, section, currentUserId, onSaved, onCancel }: {
+export function UserForm({
+  user,
+  lookups,
+  section,
+  currentUserId,
+  onSaved,
+  onCancel,
+}: {
   readonly user: UserDetail | undefined;
   readonly lookups: UserLookups;
   readonly section: UserSection | undefined;
@@ -168,46 +232,49 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
   const [kind, accessType] = useWatch({ control: form.control, name: ['kind', 'externalAccessType'] });
   const self = user?.id === currentUserId;
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    const external = values.kind === UserKind.External;
-    try {
-      const saved = await userApi.save({
-        id: user?.id ?? null,
-        rowVersion: user?.rowVersion ?? null,
-        userName: values.userName,
-        kind: values.kind,
-        employeeId: values.kind === UserKind.Employee ? values.employeeId : null,
-        firstName: values.kind === UserKind.Employee ? null : values.firstName,
-        lastName: values.kind === UserKind.Employee ? null : values.lastName,
-        email: values.kind === UserKind.Employee ? null : values.email,
-        phone: external ? values.phone : null,
-        externalAccessType: external ? values.externalAccessType : null,
-        externalPartnerId: external ? values.externalPartnerId : null,
-        sponsorUserId: external ? values.sponsorUserId : null,
-        accessReason: external ? values.accessReason : null,
-        validFrom: external ? (roToIso(values.validFrom) ?? null) : null,
-        validUntil: external ? (roToIso(values.validUntil) ?? null) : null,
-        language: values.language,
-        lastCompanyId: values.lastCompanyId,
-        isActive: values.isActive,
-        // Propriile roluri nu se trimit: serverul refuza schimbarea lor (separarea drepturilor, 02.01, 8).
-        // Rolurile neschimbate nu se trimit: nu se rescriu peste schimbarile facute intre timp de alt administrator.
-        roles: self || !rolesChanged(defaults.roles, values.roles) ? null : values.roles.map((r) => ({ roleId: r.roleId ?? 0, ...nodeInput(r.node) })),
-        // Preferintele se trimit doar daca s-au schimbat: tipurile neatinse raman pe implicitele catalogului.
-        notificationPreferences: form.formState.dirtyFields.notificationPreferences === undefined ? null : values.notificationPreferences,
-      });
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: userKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved, values.userName.trim().toLowerCase());
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, fields);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      const external = values.kind === UserKind.External;
+      try {
+        const saved = await userApi.save({
+          id: user?.id ?? null,
+          rowVersion: user?.rowVersion ?? null,
+          userName: values.userName,
+          kind: values.kind,
+          employeeId: values.kind === UserKind.Employee ? values.employeeId : null,
+          firstName: values.kind === UserKind.Employee ? null : values.firstName,
+          lastName: values.kind === UserKind.Employee ? null : values.lastName,
+          email: values.kind === UserKind.Employee ? null : values.email,
+          phone: external ? values.phone : null,
+          externalAccessType: external ? values.externalAccessType : null,
+          externalPartnerId: external ? values.externalPartnerId : null,
+          sponsorUserId: external ? values.sponsorUserId : null,
+          accessReason: external ? values.accessReason : null,
+          validFrom: external ? (roToIso(values.validFrom) ?? null) : null,
+          validUntil: external ? (roToIso(values.validUntil) ?? null) : null,
+          language: values.language,
+          lastCompanyId: values.lastCompanyId,
+          isActive: values.isActive,
+          // Propriile roluri nu se trimit: serverul refuza schimbarea lor (separarea drepturilor, 02.01, 8).
+          // Rolurile neschimbate nu se trimit: nu se rescriu peste schimbarile facute intre timp de alt administrator.
+          roles: self || !rolesChanged(defaults.roles, values.roles) ? null : values.roles.map((r) => ({ roleId: r.roleId ?? 0, ...nodeInput(r.node) })),
+          // Preferintele se trimit doar daca s-au schimbat: tipurile neatinse raman pe implicitele catalogului.
+          notificationPreferences: form.formState.dirtyFields.notificationPreferences === undefined ? null : values.notificationPreferences,
+        });
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: userKeys.all });
+        notify(t('common.saved'));
+        onSaved(saved, values.userName.trim().toLowerCase());
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, fields);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   const companies = useMemo<Option[]>(() => lookups.companies.map((c) => ({ value: String(c.id), text: c.name })), [lookups.companies]);
   const sponsors = useMemo<Option[]>(
@@ -215,19 +282,42 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
     [lookups.sponsors, user?.id],
   );
   const accessTypes = useMemo<Option[]>(() => externalAccessTypes.map((type) => ({ value: type, text: accessTypeLabel(type) })), []);
-  const languages = useMemo<Option[]>(() => [{ value: 'ro', text: t('user.language.ro') }, { value: 'en', text: t('user.language.en') }], []);
+  const languages = useMemo<Option[]>(
+    () => [
+      { value: 'ro', text: t('user.language.ro') },
+      { value: 'en', text: t('user.language.en') },
+    ],
+    [],
+  );
   const roleOptions = useMemo<Option[]>(() => lookups.roles.map((r) => ({ value: String(r.id), text: r.name })), [lookups.roles]);
   const adminRoleId = lookups.roles.find((r) => r.code === 'ADMIN' && r.isSystem)?.id;
   // Rolul Administrator pe toata instalarea il atribuie doar un administrator al instalarii (revizia ADM-02).
   const nodeOptions = (roleId: number | null): NodeGroup[] => nodeGroups(lookups, lookups.canAssignInstallation && roleId !== null && roleId === adminRoleId);
-  const employeeCurrent = user?.employeeId == null ? undefined
-    : { value: String(user.employeeId), text: `${user.displayName} · ${t('user.employeeNo', { no: user.employeeNo ?? '' })} · ${user.employeeCompanyName ?? ''}` };
-  const partnerCurrent = user?.externalPartnerId == null ? undefined
-    : { value: String(user.externalPartnerId), text: user.externalPartnerFiscalCode == null ? (user.externalPartnerName ?? '') : `${user.externalPartnerName ?? ''} · ${user.externalPartnerFiscalCode}` };
+  const employeeCurrent =
+    user?.employeeId == null
+      ? undefined
+      : {
+          value: String(user.employeeId),
+          text: `${user.displayName} · ${t('user.employeeNo', { no: user.employeeNo ?? '' })} · ${user.employeeCompanyName ?? ''}`,
+        };
+  const partnerCurrent =
+    user?.externalPartnerId == null
+      ? undefined
+      : {
+          value: String(user.externalPartnerId),
+          text:
+            user.externalPartnerFiscalCode == null ? (user.externalPartnerName ?? '') : `${user.externalPartnerName ?? ''} · ${user.externalPartnerFiscalCode}`,
+        };
   const info = user === undefined ? undefined : t('common.lastChanged', { name: user.modifiedByName, date: formatDate(new Date(user.lastChangedAt)) });
 
   return (
-    <form className="node-form user-form" noValidate hidden={section === undefined} onSubmit={(e) => void submit(e)} aria-label={user?.displayName ?? t('user.newTitle')}>
+    <form
+      className="node-form user-form"
+      noValidate
+      hidden={section === undefined}
+      onSubmit={(e) => void submit(e)}
+      aria-label={user?.displayName ?? t('user.newTitle')}
+    >
       {isNew && <h2 className="form-title">{t('user.newTitle')}</h2>}
       <ErrorBanner message={error} />
       <fieldset className="form-body plain" hidden={section !== 'account'}>
@@ -237,11 +327,19 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
             name="kind"
             render={({ field }) => (
               <div className="field">
-                <span className="label" id="user-kind-label">{t('user.field.kind')} *</span>
+                <span className="label" id="user-kind-label">
+                  {t('user.field.kind')} *
+                </span>
                 <div className="segmented two" role="radiogroup" aria-labelledby="user-kind-label">
                   {([UserKind.Employee, UserKind.External] as const).map((value) => (
-                    <button key={value} type="button" role="radio" aria-checked={field.value === value} className={field.value === value ? 'on' : ''}
-                      onClick={() => field.onChange(value)}>
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={field.value === value}
+                      className={field.value === value ? 'on' : ''}
+                      onClick={() => field.onChange(value)}
+                    >
                       {t(value === UserKind.Employee ? 'user.kind.isEmployee' : 'user.kind.isExternal')}
                     </button>
                   ))}
@@ -256,8 +354,14 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
         {kind === UserKind.Employee && (
           <>
             <div className="grid g3">
-              <SearchSelectField control={form.control} name="employeeId" label={`${t('user.field.employee')} *`} className="span2"
-                current={employeeCurrent} search={searchEmployees} />
+              <SearchSelectField
+                control={form.control}
+                name="employeeId"
+                label={`${t('user.field.employee')} *`}
+                className="span2"
+                current={employeeCurrent}
+                search={searchEmployees}
+              />
               <TextField control={form.control} name="userName" label={`${t('user.field.userName')} *`} />
             </div>
             {user?.isEmployee === true && user.employeeId === form.getValues('employeeId') && <EmployeeFacts user={user} />}
@@ -273,8 +377,14 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
               <TextField control={form.control} name="email" label={accessType === 'TECHNICAL' ? t('field.email') : `${t('field.email')} *`} />
               <TextField control={form.control} name="phone" label={t('field.phone')} />
               <SelectField control={form.control} name="externalAccessType" label={`${t('user.field.accessType')} *`} options={accessTypes} />
-              <SearchSelectField control={form.control} name="externalPartnerId" label={`${t('user.field.organization')} *`} className="span2"
-                current={partnerCurrent} search={searchPartners} />
+              <SearchSelectField
+                control={form.control}
+                name="externalPartnerId"
+                label={`${t('user.field.organization')} *`}
+                className="span2"
+                current={partnerCurrent}
+                search={searchPartners}
+              />
               <SelectField control={form.control} name="sponsorUserId" label={`${t('user.field.sponsor')} *`} options={sponsors} numeric />
               <DateField control={form.control} name="validFrom" label={`${t('user.field.validFrom')} *`} required />
               <DateField control={form.control} name="validUntil" label={`${t('user.field.validUntil')} *`} required />
@@ -300,7 +410,14 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
         <h3 className="section">{t('user.section.preferences')}</h3>
         <div className="grid g3">
           <SelectField control={form.control} name="language" label={t('user.field.language')} options={languages} />
-          <SelectField control={form.control} name="lastCompanyId" label={t('user.field.defaultCompany')} options={companies} allowEmpty={t('common.none')} numeric />
+          <SelectField
+            control={form.control}
+            name="lastCompanyId"
+            label={t('user.field.defaultCompany')}
+            options={companies}
+            allowEmpty={t('common.none')}
+            numeric
+          />
           <SwitchField control={form.control} name="isActive" label={t('field.isActive')} disabled={self} />
         </div>
       </fieldset>
@@ -313,13 +430,17 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
               <th scope="col">{t('user.roles.company')}</th>
               <th scope="col">{t('user.roles.role')}</th>
               <th scope="col">{t('user.roles.scope')}</th>
-              <th scope="col"><span className="sr-only">{t('common.actions')}</span></th>
+              <th scope="col">
+                <span className="sr-only">{t('common.actions')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {roles.fields.length === 0 && (
               <tr>
-                <td colSpan={4} className="muted">{t('user.roles.empty')}</td>
+                <td colSpan={4} className="muted">
+                  {t('user.roles.empty')}
+                </td>
               </tr>
             )}
             {roles.fields.map((row, index) => (
@@ -328,7 +449,11 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
           </tbody>
         </table>
         {!self && (
-          <button type="button" className="btn ghost" onClick={() => roles.append({ roleId: null, node: companies[0] === undefined ? INSTALLATION : `c${companies[0].value}` })}>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => roles.append({ roleId: null, node: companies[0] === undefined ? INSTALLATION : `c${companies[0].value}` })}
+          >
             {t('user.roles.add')}
           </button>
         )}
@@ -356,7 +481,13 @@ export function UserForm({ user, lookups, section, currentUserId, onSaved, onCan
 
 type UserFormApi = ReturnType<typeof useForm<UserInput, unknown, UserValues>>;
 
-function RoleRow({ index, form, roleOptions, nodeOptions, onRemove }: {
+function RoleRow({
+  index,
+  form,
+  roleOptions,
+  nodeOptions,
+  onRemove,
+}: {
   readonly index: number;
   readonly form: UserFormApi;
   readonly roleOptions: readonly Option[];
@@ -381,7 +512,9 @@ function RoleRow({ index, form, roleOptions, nodeOptions, onRemove }: {
           {groups.map((g) => (
             <optgroup key={g.label} label={g.label}>
               {g.options.map((o) => (
-                <option key={o.value} value={o.value}>{o.text}</option>
+                <option key={o.value} value={o.value}>
+                  {o.text}
+                </option>
               ))}
             </optgroup>
           ))}
@@ -392,16 +525,27 @@ function RoleRow({ index, form, roleOptions, nodeOptions, onRemove }: {
           control={form.control}
           name={`roles.${index}.roleId`}
           render={({ field }) => (
-            <select className="cell-input" aria-label={t('user.roles.role')} aria-invalid={error === undefined ? 'false' : 'true'}
-              value={field.value === null ? '' : String(field.value)} onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))}>
+            <select
+              className="cell-input"
+              aria-label={t('user.roles.role')}
+              aria-invalid={error === undefined ? 'false' : 'true'}
+              value={field.value === null ? '' : String(field.value)}
+              onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+            >
               <option value="">{t('common.select')}</option>
               {roleOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.text}</option>
+                <option key={o.value} value={o.value}>
+                  {o.text}
+                </option>
               ))}
             </select>
           )}
         />
-        {error !== undefined && <span className="field-error" role="alert">{error}</span>}
+        {error !== undefined && (
+          <span className="field-error" role="alert">
+            {error}
+          </span>
+        )}
       </td>
       <td className="muted">{scopeText(node)}</td>
       <td>
@@ -442,15 +586,23 @@ function NotificationPreferences({ form, lookups }: { readonly form: UserFormApi
                   {isCritical && <span className="pill warn small-pill">{t('user.preferences.critical')}</span>}
                 </td>
                 <td>
-                  <input type="checkbox" aria-label={`${label}: ${t('user.preferences.inApp')}`} disabled={isCritical}
-                    {...form.register(`notificationPreferences.${index}.inApp`)} />
+                  <input
+                    type="checkbox"
+                    aria-label={`${label}: ${t('user.preferences.inApp')}`}
+                    disabled={isCritical}
+                    {...form.register(`notificationPreferences.${index}.inApp`)}
+                  />
                 </td>
                 <td>
                   <input type="checkbox" aria-label={`${label}: ${t('user.preferences.email')}`} {...form.register(`notificationPreferences.${index}.email`)} />
                 </td>
                 <td>
-                  <select className="cell-input" aria-label={`${label}: ${t('user.preferences.emailMode')}`} disabled={!row.email}
-                    {...form.register(`notificationPreferences.${index}.emailMode`)}>
+                  <select
+                    className="cell-input"
+                    aria-label={`${label}: ${t('user.preferences.emailMode')}`}
+                    disabled={!row.email}
+                    {...form.register(`notificationPreferences.${index}.emailMode`)}
+                  >
                     <option value="Immediate">{t('user.preferences.immediate')}</option>
                     <option value="DailyDigest">{t('user.preferences.dailyDigest')}</option>
                   </select>

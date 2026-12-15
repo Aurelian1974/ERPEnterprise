@@ -46,7 +46,11 @@ export function OpeningBalancesSection({ canImport }: { readonly canImport: bool
   const upload = (picked: File | undefined) => {
     if (picked === undefined || month === '') return;
     void run(async () => {
-      unwrap(await api.POST('/api/finance/gl-opening-balances/excel', { body: { startDate: monthStart(month), fileName: picked.name, fileBase64: await fileToBase64(picked) } }));
+      unwrap(
+        await api.POST('/api/finance/gl-opening-balances/excel', {
+          body: { startDate: monthStart(month), fileName: picked.name, fileBase64: await fileToBase64(picked) },
+        }),
+      );
       if (file.current !== null) file.current.value = '';
     }, 'opening.read');
   };
@@ -59,38 +63,93 @@ export function OpeningBalancesSection({ canImport }: { readonly canImport: bool
     <div className="opening-balances">
       <h3>{t('opening.title')}</h3>
       {o != null && (
-        <p className="muted small">{t('year.openingImport', { start: isoToRo(o.startDate), state: t(`year.import.${String(o.status)}` as TextKey), rows: o.rows.length })}
-          {o.fileName != null && ` · ${o.fileName}`}</p>
+        <p className="muted small">
+          {t('year.openingImport', { start: isoToRo(o.startDate), state: t(`year.import.${String(o.status)}` as TextKey), rows: o.rows.length })}
+          {o.fileName != null && ` · ${o.fileName}`}
+        </p>
       )}
       {o != null && o.status === 1 && o.rows.length > 0 && (
         <table className="partner-list cash-list">
-          <thead><tr><th scope="col">{t('entry.account')}</th><th scope="col">{t('manual.partner')}</th><th scope="col" className="num">{t('opening.openingDebit')}</th>
-            <th scope="col" className="num">{t('opening.openingCredit')}</th><th scope="col" className="num">{t('opening.closingDebit')}</th>
-            <th scope="col" className="num">{t('opening.closingCredit')}</th></tr></thead>
-          <tbody>{o.rows.slice(0, 200).map((r) => (
-            <tr key={r.rowNumber}>
-              <td className="mono">{r.accountCode}</td><td>{r.partnerName ?? ''}</td><td className="num">{formatAmount(r.openingDebit)}</td>
-              <td className="num">{formatAmount(r.openingCredit)}</td><td className="num">{formatAmount(r.closingDebit)}</td><td className="num">{formatAmount(r.closingCredit)}</td>
-            </tr>))}</tbody>
+          <thead>
+            <tr>
+              <th scope="col">{t('entry.account')}</th>
+              <th scope="col">{t('manual.partner')}</th>
+              <th scope="col" className="num">
+                {t('opening.openingDebit')}
+              </th>
+              <th scope="col" className="num">
+                {t('opening.openingCredit')}
+              </th>
+              <th scope="col" className="num">
+                {t('opening.closingDebit')}
+              </th>
+              <th scope="col" className="num">
+                {t('opening.closingCredit')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {o.rows.slice(0, 200).map((r) => (
+              <tr key={r.rowNumber}>
+                <td className="mono">{r.accountCode}</td>
+                <td>{r.partnerName ?? ''}</td>
+                <td className="num">{formatAmount(r.openingDebit)}</td>
+                <td className="num">{formatAmount(r.openingCredit)}</td>
+                <td className="num">{formatAmount(r.closingDebit)}</td>
+                <td className="num">{formatAmount(r.closingCredit)}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       )}
       {canImport && (
         <div className="actions">
-          <button type="button" className="btn ghost small" onClick={() => void run(async () => download(unwrap(await api.GET('/api/finance/gl-opening-balances/template'))),
-            'opening.templateDone')}>{t('opening.template')}</button>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => void run(async () => download(unwrap(await api.GET('/api/finance/gl-opening-balances/template'))), 'opening.templateDone')}
+          >
+            {t('opening.template')}
+          </button>
           {(o == null || o.status !== 2) && (
             <>
-              <label>{t('opening.startMonth')}<input type="month" className="cell-input" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
-              <label>{t('opening.file')}<input ref={file} type="file" accept=".xlsx" disabled={month === ''} onChange={(e) => upload(e.target.files?.[0])} /></label>
+              <label>
+                {t('opening.startMonth')}
+                <input type="month" className="cell-input" value={month} onChange={(e) => setMonth(e.target.value)} />
+              </label>
+              <label>
+                {t('opening.file')}
+                <input ref={file} type="file" accept=".xlsx" disabled={month === ''} onChange={(e) => upload(e.target.files?.[0])} />
+              </label>
             </>
           )}
           {o != null && o.status === 1 && (
-            <button type="button" className="btn primary" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/gl-opening-balances/{id}/validate',
-              { params: { path: { id: o.id } } })), 'opening.validated')}>{t('opening.validate')}</button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() =>
+                void run(
+                  async () => unwrap(await api.POST('/api/finance/gl-opening-balances/{id}/validate', { params: { path: { id: o.id } } })),
+                  'opening.validated',
+                )
+              }
+            >
+              {t('opening.validate')}
+            </button>
           )}
           {o != null && o.status === 2 && (
-            <button type="button" className="btn" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/gl-opening-balances/{id}/cancel',
-              { params: { path: { id: o.id } } })), 'opening.cancelled')}>{t('opening.cancel')}</button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                void run(
+                  async () => unwrap(await api.POST('/api/finance/gl-opening-balances/{id}/cancel', { params: { path: { id: o.id } } })),
+                  'opening.cancelled',
+                )
+              }
+            >
+              {t('opening.cancel')}
+            </button>
           )}
         </div>
       )}

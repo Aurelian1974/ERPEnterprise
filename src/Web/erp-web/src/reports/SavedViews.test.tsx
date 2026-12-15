@@ -21,11 +21,22 @@ vi.mock('../api/session', () => ({ useCurrentUser: () => ({ data: { companyId: 1
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const view = (id: number, name: string, groupBy: number, extra: Record<string, unknown> = {}) => ({
-  id, reportCode: 'purch.Spend', name, filtersJson: JSON.stringify({ groupBy }), columnsJson: null, sortJson: null, sharedWithRoleId: null, isDefault: false,
-  isOwner: true, ownerName: 'Ana', rowVersion: 'AAAA', ...extra,
+  id,
+  reportCode: 'purch.Spend',
+  name,
+  filtersJson: JSON.stringify({ groupBy }),
+  columnsJson: null,
+  sortJson: null,
+  sharedWithRoleId: null,
+  isDefault: false,
+  isOwner: true,
+  ownerName: 'Ana',
+  rowVersion: 'AAAA',
+  ...extra,
 });
 
-const isState = (value: unknown): value is { readonly groupBy: number } => typeof value === 'object' && value !== null && typeof (value as { groupBy?: unknown }).groupBy === 'number';
+const isState = (value: unknown): value is { readonly groupBy: number } =>
+  typeof value === 'object' && value !== null && typeof (value as { groupBy?: unknown }).groupBy === 'number';
 
 function Host() {
   const [groupBy, setGroupBy] = useState(1);
@@ -33,7 +44,9 @@ function Host() {
     <>
       <output aria-label="stare">{groupBy}</output>
       <SavedViews reportCode="purch.Spend" state={{ groupBy }} onApply={(s) => setGroupBy(s.groupBy)} isState={isState} />
-      <button type="button" onClick={() => setGroupBy(2)}>schimbă</button>
+      <button type="button" onClick={() => setGroupBy(2)}>
+        schimbă
+      </button>
     </>
   );
 }
@@ -77,7 +90,9 @@ describe('vizualizările salvate ale unui raport', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvează' }));
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-    expect(put.mock.calls[0]?.[1]).toMatchObject({ body: { id: null, reportCode: 'purch.Spend', name: 'Săptămânal', filtersJson: '{"groupBy":2}', isDefault: true } });
+    expect(put.mock.calls[0]?.[1]).toMatchObject({
+      body: { id: null, reportCode: 'purch.Spend', name: 'Săptămânal', filtersJson: '{"groupBy":2}', isDefault: true },
+    });
   });
 
   it('actualizează peste vizualizarea aleasă cu versiunea ei și o poate șterge', async () => {
@@ -96,7 +111,9 @@ describe('vizualizările salvate ale unui raport', () => {
   });
 
   it('arată Programare doar pentru o vizualizare proprie aleasă, cu dreptul de programare', async () => {
-    get.mockImplementation((path: string) => Promise.resolve(path === '/api/core/report-schedules' ? ok([]) : ok([view(5, 'Lunar', 2), view(6, 'A altuia', 1, { isOwner: false })])));
+    get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/api/core/report-schedules' ? ok([]) : ok([view(5, 'Lunar', 2), view(6, 'A altuia', 1, { isOwner: false })])),
+    );
     renderHost();
     await screen.findByRole('option', { name: 'Lunar' });
     expect(screen.queryByRole('button', { name: 'Programare' })).toBeNull();

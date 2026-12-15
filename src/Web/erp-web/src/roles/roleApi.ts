@@ -26,8 +26,13 @@ export function useRoleMatrix(companyId: number | null) {
   return useQuery({
     queryKey: roleKeys.matrix(companyId),
     queryFn: async ({ signal }) =>
-      unwrap(await api.GET('/api/core/roles/matrix', { params: { query: companyId === null ? {} : { CompanyId: companyId } }, signal,
-        ...forCompany(companyId ?? 0) })),
+      unwrap(
+        await api.GET('/api/core/roles/matrix', {
+          params: { query: companyId === null ? {} : { CompanyId: companyId } },
+          signal,
+          ...forCompany(companyId ?? 0),
+        }),
+      ),
   });
 }
 
@@ -35,7 +40,8 @@ export function useRoleMatrix(companyId: number | null) {
 export function useCompanyAccess(companyId: number) {
   return useQuery({
     queryKey: [...roleKeys.all, 'company', companyId] as const,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/companies/{id}/access', { params: { path: { id: companyId } }, signal, ...forCompany(companyId) })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/core/companies/{id}/access', { params: { path: { id: companyId } }, signal, ...forCompany(companyId) })),
   });
 }
 
@@ -49,7 +55,12 @@ export const roleApi = {
     unwrap(await api.POST('/api/core/roles/{id}/delete', { params: { path: { id } }, body: { rowVersion }, ...forCompany(0) }));
   },
   async saveOverrides(userId: number, companyId: number | null, overrides: PermissionOverrideInput[]): Promise<void> {
-    unwrap(await api.PUT('/api/core/users/{id}/permission-overrides', { params: { path: { id: userId } }, body: { companyId, overrides },
-      ...forCompany(companyId ?? 0) }));
+    unwrap(
+      await api.PUT('/api/core/users/{id}/permission-overrides', {
+        params: { path: { id: userId } },
+        body: { companyId, overrides },
+        ...forCompany(companyId ?? 0),
+      }),
+    );
   },
 };

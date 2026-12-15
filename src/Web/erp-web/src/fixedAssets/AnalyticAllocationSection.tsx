@@ -53,9 +53,15 @@ export function AnalyticAllocationSection({ canSave }: { readonly canSave: boole
               <th scope="col">{t('fa.alloc.number')}</th>
               <th scope="col">{t('fa.alloc.date')}</th>
               <th scope="col">{t('fa.alloc.status')}</th>
-              <th scope="col" className="num">{t('fa.alloc.assets')}</th>
-              <th scope="col" className="num">{t('fa.alloc.gross')}</th>
-              <th scope="col" className="num">{t('fa.alloc.depreciation')}</th>
+              <th scope="col" className="num">
+                {t('fa.alloc.assets')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.alloc.gross')}
+              </th>
+              <th scope="col" className="num">
+                {t('fa.alloc.depreciation')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -73,22 +79,31 @@ export function AnalyticAllocationSection({ canSave }: { readonly canSave: boole
         </table>
       )}
       {active !== undefined && canSave && (
-        <ReversePanel busy={busy} label="fa.alloc.reverse"
-          onReverse={(reason, reversalDate) => void run(() => analyticAllocationApi.reverse(active.id, active.rowVersion, reason, reversalDate), 'fa.alloc.reversed')} />
+        <ReversePanel
+          busy={busy}
+          label="fa.alloc.reverse"
+          onReverse={(reason, reversalDate) =>
+            void run(() => analyticAllocationApi.reverse(active.id, active.rowVersion, reason, reversalDate), 'fa.alloc.reversed')
+          }
+        />
       )}
       {active === undefined && canSave && (
         <fieldset>
           <legend>{t('fa.alloc.new')}</legend>
           <div className="cols3">
-            <label className="stacked">{t('fa.alloc.date')}
+            <label className="stacked">
+              {t('fa.alloc.date')}
               <DateInput value={date} required onChange={setDate} aria-label={t('fa.alloc.date')} />
             </label>
-            <label className="stacked">{t('fa.alloc.notes')}
+            <label className="stacked">
+              {t('fa.alloc.notes')}
               <input className="cell-input" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
             </label>
           </div>
           {preview.data !== undefined && (
-            <p className="muted small" role="status">{t('fa.alloc.preview', { ready: counts.ready, missing: counts.missing })}</p>
+            <p className="muted small" role="status">
+              {t('fa.alloc.preview', { ready: counts.ready, missing: counts.missing })}
+            </p>
           )}
           {preview.data !== undefined && preview.data.length > 0 && (
             <div className="table-scroll">
@@ -97,15 +112,23 @@ export function AnalyticAllocationSection({ canSave }: { readonly canSave: boole
                   <tr>
                     <th scope="col">{t('fa.asset.col.asset')}</th>
                     <th scope="col">{t('fa.alloc.analytic')}</th>
-                    <th scope="col" className="num">{t('fa.alloc.gross')}</th>
-                    <th scope="col" className="num">{t('fa.alloc.depreciation')}</th>
-                    <th scope="col" className="num">{t('fa.alloc.impairment')}</th>
+                    <th scope="col" className="num">
+                      {t('fa.alloc.gross')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('fa.alloc.depreciation')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('fa.alloc.impairment')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {preview.data.map((l) => (
                     <tr key={l.assetId}>
-                      <td><span className="mono">{l.inventoryNumber ?? '—'}</span> {l.name}</td>
+                      <td>
+                        <span className="mono">{l.inventoryNumber ?? '—'}</span> {l.name}
+                      </td>
                       <td className="mono">{l.accountAnalytic ?? t('fa.alloc.noAnalytic')}</td>
                       <td className="num">{money(l.grossValue)}</td>
                       <td className="num">{money(l.accumulatedDepreciation)}</td>
@@ -117,8 +140,12 @@ export function AnalyticAllocationSection({ canSave }: { readonly canSave: boole
             </div>
           )}
           <div className="actions">
-            <button type="button" className="btn primary" disabled={busy || date === '' || counts.ready === 0}
-              onClick={() => void run(() => analyticAllocationApi.create(date, notes.trim() === '' ? null : notes.trim()), 'fa.alloc.created')}>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || date === '' || counts.ready === 0}
+              onClick={() => void run(() => analyticAllocationApi.create(date, notes.trim() === '' ? null : notes.trim()), 'fa.alloc.created')}
+            >
               {t('fa.alloc.create')}
             </button>
           </div>

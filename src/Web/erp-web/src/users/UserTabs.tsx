@@ -74,23 +74,46 @@ export function UserSecurityTab({ user, onPassword }: { readonly user: UserDetai
       {technical && <div className="banner info">{t('user.security.technicalHint')}</div>}
       <div className="actions">
         {!technical && (
-          <button type="button" className="btn ghost" disabled={action.busy}
-            onClick={() => void action.run(t('user.security.resetPasswordConfirm', { name: user.displayName }), async () => {
-              onPassword(await userApi.resetPassword(user.id));
-            }, t('user.security.passwordReset'))}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(
+                t('user.security.resetPasswordConfirm', { name: user.displayName }),
+                async () => {
+                  onPassword(await userApi.resetPassword(user.id));
+                },
+                t('user.security.passwordReset'),
+              )
+            }
+          >
             {t(user.hasAccount ? 'user.security.resetPassword' : 'user.security.createAccount')}
           </button>
         )}
         {user.lockedUntil != null && (
-          <button type="button" className="btn ghost" disabled={action.busy}
-            onClick={() => void action.run(undefined, () => userApi.unlock(user.id), t('user.security.unlocked'))}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={action.busy}
+            onClick={() => void action.run(undefined, () => userApi.unlock(user.id), t('user.security.unlocked'))}
+          >
             {t('user.security.unlock')}
           </button>
         )}
         {user.twoFactorEnabled && (
-          <button type="button" className="btn ghost" disabled={action.busy}
-            onClick={() => void action.run(t('user.security.resetTwoFactorConfirm', { name: user.displayName }), () => userApi.resetTwoFactor(user.id),
-              t('user.security.twoFactorReset'))}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(
+                t('user.security.resetTwoFactorConfirm', { name: user.displayName }),
+                () => userApi.resetTwoFactor(user.id),
+                t('user.security.twoFactorReset'),
+              )
+            }
+          >
             {t('user.security.resetTwoFactor')}
           </button>
         )}
@@ -113,7 +136,9 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
         </button>
       </div>
     ) : (
-      <p className="muted" role="status">{t('app.loading')}</p>
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
     );
   }
   return (
@@ -129,7 +154,9 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
                 <th scope="col">{t('user.sessions.lastSeen')}</th>
                 <th scope="col">{t('user.sessions.ip')}</th>
                 <th scope="col">{t('user.sessions.browser')}</th>
-                <th scope="col"><span className="sr-only">{t('common.actions')}</span></th>
+                <th scope="col">
+                  <span className="sr-only">{t('common.actions')}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -140,8 +167,12 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
                   <td>{s.ipAddress ?? t('common.none')}</td>
                   <td className="muted small">{s.userAgent ?? t('common.none')}</td>
                   <td>
-                    <button type="button" className="btn ghost small" disabled={action.busy}
-                      onClick={() => void action.run(undefined, () => userApi.revokeSessions(user.id, s.sessionId), t('user.sessions.revoked'))}>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      disabled={action.busy}
+                      onClick={() => void action.run(undefined, () => userApi.revokeSessions(user.id, s.sessionId), t('user.sessions.revoked'))}
+                    >
                       {t('user.sessions.revoke')}
                     </button>
                   </td>
@@ -149,9 +180,18 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
               ))}
             </tbody>
           </table>
-          <button type="button" className="btn ghost" disabled={action.busy}
-            onClick={() => void action.run(t('user.sessions.revokeAllConfirm', { name: user.displayName }), () => userApi.revokeSessions(user.id, null),
-              t('user.sessions.revoked'))}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(
+                t('user.sessions.revokeAllConfirm', { name: user.displayName }),
+                () => userApi.revokeSessions(user.id, null),
+                t('user.sessions.revoked'),
+              )
+            }
+          >
             {t('user.sessions.revokeAll')}
           </button>
         </>

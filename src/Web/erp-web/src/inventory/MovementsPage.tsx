@@ -24,7 +24,9 @@ export function MovementsPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.stock')} › {t('menu.movements')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.stock')} › {t('menu.movements')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.movements')}</h1>
@@ -33,37 +35,72 @@ export function MovementsPage() {
       </div>
       <section className="card">
         <div className="chips-row">
-          <select className="chip" aria-label={t('inv.col.warehouse')} value={warehouse ?? ''} onChange={(e) => {
-            setWarehouse(e.target.value === '' ? undefined : Number(e.target.value));
-            setAfter(undefined);
-          }}>
+          <select
+            className="chip"
+            aria-label={t('inv.col.warehouse')}
+            value={warehouse ?? ''}
+            onChange={(e) => {
+              setWarehouse(e.target.value === '' ? undefined : Number(e.target.value));
+              setAfter(undefined);
+            }}
+          >
             <option value="">{t('inv.movements.allWarehouses')}</option>
-            {(warehouses.data?.warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+            {(warehouses.data?.warehouses ?? []).map((w) => (
+              <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+            ))}
           </select>
-          <input className="cell-input" placeholder={t('inv.doc.searchVariant')} aria-label={t('inv.doc.searchVariant')} value={search}
-            onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn ghost" onClick={() => void searchVariants(search, warehouse).then(setOptions, (e: unknown) => { setOptions([]); notify(e instanceof Error ? e.message : t('app.loadError'), 'error'); })}>
+          <input
+            className="cell-input"
+            placeholder={t('inv.doc.searchVariant')}
+            aria-label={t('inv.doc.searchVariant')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              void searchVariants(search, warehouse).then(setOptions, (e: unknown) => {
+                setOptions([]);
+                notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
+              })
+            }
+          >
             {t('inv.doc.find')}
           </button>
           {variant !== undefined && (
-            <button type="button" className="chip on" onClick={() => {
-              setVariant(undefined);
-              setAfter(undefined);
-            }}>
+            <button
+              type="button"
+              className="chip on"
+              onClick={() => {
+                setVariant(undefined);
+                setAfter(undefined);
+              }}
+            >
               {variant.code} <X size={14} aria-hidden="true" />
             </button>
           )}
           {options.map((o) => (
-            <button key={o.id} type="button" className="chip" onClick={() => {
-              setVariant(o);
-              setOptions([]);
-              setAfter(undefined);
-            }}>
+            <button
+              key={o.id}
+              type="button"
+              className="chip"
+              onClick={() => {
+                setVariant(o);
+                setOptions([]);
+                setAfter(undefined);
+              }}
+            >
               {`${o.code} · ${o.name}`}
             </button>
           ))}
         </div>
-        {movements.data === undefined && (movements.isError ? <LoadError message={movements.error.message} onRetry={() => void movements.refetch()} /> : <p role="status">{t('app.loading')}</p>)}
+        {movements.data === undefined &&
+          (movements.isError ? (
+            <LoadError message={movements.error.message} onRetry={() => void movements.refetch()} />
+          ) : (
+            <p role="status">{t('app.loading')}</p>
+          ))}
         {movements.data !== undefined && rows.length === 0 && <p className="muted">{t('inv.movements.empty')}</p>}
         {rows.length > 0 && (
           <table className="inline-table" aria-busy={movements.isFetching}>
@@ -86,7 +123,10 @@ export function MovementsPage() {
                   <td>{isoToRo(m.movementDate)}</td>
                   <td>{m.warehouseCode}</td>
                   <td>{m.variantCode}</td>
-                  <td className="small">{[m.movementTypeCode, m.reasonCode].filter(Boolean).join(' · ')}{m.reversalOfId != null ? ` · ${t('inv.movements.reversal')}` : ''}</td>
+                  <td className="small">
+                    {[m.movementTypeCode, m.reasonCode].filter(Boolean).join(' · ')}
+                    {m.reversalOfId != null ? ` · ${t('inv.movements.reversal')}` : ''}
+                  </td>
                   <td className="small">{`${m.sourceDocumentType} ${m.sourceDocumentNumber ?? m.sourceDocumentId}`}</td>
                   <td className="num">{m.qtyBase.replace('.', ',')}</td>
                   <td className="num">{m.unitCost.replace('.', ',')}</td>
@@ -98,9 +138,15 @@ export function MovementsPage() {
           </table>
         )}
         <div className="actions">
-          {after !== undefined && <button type="button" className="btn ghost" onClick={() => setAfter(undefined)}>{t('inv.movements.first')}</button>}
+          {after !== undefined && (
+            <button type="button" className="btn ghost" onClick={() => setAfter(undefined)}>
+              {t('inv.movements.first')}
+            </button>
+          )}
           {rows.length === 200 && (
-            <button type="button" className="btn ghost" onClick={() => setAfter(rows[rows.length - 1]?.postingSeq)}>{t('inv.movements.next')}</button>
+            <button type="button" className="btn ghost" onClick={() => setAfter(rows[rows.length - 1]?.postingSeq)}>
+              {t('inv.movements.next')}
+            </button>
           )}
         </div>
       </section>

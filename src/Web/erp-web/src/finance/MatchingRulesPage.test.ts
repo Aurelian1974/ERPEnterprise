@@ -14,10 +14,12 @@ describe('testLineStatus', () => {
   it('says what would happen to each line', () => {
     expect(testLineStatus(line, 'Comisioane')).toBe('ar fi explicată de regulă');
     expect(testLineStatus({ ...line, takenByRuleName: 'Taxe' }, 'Comisioane')).toBe('prinsă înainte de „Taxe”');
-    expect(testLineStatus({ ...line, matchStatus: 3, explainedAs: 'BANK-COMISION', explainedByRuleName: 'Altă regulă' }, 'Comisioane'))
-      .toBe('deja explicată: BANK-COMISION');
-    expect(testLineStatus({ ...line, matchStatus: 4, explainedAs: 'BANK-COMISION', explainedByRuleName: 'Comisioane' }, 'Comisioane'))
-      .toBe('ar fi explicată de regulă');
+    expect(testLineStatus({ ...line, matchStatus: 3, explainedAs: 'BANK-COMISION', explainedByRuleName: 'Altă regulă' }, 'Comisioane')).toBe(
+      'deja explicată: BANK-COMISION',
+    );
+    expect(testLineStatus({ ...line, matchStatus: 4, explainedAs: 'BANK-COMISION', explainedByRuleName: 'Comisioane' }, 'Comisioane')).toBe(
+      'ar fi explicată de regulă',
+    );
     expect(testLineStatus({ ...line, matchStatus: 4, explainedAs: 'PLATA' }, undefined)).toBe('deja validată: PLATA');
   });
 });

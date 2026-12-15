@@ -40,9 +40,21 @@ export function picksByTransaction(lines: readonly PendingLine[], chosen: Readon
     const key = `${transactionTypeId}:${line.sourceDocumentType}`;
     const group = groups.get(key) ?? { transactionTypeId, sourceDocumentType: line.sourceDocumentType, lines: [] };
     group.lines.push({
-      invoiceId: line.invoiceId, invoiceLineId: line.lineId, pieces: Number(choice.pieces), assetGroupId: choice.assetGroupId,
-      classificationId: line.proposedClassificationId ?? null, name: null, locationId: null, responsibleEmployeeId: null, costCenterId: line.costCenterId ?? null,
-      departmentId: null, serialNumbers: null, manufactureYear: null, warrantyUntil: null, notes: null, books: null,
+      invoiceId: line.invoiceId,
+      invoiceLineId: line.lineId,
+      pieces: Number(choice.pieces),
+      assetGroupId: choice.assetGroupId,
+      classificationId: line.proposedClassificationId ?? null,
+      name: null,
+      locationId: null,
+      responsibleEmployeeId: null,
+      costCenterId: line.costCenterId ?? null,
+      departmentId: null,
+      serialNumbers: null,
+      manufactureYear: null,
+      warrantyUntil: null,
+      notes: null,
+      books: null,
     });
     groups.set(key, group);
   }
@@ -73,9 +85,19 @@ export function PendingIntakesPage() {
   if (queue.data === undefined || options.data === undefined) {
     return (
       <div className="page wide">
-        {queue.isError || options.isError
-          ? <LoadError message={t('app.loadError')} onRetry={() => { void queue.refetch(); options.refetch(); }} />
-          : <p className="muted" role="status">{t('app.loading')}</p>}
+        {queue.isError || options.isError ? (
+          <LoadError
+            message={t('app.loadError')}
+            onRetry={() => {
+              void queue.refetch();
+              options.refetch();
+            }}
+          />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )}
       </div>
     );
   }
@@ -112,7 +134,10 @@ export function PendingIntakesPage() {
       const ids: number[] = [];
       for (const group of picksByTransaction(lines, chosen, opts)) {
         const result = await faDocumentApi.generateFromQueue({
-          transactionTypeId: group.transactionTypeId, lines: group.lines, documentDate: date === '' ? null : date, commissionImmediately: commission,
+          transactionTypeId: group.transactionTypeId,
+          lines: group.lines,
+          documentDate: date === '' ? null : date,
+          commissionImmediately: commission,
           sourceDocumentType: group.sourceDocumentType,
         });
         ids.push(...result.intakes.map((x) => x.id));
@@ -148,7 +173,9 @@ export function PendingIntakesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faPending')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faPending')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faPending')}</h1>
@@ -156,18 +183,34 @@ export function PendingIntakesPage() {
         </div>
       </div>
       <section className="card">
-        {lines.length === 0 ? <p className="muted">{t('fa.pending.empty')}</p> : (
+        {lines.length === 0 ? (
+          <p className="muted">{t('fa.pending.empty')}</p>
+        ) : (
           <table className="simple" aria-busy={queue.isFetching}>
             <thead>
               <tr>
-                {canCreate && <th scope="col"><span className="sr-only">{t('fa.pending.pick')}</span></th>}
+                {canCreate && (
+                  <th scope="col">
+                    <span className="sr-only">{t('fa.pending.pick')}</span>
+                  </th>
+                )}
                 <th scope="col">{t('fa.pending.source')}</th>
                 <th scope="col">{t('fa.asset.item')}</th>
-                <th scope="col" className="num">{t('fa.pending.remaining')}</th>
-                <th scope="col" className="num">{t('fa.pending.unitValue')}</th>
+                <th scope="col" className="num">
+                  {t('fa.pending.remaining')}
+                </th>
+                <th scope="col" className="num">
+                  {t('fa.pending.unitValue')}
+                </th>
                 <th scope="col">{t('fa.doc.group')}</th>
-                <th scope="col" className="num">{t('fa.pending.age')}</th>
-                {(canCreate || canModernize) && <th scope="col"><span className="sr-only">{t('fa.pending.actions')}</span></th>}
+                <th scope="col" className="num">
+                  {t('fa.pending.age')}
+                </th>
+                {(canCreate || canModernize) && (
+                  <th scope="col">
+                    <span className="sr-only">{t('fa.pending.actions')}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -178,30 +221,55 @@ export function PendingIntakesPage() {
                   <tr key={lineKey(line)} className={choice === undefined ? undefined : 'current'}>
                     {canCreate && (
                       <td>
-                        <input type="checkbox" checked={choice !== undefined} disabled={whole === 0} aria-label={t('fa.pending.pickLine', { number: line.invoiceNumber })}
-                          onChange={(e) => toggle(line, e.target.checked)} />
+                        <input
+                          type="checkbox"
+                          checked={choice !== undefined}
+                          disabled={whole === 0}
+                          aria-label={t('fa.pending.pickLine', { number: line.invoiceNumber })}
+                          onChange={(e) => toggle(line, e.target.checked)}
+                        />
                       </td>
                     )}
-                    <td>{line.invoiceNumber}<div className="muted small">{dateText(line.invoiceDate)} · {line.partnerName}</div></td>
-                    <td><span className="mono">{line.variantCode}</span> {line.variantName}</td>
+                    <td>
+                      {line.invoiceNumber}
+                      <div className="muted small">
+                        {dateText(line.invoiceDate)} · {line.partnerName}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="mono">{line.variantCode}</span> {line.variantName}
+                    </td>
                     <td className="num">
-                      {choice === undefined ? quantityText(line.remainingQty) : (
-                        <input className="cell-input num" inputMode="numeric" value={choice.pieces} aria-label={t('fa.intake.pieces')}
-                          onChange={(e) => update(line, { pieces: e.target.value })} />
+                      {choice === undefined ? (
+                        quantityText(line.remainingQty)
+                      ) : (
+                        <input
+                          className="cell-input num"
+                          inputMode="numeric"
+                          value={choice.pieces}
+                          aria-label={t('fa.intake.pieces')}
+                          onChange={(e) => update(line, { pieces: e.target.value })}
+                        />
                       )}
                       {whole === 0 && <div className="muted small">{t('fa.pending.notWhole')}</div>}
                     </td>
                     <td className="num">{money(line.unitValueRon)}</td>
                     <td>
-                      {choice === undefined
-                        ? opts.groups.find((g) => g.id === line.proposedAssetGroupId)?.code ?? '—'
-                        : (
-                          <select className="cell-input" value={choice.assetGroupId ?? ''} aria-label={t('fa.doc.group')}
-                            onChange={(e) => update(line, { assetGroupId: e.target.value === '' ? null : Number(e.target.value) })}>
-                            <option value="">{t('common.select')}</option>
-                            {groups.map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>)}
-                          </select>
-                        )}
+                      {choice === undefined ? (
+                        (opts.groups.find((g) => g.id === line.proposedAssetGroupId)?.code ?? '—')
+                      ) : (
+                        <select
+                          className="cell-input"
+                          value={choice.assetGroupId ?? ''}
+                          aria-label={t('fa.doc.group')}
+                          onChange={(e) => update(line, { assetGroupId: e.target.value === '' ? null : Number(e.target.value) })}
+                        >
+                          <option value="">{t('common.select')}</option>
+                          {groups.map((g) => (
+                            <option key={g.id} value={g.id}>{`${g.code} · ${g.name}`}</option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td className="num">{t('fa.pending.days', { days: line.ageDays })}</td>
                     {(canCreate || canModernize) && (
@@ -212,7 +280,16 @@ export function PendingIntakesPage() {
                           </button>
                         )}
                         {canCreate && (
-                          <button type="button" className="btn ghost" onClick={() => { setReleasing(line); setReason(''); }}>{t('fa.pending.release')}</button>
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            onClick={() => {
+                              setReleasing(line);
+                              setReason('');
+                            }}
+                          >
+                            {t('fa.pending.release')}
+                          </button>
                         )}
                       </td>
                     )}
@@ -225,13 +302,18 @@ export function PendingIntakesPage() {
         {releasing !== undefined && (
           <fieldset>
             <legend>{t('fa.pending.releaseTitle', { number: releasing.invoiceNumber, item: releasing.variantName })}</legend>
-            <label className="stacked">{t('fa.doc.reason')}
+            <label className="stacked">
+              {t('fa.doc.reason')}
               <input className="cell-input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             </label>
             <p className="muted small">{t('fa.pending.releaseHelp')}</p>
             <div className="actions">
-              <button type="button" className="btn ghost" onClick={() => setReleasing(undefined)}>{t('common.cancel')}</button>
-              <button type="button" className="btn danger" disabled={busy || reason.trim() === ''} onClick={() => void release(releasing)}>{t('fa.pending.release')}</button>
+              <button type="button" className="btn ghost" onClick={() => setReleasing(undefined)}>
+                {t('common.cancel')}
+              </button>
+              <button type="button" className="btn danger" disabled={busy || reason.trim() === ''} onClick={() => void release(releasing)}>
+                {t('fa.pending.release')}
+              </button>
             </div>
           </fieldset>
         )}
@@ -239,14 +321,20 @@ export function PendingIntakesPage() {
           <fieldset>
             <legend>{t('fa.pending.generateTitle', { count: chosen.size })}</legend>
             <div className="cols3">
-              <label className="stacked">{t('fa.doc.documentDate')}
+              <label className="stacked">
+                {t('fa.doc.documentDate')}
                 <DateInput value={date} onChange={setDate} aria-label={t('fa.doc.documentDate')} />
                 <span className="muted small">{t('fa.pending.dateHelp')}</span>
               </label>
             </div>
-            <label className="check inline"><input type="checkbox" checked={commission} onChange={(e) => setCommission(e.target.checked)} />{t('fa.intake.commission')}</label>
+            <label className="check inline">
+              <input type="checkbox" checked={commission} onChange={(e) => setCommission(e.target.checked)} />
+              {t('fa.intake.commission')}
+            </label>
             <div className="actions">
-              <button type="button" className="btn primary" disabled={busy || invalid} onClick={() => void generate()}>{t('fa.pending.generate')}</button>
+              <button type="button" className="btn primary" disabled={busy || invalid} onClick={() => void generate()}>
+                {t('fa.pending.generate')}
+              </button>
             </div>
           </fieldset>
         )}

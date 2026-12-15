@@ -11,9 +11,29 @@ import { usePartner } from '../partners/partnerApi';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { t, type TextKey } from '../i18n';
 import {
-  INVOICE_GROUPINGS, NomenclatureKind, REASON_CREDIT_RELEASE, ReleaseState, dateText, errorText, exposurePct, moneyText, numberText, optionalNumber,
-  releaseState, salesApi, salesKeys, useCreditReleases, useCustomerTerms, useExposure, usePaymentMethods, useSalesAgents, useSalesNomenclature, useSalesZones,
-  type CreditRelease, type CustomerTermsDetail, type SaveCustomerTerms,
+  INVOICE_GROUPINGS,
+  NomenclatureKind,
+  REASON_CREDIT_RELEASE,
+  ReleaseState,
+  dateText,
+  errorText,
+  exposurePct,
+  moneyText,
+  numberText,
+  optionalNumber,
+  releaseState,
+  salesApi,
+  salesKeys,
+  useCreditReleases,
+  useCustomerTerms,
+  useExposure,
+  usePaymentMethods,
+  useSalesAgents,
+  useSalesNomenclature,
+  useSalesZones,
+  type CreditRelease,
+  type CustomerTermsDetail,
+  type SaveCustomerTerms,
 } from './salesApi';
 import { splitDays, useScheduleTemplates } from './invoicesApi';
 import { pricingApi, pricingKeys, usePriceLists } from './pricingApi';
@@ -31,9 +51,13 @@ export function CustomerTermsPanel({ partnerId, user }: { readonly partnerId: nu
   const releases = useCreditReleases(partnerId, terms.data?.rowVersion != null);
 
   if (terms.data === undefined) {
-    return terms.isError
-      ? <LoadError message={errorText(terms.error)} onRetry={() => void terms.refetch()} />
-      : <p className="muted" role="status">{t('app.loading')}</p>;
+    return terms.isError ? (
+      <LoadError message={errorText(terms.error)} onRetry={() => void terms.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   if (!terms.data.isCustomer) {
     return <p className="muted">{t('sales.terms.notCustomer')}</p>;
@@ -42,25 +66,56 @@ export function CustomerTermsPanel({ partnerId, user }: { readonly partnerId: nu
   const pct = e === undefined ? null : exposurePct(e);
   return (
     <div className="tab-body sales-panel">
-      {terms.data.isBlocked && <div className="banner error" role="alert">{t('sales.terms.blockedBanner', { reason: terms.data.blockReason ?? '—' })}</div>}
+      {terms.data.isBlocked && (
+        <div className="banner error" role="alert">
+          {t('sales.terms.blockedBanner', { reason: terms.data.blockReason ?? '—' })}
+        </div>
+      )}
       {canExposure && e !== undefined && (
         <div className="kpi-row">
-          <Kpi label="sales.exp.limit" value={e.creditLimitAmount == null ? t('sales.exp.noLimit') : moneyText(e.creditLimitAmount)} note={t(`sales.mode.${e.mode}` as TextKey)} />
+          <Kpi
+            label="sales.exp.limit"
+            value={e.creditLimitAmount == null ? t('sales.exp.noLimit') : moneyText(e.creditLimitAmount)}
+            note={t(`sales.mode.${e.mode}` as TextKey)}
+          />
           <Kpi label="sales.exp.balance" value={moneyText(e.balanceRon)} note={t('sales.exp.overdue', { amount: moneyText(e.overdueRon) })} />
-          <Kpi label="sales.exp.uninvoiced" value={moneyText(e.uninvoicedDeliveriesRon)} note={t('sales.exp.openOrders', { amount: moneyText(e.openOrdersRon) })} />
+          <Kpi
+            label="sales.exp.uninvoiced"
+            value={moneyText(e.uninvoicedDeliveriesRon)}
+            note={t('sales.exp.openOrders', { amount: moneyText(e.openOrdersRon) })}
+          />
           <Kpi label="sales.exp.total" value={moneyText(e.totalRon)} note={pct === null ? '—' : t('sales.exp.pct', { pct })} bad={pct !== null && pct > 100} />
-          <Kpi label="sales.exp.oldest" value={t('sales.exp.days', { days: e.maxOverdueDays })} bad={e.overdueBlockDays > 0 && e.maxOverdueDays > e.overdueBlockDays}
-            note={e.overdueBlockDays > 0 ? t('sales.exp.threshold', { days: e.overdueBlockDays }) : t('sales.exp.noThreshold')} />
+          <Kpi
+            label="sales.exp.oldest"
+            value={t('sales.exp.days', { days: e.maxOverdueDays })}
+            bad={e.overdueBlockDays > 0 && e.maxOverdueDays > e.overdueBlockDays}
+            note={e.overdueBlockDays > 0 ? t('sales.exp.threshold', { days: e.overdueBlockDays }) : t('sales.exp.noThreshold')}
+          />
         </div>
       )}
       {canExposure && exposure.isError && <LoadError message={errorText(exposure.error)} onRetry={() => void exposure.refetch()} />}
-      <TermsForm key={terms.data.rowVersion ?? 'new'} terms={terms.data} canManage={has(user, 'Sales.CustomerTerms.Manage')} canBlock={has(user, 'Sales.Customer.Block')} />
+      <TermsForm
+        key={terms.data.rowVersion ?? 'new'}
+        terms={terms.data}
+        canManage={has(user, 'Sales.CustomerTerms.Manage')}
+        canBlock={has(user, 'Sales.Customer.Block')}
+      />
       {terms.data.rowVersion != null && has(user, 'Sales.PriceList.View') && (
-        <PriceListSection partnerId={partnerId} currentId={terms.data.priceListId} currency={terms.data.currencyCode} canAssign={has(user, 'Sales.PriceList.Manage')} />
+        <PriceListSection
+          partnerId={partnerId}
+          currentId={terms.data.priceListId}
+          currency={terms.data.currencyCode}
+          canAssign={has(user, 'Sales.PriceList.Manage')}
+        />
       )}
       {terms.data.rowVersion != null && (
-        <ReleasesSection partnerId={partnerId} releases={releases.data ?? []} loadError={releases.isError ? errorText(releases.error) : undefined}
-          onRetry={() => void releases.refetch()} canRelease={has(user, 'Sales.Credit.Release')} />
+        <ReleasesSection
+          partnerId={partnerId}
+          releases={releases.data ?? []}
+          loadError={releases.isError ? errorText(releases.error) : undefined}
+          onRetry={() => void releases.refetch()}
+          canRelease={has(user, 'Sales.Credit.Release')}
+        />
       )}
     </div>
   );
@@ -78,25 +133,70 @@ function Kpi({ label, value, note, bad = false }: { readonly label: TextKey; rea
 
 /** Formularul: numerele raman text pana la trimitere; campurile fara control pe ecran se pastreaza neschimbate. */
 interface TermsDraft {
-  customerGroupId: number | null; salesChannelId: number | null; currencyCode: string; paymentTermDays: string; paymentMethodId: number | null;
-  creditLimitAmount: string; creditCheckMode: number | null; overdueBlockDays: string; cashOnly: boolean; payerPartnerId: number | null; payerName: string;
-  salesAgentId: number | null; salesZoneId: number | null; shippingMethodId: number | null; defaultWarehouseId: number | null; invoiceGrouping: number; invoiceSplitDays: string; paymentScheduleTemplateId: number | null;
-  requiresCustomerOrderRef: boolean; requiresCustomerItemCodes: boolean; printCustomerNames: boolean; printValuesOnDeliveryNote: boolean;
-  allowPartialDelivery: boolean; reservationPriority: string; requiredAdvancePct: string; emailOnValidation: boolean; invoiceEmail: string;
-  isBlocked: boolean; blockReason: string; notes: string;
+  customerGroupId: number | null;
+  salesChannelId: number | null;
+  currencyCode: string;
+  paymentTermDays: string;
+  paymentMethodId: number | null;
+  creditLimitAmount: string;
+  creditCheckMode: number | null;
+  overdueBlockDays: string;
+  cashOnly: boolean;
+  payerPartnerId: number | null;
+  payerName: string;
+  salesAgentId: number | null;
+  salesZoneId: number | null;
+  shippingMethodId: number | null;
+  defaultWarehouseId: number | null;
+  invoiceGrouping: number;
+  invoiceSplitDays: string;
+  paymentScheduleTemplateId: number | null;
+  requiresCustomerOrderRef: boolean;
+  requiresCustomerItemCodes: boolean;
+  printCustomerNames: boolean;
+  printValuesOnDeliveryNote: boolean;
+  allowPartialDelivery: boolean;
+  reservationPriority: string;
+  requiredAdvancePct: string;
+  emailOnValidation: boolean;
+  invoiceEmail: string;
+  isBlocked: boolean;
+  blockReason: string;
+  notes: string;
 }
 
 export function draftOfTerms(d: CustomerTermsDetail): TermsDraft {
   return {
-    customerGroupId: d.customerGroupId ?? null, salesChannelId: d.salesChannelId ?? null, currencyCode: d.currencyCode, paymentTermDays: numberText(d.paymentTermDays),
-    paymentMethodId: d.paymentMethodId ?? null, creditLimitAmount: numberText(d.creditLimitAmount), creditCheckMode: d.creditCheckMode ?? null,
-    overdueBlockDays: numberText(d.overdueBlockDays), cashOnly: d.cashOnly, payerPartnerId: d.payerPartnerId ?? null, payerName: '',
-    salesAgentId: d.salesAgentId ?? null, salesZoneId: d.salesZoneId ?? null, shippingMethodId: d.shippingMethodId ?? null,
-    defaultWarehouseId: d.defaultWarehouseId ?? null, invoiceGrouping: d.invoiceGrouping, invoiceSplitDays: d.invoiceSplitDays ?? '', paymentScheduleTemplateId: d.paymentScheduleTemplateId ?? null,
+    customerGroupId: d.customerGroupId ?? null,
+    salesChannelId: d.salesChannelId ?? null,
+    currencyCode: d.currencyCode,
+    paymentTermDays: numberText(d.paymentTermDays),
+    paymentMethodId: d.paymentMethodId ?? null,
+    creditLimitAmount: numberText(d.creditLimitAmount),
+    creditCheckMode: d.creditCheckMode ?? null,
+    overdueBlockDays: numberText(d.overdueBlockDays),
+    cashOnly: d.cashOnly,
+    payerPartnerId: d.payerPartnerId ?? null,
+    payerName: '',
+    salesAgentId: d.salesAgentId ?? null,
+    salesZoneId: d.salesZoneId ?? null,
+    shippingMethodId: d.shippingMethodId ?? null,
+    defaultWarehouseId: d.defaultWarehouseId ?? null,
+    invoiceGrouping: d.invoiceGrouping,
+    invoiceSplitDays: d.invoiceSplitDays ?? '',
+    paymentScheduleTemplateId: d.paymentScheduleTemplateId ?? null,
     requiresCustomerOrderRef: d.requiresCustomerOrderRef,
-    requiresCustomerItemCodes: d.requiresCustomerItemCodes, printCustomerNames: d.printCustomerNames, printValuesOnDeliveryNote: d.printValuesOnDeliveryNote,
-    allowPartialDelivery: d.allowPartialDelivery, reservationPriority: numberText(d.reservationPriority), requiredAdvancePct: numberText(d.requiredAdvancePct),
-    emailOnValidation: d.emailOnValidation ?? false, invoiceEmail: d.invoiceEmail ?? '', isBlocked: d.isBlocked, blockReason: d.blockReason ?? '', notes: d.notes ?? '',
+    requiresCustomerItemCodes: d.requiresCustomerItemCodes,
+    printCustomerNames: d.printCustomerNames,
+    printValuesOnDeliveryNote: d.printValuesOnDeliveryNote,
+    allowPartialDelivery: d.allowPartialDelivery,
+    reservationPriority: numberText(d.reservationPriority),
+    requiredAdvancePct: numberText(d.requiredAdvancePct),
+    emailOnValidation: d.emailOnValidation ?? false,
+    invoiceEmail: d.invoiceEmail ?? '',
+    isBlocked: d.isBlocked,
+    blockReason: d.blockReason ?? '',
+    notes: d.notes ?? '',
   };
 }
 
@@ -118,20 +218,46 @@ export function termsErrors(d: TermsDraft): Partial<Record<NumberField | 'custom
 export function toSaveTerms(source: CustomerTermsDetail, d: TermsDraft): SaveCustomerTerms {
   const text = (v: string) => (v.trim() === '' ? null : v.trim());
   return {
-    partnerId: source.partnerId, customerGroupId: d.customerGroupId ?? 0, salesChannelId: d.salesChannelId, currencyCode: d.currencyCode,
-    paymentTermDays: optionalNumber(d.paymentTermDays), paymentMethodId: d.paymentMethodId, creditLimitAmount: optionalNumber(d.creditLimitAmount),
-    creditCheckMode: d.creditCheckMode, overdueBlockDays: optionalNumber(d.overdueBlockDays), cashOnly: d.cashOnly, payerPartnerId: d.payerPartnerId,
-    salesAgentId: d.salesAgentId, salesZoneId: d.salesZoneId, shippingMethodId: d.shippingMethodId, defaultWarehouseId: d.defaultWarehouseId,
-    invoiceGrouping: d.invoiceGrouping, requiresCustomerOrderRef: d.requiresCustomerOrderRef, requiresCustomerItemCodes: d.requiresCustomerItemCodes,
-    printCustomerNames: d.printCustomerNames, printValuesOnDeliveryNote: d.printValuesOnDeliveryNote, allowPartialDelivery: d.allowPartialDelivery,
-    reservationPriority: optionalNumber(d.reservationPriority) ?? 5, requiredAdvancePct: optionalNumber(d.requiredAdvancePct),
+    partnerId: source.partnerId,
+    customerGroupId: d.customerGroupId ?? 0,
+    salesChannelId: d.salesChannelId,
+    currencyCode: d.currencyCode,
+    paymentTermDays: optionalNumber(d.paymentTermDays),
+    paymentMethodId: d.paymentMethodId,
+    creditLimitAmount: optionalNumber(d.creditLimitAmount),
+    creditCheckMode: d.creditCheckMode,
+    overdueBlockDays: optionalNumber(d.overdueBlockDays),
+    cashOnly: d.cashOnly,
+    payerPartnerId: d.payerPartnerId,
+    salesAgentId: d.salesAgentId,
+    salesZoneId: d.salesZoneId,
+    shippingMethodId: d.shippingMethodId,
+    defaultWarehouseId: d.defaultWarehouseId,
+    invoiceGrouping: d.invoiceGrouping,
+    requiresCustomerOrderRef: d.requiresCustomerOrderRef,
+    requiresCustomerItemCodes: d.requiresCustomerItemCodes,
+    printCustomerNames: d.printCustomerNames,
+    printValuesOnDeliveryNote: d.printValuesOnDeliveryNote,
+    allowPartialDelivery: d.allowPartialDelivery,
+    reservationPriority: optionalNumber(d.reservationPriority) ?? 5,
+    requiredAdvancePct: optionalNumber(d.requiredAdvancePct),
     // Campurile V3–V5 (consignatie, Incoterms, tranzactiile implicite) nu au inca control pe ecran: se pastreaza.
-    consignmentReportFrequency: source.consignmentReportFrequency ?? null, incoterm: source.incoterm ?? null, incotermPlace: source.incotermPlace ?? null,
-    transportModeCode: source.transportModeCode ?? null, transactionNatureCode: source.transactionNatureCode ?? null,
-    defaultQuoteTransactionTypeId: source.defaultQuoteTransactionTypeId ?? null, defaultOrderTransactionTypeId: source.defaultOrderTransactionTypeId ?? null,
-    defaultDeliveryTransactionTypeId: source.defaultDeliveryTransactionTypeId ?? null, defaultInvoiceTransactionTypeId: source.defaultInvoiceTransactionTypeId ?? null,
-    emailOnValidation: d.emailOnValidation, invoiceEmail: text(d.invoiceEmail), isBlocked: d.isBlocked, blockReason: d.isBlocked ? text(d.blockReason) : null,
-    notes: text(d.notes), rowVersion: source.rowVersion ?? null, invoiceSplitDays: splitDays(d.invoiceSplitDays) || null,
+    consignmentReportFrequency: source.consignmentReportFrequency ?? null,
+    incoterm: source.incoterm ?? null,
+    incotermPlace: source.incotermPlace ?? null,
+    transportModeCode: source.transportModeCode ?? null,
+    transactionNatureCode: source.transactionNatureCode ?? null,
+    defaultQuoteTransactionTypeId: source.defaultQuoteTransactionTypeId ?? null,
+    defaultOrderTransactionTypeId: source.defaultOrderTransactionTypeId ?? null,
+    defaultDeliveryTransactionTypeId: source.defaultDeliveryTransactionTypeId ?? null,
+    defaultInvoiceTransactionTypeId: source.defaultInvoiceTransactionTypeId ?? null,
+    emailOnValidation: d.emailOnValidation,
+    invoiceEmail: text(d.invoiceEmail),
+    isBlocked: d.isBlocked,
+    blockReason: d.isBlocked ? text(d.blockReason) : null,
+    notes: text(d.notes),
+    rowVersion: source.rowVersion ?? null,
+    invoiceSplitDays: splitDays(d.invoiceSplitDays) || null,
     paymentScheduleTemplateId: d.paymentScheduleTemplateId,
   };
 }
@@ -180,28 +306,73 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
     }
   });
 
-  const select = (label: string, value: number | null, onChange: (v: number | null) => void, options: readonly { id: number; text: string; active: boolean }[],
-    empty: string, invalid?: TextKey) => (
-    <label className="stacked">{label}
-      <select className="cell-input" value={value ?? ''} disabled={ro} aria-invalid={invalid !== undefined} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
+  const select = (
+    label: string,
+    value: number | null,
+    onChange: (v: number | null) => void,
+    options: readonly { id: number; text: string; active: boolean }[],
+    empty: string,
+    invalid?: TextKey,
+  ) => (
+    <label className="stacked">
+      {label}
+      <select
+        className="cell-input"
+        value={value ?? ''}
+        disabled={ro}
+        aria-invalid={invalid !== undefined}
+        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+      >
         <option value="">{empty}</option>
-        {options.filter((o) => o.active || o.id === value).map((o) => <option key={o.id} value={o.id}>{o.text}</option>)}
+        {options
+          .filter((o) => o.active || o.id === value)
+          .map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.text}
+            </option>
+          ))}
       </select>
-      {invalid !== undefined && <span className="field-error" role="alert">{t(invalid)}</span>}
+      {invalid !== undefined && (
+        <span className="field-error" role="alert">
+          {t(invalid)}
+        </span>
+      )}
     </label>
   );
   const input = (label: string, key: NumberField | 'invoiceEmail' | 'currencyCode', hint?: string) => (
-    <label className="stacked">{label}
-      <input className={key === 'invoiceEmail' || key === 'currencyCode' ? 'cell-input' : 'cell-input num'} value={d[key]} disabled={ro}
-        maxLength={key === 'currencyCode' ? 3 : undefined} aria-invalid={key in errors}
-        onChange={(e) => set({ [key]: key === 'currencyCode' ? e.target.value.toUpperCase() : e.target.value })} />
+    <label className="stacked">
+      {label}
+      <input
+        className={key === 'invoiceEmail' || key === 'currencyCode' ? 'cell-input' : 'cell-input num'}
+        value={d[key]}
+        disabled={ro}
+        maxLength={key === 'currencyCode' ? 3 : undefined}
+        aria-invalid={key in errors}
+        onChange={(e) => set({ [key]: key === 'currencyCode' ? e.target.value.toUpperCase() : e.target.value })}
+      />
       {hint !== undefined && <span className="muted small">{hint}</span>}
-      {key in errors && <span className="field-error" role="alert">{t(errors[key as NumberField] ?? 'sales.cfg.invalidNumber')}</span>}
+      {key in errors && (
+        <span className="field-error" role="alert">
+          {t(errors[key as NumberField] ?? 'sales.cfg.invalidNumber')}
+        </span>
+      )}
     </label>
   );
-  const check = (label: TextKey, key: 'cashOnly' | 'requiresCustomerOrderRef' | 'requiresCustomerItemCodes' | 'printCustomerNames' | 'printValuesOnDeliveryNote'
-    | 'allowPartialDelivery' | 'emailOnValidation') => (
-    <label className="check"><input type="checkbox" checked={d[key]} disabled={ro} onChange={(e) => set({ [key]: e.target.checked })} />{t(label)}</label>
+  const check = (
+    label: TextKey,
+    key:
+      | 'cashOnly'
+      | 'requiresCustomerOrderRef'
+      | 'requiresCustomerItemCodes'
+      | 'printCustomerNames'
+      | 'printValuesOnDeliveryNote'
+      | 'allowPartialDelivery'
+      | 'emailOnValidation',
+  ) => (
+    <label className="check">
+      <input type="checkbox" checked={d[key]} disabled={ro} onChange={(e) => set({ [key]: e.target.checked })} />
+      {t(label)}
+    </label>
   );
   const nom = (rows: { id: number; code: string; name: string; isActive: boolean }[] | undefined) =>
     (rows ?? []).map((r) => ({ id: r.id, text: `${r.code} · ${r.name}`, active: r.isActive }));
@@ -214,37 +385,95 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
       <h3>{t('sales.terms.title')}</h3>
       {terms.rowVersion == null && <p className="muted small">{t('sales.terms.firstSave')}</p>}
       <div className="grid g3">
-        {select(`${t('sales.terms.group')} *`, d.customerGroupId, (v) => set({ customerGroupId: v }), nom(groups.data), t('common.choose'), errors.customerGroupId)}
+        {select(
+          `${t('sales.terms.group')} *`,
+          d.customerGroupId,
+          (v) => set({ customerGroupId: v }),
+          nom(groups.data),
+          t('common.choose'),
+          errors.customerGroupId,
+        )}
         {select(t('sales.terms.channel'), d.salesChannelId, (v) => set({ salesChannelId: v }), nom(channels.data), t('common.none'))}
         {input(t('sales.terms.currency'), 'currencyCode')}
-        {input(t('sales.terms.paymentTerm'), 'paymentTermDays', t('sales.terms.effective', { value: t('sales.exp.days', { days: terms.effectivePaymentTermDays }) }))}
-        {select(t('sales.terms.paymentMethod'), d.paymentMethodId, (v) => set({ paymentMethodId: v }),
+        {input(
+          t('sales.terms.paymentTerm'),
+          'paymentTermDays',
+          t('sales.terms.effective', { value: t('sales.exp.days', { days: terms.effectivePaymentTermDays }) }),
+        )}
+        {select(
+          t('sales.terms.paymentMethod'),
+          d.paymentMethodId,
+          (v) => set({ paymentMethodId: v }),
           (methods.data?.methods ?? []).map((m) => ({ id: m.id, text: `${m.code} · ${m.name} (${m.paymentMeansCode})`, active: m.isActive })),
-          t('sales.terms.inherited', { value: effectiveMethod?.code ?? '—' }))}
-        {select(t('sales.terms.agent'), d.salesAgentId, (v) => set({ salesAgentId: v }),
-          (agents.data ?? []).map((a) => ({ id: a.id, text: `${a.name} (${a.code})`, active: a.isActive })), t('common.none'))}
-        {select(t('sales.terms.zone'), d.salesZoneId, (v) => set({ salesZoneId: v }),
-          (zones.data ?? []).map((z) => ({ id: z.id, text: `${z.code} · ${z.name}`, active: z.isActive })), t('common.none'))}
+          t('sales.terms.inherited', { value: effectiveMethod?.code ?? '—' }),
+        )}
+        {select(
+          t('sales.terms.agent'),
+          d.salesAgentId,
+          (v) => set({ salesAgentId: v }),
+          (agents.data ?? []).map((a) => ({ id: a.id, text: `${a.name} (${a.code})`, active: a.isActive })),
+          t('common.none'),
+        )}
+        {select(
+          t('sales.terms.zone'),
+          d.salesZoneId,
+          (v) => set({ salesZoneId: v }),
+          (zones.data ?? []).map((z) => ({ id: z.id, text: `${z.code} · ${z.name}`, active: z.isActive })),
+          t('common.none'),
+        )}
         {select(t('sales.terms.shipping'), d.shippingMethodId, (v) => set({ shippingMethodId: v }), nom(shipping.data), t('common.none'))}
-        {select(t('sales.terms.warehouse'), d.defaultWarehouseId, (v) => set({ defaultWarehouseId: v }),
-          (warehouses.data?.warehouses ?? []).map((w) => ({ id: w.id, text: `${w.code} · ${w.name}`, active: w.isActive })), t('common.none'))}
-        <label className="stacked">{t('sales.terms.grouping')}
+        {select(
+          t('sales.terms.warehouse'),
+          d.defaultWarehouseId,
+          (v) => set({ defaultWarehouseId: v }),
+          (warehouses.data?.warehouses ?? []).map((w) => ({ id: w.id, text: `${w.code} · ${w.name}`, active: w.isActive })),
+          t('common.none'),
+        )}
+        <label className="stacked">
+          {t('sales.terms.grouping')}
           <select className="cell-input" value={d.invoiceGrouping} disabled={ro} onChange={(e) => set({ invoiceGrouping: Number(e.target.value) })}>
-            {INVOICE_GROUPINGS.map((g) => <option key={g} value={g}>{t(`sales.grouping.${g}` as TextKey)}</option>)}
+            {INVOICE_GROUPINGS.map((g) => (
+              <option key={g} value={g}>
+                {t(`sales.grouping.${g}` as TextKey)}
+              </option>
+            ))}
           </select>
         </label>
-        <label className="stacked">{t('sales.terms.splitDays')}
-          <input className="cell-input" value={d.invoiceSplitDays} disabled={ro} maxLength={50} placeholder="10,20" aria-invalid={'invoiceSplitDays' in errors}
-            onChange={(e) => set({ invoiceSplitDays: e.target.value })} />
+        <label className="stacked">
+          {t('sales.terms.splitDays')}
+          <input
+            className="cell-input"
+            value={d.invoiceSplitDays}
+            disabled={ro}
+            maxLength={50}
+            placeholder="10,20"
+            aria-invalid={'invoiceSplitDays' in errors}
+            onChange={(e) => set({ invoiceSplitDays: e.target.value })}
+          />
           <span className="muted small">{t('sales.terms.splitDaysHelp')}</span>
-          {errors.invoiceSplitDays !== undefined && <span className="field-error" role="alert">{t(errors.invoiceSplitDays)}</span>}
+          {errors.invoiceSplitDays !== undefined && (
+            <span className="field-error" role="alert">
+              {t(errors.invoiceSplitDays)}
+            </span>
+          )}
         </label>
-        {select(t('sales.tpl.field'), d.paymentScheduleTemplateId, (v) => set({ paymentScheduleTemplateId: v }),
-          (templates.data ?? []).map((x) => ({ id: x.id, text: `${x.code} · ${x.name}`, active: x.isActive })), t('sales.tpl.none'))}
-        <label className="stacked">{t('sales.terms.payer')}
-          {ro ? <input className="cell-input" disabled value={d.payerPartnerId === null ? '—' : payerName} /> : (
-            <PartnerPicker value={d.payerPartnerId === null ? undefined : { id: d.payerPartnerId, name: payerName }}
-              placeholder={t('sales.terms.payerPlaceholder')} onChange={(p) => set({ payerPartnerId: p?.id ?? null, payerName: p?.name ?? '' })} />
+        {select(
+          t('sales.tpl.field'),
+          d.paymentScheduleTemplateId,
+          (v) => set({ paymentScheduleTemplateId: v }),
+          (templates.data ?? []).map((x) => ({ id: x.id, text: `${x.code} · ${x.name}`, active: x.isActive })),
+          t('sales.tpl.none'),
+        )}
+        <label className="stacked">
+          {t('sales.terms.payer')}
+          {ro ? (
+            <input className="cell-input" disabled value={d.payerPartnerId === null ? '—' : payerName} />
+          ) : (
+            <PartnerPicker
+              value={d.payerPartnerId === null ? undefined : { id: d.payerPartnerId, name: payerName }}
+              placeholder={t('sales.terms.payerPlaceholder')}
+              onChange={(p) => set({ payerPartnerId: p?.id ?? null, payerName: p?.name ?? '' })}
+            />
           )}
         </label>
         {input(t('sales.terms.reservationPriority'), 'reservationPriority')}
@@ -252,13 +481,27 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
       <h4 className="sec-h">{t('sales.cfg.credit')}</h4>
       <div className="grid g3">
         {input(t('sales.terms.creditLimit'), 'creditLimitAmount', t('sales.terms.noLimitHint'))}
-        <label className="stacked">{t('sales.terms.creditMode')}
-          <select className="cell-input" value={d.creditCheckMode ?? ''} disabled={ro} onChange={(e) => set({ creditCheckMode: e.target.value === '' ? null : Number(e.target.value) })}>
+        <label className="stacked">
+          {t('sales.terms.creditMode')}
+          <select
+            className="cell-input"
+            value={d.creditCheckMode ?? ''}
+            disabled={ro}
+            onChange={(e) => set({ creditCheckMode: e.target.value === '' ? null : Number(e.target.value) })}
+          >
             <option value="">{t('sales.terms.inherited', { value: t(`sales.mode.${terms.effectiveCreditCheckMode}` as TextKey) })}</option>
-            {[0, 1, 2].map((m) => <option key={m} value={m}>{t(`sales.mode.${m}` as TextKey)}</option>)}
+            {[0, 1, 2].map((m) => (
+              <option key={m} value={m}>
+                {t(`sales.mode.${m}` as TextKey)}
+              </option>
+            ))}
           </select>
         </label>
-        {input(t('sales.terms.overdueDays'), 'overdueBlockDays', t('sales.terms.effective', { value: t('sales.exp.days', { days: terms.effectiveOverdueBlockDays }) }))}
+        {input(
+          t('sales.terms.overdueDays'),
+          'overdueBlockDays',
+          t('sales.terms.effective', { value: t('sales.exp.days', { days: terms.effectiveOverdueBlockDays }) }),
+        )}
         {input(t('sales.terms.advancePct'), 'requiredAdvancePct')}
       </div>
       <div className="cols2">
@@ -275,19 +518,33 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
           {input(t('sales.terms.invoiceEmail'), 'invoiceEmail')}
         </div>
       </div>
-      <label className="stacked">{t('sales.terms.notes')}
+      <label className="stacked">
+        {t('sales.terms.notes')}
         <textarea className="cell-input" rows={2} value={d.notes} disabled={ro} maxLength={1000} onChange={(e) => set({ notes: e.target.value })} />
       </label>
       {(canBlock || d.isBlocked) && (
         <fieldset className="danger-zone">
           <legend>{t('sales.terms.block')}</legend>
-          <label className="check"><input type="checkbox" checked={d.isBlocked} disabled={!canBlock || ro} onChange={(e) => set({ isBlocked: e.target.checked })} />
-            {t('sales.terms.blockHelp')}</label>
+          <label className="check">
+            <input type="checkbox" checked={d.isBlocked} disabled={!canBlock || ro} onChange={(e) => set({ isBlocked: e.target.checked })} />
+            {t('sales.terms.blockHelp')}
+          </label>
           {d.isBlocked && (
-            <label className="stacked">{t('sales.terms.blockReason')}
-              <input className="cell-input" value={d.blockReason} disabled={!canBlock || ro} maxLength={500} aria-invalid={errors.blockReason !== undefined}
-                onChange={(e) => set({ blockReason: e.target.value })} />
-              {errors.blockReason !== undefined && <span className="field-error" role="alert">{t(errors.blockReason)}</span>}
+            <label className="stacked">
+              {t('sales.terms.blockReason')}
+              <input
+                className="cell-input"
+                value={d.blockReason}
+                disabled={!canBlock || ro}
+                maxLength={500}
+                aria-invalid={errors.blockReason !== undefined}
+                onChange={(e) => set({ blockReason: e.target.value })}
+              />
+              {errors.blockReason !== undefined && (
+                <span className="field-error" role="alert">
+                  {t(errors.blockReason)}
+                </span>
+              )}
             </label>
           )}
         </fieldset>
@@ -296,28 +553,52 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
       <ErrorBanner message={error} />
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setD(baseline)}>{t('common.cancel')}</button>
-          <button type="button" className="btn primary" disabled={(!dirty && terms.rowVersion != null) || saving || Object.keys(errors).length > 0}
-            onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setD(baseline)}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={(!dirty && terms.rowVersion != null) || saving || Object.keys(errors).length > 0}
+            onClick={() => void save()}
+          >
+            {t('common.save')}
+          </button>
         </div>
       )}
     </section>
   );
 }
 
-const STATE_PILL: Record<number, string> = { [ReleaseState.open]: 'pill warn', [ReleaseState.consumed]: 'pill ok', [ReleaseState.revoked]: 'pill off', [ReleaseState.expired]: 'pill off' };
+const STATE_PILL: Record<number, string> = {
+  [ReleaseState.open]: 'pill warn',
+  [ReleaseState.consumed]: 'pill ok',
+  [ReleaseState.revoked]: 'pill off',
+  [ReleaseState.expired]: 'pill off',
+};
 
-function ReleasesSection({ partnerId, releases, loadError, onRetry, canRelease }: {
-  readonly partnerId: number; readonly releases: readonly CreditRelease[]; readonly loadError: string | undefined; readonly onRetry: () => void; readonly canRelease: boolean;
+function ReleasesSection({
+  partnerId,
+  releases,
+  loadError,
+  onRetry,
+  canRelease,
+}: {
+  readonly partnerId: number;
+  readonly releases: readonly CreditRelease[];
+  readonly loadError: string | undefined;
+  readonly onRetry: () => void;
+  readonly canRelease: boolean;
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
   const [granting, setGranting] = useState(false);
-  const refresh = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: salesKeys.releasesAll }),
-    queryClient.invalidateQueries({ queryKey: salesKeys.exposure(partnerId) }),
-  ]);
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: salesKeys.releasesAll }),
+      queryClient.invalidateQueries({ queryKey: salesKeys.exposure(partnerId) }),
+    ]);
   const revoke = exclusive(async (release: CreditRelease) => {
     try {
       await salesApi.revokeRelease(release.id, null);
@@ -331,16 +612,31 @@ function ReleasesSection({ partnerId, releases, loadError, onRetry, canRelease }
     <section className="card">
       <div className="card-head">
         <h3>{t('sales.rel.title')}</h3>
-        {canRelease && !granting && <button type="button" className="btn ghost" onClick={() => setGranting(true)}>{t('sales.rel.grant')}</button>}
+        {canRelease && !granting && (
+          <button type="button" className="btn ghost" onClick={() => setGranting(true)}>
+            {t('sales.rel.grant')}
+          </button>
+        )}
       </div>
       {granting && <GrantForm partnerId={partnerId} onDone={() => setGranting(false)} onSaved={refresh} />}
       {loadError !== undefined && <LoadError message={loadError} onRetry={onRetry} />}
-      {releases.length === 0 ? <p className="muted">{t('sales.rel.empty')}</p> : (
+      {releases.length === 0 ? (
+        <p className="muted">{t('sales.rel.empty')}</p>
+      ) : (
         <table className="simple">
-          <thead><tr>
-            <th scope="col">{t('sales.rel.document')}</th><th scope="col" className="num">{t('sales.rel.amount')}</th><th scope="col">{t('sales.rel.reason')}</th>
-            <th scope="col">{t('sales.rel.grantedBy')}</th><th scope="col">{t('sales.rel.validUntil')}</th><th scope="col">{t('sales.rel.state')}</th><th scope="col" />
-          </tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">{t('sales.rel.document')}</th>
+              <th scope="col" className="num">
+                {t('sales.rel.amount')}
+              </th>
+              <th scope="col">{t('sales.rel.reason')}</th>
+              <th scope="col">{t('sales.rel.grantedBy')}</th>
+              <th scope="col">{t('sales.rel.validUntil')}</th>
+              <th scope="col">{t('sales.rel.state')}</th>
+              <th scope="col" />
+            </tr>
+          </thead>
           <tbody>
             {releases.map((r) => {
               const state = releaseState(r);
@@ -348,14 +644,26 @@ function ReleasesSection({ partnerId, releases, loadError, onRetry, canRelease }
                 <tr key={r.id}>
                   <td>{r.documentRef ?? t('sales.rel.anyDocument')}</td>
                   <td className="num">{moneyText(r.amount)}</td>
-                  <td><code>{r.reasonCode}</code>{r.note != null && <div className="muted small">{r.note}</div>}</td>
-                  <td>{r.grantedByName}<div className="muted small">{dateText(r.grantedAt, true)}</div></td>
+                  <td>
+                    <code>{r.reasonCode}</code>
+                    {r.note != null && <div className="muted small">{r.note}</div>}
+                  </td>
+                  <td>
+                    {r.grantedByName}
+                    <div className="muted small">{dateText(r.grantedAt, true)}</div>
+                  </td>
                   <td>{dateText(r.validUntil, true)}</td>
-                  <td><span className={STATE_PILL[state] ?? 'pill'}>{t(`sales.rel.state.${state}` as TextKey)}</span>
-                    {r.consumedAt != null && <div className="muted small">{dateText(r.consumedAt, true)}</div>}</td>
-                  <td>{canRelease && state === ReleaseState.open && (
-                    <button type="button" className="btn ghost small" onClick={() => void revoke(r)}>{t('sales.rel.revoke')}</button>
-                  )}</td>
+                  <td>
+                    <span className={STATE_PILL[state] ?? 'pill'}>{t(`sales.rel.state.${state}` as TextKey)}</span>
+                    {r.consumedAt != null && <div className="muted small">{dateText(r.consumedAt, true)}</div>}
+                  </td>
+                  <td>
+                    {canRelease && state === ReleaseState.open && (
+                      <button type="button" className="btn ghost small" onClick={() => void revoke(r)}>
+                        {t('sales.rel.revoke')}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -384,8 +692,15 @@ function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number;
     if (invalid) return;
     setError(undefined);
     try {
-      await salesApi.grantRelease({ partnerId, amount: value, reasonCodeId: reasonId, note: note.trim() === '' ? null : note.trim(), documentType: null, documentId: null,
-        documentRef: null });
+      await salesApi.grantRelease({
+        partnerId,
+        amount: value,
+        reasonCodeId: reasonId,
+        note: note.trim() === '' ? null : note.trim(),
+        documentType: null,
+        documentId: null,
+        documentRef: null,
+      });
       await onSaved();
       notify(t('sales.rel.granted'));
       onDone();
@@ -397,34 +712,60 @@ function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number;
   });
 
   return (
-    <form className="node-form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <form
+      className="node-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
       <ErrorBanner message={error} />
       <div className="grid g3">
-        <label className="stacked">{t('sales.rel.amount')} *
+        <label className="stacked">
+          {t('sales.rel.amount')} *
           <input className="cell-input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
-        <label className="stacked">{t('sales.rel.reason')} *
+        <label className="stacked">
+          {t('sales.rel.reason')} *
           <select className="cell-input" value={reasonId ?? ''} onChange={(e) => setReasonId(e.target.value === '' ? null : Number(e.target.value))}>
             <option value="">{t('common.choose')}</option>
-            {options.map((r) => <option key={r.id} value={r.id}>{r.code} · {r.name}</option>)}
+            {options.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.code} · {r.name}
+              </option>
+            ))}
           </select>
         </label>
       </div>
-      <label className="stacked">{reason?.requiresNote === true ? `${t('sales.rel.noteField')} *` : t('sales.rel.noteField')}
+      <label className="stacked">
+        {reason?.requiresNote === true ? `${t('sales.rel.noteField')} *` : t('sales.rel.noteField')}
         <input className="cell-input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
       <p className="muted small">{t('sales.rel.grantHelp')}</p>
       <div className="actions end">
-        <button type="button" className="btn ghost" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn primary" disabled={invalid || (reason?.requiresNote === true && note.trim() === '')}>{t('sales.rel.grantSave')}</button>
+        <button type="button" className="btn ghost" onClick={onDone}>
+          {t('common.cancel')}
+        </button>
+        <button type="submit" className="btn primary" disabled={invalid || (reason?.requiresNote === true && note.trim() === '')}>
+          {t('sales.rel.grantSave')}
+        </button>
       </div>
     </form>
   );
 }
 
 /** Lista de prețuri a clientului (V2 3.1, precedența 3.5): lista atribuită în condiții și listele proprii ale clientului. */
-function PriceListSection({ partnerId, currentId, currency, canAssign }: {
-  readonly partnerId: number; readonly currentId: number | null; readonly currency: string; readonly canAssign: boolean;
+function PriceListSection({
+  partnerId,
+  currentId,
+  currency,
+  canAssign,
+}: {
+  readonly partnerId: number;
+  readonly currentId: number | null;
+  readonly currency: string;
+  readonly canAssign: boolean;
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -437,7 +778,10 @@ function PriceListSection({ partnerId, currentId, currency, canAssign }: {
   const save = exclusive(async () => {
     try {
       await pricingApi.assign(partnerId, null, listId);
-      await Promise.all([queryClient.invalidateQueries({ queryKey: salesKeys.terms(partnerId) }), queryClient.invalidateQueries({ queryKey: pricingKeys.all })]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: salesKeys.terms(partnerId) }),
+        queryClient.invalidateQueries({ queryKey: pricingKeys.all }),
+      ]);
       notify(t('common.saved'));
     } catch (e) {
       notify(errorText(e), 'error');
@@ -447,17 +791,35 @@ function PriceListSection({ partnerId, currentId, currency, canAssign }: {
     <fieldset>
       <legend>{t('sales.terms.priceList')}</legend>
       <label className="setting-row">
-        <span>{t('sales.terms.priceListAssigned')}<span className="muted small"> · {t('sales.terms.priceListHelp')}</span></span>
+        <span>
+          {t('sales.terms.priceListAssigned')}
+          <span className="muted small"> · {t('sales.terms.priceListHelp')}</span>
+        </span>
         <span className="actions">
-          <select className="cell-input" value={listId ?? ''} disabled={!canAssign} onChange={(e) => setListId(e.target.value === '' ? null : Number(e.target.value))}>
+          <select
+            className="cell-input"
+            value={listId ?? ''}
+            disabled={!canAssign}
+            onChange={(e) => setListId(e.target.value === '' ? null : Number(e.target.value))}
+          >
             <option value="">{t('sales.terms.priceListDefault')}</option>
-            {choices.map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+            {choices.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.code} · {l.name}
+              </option>
+            ))}
           </select>
-          {canAssign && <button type="button" className="btn" disabled={listId === currentId} onClick={() => void save()}>{t('sales.pl.assign')}</button>}
+          {canAssign && (
+            <button type="button" className="btn" disabled={listId === currentId} onClick={() => void save()}>
+              {t('sales.pl.assign')}
+            </button>
+          )}
         </span>
       </label>
       {ownLists.length > 0 && (
-        <p className="muted small">{t('sales.terms.ownLists')}: {ownLists.map((l) => `${l.code} (${l.currencyCode}${l.isActive ? '' : ` · ${t('common.inactive')}`})`).join(', ')}</p>
+        <p className="muted small">
+          {t('sales.terms.ownLists')}: {ownLists.map((l) => `${l.code} (${l.currencyCode}${l.isActive ? '' : ` · ${t('common.inactive')}`})`).join(', ')}
+        </p>
       )}
     </fieldset>
   );

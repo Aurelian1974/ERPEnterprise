@@ -16,7 +16,8 @@ export function sourceText(rule: Pick<MappingRule, 'sourceKind' | 'sourceAccount
 
 /** Ținta unei reguli, ca text: contul alternativ sau conturile cu procentele lor. */
 export function targetText(rule: Pick<MappingRule, 'targets'>): string {
-  return rule.targets.length === 1 ? `${rule.targets[0]?.code ?? ''} ${rule.targets[0]?.name ?? ''}`
+  return rule.targets.length === 1
+    ? `${rule.targets[0]?.code ?? ''} ${rule.targets[0]?.name ?? ''}`
     : rule.targets.map((x) => `${x.code} · ${x.percent}%`).join('  ·  ');
 }
 
@@ -27,7 +28,8 @@ export function conditionParts(rule: MappingRule): readonly { readonly key: stri
   if (rule.side !== 0) parts.push({ key: `map.cond.side.${rule.side}` });
   if (rule.partnerKind != null) parts.push({ key: `chart.partnerKind.${rule.partnerKind}` });
   if (rule.partnerName != null) parts.push({ key: 'map.cond.partner', value: rule.partnerName });
-  if (rule.dimensionCondition === 1) parts.push({ key: `chart.dim.${rule.dimensionType ?? ''}`, value: rule.dimensionValueName ?? rule.dimensionValueCode ?? '' });
+  if (rule.dimensionCondition === 1)
+    parts.push({ key: `chart.dim.${rule.dimensionType ?? ''}`, value: rule.dimensionValueName ?? rule.dimensionValueCode ?? '' });
   if (rule.dimensionCondition === 2) parts.push({ key: `map.cond.dimAny.${rule.dimensionType ?? ''}` });
   if (rule.dimensionCondition === 3) parts.push({ key: `map.cond.dimNone.${rule.dimensionType ?? ''}` });
   if (rule.currencyCode != null) parts.push({ key: 'map.cond.currency', value: rule.currencyCode });

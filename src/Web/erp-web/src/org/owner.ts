@@ -23,16 +23,19 @@ export interface OwnerChoice {
 export function useOwnerOptions(entity: OwnerEntity) {
   return useQuery({
     queryKey: ['core', 'owner-options', entity],
-    queryFn: async ({ signal }) =>
-      unwrap(await api.GET('/api/core/owner-options/{entity}', { params: { path: { entity } }, signal })) as OwnerOptions | null,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/owner-options/{entity}', { params: { path: { entity } }, signal })) as OwnerOptions | null,
     staleTime: 5 * 60_000,
   });
 }
 
 export function ownerKey(level: number, nodeId: number | null | undefined): string {
-  return level === OwnerLevel.Branch && nodeId != null ? `b${nodeId}`
-    : level === OwnerLevel.Location && nodeId != null ? `l${nodeId}`
-      : level === OwnerLevel.Company ? OWNER_COMPANY : OWNER_COMMON;
+  return level === OwnerLevel.Branch && nodeId != null
+    ? `b${nodeId}`
+    : level === OwnerLevel.Location && nodeId != null
+      ? `l${nodeId}`
+      : level === OwnerLevel.Company
+        ? OWNER_COMPANY
+        : OWNER_COMMON;
 }
 
 /** Cheia in campurile comenzii de salvare (OwnerLevel + OwnerNodeId). */
@@ -58,13 +61,15 @@ export function ownerFilters(options: OwnerOptions | null | undefined, context =
   // In nodul din antet: punctul de lucru cu locatiile lui, sau locatia cu punctul ei de lucru.
   const contextId = Number(context.slice(1));
   const location = context.startsWith('l') ? options.nodes.find((n) => n.locationId === contextId) : undefined;
-  const inContext = (n: OwnerOptions['nodes'][number]) => context === ''
-    || (context.startsWith('b') && (n.branchId === contextId || n.parentBranchId === contextId))
-    || (context.startsWith('l') && (n.locationId === contextId || (location?.parentBranchId != null && n.branchId === location.parentBranchId)));
+  const inContext = (n: OwnerOptions['nodes'][number]) =>
+    context === '' ||
+    (context.startsWith('b') && (n.branchId === contextId || n.parentBranchId === contextId)) ||
+    (context.startsWith('l') && (n.locationId === contextId || (location?.parentBranchId != null && n.branchId === location.parentBranchId)));
   return [
     { value: OWNER_COMMON, text: t('owner.filter.common') },
     { value: OWNER_COMPANY, text: t('owner.filter.company', { name: options.companyName }) },
-    ...options.nodes.filter((n) => n.canView && inContext(n))
+    ...options.nodes
+      .filter((n) => n.canView && inContext(n))
       .map((n) => ({ value: n.branchId != null ? `b${n.branchId}` : `l${n.locationId ?? 0}`, text: nodeText(n) })),
   ];
 }

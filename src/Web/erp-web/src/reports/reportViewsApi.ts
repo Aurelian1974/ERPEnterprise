@@ -47,9 +47,11 @@ export function useReportViewActions(reportCode: string) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: reportViewKeys.report(reportCode) });
   const save = useMutation({
     mutationFn: async (view: SaveView) =>
-      unwrap(await api.PUT('/api/core/report-views', {
-        body: { ...view, columnsJson: null, sortJson: null },
-      })),
+      unwrap(
+        await api.PUT('/api/core/report-views', {
+          body: { ...view, columnsJson: null, sortJson: null },
+        }),
+      ),
     onSuccess: refresh,
   });
   const remove = useMutation({

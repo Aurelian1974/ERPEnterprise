@@ -88,8 +88,9 @@ export function ConfigNav({ tabs, current, onHide }: { readonly tabs: readonly C
   const [open, setOpen] = useState<Readonly<Partial<Record<ConfigFamily, boolean>>>>({});
   const needle = fold(query.trim());
   const matches = (tab: ConfigTab) => needle === '' || fold(t(tab.label)).includes(needle) || fold(t(`config.family.${tab.family}`)).includes(needle);
-  const families = CONFIG_FAMILIES.map((family) => ({ family, items: tabs.filter((tab) => tab.family === family && matches(tab)) }))
-    .filter((f) => f.items.length > 0);
+  const families = CONFIG_FAMILIES.map((family) => ({ family, items: tabs.filter((tab) => tab.family === family && matches(tab)) })).filter(
+    (f) => f.items.length > 0,
+  );
 
   return (
     <nav className="config-nav" aria-label={t('menu.config')}>

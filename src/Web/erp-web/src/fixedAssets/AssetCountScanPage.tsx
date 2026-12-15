@@ -8,8 +8,23 @@ import { t, type TextKey } from '../i18n';
 import { formatDateTime } from '../format/date';
 import { dateText } from '../sales/salesApi';
 import {
-  applyScan, downloadLists, matchesSearch, newScan, readQueue, scanApi, scanCounters, scanKeys, storedList, storedScope, storeList, useScanScope, writeQueue, type QueuedScan, type ScanLine,
-  type ScanList, type ScanScope,
+  applyScan,
+  downloadLists,
+  matchesSearch,
+  newScan,
+  readQueue,
+  scanApi,
+  scanCounters,
+  scanKeys,
+  storedList,
+  storedScope,
+  storeList,
+  useScanScope,
+  writeQueue,
+  type QueuedScan,
+  type ScanLine,
+  type ScanList,
+  type ScanScope,
 } from './scanApi';
 
 const conditionKey = (c: number) => `fa.scan.condition.${String(c)}` as TextKey;
@@ -45,14 +60,24 @@ export function AssetCountScanPage() {
     const key = code.trim().toUpperCase();
     const match = (places ?? []).find((s) => s.locationCode.toUpperCase() === key);
     if (match === undefined) notify(t('fa.scan.locationUnknown'), 'error');
-    else { setPlace(match); setCode(''); }
+    else {
+      setPlace(match);
+      setCode('');
+    }
   };
 
   if (place !== undefined) return <ScanLocation place={place} onBack={() => setPlace(undefined)} />;
   return (
     <div className="page scan-page">
-      <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.counting')} › {t('menu.faScan')}</div>
-      <div className="head"><div><h1>{t('menu.faScan')}</h1><div className="sub2">{t('fa.scan.subtitle')}</div></div></div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('fa.menu.counting')} › {t('menu.faScan')}
+      </div>
+      <div className="head">
+        <div>
+          <h1>{t('menu.faScan')}</h1>
+          <div className="sub2">{t('fa.scan.subtitle')}</div>
+        </div>
+      </div>
       <section className="card">
         {scope.isError && places === undefined && <LoadError message={scope.error.message} onRetry={() => void scope.refetch()} />}
         {scope.data === undefined && places !== undefined && <p className="muted small">{t('fa.scan.offlineScope')}</p>}
@@ -60,9 +85,19 @@ export function AssetCountScanPage() {
         {places !== undefined && places.length > 0 && (
           <>
             <div className="toolbar-row">
-              <input className="cell-input" placeholder={t('fa.scan.locationCode')} aria-label={t('fa.scan.locationCode')} value={code}
-                onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') pick(); }} />
-              <button type="button" className="btn" disabled={code.trim() === ''} onClick={pick}>{t('fa.scan.open')}</button>
+              <input
+                className="cell-input"
+                placeholder={t('fa.scan.locationCode')}
+                aria-label={t('fa.scan.locationCode')}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') pick();
+                }}
+              />
+              <button type="button" className="btn" disabled={code.trim() === ''} onClick={pick}>
+                {t('fa.scan.open')}
+              </button>
               <button type="button" className="btn ghost" disabled={downloading || scope.data === undefined} onClick={() => void downloadAll()}>
                 {t('fa.scan.downloadAll')}
               </button>
@@ -107,7 +142,10 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   // Trimiterea în curs: „Încheie locația” o așteaptă, altfel ar găsi coada încă plină (scanarea tocmai trimisă) și ar refuza ca offline.
   const sending = useRef<Promise<void> | null>(null);
 
-  const keep = useCallback((next: ScanList) => { storeList(next); setList(next); }, []);
+  const keep = useCallback((next: ScanList) => {
+    storeList(next);
+    setList(next);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -122,7 +160,9 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   }, [countId, locationId, keep]);
 
   const send = useCallback(async () => {
-    const batch = readQueue().filter((q) => q.countId === countId).slice(0, 500);
+    const batch = readQueue()
+      .filter((q) => q.countId === countId)
+      .slice(0, 500);
     if (batch.length === 0) return;
     try {
       const response = await scanApi.send(countId, batch);
@@ -131,7 +171,11 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
       const sent = new Set(batch.map((b) => b.scanId));
       writeQueue(readQueue().filter((q) => !sent.has(q.scanId)));
       let results;
-      try { results = unwrap(response); } catch (e) { notify(problemMessage(e), 'error'); }
+      try {
+        results = unwrap(response);
+      } catch (e) {
+        notify(problemMessage(e), 'error');
+      }
       if (results !== undefined) {
         const other = results.filter((r) => !r.duplicate && r.resultKind === 2);
         for (const r of other) notify(t('fa.scan.otherLocation', { label: r.labelCode ?? '', location: r.expectedLocationName ?? '—' }));
@@ -154,10 +198,17 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   }, [countId, load, notify, queryClient]);
 
   const flush = useCallback(async () => {
-    if (sending.current !== null) { await sending.current; return; }
+    if (sending.current !== null) {
+      await sending.current;
+      return;
+    }
     if (!navigator.onLine) return;
     sending.current = send();
-    try { await sending.current; } finally { sending.current = null; }
+    try {
+      await sending.current;
+    } finally {
+      sending.current = null;
+    }
   }, [send]);
 
   useEffect(() => {
@@ -166,27 +217,35 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     const online = () => void flush();
     window.addEventListener('online', online);
     const timer = window.setInterval(online, 30000);
-    return () => { window.clearTimeout(first); window.removeEventListener('online', online); window.clearInterval(timer); };
+    return () => {
+      window.clearTimeout(first);
+      window.removeEventListener('online', online);
+      window.clearInterval(timer);
+    };
   }, [load, flush]);
 
-  const record = useCallback((fields: Parameters<typeof newScan>[2]) => {
-    const scan: QueuedScan = newScan(countId, locationId, fields);
-    writeQueue([...readQueue(), scan]);
-    // Serverul redeschide locația încheiată la o scanare nouă.
-    setFinishedAt(null);
-    setPending(readQueue().filter((q) => q.countId === countId).length);
-    if (list !== undefined) {
-      const applied = applyScan(list, scan);
-      keep(applied.list);
-      if (scan.labelRenewal === true && applied.line !== undefined) notify(t('fa.scan.labelRenewalSaved', { label: applied.line.labelCode }));
-      else if (applied.outcome === 'found') notify(t('fa.scan.found', { label: applied.line?.labelCode ?? '' }));
-      else if (applied.outcome === 'otherLocation') notify(t('fa.scan.otherLocation', { label: applied.line?.labelCode ?? '', location: applied.line?.expectedLocationName ?? '—' }));
-      else if (applied.outcome === 'unknown') notify(t('fa.scan.checking', { code: scan.code ?? '' }));
-      else notify(t('fa.scan.unlabeledSaved'));
-    }
-    void flush();
-    return scan;
-  }, [countId, locationId, list, keep, notify, flush]);
+  const record = useCallback(
+    (fields: Parameters<typeof newScan>[2]) => {
+      const scan: QueuedScan = newScan(countId, locationId, fields);
+      writeQueue([...readQueue(), scan]);
+      // Serverul redeschide locația încheiată la o scanare nouă.
+      setFinishedAt(null);
+      setPending(readQueue().filter((q) => q.countId === countId).length);
+      if (list !== undefined) {
+        const applied = applyScan(list, scan);
+        keep(applied.list);
+        if (scan.labelRenewal === true && applied.line !== undefined) notify(t('fa.scan.labelRenewalSaved', { label: applied.line.labelCode }));
+        else if (applied.outcome === 'found') notify(t('fa.scan.found', { label: applied.line?.labelCode ?? '' }));
+        else if (applied.outcome === 'otherLocation')
+          notify(t('fa.scan.otherLocation', { label: applied.line?.labelCode ?? '', location: applied.line?.expectedLocationName ?? '—' }));
+        else if (applied.outcome === 'unknown') notify(t('fa.scan.checking', { code: scan.code ?? '' }));
+        else notify(t('fa.scan.unlabeledSaved'));
+      }
+      void flush();
+      return scan;
+    },
+    [countId, locationId, list, keep, notify, flush],
+  );
 
   const searchAll = async () => {
     const text = search.trim();
@@ -200,7 +259,12 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     }
   };
 
-  const scanCode = useCallback((value: string) => { if (value.trim() !== '') record({ code: value }); }, [record]);
+  const scanCode = useCallback(
+    (value: string) => {
+      if (value.trim() !== '') record({ code: value });
+    },
+    [record],
+  );
 
   const submit = () => {
     scanCode(code);
@@ -210,7 +274,10 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
 
   const photo = async (scan: QueuedScan, file: File) => {
     await flush();
-    if (readQueue().some((q) => q.scanId === scan.scanId)) { notify(t('fa.scan.photoOffline'), 'error'); return; }
+    if (readQueue().some((q) => q.scanId === scan.scanId)) {
+      notify(t('fa.scan.photoOffline'), 'error');
+      return;
+    }
     try {
       await scanApi.photo(countId, scan.scanId, file);
       notify(t('fa.scan.photoSaved'));
@@ -225,7 +292,10 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     setFinishing(true);
     try {
       await flush();
-      if (!navigator.onLine || readQueue().some((q) => q.countId === countId)) { notify(t('fa.scan.finishOffline'), 'error'); return; }
+      if (!navigator.onLine || readQueue().some((q) => q.countId === countId)) {
+        notify(t('fa.scan.finishOffline'), 'error');
+        return;
+      }
       const result = await scanApi.finish(countId, locationId);
       setFinishedAt(result.finishedAt);
       notify(t('fa.scan.finished', { found: result.found, expected: result.expected, missing: result.missing }));
@@ -241,35 +311,68 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const visible = list === undefined ? [] : list.lines.filter((l) => matchesSearch(l, search));
   return (
     <div className="page scan-page">
-      <div className="crumb">{t('module.FixedAssets')} › {t('fa.menu.counting')} › {t('menu.faScan')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('fa.menu.counting')} › {t('menu.faScan')}
+      </div>
       <div className="scan-head">
-        <div><b>{place.locationName}</b><div className="muted">{`${place.number} · ${t('fa.scan.committee', { no: place.committeeNo })} · ${place.committeeName}`}
-          {finishedAt !== null && ` · ${t('fa.scan.finishedAt', { time: formatDateTime(finishedAt) })}`}</div></div>
-        <button type="button" className="btn small" onClick={onBack}>{t('fa.scan.otherPlace')}</button>
+        <div>
+          <b>{place.locationName}</b>
+          <div className="muted">
+            {`${place.number} · ${t('fa.scan.committee', { no: place.committeeNo })} · ${place.committeeName}`}
+            {finishedAt !== null && ` · ${t('fa.scan.finishedAt', { time: formatDateTime(finishedAt) })}`}
+          </div>
+        </div>
+        <button type="button" className="btn small" onClick={onBack}>
+          {t('fa.scan.otherPlace')}
+        </button>
       </div>
       {loadError !== undefined && list === undefined && <LoadError message={loadError} onRetry={() => void load()} />}
       {camera && <BarcodeCamera onCode={scanCode} />}
       <div className="toolbar-row">
-        <input ref={input} className="cell-input" placeholder={t('fa.scan.code')} aria-label={t('fa.scan.code')} value={code} autoFocus
-          onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
-        <button type="button" className="btn" disabled={code.trim() === ''} onClick={submit}>{t('fa.scan.scan')}</button>
-        <button type="button" className={camera ? 'btn primary' : 'btn'} aria-pressed={camera} onClick={() => setCamera(!camera)}>{t('fa.scan.camera')}</button>
+        <input
+          ref={input}
+          className="cell-input"
+          placeholder={t('fa.scan.code')}
+          aria-label={t('fa.scan.code')}
+          value={code}
+          autoFocus
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') submit();
+          }}
+        />
+        <button type="button" className="btn" disabled={code.trim() === ''} onClick={submit}>
+          {t('fa.scan.scan')}
+        </button>
+        <button type="button" className={camera ? 'btn primary' : 'btn'} aria-pressed={camera} onClick={() => setCamera(!camera)}>
+          {t('fa.scan.camera')}
+        </button>
       </div>
       {counters !== undefined && (
         <div className="scan-counters">
-          <span><b>{t('fa.scan.foundOf', { found: counters.found, expected: counters.expected })}</b></span>
+          <span>
+            <b>{t('fa.scan.foundOf', { found: counters.found, expected: counters.expected })}</b>
+          </span>
           <span className={counters.missing > 0 ? 'neg' : undefined}>{t('fa.scan.missing', { count: counters.missing })}</span>
           <span className="muted">{t('fa.scan.pending', { count: pending })}</span>
         </div>
       )}
       {list !== undefined && (
-        <input className="cell-input" type="search" placeholder={t('fa.scan.search')} aria-label={t('fa.scan.search')} value={search}
-          onChange={(e) => setSearch(e.target.value)} />
+        <input
+          className="cell-input"
+          type="search"
+          placeholder={t('fa.scan.search')}
+          aria-label={t('fa.scan.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       )}
       {list !== undefined && search.trim() !== '' && visible.length === 0 && <p className="muted">{t('fa.scan.noMatch')}</p>}
       {list !== undefined && search.trim().length >= 2 && (
         <div className="scan-actions">
-          <button type="button" className="btn ghost" disabled={searching} onClick={() => void searchAll()}>{t('fa.scan.searchAll')}</button>
+          <button type="button" className="btn ghost" disabled={searching} onClick={() => void searchAll()}>
+            {t('fa.scan.searchAll')}
+          </button>
         </div>
       )}
       {remote !== undefined && remote.text === search.trim() && (
@@ -281,11 +384,17 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
                 <b>{r.labelCode}</b>
                 <div className="muted">{[r.name, r.serialNumber, r.expectedLocationName].filter((v) => v != null && v !== '').join(' · ')}</div>
               </div>
-              <button type="button" className="btn small" onClick={() => {
-                record({ code: r.labelCode, labelRenewal: true });
-                setRemote(undefined);
-                void flush().then(load);
-              }}>{t('fa.scan.labelRenewalHere')}</button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  record({ code: r.labelCode, labelRenewal: true });
+                  setRemote(undefined);
+                  void flush().then(load);
+                }}
+              >
+                {t('fa.scan.labelRenewalHere')}
+              </button>
             </li>
           ))}
         </ul>
@@ -293,45 +402,80 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
       {list !== undefined && (
         <ul className="scan-list" aria-label={t('fa.scan.listLabel')}>
           {visible.map((l) => (
-            <ScanRow key={l.id} line={l} locationId={locationId} open={open === l.id} onToggle={() => setOpen(open === l.id ? undefined : l.id)}
-              onRecord={record} onPhoto={(s, f) => void photo(s, f)} />
+            <ScanRow
+              key={l.id}
+              line={l}
+              locationId={locationId}
+              open={open === l.id}
+              onToggle={() => setOpen(open === l.id ? undefined : l.id)}
+              onRecord={record}
+              onPhoto={(s, f) => void photo(s, f)}
+            />
           ))}
-          {search.trim() === '' && list.extras.map((x) => (
-            <li key={x.scanId} className="scan-row">
-              <span className="scan-mark warn">?</span>
-              <div className="scan-text"><b>{x.code ?? t('fa.scan.unlabeled')}</b><div className="muted">{x.description ?? t('fa.scan.extraHint')}</div></div>
-              <span className="scan-state warn">{t(x.resultKind === 4 ? 'fa.scan.unlabeled' : 'fa.scan.extraState')}{x.photoAttachmentId !== null ? ' · 📷' : ''}</span>
-            </li>
-          ))}
+          {search.trim() === '' &&
+            list.extras.map((x) => (
+              <li key={x.scanId} className="scan-row">
+                <span className="scan-mark warn">?</span>
+                <div className="scan-text">
+                  <b>{x.code ?? t('fa.scan.unlabeled')}</b>
+                  <div className="muted">{x.description ?? t('fa.scan.extraHint')}</div>
+                </div>
+                <span className="scan-state warn">
+                  {t(x.resultKind === 4 ? 'fa.scan.unlabeled' : 'fa.scan.extraState')}
+                  {x.photoAttachmentId !== null ? ' · 📷' : ''}
+                </span>
+              </li>
+            ))}
         </ul>
       )}
       {extra ? (
-        <UnlabeledForm onCancel={() => setExtra(false)} onSave={(fields, file) => {
-          const scan = record(fields);
-          setExtra(false);
-          if (file !== undefined) void photo(scan, file);
-        }} />
+        <UnlabeledForm
+          onCancel={() => setExtra(false)}
+          onSave={(fields, file) => {
+            const scan = record(fields);
+            setExtra(false);
+            if (file !== undefined) void photo(scan, file);
+          }}
+        />
       ) : (
         <div className="scan-actions">
-          <button type="button" className="btn ghost" onClick={() => setExtra(true)}>{t('fa.scan.addUnlabeled')}</button>
-          <button type="button" className="btn" disabled={finishing} onClick={() => void finish()}>{t('fa.scan.finish')}</button>
+          <button type="button" className="btn ghost" onClick={() => setExtra(true)}>
+            {t('fa.scan.addUnlabeled')}
+          </button>
+          <button type="button" className="btn" disabled={finishing} onClick={() => void finish()}>
+            {t('fa.scan.finish')}
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-function ScanRow({ line, locationId, open, onToggle, onRecord, onPhoto }: {
-  readonly line: ScanLine; readonly locationId: number; readonly open: boolean; readonly onToggle: () => void;
-  readonly onRecord: (fields: Parameters<typeof newScan>[2]) => QueuedScan; readonly onPhoto: (scan: QueuedScan, file: File) => void;
+function ScanRow({
+  line,
+  locationId,
+  open,
+  onToggle,
+  onRecord,
+  onPhoto,
+}: {
+  readonly line: ScanLine;
+  readonly locationId: number;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly onRecord: (fields: Parameters<typeof newScan>[2]) => QueuedScan;
+  readonly onPhoto: (scan: QueuedScan, file: File) => void;
 }) {
   const [qty, setQty] = useState('');
   const here = line.expectedLocationId === locationId;
   const scanned = line.scannedAt !== null;
   const elsewhere = scanned && line.foundLocationId !== null && line.foundLocationId !== locationId;
-  const state = !scanned ? t('fa.scan.missingState')
-    : !here ? t('fa.scan.otherState', { location: line.expectedLocationName ?? '—' })
-      : line.lineKind === 2 ? `${(line.foundQuantity ?? 0).toLocaleString('ro-RO')} / ${line.expectedQuantity.toLocaleString('ro-RO')}`
+  const state = !scanned
+    ? t('fa.scan.missingState')
+    : !here
+      ? t('fa.scan.otherState', { location: line.expectedLocationName ?? '—' })
+      : line.lineKind === 2
+        ? `${(line.foundQuantity ?? 0).toLocaleString('ro-RO')} / ${line.expectedQuantity.toLocaleString('ro-RO')}`
         : t('fa.scan.foundState') + (line.condition !== null ? ` · ${t(conditionKey(line.condition))}` : '');
   const renewal = line.labelRenewal === true ? ` · ${t('fa.scan.labelRenewalState')}` : '';
   const mark = !scanned ? 'neg' : here && !elsewhere ? 'pos' : 'warn';
@@ -340,38 +484,78 @@ function ScanRow({ line, locationId, open, onToggle, onRecord, onPhoto }: {
       <span className={`scan-mark ${mark}`}>{!scanned ? '✕' : mark === 'pos' ? '✓' : '!'}</span>
       <button type="button" className="scan-text link" aria-expanded={open} onClick={onToggle}>
         <b>{line.labelCode}</b>
-        <div className="muted">{line.name}{line.serialNumber != null ? ` · ${t('fa.scan.serial', { serial: line.serialNumber })}` : ''}{line.isConserved ? ` · ${t('fa.inv.conserved')}` : ''}{line.checkMode === 2 ? ` · ${t('fa.scan.documentary')}` : ''}</div>
+        <div className="muted">
+          {line.name}
+          {line.serialNumber != null ? ` · ${t('fa.scan.serial', { serial: line.serialNumber })}` : ''}
+          {line.isConserved ? ` · ${t('fa.inv.conserved')}` : ''}
+          {line.checkMode === 2 ? ` · ${t('fa.scan.documentary')}` : ''}
+        </div>
       </button>
-      <span className={`scan-state ${mark}`}>{state}{renewal}</span>
+      <span className={`scan-state ${mark}`}>
+        {state}
+        {renewal}
+      </span>
       {open && (
         <div className="scan-detail">
           <div className="chips-row">
             {[1, 2, 3, 4].map((c) => (
-              <button key={c} type="button" className={line.condition === c ? 'chip on' : 'chip'} onClick={() => onRecord({ code: line.labelCode, condition: c })}>
+              <button
+                key={c}
+                type="button"
+                className={line.condition === c ? 'chip on' : 'chip'}
+                onClick={() => onRecord({ code: line.labelCode, condition: c })}
+              >
                 {t(conditionKey(c))}
               </button>
             ))}
           </div>
           {/* Plan 5.1 (E9b): și obiectul de inventar pe bucată (poziția cu un singur exemplar). */}
           {(line.lineKind === 1 || (line.lineKind === 2 && Number(line.expectedQuantity) === 1)) && (
-            <button type="button" className="btn small" disabled={line.labelRenewal === true}
-              onClick={() => onRecord({ code: line.labelCode, labelRenewal: true })}>{t('fa.scan.labelRenewal')}</button>
+            <button
+              type="button"
+              className="btn small"
+              disabled={line.labelRenewal === true}
+              onClick={() => onRecord({ code: line.labelCode, labelRenewal: true })}
+            >
+              {t('fa.scan.labelRenewal')}
+            </button>
           )}
           {line.lineKind === 2 && (
             <div className="toolbar-row">
-              <input className="cell-input num" inputMode="decimal" placeholder={t('fa.scan.countedQty')} aria-label={t('fa.scan.countedQty')} value={qty}
-                onChange={(e) => setQty(e.target.value)} />
-              <button type="button" className="btn small" disabled={!/^\d+([.,]\d+)?$/.test(qty.trim())}
-                onClick={() => { onRecord({ code: line.labelCode, quantity: Number(qty.trim().replace(',', '.')) }); setQty(''); }}>{t('fa.scan.setQty')}</button>
+              <input
+                className="cell-input num"
+                inputMode="decimal"
+                placeholder={t('fa.scan.countedQty')}
+                aria-label={t('fa.scan.countedQty')}
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn small"
+                disabled={!/^\d+([.,]\d+)?$/.test(qty.trim())}
+                onClick={() => {
+                  onRecord({ code: line.labelCode, quantity: Number(qty.trim().replace(',', '.')) });
+                  setQty('');
+                }}
+              >
+                {t('fa.scan.setQty')}
+              </button>
             </div>
           )}
           <label className="btn small">
             {t('fa.scan.photo')}
-            <input type="file" accept="image/jpeg,image/png" capture="environment" hidden onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file !== undefined) onPhoto(onRecord({ code: line.labelCode }), file);
-              e.target.value = '';
-            }} />
+            <input
+              type="file"
+              accept="image/jpeg,image/png"
+              capture="environment"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file !== undefined) onPhoto(onRecord({ code: line.labelCode }), file);
+                e.target.value = '';
+              }}
+            />
           </label>
         </div>
       )}
@@ -379,8 +563,12 @@ function ScanRow({ line, locationId, open, onToggle, onRecord, onPhoto }: {
   );
 }
 
-function UnlabeledForm({ onSave, onCancel }: {
-  readonly onSave: (fields: Parameters<typeof newScan>[2], file: File | undefined) => void; readonly onCancel: () => void;
+function UnlabeledForm({
+  onSave,
+  onCancel,
+}: {
+  readonly onSave: (fields: Parameters<typeof newScan>[2], file: File | undefined) => void;
+  readonly onCancel: () => void;
 }) {
   const [description, setDescription] = useState('');
   const [condition, setCondition] = useState<number | null>(null);
@@ -394,7 +582,9 @@ function UnlabeledForm({ onSave, onCancel }: {
       </label>
       <div className="chips-row">
         {[1, 2, 3, 4].map((c) => (
-          <button key={c} type="button" className={condition === c ? 'chip on' : 'chip'} onClick={() => setCondition(condition === c ? null : c)}>{t(conditionKey(c))}</button>
+          <button key={c} type="button" className={condition === c ? 'chip on' : 'chip'} onClick={() => setCondition(condition === c ? null : c)}>
+            {t(conditionKey(c))}
+          </button>
         ))}
       </div>
       <label className="btn small">
@@ -402,8 +592,12 @@ function UnlabeledForm({ onSave, onCancel }: {
         <input type="file" accept="image/jpeg,image/png" capture="environment" hidden onChange={(e) => setFile(e.target.files?.[0])} />
       </label>
       <div className="actions">
-        <button type="button" className="btn primary" disabled={description.trim() === ''} onClick={() => onSave({ description, condition }, file)}>{t('common.save')}</button>
-        <button type="button" className="btn ghost" onClick={onCancel}>{t('common.cancel')}</button>
+        <button type="button" className="btn primary" disabled={description.trim() === ''} onClick={() => onSave({ description, condition }, file)}>
+          {t('common.save')}
+        </button>
+        <button type="button" className="btn ghost" onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
       </div>
     </section>
   );

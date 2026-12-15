@@ -74,7 +74,12 @@ export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>)
     setError(undefined);
     try {
       const id = await save.mutateAsync({
-        id: overwrite ? (current?.id ?? null) : null, reportCode, name: name.trim(), filtersJson: JSON.stringify(state), sharedWithRoleId: roleId, isDefault,
+        id: overwrite ? (current?.id ?? null) : null,
+        reportCode,
+        name: name.trim(),
+        filtersJson: JSON.stringify(state),
+        sharedWithRoleId: roleId,
+        isDefault,
         rowVersion: overwrite ? (current?.rowVersion ?? null) : null,
       });
       setPicked(id);
@@ -109,33 +114,67 @@ export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>)
           <option value="">{t('reports.views.none')}</option>
           {list.map((v) => (
             <option key={v.id} value={v.id as number}>
-              {v.name}{v.isDefault ? ` ★` : ''}{v.isOwner ? '' : ` (${v.ownerName})`}
+              {v.name}
+              {v.isDefault ? ` ★` : ''}
+              {v.isOwner ? '' : ` (${v.ownerName})`}
             </option>
           ))}
         </select>
       </label>
       {!editing && (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={() => startEdit(false)}>{t('reports.views.saveNew')}</button>
-          {owned && <button type="button" className="btn" disabled={busy} onClick={() => startEdit(true)}>{t('reports.views.update')}</button>}
-          {owned && <button type="button" className="btn ghost" disabled={busy} onClick={() => void drop()}>{t('reports.views.delete')}</button>}
-          {owned && canSchedule && <button type="button" className="btn" aria-expanded={scheduling} onClick={() => setScheduling((v) => !v)}>{t('reports.sched.button')}</button>}
+          <button type="button" className="btn" disabled={busy} onClick={() => startEdit(false)}>
+            {t('reports.views.saveNew')}
+          </button>
+          {owned && (
+            <button type="button" className="btn" disabled={busy} onClick={() => startEdit(true)}>
+              {t('reports.views.update')}
+            </button>
+          )}
+          {owned && (
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => void drop()}>
+              {t('reports.views.delete')}
+            </button>
+          )}
+          {owned && canSchedule && (
+            <button type="button" className="btn" aria-expanded={scheduling} onClick={() => setScheduling((v) => !v)}>
+              {t('reports.sched.button')}
+            </button>
+          )}
         </>
       )}
       {editing && (
         <span className="saved-views-form">
-          <input aria-label={t('reports.views.name')} placeholder={t('reports.views.name')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-          <label><input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> {t('reports.views.default')}</label>
+          <input
+            aria-label={t('reports.views.name')}
+            placeholder={t('reports.views.name')}
+            value={name}
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <label>
+            <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} /> {t('reports.views.default')}
+          </label>
           {roles.data !== undefined && (
-            <select aria-label={t('reports.views.share')} value={roleId ?? ''} onChange={(e) => setRoleId(e.target.value === '' ? null : Number(e.target.value))}>
+            <select
+              aria-label={t('reports.views.share')}
+              value={roleId ?? ''}
+              onChange={(e) => setRoleId(e.target.value === '' ? null : Number(e.target.value))}
+            >
               <option value="">{t('reports.views.private')}</option>
-              {roles.data.map((r) => <option key={r.id} value={r.id}>{t('reports.views.sharedWith', { role: r.name })}</option>)}
+              {roles.data.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {t('reports.views.sharedWith', { role: r.name })}
+                </option>
+              ))}
             </select>
           )}
           <button type="button" className="btn primary" disabled={busy || name.trim() === ''} onClick={() => void submit()}>
             {t('common.save')}
           </button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => setEditing(false)}>{t('common.cancel')}</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => setEditing(false)}>
+            {t('common.cancel')}
+          </button>
         </span>
       )}
       <ErrorBanner message={error} />

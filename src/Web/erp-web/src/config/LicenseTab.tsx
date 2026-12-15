@@ -10,7 +10,22 @@ import { moduleName, t } from '../i18n';
 import { licenseApi, licenseKeys, useLicense, type License } from './licenseApi';
 
 /** Toate modulele, in ordinea din licenta (08, 3.2); cele nelicentiate apar gri. */
-const allModules = ['Core', 'Finance', 'Sales', 'Purchasing', 'Inventory', 'Integrations', 'Reporting', 'Wms', 'Tms', 'Manufacturing', 'Hr', 'Pos', 'Construction', 'Crm'];
+const allModules = [
+  'Core',
+  'Finance',
+  'Sales',
+  'Purchasing',
+  'Inventory',
+  'Integrations',
+  'Reporting',
+  'Wms',
+  'Tms',
+  'Manufacturing',
+  'Hr',
+  'Pos',
+  'Construction',
+  'Crm',
+];
 
 /** Ca pe server (LicenseViews.MaxFileBytes): un fisier .lic are cateva sute de octeti. */
 const maxFileBytes = 128 * 1024;
@@ -25,9 +40,7 @@ const day = (value: string | null) => (value === null ? undefined : formatDate(n
 export function LicenseTab() {
   const license = useLicense();
   if (license.data === undefined) {
-    return license.isError
-      ? <LoadError message={license.error.message} onRetry={() => void license.refetch()} />
-      : <p className="muted">{t('app.loading')}</p>;
+    return license.isError ? <LoadError message={license.error.message} onRetry={() => void license.refetch()} /> : <p className="muted">{t('app.loading')}</p>;
   }
   const { activeUsers, activeCompanies, hasLicense } = license.data;
   const usage = (used: number, limit: number) => (hasLicense ? t('license.usage', { used, limit }) : String(used));
@@ -108,7 +121,11 @@ function CurrentLicense({ license }: { readonly license: License }) {
         <h2 id="license-current">{t('license.title')}</h2>
         <span className={license.state === 'Valid' ? 'pill ok' : 'pill off'}>{t(`license.state.${license.state}` as Parameters<typeof t>[0])}</span>
       </div>
-      {license.clockBehind && <div className="banner warn" role="alert">{t('license.clockBehind')}</div>}
+      {license.clockBehind && (
+        <div className="banner warn" role="alert">
+          {t('license.clockBehind')}
+        </div>
+      )}
       <ErrorBanner message={error} />
       {license.hasLicense ? (
         <dl className="kv">
@@ -130,7 +147,13 @@ function CurrentLicense({ license }: { readonly license: License }) {
       <div className="actions">
         <input ref={input} type="file" accept=".lic" hidden aria-label={t('license.file')} onChange={(e) => void upload(e.target.files?.[0])} />
         <button type="button" className="btn primary" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? t('app.loading') : <><Upload size={14} aria-hidden="true" /> {t('license.upload')}</>}
+          {busy ? (
+            t('app.loading')
+          ) : (
+            <>
+              <Upload size={14} aria-hidden="true" /> {t('license.upload')}
+            </>
+          )}
         </button>
       </div>
       {license.history.length > 0 && (

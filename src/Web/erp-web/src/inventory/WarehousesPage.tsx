@@ -19,8 +19,24 @@ import { HistoryView } from '../partners/PartnerTabs';
 import { useDebounced } from '../partners/PartnersPage';
 import { KeepersTab } from './KeepersTab';
 import {
-  allowsNegativeStock, creatableKinds, filterWarehouses, inventoryApi, inventoryKeys, kindLabel, NegativeStock, Purpose, usesLocation, usesThirdParty,
-  useWarehouse, useWarehouseHistory, useWarehouses, ValuationBasis, WarehouseKind, type WarehouseDetail, type WarehouseFilter, type WarehouseLookups,
+  allowsNegativeStock,
+  creatableKinds,
+  filterWarehouses,
+  inventoryApi,
+  inventoryKeys,
+  kindLabel,
+  NegativeStock,
+  Purpose,
+  usesLocation,
+  usesThirdParty,
+  useWarehouse,
+  useWarehouseHistory,
+  useWarehouses,
+  ValuationBasis,
+  WarehouseKind,
+  type WarehouseDetail,
+  type WarehouseFilter,
+  type WarehouseLookups,
 } from './inventoryApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
@@ -68,14 +84,22 @@ export function WarehousesPage() {
   const rows = useMemo(() => filterWarehouses(data?.warehouses ?? [], filter), [data?.warehouses, filter]);
 
   if (data === undefined) {
-    return list.isError
-      ? <div className="page"><LoadError message={list.error.message} onRetry={() => void list.refetch()} /></div>
-      : <div className="page" role="status">{t('app.loading')}</div>;
+    return list.isError ? (
+      <div className="page">
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
+      </div>
+    ) : (
+      <div className="page" role="status">
+        {t('app.loading')}
+      </div>
+    );
   }
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.warehouses')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.warehouses')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('inv.warehouses.title')}</h1>
@@ -92,12 +116,22 @@ export function WarehousesPage() {
 
       <div className="split partners">
         <section className="card list-card" aria-label={t('inv.warehouses.title')}>
-          <TextBoxComponent placeholder={t('inv.warehouses.search')} value={search} input={(args: { value: string }) => setSearch(args.value)}
-            showClearButton htmlAttributes={{ 'aria-label': t('inv.warehouses.search') }} />
+          <TextBoxComponent
+            placeholder={t('inv.warehouses.search')}
+            value={search}
+            input={(args: { value: string }) => setSearch(args.value)}
+            showClearButton
+            htmlAttributes={{ 'aria-label': t('inv.warehouses.search') }}
+          />
           <div className="chips-row" role="group" aria-label={t('inv.filter.label')}>
             {filters.map((f) => (
-              <button key={f.value} type="button" className={filter === f.value ? 'chip on' : 'chip'} aria-pressed={filter === f.value}
-                onClick={() => setFilter(f.value)}>
+              <button
+                key={f.value}
+                type="button"
+                className={filter === f.value ? 'chip on' : 'chip'}
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+              >
                 {t(f.label)}
               </button>
             ))}
@@ -116,13 +150,21 @@ export function WarehousesPage() {
                 {rows.map((item) => {
                   const current = item.id === selection.id;
                   return (
-                    <tr key={item.id} className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()}
-                      onClick={() => selection.select(item.id)}>
+                    <tr
+                      key={item.id}
+                      className={[current ? 'current' : '', item.isActive ? '' : 'inactive'].join(' ').trim()}
+                      onClick={() => selection.select(item.id)}
+                    >
                       <td>
-                        <button type="button" className="row-link" aria-current={current ? 'true' : undefined} onClick={(e) => {
-                          e.stopPropagation();
-                          selection.select(item.id);
-                        }}>
+                        <button
+                          type="button"
+                          className="row-link"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selection.select(item.id);
+                          }}
+                        >
                           {item.code}
                         </button>
                         <div className="muted small">{[item.name, item.locationName ?? item.thirdPartyName].filter(Boolean).join(' · ')}</div>
@@ -146,8 +188,14 @@ export function WarehousesPage() {
 
         <section className="card detail-card">
           {selection.creating ? (
-            <WarehouseForm key="new" warehouse={undefined} lookups={data.lookups} canManage={canManage} onSaved={(id) => selection.select(id)}
-              onCancel={selection.clear} />
+            <WarehouseForm
+              key="new"
+              warehouse={undefined}
+              lookups={data.lookups}
+              canManage={canManage}
+              onSaved={(id) => selection.select(id)}
+              onCancel={selection.clear}
+            />
           ) : selection.id === undefined ? (
             <p className="muted empty-detail">{t('inv.warehouses.select')}</p>
           ) : (
@@ -166,23 +214,31 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
   const [tab, setTab] = useState<PanelTab>('general');
   const history = useWarehouseHistory(warehouseId, tab === 'history');
   if (warehouse.data === undefined) {
-    return warehouse.isError ? <LoadError message={warehouse.error.message} onRetry={() => void warehouse.refetch()} /> : <p role="status">{t('app.loading')}</p>;
+    return warehouse.isError ? (
+      <LoadError message={warehouse.error.message} onRetry={() => void warehouse.refetch()} />
+    ) : (
+      <p role="status">{t('app.loading')}</p>
+    );
   }
   const data = warehouse.data;
   const canManage = user.permissions.includes(ManagePermission);
-  const tabs: readonly [PanelTab, string][] = [['general', t('inv.tab.general')], ['keepers', t('inv.tab.keepers')], ['history', t('partner.tab.history')]];
+  const tabs: readonly [PanelTab, string][] = [
+    ['general', t('inv.tab.general')],
+    ['keepers', t('inv.tab.keepers')],
+    ['history', t('partner.tab.history')],
+  ];
   return (
     <div className="company-panel">
       <div className="panel-head">
         <div>
           <h2>
-            {`${data.code} · ${data.name}`}{' '}
-            {data.isBlocked && <span className="pill warn">{t('inv.blocked')}</span>}{' '}
+            {`${data.code} · ${data.name}`} {data.isBlocked && <span className="pill warn">{t('inv.blocked')}</span>}{' '}
             <span className={data.isActive ? 'pill ok' : 'pill off'}>{data.isActive ? t('common.active') : t('common.inactive')}</span>
           </h2>
           <div className="muted">
             {[t(kindLabel(data.kind)), data.locationName ?? data.thirdPartyName, data.hasMovements ? t('inv.hasMovements') : undefined]
-              .filter(Boolean).join(' · ')}
+              .filter(Boolean)
+              .join(' · ')}
           </div>
           {data.isBlocked && data.blockReason != null && <div className="banner warn">{t('inv.blockedReason', { reason: data.blockReason })}</div>}
         </div>
@@ -190,8 +246,16 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
       </div>
       <div className="tabs" role="tablist" aria-label={data.name}>
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" role="tab" id={`wh-tab-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
-            className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`wh-tab-${key}`}
+            aria-selected={tab === key}
+            tabIndex={tab === key ? 0 : -1}
+            className={tab === key ? 'tab on' : 'tab'}
+            onClick={() => setTab(key)}
+          >
             {label}
           </button>
         ))}
@@ -204,7 +268,11 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
           <KeepersTab warehouseId={warehouseId} canManage={user.permissions.includes('Inv.Warehouse.Keeper')} />
         </div>
       )}
-      {tab === 'history' && <div role="tabpanel" aria-labelledby="wh-tab-history"><HistoryView history={history} /></div>}
+      {tab === 'history' && (
+        <div role="tabpanel" aria-labelledby="wh-tab-history">
+          <HistoryView history={history} />
+        </div>
+      )}
     </div>
   );
 }
@@ -230,21 +298,36 @@ function WarehouseActions({ data, canBlock, canManage }: { readonly data: Wareho
   return (
     <div className="actions">
       {canBlock && !data.isBlocked && !asking && (
-        <button type="button" className="btn ghost" onClick={() => setAsking(true)}>{t('inv.block')}</button>
+        <button type="button" className="btn ghost" onClick={() => setAsking(true)}>
+          {t('inv.block')}
+        </button>
       )}
       {canBlock && asking && (
         <>
-          <input className="cell-input" value={reason} aria-label={t('inv.blockReason')} placeholder={t('inv.blockReason')}
-            onChange={(e) => setReason(e.target.value)} />
-          <button type="button" className="btn primary" disabled={reason.trim() === ''}
-            onClick={() => void run(() => inventoryApi.block(data.id, reason.trim(), data.rowVersion))}>
+          <input
+            className="cell-input"
+            value={reason}
+            aria-label={t('inv.blockReason')}
+            placeholder={t('inv.blockReason')}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn primary"
+            disabled={reason.trim() === ''}
+            onClick={() => void run(() => inventoryApi.block(data.id, reason.trim(), data.rowVersion))}
+          >
             {t('inv.block')}
           </button>
-          <button type="button" className="btn ghost" onClick={() => setAsking(false)}>{t('common.cancel')}</button>
+          <button type="button" className="btn ghost" onClick={() => setAsking(false)}>
+            {t('common.cancel')}
+          </button>
         </>
       )}
       {canBlock && data.isBlocked && (
-        <button type="button" className="btn ghost" onClick={() => void run(() => inventoryApi.unblock(data.id, data.rowVersion))}>{t('inv.unblock')}</button>
+        <button type="button" className="btn ghost" onClick={() => void run(() => inventoryApi.unblock(data.id, data.rowVersion))}>
+          {t('inv.unblock')}
+        </button>
       )}
       {canManage && data.kind !== WarehouseKind.Transit && (
         <button type="button" className="btn ghost" onClick={() => void run(() => inventoryApi.setActive(data.id, !data.isActive, data.rowVersion))}>
@@ -281,17 +364,51 @@ const warehouseSchema = z
 type WarehouseInput = z.input<typeof warehouseSchema>;
 type WarehouseValues = z.output<typeof warehouseSchema>;
 
-const fields = ['kind', 'code', 'name', 'locationId', 'valuationBasis', 'retailPriceListId', 'thirdPartyId', 'negativeStockPolicy',
-  'defaultCostCenterId', 'deliveryOrderMode', 'returnWarehouseId', 'purpose'];
+const fields = [
+  'kind',
+  'code',
+  'name',
+  'locationId',
+  'valuationBasis',
+  'retailPriceListId',
+  'thirdPartyId',
+  'negativeStockPolicy',
+  'defaultCostCenterId',
+  'deliveryOrderMode',
+  'returnWarehouseId',
+  'purpose',
+];
 
 function defaultsFor(w: WarehouseDetail | undefined): WarehouseInput {
   return w === undefined
-    ? { kind: WarehouseKind.Depot, code: '', name: '', locationId: null, valuationBasis: ValuationBasis.Cost, retailPriceListId: null, thirdPartyId: null,
-        negativeStockPolicy: NegativeStock.Blocked, defaultCostCenterId: null, deliveryOrderMode: 1, returnWarehouseId: null, purpose: Purpose.Regular }
-    : { kind: w.kind, code: w.code, name: w.name, locationId: w.locationId ?? null, valuationBasis: w.valuationBasis,
-        retailPriceListId: w.retailPriceListId ?? null, thirdPartyId: w.thirdPartyId ?? null, negativeStockPolicy: w.negativeStockPolicy,
-        defaultCostCenterId: w.defaultCostCenterId ?? null, deliveryOrderMode: w.deliveryOrderMode, returnWarehouseId: w.returnWarehouseId ?? null,
-        purpose: w.purpose };
+    ? {
+        kind: WarehouseKind.Depot,
+        code: '',
+        name: '',
+        locationId: null,
+        valuationBasis: ValuationBasis.Cost,
+        retailPriceListId: null,
+        thirdPartyId: null,
+        negativeStockPolicy: NegativeStock.Blocked,
+        defaultCostCenterId: null,
+        deliveryOrderMode: 1,
+        returnWarehouseId: null,
+        purpose: Purpose.Regular,
+      }
+    : {
+        kind: w.kind,
+        code: w.code,
+        name: w.name,
+        locationId: w.locationId ?? null,
+        valuationBasis: w.valuationBasis,
+        retailPriceListId: w.retailPriceListId ?? null,
+        thirdPartyId: w.thirdPartyId ?? null,
+        negativeStockPolicy: w.negativeStockPolicy,
+        defaultCostCenterId: w.defaultCostCenterId ?? null,
+        deliveryOrderMode: w.deliveryOrderMode,
+        returnWarehouseId: w.returnWarehouseId ?? null,
+        purpose: w.purpose,
+      };
 }
 
 /** Corpul cererii de salvare: partenerul doar la custodie si la terti, locatia doar la tipurile cu locatie, lista de preturi doar la amanunt. */
@@ -314,7 +431,13 @@ export function toWarehouseBody(values: WarehouseValues, w: WarehouseDetail | un
   };
 }
 
-function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
+function WarehouseForm({
+  warehouse,
+  lookups,
+  canManage,
+  onSaved,
+  onCancel,
+}: {
   readonly warehouse: WarehouseDetail | undefined;
   readonly lookups: WarehouseLookups;
   readonly canManage: boolean;
@@ -349,32 +472,46 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
     () => (thirdPartyId == null ? undefined : { value: String(thirdPartyId), text: thirdPartyName ?? '' }),
     [thirdPartyId, thirdPartyName],
   );
-  const deliveryModes = useMemo<Option[]>(() => [
-    { value: '0', text: t('inv.delivery.direct') }, { value: '1', text: t('inv.delivery.both') }, { value: '2', text: t('inv.delivery.order') },
-  ], []);
-  const purposes = useMemo<Option[]>(() => [
-    { value: String(Purpose.Regular), text: t('inv.purpose.regular') }, { value: String(Purpose.CustomerReturns), text: t('inv.purpose.returns') },
-    { value: String(Purpose.DepositPackaging), text: t('inv.purpose.packaging') },
-  ], []);
+  const deliveryModes = useMemo<Option[]>(
+    () => [
+      { value: '0', text: t('inv.delivery.direct') },
+      { value: '1', text: t('inv.delivery.both') },
+      { value: '2', text: t('inv.delivery.order') },
+    ],
+    [],
+  );
+  const purposes = useMemo<Option[]>(
+    () => [
+      { value: String(Purpose.Regular), text: t('inv.purpose.regular') },
+      { value: String(Purpose.CustomerReturns), text: t('inv.purpose.returns') },
+      { value: String(Purpose.DepositPackaging), text: t('inv.purpose.packaging') },
+    ],
+    [],
+  );
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    try {
-      const saved = await inventoryApi.saveWarehouse(toWarehouseBody(values, warehouse));
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, fields);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      try {
+        const saved = await inventoryApi.saveWarehouse(toWarehouseBody(values, warehouse));
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
+        notify(t('common.saved'));
+        onSaved(saved.id);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, fields);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
-  const info = warehouse === undefined ? undefined
-    : t('common.lastChanged', { name: warehouse.modifiedByName ?? '', date: formatDate(new Date(warehouse.modifiedAt ?? warehouse.createdAt)) });
+  const info =
+    warehouse === undefined
+      ? undefined
+      : t('common.lastChanged', { name: warehouse.modifiedByName ?? '', date: formatDate(new Date(warehouse.modifiedAt ?? warehouse.createdAt)) });
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)} aria-label={isNew ? t('inv.warehouses.newTitle') : warehouse.code}>
       {isNew && <h2 className="form-title">{t('inv.warehouses.newTitle')}</h2>}
@@ -385,11 +522,20 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
           name="kind"
           render={({ field }) => (
             <div className="field">
-              <span className="label" id="wh-kind-label">{t('inv.field.kind')} *</span>
+              <span className="label" id="wh-kind-label">
+                {t('inv.field.kind')} *
+              </span>
               <div className="segmented four" role="radiogroup" aria-labelledby="wh-kind-label">
                 {(transit ? [WarehouseKind.Transit] : creatableKinds).map((value) => (
-                  <button key={value} type="button" role="radio" aria-checked={field.value === value} className={field.value === value ? 'on' : ''}
-                    disabled={locked || transit} onClick={() => field.onChange(value)}>
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={field.value === value}
+                    className={field.value === value ? 'on' : ''}
+                    disabled={locked || transit}
+                    onClick={() => field.onChange(value)}
+                  >
                     {t(kindLabel(value))}
                   </button>
                 ))}
@@ -401,12 +547,25 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
           <TextField control={form.control} name="code" label={`${t('inv.field.code')} *`} upper disabled={locked} />
           <TextField control={form.control} name="name" label={`${t('inv.field.name')} *`} className="span2" />
           {usesLocation(kind) && (
-            <SelectField control={form.control} name="locationId" label={t('inv.field.location')} options={locations}
-              allowEmpty={t(locations.length === 0 ? 'inv.field.noLocations' : 'inv.field.locationInDepots')} numeric className="span2" />
+            <SelectField
+              control={form.control}
+              name="locationId"
+              label={t('inv.field.location')}
+              options={locations}
+              allowEmpty={t(locations.length === 0 ? 'inv.field.noLocations' : 'inv.field.locationInDepots')}
+              numeric
+              className="span2"
+            />
           )}
           {usesThirdParty(kind) && (
-            <SearchSelectField control={form.control} name="thirdPartyId" label={`${t('inv.field.thirdParty')} *`} className="span2" current={thirdParty}
-              search={searchPartners} />
+            <SearchSelectField
+              control={form.control}
+              name="thirdPartyId"
+              label={`${t('inv.field.thirdParty')} *`}
+              className="span2"
+              current={thirdParty}
+              search={searchPartners}
+            />
           )}
           {kind === WarehouseKind.Store && (
             <Controller
@@ -414,11 +573,20 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
               name="valuationBasis"
               render={({ field }) => (
                 <div className="field">
-                  <span className="label" id="wh-basis-label">{t('inv.field.basis')}</span>
+                  <span className="label" id="wh-basis-label">
+                    {t('inv.field.basis')}
+                  </span>
                   <div className="segmented two" role="radiogroup" aria-labelledby="wh-basis-label">
                     {[ValuationBasis.Cost, ValuationBasis.RetailPrice].map((value) => (
-                      <button key={value} type="button" role="radio" aria-checked={field.value === value} className={field.value === value ? 'on' : ''}
-                        disabled={locked} onClick={() => field.onChange(value)}>
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={field.value === value}
+                        className={field.value === value ? 'on' : ''}
+                        disabled={locked}
+                        onClick={() => field.onChange(value)}
+                      >
                         {t(value === ValuationBasis.Cost ? 'inv.basis.cost' : 'inv.basis.retail')}
                       </button>
                     ))}
@@ -428,14 +596,24 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
             />
           )}
           {kind === WarehouseKind.Store && basis === ValuationBasis.RetailPrice && (
-            <Controller control={form.control} name="retailPriceListId" render={({ field, fieldState }) => (
-              <label className="field">
-                <span className="label">{t('inv.field.priceList')} *</span>
-                <input className="cell-input" inputMode="numeric" value={field.value ?? ''} disabled={locked} aria-invalid={fieldState.error !== undefined}
-                  onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))} />
-                {fieldState.error !== undefined && <span className="error">{fieldState.error.message}</span>}
-              </label>
-            )} />
+            <Controller
+              control={form.control}
+              name="retailPriceListId"
+              render={({ field, fieldState }) => (
+                <label className="field">
+                  <span className="label">{t('inv.field.priceList')} *</span>
+                  <input
+                    className="cell-input"
+                    inputMode="numeric"
+                    value={field.value ?? ''}
+                    disabled={locked}
+                    aria-invalid={fieldState.error !== undefined}
+                    onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                  />
+                  {fieldState.error !== undefined && <span className="error">{fieldState.error.message}</span>}
+                </label>
+              )}
+            />
           )}
           {allowsNegativeStock(kind) && (
             <Controller
@@ -443,11 +621,19 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
               name="negativeStockPolicy"
               render={({ field }) => (
                 <div className="field">
-                  <span className="label" id="wh-neg-label">{t('inv.field.negative')}</span>
+                  <span className="label" id="wh-neg-label">
+                    {t('inv.field.negative')}
+                  </span>
                   <div className="segmented two" role="radiogroup" aria-labelledby="wh-neg-label">
                     {[NegativeStock.Blocked, NegativeStock.AllowedWithWarning].map((value) => (
-                      <button key={value} type="button" role="radio" aria-checked={field.value === value} className={field.value === value ? 'on' : ''}
-                        onClick={() => field.onChange(value)}>
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={field.value === value}
+                        className={field.value === value ? 'on' : ''}
+                        onClick={() => field.onChange(value)}
+                      >
                         {t(value === NegativeStock.Blocked ? 'inv.negative.blocked' : 'inv.negative.allowed')}
                       </button>
                     ))}
@@ -457,14 +643,24 @@ function WarehouseForm({ warehouse, lookups, canManage, onSaved, onCancel }: {
               )}
             />
           )}
-          <SelectField control={form.control} name="defaultCostCenterId" label={t('inv.field.costCenter')} options={costCenters}
-            allowEmpty={t('common.none')} numeric />
+          <SelectField
+            control={form.control}
+            name="defaultCostCenterId"
+            label={t('inv.field.costCenter')}
+            options={costCenters}
+            allowEmpty={t('common.none')}
+            numeric
+          />
           <SelectField control={form.control} name="deliveryOrderMode" label={t('inv.field.delivery')} options={deliveryModes} numeric />
-          {kind === WarehouseKind.Depot && (
-            <SelectField control={form.control} name="purpose" label={t('inv.field.purpose')} options={purposes} numeric />
-          )}
-          <SelectField control={form.control} name="returnWarehouseId" label={t('inv.field.returnWarehouse')} options={returns}
-            allowEmpty={t('common.none')} numeric />
+          {kind === WarehouseKind.Depot && <SelectField control={form.control} name="purpose" label={t('inv.field.purpose')} options={purposes} numeric />}
+          <SelectField
+            control={form.control}
+            name="returnWarehouseId"
+            label={t('inv.field.returnWarehouse')}
+            options={returns}
+            allowEmpty={t('common.none')}
+            numeric
+          />
         </div>
         <div className="banner dashed">{t('inv.hint.locked')}</div>
       </fieldset>

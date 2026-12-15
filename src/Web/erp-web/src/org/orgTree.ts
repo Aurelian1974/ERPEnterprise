@@ -30,24 +30,56 @@ export interface TreeFilter {
 
 export const nodeId = (kind: NodeKind, id: number) => `${kind.charAt(0)}-${id}`;
 
-const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('ro-RO');
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('ro-RO');
 
 /** Nodurile vizibile dupa filtre; un nod care se potriveste cautarii isi arata stramosii (expandati). */
 export function buildTree(tree: OrgTree, filter: TreeFilter, locationTypeName: (type: number) => string): TreeNode[] {
   const parentCompanies = new Set(tree.groups.map((g) => g.parentCompanyId).filter((id): id is number => id !== null));
   const all: TreeNode[] = [
-    ...tree.groups.map((g) => node('group', g.id, g.parentGroupId === null ? undefined : nodeId('group', g.parentGroupId), undefined, g.code, g.name, 'grup', g.isActive)),
+    ...tree.groups.map((g) =>
+      node('group', g.id, g.parentGroupId === null ? undefined : nodeId('group', g.parentGroupId), undefined, g.code, g.name, 'grup', g.isActive),
+    ),
     ...tree.companies.map((c) => ({
-      ...node('company', c.id, c.groupId === null ? undefined : nodeId('group', c.groupId), c.id, c.code, c.name, (c.vatPayer ? 'RO' : '') + c.fiscalCode, c.isActive),
+      ...node(
+        'company',
+        c.id,
+        c.groupId === null ? undefined : nodeId('group', c.groupId),
+        c.id,
+        c.code,
+        c.name,
+        (c.vatPayer ? 'RO' : '') + c.fiscalCode,
+        c.isActive,
+      ),
       isGroupParent: parentCompanies.has(c.id),
     })),
     // Punctul de lucru al unei sucursale sta sub ea (02.01, 3.1.1); sucursala isi arata tipul langa cod.
     ...tree.branches.map((b) =>
-      node('branch', b.id, b.parentBranchId === null ? nodeId('company', b.companyId) : nodeId('branch', b.parentBranchId), b.companyId, b.code, b.name,
-        b.branchKind === 1 ? `${t('branch.kind.1').toLocaleLowerCase('ro-RO')} · ${b.code}` : b.code, b.isActive),
+      node(
+        'branch',
+        b.id,
+        b.parentBranchId === null ? nodeId('company', b.companyId) : nodeId('branch', b.parentBranchId),
+        b.companyId,
+        b.code,
+        b.name,
+        b.branchKind === 1 ? `${t('branch.kind.1').toLocaleLowerCase('ro-RO')} · ${b.code}` : b.code,
+        b.isActive,
+      ),
     ),
     ...tree.locations.map((l) =>
-      node('location', l.id, l.branchId === null ? nodeId('company', l.companyId) : nodeId('branch', l.branchId), l.companyId, l.code, l.name, locationTypeName(l.locationType), l.isActive),
+      node(
+        'location',
+        l.id,
+        l.branchId === null ? nodeId('company', l.companyId) : nodeId('branch', l.branchId),
+        l.companyId,
+        l.code,
+        l.name,
+        locationTypeName(l.locationType),
+        l.isActive,
+      ),
     ),
   ];
 
@@ -94,8 +126,30 @@ export function buildTree(tree: OrgTree, filter: TreeFilter, locationTypeName: (
 const kindRank: Record<NodeKind, number> = { company: 1, branch: 2, location: 3, group: 4 };
 const sortKey = (n: TreeNode) => (n.isGroupParent ? 0 : kindRank[n.kind]);
 
-function node(kind: NodeKind, id: number, parentId: string | undefined, companyId: number | undefined, code: string, name: string, detail: string, isActive: boolean): TreeNode {
-  return { id: nodeId(kind, id), parentId, kind, entityId: id, companyId, code, name, detail, isActive, isGroupParent: false, hasChildren: false, expanded: true };
+function node(
+  kind: NodeKind,
+  id: number,
+  parentId: string | undefined,
+  companyId: number | undefined,
+  code: string,
+  name: string,
+  detail: string,
+  isActive: boolean,
+): TreeNode {
+  return {
+    id: nodeId(kind, id),
+    parentId,
+    kind,
+    entityId: id,
+    companyId,
+    code,
+    name,
+    detail,
+    isActive,
+    isGroupParent: false,
+    hasChildren: false,
+    expanded: true,
+  };
 }
 
 /** Numarul de noduri pe tip (subtitlul ecranului). */

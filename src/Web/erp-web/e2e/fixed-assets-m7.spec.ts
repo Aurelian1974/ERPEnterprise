@@ -67,12 +67,25 @@ async function firstSignInWithTwoFactor(page: Page, userName: string, temporary:
 /** Seria implicita a inventarierilor pe anul curent (baza E2E nu o are), creata daca lipseste. */
 async function countSeries(page: Page, headers: Record<string, string>, year: number) {
   const listed = (await (await page.request.get(`/api/core/companies/${String(company)}/number-series?year=${String(year)}`, { headers })).json()) as {
-    documentTypeCode: string; branchId: number | null; isDefault: boolean; closedAt: string | null;
+    documentTypeCode: string;
+    branchId: number | null;
+    isDefault: boolean;
+    closedAt: string | null;
   }[];
   if (listed.some((x) => x.documentTypeCode === 'FixedAssets.AssetCount' && x.branchId === null && x.isDefault && x.closedAt === null)) return;
   await post(page, headers, `/api/core/companies/${String(company)}/number-series`, {
-    id: null, companyId: company, branchId: null, documentTypeCode: 'FixedAssets.AssetCount', prefix: 'E2EINV', year, nextNumber: 1, padding: 6,
-    isFiscal: false, isDefault: true, autoRollover: true, rowVersion: null,
+    id: null,
+    companyId: company,
+    branchId: null,
+    documentTypeCode: 'FixedAssets.AssetCount',
+    prefix: 'E2EINV',
+    year,
+    nextNumber: 1,
+    padding: 6,
+    isFiscal: false,
+    isDefault: true,
+    autoRollover: true,
+    rowVersion: null,
   });
 }
 
@@ -82,55 +95,141 @@ async function countSeries(page: Page, headers: Record<string, string>, year: nu
  */
 async function inventoryUser(page: Page, headers: Record<string, string>, suffix: string): Promise<{ employeeId: number; userName: string; password: string }> {
   const employee = await post<{ id: number }>(page, headers, '/api/core/employees', {
-    id: null, companyId: company, branchId: null, employeeNo: `E2E-M7-${suffix}`, firstName: 'Ana', lastName: 'Inventar', department: null,
-    jobTitle: 'Președinte comisie', workEmail: null, phone: null, hireDate: null, leaveDate: null, isActive: true, rowVersion: null,
+    id: null,
+    companyId: company,
+    branchId: null,
+    employeeNo: `E2E-M7-${suffix}`,
+    firstName: 'Ana',
+    lastName: 'Inventar',
+    department: null,
+    jobTitle: 'Președinte comisie',
+    workEmail: null,
+    phone: null,
+    hireDate: null,
+    leaveDate: null,
+    isActive: true,
+    rowVersion: null,
   });
   const lookups = (await (await page.request.get('/api/core/users/lookups', { headers })).json()) as { roles: { id: number; code: string }[] };
   const role = lookups.roles.find((r) => r.code === 'MEMBRU_COMISIE');
   expect(role, 'rolul MEMBRU_COMISIE există').toBeDefined();
   const userName = `e2e.inv.${suffix.toLowerCase()}`;
   const saved = await post<{ temporaryPassword: string | null }>(page, headers, '/api/core/users', {
-    id: null, userName, kind: 1, employeeId: employee.id, firstName: 'Ana', lastName: 'Inventar', email: null, phone: null, externalAccessType: null,
-    externalPartnerId: null, sponsorUserId: null, accessReason: null, validFrom: null, validUntil: null, language: 'ro', lastCompanyId: company,
-    isActive: true, rowVersion: null, roles: [{ roleId: role?.id, companyId: company }],
+    id: null,
+    userName,
+    kind: 1,
+    employeeId: employee.id,
+    firstName: 'Ana',
+    lastName: 'Inventar',
+    email: null,
+    phone: null,
+    externalAccessType: null,
+    externalPartnerId: null,
+    sponsorUserId: null,
+    accessReason: null,
+    validFrom: null,
+    validUntil: null,
+    language: 'ro',
+    lastCompanyId: company,
+    isActive: true,
+    rowVersion: null,
+    roles: [{ roleId: role?.id, companyId: company }],
   });
   expect(saved.temporaryPassword, 'parola temporară a utilizatorului nou').toBeTruthy();
   return { employeeId: employee.id, userName, password: saved.temporaryPassword ?? '' };
 }
 
-test('inventarul pornește, se scanează pe telefon, lipsa se rezolvă, se validează și se închide; ecranele M7 pentru verificarea vizuală', async ({ page, browser }) => {
+test('inventarul pornește, se scanează pe telefon, lipsa se rezolvă, se validează și se închide; ecranele M7 pentru verificarea vizuală', async ({
+  page,
+  browser,
+}) => {
   const headers = await apiHeaders(page);
   const suffix = Date.now().toString(36).toUpperCase().slice(-6);
   const member = await inventoryUser(page, headers, suffix);
   const locationCode = `INV${suffix}`;
   const location = await post<{ id: number }>(page, headers, `/api/core/companies/${String(company)}/locations`, {
-    id: null, companyId: company, branchId: null, code: locationCode, name: `Depozit inventar E2E ${suffix}`, locationType: 1, address: 'Str. Fabricii 1', city: 'Cluj-Napoca',
-    countyCode: 'CJ', countryCode: 'RO', postalCode: null, isActive: true, rowVersion: null,
+    id: null,
+    companyId: company,
+    branchId: null,
+    code: locationCode,
+    name: `Depozit inventar E2E ${suffix}`,
+    locationType: 1,
+    address: 'Str. Fabricii 1',
+    city: 'Cluj-Napoca',
+    countyCode: 'CJ',
+    countryCode: 'RO',
+    postalCode: null,
+    isActive: true,
+    rowVersion: null,
   });
   const owner = await post<{ id: number }>(page, headers, '/api/core/partners', {
-    id: null, code: `BI${suffix}`, name: `Închirieri Inventar E2E ${suffix} SRL`, partnerType: 1, fiscalCode: newFiscalCode(), isCustomer: false,
-    isSupplier: true, partnerGroupId: null, vatPayer: true, vatOnCollection: false, anafInactive: false, tradeRegisterNo: null, address: 'Str. Morii 3',
-    city: 'Cluj-Napoca', countyCode: 'CJ', countryCode: 'RO', postalCode: null, phone: null, email: null, intraGroupCompanyId: null, isActive: true,
+    id: null,
+    code: `BI${suffix}`,
+    name: `Închirieri Inventar E2E ${suffix} SRL`,
+    partnerType: 1,
+    fiscalCode: newFiscalCode(),
+    isCustomer: false,
+    isSupplier: true,
+    partnerGroupId: null,
+    vatPayer: true,
+    vatOnCollection: false,
+    anafInactive: false,
+    tradeRegisterNo: null,
+    address: 'Str. Morii 3',
+    city: 'Cluj-Napoca',
+    countyCode: 'CJ',
+    countryCode: 'RO',
+    postalCode: null,
+    phone: null,
+    email: null,
+    intraGroupCompanyId: null,
+    isActive: true,
     rowVersion: null,
   });
   const today = new Date().toISOString().slice(0, 10);
   await countSeries(page, headers, Number(today.slice(0, 4)));
-  const goods = async (number: string, name: string) => post<{ id: number }>(page, headers, '/api/fixed-assets/third-party-assets', {
-    id: null, kind: 1, inventoryNumber: number, name, ownerPartnerId: owner.id, contractNumber: `CT-${suffix}`, contractStart: null, contractEnd: null,
-    declaredValue: 12000, locationId: location.id, employeeId: null, receivedOn: today, notes: null, rowVersion: null,
-  });
+  const goods = async (number: string, name: string) =>
+    post<{ id: number }>(page, headers, '/api/fixed-assets/third-party-assets', {
+      id: null,
+      kind: 1,
+      inventoryNumber: number,
+      name,
+      ownerPartnerId: owner.id,
+      contractNumber: `CT-${suffix}`,
+      contractStart: null,
+      contractEnd: null,
+      declaredValue: 12000,
+      locationId: location.id,
+      employeeId: null,
+      receivedOn: today,
+      notes: null,
+      rowVersion: null,
+    });
   const found = `TF${suffix}`;
   const missing = `TL${suffix}`;
   await goods(found, `Stivuitor închiriat ${suffix}`);
   await goods(missing, `Transpalet închiriat ${suffix}`);
 
-  const lookups = (await (await page.request.get('/api/fixed-assets/document-lookups', { headers })).json()) as { transactions: { id: number; code: string }[] };
+  const lookups = (await (await page.request.get('/api/fixed-assets/document-lookups', { headers })).json()) as {
+    transactions: { id: number; code: string }[];
+  };
   const transaction = lookups.transactions.find((x) => x.code === 'INV-ANUAL');
   expect(transaction, JSON.stringify(lookups.transactions.map((x) => x.code))).toBeDefined();
   const count = await post<{ id: number }>(page, headers, '/api/fixed-assets/asset-counts', {
-    id: null, transactionTypeId: transaction?.id, countDate: today, dueDate: null, includeAssets: false, includeInUse: false, includeThirdParty: true,
-    decisionReference: `Decizia E2E ${suffix}`, notes: null, locationIds: [location.id], groupIds: [],
-    committees: [{ committeeNo: 1, name: 'Comisia centrală', isCentral: true, members: [{ employeeId: member.employeeId, isChair: true }], locationIds: [location.id] }],
+    id: null,
+    transactionTypeId: transaction?.id,
+    countDate: today,
+    dueDate: null,
+    includeAssets: false,
+    includeInUse: false,
+    includeThirdParty: true,
+    decisionReference: `Decizia E2E ${suffix}`,
+    notes: null,
+    locationIds: [location.id],
+    groupIds: [],
+    committees: [
+      { committeeNo: 1, name: 'Comisia centrală', isCentral: true, members: [{ employeeId: member.employeeId, isChair: true }], locationIds: [location.id] },
+    ],
     rowVersion: null,
   });
 
@@ -183,8 +282,11 @@ test('inventarul pornește, se scanează pe telefon, lipsa se rezolvă, se valid
   await page.screenshot({ path: `${shots}/m7-03-inchis.png`, fullPage: true });
 
   // m7-04…m7-07: rapoartele și tabloul de bord, pentru verificarea vizuală.
-  for (const [path, shot] of [['/mijloace-fixe/rapoarte', 'm7-05-rapoarte'], ['/mijloace-fixe/tablou-de-bord', 'm7-07-tablou-de-bord'],
-    ['/mijloace-fixe/inventarieri', 'm7-01-lista']] as const) {
+  for (const [path, shot] of [
+    ['/mijloace-fixe/rapoarte', 'm7-05-rapoarte'],
+    ['/mijloace-fixe/tablou-de-bord', 'm7-07-tablou-de-bord'],
+    ['/mijloace-fixe/inventarieri', 'm7-01-lista'],
+  ] as const) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     await page.waitForLoadState('networkidle');

@@ -13,7 +13,18 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { AllocationTable } from './PartnerFinancePage';
-import { kindLabel, pairAllocations, proposeCombinations, proposeFifo, Role, settlementKeys, smallRemainders, useOpenItems, usePartnerAllocations, type OpenItem } from './settlementApi';
+import {
+  kindLabel,
+  pairAllocations,
+  proposeCombinations,
+  proposeFifo,
+  Role,
+  settlementKeys,
+  smallRemainders,
+  useOpenItems,
+  usePartnerAllocations,
+  type OpenItem,
+} from './settlementApi';
 import { LoadError } from '../components/LoadError';
 
 async function searchPartners(text: string): Promise<Option[]> {
@@ -52,7 +63,9 @@ export function AllocationPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.allocation')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.settlements')} › {t('menu.allocation')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('settle.alloc.title')}</h1>
@@ -63,24 +76,50 @@ export function AllocationPage() {
         <div className="toolbar-row">
           <div className="alloc-partner">
             {(initial === null || current.data !== undefined) && (
-              <SearchSelectField control={form.control} name="partnerId" label={t('settle.col.partner')} search={searchPartners}
-                current={current.data === undefined ? undefined : { value: String(current.data.id), text: current.data.name }} />
+              <SearchSelectField
+                control={form.control}
+                name="partnerId"
+                label={t('settle.col.partner')}
+                search={searchPartners}
+                current={current.data === undefined ? undefined : { value: String(current.data.id), text: current.data.name }}
+              />
             )}
           </div>
           <div className="chips-row" role="group" aria-label={t('settle.col.role')}>
             {[Role.Customer, Role.Supplier].map((r) => (
-              <button key={r} type="button" className={role === r ? 'chip on' : 'chip'} aria-pressed={role === r}
-                onClick={() => { setRole(r); choose({ rol: r, ...(partnerId === undefined ? {} : { partener: partnerId }) }); }}>
+              <button
+                key={r}
+                type="button"
+                className={role === r ? 'chip on' : 'chip'}
+                aria-pressed={role === r}
+                onClick={() => {
+                  setRole(r);
+                  choose({ rol: r, ...(partnerId === undefined ? {} : { partener: partnerId }) });
+                }}
+              >
                 {t(r === Role.Customer ? 'settle.alloc.asCustomer' : 'settle.alloc.asSupplier')}
               </button>
             ))}
           </div>
         </div>
-        {partnerId === undefined ? <p className="muted">{t('settle.alloc.pick')}</p>
-          : items.isError ? <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
-            : items.data === undefined ? <p className="muted" role="status">{t('app.loading')}</p>
-              : <Workbench key={`${partnerId}-${role}-${items.dataUpdatedAt}`} partnerId={partnerId} role={role} items={items.data}
-                canAllocate={user.permissions.includes('Fin.Allocation.Manage')} canWriteOff={user.permissions.includes('Fin.WriteOff.Create')} />}
+        {partnerId === undefined ? (
+          <p className="muted">{t('settle.alloc.pick')}</p>
+        ) : items.isError ? (
+          <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
+        ) : items.data === undefined ? (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        ) : (
+          <Workbench
+            key={`${partnerId}-${role}-${items.dataUpdatedAt}`}
+            partnerId={partnerId}
+            role={role}
+            items={items.data}
+            canAllocate={user.permissions.includes('Fin.Allocation.Manage')}
+            canWriteOff={user.permissions.includes('Fin.WriteOff.Create')}
+          />
+        )}
       </section>
       {partnerId !== undefined && allocations.data !== undefined && allocations.data.length > 0 && (
         <section className="card">
@@ -92,8 +131,19 @@ export function AllocationPage() {
   );
 }
 
-function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { readonly partnerId: number; readonly role: number;
-  readonly items: readonly OpenItem[]; readonly canAllocate: boolean; readonly canWriteOff: boolean }) {
+function Workbench({
+  partnerId,
+  role,
+  items,
+  canAllocate,
+  canWriteOff,
+}: {
+  readonly partnerId: number;
+  readonly role: number;
+  readonly items: readonly OpenItem[];
+  readonly canAllocate: boolean;
+  readonly canWriteOff: boolean;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const debits = items.filter((i) => Number(i.openAmount) > 0);
@@ -143,8 +193,7 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
 
   const take = (list: readonly OpenItem[]) => list.filter((i) => picked.has(i.openItemId)).map((i) => ({ id: i.openItemId, amount: amountOf(i.openItemId) }));
   const plannedPairs = pairAllocations(take(debits), take(credits));
-  const small = canWriteOff && threshold.data !== undefined
-    ? smallRemainders(items, [...picked.keys()], plannedPairs, Number(threshold.data)) : [];
+  const small = canWriteOff && threshold.data !== undefined ? smallRemainders(items, [...picked.keys()], plannedPairs, Number(threshold.data)) : [];
 
   const allocate = async (confirm = false) => {
     setError(undefined);
@@ -155,11 +204,22 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
     }
     setBusy(true);
     try {
-      unwrap(await api.POST('/api/finance/allocations', { body: { partnerId, role, confirmWarnings: confirm,
-        pairs: pairs.map((p) => ({ debitOpenItemId: p.debitId, creditOpenItemId: p.creditId, amount: p.amount.toFixed(2) })) } }));
+      unwrap(
+        await api.POST('/api/finance/allocations', {
+          body: {
+            partnerId,
+            role,
+            confirmWarnings: confirm,
+            pairs: pairs.map((p) => ({ debitOpenItemId: p.debitId, creditOpenItemId: p.creditId, amount: p.amount.toFixed(2) })),
+          },
+        }),
+      );
       if (adjust && small.length > 0) {
-        unwrap(await api.POST('/api/finance/write-offs', { body: { reason, note: null, documentDate: null,
-          items: small.map((r) => ({ openItemId: r.id, amount: r.amount.toFixed(2) })) } }));
+        unwrap(
+          await api.POST('/api/finance/write-offs', {
+            body: { reason, note: null, documentDate: null, items: small.map((r) => ({ openItemId: r.id, amount: r.amount.toFixed(2) })) },
+          }),
+        );
       }
       notify(t(adjust && small.length > 0 ? 'settle.alloc.adjusted' : 'settle.alloc.done', { count: pairs.length }));
       setPicked(new Map());
@@ -177,23 +237,55 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
 
   const difference = Math.round((debitTotal - creditTotal) * 100) / 100;
   return (
-    <div onKeyDown={(e) => { if (e.key === 'F9' && canAllocate) { e.preventDefault(); void allocate(); } }}>
+    <div
+      onKeyDown={(e) => {
+        if (e.key === 'F9' && canAllocate) {
+          e.preventDefault();
+          void allocate();
+        }
+      }}
+    >
       <div className="alloc-grid">
-        <Side title={t(role === Role.Customer ? 'settle.alloc.debitCustomer' : 'settle.alloc.debitSupplier')} items={debits} picked={picked} onToggle={toggle}
-          onAmount={setAmount} total={debitTotal} open={openTotal(debits)} disabled={!canAllocate} />
-        <Side title={t(role === Role.Customer ? 'settle.alloc.creditCustomer' : 'settle.alloc.creditSupplier')} items={credits} picked={picked} onToggle={toggle}
-          onAmount={setAmount} total={creditTotal} open={openTotal(credits)} disabled={!canAllocate} />
+        <Side
+          title={t(role === Role.Customer ? 'settle.alloc.debitCustomer' : 'settle.alloc.debitSupplier')}
+          items={debits}
+          picked={picked}
+          onToggle={toggle}
+          onAmount={setAmount}
+          total={debitTotal}
+          open={openTotal(debits)}
+          disabled={!canAllocate}
+        />
+        <Side
+          title={t(role === Role.Customer ? 'settle.alloc.creditCustomer' : 'settle.alloc.creditSupplier')}
+          items={credits}
+          picked={picked}
+          onToggle={toggle}
+          onAmount={setAmount}
+          total={creditTotal}
+          open={openTotal(credits)}
+          disabled={!canAllocate}
+        />
       </div>
       {picked.size > 0 && difference !== 0 && (
-        <div className="banner warn">{t('settle.alloc.difference', { amount: formatAmount(Math.abs(difference).toFixed(2)),
-          side: t(difference > 0 ? 'settle.col.debit' : 'settle.col.credit') })}</div>
+        <div className="banner warn">
+          {t('settle.alloc.difference', {
+            amount: formatAmount(Math.abs(difference).toFixed(2)),
+            side: t(difference > 0 ? 'settle.col.debit' : 'settle.col.credit'),
+          })}
+        </div>
       )}
       {small.length > 0 && (
         <div className="write-off-box">
           {small.map((r) => (
-            <label key={r.id} className="check"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
-              {t('settle.alloc.writeOff', { amount: formatAmount(r.amount.toFixed(2)), document: r.documentNo, reason: t(reason === 1 ? 'settle.reason.1'
-                : reason === 2 ? 'settle.reason.2' : 'settle.reason.3') })}</label>
+            <label key={r.id} className="check">
+              <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
+              {t('settle.alloc.writeOff', {
+                amount: formatAmount(r.amount.toFixed(2)),
+                document: r.documentNo,
+                reason: t(reason === 1 ? 'settle.reason.1' : reason === 2 ? 'settle.reason.2' : 'settle.reason.3'),
+              })}
+            </label>
           ))}
           <select className="cell-input" value={reason} aria-label={t('settle.alloc.writeOffReason')} onChange={(e) => setReason(Number(e.target.value))}>
             <option value={1}>{t('settle.reason.1')}</option>
@@ -205,12 +297,19 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
       )}
       {suggestions !== undefined && (
         <div className="banner info" role="status">
-          {suggestions.length === 0 ? t('settle.alloc.noCombinations') : (
+          {suggestions.length === 0 ? (
+            t('settle.alloc.noCombinations')
+          ) : (
             <ul>
               {suggestions.map((p) => (
                 <li key={p.creditId}>
-                  {t('settle.alloc.combination', { credit: items.find((i) => i.openItemId === p.creditId)?.documentNo ?? '', documents: p.debitIds.map((id) => items.find((i) => i.openItemId === id)?.documentNo ?? '').join(', ') })}{' '}
-                  <button type="button" className="btn ghost small" onClick={() => apply(p)}>{t('settle.alloc.applyCombination')}</button>
+                  {t('settle.alloc.combination', {
+                    credit: items.find((i) => i.openItemId === p.creditId)?.documentNo ?? '',
+                    documents: p.debitIds.map((id) => items.find((i) => i.openItemId === id)?.documentNo ?? '').join(', '),
+                  })}{' '}
+                  <button type="button" className="btn ghost small" onClick={() => apply(p)}>
+                    {t('settle.alloc.applyCombination')}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -220,31 +319,65 @@ function Workbench({ partnerId, role, items, canAllocate, canWriteOff }: { reado
       <ErrorBanner message={error} />
       {canAllocate && (
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={fifo}>{t('settle.alloc.fifo')}</button>
-          <button type="button" className="btn ghost" onClick={suggest}>{t('settle.alloc.suggest')}</button>
-          <button type="button" className="btn ghost" disabled={picked.size === 0} onClick={() => setPicked(new Map())}>{t('settle.alloc.clear')}</button>
-          <button type="button" className="btn primary" disabled={busy || picked.size === 0} onClick={() => void allocate()}>{t('settle.alloc.allocate')}</button>
+          <button type="button" className="btn ghost" onClick={fifo}>
+            {t('settle.alloc.fifo')}
+          </button>
+          <button type="button" className="btn ghost" onClick={suggest}>
+            {t('settle.alloc.suggest')}
+          </button>
+          <button type="button" className="btn ghost" disabled={picked.size === 0} onClick={() => setPicked(new Map())}>
+            {t('settle.alloc.clear')}
+          </button>
+          <button type="button" className="btn primary" disabled={busy || picked.size === 0} onClick={() => void allocate()}>
+            {t('settle.alloc.allocate')}
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-function Side({ title, items, picked, onToggle, onAmount, total, open, disabled }: { readonly title: string; readonly items: readonly OpenItem[];
-  readonly picked: ReadonlyMap<number, string>; readonly onToggle: (item: OpenItem) => void; readonly onAmount: (id: number, value: string) => void;
-  readonly total: number; readonly open: number; readonly disabled: boolean }) {
+function Side({
+  title,
+  items,
+  picked,
+  onToggle,
+  onAmount,
+  total,
+  open,
+  disabled,
+}: {
+  readonly title: string;
+  readonly items: readonly OpenItem[];
+  readonly picked: ReadonlyMap<number, string>;
+  readonly onToggle: (item: OpenItem) => void;
+  readonly onAmount: (id: number, value: string) => void;
+  readonly total: number;
+  readonly open: number;
+  readonly disabled: boolean;
+}) {
   return (
     <div className="alloc-side">
-      <h3 className="section-title">{title} <span className="muted small">{t('settle.alloc.openCount', { count: items.length })}</span></h3>
-      {items.length === 0 ? <p className="muted">{t('settle.alloc.none')}</p> : (
+      <h3 className="section-title">
+        {title} <span className="muted small">{t('settle.alloc.openCount', { count: items.length })}</span>
+      </h3>
+      {items.length === 0 ? (
+        <p className="muted">{t('settle.alloc.none')}</p>
+      ) : (
         <table className="partner-list cash-list">
           <thead>
             <tr>
-              <th scope="col"><span className="sr-only">{t('settle.alloc.pickColumn')}</span></th>
+              <th scope="col">
+                <span className="sr-only">{t('settle.alloc.pickColumn')}</span>
+              </th>
               <th scope="col">{t('settle.col.document')}</th>
               <th scope="col">{t('settle.col.due')}</th>
-              <th scope="col" className="num">{t('settle.col.open')}</th>
-              <th scope="col" className="num">{t('settle.alloc.amount')}</th>
+              <th scope="col" className="num">
+                {t('settle.col.open')}
+              </th>
+              <th scope="col" className="num">
+                {t('settle.alloc.amount')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -252,14 +385,38 @@ function Side({ title, items, picked, onToggle, onAmount, total, open, disabled 
               const on = picked.has(i.openItemId);
               return (
                 <tr key={i.openItemId} className={on ? 'picked' : undefined}>
-                  <td><input type="checkbox" checked={on} disabled={disabled} aria-label={t('settle.alloc.pickItem', { document: i.documentNo })}
-                    onChange={() => onToggle(i)} /></td>
-                  <td><div className="strong">{i.documentNo}</div>
-                    <div className="muted small">{t(kindLabel(i.kind))}{i.isDisputed ? ` · ${t('settle.disputed')}` : ''}</div></td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={disabled}
+                      aria-label={t('settle.alloc.pickItem', { document: i.documentNo })}
+                      onChange={() => onToggle(i)}
+                    />
+                  </td>
+                  <td>
+                    <div className="strong">{i.documentNo}</div>
+                    <div className="muted small">
+                      {t(kindLabel(i.kind))}
+                      {i.isDisputed ? ` · ${t('settle.disputed')}` : ''}
+                    </div>
+                  </td>
                   <td>{isoToRo(i.kind === 5 || i.kind === 10 ? i.documentDate : i.dueDate)}</td>
-                  <td className="num">{formatAmount(Math.abs(Number(i.openAmount)).toFixed(2))}{i.currencyCode === 'RON' ? '' : ` ${i.currencyCode}`}</td>
-                  <td className="num">{on && <input className="cell-input num alloc-amount" value={picked.get(i.openItemId) ?? ''} disabled={disabled}
-                    aria-label={t('settle.alloc.amountFor', { document: i.documentNo })} onChange={(e) => onAmount(i.openItemId, e.target.value)} />}</td>
+                  <td className="num">
+                    {formatAmount(Math.abs(Number(i.openAmount)).toFixed(2))}
+                    {i.currencyCode === 'RON' ? '' : ` ${i.currencyCode}`}
+                  </td>
+                  <td className="num">
+                    {on && (
+                      <input
+                        className="cell-input num alloc-amount"
+                        value={picked.get(i.openItemId) ?? ''}
+                        disabled={disabled}
+                        aria-label={t('settle.alloc.amountFor', { document: i.documentNo })}
+                        onChange={(e) => onAmount(i.openItemId, e.target.value)}
+                      />
+                    )}
+                  </td>
                 </tr>
               );
             })}

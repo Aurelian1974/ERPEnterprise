@@ -27,14 +27,17 @@ export function ExpiriesPage() {
   const [days, setDays] = useState(30);
   const [kind, setKind] = useState<number | undefined>();
   const lots = useLots(undefined, warehouse, '', days);
-  const rows = (lots.data ?? []).filter((r) => Number(r.qtyOnHand) !== 0 && !r.isTechnical && (kind === undefined || r.expiryKind === kind))
+  const rows = (lots.data ?? [])
+    .filter((r) => Number(r.qtyOnHand) !== 0 && !r.isTechnical && (kind === undefined || r.expiryKind === kind))
     .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
   const expired = rows.filter((r) => (r.daysLeft ?? 0) < 0 || r.status === LotStatus.Expired);
   const soon = rows.filter((r) => !expired.includes(r));
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.Inventory')} › {t('menu.inventoryReports')} › {t('menu.expiries')}</div>
+      <div className="crumb">
+        {t('module.Inventory')} › {t('menu.inventoryReports')} › {t('menu.expiries')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.expiries')}</h1>
@@ -56,10 +59,19 @@ export function ExpiriesPage() {
       <section className="card">
         <div className="chips-row">
           <select className="chip on" aria-label={t('inv.exp.horizon')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[7, 15, 30, 60, 90].map((d) => <option key={d} value={d}>{t('inv.exp.horizonOption', { days: d })}</option>)}
+            {[7, 15, 30, 60, 90].map((d) => (
+              <option key={d} value={d}>
+                {t('inv.exp.horizonOption', { days: d })}
+              </option>
+            ))}
           </select>
           <WarehouseSelect value={warehouse} onChange={setWarehouse} />
-          <select className="chip" aria-label={t('inv.lot.expiryKind')} value={kind ?? ''} onChange={(e) => setKind(e.target.value === '' ? undefined : Number(e.target.value))}>
+          <select
+            className="chip"
+            aria-label={t('inv.lot.expiryKind')}
+            value={kind ?? ''}
+            onChange={(e) => setKind(e.target.value === '' ? undefined : Number(e.target.value))}
+          >
             <option value="">{t('inv.exp.allKinds')}</option>
             <option value={1}>{t('inv.lot.expiry.useBy')}</option>
             <option value={2}>{t('inv.lot.expiry.bestBefore')}</option>
@@ -75,29 +87,49 @@ export function ExpiriesPage() {
               <th scope="col">{t('inv.col.warehouse')}</th>
               <th scope="col">{t('inv.lot.expiryKind')}</th>
               <th scope="col">{t('inv.lot.expiry')}</th>
-              <th scope="col" className="num">{t('inv.exp.days')}</th>
-              <th scope="col" className="num">{t('inv.exp.qty')}</th>
+              <th scope="col" className="num">
+                {t('inv.exp.days')}
+              </th>
+              <th scope="col" className="num">
+                {t('inv.exp.qty')}
+              </th>
               <th scope="col">{t('inv.exp.action')}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.lotId}-${r.warehouseId}`}>
-                <td><code>{r.variantCode}</code> {r.variantName}</td>
-                <td><code>{r.lotCode}</code></td>
-                <td><code>{r.warehouseCode}</code></td>
+                <td>
+                  <code>{r.variantCode}</code> {r.variantName}
+                </td>
+                <td>
+                  <code>{r.lotCode}</code>
+                </td>
+                <td>
+                  <code>{r.warehouseCode}</code>
+                </td>
                 <td>{t(expiryKindLabel(r.expiryKind))}</td>
                 <td>{r.expiryDate == null ? '—' : isoToRo(r.expiryDate)}</td>
                 <td className="num">
-                  {(r.daysLeft ?? 0) < 0 || r.status === LotStatus.Expired
-                    ? <span className="pill bad">{r.status === LotStatus.Expired ? t('inv.lot.status.expired') : t('inv.exp.daysAgo', { count: -(r.daysLeft ?? 0) })}</span>
-                    : <strong>{r.daysLeft}</strong>}
+                  {(r.daysLeft ?? 0) < 0 || r.status === LotStatus.Expired ? (
+                    <span className="pill bad">
+                      {r.status === LotStatus.Expired ? t('inv.lot.status.expired') : t('inv.exp.daysAgo', { count: -(r.daysLeft ?? 0) })}
+                    </span>
+                  ) : (
+                    <strong>{r.daysLeft}</strong>
+                  )}
                 </td>
                 <td className="num">{qtyToRo(r.qtyOnHand)}</td>
                 <td>{t(proposedAction(r))}</td>
               </tr>
             ))}
-            {rows.length === 0 && !lots.isFetching && <tr><td colSpan={8} className="muted">{t('inv.exp.empty')}</td></tr>}
+            {rows.length === 0 && !lots.isFetching && (
+              <tr>
+                <td colSpan={8} className="muted">
+                  {t('inv.exp.empty')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         <div className="banner dashed">{t('inv.exp.note')}</div>

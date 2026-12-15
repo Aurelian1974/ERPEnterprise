@@ -4,18 +4,54 @@ import { lineComplete } from './LotChangesPage';
 import { proposedAction } from './ExpiriesPage';
 import { traceCustomers } from './LotTracePage';
 import {
-  deliveredSummary, expiryTone, groupCustomers, LotStatus, lotStatusLabel, lotStatusTone, lotTotals, qtyToRo, recallOutcomeLabel, type LotItem,
-  type LotTraceMovement, type RecallCustomer,
+  deliveredSummary,
+  expiryTone,
+  groupCustomers,
+  LotStatus,
+  lotStatusLabel,
+  lotStatusTone,
+  lotTotals,
+  qtyToRo,
+  recallOutcomeLabel,
+  type LotItem,
+  type LotTraceMovement,
+  type RecallCustomer,
 } from './lotsApi';
 
 const lot = (patch: Partial<LotItem>): LotItem => ({
-  lotId: 1, itemVariantId: 1, variantCode: 'APA05', variantName: 'Apă', lotCode: 'L1', ckuCode: 'APA05·L1·270222', supplierLotCode: null, expiryDate: null,
-  expiryKind: 2, daysLeft: 45, status: LotStatus.Available, isTechnical: false, warehouseId: 1, warehouseCode: 'DEP-CJ', qtyOnHand: '100.000000', ...patch,
+  lotId: 1,
+  itemVariantId: 1,
+  variantCode: 'APA05',
+  variantName: 'Apă',
+  lotCode: 'L1',
+  ckuCode: 'APA05·L1·270222',
+  supplierLotCode: null,
+  expiryDate: null,
+  expiryKind: 2,
+  daysLeft: 45,
+  status: LotStatus.Available,
+  isTechnical: false,
+  warehouseId: 1,
+  warehouseCode: 'DEP-CJ',
+  qtyOnHand: '100.000000',
+  ...patch,
 });
 
 const move = (patch: Partial<LotTraceMovement>): LotTraceMovement => ({
-  depth: 0, movementId: 1, lotId: 1, ckuCode: 'C', movementDate: '2026-11-20', movementTypeCode: 'ISSUE_SALE', warehouseCode: 'DEP-CJ', qtyBase: '-10',
-  partnerId: 7, partnerName: 'Mega Retail SRL', sourceDocumentType: 'AV', sourceDocumentId: 1, sourceDocumentNumber: 'EXD 1', ...patch,
+  depth: 0,
+  movementId: 1,
+  lotId: 1,
+  ckuCode: 'C',
+  movementDate: '2026-11-20',
+  movementTypeCode: 'ISSUE_SALE',
+  warehouseCode: 'DEP-CJ',
+  qtyBase: '-10',
+  partnerId: 7,
+  partnerName: 'Mega Retail SRL',
+  sourceDocumentType: 'AV',
+  sourceDocumentId: 1,
+  sourceDocumentNumber: 'EXD 1',
+  ...patch,
 });
 
 describe('loturile (02.05, S4.5)', () => {
@@ -36,7 +72,11 @@ describe('loturile (02.05, S4.5)', () => {
   });
 
   it('totalul listei numără doar loturile disponibile și neexpirate ca disponibil', () => {
-    const totals = lotTotals([lot({ lotId: 1, qtyOnHand: '480' }), lot({ lotId: 2, qtyOnHand: '1920', status: LotStatus.Quarantine }), lot({ lotId: 3, qtyOnHand: '10', daysLeft: -2 })]);
+    const totals = lotTotals([
+      lot({ lotId: 1, qtyOnHand: '480' }),
+      lot({ lotId: 2, qtyOnHand: '1920', status: LotStatus.Quarantine }),
+      lot({ lotId: 3, qtyOnHand: '10', daysLeft: -2 }),
+    ]);
     expect(totals).toEqual({ qty: 2410, lots: 3, available: 480 });
   });
 
@@ -66,9 +106,48 @@ describe('loturile (02.05, S4.5)', () => {
 
   it('clienții retragerii și ai trasabilității se grupează pe partener, cu bucățile nete', () => {
     const customers: RecallCustomer[] = [
-      { id: 1, lotId: 1, ckuCode: 'C', partnerId: 7, partnerName: 'Mega', sourceDocumentType: 'AV', sourceDocumentId: 1, sourceDocumentNumber: null, movementDate: '2026-11-19', qtyBase: '2880', outcome: null, outcomeNote: null },
-      { id: 2, lotId: 1, ckuCode: 'C', partnerId: 7, partnerName: 'Mega', sourceDocumentType: 'AV', sourceDocumentId: 2, sourceDocumentNumber: null, movementDate: '2026-11-21', qtyBase: '120', outcome: 1, outcomeNote: null },
-      { id: 3, lotId: 1, ckuCode: 'C', partnerId: 8, partnerName: 'Hotel', sourceDocumentType: 'FV', sourceDocumentId: 3, sourceDocumentNumber: null, movementDate: '2026-11-20', qtyBase: '960', outcome: null, outcomeNote: null },
+      {
+        id: 1,
+        lotId: 1,
+        ckuCode: 'C',
+        partnerId: 7,
+        partnerName: 'Mega',
+        sourceDocumentType: 'AV',
+        sourceDocumentId: 1,
+        sourceDocumentNumber: null,
+        movementDate: '2026-11-19',
+        qtyBase: '2880',
+        outcome: null,
+        outcomeNote: null,
+      },
+      {
+        id: 2,
+        lotId: 1,
+        ckuCode: 'C',
+        partnerId: 7,
+        partnerName: 'Mega',
+        sourceDocumentType: 'AV',
+        sourceDocumentId: 2,
+        sourceDocumentNumber: null,
+        movementDate: '2026-11-21',
+        qtyBase: '120',
+        outcome: 1,
+        outcomeNote: null,
+      },
+      {
+        id: 3,
+        lotId: 1,
+        ckuCode: 'C',
+        partnerId: 8,
+        partnerName: 'Hotel',
+        sourceDocumentType: 'FV',
+        sourceDocumentId: 3,
+        sourceDocumentNumber: null,
+        movementDate: '2026-11-20',
+        qtyBase: '960',
+        outcome: null,
+        outcomeNote: null,
+      },
     ];
     expect(groupCustomers(customers)).toEqual([
       { partnerId: 7, name: 'Mega', documents: 2, qty: 3000, last: '2026-11-21' },
@@ -82,7 +161,10 @@ describe('loturile (02.05, S4.5)', () => {
       move({ movementId: 3, qtyBase: '5', movementTypeCode: 'RETURN_FROM_CUSTOMER' }),
       move({ movementId: 4, qtyBase: '-20', partnerId: 8, partnerName: 'Hotel', sourceDocumentNumber: 'FV 9' }),
     ];
-    expect(traceCustomers(forward).map((c) => [c.name, c.qty])).toEqual([['Mega Retail SRL', 25], ['Hotel', 20]]);
+    expect(traceCustomers(forward).map((c) => [c.name, c.qty])).toEqual([
+      ['Mega Retail SRL', 25],
+      ['Hotel', 20],
+    ]);
     expect(deliveredSummary(forward)).toEqual({ received: 100, delivered: 45, customers: 2 });
   });
 });

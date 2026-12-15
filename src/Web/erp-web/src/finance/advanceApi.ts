@@ -19,26 +19,34 @@ export const isTrip = (purpose: number) => purpose === Purpose.DomesticTrip || p
 
 /** Starea avansului: 0 de plătit, 1 acordat, 2 decontat parțial, 3 decontat, 4 depășit, 5 stornat. */
 export const advanceStatusLabel = (status: number): TextKey =>
-  (['advance.status.toPay', 'advance.status.granted', 'advance.status.partial', 'advance.status.settled', 'advance.status.overdue',
-    'advance.status.reversed'] as const)[status] ?? 'advance.status.granted';
+  (
+    [
+      'advance.status.toPay',
+      'advance.status.granted',
+      'advance.status.partial',
+      'advance.status.settled',
+      'advance.status.overdue',
+      'advance.status.reversed',
+    ] as const
+  )[status] ?? 'advance.status.granted';
 
 export const advancePill = (status: number) => (status === 4 ? 'pill bad' : status === 3 ? 'pill ok' : status === 5 ? 'pill off' : 'pill info');
 
 export const purposeLabel = (purpose: number): TextKey =>
-  (['advance.purpose.current', 'advance.purpose.domestic', 'advance.purpose.foreign', 'advance.purpose.purchase'] as const)[purpose - 1]
-    ?? 'advance.purpose.current';
+  (['advance.purpose.current', 'advance.purpose.domestic', 'advance.purpose.foreign', 'advance.purpose.purchase'] as const)[purpose - 1] ??
+  'advance.purpose.current';
 
 /** Starea decontului: 1 ciornă, 2 trimis, 3 aprobat, 4 validat, 5 stornat. */
 export const ReportStatus = { Draft: 1, Submitted: 2, Approved: 3, Validated: 4, Reversed: 5 } as const;
 export const reportStatusLabel = (status: number): TextKey =>
-  (['report.status.draft', 'report.status.submitted', 'report.status.approved', 'report.status.validated', 'report.status.reversed'] as const)[status - 1]
-    ?? 'report.status.draft';
+  (['report.status.draft', 'report.status.submitted', 'report.status.approved', 'report.status.validated', 'report.status.reversed'] as const)[status - 1] ??
+  'report.status.draft';
 
 /** Justificativul liniei (F1 3.7). */
 export const Justification = { CompanyInvoice: 1, Receipt: 2, PerDiem: 3, Other: 4 } as const;
 export const justificationLabel = (kind: number): TextKey =>
-  (['report.justification.invoice', 'report.justification.receipt', 'report.justification.perDiem', 'report.justification.other'] as const)[kind - 1]
-    ?? 'report.justification.other';
+  (['report.justification.invoice', 'report.justification.receipt', 'report.justification.perDiem', 'report.justification.other'] as const)[kind - 1] ??
+  'report.justification.other';
 
 export const advanceKeys = {
   all: ['finance', 'advances'] as const,
@@ -87,6 +95,8 @@ export const advanceApi = {
     return unwrap(await api.POST('/api/finance/expense-reports/{id}/approve', { params: { path: { id } }, body: { rowVersion } }));
   },
   async validate(id: number, rowVersion: string, settlementTreasuryAccountId: number | null) {
-    return unwrap(await api.POST('/api/finance/expense-reports/{id}/validate', { params: { path: { id } }, body: { rowVersion, settlementTreasuryAccountId } }));
+    return unwrap(
+      await api.POST('/api/finance/expense-reports/{id}/validate', { params: { path: { id } }, body: { rowVersion, settlementTreasuryAccountId } }),
+    );
   },
 };

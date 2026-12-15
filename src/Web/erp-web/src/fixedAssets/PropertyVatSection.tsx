@@ -12,7 +12,10 @@ import { assetKeys, type AssetDetail } from './registerApi';
 // factura FV-MF propune din ele regimul TVA (taxabil prin efectul legii, scutit art. 292 sau taxabil prin optiune).
 
 export const PROPERTY_VAT_CLASSES: readonly [number, TextKey][] = [
-  [1, 'fa.propertyVat.class.1'], [2, 'fa.propertyVat.class.2'], [3, 'fa.propertyVat.class.3'], [4, 'fa.propertyVat.class.4'],
+  [1, 'fa.propertyVat.class.1'],
+  [2, 'fa.propertyVat.class.2'],
+  [3, 'fa.propertyVat.class.3'],
+  [4, 'fa.propertyVat.class.4'],
 ];
 
 /** Optiunea de taxare are sens numai pentru constructia veche (3) si terenul neconstruibil (4). */
@@ -37,9 +40,12 @@ export function PropertyVatSection({ asset }: { readonly asset: AssetDetail }) {
     setError(undefined);
     setSaving(true);
     try {
-      unwrap(await api.PUT('/api/fixed-assets/assets/{id}/property-vat', {
-        params: { path: { id: asset.id } }, body: propertyVatBody(asset, propertyClass, option),
-      }));
+      unwrap(
+        await api.PUT('/api/fixed-assets/assets/{id}/property-vat', {
+          params: { path: { id: asset.id } },
+          body: propertyVatBody(asset, propertyClass, option),
+        }),
+      );
       await queryClient.invalidateQueries({ queryKey: assetKeys.all });
       notify(t('fa.propertyVat.saved'));
     } catch (e) {
@@ -54,10 +60,15 @@ export function PropertyVatSection({ asset }: { readonly asset: AssetDetail }) {
       <legend>{t('fa.propertyVat.title')}</legend>
       <p className="muted small">{t('fa.propertyVat.hint')}</p>
       <div className="cols3">
-        <label className="stacked">{t('fa.propertyVat.class')}
+        <label className="stacked">
+          {t('fa.propertyVat.class')}
           <select className="cell-input" value={propertyClass ?? ''} onChange={(e) => setPropertyClass(e.target.value === '' ? null : Number(e.target.value))}>
             <option value="">{t('fa.propertyVat.class.none')}</option>
-            {PROPERTY_VAT_CLASSES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+            {PROPERTY_VAT_CLASSES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ))}
           </select>
         </label>
         {optionAllowed(propertyClass) && (
@@ -69,7 +80,9 @@ export function PropertyVatSection({ asset }: { readonly asset: AssetDetail }) {
       <ErrorBanner message={error} />
       {canEdit && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!dirty || saving} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn primary" disabled={!dirty || saving} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </fieldset>

@@ -14,8 +14,20 @@ import { quantityText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
-  documentLink, isThirdParty, locationsFor, resolutionsFor, documentPlan, handoverApi, handoverKeys, useHandover, useHandoverAttachments, useHandovers, WITHHOLDING_BASES,
-  type Handover, type HandoverItem, type Resolution,
+  documentLink,
+  isThirdParty,
+  locationsFor,
+  resolutionsFor,
+  documentPlan,
+  handoverApi,
+  handoverKeys,
+  useHandover,
+  useHandoverAttachments,
+  useHandovers,
+  WITHHOLDING_BASES,
+  type Handover,
+  type HandoverItem,
+  type Resolution,
 } from './handoverApi';
 
 const statusKey = (status: number) => `fa.plp.status.${String(status)}` as TextKey;
@@ -53,7 +65,9 @@ export function HandoversPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('module.FixedAssets')} › {t('menu.faHandovers')}</div>
+      <div className="crumb">
+        {t('module.FixedAssets')} › {t('menu.faHandovers')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('menu.faHandovers')}</h1>
@@ -63,36 +77,52 @@ export function HandoversPage() {
           <button type="button" className={openOnly ? 'chip on' : 'chip'} aria-pressed={openOnly} onClick={() => setParams(openOnly ? {} : { deschise: '1' })}>
             {t('fa.plp.openOnly')}
           </button>
-          <button type="button" className="btn primary" onClick={() => setOpening(true)}>{t('fa.plp.new')}</button>
+          <button type="button" className="btn primary" onClick={() => setOpening(true)}>
+            {t('fa.plp.new')}
+          </button>
         </div>
       </div>
       {opening && (
         <section className="card">
           <h2>{t('fa.plp.new')}</h2>
           <div className="cols3">
-            <label className="stacked">{t('fa.plp.person')}
+            <label className="stacked">
+              {t('fa.plp.person')}
               <select className="cell-input" value={draft.employeeId} onChange={(e) => setDraft({ ...draft, employeeId: Number(e.target.value) })}>
                 <option value={0}>{t('fa.sheet.choose')}</option>
-                {employees.map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+                ))}
               </select>
             </label>
-            <label className="stacked">{t('fa.plp.leaveDate')}
+            <label className="stacked">
+              {t('fa.plp.leaveDate')}
               <DateInput value={draft.leaveDate} onChange={(value) => setDraft({ ...draft, leaveDate: value })} aria-label={t('fa.plp.leaveDate')} />
             </label>
-            <label className="stacked">{t('fa.plp.successor')}
+            <label className="stacked">
+              {t('fa.plp.successor')}
               <select className="cell-input" value={draft.successorId} onChange={(e) => setDraft({ ...draft, successorId: Number(e.target.value) })}>
                 <option value={0}>—</option>
-                {employees.filter((e) => e.id !== draft.employeeId).map((e) => <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>)}
+                {employees
+                  .filter((e) => e.id !== draft.employeeId)
+                  .map((e) => (
+                    <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+                  ))}
               </select>
             </label>
-            <label className="stacked span2">{t('fa.asset.notes')}
+            <label className="stacked span2">
+              {t('fa.asset.notes')}
               <input className="cell-input" value={draft.notes} maxLength={500} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
             </label>
           </div>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn primary" disabled={draft.employeeId === 0} onClick={() => void open()}>{t('fa.plp.open')}</button>
-            <button type="button" className="btn ghost" onClick={() => setOpening(false)}>{t('common.cancel')}</button>
+            <button type="button" className="btn primary" disabled={draft.employeeId === 0} onClick={() => void open()}>
+              {t('fa.plp.open')}
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setOpening(false)}>
+              {t('common.cancel')}
+            </button>
           </div>
         </section>
       )}
@@ -103,14 +133,22 @@ export function HandoversPage() {
           <table className="simple" aria-busy={list.isFetching}>
             <thead>
               <tr>
-                <th scope="col">{t('fa.asset.document')}</th><th scope="col">{t('fa.plp.person')}</th><th scope="col">{t('fa.plp.leaveDate')}</th>
-                <th scope="col">{t('fa.plp.resolved')}</th><th scope="col" className="num">{t('fa.plp.charge')}</th><th scope="col">{t('fa.plp.state')}</th>
+                <th scope="col">{t('fa.asset.document')}</th>
+                <th scope="col">{t('fa.plp.person')}</th>
+                <th scope="col">{t('fa.plp.leaveDate')}</th>
+                <th scope="col">{t('fa.plp.resolved')}</th>
+                <th scope="col" className="num">
+                  {t('fa.plp.charge')}
+                </th>
+                <th scope="col">{t('fa.plp.state')}</th>
               </tr>
             </thead>
             <tbody>
               {list.data.map((h) => (
                 <tr key={h.id} className={h.id === selected ? 'sel' : undefined}>
-                  <td><Link to={`?id=${String(h.id)}`}>{h.number}</Link></td>
+                  <td>
+                    <Link to={`?id=${String(h.id)}`}>{h.number}</Link>
+                  </td>
                   <td>{h.employeeName}</td>
                   <td>{dateText(h.leaveDate)}</td>
                   <td>{`${String(h.resolved)} / ${String(h.items)}`}</td>
@@ -159,62 +197,113 @@ function HandoverPanel({ id }: { readonly id: number }) {
       <p className="muted small">
         {t('fa.plp.header', { leave: dateText(h.leaveDate), opened: dateText(h.openedOn) })}
         {h.successorName != null && ` · ${t('fa.plp.successor')}: ${h.successorName}`}
-        {' · '}{t(statusKey(h.status))}
+        {' · '}
+        {t(statusKey(h.status))}
         {h.chargeTotal != null && ` · ${t('fa.plp.chargeTotal', { value: money(h.chargeTotal) })}`}
-        {h.withholdingAmount != null && h.withholdingBasis != null
-          && ` · ${t('fa.plp.withheld', { value: money(h.withholdingAmount), basis: t(`fa.plp.basis.${String(h.withholdingBasis)}` as TextKey) })}`}
+        {h.withholdingAmount != null &&
+          h.withholdingBasis != null &&
+          ` · ${t('fa.plp.withheld', { value: money(h.withholdingAmount), basis: t(`fa.plp.basis.${String(h.withholdingBasis)}` as TextKey) })}`}
       </p>
       <ErrorBanner message={error} />
       <table className="simple">
         <thead>
           <tr>
-            <th scope="col">{t('fa.plp.kind')}</th><th scope="col">{t('fa.inuse.col.item')}</th><th scope="col">{t('fa.inuse.location')}</th>
-            <th scope="col" className="num">{t('fa.inuse.col.quantity')}</th><th scope="col" className="num">{t('fa.inuse.col.value')}</th>
-            <th scope="col">{t('fa.plp.resolution')}</th><th scope="col">{t('fa.asset.document')}</th>
+            <th scope="col">{t('fa.plp.kind')}</th>
+            <th scope="col">{t('fa.inuse.col.item')}</th>
+            <th scope="col">{t('fa.inuse.location')}</th>
+            <th scope="col" className="num">
+              {t('fa.inuse.col.quantity')}
+            </th>
+            <th scope="col" className="num">
+              {t('fa.inuse.col.value')}
+            </th>
+            <th scope="col">{t('fa.plp.resolution')}</th>
+            <th scope="col">{t('fa.asset.document')}</th>
           </tr>
         </thead>
         <tbody>
-          {h.items.map((item) => <ItemRow key={item.id} handover={h} item={item} editable={editable && !busy} run={run} />)}
+          {h.items.map((item) => (
+            <ItemRow key={item.id} handover={h} item={item} editable={editable && !busy} run={run} />
+          ))}
         </tbody>
       </table>
       <fieldset className="stacked">
         <legend>{t('fa.plp.withholding')}</legend>
         <p className="muted small">{t('fa.plp.withholdingHelp')}</p>
         {editable && (
-          <label>{t('fa.plp.basis')}
+          <label>
+            {t('fa.plp.basis')}
             <select className="cell-input" value={basis ?? ''} onChange={(e) => setBasis(e.target.value === '' ? null : Number(e.target.value))}>
               <option value="">—</option>
-              {WITHHOLDING_BASES.map((b) => <option key={b} value={b}>{t(`fa.plp.basis.${String(b)}` as TextKey)}</option>)}
+              {WITHHOLDING_BASES.map((b) => (
+                <option key={b} value={b}>
+                  {t(`fa.plp.basis.${String(b)}` as TextKey)}
+                </option>
+              ))}
             </select>
           </label>
         )}
         <ul className="plain">
           {(attachments.data ?? []).map((a) => (
-            <li key={a.id}><button type="button" className="btn ghost small" onClick={() => void handoverApi.download(h.id, a)}>{a.fileName}</button></li>
+            <li key={a.id}>
+              <button type="button" className="btn ghost small" onClick={() => void handoverApi.download(h.id, a)}>
+                {a.fileName}
+              </button>
+            </li>
           ))}
         </ul>
         {editable && (
-          <label className="btn small">{t('fa.plp.attach')}
-            <input type="file" hidden accept=".pdf,.jpg,.jpeg,.png" disabled={busy} onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file !== undefined) void run(() => handoverApi.attach(h.id, file), 'fa.plp.attached');
-            }} />
+          <label className="btn small">
+            {t('fa.plp.attach')}
+            <input
+              type="file"
+              hidden
+              accept=".pdf,.jpg,.jpeg,.png"
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file !== undefined) void run(() => handoverApi.attach(h.id, file), 'fa.plp.attached');
+              }}
+            />
           </label>
         )}
       </fieldset>
       <div className="actions">
         <button type="button" className="btn ghost" onClick={() => void downloadFile(`/api/fixed-assets/handovers/${String(h.id)}/print`, {}, 'predare.pdf')}>
-          {t('fa.plp.print')}</button>
+          {t('fa.plp.print')}
+        </button>
         {editable && (
           <>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed')}>
-              {t('fa.plp.close')}</button>
-            <button type="button" className="btn ghost" disabled={busy}
-              onClick={() => void run(() => handoverApi.refresh(h.id, h.rowVersion), (r) => t('fa.plp.refreshed', { count: String((r as { added: number }).added) }))}>
-              {t('fa.plp.refresh')}</button>
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled')}>
-              {t('fa.plp.cancel')}</button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy}
+              onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed')}
+            >
+              {t('fa.plp.close')}
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => handoverApi.refresh(h.id, h.rowVersion),
+                  (r) => t('fa.plp.refreshed', { count: String((r as { added: number }).added) }),
+                )
+              }
+            >
+              {t('fa.plp.refresh')}
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled')}
+            >
+              {t('fa.plp.cancel')}
+            </button>
           </>
         )}
       </div>
@@ -222,8 +311,15 @@ function HandoverPanel({ id }: { readonly id: number }) {
   );
 }
 
-function ItemRow({ handover, item, editable, run }: {
-  readonly handover: Handover; readonly item: HandoverItem; readonly editable: boolean;
+function ItemRow({
+  handover,
+  item,
+  editable,
+  run,
+}: {
+  readonly handover: Handover;
+  readonly item: HandoverItem;
+  readonly editable: boolean;
   readonly run: (action: () => Promise<unknown>, done: TextKey | ((result: unknown) => string)) => Promise<void>;
 }) {
   const lookups = useDocumentLookups();
@@ -231,13 +327,18 @@ function ItemRow({ handover, item, editable, run }: {
   const [locationId, setLocationId] = useState(0);
   const thirdParty = isThirdParty(item.kind);
   const plan = resolution === 0 || thirdParty ? undefined : documentPlan(item.kind, resolution);
-  const transaction = useMemo(() => (plan === undefined ? undefined : lookups.data?.transactions.find((x) => x.code === plan.transactionCode)),
-    [plan, lookups.data]);
+  const transaction = useMemo(
+    () => (plan === undefined ? undefined : lookups.data?.transactions.find((x) => x.code === plan.transactionCode)),
+    [plan, lookups.data],
+  );
   const link = documentLink(item.resolutionDocumentType, item.resolutionDocumentId);
   const generate = async () => {
     if (plan === undefined || transaction === undefined || resolution === 0) return;
     const documentId = await handoverApi.generate(item, resolution, {
-      transactionId: transaction.id, date: todayIso(), employeeId: handover.employeeId, successorId: handover.successorEmployeeId,
+      transactionId: transaction.id,
+      date: todayIso(),
+      employeeId: handover.employeeId,
+      successorId: handover.successorEmployeeId,
       locationId: locationId === 0 ? null : locationId,
     });
     await handoverApi.resolve(handover.id, item.id, resolution, plan.documentType, documentId, handover.rowVersion);
@@ -245,54 +346,99 @@ function ItemRow({ handover, item, editable, run }: {
   return (
     <tr>
       <td>{item.kind}</td>
-      <td>{item.code != null && <span className="mono">{item.code}</span>} {item.name}</td>
+      <td>
+        {item.code != null && <span className="mono">{item.code}</span>} {item.name}
+      </td>
       <td>{item.locationName ?? '—'}</td>
       <td className="num">{quantityText(item.quantity)}</td>
       <td className="num">{money(item.value)}</td>
       <td>
         {editable && thirdParty ? (
           <div className="row-actions">
-            <select className="cell-input" value={resolution} aria-label={t('fa.plp.resolution')}
-              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}>
+            <select
+              className="cell-input"
+              value={resolution}
+              aria-label={t('fa.plp.resolution')}
+              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}
+            >
               <option value={0}>{t('fa.sheet.choose')}</option>
-              {resolutionsFor(item.kind).map((r) => <option key={r} value={r}>{t(`fa.plp.res.${String(r)}` as TextKey)}</option>)}
+              {resolutionsFor(item.kind).map((r) => (
+                <option key={r} value={r}>
+                  {t(`fa.plp.res.${String(r)}` as TextKey)}
+                </option>
+              ))}
             </select>
-            <button type="button" className="btn ghost sm" disabled={resolution === 0 || resolution === item.resolution}
-              onClick={() => void run(() => handoverApi.resolve(handover.id, item.id, resolution, null, null, handover.rowVersion), 'fa.plp.noted')}>
-              {t('fa.plp.setResolution')}</button>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={resolution === 0 || resolution === item.resolution}
+              onClick={() => void run(() => handoverApi.resolve(handover.id, item.id, resolution, null, null, handover.rowVersion), 'fa.plp.noted')}
+            >
+              {t('fa.plp.setResolution')}
+            </button>
           </div>
         ) : editable && item.resolutionDocumentId == null ? (
           <div className="row-actions">
-            <select className="cell-input" value={resolution} aria-label={t('fa.plp.resolution')}
-              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}>
+            <select
+              className="cell-input"
+              value={resolution}
+              aria-label={t('fa.plp.resolution')}
+              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}
+            >
               <option value={0}>{t('fa.sheet.choose')}</option>
-              {resolutionsFor(item.kind).map((r) => <option key={r} value={r}>{t(`fa.plp.res.${String(r)}` as TextKey)}</option>)}
+              {resolutionsFor(item.kind).map((r) => (
+                <option key={r} value={r}>
+                  {t(`fa.plp.res.${String(r)}` as TextKey)}
+                </option>
+              ))}
             </select>
             {plan?.needsLocation === true && (
               <select className="cell-input" value={locationId} aria-label={t('fa.inuse.location')} onChange={(e) => setLocationId(Number(e.target.value))}>
                 <option value={0}>{t('fa.inuse.location')}</option>
-                {locationsFor(resolution as Resolution, lookups.data?.locations ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>)}
+                {locationsFor(resolution as Resolution, lookups.data?.locations ?? []).map((l) => (
+                  <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>
+                ))}
               </select>
             )}
             <button type="button" className="btn ghost sm" disabled={transaction === undefined} onClick={() => void run(generate, 'fa.plp.generated')}>
-              {t('fa.plp.generate')}</button>
+              {t('fa.plp.generate')}
+            </button>
           </div>
-        ) : (item.resolution == null ? '—' : t(`fa.plp.res.${String(item.resolution)}` as TextKey))}
+        ) : item.resolution == null ? (
+          '—'
+        ) : (
+          t(`fa.plp.res.${String(item.resolution)}` as TextKey)
+        )}
       </td>
       <td>
         {thirdParty ? (
-          item.documentStatus === 3 ? t('fa.plp.thirdPartyDone') : (
-            <span className="muted small">{item.resolution === 2
-              ? <>{t('fa.plp.thirdPartyReturn')} <Link to="/mijloace-fixe/bunuri-terti">{t('menu.faThirdParty')}</Link></>
-              : t('fa.plp.thirdPartyOnClose')}</span>
+          item.documentStatus === 3 ? (
+            t('fa.plp.thirdPartyDone')
+          ) : (
+            <span className="muted small">
+              {item.resolution === 2 ? (
+                <>
+                  {t('fa.plp.thirdPartyReturn')} <Link to="/mijloace-fixe/bunuri-terti">{t('menu.faThirdParty')}</Link>
+                </>
+              ) : (
+                t('fa.plp.thirdPartyOnClose')
+              )}
+            </span>
           )
-        ) : link === undefined ? '—' : (
+        ) : link === undefined ? (
+          '—'
+        ) : (
           <>
             <Link to={link}>{`${item.documentTransactionCode ?? ''} ${item.documentNumber ?? t('fa.plp.draft')}`}</Link>
             {item.documentStatus !== 3 && <span className="muted small">{` · ${t('fa.plp.notValidated')}`}</span>}
             {editable && (
-              <button type="button" className="btn ghost sm" onClick={() => void run(() => handoverApi.resolve(handover.id, item.id, null, null, null,
-                handover.rowVersion), 'fa.plp.unlinked')}>{t('fa.plp.unlink')}</button>
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => void run(() => handoverApi.resolve(handover.id, item.id, null, null, null, handover.rowVersion), 'fa.plp.unlinked')}
+              >
+                {t('fa.plp.unlink')}
+              </button>
             )}
           </>
         )}

@@ -18,8 +18,10 @@ export const EXPIRING_DAYS = 60;
 export type StatusKind = 'ok' | 'warn' | 'off' | 'bad';
 
 /** Starea afisata in lista si in antetul fisei: activ, expira, activ pana la, dezactivat. */
-export function userStatus(user: Pick<UserListItem, 'isActive' | 'isEmployee' | 'isSystem' | 'validUntil' | 'employeeLeaveDate'>, today: string):
-  { readonly kind: StatusKind; readonly text: string } {
+export function userStatus(
+  user: Pick<UserListItem, 'isActive' | 'isEmployee' | 'isSystem' | 'validUntil' | 'employeeLeaveDate'>,
+  today: string,
+): { readonly kind: StatusKind; readonly text: string } {
   if (!user.isActive) {
     return { kind: 'off', text: t('user.status.inactive') };
   }
@@ -86,10 +88,15 @@ export function roleLines(roles: readonly (RoleNode & { readonly roleName: strin
 export const INSTALLATION = '';
 
 export function nodeKey(role: RoleNode): string {
-  return role.companyGroupId != null ? `g${role.companyGroupId}`
-    : role.locationId != null ? `l${role.locationId}`
-      : role.branchId != null ? `b${role.branchId}`
-        : role.companyId != null ? `c${role.companyId}` : INSTALLATION;
+  return role.companyGroupId != null
+    ? `g${role.companyGroupId}`
+    : role.locationId != null
+      ? `l${role.locationId}`
+      : role.branchId != null
+        ? `b${role.branchId}`
+        : role.companyId != null
+          ? `c${role.companyId}`
+          : INSTALLATION;
 }
 
 /** Cheia inapoi in campurile comenzii; firma punctului de lucru sau a locatiei o deduce serverul. */
@@ -107,8 +114,17 @@ export function nodeInput(key: string): { companyGroupId: number | null; company
 /** Ce acopera nodul: toate firmele, firmele grupului, toata firma, punctul de lucru cu locatiile lui sau doar locatia. */
 export function scopeText(key: string): string {
   const kind = key.charAt(0);
-  return t(kind === 'g' ? 'user.roles.scope.group' : kind === 'c' ? 'user.roles.scope.company' : kind === 'b' ? 'user.roles.scope.branch'
-    : kind === 'l' ? 'user.roles.scope.location' : 'user.roles.scope.installation');
+  return t(
+    kind === 'g'
+      ? 'user.roles.scope.group'
+      : kind === 'c'
+        ? 'user.roles.scope.company'
+        : kind === 'b'
+          ? 'user.roles.scope.branch'
+          : kind === 'l'
+            ? 'user.roles.scope.location'
+            : 'user.roles.scope.installation',
+  );
 }
 
 export interface NodeOption {

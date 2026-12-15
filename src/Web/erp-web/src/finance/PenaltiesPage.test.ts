@@ -3,7 +3,12 @@ import { rateText, totalsText } from './PenaltiesPage';
 
 describe('totalsText', () => {
   it('afișează leii fără monedă și celelalte monede cu codul, ca în macheta f3-08', () => {
-    expect(totalsText([{ currencyCode: 'RON', total: '822.38' }, { currencyCode: 'EUR', total: '50.49' }])).toBe('822,38 + 50,49 EUR');
+    expect(
+      totalsText([
+        { currencyCode: 'RON', total: '822.38' },
+        { currencyCode: 'EUR', total: '50.49' },
+      ]),
+    ).toBe('822,38 + 50,49 EUR');
     expect(totalsText([])).toBe('0,00');
   });
 });

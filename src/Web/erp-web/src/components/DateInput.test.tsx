@@ -20,7 +20,11 @@ describe('selectorul de dată', () => {
   });
 
   it('afișează data în format românesc, cu eticheta accesibilă', () => {
-    const { container } = render(<label>Sold la <DateInput value="2026-11-29" onChange={() => undefined} aria-label="Sold la" /></label>);
+    const { container } = render(
+      <label>
+        Sold la <DateInput value="2026-11-29" onChange={() => undefined} aria-label="Sold la" />
+      </label>,
+    );
     const input = container.querySelector('input');
     expect(input).toHaveValue('29.11.2026');
     expect(input).toHaveAttribute('aria-label', 'Sold la');

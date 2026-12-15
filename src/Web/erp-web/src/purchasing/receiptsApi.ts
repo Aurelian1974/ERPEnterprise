@@ -29,19 +29,30 @@ export type GenerationPickBody = components['schemas']['GenerationPick'];
 /** Starile NIR-ului (A4 3.7): „partial facturat” si „returnat partial” se calculeaza din legaturi. */
 export const ReceiptStatus = { draft: 1, counting: 2, validated: 3, reversed: 4, cancelled: 9 } as const;
 export const STATUS_LABEL: Record<number, TextKey> = {
-  1: 'purch.receipt.status.1', 2: 'purch.receipt.status.2', 3: 'purch.receipt.status.3', 4: 'purch.receipt.status.4', 9: 'purch.receipt.status.9',
+  1: 'purch.receipt.status.1',
+  2: 'purch.receipt.status.2',
+  3: 'purch.receipt.status.3',
+  4: 'purch.receipt.status.4',
+  9: 'purch.receipt.status.9',
 };
 export const STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 9: 'pill bad' };
 
 /** Starile avizului (A4 3.1). */
 export const NoteStatus = { arrived: 1, inReceipt: 2, received: 3, cancelled: 9 } as const;
 export const NOTE_LABEL: Record<number, TextKey> = {
-  1: 'purch.note.status.1', 2: 'purch.note.status.2', 3: 'purch.note.status.3', 9: 'purch.note.status.9',
+  1: 'purch.note.status.1',
+  2: 'purch.note.status.2',
+  3: 'purch.note.status.3',
+  9: 'purch.note.status.9',
 };
 
 /** Tipurile diferentei (A4 3.4) si deciziile. */
 export const DISCREPANCY_LABEL: Record<number, TextKey> = {
-  1: 'purch.receipt.diff.1', 2: 'purch.receipt.diff.2', 3: 'purch.receipt.diff.3', 4: 'purch.receipt.diff.4', 5: 'purch.receipt.diff.5',
+  1: 'purch.receipt.diff.1',
+  2: 'purch.receipt.diff.2',
+  3: 'purch.receipt.diff.3',
+  4: 'purch.receipt.diff.4',
+  5: 'purch.receipt.diff.5',
 };
 export const DECISION_LABEL: Record<number, TextKey> = { 1: 'purch.receipt.decision.1', 2: 'purch.receipt.decision.2', 3: 'purch.receipt.decision.3' };
 export const DiscrepancyKind = { shortage: 1, surplus: 2, damaged: 3, wrongItem: 4, shortShelfLife: 5 } as const;
@@ -96,7 +107,8 @@ export function useReceiptCommittee(warehouseId: number | undefined) {
     queryKey: receiptKeys.committee(warehouseId ?? 0),
     enabled: warehouseId !== undefined,
     retry: false,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/receipt-committee/{warehouseId}', { params: { path: { warehouseId: warehouseId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/receipt-committee/{warehouseId}', { params: { path: { warehouseId: warehouseId ?? 0 } }, signal })),
   });
 }
 
@@ -117,9 +129,11 @@ export function useDeliveryNote(id: number | undefined) {
 
 export const receiptApi = {
   async save(body: SaveReceipt) {
-    return unwrap(body.id === null || body.id === undefined
-      ? await api.POST('/api/purchasing/receipts', { body })
-      : await api.PUT('/api/purchasing/receipts/{id}', { params: { path: { id: body.id } }, body }));
+    return unwrap(
+      body.id === null || body.id === undefined
+        ? await api.POST('/api/purchasing/receipts', { body })
+        : await api.PUT('/api/purchasing/receipts/{id}', { params: { path: { id: body.id } }, body }),
+    );
   },
   /** warehouseId gol = gestiunea propusa de sursa (comanda sau avizul); comanda fara gestiune o cere. */
   async generate(transactionTypeId: number, picks: GenerationPickBody[], receiptDate: string | null, warehouseId: number | null = null) {
@@ -132,7 +146,12 @@ export const receiptApi = {
     return unwrap(await api.POST('/api/purchasing/receipts/{id}/cancel', { params: { path: { id } } }));
   },
   async reverse(id: number, lineIds: number[] | null, reason: string) {
-    return unwrap(await api.POST('/api/purchasing/receipts/{id}/reverse', { params: { path: { id } }, body: { lineIds, reversalDate: null, reason: reason.trim() === '' ? null : reason.trim() } }));
+    return unwrap(
+      await api.POST('/api/purchasing/receipts/{id}/reverse', {
+        params: { path: { id } },
+        body: { lineIds, reversalDate: null, reason: reason.trim() === '' ? null : reason.trim() },
+      }),
+    );
   },
   async finishCount(id: number) {
     return unwrap(await api.POST('/api/purchasing/receipts/{id}/finish-count', { params: { path: { id } } }));
@@ -144,25 +163,50 @@ export const receiptApi = {
     return unwrap(await api.PUT('/api/purchasing/receipts/{id}/discrepancies', { params: { path: { id } }, body: { items } }));
   },
   async saveReport(id: number, conclusion: string, members: ReceiptReportMember[]) {
-    return unwrap(await api.PUT('/api/purchasing/receipts/{id}/report', {
-      params: { path: { id } }, body: { reportDate: null, conclusion: conclusion.trim() === '' ? null : conclusion.trim(), members },
-    }));
+    return unwrap(
+      await api.PUT('/api/purchasing/receipts/{id}/report', {
+        params: { path: { id } },
+        body: { reportDate: null, conclusion: conclusion.trim() === '' ? null : conclusion.trim(), members },
+      }),
+    );
   },
   async sendReport(id: number) {
     return unwrap(await api.POST('/api/purchasing/receipts/{id}/report/send', { params: { path: { id } } }));
   },
   async saveNote(body: SaveDeliveryNote) {
-    return unwrap(body.id === null || body.id === undefined
-      ? await api.POST('/api/purchasing/delivery-notes', { body })
-      : await api.PUT('/api/purchasing/delivery-notes/{id}', { params: { path: { id: body.id } }, body }));
+    return unwrap(
+      body.id === null || body.id === undefined
+        ? await api.POST('/api/purchasing/delivery-notes', { body })
+        : await api.PUT('/api/purchasing/delivery-notes/{id}', { params: { path: { id: body.id } }, body }),
+    );
   },
   async cancelNote(id: number) {
     return unwrap(await api.POST('/api/purchasing/delivery-notes/{id}/cancel', { params: { path: { id } } }));
   },
-  async generateNote(transactionTypeId: number, picks: GenerationPickBody[], supplierDocNo: string, supplierDocDate: string, warehouseId: number | null = null) {
-    return unwrap(await api.POST('/api/purchasing/delivery-notes/generate', {
-      body: { transactionTypeId, picks, supplierDocNo, supplierDocDate, arrivedAt: null, warehouseId, vehicleNo: null, driverName: null, carrierPartnerId: null, transportUit: null, notes: null },
-    }));
+  async generateNote(
+    transactionTypeId: number,
+    picks: GenerationPickBody[],
+    supplierDocNo: string,
+    supplierDocDate: string,
+    warehouseId: number | null = null,
+  ) {
+    return unwrap(
+      await api.POST('/api/purchasing/delivery-notes/generate', {
+        body: {
+          transactionTypeId,
+          picks,
+          supplierDocNo,
+          supplierDocDate,
+          arrivedAt: null,
+          warehouseId,
+          vehicleNo: null,
+          driverName: null,
+          carrierPartnerId: null,
+          transportUit: null,
+          notes: null,
+        },
+      }),
+    );
   },
 };
 
@@ -194,9 +238,7 @@ const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T00:0
  * Ce se vede in „Receptii de azi” (A4 4.1): comenzile cu livrare asteptata azi sau intarziata (inca neinchise), avizele sosite fara NIR validat si NIR-urile
  * in lucru (ciorna sau in numarare). Avizul care are deja un NIR in lucru apare prin NIR, nu de doua ori.
  */
-export function todayRows(
-  orders: readonly OrderRow[], notes: readonly DeliveryNoteRow[], receipts: readonly ReceiptRow[], today: string,
-): TodayRow[] {
+export function todayRows(orders: readonly OrderRow[], notes: readonly DeliveryNoteRow[], receipts: readonly ReceiptRow[], today: string): TodayRow[] {
   const rows: TodayRow[] = [];
   for (const o of orders) {
     // 3 = Confirmata, 6 = Trimisa: comenzile care pot primi marfa.
@@ -204,8 +246,17 @@ export function todayRows(
     if (o.nextExpectedDate === null || o.nextExpectedDate > today) continue;
     const late = dayDiff(o.nextExpectedDate, today);
     rows.push({
-      key: `o${o.id}`, kind: 'order', id: o.id, orderNumber: o.number, partnerName: o.partnerName, noteNumber: null, receiptNumber: null,
-      state: late > 0 ? 'overdue' : 'expected', daysLate: late, expectedDate: o.nextExpectedDate, warehouseId: null,
+      key: `o${o.id}`,
+      kind: 'order',
+      id: o.id,
+      orderNumber: o.number,
+      partnerName: o.partnerName,
+      noteNumber: null,
+      receiptNumber: null,
+      state: late > 0 ? 'overdue' : 'expected',
+      daysLate: late,
+      expectedDate: o.nextExpectedDate,
+      warehouseId: null,
       search: `${o.number ?? ''} ${o.partnerName}`.toLowerCase(),
     });
   }
@@ -214,15 +265,34 @@ export function todayRows(
     if (n.status === NoteStatus.received || n.status === NoteStatus.cancelled) continue;
     if (n.status === NoteStatus.inReceipt && inWork.has(n.supplierDocNo)) continue;
     rows.push({
-      key: `n${n.id}`, kind: 'note', id: n.id, orderNumber: null, partnerName: n.partnerName, noteNumber: n.supplierDocNo, receiptNumber: null,
-      state: 'noteArrived', daysLate: 0, expectedDate: null, warehouseId: n.warehouseId, search: `${n.supplierDocNo} ${n.number} ${n.partnerName}`.toLowerCase(),
+      key: `n${n.id}`,
+      kind: 'note',
+      id: n.id,
+      orderNumber: null,
+      partnerName: n.partnerName,
+      noteNumber: n.supplierDocNo,
+      receiptNumber: null,
+      state: 'noteArrived',
+      daysLate: 0,
+      expectedDate: null,
+      warehouseId: n.warehouseId,
+      search: `${n.supplierDocNo} ${n.number} ${n.partnerName}`.toLowerCase(),
     });
   }
   for (const r of receipts) {
     if (r.status !== ReceiptStatus.draft && r.status !== ReceiptStatus.counting) continue;
     rows.push({
-      key: `r${r.id}`, kind: 'receipt', id: r.id, orderNumber: null, partnerName: r.partnerName, noteNumber: r.supplierDocNo, receiptNumber: r.number,
-      state: r.status === ReceiptStatus.counting ? 'counting' : 'draft', daysLate: 0, expectedDate: null, warehouseId: r.warehouseId,
+      key: `r${r.id}`,
+      kind: 'receipt',
+      id: r.id,
+      orderNumber: null,
+      partnerName: r.partnerName,
+      noteNumber: r.supplierDocNo,
+      receiptNumber: r.number,
+      state: r.status === ReceiptStatus.counting ? 'counting' : 'draft',
+      daysLate: 0,
+      expectedDate: null,
+      warehouseId: r.warehouseId,
       search: `${r.number ?? ''} ${r.supplierDocNo ?? ''} ${r.partnerName}`.toLowerCase(),
     });
   }
@@ -235,13 +305,16 @@ const order = (r: TodayRow) => ({ overdue: 0, counting: 1, draft: 2, noteArrived
 export const isCounting = (h: Pick<ReceiptHeader, 'status'>) => h.status === ReceiptStatus.counting;
 
 /** NIR-ul se poate modifica numai in ciorna sau in numarare. */
-export const isEditable = (h: Pick<ReceiptHeader, 'status' | 'isReversal'>) => (h.status === ReceiptStatus.draft || h.status === ReceiptStatus.counting) && !h.isReversal;
+export const isEditable = (h: Pick<ReceiptHeader, 'status' | 'isReversal'>) =>
+  (h.status === ReceiptStatus.draft || h.status === ReceiptStatus.counting) && !h.isReversal;
 
 /** Linia are lipsa sau plus fata de cantitatea de pe document: candidata la renumarare (A4 4.3 pct. 4). */
-export const hasDifference = (l: Pick<ReceiptLine, 'docQty' | 'countedQty'>) => l.docQty !== null && l.docQty !== undefined && Math.abs(l.docQty - l.countedQty) > 1e-9;
+export const hasDifference = (l: Pick<ReceiptLine, 'docQty' | 'countedQty'>) =>
+  l.docQty !== null && l.docQty !== undefined && Math.abs(l.docQty - l.countedQty) > 1e-9;
 
 /** Formularul de tiparire cere valorile; in numarare ele nu exista, deci nu se tipareste. */
-export const canPrint = (h: Pick<ReceiptHeader, 'status' | 'number'>) => h.number !== null && (h.status === ReceiptStatus.validated || h.status === ReceiptStatus.reversed);
+export const canPrint = (h: Pick<ReceiptHeader, 'status' | 'number'>) =>
+  h.number !== null && (h.status === ReceiptStatus.validated || h.status === ReceiptStatus.reversed);
 
 /** Cantitatea acceptata = numarata − refuzata, nu sub zero; gol sau invalid se socoteste zero (la refuzat) sau face rezultatul necunoscut (la numarat). */
 export function acceptedOf(counted: string, refused: string): number | null {
@@ -261,7 +334,8 @@ export function acceptedValue(accepted: number, unitPrice: number, discountPct: 
  * (serverul taie oricum urmarirea la acceptat, dar utilizatorul o vede corectata imediat).
  */
 export function qtyPatch<T extends { counted: string; refused: string; tracking: readonly { qty: string }[] }>(
-  draft: T, patch: { counted?: string; refused?: string },
+  draft: T,
+  patch: { counted?: string; refused?: string },
 ): Partial<T> {
   const before = acceptedOf(draft.counted, draft.refused);
   const after = acceptedOf(patch.counted ?? draft.counted, patch.refused ?? draft.refused);

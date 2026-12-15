@@ -34,8 +34,7 @@ const statusPills: Readonly<Record<number, string>> = { 1: 'pill warn', 2: 'pill
 const statusLabel = (status: number): TextKey => (['pen.status.1', 'pen.status.2', 'pen.status.3', 'pen.status.4'] as const)[status - 1] ?? 'pen.status.1';
 const keys = { all: ['finance', 'penalties'] as const };
 /** Un procent in format romanesc, cu 2–4 zecimale (6,50; 0,0500). */
-export const percent = (value: string | number): string =>
-  Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+export const percent = (value: string | number): string => Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 /** Totalurile pe moneda, ca în macheta f3-08: „822,38 + 50,49 EUR” (leii fără monedă, primii). */
 export function totalsText(totals: readonly Pick<Total, 'currencyCode' | 'total'>[]): string {
@@ -85,54 +84,89 @@ export function PenaltiesPage() {
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.finance')} › {t('menu.settlements')} › {t('menu.penalties')}</div>
+      <div className="crumb">
+        {t('menu.finance')} › {t('menu.settlements')} › {t('menu.penalties')}
+      </div>
       <div className="head">
         <div>
           <h1>{t('pen.title')}</h1>
           <div className="sub2">{t('pen.subtitle')}</div>
         </div>
-        {canCalculate && <div className="actions"><button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('pen.new')}</button></div>}
+        {canCalculate && (
+          <div className="actions">
+            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+              {t('pen.new')}
+            </button>
+          </div>
+        )}
       </div>
       <div className="split cash-document penalty-split">
         <section className="card" aria-label={t('pen.title')}>
           <div className="chips-row" role="group" aria-label={t('pen.filter')}>
             {filters.map((f) => (
-              <button key={f.value} type="button" className={filter === f.value ? 'chip on' : 'chip'} aria-pressed={filter === f.value}
-                onClick={() => setFilter(f.value)}>{t(f.label)}</button>
+              <button
+                key={f.value}
+                type="button"
+                className={filter === f.value ? 'chip on' : 'chip'}
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+              >
+                {t(f.label)}
+              </button>
             ))}
           </div>
           {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-          {list.data !== undefined && items.length === 0 ? <p className="muted">{t('pen.empty')}</p> : (
+          {list.data !== undefined && items.length === 0 ? (
+            <p className="muted">{t('pen.empty')}</p>
+          ) : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
                   <th scope="col">{t('pen.col.calculation')}</th>
-                  <th scope="col" className="num">{t('pen.col.total')}</th>
+                  <th scope="col" className="num">
+                    {t('pen.col.total')}
+                  </th>
                   <th scope="col">{t('bank.col.status')}</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((c) => (
-                  <tr key={c.id} className={c.id === current ? 'clickable picked' : 'clickable'} tabIndex={0} onClick={() => setSelected(c.id)}
-                    onKeyDown={(e) => e.key === 'Enter' && setSelected(c.id)}>
-                    <td><div className="strong">{c.number}</div>
-                      <div className="muted small">{t('pen.period', { from: isoToRo(c.periodFrom), to: isoToRo(c.periodTo) })} · {c.partnerName ?? t('pen.allPartners')}</div></td>
+                  <tr
+                    key={c.id}
+                    className={c.id === current ? 'clickable picked' : 'clickable'}
+                    tabIndex={0}
+                    onClick={() => setSelected(c.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && setSelected(c.id)}
+                  >
+                    <td>
+                      <div className="strong">{c.number}</div>
+                      <div className="muted small">
+                        {t('pen.period', { from: isoToRo(c.periodFrom), to: isoToRo(c.periodTo) })} · {c.partnerName ?? t('pen.allPartners')}
+                      </div>
+                    </td>
                     <td className="num">{totalsText(c.totals)}</td>
-                    <td><span className={statusPills[c.status] ?? 'pill'}>{t(statusLabel(c.status))}</span></td>
+                    <td>
+                      <span className={statusPills[c.status] ?? 'pill'}>{t(statusLabel(c.status))}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
           <p className="muted small">
-            {latest === undefined ? t('pen.refRateMissing')
+            {latest === undefined
+              ? t('pen.refRateMissing')
               : t('pen.refRate', { date: isoToRo(latest.validFrom), rate: percent(latest.rate), legal: percent(Number(latest.rate) + 8) })}
           </p>
         </section>
         <aside className="card cash-side">
-          {current === 'new' ? <CalculateForm onSaved={(id) => setSelected(id)} />
-            : current === undefined ? <p className="muted">{t('pen.pick')}</p>
-              : <Detail key={current} id={current} canCalculate={canCalculate} canApprove={canApprove} />}
+          {current === 'new' ? (
+            <CalculateForm onSaved={(id) => setSelected(id)} />
+          ) : current === undefined ? (
+            <p className="muted">{t('pen.pick')}</p>
+          ) : (
+            <Detail key={current} id={current} canCalculate={canCalculate} canApprove={canApprove} />
+          )}
         </aside>
       </div>
     </div>
@@ -163,12 +197,22 @@ function CalculateForm({ onSaved }: { readonly onSaved: (id: number) => void }) 
     <div className="settings-form">
       <h2>{t('pen.new')}</h2>
       <div className="row-between">
-        <label>{t('pen.from')}<DateInput value={period.from} onChange={(v) => setPeriod({ ...period, from: v })} /></label>
-        <label>{t('pen.to')}<DateInput value={period.to} onChange={(v) => setPeriod({ ...period, to: v })} /></label>
+        <label>
+          {t('pen.from')}
+          <DateInput value={period.from} onChange={(v) => setPeriod({ ...period, from: v })} />
+        </label>
+        <label>
+          {t('pen.to')}
+          <DateInput value={period.to} onChange={(v) => setPeriod({ ...period, to: v })} />
+        </label>
       </div>
       <SearchSelectField control={form.control} name="partnerId" label={t('pen.partner')} current={undefined} search={searchPartners} />
       <ErrorBanner message={error} />
-      <div className="actions"><button type="button" className="btn primary" onClick={() => void calculate()}>{t('pen.calculate')}</button></div>
+      <div className="actions">
+        <button type="button" className="btn primary" onClick={() => void calculate()}>
+          {t('pen.calculate')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -184,7 +228,12 @@ function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonl
   });
   if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const c: Calculation | undefined = detail.data;
-  if (c === undefined) return <p className="muted" role="status">{t('app.loading')}</p>;
+  if (c === undefined)
+    return (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   const draft = c.status === 1;
   const partners = new Set(c.lines.map((l) => l.partnerId)).size;
 
@@ -202,44 +251,95 @@ function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonl
 
   return (
     <div>
-      <h2>{c.number} <span className={statusPills[c.status] ?? 'pill'}>{t(statusLabel(c.status))}</span></h2>
+      <h2>
+        {c.number} <span className={statusPills[c.status] ?? 'pill'}>{t(statusLabel(c.status))}</span>
+      </h2>
       <p className="muted small">
-        {t('pen.meta', { date: isoToRo(c.calculationDate), period: t('pen.period', { from: isoToRo(c.periodFrom), to: isoToRo(c.periodTo) }), disputed: c.disputedCount })}
-        {' · '}{c.partnerName ?? t('pen.allPartners')}
+        {t('pen.meta', {
+          date: isoToRo(c.calculationDate),
+          period: t('pen.period', { from: isoToRo(c.periodFrom), to: isoToRo(c.periodTo) }),
+          disputed: c.disputedCount,
+        })}
+        {' · '}
+        {c.partnerName ?? t('pen.allPartners')}
       </p>
       <div className="kpi-row">
         {c.totals.map((x) => (
-          <div key={x.currencyCode} className="kpi"><div className="kpi-label">{t('pen.col.total')}</div>
-            <div className="kpi-value">{formatAmount(x.total)} <span className="muted small">{x.currencyCode}</span></div></div>
+          <div key={x.currencyCode} className="kpi">
+            <div className="kpi-label">{t('pen.col.total')}</div>
+            <div className="kpi-value">
+              {formatAmount(x.total)} <span className="muted small">{x.currencyCode}</span>
+            </div>
+          </div>
         ))}
-        <div className="kpi"><div className="kpi-label">{t('conf.col.partner')}</div><div className="kpi-value">{t('pen.partners', { count: partners })}</div></div>
+        <div className="kpi">
+          <div className="kpi-label">{t('conf.col.partner')}</div>
+          <div className="kpi-value">{t('pen.partners', { count: partners })}</div>
+        </div>
       </div>
-      {c.lines.length === 0 ? <p className="muted">{t('pen.noLines')}</p> : (
+      {c.lines.length === 0 ? (
+        <p className="muted">{t('pen.noLines')}</p>
+      ) : (
         <table className="partner-list cash-list">
           <thead>
             <tr>
               <th scope="col">{t('pen.col.line')}</th>
-              <th scope="col" className="num">{t('pen.col.base')}</th>
+              <th scope="col" className="num">
+                {t('pen.col.base')}
+              </th>
               <th scope="col">{t('pen.col.interval')}</th>
-              <th scope="col" className="num">{t('pen.col.days')}</th>
+              <th scope="col" className="num">
+                {t('pen.col.days')}
+              </th>
               <th scope="col">{t('pen.col.rate')}</th>
-              <th scope="col" className="num">{t('pen.col.penalty')}</th>
-              {draft && canCalculate && <th scope="col"><span className="sr-only">{t('pen.removeLine')}</span></th>}
+              <th scope="col" className="num">
+                {t('pen.col.penalty')}
+              </th>
+              {draft && canCalculate && (
+                <th scope="col">
+                  <span className="sr-only">{t('pen.removeLine')}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {c.lines.map((l) => (
               <tr key={l.id}>
-                <td><div className="strong">{l.partnerName}</div><div className="muted small">{l.documentNo} · {t('pen.due', { date: isoToRo(l.dueDate) })}</div></td>
+                <td>
+                  <div className="strong">{l.partnerName}</div>
+                  <div className="muted small">
+                    {l.documentNo} · {t('pen.due', { date: isoToRo(l.dueDate) })}
+                  </div>
+                </td>
                 <td className="num">{formatAmount(l.baseAmount)}</td>
-                <td>{l.fromDate == null || l.toDate == null ? '' : t('pen.period', { from: isoToRo(l.fromDate).slice(0, 5), to: isoToRo(l.toDate).slice(0, 5) })}</td>
+                <td>
+                  {l.fromDate == null || l.toDate == null ? '' : t('pen.period', { from: isoToRo(l.fromDate).slice(0, 5), to: isoToRo(l.toDate).slice(0, 5) })}
+                </td>
                 <td className="num">{l.kind === 1 ? l.days : ''}</td>
                 <td className="muted small">{rateText(l)}</td>
-                <td className="num">{formatAmount(l.penaltyAmount)}{l.currencyCode === 'RON' ? '' : ` ${l.currencyCode}`}</td>
+                <td className="num">
+                  {formatAmount(l.penaltyAmount)}
+                  {l.currencyCode === 'RON' ? '' : ` ${l.currencyCode}`}
+                </td>
                 {draft && canCalculate && (
-                  <td><button type="button" className="btn ghost" aria-label={t('pen.removeLine')}
-                    onClick={() => void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/remove-lines', { params: { path: { id } },
-                      body: { ...body, lineIds: [l.id] } })), 'pen.lineRemoved')}>×</button></td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      aria-label={t('pen.removeLine')}
+                      onClick={() =>
+                        void run(
+                          async () =>
+                            unwrap(
+                              await api.POST('/api/finance/penalties/{id}/remove-lines', { params: { path: { id } }, body: { ...body, lineIds: [l.id] } }),
+                            ),
+                          'pen.lineRemoved',
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  </td>
                 )}
               </tr>
             ))}
@@ -252,12 +352,40 @@ function Detail({ id, canCalculate, canApprove }: { readonly id: number; readonl
       <ErrorBanner message={error} />
       {draft && (canCalculate || canApprove) && (
         <div className="actions">
-          {canCalculate && <button type="button" className="btn ghost" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/recalculate',
-            { params: { path: { id } }, body })), 'pen.recalculated')}>{t('pen.recalculate')}</button>}
-          {canCalculate && <button type="button" className="btn ghost" onClick={() => void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/cancel',
-            { params: { path: { id } }, body })), 'pen.cancelled')}>{t('pen.cancel')}</button>}
-          {canApprove && <button type="button" className="btn primary" disabled={c.lines.length === 0} onClick={() => void run(async () => unwrap(await api.POST(
-            '/api/finance/penalties/{id}/approve', { params: { path: { id } }, body })), 'pen.approved')}><Check size={14} aria-hidden="true" /> {t('pen.approve')}</button>}
+          {canCalculate && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() =>
+                void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/recalculate', { params: { path: { id } }, body })), 'pen.recalculated')
+              }
+            >
+              {t('pen.recalculate')}
+            </button>
+          )}
+          {canCalculate && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() =>
+                void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/cancel', { params: { path: { id } }, body })), 'pen.cancelled')
+              }
+            >
+              {t('pen.cancel')}
+            </button>
+          )}
+          {canApprove && (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={c.lines.length === 0}
+              onClick={() =>
+                void run(async () => unwrap(await api.POST('/api/finance/penalties/{id}/approve', { params: { path: { id } }, body })), 'pen.approved')
+              }
+            >
+              <Check size={14} aria-hidden="true" /> {t('pen.approve')}
+            </button>
+          )}
         </div>
       )}
     </div>

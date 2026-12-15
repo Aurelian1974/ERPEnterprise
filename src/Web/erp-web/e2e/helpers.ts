@@ -43,7 +43,9 @@ export async function signIn(page: Page, userName: string, password: string): Pr
 
 /** Un CUI valid (cifra de control ANAF, cheia 753217532), diferit la fiecare rulare. */
 export function newFiscalCode(): string {
-  const body = String(Date.now() % 100_000_000).padStart(8, '1').slice(0, 8);
+  const body = String(Date.now() % 100_000_000)
+    .padStart(8, '1')
+    .slice(0, 8);
   const key = '753217532';
   const padded = body.padStart(9, '0');
   let sum = 0;

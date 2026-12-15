@@ -38,8 +38,12 @@ export function NomenclaturesTab() {
     groups: data?.groups.length ?? 0,
   };
   const entry = (key: List, label: string) => (
-    <button type="button" className={list === key ? 'nom-entry on' : 'nom-entry'} aria-current={list === key ? 'page' : undefined}
-      onClick={() => setParams({ lista: key })}>
+    <button
+      type="button"
+      className={list === key ? 'nom-entry on' : 'nom-entry'}
+      aria-current={list === key ? 'page' : undefined}
+      onClick={() => setParams({ lista: key })}
+    >
       <span>{label}</span>
       <span className="muted small">{counts[key]}</span>
     </button>
@@ -62,9 +66,13 @@ export function NomenclaturesTab() {
       </nav>
       <section className="card nom-body">
         {data === undefined ? (
-          lookups.isError
-            ? <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />
-            : <p className="muted" role="status">{t('app.loading')}</p>
+          lookups.isError ? (
+            <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />
+          ) : (
+            <p className="muted" role="status">
+              {t('app.loading')}
+            </p>
+          )
         ) : list === 'vat' ? (
           <VatRatesEditor key={JSON.stringify(data.vatRates.map((v) => v.rowVersion))} rates={data.vatRates} />
         ) : list === 'units' ? (
@@ -111,8 +119,16 @@ interface VatRow {
 
 // Datele in tabel sunt zz.ll.aaaa (UI-04), prin DateInput, nu campuri native de data, care urmeaza limba browserului.
 const toVatRow = (v: VatRate): VatRow => ({
-  key: `v${v.id}`, id: v.id, code: v.code, name: v.name, percent: toRo(v.percent) ?? '', category: v.category, validFrom: isoToRo(v.validFrom),
-  validTo: v.validTo == null ? '' : isoToRo(v.validTo), usageCount: v.usageCount, rowVersion: v.rowVersion,
+  key: `v${v.id}`,
+  id: v.id,
+  code: v.code,
+  name: v.name,
+  percent: toRo(v.percent) ?? '',
+  category: v.category,
+  validFrom: isoToRo(v.validFrom),
+  validTo: v.validTo == null ? '' : isoToRo(v.validTo),
+  usageCount: v.usageCount,
+  rowVersion: v.rowVersion,
 });
 
 const categories = ['S', 'Z', 'E', 'AE', 'K', 'G', 'O'];
@@ -132,8 +148,11 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
   const now = today();
   const iso = (value: string) => roToIso(value) ?? value;
   const state = (r: VatRow) => (r.validTo !== '' && iso(r.validTo) < now ? 'closed' : iso(r.validFrom) > now ? 'future' : 'active');
-  const visible = rows.filter((r) => (filter === 'all' || r.id === null || (filter === 'current' ? state(r) !== 'closed' : state(r) === 'closed'))
-    && (search.trim() === '' || `${r.code} ${r.name}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO'))));
+  const visible = rows.filter(
+    (r) =>
+      (filter === 'all' || r.id === null || (filter === 'current' ? state(r) !== 'closed' : state(r) === 'closed')) &&
+      (search.trim() === '' || `${r.code} ${r.name}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO'))),
+  );
   const update = (key: string, patch: Partial<VatRow>) => setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   async function save() {
@@ -147,19 +166,30 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
     setBusy(true);
     setError(undefined);
     try {
-      unwrap(await api.PUT('/api/core/vat-rates', {
-        body: {
-          rows: changed.map((r) => ({
-            id: r.id, code: r.code.trim(), name: r.name.trim(), percent: r.percent.trim().replace(',', '.'), category: r.category, validFrom: roToIso(r.validFrom) ?? '',
-            validTo: r.validTo === '' ? null : (roToIso(r.validTo) ?? null), rowVersion: r.rowVersion,
-          })),
-        },
-      }));
+      unwrap(
+        await api.PUT('/api/core/vat-rates', {
+          body: {
+            rows: changed.map((r) => ({
+              id: r.id,
+              code: r.code.trim(),
+              name: r.name.trim(),
+              percent: r.percent.trim().replace(',', '.'),
+              category: r.category,
+              validFrom: roToIso(r.validFrom) ?? '',
+              validTo: r.validTo === '' ? null : (roToIso(r.validTo) ?? null),
+              rowVersion: r.rowVersion,
+            })),
+          },
+        }),
+      );
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
       notify(t('common.saved'));
     } catch (e) {
-      const message = rowErrors(e, (i) => { const row = changed[i]; return row === undefined ? i + 1 : rows.indexOf(row) + 1; });
+      const message = rowErrors(e, (i) => {
+        const row = changed[i];
+        return row === undefined ? i + 1 : rows.indexOf(row) + 1;
+      });
       setError(message);
       notify(message ?? t('common.notSaved'), 'error');
     } finally {
@@ -170,13 +200,34 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
   return (
     <div className="nom-editor">
       <div className="card-head">
-        <h2>{t('nom.vatRates')} <span className="muted small">{t('nom.inlineHint')}</span></h2>
+        <h2>
+          {t('nom.vatRates')} <span className="muted small">{t('nom.inlineHint')}</span>
+        </h2>
         <div className="chips-row">
-          <input className="search" type="search" placeholder={t('nom.search')} aria-label={t('nom.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className={filter === 'current' ? 'chip on' : 'chip'} aria-pressed={filter === 'current'}
-            onClick={() => setFilter(filter === 'current' ? 'all' : 'current')}>{t('nom.current')}</button>
-          <button type="button" className={filter === 'historic' ? 'chip on' : 'chip'} aria-pressed={filter === 'historic'}
-            onClick={() => setFilter(filter === 'historic' ? 'all' : 'historic')}>{t('nom.historic')}</button>
+          <input
+            className="search"
+            type="search"
+            placeholder={t('nom.search')}
+            aria-label={t('nom.search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            type="button"
+            className={filter === 'current' ? 'chip on' : 'chip'}
+            aria-pressed={filter === 'current'}
+            onClick={() => setFilter(filter === 'current' ? 'all' : 'current')}
+          >
+            {t('nom.current')}
+          </button>
+          <button
+            type="button"
+            className={filter === 'historic' ? 'chip on' : 'chip'}
+            aria-pressed={filter === 'historic'}
+            onClick={() => setFilter(filter === 'historic' ? 'all' : 'historic')}
+          >
+            {t('nom.historic')}
+          </button>
         </div>
       </div>
       <p className="banner warn small">{t('nom.vat.hint')}</p>
@@ -186,7 +237,9 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
           <tr>
             <th scope="col">{t('nom.vat.code')}</th>
             <th scope="col">{t('nom.vat.name')}</th>
-            <th scope="col" className="num">{t('nom.vat.percent')}</th>
+            <th scope="col" className="num">
+              {t('nom.vat.percent')}
+            </th>
             <th scope="col">{t('nom.vat.category')}</th>
             <th scope="col">{t('nom.vat.validFrom')}</th>
             <th scope="col">{t('nom.vat.validTo')}</th>
@@ -200,28 +253,77 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
             const dirty = !isNew && changed.includes(r);
             return (
               <tr key={r.key} className={isNew || dirty ? 'pending' : undefined}>
-                <td><input className="cell-input mono" aria-label={`${t('nom.vat.code')} ${r.code}`} value={r.code} disabled={locked}
-                  onChange={(e) => update(r.key, { code: e.target.value.toUpperCase() })} /></td>
-                <td><input className="cell-input" aria-label={`${t('nom.vat.name')} ${r.code}`} value={r.name}
-                  onChange={(e) => update(r.key, { name: e.target.value })} /></td>
-                <td><input className="cell-input num" aria-label={`${t('nom.vat.percent')} ${r.code}`} value={r.percent} disabled={locked}
-                  onChange={(e) => update(r.key, { percent: e.target.value })} /></td>
                 <td>
-                  <select className="cell-input" aria-label={`${t('nom.vat.category')} ${r.code}`} value={r.category} disabled={locked}
-                    onChange={(e) => update(r.key, { category: e.target.value })}>
+                  <input
+                    className="cell-input mono"
+                    aria-label={`${t('nom.vat.code')} ${r.code}`}
+                    value={r.code}
+                    disabled={locked}
+                    onChange={(e) => update(r.key, { code: e.target.value.toUpperCase() })}
+                  />
+                </td>
+                <td>
+                  <input
+                    className="cell-input"
+                    aria-label={`${t('nom.vat.name')} ${r.code}`}
+                    value={r.name}
+                    onChange={(e) => update(r.key, { name: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    className="cell-input num"
+                    aria-label={`${t('nom.vat.percent')} ${r.code}`}
+                    value={r.percent}
+                    disabled={locked}
+                    onChange={(e) => update(r.key, { percent: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <select
+                    className="cell-input"
+                    aria-label={`${t('nom.vat.category')} ${r.code}`}
+                    value={r.category}
+                    disabled={locked}
+                    onChange={(e) => update(r.key, { category: e.target.value })}
+                  >
                     <option value="">{t('common.select')}</option>
-                    {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
                   </select>
                 </td>
-                <td className="date"><DateInput format="ro" required aria-label={`${t('nom.vat.validFrom')} ${r.code}`} value={r.validFrom} disabled={locked}
-                  onChange={(v) => update(r.key, { validFrom: v })} /></td>
-                <td className="date"><DateInput format="ro" aria-label={`${t('nom.vat.validTo')} ${r.code}`} value={r.validTo}
-                  onChange={(v) => update(r.key, { validTo: v })} /></td>
+                <td className="date">
+                  <DateInput
+                    format="ro"
+                    required
+                    aria-label={`${t('nom.vat.validFrom')} ${r.code}`}
+                    value={r.validFrom}
+                    disabled={locked}
+                    onChange={(v) => update(r.key, { validFrom: v })}
+                  />
+                </td>
+                <td className="date">
+                  <DateInput format="ro" aria-label={`${t('nom.vat.validTo')} ${r.code}`} value={r.validTo} onChange={(v) => update(r.key, { validTo: v })} />
+                </td>
                 <td className="nowrap">
-                  {isNew ? <span className="pill warn">{t('nom.newRow')}</span>
-                    : dirty ? <span className="pill warn">{t('nom.changedRow')}</span>
-                      : <span className={state(r) === 'closed' ? 'pill off' : 'pill ok'}>{t(state(r) === 'closed' ? 'nom.vat.closed' : state(r) === 'future' ? 'nom.vat.future' : 'nom.vat.active')}</span>}
-                  {locked && <span className="muted small"> <Lock size={13} aria-hidden="true" /> {t('nom.used')}</span>}
+                  {isNew ? (
+                    <span className="pill warn">{t('nom.newRow')}</span>
+                  ) : dirty ? (
+                    <span className="pill warn">{t('nom.changedRow')}</span>
+                  ) : (
+                    <span className={state(r) === 'closed' ? 'pill off' : 'pill ok'}>
+                      {t(state(r) === 'closed' ? 'nom.vat.closed' : state(r) === 'future' ? 'nom.vat.future' : 'nom.vat.active')}
+                    </span>
+                  )}
+                  {locked && (
+                    <span className="muted small">
+                      {' '}
+                      <Lock size={13} aria-hidden="true" /> {t('nom.used')}
+                    </span>
+                  )}
                 </td>
               </tr>
             );
@@ -231,10 +333,32 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
       <div className="form-footer">
         <span className="muted">{t('nom.rowsInfo', { count: rows.length, changed: changed.length })}</span>
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={() => setRows((current) => [...current, {
-            key: `n${Date.now()}`, id: null, code: '', name: '', percent: '', category: '', validFrom: isoToRo(now), validTo: '', usageCount: 0, rowVersion: null,
-          }])}>{t('nom.addRow')}</button>
-          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={() => setRows(original)}>{t('nom.discard')}</button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              setRows((current) => [
+                ...current,
+                {
+                  key: `n${Date.now()}`,
+                  id: null,
+                  code: '',
+                  name: '',
+                  percent: '',
+                  category: '',
+                  validFrom: isoToRo(now),
+                  validTo: '',
+                  usageCount: 0,
+                  rowVersion: null,
+                },
+              ])
+            }
+          >
+            {t('nom.addRow')}
+          </button>
+          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={() => setRows(original)}>
+            {t('nom.discard')}
+          </button>
           <button type="button" className="btn primary" disabled={changed.length === 0 || busy} onClick={() => void save()}>
             {t('nom.saveChanges', { count: changed.length })}
           </button>
@@ -257,8 +381,20 @@ interface UnitRow {
 
 /** Unitatile de masura editate in tabel; codul UN/ECE e obligatoriu (e-Factura), iar o UM folosita nu-si schimba codurile. */
 function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
-  const original = useMemo<UnitRow[]>(() => units.map((u) => ({ key: `u${u.id}`, id: u.id, code: u.code, name: u.name, uneceCode: u.uneceCode,
-    isActive: u.isActive, usageCount: u.usageCount, rowVersion: u.rowVersion })), [units]);
+  const original = useMemo<UnitRow[]>(
+    () =>
+      units.map((u) => ({
+        key: `u${u.id}`,
+        id: u.id,
+        code: u.code,
+        name: u.name,
+        uneceCode: u.uneceCode,
+        isActive: u.isActive,
+        usageCount: u.usageCount,
+        rowVersion: u.rowVersion,
+      })),
+    [units],
+  );
   const [rows, setRows] = useState<UnitRow[]>(original);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | undefined>();
@@ -268,21 +404,39 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
   const changed = rows.filter((r) => r.id === null || JSON.stringify(r) !== JSON.stringify(original.find((o) => o.key === r.key)));
   const guard = useUnsavedChanges(changed.length > 0);
   const update = (key: string, patch: Partial<UnitRow>) => setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const visible = rows.filter((r) => r.id === null || search.trim() === ''
-    || `${r.code} ${r.name} ${r.uneceCode}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO')));
+  const visible = rows.filter(
+    (r) =>
+      r.id === null ||
+      search.trim() === '' ||
+      `${r.code} ${r.name} ${r.uneceCode}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO')),
+  );
 
   async function save() {
     setBusy(true);
     setError(undefined);
     try {
-      unwrap(await api.PUT('/api/core/units-of-measure', {
-        body: { rows: changed.map((r) => ({ id: r.id, code: r.code.trim(), name: r.name.trim(), uneceCode: r.uneceCode.trim(), isActive: r.isActive, rowVersion: r.rowVersion })) },
-      }));
+      unwrap(
+        await api.PUT('/api/core/units-of-measure', {
+          body: {
+            rows: changed.map((r) => ({
+              id: r.id,
+              code: r.code.trim(),
+              name: r.name.trim(),
+              uneceCode: r.uneceCode.trim(),
+              isActive: r.isActive,
+              rowVersion: r.rowVersion,
+            })),
+          },
+        }),
+      );
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
       notify(t('common.saved'));
     } catch (e) {
-      const message = rowErrors(e, (i) => { const row = changed[i]; return row === undefined ? i + 1 : rows.indexOf(row) + 1; });
+      const message = rowErrors(e, (i) => {
+        const row = changed[i];
+        return row === undefined ? i + 1 : rows.indexOf(row) + 1;
+      });
       setError(message);
       notify(message ?? t('common.notSaved'), 'error');
     } finally {
@@ -293,8 +447,17 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
   return (
     <div className="nom-editor">
       <div className="card-head">
-        <h2>{t('nom.units')} <span className="muted small">{t('nom.inlineHint')}</span></h2>
-        <input className="search" type="search" placeholder={t('nom.search')} aria-label={t('nom.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <h2>
+          {t('nom.units')} <span className="muted small">{t('nom.inlineHint')}</span>
+        </h2>
+        <input
+          className="search"
+          type="search"
+          placeholder={t('nom.search')}
+          aria-label={t('nom.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
       <p className="banner info small">{t('nom.unit.hint')}</p>
       <ErrorBanner message={error} />
@@ -305,7 +468,9 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
             <th scope="col">{t('nom.unit.name')}</th>
             <th scope="col">{t('nom.unit.unece')}</th>
             <th scope="col">{t('common.active')}</th>
-            <th scope="col"><span className="sr-only">{t('nom.vat.state')}</span></th>
+            <th scope="col">
+              <span className="sr-only">{t('nom.vat.state')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -313,13 +478,48 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
             const locked = r.usageCount > 0;
             return (
               <tr key={r.key} className={changed.includes(r) ? 'pending' : undefined}>
-                <td><input className="cell-input mono" aria-label={`${t('nom.unit.code')} ${r.code}`} value={r.code} disabled={locked}
-                  onChange={(e) => update(r.key, { code: e.target.value })} /></td>
-                <td><input className="cell-input" aria-label={`${t('nom.unit.name')} ${r.code}`} value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} /></td>
-                <td><input className="cell-input mono" aria-label={`${t('nom.unit.unece')} ${r.code}`} value={r.uneceCode} disabled={locked} maxLength={3}
-                  onChange={(e) => update(r.key, { uneceCode: e.target.value.toUpperCase() })} /></td>
-                <td><input type="checkbox" aria-label={`${t('common.active')} ${r.code}`} checked={r.isActive} onChange={(e) => update(r.key, { isActive: e.target.checked })} /></td>
-                <td className="nowrap">{locked && <span className="muted small"><Lock size={13} aria-hidden="true" /> {t('nom.usedM')}</span>}</td>
+                <td>
+                  <input
+                    className="cell-input mono"
+                    aria-label={`${t('nom.unit.code')} ${r.code}`}
+                    value={r.code}
+                    disabled={locked}
+                    onChange={(e) => update(r.key, { code: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    className="cell-input"
+                    aria-label={`${t('nom.unit.name')} ${r.code}`}
+                    value={r.name}
+                    onChange={(e) => update(r.key, { name: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    className="cell-input mono"
+                    aria-label={`${t('nom.unit.unece')} ${r.code}`}
+                    value={r.uneceCode}
+                    disabled={locked}
+                    maxLength={3}
+                    onChange={(e) => update(r.key, { uneceCode: e.target.value.toUpperCase() })}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`${t('common.active')} ${r.code}`}
+                    checked={r.isActive}
+                    onChange={(e) => update(r.key, { isActive: e.target.checked })}
+                  />
+                </td>
+                <td className="nowrap">
+                  {locked && (
+                    <span className="muted small">
+                      <Lock size={13} aria-hidden="true" /> {t('nom.usedM')}
+                    </span>
+                  )}
+                </td>
               </tr>
             );
           })}
@@ -328,10 +528,30 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
       <div className="form-footer">
         <span className="muted">{t('nom.rowsInfo', { count: rows.length, changed: changed.length })}</span>
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={() => setRows((current) => [...current, {
-            key: `n${Date.now()}`, id: null, code: '', name: '', uneceCode: '', isActive: true, usageCount: 0, rowVersion: null,
-          }])}>{t('nom.addRow')}</button>
-          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={() => setRows(original)}>{t('nom.discard')}</button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() =>
+              setRows((current) => [
+                ...current,
+                {
+                  key: `n${Date.now()}`,
+                  id: null,
+                  code: '',
+                  name: '',
+                  uneceCode: '',
+                  isActive: true,
+                  usageCount: 0,
+                  rowVersion: null,
+                },
+              ])
+            }
+          >
+            {t('nom.addRow')}
+          </button>
+          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={() => setRows(original)}>
+            {t('nom.discard')}
+          </button>
           <button type="button" className="btn primary" disabled={changed.length === 0 || busy} onClick={() => void save()}>
             {t('nom.saveChanges', { count: changed.length })}
           </button>
@@ -341,31 +561,44 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
   );
 }
 
-const setSchema = z.object({
-  code: required.regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, t('validation.code')),
-  name: required.max(100, t('validation.maxLength', { max: 100 })),
-  isActive: z.boolean(),
-  lines: z.array(z.object({
-    uomId: z.number().int().min(1, t('common.required')),
-    factorToBase: z.string().trim().regex(/^\d{1,13}([.,]\d{1,6})?$/, t('validation.number')),
-    isBase: z.boolean(),
-    isDefaultSales: z.boolean(),
-    isDefaultPurchase: z.boolean(),
-    isDefaultPos: z.boolean(),
-  })).min(1),
-}).superRefine((v, ctx) => {
-  if (v.lines.filter((l) => l.isBase).length !== 1) {
-    ctx.addIssue({ code: 'custom', path: ['lines'], message: t('nom.set.oneBase') });
-  }
-  v.lines.forEach((l, i) => {
-    const factor = Number(l.factorToBase.trim().replace(',', '.'));
-    if (l.isBase && factor !== 1) {
-      ctx.addIssue({ code: 'custom', path: ['lines', i, 'factorToBase'], message: t('nom.invalidRow', { row: i + 1, message: t('nom.set.baseFactor') }) });
-    } else if (!l.isBase && /^\d{1,13}([.,]\d{1,6})?$/.test(l.factorToBase.trim()) && !(factor > 0)) {
-      ctx.addIssue({ code: 'custom', path: ['lines', i, 'factorToBase'], message: t('nom.invalidRow', { row: i + 1, message: t('nom.set.positiveFactor') }) });
+const setSchema = z
+  .object({
+    code: required.regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, t('validation.code')),
+    name: required.max(100, t('validation.maxLength', { max: 100 })),
+    isActive: z.boolean(),
+    lines: z
+      .array(
+        z.object({
+          uomId: z.number().int().min(1, t('common.required')),
+          factorToBase: z
+            .string()
+            .trim()
+            .regex(/^\d{1,13}([.,]\d{1,6})?$/, t('validation.number')),
+          isBase: z.boolean(),
+          isDefaultSales: z.boolean(),
+          isDefaultPurchase: z.boolean(),
+          isDefaultPos: z.boolean(),
+        }),
+      )
+      .min(1),
+  })
+  .superRefine((v, ctx) => {
+    if (v.lines.filter((l) => l.isBase).length !== 1) {
+      ctx.addIssue({ code: 'custom', path: ['lines'], message: t('nom.set.oneBase') });
     }
+    v.lines.forEach((l, i) => {
+      const factor = Number(l.factorToBase.trim().replace(',', '.'));
+      if (l.isBase && factor !== 1) {
+        ctx.addIssue({ code: 'custom', path: ['lines', i, 'factorToBase'], message: t('nom.invalidRow', { row: i + 1, message: t('nom.set.baseFactor') }) });
+      } else if (!l.isBase && /^\d{1,13}([.,]\d{1,6})?$/.test(l.factorToBase.trim()) && !(factor > 0)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'factorToBase'],
+          message: t('nom.invalidRow', { row: i + 1, message: t('nom.set.positiveFactor') }),
+        });
+      }
+    });
   });
-});
 type SetValues = z.infer<typeof setSchema>;
 
 /** Seturile de UM: lista si fisa cu liniile (o singura UM de baza cu factor 1, cel mult o implicita pe circuit). */
@@ -378,7 +611,9 @@ function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
       <div>
         <div className="card-head">
           <h2>{t('nom.uomSets')}</h2>
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('nom.set.new')}</button>
+          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            {t('nom.set.new')}
+          </button>
         </div>
         <p className="muted small">{t('nom.set.hint')}</p>
         <table className="simple properties-table">
@@ -387,15 +622,34 @@ function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
               <th scope="col">{t('field.code')}</th>
               <th scope="col">{t('field.name')}</th>
               <th scope="col">{t('nom.set.lines')}</th>
-              <th scope="col" className="num">{t('nom.set.items')}</th>
+              <th scope="col" className="num">
+                {t('nom.set.items')}
+              </th>
             </tr>
           </thead>
           <tbody>
             {lookups.uomSets.map((s) => (
-              <tr key={s.id} className={[current !== 'new' && current?.id === s.id ? 'current' : '', s.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => setSelected(s)}>
-                <td className="mono"><button type="button" className="row-link" onClick={(e) => { e.stopPropagation(); setSelected(s); }}>{s.code}</button></td>
+              <tr
+                key={s.id}
+                className={[current !== 'new' && current?.id === s.id ? 'current' : '', s.isActive ? '' : 'inactive'].join(' ').trim()}
+                onClick={() => setSelected(s)}
+              >
+                <td className="mono">
+                  <button
+                    type="button"
+                    className="row-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelected(s);
+                    }}
+                  >
+                    {s.code}
+                  </button>
+                </td>
                 <td>{s.name}</td>
-                <td className="small">{s.lines.map((l) => `${units.get(l.uomId)?.code ?? ''}${l.isBase ? '' : ` ×${toRo(l.factorToBase) ?? ''}`}`).join(' · ')}</td>
+                <td className="small">
+                  {s.lines.map((l) => `${units.get(l.uomId)?.code ?? ''}${l.isBase ? '' : ` ×${toRo(l.factorToBase) ?? ''}`}`).join(' · ')}
+                </td>
                 <td className="num">{s.usageCount}</td>
               </tr>
             ))}
@@ -403,9 +657,15 @@ function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
         </table>
       </div>
       <div>
-        {current === undefined ? <p className="muted empty-detail">{t('org.selectNode')}</p> : (
-          <UomSetForm key={current === 'new' ? 'new' : `${current.id}-${current.rowVersion}`} set={current === 'new' ? undefined : current} units={lookups.units}
-            onDone={() => setSelected(undefined)} />
+        {current === undefined ? (
+          <p className="muted empty-detail">{t('org.selectNode')}</p>
+        ) : (
+          <UomSetForm
+            key={current === 'new' ? 'new' : `${current.id}-${current.rowVersion}`}
+            set={current === 'new' ? undefined : current}
+            units={lookups.units}
+            onDone={() => setSelected(undefined)}
+          />
         )}
       </div>
     </div>
@@ -418,14 +678,22 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: SetValues = set === undefined
-    ? { code: '', name: '', isActive: true, lines: [{ uomId: 0, factorToBase: '1', isBase: true, isDefaultSales: true, isDefaultPurchase: true, isDefaultPos: true }] }
-    : { code: set.code, name: set.name, isActive: set.isActive, lines: set.lines.map((l) => ({ ...l, factorToBase: toRo(l.factorToBase) ?? '' })) };
+  const defaults: SetValues =
+    set === undefined
+      ? {
+          code: '',
+          name: '',
+          isActive: true,
+          lines: [{ uomId: 0, factorToBase: '1', isBase: true, isDefaultSales: true, isDefaultPurchase: true, isDefaultPos: true }],
+        }
+      : { code: set.code, name: set.name, isActive: set.isActive, lines: set.lines.map((l) => ({ ...l, factorToBase: toRo(l.factorToBase) ?? '' })) };
   const form = useForm<SetValues>({ resolver: zodResolver(setSchema) as Resolver<SetValues>, defaultValues: defaults });
   const lines = useFieldArray({ control: form.control, name: 'lines' });
   const watchedLines = useWatch({ control: form.control, name: 'lines' });
   const guard = useUnsavedChanges(form.formState.isDirty);
-  const unitOptions = units.filter((u) => u.isActive || set?.lines.some((l) => l.uomId === u.id)).map((u) => ({ value: u.id, text: `${u.code} · ${u.name} (${u.uneceCode})` }));
+  const unitOptions = units
+    .filter((u) => u.isActive || set?.lines.some((l) => l.uomId === u.id))
+    .map((u) => ({ value: u.id, text: `${u.code} · ${u.name} (${u.uneceCode})` }));
 
   // Bifele „baza” si cele implicite sunt exclusive pe set: alegerea uneia o scoate pe cea veche.
   const exclusive = (index: number, flag: 'isBase' | 'isDefaultSales' | 'isDefaultPurchase' | 'isDefaultPos', checked: boolean) => {
@@ -442,37 +710,47 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
     form.setValue(`lines.${index}.${flag}`, checked, { shouldDirty: true });
   };
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    const body = {
-      ...values,
-      id: set?.id ?? null,
-      rowVersion: set?.rowVersion ?? null,
-      lines: values.lines.map((l) => ({ ...l, factorToBase: l.factorToBase.replace(',', '.') })),
-    };
-    try {
-      if (set === undefined) {
-        unwrap(await api.POST('/api/core/uom-sets', { body }));
-      } else {
-        unwrap(await api.PUT('/api/core/uom-sets/{id}', { params: { path: { id: set.id } }, body }));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      const body = {
+        ...values,
+        id: set?.id ?? null,
+        rowVersion: set?.rowVersion ?? null,
+        lines: values.lines.map((l) => ({ ...l, factorToBase: l.factorToBase.replace(',', '.') })),
+      };
+      try {
+        if (set === undefined) {
+          unwrap(await api.POST('/api/core/uom-sets', { body }));
+        } else {
+          unwrap(await api.PUT('/api/core/uom-sets/{id}', { params: { path: { id: set.id } }, body }));
+        }
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: itemKeys.all });
+        notify(t('common.saved'));
+        onDone();
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, ['code', 'name', 'isActive']);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
       }
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: itemKeys.all });
-      notify(t('common.saved'));
-      onDone();
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, ['code', 'name', 'isActive']);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
       <h2 className="form-title">{set === undefined ? t('nom.set.newTitle') : set.name}</h2>
-      <ErrorBanner message={error ?? form.formState.errors.lines?.message
-        ?? (Array.isArray(form.formState.errors.lines) ? form.formState.errors.lines.find((l) => l?.factorToBase?.message !== undefined)?.factorToBase?.message : undefined)} />
+      <ErrorBanner
+        message={
+          error ??
+          form.formState.errors.lines?.message ??
+          (Array.isArray(form.formState.errors.lines)
+            ? form.formState.errors.lines.find((l) => l?.factorToBase?.message !== undefined)?.factorToBase?.message
+            : undefined)
+        }
+      />
       <div className="form-body">
         <div className="grid g2">
           <TextField control={form.control} name="code" label={t('field.code')} upper />
@@ -488,34 +766,63 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
               <th scope="col">{t('item.uom.sales')}</th>
               <th scope="col">{t('item.uom.purchase')}</th>
               <th scope="col">{t('item.uom.pos')}</th>
-              <th scope="col"><span className="sr-only">{t('item.uom.remove')}</span></th>
+              <th scope="col">
+                <span className="sr-only">{t('item.uom.remove')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {lines.fields.map((field, index) => (
               <tr key={field.id}>
                 <td>
-                  <select className="cell-input" aria-label={`${t('item.uom.col.uom')} ${index + 1}`} {...form.register(`lines.${index}.uomId`, { valueAsNumber: true })}>
+                  <select
+                    className="cell-input"
+                    aria-label={`${t('item.uom.col.uom')} ${index + 1}`}
+                    {...form.register(`lines.${index}.uomId`, { valueAsNumber: true })}
+                  >
                     <option value={0}>{t('common.select')}</option>
-                    {unitOptions.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+                    {unitOptions.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.text}
+                      </option>
+                    ))}
                   </select>
                 </td>
-                <td><input className="cell-input num" aria-label={`${t('nom.set.factor')} ${index + 1}`}
-                  aria-invalid={form.formState.errors.lines?.[index]?.factorToBase !== undefined} {...form.register(`lines.${index}.factorToBase`)} /></td>
+                <td>
+                  <input
+                    className="cell-input num"
+                    aria-label={`${t('nom.set.factor')} ${index + 1}`}
+                    aria-invalid={form.formState.errors.lines?.[index]?.factorToBase !== undefined}
+                    {...form.register(`lines.${index}.factorToBase`)}
+                  />
+                </td>
                 {(['isBase', 'isDefaultSales', 'isDefaultPurchase', 'isDefaultPos'] as const).map((flag) => (
                   <td key={flag}>
-                    <input type="checkbox" aria-label={`${t(flagLabel[flag])} ${index + 1}`} checked={watchedLines[index]?.[flag] === true}
-                      onChange={(e) => exclusive(index, flag, e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      aria-label={`${t(flagLabel[flag])} ${index + 1}`}
+                      checked={watchedLines[index]?.[flag] === true}
+                      onChange={(e) => exclusive(index, flag, e.target.checked)}
+                    />
                   </td>
                 ))}
-                <td><button type="button" className="icon-link" aria-label={`${t('item.uom.remove')} ${index + 1}`} onClick={() => lines.remove(index)}><X size={14} aria-hidden="true" /></button></td>
+                <td>
+                  <button type="button" className="icon-link" aria-label={`${t('item.uom.remove')} ${index + 1}`} onClick={() => lines.remove(index)}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
         <div>
-          <button type="button" className="btn ghost small" onClick={() => lines.append({ uomId: 0, factorToBase: '', isBase: false, isDefaultSales: false,
-            isDefaultPurchase: false, isDefaultPos: false })}>{t('nom.set.addLine')}</button>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => lines.append({ uomId: 0, factorToBase: '', isBase: false, isDefaultSales: false, isDefaultPurchase: false, isDefaultPos: false })}
+          >
+            {t('nom.set.addLine')}
+          </button>
         </div>
         <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
         {set !== undefined && set.usageCount > 0 && <p className="banner dashed small">{t('nom.set.usage', { count: set.usageCount })}</p>}
@@ -523,8 +830,12 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
       <div className="form-footer">
         <span className="muted" />
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={onDone}>{t('common.cancel')}</button>
-          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>{t('common.save')}</button>
+          <button type="button" className="btn ghost" onClick={onDone}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+            {t('common.save')}
+          </button>
         </div>
       </div>
     </form>
@@ -568,7 +879,9 @@ function ItemGroupsEditor({ groups }: { readonly groups: readonly ItemGroup[] })
       <div>
         <div className="card-head">
           <h2>{t('nom.itemGroups')}</h2>
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>{t('nom.group.new')}</button>
+          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            {t('nom.group.new')}
+          </button>
         </div>
         <p className="muted small">{t('nom.group.hint')}</p>
         <table className="simple properties-table">
@@ -576,15 +889,30 @@ function ItemGroupsEditor({ groups }: { readonly groups: readonly ItemGroup[] })
             <tr>
               <th scope="col">{t('field.name')}</th>
               <th scope="col">{t('field.code')}</th>
-              <th scope="col" className="num">{t('nom.group.items')}</th>
+              <th scope="col" className="num">
+                {t('nom.group.items')}
+              </th>
             </tr>
           </thead>
           <tbody>
             {tree.map(({ group, depth }) => (
-              <tr key={group.id} className={[selected !== 'new' && selected?.id === group.id ? 'current' : '', group.isActive ? '' : 'inactive'].join(' ').trim()}
-                onClick={() => setSelected(group)}>
+              <tr
+                key={group.id}
+                className={[selected !== 'new' && selected?.id === group.id ? 'current' : '', group.isActive ? '' : 'inactive'].join(' ').trim()}
+                onClick={() => setSelected(group)}
+              >
                 <td style={{ paddingLeft: `${8 + depth * 18}px` }}>
-                  <button type="button" className="row-link" onClick={(e) => { e.stopPropagation(); setSelected(group); }}>{depth > 0 ? '› ' : ''}{group.name}</button>
+                  <button
+                    type="button"
+                    className="row-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelected(group);
+                    }}
+                  >
+                    {depth > 0 ? '› ' : ''}
+                    {group.name}
+                  </button>
                 </td>
                 <td className="mono">{group.code}</td>
                 <td className="num">{group.usageCount}</td>
@@ -594,22 +922,37 @@ function ItemGroupsEditor({ groups }: { readonly groups: readonly ItemGroup[] })
         </table>
       </div>
       <div>
-        {selected === undefined ? <p className="muted empty-detail">{t('org.selectNode')}</p> : (
-          <ItemGroupForm key={selected === 'new' ? 'new' : `${selected.id}-${selected.rowVersion}`} group={selected === 'new' ? undefined : selected} groups={groups}
-            onDone={() => setSelected(undefined)} />
+        {selected === undefined ? (
+          <p className="muted empty-detail">{t('org.selectNode')}</p>
+        ) : (
+          <ItemGroupForm
+            key={selected === 'new' ? 'new' : `${selected.id}-${selected.rowVersion}`}
+            group={selected === 'new' ? undefined : selected}
+            groups={groups}
+            onDone={() => setSelected(undefined)}
+          />
         )}
       </div>
     </div>
   );
 }
 
-function ItemGroupForm({ group, groups, onDone }: { readonly group: ItemGroup | undefined; readonly groups: readonly ItemGroup[]; readonly onDone: () => void }) {
+function ItemGroupForm({
+  group,
+  groups,
+  onDone,
+}: {
+  readonly group: ItemGroup | undefined;
+  readonly groups: readonly ItemGroup[];
+  readonly onDone: () => void;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const defaults: GroupValues = group === undefined
-    ? { code: '', name: '', parentId: null, sortOrder: 100, isActive: true }
-    : { code: group.code, name: group.name, parentId: group.parentId ?? null, sortOrder: group.sortOrder, isActive: group.isActive };
+  const defaults: GroupValues =
+    group === undefined
+      ? { code: '', name: '', parentId: null, sortOrder: 100, isActive: true }
+      : { code: group.code, name: group.name, parentId: group.parentId ?? null, sortOrder: group.sortOrder, isActive: group.isActive };
   const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema) as Resolver<GroupValues>, defaultValues: defaults });
   useEffect(() => form.reset(defaults), [group?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const guard = useUnsavedChanges(form.formState.isDirty);
@@ -626,30 +969,35 @@ function ItemGroupForm({ group, groups, onDone }: { readonly group: ItemGroup | 
         }
       }
     }
-    return groups.filter((g) => g.isActive && !descendants.has(g.id)).map((g) => ({ value: String(g.id), text: groupPath(groups, g.id) }))
+    return groups
+      .filter((g) => g.isActive && !descendants.has(g.id))
+      .map((g) => ({ value: String(g.id), text: groupPath(groups, g.id) }))
       .sort((a, b) => a.text.localeCompare(b.text, 'ro'));
   }, [groups, group]);
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(undefined);
-    const body = { ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null };
-    try {
-      if (group === undefined) {
-        unwrap(await api.POST('/api/core/item-groups', { body }));
-      } else {
-        unwrap(await api.PUT('/api/core/item-groups/{id}', { params: { path: { id: group.id } }, body }));
+  const submit = form.handleSubmit(
+    async (values) => {
+      setError(undefined);
+      const body = { ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null };
+      try {
+        if (group === undefined) {
+          unwrap(await api.POST('/api/core/item-groups', { body }));
+        } else {
+          unwrap(await api.PUT('/api/core/item-groups/{id}', { params: { path: { id: group.id } }, body }));
+        }
+        form.reset(form.getValues());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
+        notify(t('common.saved'));
+        onDone();
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
       }
-      form.reset(form.getValues());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
-      notify(t('common.saved'));
-      onDone();
-    } catch (e) {
-      const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    }
-  }, () => notify(t('common.notSaved'), 'error'));
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
@@ -667,8 +1015,12 @@ function ItemGroupForm({ group, groups, onDone }: { readonly group: ItemGroup | 
       <div className="form-footer">
         <span className="muted" />
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={onDone}>{t('common.cancel')}</button>
-          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>{t('common.save')}</button>
+          <button type="button" className="btn ghost" onClick={onDone}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+            {t('common.save')}
+          </button>
         </div>
       </div>
     </form>

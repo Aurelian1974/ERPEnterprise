@@ -35,8 +35,12 @@ describe('tab-ul Achiziții al articolului', () => {
     expect(screen.getByRole('button', { name: 'Salvează' })).toBeDisabled();
     await userEvent.click(screen.getByLabelText(/Cost de achiziție/));
     await userEvent.click(screen.getByRole('button', { name: 'Salvează' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/purchasing/items/{itemId}/purchase-settings',
-      { params: { path: { itemId: 7 } }, body: { itemId: 7, invoiceLineKind: 3, rowVersion: null } }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/api/purchasing/items/{itemId}/purchase-settings', {
+        params: { path: { itemId: 7 } },
+        body: { itemId: 7, invoiceLineKind: 3, rowVersion: null },
+      }),
+    );
     expect(await screen.findByLabelText(/Cost de achiziție/)).toBeChecked();
   });
 

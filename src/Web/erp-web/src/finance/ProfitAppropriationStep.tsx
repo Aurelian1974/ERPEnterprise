@@ -41,11 +41,20 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
   const [file, setFile] = useState<File | undefined>();
   const fileInput = useRef<HTMLInputElement>(null);
   const key = ['finance', 'profit-appropriations', year] as const;
-  const list = useQuery({ queryKey: key, queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/profit-appropriations', { params: { path: { year } } })) });
+  const list = useQuery({
+    queryKey: key,
+    queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/profit-appropriations', { params: { path: { year } } })),
+  });
   const journals = useQuery({ queryKey: ['finance', 'journals'], enabled: canDraft, queryFn: async () => unwrap(await api.GET('/api/finance/journals')) });
-  const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], enabled: canDraft, queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
-  const allowed = useMemo(() => new Map((accounts.data ?? []).filter((a) => a.isPostable && a.isActive && isAppropriationAccount(a.code)).map((a) => [a.code, a])),
-    [accounts.data]);
+  const accounts = useQuery({
+    queryKey: ['finance', 'gl-accounts'],
+    enabled: canDraft,
+    queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')),
+  });
+  const allowed = useMemo(
+    () => new Map((accounts.data ?? []).filter((a) => a.isPostable && a.isActive && isAppropriationAccount(a.code)).map((a) => [a.code, a])),
+    [accounts.data],
+  );
   const journal = journalId ?? journals.data?.[0]?.id;
 
   const run = exclusive(async (action: () => Promise<unknown>, message: Parameters<typeof t>[0], after?: () => void) => {
@@ -61,63 +70,160 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
   });
 
   const update = (k: number, patch: Partial<Line>) => setLines((all) => all.map((l) => (l.key === k ? { ...l, ...patch } : l)));
-  const ready = journal !== undefined && decisionDate !== '' && decisionNumber.trim() !== '' && file !== undefined
-    && lines.every((l) => allowed.has(l.accountCode.trim()) && l.amountRon.trim() !== '');
+  const ready =
+    journal !== undefined &&
+    decisionDate !== '' &&
+    decisionNumber.trim() !== '' &&
+    file !== undefined &&
+    lines.every((l) => allowed.has(l.accountCode.trim()) && l.amountRon.trim() !== '');
 
-  const submit = () => void run(async () => {
-    if (journal === undefined || file === undefined) return;
-    unwrap(await api.POST('/api/finance/fiscal-years/{year}/profit-appropriations', { params: { path: { year } }, body: {
-      year, journalId: journal, decisionDate, decisionNumber: decisionNumber.trim(), fileName: file.name, content: await fileToBase64(file),
-      lines: lines.map((l) => ({ accountId: allowed.get(l.accountCode.trim())?.id ?? 0, amountRon: l.amountRon.trim().replace(',', '.'), partnerId: l.partner?.id ?? null })),
-    } }));
-  }, 'appropriation.saved', () => {
-    setDecisionNumber('');
-    setLines([emptyLine()]);
-    setFile(undefined);
-    if (fileInput.current !== null) fileInput.current.value = '';
-  });
+  const submit = () =>
+    void run(
+      async () => {
+        if (journal === undefined || file === undefined) return;
+        unwrap(
+          await api.POST('/api/finance/fiscal-years/{year}/profit-appropriations', {
+            params: { path: { year } },
+            body: {
+              year,
+              journalId: journal,
+              decisionDate,
+              decisionNumber: decisionNumber.trim(),
+              fileName: file.name,
+              content: await fileToBase64(file),
+              lines: lines.map((l) => ({
+                accountId: allowed.get(l.accountCode.trim())?.id ?? 0,
+                amountRon: l.amountRon.trim().replace(',', '.'),
+                partnerId: l.partner?.id ?? null,
+              })),
+            },
+          }),
+        );
+      },
+      'appropriation.saved',
+      () => {
+        setDecisionNumber('');
+        setLines([emptyLine()]);
+        setFile(undefined);
+        if (fileInput.current !== null) fileInput.current.value = '';
+      },
+    );
 
   return (
     <div>
       <div className="small">{t('appropriation.hint')}</div>
       {(list.data ?? []).length > 0 && (
         <table className="partner-list cash-list">
-          <tbody>{(list.data ?? []).map((p) => (
-            <tr key={p.id}>
-              <td>{t('appropriation.decision', { number: p.decisionNumber, date: isoToRo(p.decisionDate) })}</td>
-              <td className="num">{formatAmount(p.amountRon)}</td>
-              <td className="small">{p.entryStatus === 1 ? t('appropriation.draft') : t('appropriation.posted', { number: String(p.entryNumber ?? '') })}</td>
-              <td>{p.attachmentId != null && (
-                <button type="button" className="btn ghost small" onClick={() => void run(async () => download(unwrap(await api.GET(
-                  '/api/finance/fiscal-years/{year}/profit-appropriations/{id}/decision', { params: { path: { year, id: p.id } } }))), 'appropriation.downloaded')}>
-                  {t('appropriation.openDecision')}</button>)}</td>
-            </tr>))}</tbody>
+          <tbody>
+            {(list.data ?? []).map((p) => (
+              <tr key={p.id}>
+                <td>{t('appropriation.decision', { number: p.decisionNumber, date: isoToRo(p.decisionDate) })}</td>
+                <td className="num">{formatAmount(p.amountRon)}</td>
+                <td className="small">{p.entryStatus === 1 ? t('appropriation.draft') : t('appropriation.posted', { number: String(p.entryNumber ?? '') })}</td>
+                <td>
+                  {p.attachmentId != null && (
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() =>
+                        void run(
+                          async () =>
+                            download(
+                              unwrap(
+                                await api.GET('/api/finance/fiscal-years/{year}/profit-appropriations/{id}/decision', { params: { path: { year, id: p.id } } }),
+                              ),
+                            ),
+                          'appropriation.downloaded',
+                        )
+                      }
+                    >
+                      {t('appropriation.openDecision')}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       )}
       {canDraft && (
         <div className="settings-form">
           <select className="cell-input" aria-label={t('appropriation.journal')} value={journal ?? ''} onChange={(e) => setJournalId(Number(e.target.value))}>
-            {(journals.data ?? []).map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}
+            {(journals.data ?? []).map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.code} · {j.name}
+              </option>
+            ))}
           </select>
-          <label>{t('appropriation.decisionDate')}<input type="date" className="cell-input" value={decisionDate} onChange={(e) => setDecisionDate(e.target.value)} /></label>
-          <label>{t('appropriation.decisionNumber')}<input className="cell-input" maxLength={50} value={decisionNumber} onChange={(e) => setDecisionNumber(e.target.value)} /></label>
-          <datalist id="appropriation-accounts">{[...allowed.values()].map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
+          <label>
+            {t('appropriation.decisionDate')}
+            <input type="date" className="cell-input" value={decisionDate} onChange={(e) => setDecisionDate(e.target.value)} />
+          </label>
+          <label>
+            {t('appropriation.decisionNumber')}
+            <input className="cell-input" maxLength={50} value={decisionNumber} onChange={(e) => setDecisionNumber(e.target.value)} />
+          </label>
+          <datalist id="appropriation-accounts">
+            {[...allowed.values()].map((a) => (
+              <option key={a.id} value={a.code}>
+                {a.name}
+              </option>
+            ))}
+          </datalist>
           <table className="partner-list cash-list">
-            <thead><tr><th scope="col">{t('entry.account')}</th><th scope="col">{t('appropriation.amount')}</th><th scope="col">{t('manual.partner')}</th><th scope="col" /></tr></thead>
-            <tbody>{lines.map((l) => (
-              <tr key={l.key}>
-                <td><input className="cell-input mono" list="appropriation-accounts" aria-label={t('entry.account')} value={l.accountCode}
-                  onChange={(e) => update(l.key, { accountCode: e.target.value })} /></td>
-                <td><input className="cell-input num" aria-label={t('appropriation.amount')} value={l.amountRon} onChange={(e) => update(l.key, { amountRon: e.target.value })} /></td>
-                <td><PartnerPicker value={l.partner} placeholder={t('manual.partner')} onChange={(p) => update(l.key, { partner: p })} /></td>
-                <td>{lines.length > 1 && <button type="button" className="btn ghost small" onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}>
-                  {t('appropriation.removeLine')}</button>}</td>
-              </tr>))}</tbody>
+            <thead>
+              <tr>
+                <th scope="col">{t('entry.account')}</th>
+                <th scope="col">{t('appropriation.amount')}</th>
+                <th scope="col">{t('manual.partner')}</th>
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.key}>
+                  <td>
+                    <input
+                      className="cell-input mono"
+                      list="appropriation-accounts"
+                      aria-label={t('entry.account')}
+                      value={l.accountCode}
+                      onChange={(e) => update(l.key, { accountCode: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      className="cell-input num"
+                      aria-label={t('appropriation.amount')}
+                      value={l.amountRon}
+                      onChange={(e) => update(l.key, { amountRon: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <PartnerPicker value={l.partner} placeholder={t('manual.partner')} onChange={(p) => update(l.key, { partner: p })} />
+                  </td>
+                  <td>
+                    {lines.length > 1 && (
+                      <button type="button" className="btn ghost small" onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}>
+                        {t('appropriation.removeLine')}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
           </table>
           <div className="actions">
-            <button type="button" className="btn ghost small" onClick={() => setLines((all) => [...all, emptyLine()])}>{t('appropriation.addLine')}</button>
-            <label>{t('appropriation.file')}<input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" onChange={(e) => setFile(e.target.files?.[0])} /></label>
-            <button type="button" className="btn primary" disabled={!ready} onClick={submit}>{t('appropriation.draftEntry')}</button>
+            <button type="button" className="btn ghost small" onClick={() => setLines((all) => [...all, emptyLine()])}>
+              {t('appropriation.addLine')}
+            </button>
+            <label>
+              {t('appropriation.file')}
+              <input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" onChange={(e) => setFile(e.target.files?.[0])} />
+            </label>
+            <button type="button" className="btn primary" disabled={!ready} onClick={submit}>
+              {t('appropriation.draftEntry')}
+            </button>
           </div>
         </div>
       )}

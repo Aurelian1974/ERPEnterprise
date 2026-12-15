@@ -33,9 +33,13 @@ export function useSupplierItems(partnerId: number | undefined, includeInactive:
   return useQuery({
     queryKey: [...catalogKeys.items(partnerId ?? 0), includeInactive] as const,
     enabled: partnerId !== undefined,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/supplier-items', {
-      params: { query: { PartnerId: partnerId ?? 0, IncludeInactive: includeInactive } }, signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/purchasing/supplier-items', {
+          params: { query: { PartnerId: partnerId ?? 0, IncludeInactive: includeInactive } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -119,17 +123,46 @@ export interface ItemDraft {
 }
 
 export const emptyItem = (): ItemDraft => ({
-  id: null, itemVariantId: null, itemId: null, variantLabel: '', supplierCode: '', supplierName: '', gtin: '', purchaseUomId: null, minOrderQty: '', orderMultiple: '',
-  leadTimeDays: '', isPreferred: false, allCompanies: false, countryOfOriginCode: '', source: ItemSource.manual, isActive: true, rowVersion: null,
+  id: null,
+  itemVariantId: null,
+  itemId: null,
+  variantLabel: '',
+  supplierCode: '',
+  supplierName: '',
+  gtin: '',
+  purchaseUomId: null,
+  minOrderQty: '',
+  orderMultiple: '',
+  leadTimeDays: '',
+  isPreferred: false,
+  allCompanies: false,
+  countryOfOriginCode: '',
+  source: ItemSource.manual,
+  isActive: true,
+  rowVersion: null,
 });
 
 const text = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
 
 export function draftOfItem(i: SupplierItem): ItemDraft {
   return {
-    id: i.id, itemVariantId: i.itemVariantId, itemId: null, variantLabel: `${i.variantCode} · ${i.variantName}`, supplierCode: i.supplierCode ?? '', supplierName: i.supplierName ?? '',
-    gtin: i.gtin ?? '', purchaseUomId: i.purchaseUomId, minOrderQty: text(i.minOrderQty), orderMultiple: text(i.orderMultiple), leadTimeDays: i.leadTimeDays === null ? '' : String(i.leadTimeDays),
-    isPreferred: i.isPreferred, allCompanies: i.companyId === null, countryOfOriginCode: i.countryOfOriginCode ?? '', source: i.source, isActive: i.isActive, rowVersion: i.rowVersion,
+    id: i.id,
+    itemVariantId: i.itemVariantId,
+    itemId: null,
+    variantLabel: `${i.variantCode} · ${i.variantName}`,
+    supplierCode: i.supplierCode ?? '',
+    supplierName: i.supplierName ?? '',
+    gtin: i.gtin ?? '',
+    purchaseUomId: i.purchaseUomId,
+    minOrderQty: text(i.minOrderQty),
+    orderMultiple: text(i.orderMultiple),
+    leadTimeDays: i.leadTimeDays === null ? '' : String(i.leadTimeDays),
+    isPreferred: i.isPreferred,
+    allCompanies: i.companyId === null,
+    countryOfOriginCode: i.countryOfOriginCode ?? '',
+    source: i.source,
+    isActive: i.isActive,
+    rowVersion: i.rowVersion,
   };
 }
 
@@ -152,10 +185,21 @@ export function validateItem(d: ItemDraft): ItemErrors {
 export function toSaveItem(d: ItemDraft, partnerId: number): SaveSupplierItem {
   const opt = (v: string) => (v.trim() === '' ? null : v.trim());
   return {
-    id: d.id, partnerId, itemVariantId: d.itemVariantId ?? 0, allCompanies: d.allCompanies, supplierCode: opt(d.supplierCode), supplierName: opt(d.supplierName), gtin: opt(d.gtin),
-    purchaseUomId: d.purchaseUomId ?? 0, minOrderQty: d.minOrderQty.trim() === '' ? null : parseDecimal(d.minOrderQty),
-    orderMultiple: d.orderMultiple.trim() === '' ? null : parseDecimal(d.orderMultiple), leadTimeDays: d.leadTimeDays.trim() === '' ? null : Number(d.leadTimeDays),
-    isPreferred: d.isPreferred, countryOfOriginCode: d.countryOfOriginCode.trim() === '' ? null : d.countryOfOriginCode.trim().toUpperCase(), source: d.source, isActive: d.isActive,
+    id: d.id,
+    partnerId,
+    itemVariantId: d.itemVariantId ?? 0,
+    allCompanies: d.allCompanies,
+    supplierCode: opt(d.supplierCode),
+    supplierName: opt(d.supplierName),
+    gtin: opt(d.gtin),
+    purchaseUomId: d.purchaseUomId ?? 0,
+    minOrderQty: d.minOrderQty.trim() === '' ? null : parseDecimal(d.minOrderQty),
+    orderMultiple: d.orderMultiple.trim() === '' ? null : parseDecimal(d.orderMultiple),
+    leadTimeDays: d.leadTimeDays.trim() === '' ? null : Number(d.leadTimeDays),
+    isPreferred: d.isPreferred,
+    countryOfOriginCode: d.countryOfOriginCode.trim() === '' ? null : d.countryOfOriginCode.trim().toUpperCase(),
+    source: d.source,
+    isActive: d.isActive,
     rowVersion: d.rowVersion,
   };
 }

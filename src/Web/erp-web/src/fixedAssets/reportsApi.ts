@@ -13,14 +13,45 @@ export type AssetIntakeSummary = components['schemas']['AssetIntakeSummaryDto'];
 export type DepreciationMonthReport = components['schemas']['DepreciationMonthReportDto'];
 export type FullyDepreciatedAsset = components['schemas']['FullyDepreciatedAssetDto'];
 
-export type FaReport = 'without-commissioning' | 'warranty-expiring' | 'intakes' | 'depreciation-month' | 'fully-depreciated'
-  | 'by-responsible' | 'movements' | 'value-changes' | 'impairments' | 'conservations' | 'disposals' | 'disposal-results' | 'charges'
-  | 'recovered-materials' | 'group-balance' | 'depreciation-statement' | 'number-register' | 'in-use-grouped';
+export type FaReport =
+  | 'without-commissioning'
+  | 'warranty-expiring'
+  | 'intakes'
+  | 'depreciation-month'
+  | 'fully-depreciated'
+  | 'by-responsible'
+  | 'movements'
+  | 'value-changes'
+  | 'impairments'
+  | 'conservations'
+  | 'disposals'
+  | 'disposal-results'
+  | 'charges'
+  | 'recovered-materials'
+  | 'group-balance'
+  | 'depreciation-statement'
+  | 'number-register'
+  | 'in-use-grouped';
 
-type FaReportLabel = 'fa.report.withoutCommissioning' | 'fa.report.warrantyExpiring' | 'fa.report.intakes' | 'fa.report.depreciationMonth'
-  | 'fa.report.fullyDepreciated' | 'fa.report.byResponsible' | 'fa.report.movements' | 'fa.report.valueChanges' | 'fa.report.impairments'
-  | 'fa.report.conservations' | 'fa.report.disposals' | 'fa.report.disposalResults' | 'fa.report.charges' | 'fa.report.recoveredMaterials'
-  | 'fa.report.groupBalance' | 'fa.report.depreciationStatement' | 'fa.report.numberRegister' | 'fa.report.inUseGrouped';
+type FaReportLabel =
+  | 'fa.report.withoutCommissioning'
+  | 'fa.report.warrantyExpiring'
+  | 'fa.report.intakes'
+  | 'fa.report.depreciationMonth'
+  | 'fa.report.fullyDepreciated'
+  | 'fa.report.byResponsible'
+  | 'fa.report.movements'
+  | 'fa.report.valueChanges'
+  | 'fa.report.impairments'
+  | 'fa.report.conservations'
+  | 'fa.report.disposals'
+  | 'fa.report.disposalResults'
+  | 'fa.report.charges'
+  | 'fa.report.recoveredMaterials'
+  | 'fa.report.groupBalance'
+  | 'fa.report.depreciationStatement'
+  | 'fa.report.numberRegister'
+  | 'fa.report.inUseGrouped';
 
 /** Sectiunile benzii de rapoarte (pasul 5.1, ca in m7-05): rapoartele stau grupate dupa partea modulului. */
 export type FaReportSection = 'register' | 'depreciation' | 'operations' | 'disposals' | 'inUse';
@@ -35,7 +66,11 @@ export const FA_REPORT_SECTIONS: readonly { readonly code: FaReportSection; read
 
 // Ordinea listei urmeaza sectiunile: navigarea cu sagetile trece de la o sectiune la urmatoarea.
 export const FA_REPORTS: readonly {
-  readonly code: FaReport; readonly label: FaReportLabel; readonly section: FaReportSection; readonly values: boolean; readonly depreciation?: boolean;
+  readonly code: FaReport;
+  readonly label: FaReportLabel;
+  readonly section: FaReportSection;
+  readonly values: boolean;
+  readonly depreciation?: boolean;
   readonly inUse?: boolean;
 }[] = [
   { code: 'without-commissioning', label: 'fa.report.withoutCommissioning', section: 'register', values: false },
@@ -78,18 +113,32 @@ export function reportFrom(param: string | null, canViewValues: boolean, canView
 export const STALE_DAYS = 30;
 
 /** Parametrii exportului, fara cei goi. */
-export function exportQuery(code: FaReport,
-  filters: { readonly minAgeDays: number; readonly days: number; readonly from: string; readonly to: string; readonly month?: string;
-    readonly employeeId?: number | null; readonly atDate?: string; readonly year?: number; readonly assetGroupId?: number | null;
-    readonly groupBy?: number; readonly transactionTypeId?: number | null; readonly bookCode?: string },
-  format: string): Record<string, string | number> {
+export function exportQuery(
+  code: FaReport,
+  filters: {
+    readonly minAgeDays: number;
+    readonly days: number;
+    readonly from: string;
+    readonly to: string;
+    readonly month?: string;
+    readonly employeeId?: number | null;
+    readonly atDate?: string;
+    readonly year?: number;
+    readonly assetGroupId?: number | null;
+    readonly groupBy?: number;
+    readonly transactionTypeId?: number | null;
+    readonly bookCode?: string;
+  },
+  format: string,
+): Record<string, string | number> {
   if (code === 'group-balance') {
     return { from: `${String(filters.year ?? 0)}-01-01`, to: filters.month ?? '', format };
   }
   if (code === 'depreciation-statement') {
     // Regimul (plan 5.1, E7) trece in export numai cand nu e cel contabil, implicit pe server.
     const book = filters.bookCode !== undefined && filters.bookCode !== 'BOOK' ? { bookCode: filters.bookCode } : {};
-    return filters.assetGroupId == null ? { periodMonth: filters.month ?? '', ...book, format }
+    return filters.assetGroupId == null
+      ? { periodMonth: filters.month ?? '', ...book, format }
       : { periodMonth: filters.month ?? '', assetGroupId: filters.assetGroupId, ...book, format };
   }
   if (code === 'number-register') {
@@ -110,7 +159,9 @@ export function exportQuery(code: FaReport,
   }
   if (code === 'disposals') {
     return {
-      from: filters.from, to: filters.to, format,
+      from: filters.from,
+      to: filters.to,
+      format,
       ...(filters.assetGroupId == null ? {} : { assetGroupId: filters.assetGroupId }),
       ...(filters.transactionTypeId == null ? {} : { transactionTypeId: filters.transactionTypeId }),
     };

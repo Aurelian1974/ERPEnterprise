@@ -65,7 +65,17 @@ export const PROFORMA_STATUSES = [1, 3, 4, 9] as const;
 export const IMPORT_FORMATS = [1, 2, 3, 4] as const;
 
 const pill = (tone: string) => `pill ${tone}`.trim();
-export const QUOTE_PILL: Record<number, string> = { 1: pill(''), 2: pill('warn'), 5: pill('info'), 6: pill('info'), 7: pill('ok'), 4: pill('off'), 9: pill('off'), 10: pill('bad'), 11: pill('off') };
+export const QUOTE_PILL: Record<number, string> = {
+  1: pill(''),
+  2: pill('warn'),
+  5: pill('info'),
+  6: pill('info'),
+  7: pill('ok'),
+  4: pill('off'),
+  9: pill('off'),
+  10: pill('bad'),
+  11: pill('off'),
+};
 export const ORDER_PILL: Record<number, string> = { 1: pill(''), 2: pill('warn'), 3: pill('ok'), 4: pill('off'), 9: pill('off') };
 export const PROFORMA_PILL: Record<number, string> = { 1: pill(''), 3: pill('info'), 4: pill('ok'), 9: pill('off') };
 export const MATCH_PILL: Record<number, string> = { 1: pill('ok'), 2: pill('warn'), 3: pill('bad'), 4: pill('warn'), 5: pill('off') };
@@ -145,9 +155,10 @@ export function useQuote(id: number | undefined) {
 export function useRevisions(type: typeof DocType.quote | typeof DocType.order, id: number) {
   return useQuery({
     queryKey: docKeys.revisions(type, id),
-    queryFn: async ({ signal }) => (type === DocType.quote
-      ? unwrap(await api.GET('/api/sales/quotes/{id}/revisions', { params: { path: { id } }, signal }))
-      : unwrap(await api.GET('/api/sales/orders/{id}/revisions', { params: { path: { id } }, signal }))),
+    queryFn: async ({ signal }) =>
+      type === DocType.quote
+        ? unwrap(await api.GET('/api/sales/quotes/{id}/revisions', { params: { path: { id } }, signal }))
+        : unwrap(await api.GET('/api/sales/orders/{id}/revisions', { params: { path: { id } }, signal })),
   });
 }
 
@@ -196,12 +207,16 @@ export function useLinePromise(id: number, lineId: number | null) {
   return useQuery({
     queryKey: docKeys.linePromise(id, lineId ?? 0),
     enabled: lineId !== null,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/orders/{id}/lines/{lineId}/promise', { params: { path: { id, lineId: lineId ?? 0 } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/sales/orders/{id}/lines/{lineId}/promise', { params: { path: { id, lineId: lineId ?? 0 } }, signal })),
   });
 }
 
 export function useApprovalRules() {
-  return useQuery({ queryKey: docKeys.rules, queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/approval-rules', { params: { query: { kind: 2 } }, signal })) });
+  return useQuery({
+    queryKey: docKeys.rules,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/approval-rules', { params: { query: { kind: 2 } }, signal })),
+  });
 }
 
 export function useProformas(filter: ProformaFilter, enabled = true) {
@@ -271,15 +286,17 @@ export const docsApi = {
     return unwrap(await api.POST('/api/sales/quotes/{id}/cancel', { ...byId(id), body: { id, reasonId, note, rowVersion } }));
   },
   async orderFromQuote(quoteId: number, customerOrderRef: string | null, customerOrderDate: string | null) {
-    return unwrap(await api.POST('/api/sales/orders/from-quote', {
-      body: { quoteId, transactionTypeId: null, customerOrderRef, customerOrderDate, deliveryPointId: null },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/orders/from-quote', {
+        body: { quoteId, transactionTypeId: null, customerOrderRef, customerOrderDate, deliveryPointId: null },
+      }),
+    );
   },
   async revisionSnapshot(type: number, id: number, revision: number): Promise<string> {
     const path = { params: { path: { id, revision } }, parseAs: 'text' as const };
     return type === DocType.quote
-      ? unwrap(await api.GET('/api/sales/quotes/{id}/revisions/{revision}', path)) as unknown as string
-      : unwrap(await api.GET('/api/sales/orders/{id}/revisions/{revision}', path)) as unknown as string;
+      ? (unwrap(await api.GET('/api/sales/quotes/{id}/revisions/{revision}', path)) as unknown as string)
+      : (unwrap(await api.GET('/api/sales/orders/{id}/revisions/{revision}', path)) as unknown as string);
   },
   async saveOrder(body: SaveSalesOrder) {
     return body.id == null
@@ -339,9 +356,12 @@ export const docsApi = {
     return unwrap(await api.POST('/api/sales/order-imports', { body: { format, profileId, fileName, content } }));
   },
   async resolveLine(importLineId: number, ignore: boolean, itemVariantId: number | null, uomId: number | null, learn: boolean) {
-    return unwrap(await api.POST('/api/sales/order-import-lines/{id}/resolve', {
-      ...byId(importLineId), body: { importLineId, ignore, itemVariantId, uomId, learn },
-    }));
+    return unwrap(
+      await api.POST('/api/sales/order-import-lines/{id}/resolve', {
+        ...byId(importLineId),
+        body: { importLineId, ignore, itemVariantId, uomId, learn },
+      }),
+    );
   },
   async saveProfile(body: SaveImportProfile) {
     return body.id == null
@@ -412,14 +432,49 @@ let nextKey = 1;
 export const newKey = () => nextKey++;
 
 export const emptyLine = (kind: number = LineKind.item): LineDraft => ({
-  key: newKey(), lineNo: null, kind, itemVariantId: null, variantLabel: '', itemId: null, uomId: null, qty: '', description: '', unitPrice: '',
-  discountPct: '', alternativeGroup: '', isPrincipal: true, isOptional: false, leadTimeText: '', quoteLineId: null, schedules: [],
+  key: newKey(),
+  lineNo: null,
+  kind,
+  itemVariantId: null,
+  variantLabel: '',
+  itemId: null,
+  uomId: null,
+  qty: '',
+  description: '',
+  unitPrice: '',
+  discountPct: '',
+  alternativeGroup: '',
+  isPrincipal: true,
+  isOptional: false,
+  leadTimeText: '',
+  quoteLineId: null,
+  schedules: [],
 });
 
 export const newDraft = (today: string): DocDraft => ({
-  id: null, docDate: today, partnerId: null, partnerName: '', deliveryPointId: null, reference: '', referenceDate: null, currencyCode: '', priceListId: null,
-  paymentTermDays: '', warehouseId: null, requestedDate: null, validUntil: null, advancePct: '', reservationPriority: '', quoteKind: QuoteKind.standard,
-  quoteEmail: '', tentativeReserve: false, noteToCustomer: '', noteToWarehouse: '', internalNote: '', lines: [emptyLine()], rowVersion: null,
+  id: null,
+  docDate: today,
+  partnerId: null,
+  partnerName: '',
+  deliveryPointId: null,
+  reference: '',
+  referenceDate: null,
+  currencyCode: '',
+  priceListId: null,
+  paymentTermDays: '',
+  warehouseId: null,
+  requestedDate: null,
+  validUntil: null,
+  advancePct: '',
+  reservationPriority: '',
+  quoteKind: QuoteKind.standard,
+  quoteEmail: '',
+  tentativeReserve: false,
+  noteToCustomer: '',
+  noteToWarehouse: '',
+  internalNote: '',
+  lines: [emptyLine()],
+  rowVersion: null,
 });
 
 const variantLabel = (code: string | null | undefined, name: string | null | undefined) => [code, name].filter((x) => x != null && x !== '').join(' · ');
@@ -427,16 +482,45 @@ const variantLabel = (code: string | null | undefined, name: string | null | und
 export function draftOfQuote(q: QuoteDetail): DocDraft {
   const h = q.header;
   return {
-    id: h.id, docDate: h.docDate, partnerId: h.partnerId, partnerName: h.partnerName, deliveryPointId: h.deliveryPointId, reference: h.customerRfqRef ?? '',
-    referenceDate: h.customerRfqDate, currencyCode: h.currencyCode, priceListId: h.priceListId, paymentTermDays: numberText(h.paymentTermDays),
-    warehouseId: h.warehouseId, requestedDate: h.requestedDate, validUntil: h.validUntil, advancePct: '', reservationPriority: '', quoteKind: h.kind,
-    quoteEmail: h.quoteEmail ?? '', tentativeReserve: h.tentativeReserve, noteToCustomer: h.noteToCustomer ?? '', noteToWarehouse: '',
-    internalNote: h.internalNote ?? '', rowVersion: h.rowVersion,
+    id: h.id,
+    docDate: h.docDate,
+    partnerId: h.partnerId,
+    partnerName: h.partnerName,
+    deliveryPointId: h.deliveryPointId,
+    reference: h.customerRfqRef ?? '',
+    referenceDate: h.customerRfqDate,
+    currencyCode: h.currencyCode,
+    priceListId: h.priceListId,
+    paymentTermDays: numberText(h.paymentTermDays),
+    warehouseId: h.warehouseId,
+    requestedDate: h.requestedDate,
+    validUntil: h.validUntil,
+    advancePct: '',
+    reservationPriority: '',
+    quoteKind: h.kind,
+    quoteEmail: h.quoteEmail ?? '',
+    tentativeReserve: h.tentativeReserve,
+    noteToCustomer: h.noteToCustomer ?? '',
+    noteToWarehouse: '',
+    internalNote: h.internalNote ?? '',
+    rowVersion: h.rowVersion,
     lines: q.lines.map((l) => ({
-      key: newKey(), lineNo: l.lineNo, kind: l.kind, itemVariantId: l.itemVariantId, variantLabel: variantLabel(l.variantCode, l.variantName), itemId: null,
-      uomId: l.uomId, qty: numberText(l.qty), description: l.description ?? '', unitPrice: l.isPriceOverridden ? numberText(l.unitPrice) : '',
-      discountPct: l.manualDiscountPct === 0 ? '' : numberText(l.manualDiscountPct), alternativeGroup: l.alternativeGroup ?? '', isPrincipal: l.isPrincipal,
-      isOptional: l.isOptional, leadTimeText: l.leadTimeText ?? '', quoteLineId: null,
+      key: newKey(),
+      lineNo: l.lineNo,
+      kind: l.kind,
+      itemVariantId: l.itemVariantId,
+      variantLabel: variantLabel(l.variantCode, l.variantName),
+      itemId: null,
+      uomId: l.uomId,
+      qty: numberText(l.qty),
+      description: l.description ?? '',
+      unitPrice: l.isPriceOverridden ? numberText(l.unitPrice) : '',
+      discountPct: l.manualDiscountPct === 0 ? '' : numberText(l.manualDiscountPct),
+      alternativeGroup: l.alternativeGroup ?? '',
+      isPrincipal: l.isPrincipal,
+      isOptional: l.isOptional,
+      leadTimeText: l.leadTimeText ?? '',
+      quoteLineId: null,
       schedules: l.schedules.map((s) => ({ requestedDate: s.requestedDate, qty: numberText(s.qty), promisedDate: null })),
     })),
   };
@@ -445,16 +529,45 @@ export function draftOfQuote(q: QuoteDetail): DocDraft {
 export function draftOfOrder(o: SalesOrderDetail): DocDraft {
   const h = o.header;
   return {
-    id: h.id, docDate: h.docDate, partnerId: h.partnerId, partnerName: h.partnerName, deliveryPointId: h.deliveryPointId, reference: h.customerOrderRef ?? '',
-    referenceDate: h.customerOrderDate, currencyCode: h.currencyCode, priceListId: h.priceListId, paymentTermDays: numberText(h.paymentTermDays),
-    warehouseId: h.warehouseId, requestedDate: h.requestedDate, validUntil: null, advancePct: h.advancePct === 0 ? '' : numberText(h.advancePct),
-    reservationPriority: numberText(h.reservationPriority), quoteKind: QuoteKind.standard, quoteEmail: '', tentativeReserve: false,
-    noteToCustomer: h.noteToCustomer ?? '', noteToWarehouse: h.noteToWarehouse ?? '', internalNote: h.internalNote ?? '', rowVersion: h.rowVersion,
+    id: h.id,
+    docDate: h.docDate,
+    partnerId: h.partnerId,
+    partnerName: h.partnerName,
+    deliveryPointId: h.deliveryPointId,
+    reference: h.customerOrderRef ?? '',
+    referenceDate: h.customerOrderDate,
+    currencyCode: h.currencyCode,
+    priceListId: h.priceListId,
+    paymentTermDays: numberText(h.paymentTermDays),
+    warehouseId: h.warehouseId,
+    requestedDate: h.requestedDate,
+    validUntil: null,
+    advancePct: h.advancePct === 0 ? '' : numberText(h.advancePct),
+    reservationPriority: numberText(h.reservationPriority),
+    quoteKind: QuoteKind.standard,
+    quoteEmail: '',
+    tentativeReserve: false,
+    noteToCustomer: h.noteToCustomer ?? '',
+    noteToWarehouse: h.noteToWarehouse ?? '',
+    internalNote: h.internalNote ?? '',
+    rowVersion: h.rowVersion,
     lines: o.lines.map((l) => ({
-      key: newKey(), lineNo: l.lineNo, kind: l.kind, itemVariantId: l.itemVariantId, variantLabel: variantLabel(l.variantCode, l.variantName), itemId: null,
-      uomId: l.uomId, qty: numberText(l.qty), description: l.description ?? '', unitPrice: l.isPriceOverridden ? numberText(l.unitPrice) : '',
-      discountPct: l.manualDiscountPct === 0 ? '' : numberText(l.manualDiscountPct), alternativeGroup: '', isPrincipal: true, isOptional: false,
-      leadTimeText: '', quoteLineId: l.quoteLineId,
+      key: newKey(),
+      lineNo: l.lineNo,
+      kind: l.kind,
+      itemVariantId: l.itemVariantId,
+      variantLabel: variantLabel(l.variantCode, l.variantName),
+      itemId: null,
+      uomId: l.uomId,
+      qty: numberText(l.qty),
+      description: l.description ?? '',
+      unitPrice: l.isPriceOverridden ? numberText(l.unitPrice) : '',
+      discountPct: l.manualDiscountPct === 0 ? '' : numberText(l.manualDiscountPct),
+      alternativeGroup: '',
+      isPrincipal: true,
+      isOptional: false,
+      leadTimeText: '',
+      quoteLineId: l.quoteLineId,
       schedules: l.schedules.map((s) => ({ requestedDate: s.requestedDate, qty: numberText(s.qty), promisedDate: s.isPromiseManual ? s.promisedDate : null })),
     })),
   };
@@ -467,15 +580,24 @@ export function draftOfOrder(o: SalesOrderDetail): DocDraft {
 export function withSplit(d: DocDraft, lineNo: number, scheduleIndex: number, parts: readonly { readonly date: string; readonly qty: number }[]): DocDraft {
   return {
     ...d,
-    lines: d.lines.map((l) => (l.lineNo !== lineNo ? l : {
-      ...l,
-      schedules: l.schedules.flatMap((s, i) => (i !== scheduleIndex ? [s] : parts.map((p) => ({ requestedDate: p.date, qty: numberText(p.qty), promisedDate: null })))),
-    })),
+    lines: d.lines.map((l) =>
+      l.lineNo !== lineNo
+        ? l
+        : {
+            ...l,
+            schedules: l.schedules.flatMap((s, i) =>
+              i !== scheduleIndex ? [s] : parts.map((p) => ({ requestedDate: p.date, qty: numberText(p.qty), promisedDate: null })),
+            ),
+          },
+    ),
   };
 }
 
 const text = (value: string) => (value.trim() === '' ? null : value.trim());
-const intOrNull = (value: string) => { const n = optionalNumber(value); return n === null || Number.isNaN(n) ? null : n; };
+const intOrNull = (value: string) => {
+  const n = optionalNumber(value);
+  return n === null || Number.isNaN(n) ? null : n;
+};
 
 /** Livrarile unei linii: una singura la data ceruta din antet nu se trimite (serverul o face din antet). */
 function schedulesOf(l: LineDraft) {
@@ -484,17 +606,47 @@ function schedulesOf(l: LineDraft) {
 
 export function toSaveQuote(d: DocDraft): SaveQuote {
   return {
-    id: d.id, transactionTypeId: null, kind: d.quoteKind, docDate: d.docDate, partnerId: d.partnerId ?? 0, contactId: null, quoteEmail: text(d.quoteEmail),
-    deliveryPointId: d.deliveryPointId, salesAgentId: null, salesChannelId: null, customerRfqRef: text(d.reference), customerRfqDate: d.referenceDate,
-    rfqSource: null, currencyCode: text(d.currencyCode), priceListId: d.priceListId, paymentTermDays: intOrNull(d.paymentTermDays), paymentMethodId: null,
-    shippingMethodId: null, incoterm: null, incotermPlace: null, warehouseId: d.warehouseId, requestedDate: d.requestedDate, validUntil: d.validUntil,
-    tentativeReserve: d.tentativeReserve, nextFollowUpDate: null, noteToCustomer: text(d.noteToCustomer), internalNote: text(d.internalNote),
+    id: d.id,
+    transactionTypeId: null,
+    kind: d.quoteKind,
+    docDate: d.docDate,
+    partnerId: d.partnerId ?? 0,
+    contactId: null,
+    quoteEmail: text(d.quoteEmail),
+    deliveryPointId: d.deliveryPointId,
+    salesAgentId: null,
+    salesChannelId: null,
+    customerRfqRef: text(d.reference),
+    customerRfqDate: d.referenceDate,
+    rfqSource: null,
+    currencyCode: text(d.currencyCode),
+    priceListId: d.priceListId,
+    paymentTermDays: intOrNull(d.paymentTermDays),
+    paymentMethodId: null,
+    shippingMethodId: null,
+    incoterm: null,
+    incotermPlace: null,
+    warehouseId: d.warehouseId,
+    requestedDate: d.requestedDate,
+    validUntil: d.validUntil,
+    tentativeReserve: d.tentativeReserve,
+    nextFollowUpDate: null,
+    noteToCustomer: text(d.noteToCustomer),
+    internalNote: text(d.internalNote),
     rowVersion: d.rowVersion,
     lines: d.lines.map((l) => ({
-      lineNo: l.lineNo, kind: l.kind, itemVariantId: l.kind === LineKind.item ? l.itemVariantId : null, uomId: l.kind === LineKind.item ? l.uomId : null,
-      qty: l.kind === LineKind.item ? parseNumber(l.qty) : null, description: text(l.description), alternativeGroup: text(l.alternativeGroup)?.toUpperCase() ?? null,
-      isPrincipal: l.alternativeGroup.trim() === '' ? true : l.isPrincipal, isOptional: l.isOptional, unitPrice: optionalNumber(l.unitPrice),
-      manualDiscountPct: optionalNumber(l.discountPct) ?? 0, leadTimeText: text(l.leadTimeText),
+      lineNo: l.lineNo,
+      kind: l.kind,
+      itemVariantId: l.kind === LineKind.item ? l.itemVariantId : null,
+      uomId: l.kind === LineKind.item ? l.uomId : null,
+      qty: l.kind === LineKind.item ? parseNumber(l.qty) : null,
+      description: text(l.description),
+      alternativeGroup: text(l.alternativeGroup)?.toUpperCase() ?? null,
+      isPrincipal: l.alternativeGroup.trim() === '' ? true : l.isPrincipal,
+      isOptional: l.isOptional,
+      unitPrice: optionalNumber(l.unitPrice),
+      manualDiscountPct: optionalNumber(l.discountPct) ?? 0,
+      leadTimeText: text(l.leadTimeText),
       schedules: schedulesOf(l)?.map((s) => ({ requestedDate: s.requestedDate, qty: s.qty })) ?? null,
     })),
   };
@@ -502,15 +654,44 @@ export function toSaveQuote(d: DocDraft): SaveQuote {
 
 export function toSaveOrder(d: DocDraft): SaveSalesOrder {
   return {
-    id: d.id, transactionTypeId: null, docDate: d.docDate, partnerId: d.partnerId ?? 0, deliveryPointId: d.deliveryPointId, salesAgentId: null, salesChannelId: null,
-    customerOrderRef: text(d.reference), customerOrderDate: d.referenceDate, currencyCode: text(d.currencyCode), priceListId: d.priceListId,
-    paymentTermDays: intOrNull(d.paymentTermDays), paymentMethodId: null, shippingMethodId: null, incoterm: null, incotermPlace: null, warehouseId: d.warehouseId,
-    requestedDate: d.requestedDate, allowPartialDelivery: null, reservationPriority: intOrNull(d.reservationPriority), advancePct: optionalNumber(d.advancePct),
-    noteToCustomer: text(d.noteToCustomer), noteToWarehouse: text(d.noteToWarehouse), internalNote: text(d.internalNote), rowVersion: d.rowVersion,
+    id: d.id,
+    transactionTypeId: null,
+    docDate: d.docDate,
+    partnerId: d.partnerId ?? 0,
+    deliveryPointId: d.deliveryPointId,
+    salesAgentId: null,
+    salesChannelId: null,
+    customerOrderRef: text(d.reference),
+    customerOrderDate: d.referenceDate,
+    currencyCode: text(d.currencyCode),
+    priceListId: d.priceListId,
+    paymentTermDays: intOrNull(d.paymentTermDays),
+    paymentMethodId: null,
+    shippingMethodId: null,
+    incoterm: null,
+    incotermPlace: null,
+    warehouseId: d.warehouseId,
+    requestedDate: d.requestedDate,
+    allowPartialDelivery: null,
+    reservationPriority: intOrNull(d.reservationPriority),
+    advancePct: optionalNumber(d.advancePct),
+    noteToCustomer: text(d.noteToCustomer),
+    noteToWarehouse: text(d.noteToWarehouse),
+    internalNote: text(d.internalNote),
+    rowVersion: d.rowVersion,
     lines: d.lines.map((l) => ({
-      lineNo: l.lineNo, kind: l.kind, itemVariantId: l.kind === LineKind.item ? l.itemVariantId : null, uomId: l.kind === LineKind.item ? l.uomId : null,
-      qty: l.kind === LineKind.item ? parseNumber(l.qty) : null, description: text(l.description), unitPrice: optionalNumber(l.unitPrice),
-      manualDiscountPct: optionalNumber(l.discountPct) ?? 0, warehouseId: null, minShelfLifeDays: null, quoteLineId: l.quoteLineId, schedules: schedulesOf(l),
+      lineNo: l.lineNo,
+      kind: l.kind,
+      itemVariantId: l.kind === LineKind.item ? l.itemVariantId : null,
+      uomId: l.kind === LineKind.item ? l.uomId : null,
+      qty: l.kind === LineKind.item ? parseNumber(l.qty) : null,
+      description: text(l.description),
+      unitPrice: optionalNumber(l.unitPrice),
+      manualDiscountPct: optionalNumber(l.discountPct) ?? 0,
+      warehouseId: null,
+      minShelfLifeDays: null,
+      quoteLineId: l.quoteLineId,
+      schedules: schedulesOf(l),
     })),
   };
 }
@@ -542,7 +723,10 @@ export function validateDraft(d: DocDraft): DraftErrors {
       if (badNumber(l.unitPrice)) e.unitPrice = true;
       if (badNumber(l.discountPct, { max: 100 })) e.discountPct = true;
       const total = l.schedules.reduce((sum, s) => sum + parseNumber(s.qty), 0);
-      if (l.schedules.length > 0 && (l.schedules.some((s) => s.requestedDate === '' || badNumber(s.qty, { required: true })) || Math.abs(total - parseNumber(l.qty)) > 1e-9)) {
+      if (
+        l.schedules.length > 0 &&
+        (l.schedules.some((s) => s.requestedDate === '' || badNumber(s.qty, { required: true })) || Math.abs(total - parseNumber(l.qty)) > 1e-9)
+      ) {
         e.schedules = true;
       }
     } else if (l.description.trim() === '') {
@@ -559,14 +743,17 @@ export function validateDraft(d: DocDraft): DraftErrors {
   };
 }
 
-export const draftHasErrors = (e: DraftErrors) => e.partner === true || e.lines === true || e.paymentTermDays === true || e.advancePct === true || e.byLine.size > 0;
+export const draftHasErrors = (e: DraftErrors) =>
+  e.partner === true || e.lines === true || e.paymentTermDays === true || e.advancePct === true || e.byLine.size > 0;
 
 // ---------- Semnele comenzii, vederile listelor ----------
 
 export type OrderSign = 'credit' | 'advance' | 'approval' | 'late' | 'risk' | 'reserved' | 'pending';
 
 /** Semnele unei comenzi in lista (v3-04): creditul, avansul, aprobarea si acoperirea din orizont. */
-export function orderSigns(r: Pick<SalesOrderRow, 'status' | 'creditHold' | 'advanceHold' | 'approvalHold' | 'isFullyReserved'> & Partial<Pick<SalesOrderRow, 'atRisk' | 'isLate'>>): OrderSign[] {
+export function orderSigns(
+  r: Pick<SalesOrderRow, 'status' | 'creditHold' | 'advanceHold' | 'approvalHold' | 'isFullyReserved'> & Partial<Pick<SalesOrderRow, 'atRisk' | 'isLate'>>,
+): OrderSign[] {
   const signs: OrderSign[] = [];
   if (r.status === OrderStatus.pending || r.approvalHold) signs.push('approval');
   if (r.creditHold) signs.push('credit');
@@ -578,34 +765,50 @@ export function orderSigns(r: Pick<SalesOrderRow, 'status' | 'creditHold' | 'adv
 }
 
 export const ORDER_VIEWS = ['open', 'atRisk', 'late', 'drafts', 'toApprove', 'holds', 'closed', 'all'] as const;
-export type OrderViewKey = typeof ORDER_VIEWS[number];
+export type OrderViewKey = (typeof ORDER_VIEWS)[number];
 
 export function orderViewFilter(view: OrderViewKey): Pick<OrderFilter, 'status' | 'onlyHolds' | 'attention'> {
   switch (view) {
-    case 'open': return { status: OrderStatus.confirmed };
-    case 'atRisk': return { status: OrderStatus.confirmed, attention: 1 };
-    case 'late': return { status: OrderStatus.confirmed, attention: 2 };
-    case 'drafts': return { status: OrderStatus.draft };
-    case 'toApprove': return { status: OrderStatus.pending };
-    case 'holds': return { onlyHolds: true };
-    case 'closed': return { status: OrderStatus.closed };
-    default: return {};
+    case 'open':
+      return { status: OrderStatus.confirmed };
+    case 'atRisk':
+      return { status: OrderStatus.confirmed, attention: 1 };
+    case 'late':
+      return { status: OrderStatus.confirmed, attention: 2 };
+    case 'drafts':
+      return { status: OrderStatus.draft };
+    case 'toApprove':
+      return { status: OrderStatus.pending };
+    case 'holds':
+      return { onlyHolds: true };
+    case 'closed':
+      return { status: OrderStatus.closed };
+    default:
+      return {};
   }
 }
 
 export const QUOTE_VIEWS = ['all', 'drafts', 'toApprove', 'sent', 'expiring', 'unanswered', 'accepted', 'lost'] as const;
-export type QuoteViewKey = typeof QUOTE_VIEWS[number];
+export type QuoteViewKey = (typeof QUOTE_VIEWS)[number];
 
 export function quoteViewFilter(view: QuoteViewKey): Pick<QuoteFilter, 'status' | 'expiringSoon' | 'unanswered'> {
   switch (view) {
-    case 'drafts': return { status: QuoteStatus.draft };
-    case 'toApprove': return { status: QuoteStatus.pending };
-    case 'sent': return { status: QuoteStatus.sent };
-    case 'expiring': return { expiringSoon: true };
-    case 'unanswered': return { unanswered: true };
-    case 'accepted': return { status: QuoteStatus.accepted };
-    case 'lost': return { status: QuoteStatus.lost };
-    default: return {};
+    case 'drafts':
+      return { status: QuoteStatus.draft };
+    case 'toApprove':
+      return { status: QuoteStatus.pending };
+    case 'sent':
+      return { status: QuoteStatus.sent };
+    case 'expiring':
+      return { expiringSoon: true };
+    case 'unanswered':
+      return { unanswered: true };
+    case 'accepted':
+      return { status: QuoteStatus.accepted };
+    case 'lost':
+      return { status: QuoteStatus.lost };
+    default:
+      return {};
   }
 }
 
@@ -627,9 +830,14 @@ export interface AcceptRow {
 
 /** Propunerea de acceptare: liniile principale fara optionale, cu cantitatea ofertata. */
 export function acceptRowsOf(lines: readonly QuoteLine[]): AcceptRow[] {
-  return lines.filter((l) => l.kind === LineKind.item).map((l) => ({
-    lineId: l.id, group: l.alternativeGroup, accepted: l.isAccepted ?? (l.isPrincipal && !l.isOptional), qty: numberText(l.acceptedQty ?? l.qty),
-  }));
+  return lines
+    .filter((l) => l.kind === LineKind.item)
+    .map((l) => ({
+      lineId: l.id,
+      group: l.alternativeGroup,
+      accepted: l.isAccepted ?? (l.isPrincipal && !l.isOptional),
+      qty: numberText(l.acceptedQty ?? l.qty),
+    }));
 }
 
 /** Bifarea unei alternative scoate celelalte linii ale grupului (o singura alternativa pe grup, 52217). */
@@ -663,21 +871,40 @@ export interface RevisionDiff {
 
 type Snapshot = Record<string, unknown> & { Lines?: Record<string, unknown>[] | null };
 
-const HEADER_FIELDS = ['DocDate', 'CustomerOrderRef', 'CurrencyCode', 'PriceListId', 'PaymentTermDays', 'WarehouseId', 'DeliveryPointId', 'RequestedDate',
-  'ValidUntil', 'AdvancePct', 'ReservationPriority', 'NetAmount', 'TotalAmount', 'NoteToCustomer', 'NoteToWarehouse'];
+const HEADER_FIELDS = [
+  'DocDate',
+  'CustomerOrderRef',
+  'CurrencyCode',
+  'PriceListId',
+  'PaymentTermDays',
+  'WarehouseId',
+  'DeliveryPointId',
+  'RequestedDate',
+  'ValidUntil',
+  'AdvancePct',
+  'ReservationPriority',
+  'NetAmount',
+  'TotalAmount',
+  'NoteToCustomer',
+  'NoteToWarehouse',
+];
 const LINE_FIELDS = ['ItemVariantId', 'Qty', 'Description', 'UnitPrice', 'ManualDiscountPct', 'NetAmount', 'AlternativeGroup', 'IsOptional', 'Schedules'];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Schedules: doar data ceruta si cantitatea (Id-urile si cantitatea de baza nu conteaza in comparatie). */
-const normalizeLineField = (field: string, value: unknown): unknown => (field === 'Schedules' && Array.isArray(value)
-  ? (value as Record<string, unknown>[]).map((s) => `${String(s.RequestedDate)} × ${String(s.Qty)}`).join(', ')
-  : value);
+const normalizeLineField = (field: string, value: unknown): unknown =>
+  field === 'Schedules' && Array.isArray(value)
+    ? (value as Record<string, unknown>[]).map((s) => `${String(s.RequestedDate)} × ${String(s.Qty)}`).join(', ')
+    : value;
 
 /** Diferentele dintre doua versiuni (instantaneele JSON ale serverului sau versiunea curenta in aceeasi forma). */
 export function diffSnapshots(before: Snapshot, after: Snapshot): RevisionDiff {
-  const header = HEADER_FIELDS.filter((f) => (f in before || f in after) && !same(before[f], after[f]))
-    .map((field) => ({ field, before: before[field] ?? null, after: after[field] ?? null }));
+  const header = HEADER_FIELDS.filter((f) => (f in before || f in after) && !same(before[f], after[f])).map((field) => ({
+    field,
+    before: before[field] ?? null,
+    after: after[field] ?? null,
+  }));
   const oldLines = new Map((before.Lines ?? []).map((l) => [Number(l.LineNo), l]));
   const newLines = new Map((after.Lines ?? []).map((l) => [Number(l.LineNo), l]));
   const lineNos = [...new Set([...oldLines.keys(), ...newLines.keys()])].sort((a, b) => a - b);
@@ -688,8 +915,9 @@ export function diffSnapshots(before: Snapshot, after: Snapshot): RevisionDiff {
     if (o === undefined) lines.push({ lineNo, kind: 'added', fields: [] });
     else if (n === undefined) lines.push({ lineNo, kind: 'removed', fields: [] });
     else {
-      const fields = LINE_FIELDS.map((field) => ({ field, before: normalizeLineField(field, o[field]), after: normalizeLineField(field, n[field]) }))
-        .filter((c) => !same(c.before, c.after));
+      const fields = LINE_FIELDS.map((field) => ({ field, before: normalizeLineField(field, o[field]), after: normalizeLineField(field, n[field]) })).filter(
+        (c) => !same(c.before, c.after),
+      );
       if (fields.length > 0) lines.push({ lineNo, kind: 'changed', fields });
     }
   }
@@ -700,12 +928,27 @@ export function diffSnapshots(before: Snapshot, after: Snapshot): RevisionDiff {
 export function snapshotOfQuote(q: QuoteDetail): Snapshot {
   const h = q.header;
   return {
-    DocDate: h.docDate, CurrencyCode: h.currencyCode, PriceListId: h.priceListId, PaymentTermDays: h.paymentTermDays, WarehouseId: h.warehouseId,
-    DeliveryPointId: h.deliveryPointId, RequestedDate: h.requestedDate, ValidUntil: h.validUntil, NetAmount: h.netAmount, TotalAmount: h.totalAmount,
+    DocDate: h.docDate,
+    CurrencyCode: h.currencyCode,
+    PriceListId: h.priceListId,
+    PaymentTermDays: h.paymentTermDays,
+    WarehouseId: h.warehouseId,
+    DeliveryPointId: h.deliveryPointId,
+    RequestedDate: h.requestedDate,
+    ValidUntil: h.validUntil,
+    NetAmount: h.netAmount,
+    TotalAmount: h.totalAmount,
     NoteToCustomer: h.noteToCustomer,
     Lines: q.lines.map((l) => ({
-      LineNo: l.lineNo, ItemVariantId: l.itemVariantId, Qty: l.qty, Description: l.description, UnitPrice: l.unitPrice, ManualDiscountPct: l.manualDiscountPct,
-      NetAmount: l.netAmount, AlternativeGroup: l.alternativeGroup, IsOptional: l.isOptional,
+      LineNo: l.lineNo,
+      ItemVariantId: l.itemVariantId,
+      Qty: l.qty,
+      Description: l.description,
+      UnitPrice: l.unitPrice,
+      ManualDiscountPct: l.manualDiscountPct,
+      NetAmount: l.netAmount,
+      AlternativeGroup: l.alternativeGroup,
+      IsOptional: l.isOptional,
       Schedules: l.schedules.map((s) => ({ RequestedDate: s.requestedDate, Qty: s.qty })),
     })),
   };
@@ -714,13 +957,29 @@ export function snapshotOfQuote(q: QuoteDetail): Snapshot {
 export function snapshotOfOrder(o: SalesOrderDetail): Snapshot {
   const h = o.header;
   return {
-    DocDate: h.docDate, CustomerOrderRef: h.customerOrderRef, CurrencyCode: h.currencyCode, PriceListId: h.priceListId, PaymentTermDays: h.paymentTermDays,
-    WarehouseId: h.warehouseId, DeliveryPointId: h.deliveryPointId, RequestedDate: h.requestedDate, AdvancePct: h.advancePct,
-    ReservationPriority: h.reservationPriority, NetAmount: h.netAmount, TotalAmount: h.totalAmount, NoteToCustomer: h.noteToCustomer,
+    DocDate: h.docDate,
+    CustomerOrderRef: h.customerOrderRef,
+    CurrencyCode: h.currencyCode,
+    PriceListId: h.priceListId,
+    PaymentTermDays: h.paymentTermDays,
+    WarehouseId: h.warehouseId,
+    DeliveryPointId: h.deliveryPointId,
+    RequestedDate: h.requestedDate,
+    AdvancePct: h.advancePct,
+    ReservationPriority: h.reservationPriority,
+    NetAmount: h.netAmount,
+    TotalAmount: h.totalAmount,
+    NoteToCustomer: h.noteToCustomer,
     NoteToWarehouse: h.noteToWarehouse,
     Lines: o.lines.map((l) => ({
-      LineNo: l.lineNo, ItemVariantId: l.itemVariantId, Qty: l.qty, Description: l.description, UnitPrice: l.unitPrice, ManualDiscountPct: l.manualDiscountPct,
-      NetAmount: l.netAmount, Schedules: l.schedules.map((s) => ({ RequestedDate: s.requestedDate, Qty: s.qty })),
+      LineNo: l.lineNo,
+      ItemVariantId: l.itemVariantId,
+      Qty: l.qty,
+      Description: l.description,
+      UnitPrice: l.unitPrice,
+      ManualDiscountPct: l.manualDiscountPct,
+      NetAmount: l.netAmount,
+      Schedules: l.schedules.map((s) => ({ RequestedDate: s.requestedDate, Qty: s.qty })),
     })),
   };
 }
@@ -728,6 +987,5 @@ export function snapshotOfOrder(o: SalesOrderDetail): Snapshot {
 /** Instantaneul JSON al serverului, cu numerele ca numere (SQL le scrie ca numere zecimale). */
 export function parseSnapshot(json: string): Snapshot {
   const value: unknown = JSON.parse(json);
-  return typeof value === 'object' && value !== null ? value as Snapshot : {};
+  return typeof value === 'object' && value !== null ? (value as Snapshot) : {};
 }
-

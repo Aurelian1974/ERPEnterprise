@@ -101,33 +101,52 @@ export function useModelActions() {
     await queryClient.invalidateQueries({ queryKey: familyKeys.all });
   };
   const saveList = useMutation({
-    mutationFn: async (body: Schemas['SaveValueList']) => unwrap(body.id === null || body.id === undefined
-      ? await api.POST('/api/core/value-lists', { body })
-      : await api.PUT('/api/core/value-lists/{id}', { params: { path: { id: body.id } }, body })),
+    mutationFn: async (body: Schemas['SaveValueList']) =>
+      unwrap(
+        body.id === null || body.id === undefined
+          ? await api.POST('/api/core/value-lists', { body })
+          : await api.PUT('/api/core/value-lists/{id}', { params: { path: { id: body.id } }, body }),
+      ),
     onSuccess: refresh,
   });
   const saveGroup = useMutation({
-    mutationFn: async (body: Schemas['SaveValueListGroup']) => unwrap(body.id === null || body.id === undefined
-      ? await api.POST('/api/core/value-lists/{id}/groups', { params: { path: { id: body.valueListId } }, body })
-      : await api.PUT('/api/core/value-lists/{id}/groups/{groupId}', { params: { path: { id: body.valueListId, groupId: body.id } }, body })),
+    mutationFn: async (body: Schemas['SaveValueListGroup']) =>
+      unwrap(
+        body.id === null || body.id === undefined
+          ? await api.POST('/api/core/value-lists/{id}/groups', { params: { path: { id: body.valueListId } }, body })
+          : await api.PUT('/api/core/value-lists/{id}/groups/{groupId}', { params: { path: { id: body.valueListId, groupId: body.id } }, body }),
+      ),
     onSuccess: refresh,
   });
   const saveValue = useMutation({
-    mutationFn: async (body: Schemas['SaveValueListValue']) => unwrap(body.id === null || body.id === undefined
-      ? await api.POST('/api/core/value-lists/{id}/values', { params: { path: { id: body.valueListId } }, body })
-      : await api.PUT('/api/core/value-lists/{id}/values/{valueId}', { params: { path: { id: body.valueListId, valueId: body.id } }, body })),
+    mutationFn: async (body: Schemas['SaveValueListValue']) =>
+      unwrap(
+        body.id === null || body.id === undefined
+          ? await api.POST('/api/core/value-lists/{id}/values', { params: { path: { id: body.valueListId } }, body })
+          : await api.PUT('/api/core/value-lists/{id}/values/{valueId}', { params: { path: { id: body.valueListId, valueId: body.id } }, body }),
+      ),
     onSuccess: refresh,
   });
   const saveAttribute = useMutation({
-    mutationFn: async (body: Schemas['SaveItemAttributeDefinition']) => unwrap(body.id === null || body.id === undefined
-      ? await api.POST('/api/core/item-attributes', { body })
-      : await api.PUT('/api/core/item-attributes/{id}', { params: { path: { id: body.id } }, body })),
+    mutationFn: async (body: Schemas['SaveItemAttributeDefinition']) =>
+      unwrap(
+        body.id === null || body.id === undefined
+          ? await api.POST('/api/core/item-attributes', { body })
+          : await api.PUT('/api/core/item-attributes/{id}', { params: { path: { id: body.id } }, body }),
+      ),
     onSuccess: refresh,
   });
   const savePalette = useMutation({
     mutationFn: async (v: { readonly groupId: number; readonly valueIds: readonly number[] }) =>
-      unwrap(await api.PUT('/api/core/item-groups/{id}/palette', { params: { path: { id: v.groupId } }, body: { itemGroupId: v.groupId, valueIds: [...v.valueIds] } })),
-    onSuccess: async (_, v) => { await queryClient.invalidateQueries({ queryKey: modelKeys.palette(v.groupId) }); },
+      unwrap(
+        await api.PUT('/api/core/item-groups/{id}/palette', {
+          params: { path: { id: v.groupId } },
+          body: { itemGroupId: v.groupId, valueIds: [...v.valueIds] },
+        }),
+      ),
+    onSuccess: async (_, v) => {
+      await queryClient.invalidateQueries({ queryKey: modelKeys.palette(v.groupId) });
+    },
   });
   return { saveList, saveGroup, saveValue, saveAttribute, savePalette };
 }

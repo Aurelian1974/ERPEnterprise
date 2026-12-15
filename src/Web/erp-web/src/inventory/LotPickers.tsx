@@ -5,9 +5,14 @@ import { searchVariants } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
 import { searchPartners } from './lotsApi';
 
-export interface PickItem { readonly text: string; readonly value: string; readonly itemId?: number | undefined }
+export interface PickItem {
+  readonly text: string;
+  readonly value: string;
+  readonly itemId?: number | undefined;
+}
 
-const asVariantItems = (rows: Awaited<ReturnType<typeof searchVariants>>): PickItem[] => rows.map((o) => ({ text: `${o.code} · ${o.name}`, value: String(o.id), itemId: o.itemId }));
+const asVariantItems = (rows: Awaited<ReturnType<typeof searchVariants>>): PickItem[] =>
+  rows.map((o) => ({ text: `${o.code} · ${o.name}`, value: String(o.id), itemId: o.itemId }));
 const asPartnerItems = (rows: Awaited<ReturnType<typeof searchPartners>>): PickItem[] => rows.map((o) => ({ text: o.name, value: String(o.id) }));
 const findVariants = async (text: string) => asVariantItems(await searchVariants(text, undefined));
 const findPartners = async (text: string) => asPartnerItems(await searchPartners(text));
@@ -16,23 +21,48 @@ const findPartners = async (text: string) => asPartnerItems(await searchPartners
  * Lista cu cautare directa pe server (se tasteaza in lista): primele rezultate se incarca la afisare, textul tastat aduce rezultatele
  * potrivite. Cu `selected` nedefinit se comporta ca un adaugator: dupa alegere lista revine goala, iar apelantul pastreaza alegerea.
  */
-export function SearchPicker({ selected, find, placeholder, className, onPick, width = '260px', popupWidth = '340px', disabled = false }: {
-  readonly selected: { id: number | string; label: string } | undefined; readonly find: (text: string) => Promise<PickItem[]>;
-  readonly placeholder: string; readonly className: string; readonly onPick: (item: PickItem | undefined) => void;
-  readonly width?: string; readonly popupWidth?: string; readonly disabled?: boolean;
+export function SearchPicker({
+  selected,
+  find,
+  placeholder,
+  className,
+  onPick,
+  width = '260px',
+  popupWidth = '340px',
+  disabled = false,
+}: {
+  readonly selected: { id: number | string; label: string } | undefined;
+  readonly find: (text: string) => Promise<PickItem[]>;
+  readonly placeholder: string;
+  readonly className: string;
+  readonly onPick: (item: PickItem | undefined) => void;
+  readonly width?: string;
+  readonly popupWidth?: string;
+  readonly disabled?: boolean;
 }) {
   const list = useRef<DropDownListComponent>(null);
   const [first, setFirst] = useState<readonly PickItem[]>([]);
   useEffect(() => {
     let active = true;
-    void find('').then((rows) => { if (active) { setFirst(rows); } }, () => undefined);
-    return () => { active = false; };
+    void find('').then(
+      (rows) => {
+        if (active) {
+          setFirst(rows);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
   }, [find]);
   const selectedId = selected?.id;
   const selectedLabel = selected?.label;
   // Dupa alegere, lista trebuie sa arate ce tine apelantul (alegerea lui sau nimic), nu ce a ales utilizatorul.
   const latest = useRef(selectedId);
-  useEffect(() => { latest.current = selectedId; });
+  useEffect(() => {
+    latest.current = selectedId;
+  });
   // Proprietati stabile (UI-12): lista se schimba doar cu alegerea curenta sau cu primele rezultate.
   const items = useMemo<PickItem[]>(() => {
     if (selectedId === undefined || selectedLabel === undefined) {
@@ -40,13 +70,16 @@ export function SearchPicker({ selected, find, placeholder, className, onPick, w
     }
     return [{ text: selectedLabel, value: String(selectedId) }, ...first.filter((o) => o.value !== String(selectedId))];
   }, [first, selectedId, selectedLabel]);
-  const filtering = useMemo(() => (args: FilteringEventArgs) => {
-    args.preventDefaultAction = true;
-    void find(args.text.trim()).then(
-      (rows) => args.updateData(rows as unknown as { [key: string]: object }[]),
-      () => args.updateData([]),
-    );
-  }, [find]);
+  const filtering = useMemo(
+    () => (args: FilteringEventArgs) => {
+      args.preventDefaultAction = true;
+      void find(args.text.trim()).then(
+        (rows) => args.updateData(rows as unknown as { [key: string]: object }[]),
+        () => args.updateData([]),
+      );
+    },
+    [find],
+  );
   const changed = (args: ChangeEventArgs) => {
     if (args.isInteracted !== true) {
       return;
@@ -84,38 +117,72 @@ export function SearchPicker({ selected, find, placeholder, className, onPick, w
 }
 
 /** Alegerea variantei (S4.5), comuna ecranelor de stoc, loturi si serii: cautare directa dupa cod sau denumire. */
-export function VariantPicker({ value, onChange }: {
-  readonly value: { id: number; label: string } | undefined; readonly onChange: (v: { id: number; label: string; itemId?: number } | undefined) => void;
+export function VariantPicker({
+  value,
+  onChange,
+}: {
+  readonly value: { id: number; label: string } | undefined;
+  readonly onChange: (v: { id: number; label: string; itemId?: number } | undefined) => void;
 }) {
   return (
-    <SearchPicker selected={value} find={findVariants} placeholder={t('inv.doc.searchVariant')} className="variant-picker" popupWidth="640px"
-      onPick={(item) => onChange(item === undefined ? undefined : { id: Number(item.value), label: item.text, ...(item.itemId === undefined ? {} : { itemId: item.itemId }) })} />
+    <SearchPicker
+      selected={value}
+      find={findVariants}
+      placeholder={t('inv.doc.searchVariant')}
+      className="variant-picker"
+      popupWidth="640px"
+      onPick={(item) =>
+        onChange(item === undefined ? undefined : { id: Number(item.value), label: item.text, ...(item.itemId === undefined ? {} : { itemId: item.itemId }) })
+      }
+    />
   );
 }
 
 /** Gestiunile active ale firmei, cu optiunea „toate” cand allowAll. */
-export function WarehouseSelect({ value, onChange, allowAll = true }: {
-  readonly value: number | undefined; readonly onChange: (id: number | undefined) => void; readonly allowAll?: boolean;
+export function WarehouseSelect({
+  value,
+  onChange,
+  allowAll = true,
+}: {
+  readonly value: number | undefined;
+  readonly onChange: (id: number | undefined) => void;
+  readonly allowAll?: boolean;
 }) {
   const warehouses = useWarehouses('');
   const rows = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive);
   return (
-    <select className="chip" aria-label={t('inv.col.warehouse')} value={value ?? ''}
-      onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}>
+    <select
+      className="chip"
+      aria-label={t('inv.col.warehouse')}
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+    >
       {allowAll ? <option value="">{t('inv.movements.allWarehouses')}</option> : <option value="">{t('inv.lot.chooseWarehouse')}</option>}
-      {rows.map((w) => <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>)}
+      {rows.map((w) => (
+        <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+      ))}
     </select>
   );
 }
 
 /** Alegerea partenerului (client sau furnizor) dupa nume, cod sau CUI. */
-export function PartnerPicker({ value, onChange, placeholder }: {
-  readonly value: { id: number; name: string } | undefined; readonly onChange: (p: { id: number; name: string } | undefined) => void;
+export function PartnerPicker({
+  value,
+  onChange,
+  placeholder,
+}: {
+  readonly value: { id: number; name: string } | undefined;
+  readonly onChange: (p: { id: number; name: string } | undefined) => void;
   readonly placeholder: string;
 }) {
   const selected = useMemo(() => (value === undefined ? undefined : { id: value.id, label: value.name }), [value]);
   return (
-    <SearchPicker selected={selected} find={findPartners} placeholder={placeholder} className="partner-picker"
-      onPick={(item) => onChange(item === undefined ? undefined : { id: Number(item.value), name: item.text })} />
+    <SearchPicker
+      selected={selected}
+      find={findPartners}
+      placeholder={placeholder}
+      className="partner-picker"
+      onPick={(item) => onChange(item === undefined ? undefined : { id: Number(item.value), name: item.text })}
+    />
   );
 }

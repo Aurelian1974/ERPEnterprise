@@ -30,8 +30,9 @@ export function DimensionTypeForm({ type, onDone }: { readonly type: DimensionTy
   const [isActive, setIsActive] = useState(type?.isActive ?? true);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const guard = useUnsavedChanges(code !== (type?.code ?? '') || name !== (type?.name ?? '') || order !== String(type?.sortOrder ?? 100)
-    || isActive !== (type?.isActive ?? true));
+  const guard = useUnsavedChanges(
+    code !== (type?.code ?? '') || name !== (type?.name ?? '') || order !== String(type?.sortOrder ?? 100) || isActive !== (type?.isActive ?? true),
+  );
 
   const save = async () => {
     setError(undefined);
@@ -55,7 +56,15 @@ export function DimensionTypeForm({ type, onDone }: { readonly type: DimensionTy
   };
 
   return (
-    <form className="subform dimension-type-form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={t('dimType.edit')}>
+    <form
+      className="subform dimension-type-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      aria-label={t('dimType.edit')}
+    >
       <ErrorBanner message={error} />
       <label className="field">
         <span className="label">{t('field.code')}</span>
@@ -75,8 +84,12 @@ export function DimensionTypeForm({ type, onDone }: { readonly type: DimensionTy
       </label>
       {type?.isSystem === true && <p className="muted small">{t('dimType.system')}</p>}
       <div className="form-footer">
-        <button type="button" className="btn ghost small" onClick={() => onDone(undefined)}>{t('common.cancel')}</button>
-        <button type="submit" className="btn primary small" disabled={busy || code === '' || name.trim() === ''}>{t('common.save')}</button>
+        <button type="button" className="btn ghost small" onClick={() => onDone(undefined)}>
+          {t('common.cancel')}
+        </button>
+        <button type="submit" className="btn primary small" disabled={busy || code === '' || name.trim() === ''}>
+          {t('common.save')}
+        </button>
       </div>
     </form>
   );
@@ -123,24 +136,46 @@ export function DimensionCombinations({ page, companyId }: { readonly page: Dime
 
   return (
     <section className="card dimension-combinations" aria-labelledby="dim-comb-title">
-      <div className="card-head"><h2 id="dim-comb-title">{t('dimComb.title')}</h2></div>
+      <div className="card-head">
+        <h2 id="dim-comb-title">{t('dimComb.title')}</h2>
+      </div>
       <p className="muted small">{t('dimComb.hint')}</p>
       <ErrorBanner message={error} />
       {query.isError && <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />}
       {query.data !== undefined && query.data.length > 0 && (
         <table className="simple">
           <thead>
-            <tr><th scope="col">{t('dimComb.first')}</th><th scope="col">{t('dimComb.second')}</th><th scope="col">{t('dimComb.note')}</th><th scope="col" aria-label={t('dimComb.unblock')} /></tr>
+            <tr>
+              <th scope="col">{t('dimComb.first')}</th>
+              <th scope="col">{t('dimComb.second')}</th>
+              <th scope="col">{t('dimComb.note')}</th>
+              <th scope="col" aria-label={t('dimComb.unblock')} />
+            </tr>
           </thead>
           <tbody>
             {query.data.map((c) => (
               <tr key={c.id}>
-                <td>{c.typeAName}{c.valueACode == null ? '' : `: ${c.valueACode}`}</td>
-                <td>{c.typeBName}{c.valueBCode == null ? '' : `: ${c.valueBCode}`}</td>
+                <td>
+                  {c.typeAName}
+                  {c.valueACode == null ? '' : `: ${c.valueACode}`}
+                </td>
+                <td>
+                  {c.typeBName}
+                  {c.valueBCode == null ? '' : `: ${c.valueBCode}`}
+                </td>
                 <td className="muted">{c.note ?? (c.valueAId == null ? t('dimComb.typesTogether') : '')}</td>
                 <td>
-                  <button type="button" className="btn ghost small" disabled={busy}
-                    onClick={() => void run(async () => unwrap(await api.DELETE('/api/core/dimension-combinations/{id}', { params: { path: { id: c.id } } })), t('dimComb.unblocked'))}>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        async () => unwrap(await api.DELETE('/api/core/dimension-combinations/{id}', { params: { path: { id: c.id } } })),
+                        t('dimComb.unblocked'),
+                      )
+                    }
+                  >
                     {t('dimComb.unblock')}
                   </button>
                 </td>
@@ -153,34 +188,82 @@ export function DimensionCombinations({ page, companyId }: { readonly page: Dime
       <div className="grid g3 dim-comb-form">
         <label className="field">
           <span className="label">{t('dimComb.first')}</span>
-          <select className="cell-input" value={typeA} onChange={(e) => { setTypeA(e.target.value); setValueA(null); }}>
-            {types.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+          <select
+            className="cell-input"
+            value={typeA}
+            onChange={(e) => {
+              setTypeA(e.target.value);
+              setValueA(null);
+            }}
+          >
+            {types.map((x) => (
+              <option key={x.code} value={x.code}>
+                {x.name}
+              </option>
+            ))}
           </select>
-          <select className="cell-input" aria-label={t('dimComb.valueA')} value={valueA ?? ''} onChange={(e) => setValueA(e.target.value === '' ? null : Number(e.target.value))}>
+          <select
+            className="cell-input"
+            aria-label={t('dimComb.valueA')}
+            value={valueA ?? ''}
+            onChange={(e) => setValueA(e.target.value === '' ? null : Number(e.target.value))}
+          >
             <option value="">{t('dimComb.anyValue')}</option>
-            {valuesA.map((v) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}
+            {valuesA.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.code} · {v.name}
+              </option>
+            ))}
           </select>
         </label>
         <label className="field">
           <span className="label">{t('dimComb.second')}</span>
-          <select className="cell-input" value={typeB} onChange={(e) => { setTypeB(e.target.value); setValueB(null); }}>
-            {types.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+          <select
+            className="cell-input"
+            value={typeB}
+            onChange={(e) => {
+              setTypeB(e.target.value);
+              setValueB(null);
+            }}
+          >
+            {types.map((x) => (
+              <option key={x.code} value={x.code}>
+                {x.name}
+              </option>
+            ))}
           </select>
-          <select className="cell-input" aria-label={t('dimComb.valueB')} value={valueB ?? ''} onChange={(e) => setValueB(e.target.value === '' ? null : Number(e.target.value))}>
+          <select
+            className="cell-input"
+            aria-label={t('dimComb.valueB')}
+            value={valueB ?? ''}
+            onChange={(e) => setValueB(e.target.value === '' ? null : Number(e.target.value))}
+          >
             <option value="">{t('dimComb.anyValue')}</option>
-            {valuesB.map((v) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}
+            {valuesB.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.code} · {v.name}
+              </option>
+            ))}
           </select>
         </label>
         <label className="field">
           <span className="label">{t('dimComb.note')}</span>
           <input className="cell-input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className="btn primary small" disabled={busy || typeA === typeB || (valueA === null) !== (valueB === null)}
-            onClick={() => void run(async () => {
-              unwrap(await api.POST('/api/core/dimension-combinations', {
-                body: { typeA, valueAId: valueA, typeB, valueBId: valueB, note: note.trim() === '' ? null : note.trim() },
-              }));
-              setNote('');
-            }, t('dimComb.blocked'))}>
+          <button
+            type="button"
+            className="btn primary small"
+            disabled={busy || typeA === typeB || (valueA === null) !== (valueB === null)}
+            onClick={() =>
+              void run(async () => {
+                unwrap(
+                  await api.POST('/api/core/dimension-combinations', {
+                    body: { typeA, valueAId: valueA, typeB, valueBId: valueB, note: note.trim() === '' ? null : note.trim() },
+                  }),
+                );
+                setNote('');
+              }, t('dimComb.blocked'))
+            }
+          >
             {t('dimComb.block')}
           </button>
         </label>

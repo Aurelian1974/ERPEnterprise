@@ -19,7 +19,13 @@ export function AttributeDefinitionsTab() {
   const attributes = useAttributeDefinitions();
   const [selected, setSelected] = useState<number | 'new' | undefined>();
   if (attributes.data === undefined) {
-    return attributes.isError ? <LoadError message={problemText(attributes.error)} onRetry={() => void attributes.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return attributes.isError ? (
+      <LoadError message={problemText(attributes.error)} onRetry={() => void attributes.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   const current = typeof selected === 'number' ? attributes.data.find((a) => a.id === selected) : undefined;
   return (
@@ -27,13 +33,18 @@ export function AttributeDefinitionsTab() {
       <section className="card dimension-types" aria-labelledby="ad-title">
         <div className="card-head">
           <h2 id="ad-title">{t('attr.title')}</h2>
-          <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>{t('attr.add')}</button>
+          <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>
+            {t('attr.add')}
+          </button>
         </div>
         <ul>
           {attributes.data.map((a) => (
             <li key={a.id}>
               <button type="button" className={a.id === selected ? 'current' : ''} onClick={() => setSelected(a.id)}>
-                <span>{a.name}{a.isActive ? '' : ` · ${t('dim.inactiveOne')}`}</span>
+                <span>
+                  {a.name}
+                  {a.isActive ? '' : ` · ${t('dim.inactiveOne')}`}
+                </span>
                 <span className="muted small">{typeLabel(a.dataType)}</span>
               </button>
             </li>
@@ -42,8 +53,11 @@ export function AttributeDefinitionsTab() {
         <p className="muted small">{t('attr.hint')}</p>
       </section>
       <section className="card detail-card">
-        {selected === undefined ? <p className="muted empty-detail">{t('attr.select')}</p>
-          : <AttributeForm key={selected === 'new' ? 'new' : `${current?.id}-${current?.rowVersion}`} attribute={current} onSaved={setSelected} />}
+        {selected === undefined ? (
+          <p className="muted empty-detail">{t('attr.select')}</p>
+        ) : (
+          <AttributeForm key={selected === 'new' ? 'new' : `${current?.id}-${current?.rowVersion}`} attribute={current} onSaved={setSelected} />
+        )}
       </section>
     </div>
   );
@@ -69,8 +83,16 @@ function AttributeForm({ attribute, onSaved }: { readonly attribute: AttributeDe
     setError(undefined);
     try {
       const saved = await saveAttribute.mutateAsync({
-        id: attribute?.id ?? null, code: code.trim(), name: name.trim(), dataType, valueListId: dataType === 3 ? valueListId : null,
-        measureSystemListId: dataType === 1 ? systemListId : null, uomId: dataType === 1 ? uomId : null, sortOrder: Number(order), isActive, rowVersion: attribute?.rowVersion ?? null,
+        id: attribute?.id ?? null,
+        code: code.trim(),
+        name: name.trim(),
+        dataType,
+        valueListId: dataType === 3 ? valueListId : null,
+        measureSystemListId: dataType === 1 ? systemListId : null,
+        uomId: dataType === 1 ? uomId : null,
+        sortOrder: Number(order),
+        isActive,
+        rowVersion: attribute?.rowVersion ?? null,
       });
       notify(t('common.saved'));
       onSaved(saved.id);
@@ -80,45 +102,95 @@ function AttributeForm({ attribute, onSaved }: { readonly attribute: AttributeDe
   };
 
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label={t('attr.edit')}>
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      aria-label={t('attr.edit')}
+    >
       <ErrorBanner message={error} />
       <div className="grid g3">
-        <label className="field"><span className="label">{t('field.code')}</span>
-          <input className="cell-input" value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} /></label>
-        <label className="field"><span className="label">{t('field.name')}</span>
-          <input className="cell-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field"><span className="label">{t('attr.dataType')}</span>
+        <label className="field">
+          <span className="label">{t('field.code')}</span>
+          <input className="cell-input" value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="label">{t('field.name')}</span>
+          <input className="cell-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="label">{t('attr.dataType')}</span>
           <select className="cell-input" value={dataType} onChange={(e) => setDataType(Number(e.target.value))}>
-            {DATA_TYPES.map((d) => <option key={d} value={d}>{typeLabel(d)}</option>)}
-          </select></label>
+            {DATA_TYPES.map((d) => (
+              <option key={d} value={d}>
+                {typeLabel(d)}
+              </option>
+            ))}
+          </select>
+        </label>
         {dataType === 3 && (
-          <label className="field"><span className="label">{t('attr.valueList')}</span>
+          <label className="field">
+            <span className="label">{t('attr.valueList')}</span>
             <select className="cell-input" value={valueListId ?? ''} onChange={(e) => setValueListId(e.target.value === '' ? null : Number(e.target.value))}>
               <option value="">{t('common.none')}</option>
-              {(lists.data ?? []).filter((l) => l.isActive || l.id === attribute?.valueListId).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select></label>
+              {(lists.data ?? [])
+                .filter((l) => l.isActive || l.id === attribute?.valueListId)
+                .map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+            </select>
+          </label>
         )}
         {dataType === 1 && (
           <>
-            <label className="field"><span className="label">{t('attr.uom')}</span>
+            <label className="field">
+              <span className="label">{t('attr.uom')}</span>
               <select className="cell-input" value={uomId ?? ''} onChange={(e) => setUomId(e.target.value === '' ? null : Number(e.target.value))}>
                 <option value="">{t('common.none')}</option>
-                {(lookups.data?.units ?? []).map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-              </select></label>
-            <label className="field"><span className="label">{t('attr.systems')}</span>
-              <select className="cell-input" value={systemListId ?? ''} onChange={(e) => setSystemListId(e.target.value === '' ? null : Number(e.target.value))}>
+                {(lookups.data?.units ?? []).map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="label">{t('attr.systems')}</span>
+              <select
+                className="cell-input"
+                value={systemListId ?? ''}
+                onChange={(e) => setSystemListId(e.target.value === '' ? null : Number(e.target.value))}
+              >
                 <option value="">{t('common.none')}</option>
-                {(lists.data ?? []).filter((l) => l.isActive || l.id === attribute?.measureSystemListId).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select></label>
+                {(lists.data ?? [])
+                  .filter((l) => l.isActive || l.id === attribute?.measureSystemListId)
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
           </>
         )}
-        <label className="field"><span className="label">{t('dimType.order')}</span>
-          <input className="cell-input num" type="number" value={order} onChange={(e) => setOrder(e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />{t('field.isActive')}</label>
+        <label className="field">
+          <span className="label">{t('dimType.order')}</span>
+          <input className="cell-input num" type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+          {t('field.isActive')}
+        </label>
       </div>
       {attribute !== undefined && attribute.axisFamilies > 0 && <p className="muted small">{t('attr.axisUsed', { count: attribute.axisFamilies })}</p>}
       <div className="form-footer">
-        <button type="submit" className="btn primary" disabled={saveAttribute.isPending || !valid}>{t('common.save')}</button>
+        <button type="submit" className="btn primary" disabled={saveAttribute.isPending || !valid}>
+          {t('common.save')}
+        </button>
       </div>
     </form>
   );

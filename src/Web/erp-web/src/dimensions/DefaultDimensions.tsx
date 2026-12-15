@@ -38,7 +38,12 @@ export function defaultsToSave(rows: readonly Row[]): { dimensionType: string; d
  * Dimensiunile implicite ale unui partener, articol sau locatii pe firma curenta (02.01, 3.6 punctul 14): pentru fiecare tip activ,
  * valoarea propusa pe documente si regula (optionala, obligatorie, fixa). Documentele le iau automat si le verifica la validare.
  */
-export function DefaultDimensionsTab({ source, sourceId, active, canManage }: {
+export function DefaultDimensionsTab({
+  source,
+  sourceId,
+  active,
+  canManage,
+}: {
   readonly source: DimensionSource;
   readonly sourceId: number;
   readonly active: boolean;
@@ -46,16 +51,28 @@ export function DefaultDimensionsTab({ source, sourceId, active, canManage }: {
 }) {
   const query = useQuery({
     queryKey: key(source, sourceId),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/default-dimensions/{source}/{sourceId}', { params: { path: { source, sourceId } }, signal })),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/core/default-dimensions/{source}/{sourceId}', { params: { path: { source, sourceId } }, signal })),
     enabled: active,
   });
   if (query.data === undefined) {
-    return query.isError ? <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} /> : <p className="muted" role="status">{t('app.loading')}</p>;
+    return query.isError ? (
+      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
   }
   return <Editor key={JSON.stringify(query.data.rows)} source={source} sourceId={sourceId} page={query.data} canManage={canManage} />;
 }
 
-function Editor({ source, sourceId, page, canManage }: {
+function Editor({
+  source,
+  sourceId,
+  page,
+  canManage,
+}: {
   readonly source: DimensionSource;
   readonly sourceId: number;
   readonly page: Page;
@@ -63,7 +80,12 @@ function Editor({ source, sourceId, page, canManage }: {
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const initial: Row[] = page.rows.map((r) => ({ dimensionType: r.dimensionType, typeName: r.typeName, valueId: r.dimensionValueId ?? null, posting: r.valuePosting ?? null }));
+  const initial: Row[] = page.rows.map((r) => ({
+    dimensionType: r.dimensionType,
+    typeName: r.typeName,
+    valueId: r.dimensionValueId ?? null,
+    posting: r.valuePosting ?? null,
+  }));
   const [rows, setRows] = useState(initial);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -80,7 +102,9 @@ function Editor({ source, sourceId, page, canManage }: {
     setError(undefined);
     setBusy(true);
     try {
-      unwrap(await api.PUT('/api/core/default-dimensions/{source}/{sourceId}', { params: { path: { source, sourceId } }, body: { source, sourceId, rows: body } }));
+      unwrap(
+        await api.PUT('/api/core/default-dimensions/{source}/{sourceId}', { params: { path: { source, sourceId } }, body: { source, sourceId, rows: body } }),
+      );
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: key(source, sourceId) });
       notify(t('common.saved'));
@@ -96,24 +120,48 @@ function Editor({ source, sourceId, page, canManage }: {
       <ErrorBanner message={error} />
       <table className="simple">
         <thead>
-          <tr><th scope="col">{t('defdim.type')}</th><th scope="col">{t('defdim.value')}</th><th scope="col">{t('defdim.rule')}</th></tr>
+          <tr>
+            <th scope="col">{t('defdim.type')}</th>
+            <th scope="col">{t('defdim.value')}</th>
+            <th scope="col">{t('defdim.rule')}</th>
+          </tr>
         </thead>
         <tbody>
           {rows.map((r, index) => (
             <tr key={r.dimensionType}>
               <td>{r.typeName}</td>
               <td>
-                <select className="cell-input" aria-label={`${r.typeName}: ${t('defdim.value')}`} value={r.valueId ?? ''} disabled={!canManage}
-                  onChange={(e) => set(index, { valueId: e.target.value === '' ? null : Number(e.target.value), posting: r.posting ?? 1 })}>
+                <select
+                  className="cell-input"
+                  aria-label={`${r.typeName}: ${t('defdim.value')}`}
+                  value={r.valueId ?? ''}
+                  disabled={!canManage}
+                  onChange={(e) => set(index, { valueId: e.target.value === '' ? null : Number(e.target.value), posting: r.posting ?? 1 })}
+                >
                   <option value="">{t('defdim.noValue')}</option>
-                  {page.values.filter((v) => v.dimensionType === r.dimensionType).map((v) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}
+                  {page.values
+                    .filter((v) => v.dimensionType === r.dimensionType)
+                    .map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.code} · {v.name}
+                      </option>
+                    ))}
                 </select>
               </td>
               <td>
-                <select className="cell-input" aria-label={`${r.typeName}: ${t('defdim.rule')}`} value={r.posting ?? ''} disabled={!canManage}
-                  onChange={(e) => set(index, { posting: e.target.value === '' ? null : Number(e.target.value) })}>
+                <select
+                  className="cell-input"
+                  aria-label={`${r.typeName}: ${t('defdim.rule')}`}
+                  value={r.posting ?? ''}
+                  disabled={!canManage}
+                  onChange={(e) => set(index, { posting: e.target.value === '' ? null : Number(e.target.value) })}
+                >
                   <option value="">{t('defdim.posting.none')}</option>
-                  {[1, 2, 3].map((p) => <option key={p} value={p}>{t(`defdim.posting.${p}` as TextKey)}</option>)}
+                  {[1, 2, 3].map((p) => (
+                    <option key={p} value={p}>
+                      {t(`defdim.posting.${p}` as TextKey)}
+                    </option>
+                  ))}
                 </select>
               </td>
             </tr>
@@ -124,7 +172,9 @@ function Editor({ source, sourceId, page, canManage }: {
       {canManage && (
         <div className="form-footer">
           <span />
-          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>{t('common.save')}</button>
+          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
+            {t('common.save')}
+          </button>
         </div>
       )}
     </div>

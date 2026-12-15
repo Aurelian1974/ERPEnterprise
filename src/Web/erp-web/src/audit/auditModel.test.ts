@@ -20,7 +20,8 @@ describe('jurnalul de audit', () => {
   it('față de intrarea anterioară apar doar câmpurile schimbate', () => {
     const rows = diffChanges(
       '{"name":"Logistic Partner SRL","vatOnCollection":true,"paymentTermDays":45,"creditLimit":75000.5,"isActive":true}',
-      '{"name":"Logistic Partner SRL","vatOnCollection":false,"paymentTermDays":30,"creditLimit":50000,"isActive":true}');
+      '{"name":"Logistic Partner SRL","vatOnCollection":false,"paymentTermDays":30,"creditLimit":50000,"isActive":true}',
+    );
     expect(rows).toEqual([
       { field: 'vatOnCollection', before: 'Nu', after: 'Da' },
       { field: 'paymentTermDays', before: '30', after: '45' },
@@ -31,8 +32,10 @@ describe('jurnalul de audit', () => {
   });
 
   it('la creare apar toate câmpurile completate; JSON lipsă sau greșit nu strică ecranul', () => {
-    expect(diffChanges('{"code":"P01","parentId":null,"validFrom":"2026-01-01"}', null))
-      .toEqual([{ field: 'code', before: undefined, after: 'P01' }, { field: 'validFrom', before: undefined, after: '01.01.2026' }]);
+    expect(diffChanges('{"code":"P01","parentId":null,"validFrom":"2026-01-01"}', null)).toEqual([
+      { field: 'code', before: undefined, after: 'P01' },
+      { field: 'validFrom', before: undefined, after: '01.01.2026' },
+    ]);
     expect(diffChanges(null, null)).toEqual([]);
     expect(diffChanges('nu e json', '{}')).toEqual([]);
     expect(diffChanges('{"permissionIds":[3,1]}', '{"permissionIds":[1]}')).toEqual([{ field: 'permissionIds', before: '1', after: '3, 1' }]);

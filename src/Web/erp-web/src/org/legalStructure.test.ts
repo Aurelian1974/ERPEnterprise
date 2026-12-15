@@ -4,16 +4,71 @@ import type { OrgTree } from './orgTree';
 
 // Structura „Carpatica” (structura-firma-handoff_v1 §3), cu statusurile fiscale pe care le calculeaza serverul.
 const rv = 'AAAAAAAAB9E=';
-const company = (id: number, name: string, city: string, siruta: number, address = 'Str. Principală 1') =>
-  ({ id, groupId: null, code: `C${id}`, name, fiscalCode: `${id}000`, vatPayer: true, isActive: true, address, city, citySirutaCode: siruta, countryCode: 'RO' });
-const branch = (id: number, companyId: number, name: string, city: string, siruta: number, employeeCount: number, extra: Partial<OrgTree['branches'][number]> = {}) => ({
-  id, companyId, code: `B${id}`, name, address: `Str. ${name}`, city, citySirutaCode: siruta, countyCode: 'BV', countryCode: 'RO', postalCode: null, isActive: true,
-  rowVersion: rv, phone: null, email: null, branchKind: 2, parentBranchId: null, fiscalCode: null, tradeRegisterNo: null, employeeCount, isDesignatedSeat: false, ...extra,
+const company = (id: number, name: string, city: string, siruta: number, address = 'Str. Principală 1') => ({
+  id,
+  groupId: null,
+  code: `C${id}`,
+  name,
+  fiscalCode: `${id}000`,
+  vatPayer: true,
+  isActive: true,
+  address,
+  city,
+  citySirutaCode: siruta,
+  countryCode: 'RO',
 });
-const share = (id: number, heldCompanyId: number, heldCompanyName: string, holderCompanyId: number | null, holderName: string, capitalPercent: string) =>
-  ({ id, heldCompanyId, heldCompanyName, holderCompanyId, holderName, externalHolderCountryCode: holderCompanyId === null ? 'AT' : null, externalHolderFiscalCode: null, capitalPercent, rowVersion: rv });
-const status = (branchId: number, value: number, cifBranchId: number | null, extra: Partial<OrgTree['fiscalStatuses'][number]> = {}) =>
-  ({ branchId, status: value, cifBranchId, uatSirutaCode: null, companyVariantStatus: null, branchVariantStatus: null, newSince: null, ...extra });
+const branch = (
+  id: number,
+  companyId: number,
+  name: string,
+  city: string,
+  siruta: number,
+  employeeCount: number,
+  extra: Partial<OrgTree['branches'][number]> = {},
+) => ({
+  id,
+  companyId,
+  code: `B${id}`,
+  name,
+  address: `Str. ${name}`,
+  city,
+  citySirutaCode: siruta,
+  countyCode: 'BV',
+  countryCode: 'RO',
+  postalCode: null,
+  isActive: true,
+  rowVersion: rv,
+  phone: null,
+  email: null,
+  branchKind: 2,
+  parentBranchId: null,
+  fiscalCode: null,
+  tradeRegisterNo: null,
+  employeeCount,
+  isDesignatedSeat: false,
+  ...extra,
+});
+const share = (id: number, heldCompanyId: number, heldCompanyName: string, holderCompanyId: number | null, holderName: string, capitalPercent: string) => ({
+  id,
+  heldCompanyId,
+  heldCompanyName,
+  holderCompanyId,
+  holderName,
+  externalHolderCountryCode: holderCompanyId === null ? 'AT' : null,
+  externalHolderFiscalCode: null,
+  capitalPercent,
+  rowVersion: rv,
+});
+const status = (branchId: number, value: number, cifBranchId: number | null, extra: Partial<OrgTree['fiscalStatuses'][number]> = {}) => ({
+  branchId,
+  status: value,
+  cifBranchId,
+  uatSirutaCode: null,
+  companyVariantStatus: null,
+  branchVariantStatus: null,
+  newSince: null,
+  ...extra,
+});
 
 const tree: OrgTree = {
   groups: [],
@@ -52,9 +107,19 @@ const tree: OrgTree = {
     share(7, 4, 'Carpatica Soft SRL', 2, 'Carpatica Distribuție SRL', '100.00'),
   ],
   fiscalStatuses: [
-    status(10, 3, null), status(11, 2, null), status(12, 1, 12), status(13, 9, null, { companyVariantStatus: 5, branchVariantStatus: 4 }),
-    status(14, 5, 14, { newSince: '2026-01-01' }), status(20, 1, 20), status(21, 5, 21, { newSince: '2026-01-01' }), status(30, 5, 30),
-    status(50, 3, null), status(51, 5, 51, { newSince: '2026-01-01' }), status(52, 6, 52), status(53, 7, 52), status(54, 5, 54),
+    status(10, 3, null),
+    status(11, 2, null),
+    status(12, 1, 12),
+    status(13, 9, null, { companyVariantStatus: 5, branchVariantStatus: 4 }),
+    status(14, 5, 14, { newSince: '2026-01-01' }),
+    status(20, 1, 20),
+    status(21, 5, 21, { newSince: '2026-01-01' }),
+    status(30, 5, 30),
+    status(50, 3, null),
+    status(51, 5, 51, { newSince: '2026-01-01' }),
+    status(52, 6, 52),
+    status(53, 7, 52),
+    status(54, 5, 54),
   ],
 };
 
@@ -130,6 +195,8 @@ describe('structura juridică', () => {
 
   it('o filială deschisă singură își arată firma-mamă în etichetă', () => {
     const [root] = buildLegalStructure(tree, 3);
-    expect(root === undefined ? '' : nodeLine(root)).toBe('[FILIALĂ a Carpatica Distribuție SRL, 60%] Carpatica Logistic SRL — CUI propriu, domiciliu fiscal Brașov');
+    expect(root === undefined ? '' : nodeLine(root)).toBe(
+      '[FILIALĂ a Carpatica Distribuție SRL, 60%] Carpatica Logistic SRL — CUI propriu, domiciliu fiscal Brașov',
+    );
   });
 });

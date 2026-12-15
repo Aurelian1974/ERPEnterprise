@@ -21,7 +21,12 @@ export const Origin = { PaymentOrders: 1, BankStatement: 2 } as const;
 export const BatchStatus = { Open: 1, Exported: 2, Cancelled: 3 } as const;
 
 export const purposes = [1, 2, 3, 4] as const;
-const purposeLabels: Readonly<Record<number, TextKey>> = { 1: 'order.purpose.suppliers', 2: 'order.purpose.salaries', 3: 'order.purpose.budget', 4: 'order.purpose.other' };
+const purposeLabels: Readonly<Record<number, TextKey>> = {
+  1: 'order.purpose.suppliers',
+  2: 'order.purpose.salaries',
+  3: 'order.purpose.budget',
+  4: 'order.purpose.other',
+};
 export const purposeLabel = (purpose: number): TextKey => purposeLabels[purpose] ?? 'order.purpose.other';
 
 /** Filtrul listei de OP-uri (macheta f2-03). */
@@ -29,8 +34,11 @@ export type OrderFilter = 'all' | 'drafts' | 'toApprove' | 'unconfirmed' | 'reje
 
 /** Un OP asteapta aprobarea cand e validat, nestornat, neconfirmat si nu vine din extras (acolo plata e deja facuta). */
 export const awaitsApproval = (o: Pick<PaymentOrderItem, 'status' | 'isApproved' | 'origin' | 'confirmationStatus' | 'reversalOfId'>) =>
-  o.status === OrderStatus.Validated && !o.isApproved && o.origin !== Origin.BankStatement && o.confirmationStatus === Confirmation.Unconfirmed
-  && o.reversalOfId == null;
+  o.status === OrderStatus.Validated &&
+  !o.isApproved &&
+  o.origin !== Origin.BankStatement &&
+  o.confirmationStatus === Confirmation.Unconfirmed &&
+  o.reversalOfId == null;
 
 export function filterOrders(orders: readonly PaymentOrderItem[], filter: OrderFilter): PaymentOrderItem[] {
   return orders.filter((o) => {
@@ -78,10 +86,13 @@ export const orderKeys = {
 export function usePaymentOrders(accountId: number | undefined) {
   return useQuery({
     queryKey: orderKeys.list(accountId),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/payment-orders', {
-      params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/payment-orders', {
+          params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }
@@ -97,10 +108,13 @@ export function usePaymentOrder(id: number | undefined) {
 export function usePaymentBatches(accountId: number | undefined) {
   return useQuery({
     queryKey: orderKeys.batches(accountId),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/payment-batches', {
-      params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/payment-batches', {
+          params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
+          signal,
+        }),
+      ),
   });
 }
 
@@ -137,8 +151,12 @@ export const orderApi = {
   async setBatch(batch: { id: number; rowVersion: string } | undefined, accountId: number, orderIds: number[]) {
     return batch === undefined
       ? unwrap(await api.POST('/api/finance/payment-batches', { body: { id: null, treasuryAccountId: accountId, orderIds, rowVersion: null } }))
-      : unwrap(await api.PUT('/api/finance/payment-batches/{id}', { params: { path: { id: batch.id } },
-        body: { id: batch.id, treasuryAccountId: accountId, orderIds, rowVersion: batch.rowVersion } }));
+      : unwrap(
+          await api.PUT('/api/finance/payment-batches/{id}', {
+            params: { path: { id: batch.id } },
+            body: { id: batch.id, treasuryAccountId: accountId, orderIds, rowVersion: batch.rowVersion },
+          }),
+        );
   },
   async batchOrders(id: number) {
     return unwrap(await api.GET('/api/finance/payment-batches/{id}', { params: { path: { id } } })).orders.map((o) => o.id);

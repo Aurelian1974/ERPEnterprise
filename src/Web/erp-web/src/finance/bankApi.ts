@@ -114,10 +114,13 @@ export function useBankAccounts() {
 export function useBankStatements(accountId: number | undefined) {
   return useQuery({
     queryKey: bankKeys.statements(accountId),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-statements', {
-      params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/bank-statements', {
+          params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }
@@ -134,10 +137,13 @@ export function useBankStatement(id: number | undefined) {
 export function useBankReconciliation(accountId: number | undefined) {
   return useQuery({
     queryKey: bankKeys.reconciliation(accountId ?? 0),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-reconciliation/{accountId}', {
-      params: { path: { accountId: accountId ?? 0 } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/bank-reconciliation/{accountId}', {
+          params: { path: { accountId: accountId ?? 0 } },
+          signal,
+        }),
+      ),
     enabled: accountId !== undefined,
     placeholderData: keepPreviousData,
   });
@@ -153,9 +159,11 @@ export function useBankLine(id: number | undefined) {
 
 export const bankApi = {
   async importFile(treasuryAccountId: number | null, file: File) {
-    return unwrap(await api.POST('/api/finance/bank-statements/import', {
-      body: { treasuryAccountId, fileName: file.name, contentBase64: await fileToBase64(file) },
-    }));
+    return unwrap(
+      await api.POST('/api/finance/bank-statements/import', {
+        body: { treasuryAccountId, fileName: file.name, contentBase64: await fileToBase64(file) },
+      }),
+    );
   },
   async acceptGap(id: number, reason: string, rowVersion: string) {
     return unwrap(await api.POST('/api/finance/bank-statements/{id}/accept-gap', { params: { path: { id } }, body: { reason, rowVersion } }));
@@ -170,9 +178,11 @@ export const bankApi = {
     return unwrap(await api.POST('/api/finance/bank-statement-lines/validate', { body: { lines } }));
   },
   async remember(id: number) {
-    return unwrap(await api.POST('/api/finance/bank-statement-lines/{id}/remember', {
-      params: { path: { id } },
-      body: { bankStatementLineId: id, remittanceContains: null, autoValidate: false },
-    }));
+    return unwrap(
+      await api.POST('/api/finance/bank-statement-lines/{id}/remember', {
+        params: { path: { id } },
+        body: { bankStatementLineId: id, remittanceContains: null, autoValidate: false },
+      }),
+    );
   },
 };

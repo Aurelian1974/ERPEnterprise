@@ -42,73 +42,185 @@ export function AccountLedgerPage() {
   const ledger = useQuery({
     queryKey: ['finance', 'account-ledger', account, month, costCenterId ?? 0, withClosing],
     enabled: account !== '',
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/reports/account-ledger', {
-      params: { query: { accountCode: account, from: range.from, to: range.to, includeClosingEntries: withClosing, take: 2000,
-        ...(costCenterId === undefined ? {} : { costCenterId }) } },
-      signal,
-    })),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/finance/reports/account-ledger', {
+          params: {
+            query: {
+              accountCode: account,
+              from: range.from,
+              to: range.to,
+              includeClosingEntries: withClosing,
+              take: 2000,
+              ...(costCenterId === undefined ? {} : { costCenterId }),
+            },
+          },
+          signal,
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
   const l = ledger.data;
-  const set = (key: string, value: string) => { const next = new URLSearchParams(params); next.set(key, value); setParams(next); };
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    next.set(key, value);
+    setParams(next);
+  };
 
   return (
     <div className="page wide">
-      <div className="crumb">{t('menu.accounting')} › {t('menu.reports')} › {t('menu.accountLedger')}</div>
-      <div className="head"><div><h1>{t('ledger.title')}{account === '' ? '' : ` ${account}`}</h1><div className="sub2">{l?.accountName ?? t('ledger.subtitle')}</div></div>
-        {account !== '' && <ReportExport path="/api/finance/reports/account-ledger/export" fileName={`Fisa_${account}_${month}`}
-          query={{ accountCode: account, from: range.from, to: range.to, includeClosingEntries: withClosing, ...(costCenterId === undefined ? {} : { costCenterId }) }} />}
+      <div className="crumb">
+        {t('menu.accounting')} › {t('menu.reports')} › {t('menu.accountLedger')}
+      </div>
+      <div className="head">
+        <div>
+          <h1>
+            {t('ledger.title')}
+            {account === '' ? '' : ` ${account}`}
+          </h1>
+          <div className="sub2">{l?.accountName ?? t('ledger.subtitle')}</div>
+        </div>
+        {account !== '' && (
+          <ReportExport
+            path="/api/finance/reports/account-ledger/export"
+            fileName={`Fisa_${account}_${month}`}
+            query={{
+              accountCode: account,
+              from: range.from,
+              to: range.to,
+              includeClosingEntries: withClosing,
+              ...(costCenterId === undefined ? {} : { costCenterId }),
+            }}
+          />
+        )}
       </div>
       <section className="card">
         <div className="chips filter-row" role="group" aria-label={t('balance.filters')}>
-          <datalist id="ledger-accounts">{codes.map((a) => <option key={a.id} value={a.code}>{a.name}</option>)}</datalist>
-          <input className="cell-input mono" list="ledger-accounts" aria-label={t('entry.account')} placeholder={t('entry.account')} value={draft}
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') set('cont', draft.trim()); }} onBlur={() => { if (draft.trim() !== account) set('cont', draft.trim()); }} />
+          <datalist id="ledger-accounts">
+            {codes.map((a) => (
+              <option key={a.id} value={a.code}>
+                {a.name}
+              </option>
+            ))}
+          </datalist>
+          <input
+            className="cell-input mono"
+            list="ledger-accounts"
+            aria-label={t('entry.account')}
+            placeholder={t('entry.account')}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') set('cont', draft.trim());
+            }}
+            onBlur={() => {
+              if (draft.trim() !== account) set('cont', draft.trim());
+            }}
+          />
           <input className="cell-input" type="month" aria-label={t('entry.month')} value={month} onChange={(e) => set('luna', e.target.value)} />
-          <select className="cell-input" aria-label={t('manual.costCenter')} value={costCenterId ?? ''} onChange={(e) => setCostCenterId(e.target.value === '' ? undefined : Number(e.target.value))}>
+          <select
+            className="cell-input"
+            aria-label={t('manual.costCenter')}
+            value={costCenterId ?? ''}
+            onChange={(e) => setCostCenterId(e.target.value === '' ? undefined : Number(e.target.value))}
+          >
             <option value="">{t('ledger.allCostCenters')}</option>
-            {(centers.data?.values ?? []).map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+            {(centers.data?.values ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code} · {c.name}
+              </option>
+            ))}
           </select>
-          <button type="button" className={withClosing ? 'chip on' : 'chip'} aria-pressed={withClosing} onClick={() => setWithClosing(!withClosing)}>{t('balance.withClosing')}</button>
+          <button type="button" className={withClosing ? 'chip on' : 'chip'} aria-pressed={withClosing} onClick={() => setWithClosing(!withClosing)}>
+            {t('balance.withClosing')}
+          </button>
         </div>
       </section>
       {ledger.isError && <LoadError message={ledger.error.message} onRetry={() => void ledger.refetch()} />}
-      {account === '' ? <p className="muted">{t('ledger.pick')}</p> : l !== undefined && (
-        <>
-          <div className="kpi-row">
-            <div className="kpi"><div className="kpi-label">{t('ledger.opening', { date: isoToRo(range.from) })}</div><div className="kpi-value">{sideBalance(l.opening)}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('ledger.debit')}</div><div className="kpi-value">{formatAmount(l.periodDebit)}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('ledger.credit')}</div><div className="kpi-value">{formatAmount(l.periodCredit)}</div></div>
-            <div className="kpi"><div className="kpi-label">{t('ledger.closing', { date: isoToRo(range.to) })}</div><div className="kpi-value">{sideBalance(l.closing)}</div></div>
-          </div>
-          <section className="card" aria-label={t('ledger.title')}>
-            {l.lines.length === 0 ? <p className="muted">{t('ledger.none')}</p> : (
-              <table className="partner-list cash-list">
-                <thead><tr><th scope="col">{t('queue.date')}</th><th scope="col">{t('entry.entry')}</th><th scope="col">{t('ledger.document')}</th>
-                  <th scope="col">{t('ledger.dimensions')}</th><th scope="col" className="num">{t('entry.debit')}</th><th scope="col" className="num">{t('entry.credit')}</th>
-                  <th scope="col" className="num">{t('ledger.balance')}</th></tr></thead>
-                <tbody>{l.lines.map((x) => (
-                  <tr key={x.lineId} className={x.sourceKind === 4 ? 'strong' : undefined}>
-                    <td>{isoToRo(x.accountingDate)}</td>
-                    <td className="mono strong"><Link to={entryPath(x.entryId, x.accountingDate)}>{x.displayNumber ?? t('ledger.openEntry')}</Link></td>
-                    <td><SourceDocument type={x.sourceDocumentType} id={x.sourceDocumentId} number={x.sourceDocumentNumber} />{x.accountCode !== account ? <span className="muted mono"> · {x.accountCode}</span> : null}
-                      <div className="muted small">{x.description ?? ''}</div></td>
-                    <td className="small">{[x.partnerName, x.costCenterCode, x.projectCode].filter((v) => v != null).join(' · ')}</td>
-                    <td className="num">{Number(x.debit) === 0 ? '' : formatAmount(x.debit)}</td>
-                    <td className="num">{Number(x.credit) === 0 ? '' : formatAmount(x.credit)}</td>
-                    <td className="num strong">{sideBalance(x.balance)}</td>
-                  </tr>))}</tbody>
-              </table>
-            )}
-            <p className="muted small">{t('ledger.count', { count: l.lineCount })}</p>
-          </section>
-        </>
+      {account === '' ? (
+        <p className="muted">{t('ledger.pick')}</p>
+      ) : (
+        l !== undefined && (
+          <>
+            <div className="kpi-row">
+              <div className="kpi">
+                <div className="kpi-label">{t('ledger.opening', { date: isoToRo(range.from) })}</div>
+                <div className="kpi-value">{sideBalance(l.opening)}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('ledger.debit')}</div>
+                <div className="kpi-value">{formatAmount(l.periodDebit)}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('ledger.credit')}</div>
+                <div className="kpi-value">{formatAmount(l.periodCredit)}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{t('ledger.closing', { date: isoToRo(range.to) })}</div>
+                <div className="kpi-value">{sideBalance(l.closing)}</div>
+              </div>
+            </div>
+            <section className="card" aria-label={t('ledger.title')}>
+              {l.lines.length === 0 ? (
+                <p className="muted">{t('ledger.none')}</p>
+              ) : (
+                <table className="partner-list cash-list">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('queue.date')}</th>
+                      <th scope="col">{t('entry.entry')}</th>
+                      <th scope="col">{t('ledger.document')}</th>
+                      <th scope="col">{t('ledger.dimensions')}</th>
+                      <th scope="col" className="num">
+                        {t('entry.debit')}
+                      </th>
+                      <th scope="col" className="num">
+                        {t('entry.credit')}
+                      </th>
+                      <th scope="col" className="num">
+                        {t('ledger.balance')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {l.lines.map((x) => (
+                      <tr key={x.lineId} className={x.sourceKind === 4 ? 'strong' : undefined}>
+                        <td>{isoToRo(x.accountingDate)}</td>
+                        <td className="mono strong">
+                          <Link to={entryPath(x.entryId, x.accountingDate)}>{x.displayNumber ?? t('ledger.openEntry')}</Link>
+                        </td>
+                        <td>
+                          <SourceDocument type={x.sourceDocumentType} id={x.sourceDocumentId} number={x.sourceDocumentNumber} />
+                          {x.accountCode !== account ? <span className="muted mono"> · {x.accountCode}</span> : null}
+                          <div className="muted small">{x.description ?? ''}</div>
+                        </td>
+                        <td className="small">{[x.partnerName, x.costCenterCode, x.projectCode].filter((v) => v != null).join(' · ')}</td>
+                        <td className="num">{Number(x.debit) === 0 ? '' : formatAmount(x.debit)}</td>
+                        <td className="num">{Number(x.credit) === 0 ? '' : formatAmount(x.credit)}</td>
+                        <td className="num strong">{sideBalance(x.balance)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="muted small">{t('ledger.count', { count: l.lineCount })}</p>
+            </section>
+          </>
+        )
       )}
     </div>
   );
 }
 
-function SourceDocument({ type, id, number }: { readonly type: string | null | undefined; readonly id: number | null | undefined; readonly number: string | null | undefined }) {
+function SourceDocument({
+  type,
+  id,
+  number,
+}: {
+  readonly type: string | null | undefined;
+  readonly id: number | null | undefined;
+  readonly number: string | null | undefined;
+}) {
   const path = sourceDocumentPath(type, id);
   const text = number ?? type ?? '';
   return path === undefined ? <>{text}</> : <Link to={path}>{text}</Link>;

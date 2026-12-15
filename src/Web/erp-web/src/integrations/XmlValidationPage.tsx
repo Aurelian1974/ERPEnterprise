@@ -3,9 +3,7 @@ import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
-import {
-  EInvoiceStandard, downloadEInvoicePdf, standardOf, validateEInvoiceXml, type EInvoiceStandardValue, type EInvoiceValidation,
-} from './integrationsApi';
+import { EInvoiceStandard, downloadEInvoicePdf, standardOf, validateEInvoiceXml, type EInvoiceStandardValue, type EInvoiceValidation } from './integrationsApi';
 
 /**
  * Integrari › Validare XML (i4-01, 02.14 sectiunea 11): un XML e-Factura incarcat se valideaza la ANAF (FACT1 factura, FCN nota de credit UBL 381) si i se
@@ -54,22 +52,31 @@ export function XmlValidationPage() {
     }
   };
 
-  const validate = () => run(async () => {
-    const r = await validateEInvoiceXml(standard, xml ?? '');
-    setResult(r);
-    return r.isValid ? t('intg.xml.valid') : t('intg.xml.invalidCount', { count: r.messages.length });
-  });
+  const validate = () =>
+    run(async () => {
+      const r = await validateEInvoiceXml(standard, xml ?? '');
+      setResult(r);
+      return r.isValid ? t('intg.xml.valid') : t('intg.xml.invalidCount', { count: r.messages.length });
+    });
 
-  const pdf = (validated: boolean) => run(async () => {
-    const base = (fileName ?? 'factura').replace(/\.xml$/i, '');
-    await downloadEInvoicePdf(standard, xml ?? '', validated, `${base}${validated ? '' : '-nevalidat'}.pdf`);
-    return t('intg.xml.pdfReady');
-  });
+  const pdf = (validated: boolean) =>
+    run(async () => {
+      const base = (fileName ?? 'factura').replace(/\.xml$/i, '');
+      await downloadEInvoicePdf(standard, xml ?? '', validated, `${base}${validated ? '' : '-nevalidat'}.pdf`);
+      return t('intg.xml.pdfReady');
+    });
 
   return (
     <div className="page">
-      <div className="crumb">{t('module.Integrations')} › {t('menu.xmlValidation')}</div>
-      <div className="head"><div><h1>{t('intg.xml.title')}</h1><div className="sub2">{t('intg.xml.subtitle')}</div></div></div>
+      <div className="crumb">
+        {t('module.Integrations')} › {t('menu.xmlValidation')}
+      </div>
+      <div className="head">
+        <div>
+          <h1>{t('intg.xml.title')}</h1>
+          <div className="sub2">{t('intg.xml.subtitle')}</div>
+        </div>
+      </div>
       <ErrorBanner message={error} />
       <section className="card">
         <div className="field-row">
@@ -86,21 +93,36 @@ export function XmlValidationPage() {
           </div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy || xml === undefined} onClick={() => void validate()}>{t('intg.xml.validate')}</button>
-          <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => void pdf(true)}>{t('intg.xml.pdf')}</button>
+          <button type="button" className="btn primary" disabled={busy || xml === undefined} onClick={() => void validate()}>
+            {t('intg.xml.validate')}
+          </button>
+          <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => void pdf(true)}>
+            {t('intg.xml.pdf')}
+          </button>
           <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => void pdf(false)} title={t('intg.xml.pdfUnvalidatedHint')}>
-            {t('intg.xml.pdfUnvalidated')}</button>
+            {t('intg.xml.pdfUnvalidated')}
+          </button>
         </div>
       </section>
       {result !== undefined && (
         <section className="card" aria-live="polite">
           <h2>{t('intg.xml.result')}</h2>
-          {result.isValid
-            ? <p><span className="pill ok">{t('intg.xml.valid')}</span></p>
-            : <>
-              <p><span className="pill bad">{t('intg.xml.invalid')}</span></p>
-              <ul>{result.messages.map((m, i) => <li key={i}>{m}</li>)}</ul>
-            </>}
+          {result.isValid ? (
+            <p>
+              <span className="pill ok">{t('intg.xml.valid')}</span>
+            </p>
+          ) : (
+            <>
+              <p>
+                <span className="pill bad">{t('intg.xml.invalid')}</span>
+              </p>
+              <ul>
+                {result.messages.map((m, i) => (
+                  <li key={i}>{m}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       )}
       <p className="muted small">{t('intg.xml.help')}</p>
