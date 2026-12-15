@@ -6,7 +6,7 @@ Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T4, 15.12.2026. Con
 
 | Sursă | Cât | Observații |
 | --- | --- | --- |
-| `SOMMARSKOG-ERR` | Partea 1 integral; părțile 2 și 3 numai începutul (circa 40.000 de caractere fiecare) | Secțiunile „Retry Logic” și „Error Handling with Dynamic SQL” din partea 3 nu au fost citite: nu sprijină nicio concluzie de mai jos |
+| `SOMMARSKOG-ERR` | Părțile 1, 2 și 3 integral (părțile 2–3 citite până la capăt la a doua lectură, 15.12.2026) | Anexele 1–3 (servere legate, CLR, Service Broker) necitite: tehnologii nefolosite în proiect. Ce a adus lectura integrală e în secțiunea 7 |
 | `MS-INDEX`, `MS-LOCKING`, `MS-SQLSEC` | Integral (la `MS-LOCKING` fără ultimele rânduri, care numai trimit la ghidul de deadlock-uri) | |
 | `OWASP-SQLI`, `MS-SEQUENCE` | Integral | |
 | `DBUP` | Paginile Philosophy, Usage, Script Providers, Journaling, Transactions | Necitite: Variable Substitution, Logging, Preprocessors |
@@ -78,3 +78,33 @@ Pentru pasul T7 (numerotare): `MS-SEQUENCE`, „Limitations”, spune că o secv
 ## 6. Reguli pe care sursele citite nu le ating
 
 Rămân decizii proprii, fără ca asta să fie o problemă: denumirile (`SQL-01`–`SQL-06`), tipurile (`SQL-07`–`SQL-12`), collation-ul (`SQL-21`–`SQL-25`), indexul pe cheia străină (`SQL-16a`, pe care ghidul Microsoft nu îl pomenește), `SP-01`, `SP-05`, `SP-07`–`SP-13`, `SP-17`, `SP-22`–`SP-24`, `MIG-01`–`MIG-03`, `MIG-06`.
+
+## 7. Lectura integrală a părților 2–3 din Sommarskog (15.12.2026)
+
+Verificările în cod sunt făcute pe toate fișierele `.sql` din `src`.
+
+### 7.1 Confirmări
+
+| Ce spune sursa | Unde | Starea la noi |
+| --- | --- | --- |
+| `BEGIN`/`COMMIT` imbricate numai numără; `ROLLBACK` anulează tot; la ieșirea cu alt contor apare eroarea 266 | Partea 2, „Nested Transactions and @@trancount” | Confirmă `SP-03` |
+| La întreruperea de către client (expirarea comenzii), tranzacția se anulează numai cu `XACT_ABORT ON` | Partea 2, „Attention Signal”; partea 3, „Query Timeouts” | Confirmă `SP-02`; toate cele 1.623 de proceduri îl au |
+| Reîncercarea după deadlock se face numai de cine deține tranzacția, de la capăt; niciodată în interiorul unei tranzacții deschise de altcineva | Partea 3, „Retry Logic” | Confirmă `SP-17`: reîncearcă `TransactionBehavior`, cu toată tranzacția; nicio procedură nu reîncearcă singură |
+| Pentru o eroare așteptată: `SET XACT_ABORT OFF` numai pe durata instrucțiunii, `TRY…CATCH` interior, verificarea numărului erorii | Partea 3, „Handling Anticipated Errors” | E forma dată la T4b procedurilor `core.usp_ItemVariant_Ensure` și `_Generate` |
+| În declanșatoare `XACT_ABORT` e pornit implicit; singura instrucțiune de tranzacție permisă e `ROLLBACK`; fără `@@ROWCOUNT` | Partea 3, „Error and Transaction Handling in Triggers” | Cele 13 declanșatoare nu au `BEGIN`/`COMMIT`/`ROLLBACK`, `RAISERROR` sau `@@ROWCOUNT`; refuză cu `THROW` |
+| Bare `THROW` (retrimiterea) după o instrucțiune neîncheiată cu `;` se pierde în tăcere; `THROW` cu argumente dă eroare la creare | Părțile 1–3 | `SP-26`: 3.042 de `THROW` în 698 de fișiere; 6 retrimiteri, toate precedate de `;` (căutare pe atomi, fără comentarii și texte) |
+| Variabilele de tip tabelă nu se anulează la rollback | Partea 2, „Table Variables” | Fără efect: nicio reîncercare în proceduri |
+| `READ_COMMITTED_SNAPSHOT` în loc de `NOLOCK` | Partea 3, notă la „Retry Logic” | Niciun `NOLOCK` sau `READ UNCOMMITTED` în scripturi |
+
+### 7.2 Constatări noi
+
+| Nr. | Ce spune sursa | Starea la noi | Urmare |
+| --- | --- | --- | --- |
+| D1 | `sp_getapplock` anunță expirarea și deadlock-ul prin codul de retur, nu prin eroare (partea 3, „The Procedure ProcessImportFiles”) | 5 apeluri în proceduri; 4 verificau codul, `core.usp_TransactionType_Save` nu: după 10 secunde de așteptare salvarea continua neserializată | **Reparat** pe 15.12.2026 (eroarea 50006), cu test de integrare |
+| D2 | O eroare de sintaxă în SQL dinamic nu oprește procedura nici cu `XACT_ABORT ON`; e nevoie de `TRY…CATCH` în jurul apelului sau de verificarea lui `@@ERROR` (partea 2, „Terminates Nothing at All”; partea 3, „Error Handling with Dynamic SQL”) | 2 proceduri cu `sp_executesql`: `core.usp_VatRate_SaveBatch` (proba „cotă folosită”; la eșecul probei `@Used` rămâne 0 și modificarea ar trece, dar eroarea ajunge la client și pipeline-ul anulează tranzacția) și `core.usp_Maintenance_IndexesAndStatistics` (job fără tranzacție) | Risc mic, niciun defect dovedit. A cincea condiție pentru `SP-27` e **propunere**, la decizia lui Aurelian |
+| D3 | Cu `XACT_ABORT ON`, un punct de salvare nu mai ajută după o eroare: tranzacția compromisă nu se poate anula parțial (partea 2, „SAVE TRANSACTION”) | Un singur `SAVE TRANSACTION`, în `fin.usp_JournalEntry_Insert`, cu revenire numai pe ramuri fără eroare (motivele de coadă) | Conform; precizarea în textul `SP-03` e **propunere** |
+| D4 | În `CATCH`, `SET XACT_ABORT ON` e prima instrucțiune, ca fereastra fără protecție să fie minimă (partea 3, „Handling Anticipated Errors”) | În cele două proceduri `ItemVariant`, repornirea e pe ambele ramuri, dar după `IF ERROR_NUMBER() <> 547` | Diferență fără efect practic (între ele nu e nicio instrucțiune care poate fi întreruptă); nemodificat |
+| D5 | Un declanșator are `SET NOCOUNT ON` (partea 3, „Pattern for Error Handling in Triggers”) | 6 din cele 13 declanșatoare (Achiziții: migrațiile 110, 111; Vânzări: 139, 141) nu îl au | Fără efect azi: sunt apelate numai din proceduri cu `NOCOUNT ON`, iar opțiunea se moștenește. Scripturile sunt livrate (`MIG-02`); o regulă ar fi **propunere** |
+| D6 | Clientul citește toate seturile de rezultate, altfel o eroare retrimisă după primul set se pierde; `ExecuteScalar` nu o vede (partea 3, „The Virtue of Getting All Result Sets”) | Capcana apare când procedura prinde eroarea și o retrimite; la noi procedurile nu au `TRY…CATCH` general (`SP-27`), deci eroarea întrerupe fluxul. Rămân de verificat cele 60 de apeluri `ExecuteScalar` din C# ale căror proceduri mai execută ceva după primul `SELECT` | Trecut la „Rămase de făcut” |
+
+Nu ni se aplică: jurnalul SqlEventLog cu conexiune separată (jurnalul nostru e Serilog, în C#), tratarea erorilor la `BACKUP`/`RESTORE`, `DBCC` și scripturi DDL cu mai multe loturi (migrațiile rulează prin DbUp, cu tranzacție pe script, `MIG-08`), ADO clasic, In-Memory OLTP.

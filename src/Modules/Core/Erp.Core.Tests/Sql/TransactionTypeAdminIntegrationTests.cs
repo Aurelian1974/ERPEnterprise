@@ -212,6 +212,23 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
         Assert.Equal("CORE_CONCURRENCY_CONFLICT", (await Refused(() => Send(stale with { Name = "A doua" }))).Code);
     }
 
+    [Fact]
+    [Trait("Regula", "SP-27")]
+    public async Task A_save_that_cannot_get_the_document_type_lock_is_refused_instead_of_running_unserialized()
+    {
+        // sp_getapplock anunta expirarea prin codul de retur: alta sesiune tine blocarea tipului de document peste cele 10 secunde de asteptare.
+        await using var holder = new SqlConnection(database.ConnectionString);
+        await holder.OpenAsync(Ct);
+        await using var transaction = await holder.BeginTransactionAsync(Ct);
+        await holder.ExecuteAsync("EXEC sys.sp_getapplock @Resource = @Resource, @LockMode = N'Exclusive', @LockOwner = N'Transaction';",
+            new { Resource = $"TXTYPE:{Receipt}" }, transaction);
+
+        Assert.Equal("CORE_CONCURRENCY_CONFLICT", (await Refused(() => Send(Copy(database.Types["NIR-CF"], Code())))).Code);
+
+        await transaction.RollbackAsync(Ct);
+        await Send(Copy(database.Types["NIR-CF"], Code()));
+    }
+
     // ---- Validarea comuna a comenzilor de generare (3.6.5) ----
 
     private (long OrderId, long LineId) NewOrder(byte status = 4, decimal qty = 3840m)

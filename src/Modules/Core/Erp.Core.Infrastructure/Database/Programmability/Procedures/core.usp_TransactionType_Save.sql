@@ -44,7 +44,11 @@ BEGIN
 
     -- Salvarile pe acelasi tip de document se aseaza la rand: verificarea implicitei si a codului nu poate fi depasita de o salvare paralela.
     DECLARE @Lock nvarchar(255) = CONCAT(N'TXTYPE:', @DocumentType);
-    EXEC sys.sp_getapplock @Resource = @Lock, @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;
+    DECLARE @LockResult int;
+    EXEC @LockResult = sys.sp_getapplock @Resource = @Lock, @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;
+    -- sp_getapplock anunta expirarea si deadlock-ul prin codul de retur, nu prin eroare: fara verificare salvarea ar continua neserializata.
+    IF @LockResult < 0
+        THROW 50006, N'Tranzacțiile acestui tip de document se salvează acum de altă operație. Reîncercați peste câteva secunde.', 1;
 
     DECLARE @IsSystem bit = 0;
 
