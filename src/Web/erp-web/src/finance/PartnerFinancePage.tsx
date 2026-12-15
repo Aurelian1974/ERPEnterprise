@@ -9,6 +9,7 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
+import { amountSign, minAmount, negateAmount, sumAmounts } from '../format/money';
 import { formatAmount } from './cashApi';
 import { LoadError } from '../components/LoadError';
 import {
@@ -44,10 +45,11 @@ export function PartnerFinancePage() {
   });
   const balance = usePartnerBalance(partnerId);
   const [tab, setTab] = useState<Tab>('open');
-  const ron = (role: number) => (balance.data ?? []).filter((b) => b.role === role).reduce((sum, b) => sum + b.balanceRon, 0);
-  const overdue = (balance.data ?? []).filter((b) => b.role === Role.Customer).reduce((sum, b) => sum + b.overdueRon, 0);
-  const customer = ron(Role.Customer);
-  const supplier = ron(Role.Supplier);
+  const ron = (role: number) => (balance.data ?? []).filter((b) => b.role === role).map((b) => b.balanceRon);
+  const ronTotal = (role: number) => sumAmounts(ron(role));
+  const overdue = sumAmounts((balance.data ?? []).filter((b) => b.role === Role.Customer).map((b) => b.overdueRon));
+  const customer = ronTotal(Role.Customer);
+  const supplier = ronTotal(Role.Supplier);
   const tabs: readonly [Tab, string][] = [
     ['open', t('settle.tab.open')],
     ['documents', t('settle.tab.documents')],
@@ -77,19 +79,19 @@ export function PartnerFinancePage() {
       <div className="kpi-row" role="group" aria-label={t('settle.sheet.balances')}>
         <div className="kpi">
           <div className="kpi-label">{t('settle.sheet.customerBalance')}</div>
-          <div className="kpi-value">{formatAmount(customer.toFixed(2))}</div>
+          <div className="kpi-value">{formatAmount(customer)}</div>
         </div>
         <div className="kpi bad">
           <div className="kpi-label">{t('settle.kpi.overdue')}</div>
-          <div className="kpi-value">{formatAmount(overdue.toFixed(2))}</div>
+          <div className="kpi-value">{formatAmount(overdue)}</div>
         </div>
         <div className="kpi">
           <div className="kpi-label">{t('settle.sheet.supplierBalance')}</div>
-          <div className="kpi-value">{formatAmount((-supplier).toFixed(2))}</div>
+          <div className="kpi-value">{formatAmount(negateAmount(supplier))}</div>
         </div>
         <div className="kpi">
           <div className="kpi-label">{t('settle.sheet.net')}</div>
-          <div className="kpi-value">{formatAmount((customer + supplier).toFixed(2))}</div>
+          <div className="kpi-value">{formatAmount(sumAmounts([customer, supplier]))}</div>
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label={partner.data?.name ?? t('settle.sheet.title')}>
@@ -105,8 +107,8 @@ export function PartnerFinancePage() {
         {tab === 'allocations' && <AllocationsTab partnerId={partnerId} canUndo={user.permissions.includes('Fin.Allocation.Undo')} />}
         {tab === 'profile' && <ProfileTab partnerId={partnerId} user={user} />}
       </section>
-      {customer > 0 && supplier < 0 && (
-        <div className="banner info">{t('settle.sheet.canCompensate', { amount: formatAmount(Math.min(customer, -supplier).toFixed(2)) })}</div>
+      {amountSign(customer) > 0 && amountSign(supplier) < 0 && (
+        <div className="banner info">{t('settle.sheet.canCompensate', { amount: formatAmount(minAmount(customer, negateAmount(supplier))) })}</div>
       )}
     </div>
   );

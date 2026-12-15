@@ -23857,8 +23857,8 @@ export interface components {
         CloseCheckIssue: {
             message: string;
             documentRef: null | string;
-            /** Format: double */
-            amount: null | number;
+            /** Format: decimal */
+            amount: null | string;
         };
         CloseChecklistDto: {
             steps: components["schemas"]["CloseStepDefinitionDto"][];
@@ -33707,16 +33707,16 @@ export interface components {
             partnerId: number;
             role: components["schemas"]["PartnerRole"];
             currencyCode: string;
-            /** Format: double */
-            balance: number;
-            /** Format: double */
-            balanceRon: number;
-            /** Format: double */
-            overdueRon: number;
+            /** Format: decimal */
+            balance: string;
+            /** Format: decimal */
+            balanceRon: string;
+            /** Format: decimal */
+            overdueRon: string;
             /** Format: int32 */
             maxOverdueDays: number;
-            /** Format: double */
-            unallocatedPaymentsRon: number;
+            /** Format: decimal */
+            unallocatedPaymentsRon: string;
             /** Format: date */
             asOf: string;
         };
@@ -33899,8 +33899,8 @@ export interface components {
             partnerFiscalCode: null | string;
             partnerCountryCode: null | string;
             partnerName: null | string;
-            /** Format: double */
-            vatRatePercent: number;
+            /** Format: decimal */
+            vatRatePercent: string;
             /** Format: int32 */
             documents: number;
             baseRon: string;
@@ -35254,8 +35254,8 @@ export interface components {
             quarter: number;
             /** Format: uint8 */
             regime: number;
-            /** Format: double */
-            taxRate: number;
+            /** Format: decimal */
+            taxRate: string;
             taxDue: string;
             /** Format: int64 */
             entryId: null | number;
@@ -35284,8 +35284,8 @@ export interface components {
             validFrom: string;
             /** Format: uint8 */
             regime: number;
-            /** Format: double */
-            rate: null | number;
+            /** Format: decimal */
+            rate: null | string;
             note: null | string;
             /** Format: byte */
             rowVersion: string;
@@ -35299,8 +35299,8 @@ export interface components {
         };
         ProfitTaxRuleDto: {
             code: string;
-            /** Format: double */
-            value: number;
+            /** Format: decimal */
+            value: string;
             /** Format: date */
             validFrom: string;
             description: string;
@@ -47361,8 +47361,8 @@ export interface components {
             partnerCountryCode: null | string;
             operationTypeCode: string;
             vatRateCode: string;
-            /** Format: double */
-            vatRatePercent: number;
+            /** Format: decimal */
+            vatRatePercent: string;
             baseRon: string;
             vatRon: string;
             isVatOnCollection: boolean;

@@ -112522,9 +112522,9 @@
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -148926,24 +148926,24 @@
             "type": "string"
           },
           "balance": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "balanceRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "overdueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "maxOverdueDays": {
             "type": "integer",
             "format": "int32"
           },
           "unallocatedPaymentsRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "asOf": {
             "type": "string",
@@ -149658,8 +149658,8 @@
             ]
           },
           "vatRatePercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "documents": {
             "type": "integer",
@@ -154389,8 +154389,8 @@
             "format": "uint8"
           },
           "taxRate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "taxDue": {
             "type": "string"
@@ -154494,9 +154494,9 @@
           "rate": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "note": {
             "type": [
@@ -154547,8 +154547,8 @@
             "type": "string"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "validFrom": {
             "type": "string",
@@ -198769,8 +198769,8 @@
             "type": "string"
           },
           "vatRatePercent": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "baseRon": {
             "type": "string"

@@ -1,6 +1,7 @@
 // Sume ca text invariant de pe server („1234.50”; UI-05, plan 5.1, E19): adunate exact, in bani (BigInt), fara number.
 
-const CENTS = /^(-)?(\d+)(?:\.(\d{1,2}))?$/;
+// Zerourile de dupa a doua zecimala („12.5000”, scala coloanei) nu schimba suma; alte cifre acolo sunt refuzate.
+const CENTS = /^(-)?(\d+)(?:\.(\d{1,2})0*)?$/;
 
 function toCents(value: string): bigint {
   const m = CENTS.exec(value.trim());
@@ -13,11 +14,26 @@ function toCents(value: string): bigint {
 
 /** Suma exacta a unor valori cu cel mult doua zecimale; null/undefined se sar. Rezultatul are mereu doua zecimale. */
 export function sumAmounts(values: readonly (string | null | undefined)[]): string {
-  const total = values.reduce<bigint>((s, v) => (v == null || v === '' ? s : s + toCents(v)), 0n);
+  return fromCents(values.reduce<bigint>((s, v) => (v == null || v === '' ? s : s + toCents(v)), 0n));
+}
+
+function fromCents(total: bigint): string {
   const negative = total < 0n;
   const abs = negative ? -total : total;
   return `${negative ? '-' : ''}${String(abs / 100n)}.${String(abs % 100n).padStart(2, '0')}`;
 }
+
+/** Suma cu semnul schimbat, exact („-12.50” -> „12.50”). */
+export const negateAmount = (value: string): string => fromCents(-toCents(value));
+
+/** Semnul unei sume: -1, 0 sau 1, fara number. */
+export const amountSign = (value: string): -1 | 0 | 1 => {
+  const cents = toCents(value);
+  return cents > 0n ? 1 : cents < 0n ? -1 : 0;
+};
+
+/** Cea mai mica dintre doua sume, exact. */
+export const minAmount = (a: string, b: string): string => (toCents(a) <= toCents(b) ? fromCents(toCents(a)) : fromCents(toCents(b)));
 
 /** Cantitatea ca text invariant („2.5”) afisata romaneste („2,5”), fara number. */
 export const quantityText = (value: string | null | undefined): string => (value == null ? '—' : value.replace('.', ','));
