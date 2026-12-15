@@ -100,7 +100,7 @@ async function commissionedAsset(
           name,
           assetGroupId: group?.id,
           classificationId: null,
-          intakeValue: 9600,
+          intakeValue: '9600',
           pieces: 1,
           locationId: l.locations[0]?.id,
           responsibleEmployeeId: employee,
@@ -130,7 +130,7 @@ async function commissionedAsset(
       commissioningDate: day,
       notes: 'Recepție E2E',
       findings: null,
-      picks: [{ sourceDocumentType: 'FixedAssets.AssetIntake', sourceDocumentId: draft.id, sourceLineId: line?.id, qty: 1, amount: null, amountRon: null }],
+      picks: [{ sourceDocumentType: 'FixedAssets.AssetIntake', sourceDocumentId: draft.id, sourceLineId: line?.id, qty: '1', amount: null, amountRon: null }],
       members: [{ employeeId: employee, isChairman: true, role: 'Președinte' }],
     },
   });

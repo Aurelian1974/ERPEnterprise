@@ -66,8 +66,8 @@ test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare c
       priceListId: list?.id,
       itemVariantId: variant.id,
       itemId: null,
-      minQty: 0,
-      price: 12.34,
+      minQty: '0',
+      price: '12.34',
       minPrice: null,
       validFrom: today,
       validTo: null,
@@ -86,7 +86,7 @@ test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare c
     headers,
   });
   expect(quote.ok(), await quote.text()).toBeTruthy();
-  expect(((await quote.json()) as { line: { listPrice: number } }).line.listPrice).toBe(12.34);
+  expect(((await quote.json()) as { line: { listPrice: string } }).line.listPrice).toBe('12.34');
 
   await page.goto('/vanzari/pret-articol');
   await expect(page.getByRole('heading', { name: 'Prețul unui articol', exact: true })).toBeVisible();

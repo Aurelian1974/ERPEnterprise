@@ -170,7 +170,7 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
       printValues: true,
       noteToCustomer: null,
       lines: [
-        { salesOrderLineId: null, itemVariantId: data.variant, uomId: null, qty: 4, unitPrice: 50, discountPct: null, customerItemCode: null, lots: null },
+        { salesOrderLineId: null, itemVariantId: data.variant, uomId: null, qty: '4', unitPrice: '50', discountPct: null, customerItemCode: null, lots: null },
       ],
       rowVersion: null,
     },
@@ -194,7 +194,7 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
     headers,
     data: {
       transactionTypeId: fvAv?.id,
-      picks: [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: note.id, sourceLineId: noteLine, qty: 4, amount: null, amountRon: null }],
+      picks: [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: note.id, sourceLineId: noteLine, qty: '4', amount: null, amountRon: null }],
       docDate: null,
       invoiceId: null,
       rowVersion: null,

@@ -83,7 +83,7 @@ test('Agenți și zone: o zonă nouă apare în arbore; Clienți: condițiile un
       currencyCode: 'RON',
       paymentTermDays: null,
       paymentMethodId: null,
-      creditLimitAmount: 5000,
+      creditLimitAmount: '5000',
       creditCheckMode: null,
       overdueBlockDays: null,
       cashOnly: false,

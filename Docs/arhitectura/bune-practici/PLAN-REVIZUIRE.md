@@ -62,7 +62,7 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 
 - După R13 (închis): în contract mai sunt numerice numai șase valori din adresă (`qty`, `netPrice`, `discountPct`, `value`, `widthMm`, `heightMm`), care circulă oricum ca text. În interfață, totalurile se adună exact (`sumAmounts`), dar estimările și afișările (valoarea liniei înainte de salvare, procente, colorarea rândurilor) citesc încă valorile cu `Number`; valoarea salvată o calculează serverul. Compilatorul nu refuză adunarea, comparația și egalitatea între două texte; le prinde `npm run check:decimal` (R15), dar nu și când valoarea trece printr-o funcție sau printr-un obiect nou.
 - Contractul OpenAPI din depozit rămăsese în urmă cu 26 de rute față de server (regenerat în R13, pasul Nucleului); de regenerat la fiecare schimbare de API, nu numai la cele de interfață.
-- Testele end-to-end (Playwright) nu au fost rulate după R10–R12.
+- Testele end-to-end (Playwright): rulate la 15.12.2026 după R15, 31 din 31 trecute, după adaptarea lor la zecimalele text (valorile trimise de funcțiile ajutătoare) și la două ecrane schimbate. Rămâne: `sales-pricing.spec.ts` (lista de prețuri BAZA) și `sales-reports.spec.ts` (tabloul de bord, la Host abia pornit) pică rulate singure, deci depind de ordinea suitei; de făcut independente.
 
 ## 5. Inventarul `SP-25` (15.12.2026) și rezultatul R12
 

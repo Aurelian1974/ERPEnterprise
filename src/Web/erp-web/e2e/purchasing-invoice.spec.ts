@@ -58,7 +58,7 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   const code = `E2E-LANT-${Date.now()}`;
   await catalogCode(page, data, line.uomId, code);
   const number = `E2E FA ${Date.now()}`;
-  const xml = invoiceXml(number, data.supplier.fiscalCode, code, 4, 25, line.netAmountRon, line.vatAmountRon);
+  const xml = invoiceXml(number, data.supplier.fiscalCode, code, 4, 25, Number(line.netAmountRon), Number(line.vatAmountRon));
 
   // Inbox-ul (a5-01): încărcarea XML-ului creează elementul „Gata”, cu articolul găsit sigur și NIR-ul propus.
   await page.goto('/achizitii/facturi/inbox');

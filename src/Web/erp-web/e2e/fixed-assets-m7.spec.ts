@@ -198,7 +198,7 @@ test('inventarul pornește, se scanează pe telefon, lipsa se rezolvă, se valid
       contractNumber: `CT-${suffix}`,
       contractStart: null,
       contractEnd: null,
-      declaredValue: 12000,
+      declaredValue: '12000',
       locationId: location.id,
       employeeId: null,
       receivedOn: today,

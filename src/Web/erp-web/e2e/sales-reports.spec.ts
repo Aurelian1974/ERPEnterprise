@@ -40,9 +40,9 @@ test('Rapoarte: tabloul de bord, vânzări și marjă, nivelul de servire, drumu
 
   await page.goto('/vanzari/drumul-documentului');
   await expect(page.getByRole('heading', { name: 'Drumul documentului' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Arată drumul' })).toBeDisabled();
-  await page.getByLabel('Identificator').fill('999999');
-  await page.getByRole('button', { name: 'Arată drumul' }).click();
+  await expect(page.getByRole('button', { name: 'Arată drumul' }).first()).toBeDisabled();
+  await page.getByLabel('Număr sau #identificator').fill('#999999');
+  await page.getByRole('button', { name: 'Arată drumul' }).first().click();
   await expect(page.locator('.trail-current')).toContainText('Comandă #999999');
 
   await page.goto('/vanzari/jurnal-exceptii');
@@ -115,7 +115,7 @@ test('Comisioane și ținte: schema se creează în configurare, ținta agentulu
   await page.goto('/vanzari/tinte');
   await expect(page.getByRole('heading', { name: 'Ținte', exact: true })).toBeVisible();
   const add = page.getByRole('region', { name: 'Țintă nouă pe agent' });
-  await add.getByLabel('Agent').selectOption(String(agent.id));
+  await add.getByLabel(/^Agent\s*Alege/).selectOption(String(agent.id));
   await add.getByLabel('Măsură').selectOption({ label: 'Cantitate' });
   await add.getByLabel('Țintă').fill('1234');
   await add.getByRole('button', { name: 'Salvează' }).click();

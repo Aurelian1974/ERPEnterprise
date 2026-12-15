@@ -78,7 +78,7 @@ async function newAsset(page: Page, name: string): Promise<{ readonly assetId: n
           name,
           assetGroupId: group?.id,
           classificationId: null,
-          intakeValue: 6500,
+          intakeValue: '6500',
           pieces: 1,
           locationId: l.locations[0]?.id,
           responsibleEmployeeId: employee,

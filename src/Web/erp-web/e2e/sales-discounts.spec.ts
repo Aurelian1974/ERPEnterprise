@@ -98,8 +98,8 @@ test('Rabaturi: acordul se activează, decontul perioadei încheiate se calculea
       notes: null,
       targets: [],
       tiers: [
-        { threshold: 1000, value: 2 },
-        { threshold: 5000, value: 3 },
+        { threshold: '1000', value: '2' },
+        { threshold: '5000', value: '3' },
       ],
       rowVersion: null,
     },
