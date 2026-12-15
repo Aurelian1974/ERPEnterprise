@@ -107,7 +107,9 @@ if (-not $SkipTests) {
     $pester.Run.Path = Join-Path $PSScriptRoot 'tests'
     $pester.Run.PassThru = $true
     $pester.Output.Verbosity = 'Normal'
-    if ((Invoke-Pester -Configuration $pester).FailedCount -gt 0) { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
+    # Dupa rezultat, nu dupa FailedCount: un fisier de test care nu se incarca nu are teste picate, dar rularea nu e 'Passed'.
+    $pesterResult = Invoke-Pester -Configuration $pester
+    if ($null -eq $pesterResult -or $pesterResult.Result -cne 'Passed') { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
 
     # SEC-04: o vulnerabilitate critica cunoscuta intr-o dependenta NuGet sau npm opreste livrarea.
     & (Join-Path $PSScriptRoot 'check-vulnerabilities.ps1')

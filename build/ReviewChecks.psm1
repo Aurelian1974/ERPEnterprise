@@ -30,7 +30,7 @@ function Get-ErpReviewChecks {
         $checks.Add((New-Check 'scripturi-sql' 'pwsh' @('-NoProfile', '-File', 'build/check-sql-scripts.ps1')))
     }
     if (@($files | Where-Object { & $isWeb $_ }).Count -gt 0) {
-        foreach ($script in 'lint', 'typecheck', 'check:decimal', 'check:disable', 'test') {
+        foreach ($script in 'lint', 'format:check', 'typecheck', 'check:decimal', 'check:disable', 'test') {
             $checks.Add((New-Check "ui-$($script.Replace(':', '-'))" 'npm' @('run', $script) $web))
         }
     }

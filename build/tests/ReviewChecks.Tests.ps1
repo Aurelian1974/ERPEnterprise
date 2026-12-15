@@ -16,7 +16,7 @@ Describe 'Get-ErpReviewChecks' {
     }
 
     It 'cere numai verificarile interfetei pentru un fisier din erp-web' {
-        Names @('src/Web/erp-web/src/App.tsx') | Should -Be @('ui-lint', 'ui-typecheck', 'ui-check-decimal', 'ui-check-disable', 'ui-test')
+        Names @('src/Web/erp-web/src/App.tsx') | Should -Be @('ui-lint', 'ui-format-check', 'ui-typecheck', 'ui-check-decimal', 'ui-check-disable', 'ui-test')
     }
 
     It 'cere Pester pentru scripturile de build si check-docs pentru documente si configurarile agentilor' {
@@ -27,7 +27,7 @@ Describe 'Get-ErpReviewChecks' {
 
     It 'pastreaza ordinea: compilare, teste, SQL, interfata, Pester, documente' {
         Names @('Docs/x.md', 'build/x.psm1', 'src/Web/erp-web/src/a.ts', 'src/A/x.sql', 'src/A/B.cs') |
-            Should -Be @('compilare', 'teste-unitare', 'scripturi-sql', 'ui-lint', 'ui-typecheck', 'ui-check-decimal', 'ui-check-disable', 'ui-test', 'pester', 'documente')
+            Should -Be @('compilare', 'teste-unitare', 'scripturi-sql', 'ui-lint', 'ui-format-check', 'ui-typecheck', 'ui-check-decimal', 'ui-check-disable', 'ui-test', 'pester', 'documente')
     }
 
     It 'nu cere nimic pentru o lista goala' {
