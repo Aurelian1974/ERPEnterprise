@@ -49,7 +49,7 @@ internal sealed class LookupAnafCompanyHandler(IAnafVatRegistry registry, ICityS
         }
 
         var fiscalCode = RomanianFiscalCode.Normalize(request.FiscalCode)!;
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var today = RomaniaTime.Today(clock);
         var company = await registry.LookupAsync(fiscalCode, today, cancellationToken).ConfigureAwait(false)
             ?? throw ErpException.NotFound(AnafErrorCodes.NotFound, $"CUI-ul {fiscalCode} nu figurează în registrele ANAF.");
         if (string.IsNullOrWhiteSpace(company.CountyCode) || string.IsNullOrWhiteSpace(company.City))

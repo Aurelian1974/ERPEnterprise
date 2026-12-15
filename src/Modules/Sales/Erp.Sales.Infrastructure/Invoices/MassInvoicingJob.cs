@@ -17,7 +17,7 @@ public sealed class MassInvoicingJob(IServiceScopeFactory scopes, TimeProvider t
 
     public const string Schedule = "0 * * * *";
 
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
     public async Task<int> RunAsync(CancellationToken ct)
     {

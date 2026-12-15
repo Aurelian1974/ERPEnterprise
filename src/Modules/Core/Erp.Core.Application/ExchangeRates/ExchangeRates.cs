@@ -109,7 +109,7 @@ internal sealed class GetExchangeRatesHandler(IExchangeRateStore store, TimeProv
 {
     public Task<ExchangeRatesDto> Handle(GetExchangeRates request, CancellationToken cancellationToken)
     {
-        var to = request.To ?? DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var to = request.To ?? RomaniaTime.Today(clock);
         var from = request.From ?? to.AddDays(-(ExchangeRateRules.DefaultDays - 1));
         if (from > to || to.DayNumber - from.DayNumber >= ExchangeRateRules.MaxDays)
         {

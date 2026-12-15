@@ -371,10 +371,9 @@ internal static class OrderErrors
 
 internal static class OrderDays
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
     /// <summary>Ziua calendaristica din Romania, pentru „intarziat” si „saptamana aceasta” (NET-15).</summary>
-    public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+    public static DateOnly Today(TimeProvider time) => RomaniaTime.Today(time);
 }
 
 internal sealed class GetPurchaseOrderAwardHandler(IPurchaseOrderStore store, ICurrentContext context) : IQueryHandler<GetPurchaseOrderAward, IReadOnlyList<OrderAwardRow>>

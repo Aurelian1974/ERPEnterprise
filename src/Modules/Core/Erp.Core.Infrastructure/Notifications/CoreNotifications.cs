@@ -33,7 +33,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => RomaniaTime.Today(clock);
 
     /// <summary>Licenta expira in curand: administratorii instalarii, o data la fiecare prag din <see cref="LicenseWarningDays"/>. Fara licenta, nimic.</summary>
     public async Task<int> NotifyLicenseExpiringAsync(CancellationToken ct)

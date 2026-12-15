@@ -1,6 +1,6 @@
 # Bune practici · Raportul domeniului ERP și al surselor fiscale (pasul T7)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T7, 15.12.2026. Confruntă fișierele din [05_ERP_Domain](05_ERP_Domain/Fiscal_eFactura_SAFT.md) cu sursele fiscale de nivel 1 din [SURSE.md](SURSE.md) și cu codul. Nu e o parte cu reguli: se retrage când deciziile din secțiunile 3–5 sunt luate. **Stare: deschis.** Nicio regulă nu a fost schimbată la acest pas; punctele din secțiunile 3–5 așteaptă decizia lui Aurelian.
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T7, 15.12.2026. Confruntă fișierele din [05_ERP_Domain](05_ERP_Domain/Fiscal_eFactura_SAFT.md) cu sursele fiscale de nivel 1 din [SURSE.md](SURSE.md) și cu codul. Nu e o parte cu reguli: se retrage când deciziile din secțiunile 3–5 sunt luate. **Stare: închis.** Punctele din secțiunile 3–5 au fost aprobate de Aurelian pe 15.12.2026 cu recomandările de mai jos (decizia DS25; schimbările pe reguli, în [jurnal](CHANGELOG.md#domeniul-erp-și-sursele-fiscale-din-15122026)): K1 a devenit `NET-29`, K2 a devenit `NET-30` și e aplicată în `UblInvoiceWriter`, `TST-06` a primit precizarea de la A2, K3 nu a devenit regulă. Codul e aliniat la `NET-29` (ajutorul `RomaniaTime` din `Erp.Core.Contracts`); cele 4 locuri ale licenței au rămas pe data locală a serverului, ca excepție scrisă în regulă.
 
 ## 1. Ce s-a citit
 
@@ -44,7 +44,7 @@ Necomparat: lista mențiunilor obligatorii de la art. 319 alin. (20) cu validato
 
 ## 5. Reguli candidate din cod (`DE CONFIRMAT`)
 
-Nu au identificator și nu sunt în fișierele de reguli: îl primesc numai dacă Aurelian le confirmă.
+La scrierea raportului nu aveau identificator; după decizia DS25, K1 e `NET-29`, iar K2 e `NET-30`.
 
 | Nr. | Enunț propus | Nivel | De unde | Verificare posibilă | Recomandare |
 | --- | --- | --- | --- | --- | --- |

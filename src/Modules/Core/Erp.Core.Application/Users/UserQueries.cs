@@ -40,7 +40,7 @@ internal sealed class SearchUsersHandler(IUserStore store, ILicenseInfo license,
         var page = Math.Max(request.Page, 1);
         var criteria = new UserSearchCriteria(search, request.Kind is >= 1 and <= 3 ? request.Kind : null,
             request.Filter is >= 1 and <= 3 ? request.Filter : null, request.CompanyId, request.RoleId,
-            DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), (page - 1) * pageSize, pageSize, context.UserId);
+            RomaniaTime.Today(clock), (page - 1) * pageSize, pageSize, context.UserId);
         return store.SearchAsync(criteria, license.GetLimit("users"), cancellationToken);
     }
 

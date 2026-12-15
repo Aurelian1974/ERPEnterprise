@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Sales.Application;
 
 /// <summary>Codul modulului in licenta (08, 4.3) si in [Module].</summary>
@@ -126,9 +128,8 @@ public sealed record SalesSavedWithWarnings(int Id, byte[] RowVersion, IReadOnly
 /// <summary>Ziua calendaristica din Romania (NET-15), pentru perioadele portofoliilor si propunerea agentului.</summary>
 public static class SalesDays
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
-    public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+    public static DateOnly Today(TimeProvider time) => RomaniaTime.Today(time);
 }
 
 /// <summary>Erorile de validare ale vanzarilor care nu vin din SQL (referinte verificate prin contractele altor module).</summary>

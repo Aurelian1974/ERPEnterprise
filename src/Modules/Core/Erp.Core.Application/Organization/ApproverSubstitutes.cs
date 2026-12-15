@@ -66,7 +66,7 @@ internal sealed class ListApproverSubstitutesHandler(IApproverSubstituteStore st
             SubstituteAccess.Require(context, target.Value);
         }
 
-        return store.ListAsync(context.CompanyId, target, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken);
+        return store.ListAsync(context.CompanyId, target, RomaniaTime.Today(time), cancellationToken);
     }
 }
 

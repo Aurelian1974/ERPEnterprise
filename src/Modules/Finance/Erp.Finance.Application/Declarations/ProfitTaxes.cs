@@ -130,7 +130,7 @@ internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext c
 {
     public async Task<ProfitTaxSettingsDto> Handle(GetProfitTaxSettings request, CancellationToken cancellationToken) =>
         new(await store.RegimesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false),
-            await store.RuleListAsync(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken).ConfigureAwait(false));
+            await store.RuleListAsync(RomaniaTime.Today(time), cancellationToken).ConfigureAwait(false));
 
     public async Task<int> Handle(SaveProfitTaxRegime request, CancellationToken cancellationToken)
     {

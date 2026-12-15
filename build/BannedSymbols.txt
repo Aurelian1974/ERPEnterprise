@@ -3,3 +3,4 @@ P:System.DateTime.UtcNow;NET-15: ora curenta vine din TimeProvider injectat
 P:System.DateTime.Today;NET-15: ora curenta vine din TimeProvider injectat
 P:System.DateTimeOffset.Now;NET-15: ora curenta vine din TimeProvider injectat
 P:System.DateTimeOffset.UtcNow;NET-15: ora curenta vine din TimeProvider injectat
+M:System.TimeZoneInfo.FindSystemTimeZoneById(System.String);NET-29: fusul Romaniei vine din RomaniaTime (Erp.Core.Contracts)

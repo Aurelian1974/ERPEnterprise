@@ -63,7 +63,6 @@ public sealed class PurchaseOrderFollowUpJob(IServiceScopeFactory scopes, TimePr
 
     public const string Schedule = "30 7 * * *";
 
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
@@ -75,7 +74,7 @@ public sealed class PurchaseOrderFollowUpJob(IServiceScopeFactory scopes, TimePr
                 cancellationToken: ct)).ConfigureAwait(false)).ToList();
         }
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+        var today = RomaniaTime.Today(time);
         var reminders = 0;
         foreach (var company in companies)
         {

@@ -117,7 +117,7 @@ public sealed class StockReconciliationJob(IServiceScopeFactory scopes, TimeProv
 
     public const string Schedule = "20 * * * *";
 
-    private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Romania = RomaniaTime.Zone;
 
     public async Task<int> RunAsync(CancellationToken ct)
     {

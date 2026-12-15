@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: date și ore, texte pentru utilizator, comparații de coduri, în C# și în interfață.
 - Reguli legate: tipurile de dată din bază (`SQL-08`), codurile și căutarea fără majuscule (`SQL-24`, `SQL-25`), formatul românesc din interfață (`UI-06`).
 
-Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): glosarul termenilor în [01 Scop și principii](../../01-scop-si-principii/SCOP_SI_PRINCIPII.md); regulile interfeței în [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md), secțiunea 11. Regula candidată despre ziua de lucru („azi” în fusul României) e în [raportul pasului T7](../RAPORT-DOMENIU-ERP.md), K1.
+Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): glosarul termenilor în [01 Scop și principii](../../01-scop-si-principii/SCOP_SI_PRINCIPII.md); regulile interfeței în [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md), secțiunea 11.
 
 ## NET-15 — Timpul vine din `TimeProvider` injectat; momentele în UTC, zilele ca `DateOnly`
 - Nivel: O
@@ -15,6 +15,15 @@ Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): glosarul 
 - Corect: `clock.GetUtcNow()` pe un `TimeProvider` injectat, `DateOnly DocumentDate`
 - Greșit: `DateTime.Now`, `DateTime.Today` pentru data documentului
 - Verificare: automată la compilare: analizorul de API-uri interzise (`RS0030`, lista din `build/BannedSymbols.txt`), în toate proiectele în afara celor de teste
+
+## NET-29 — Ziua de lucru („azi”) vine dintr-un singur ajutor comun, în fusul `Europe/Bucharest`
+- Nivel: O
+- Detalii: Data implicită a unui document, termenele și comparațiile cu „azi” folosesc ziua României, luată din ajutorul comun `RomaniaTime` (`Erp.Core.Contracts`) peste `TimeProvider`. Nu se ia din data UTC și nici din ora locală a serverului. Fusul orar nu se caută în alt loc. Momentele rămân în UTC (`NET-15`). Excepție: licența (`Erp.Licensing`, comună cu installer-ul și cu generatorul, fără acces la Nucleu) compară cu data locală a serverului.
+- Motiv: Între miezul nopții și ora 02:00 sau 03:00, ora României, data UTC e încă ziua de ieri, iar ora serverului depinde de cum e configurat.
+- Sursă: DECIZIE-PROPRIE: decizia lui Aurelian din 15.12.2026 (DS25), după candidata K1 din raportul pasului T7
+- Corect: `RomaniaTime.Today(time)`, `RomaniaTime.Zone`
+- Greșit: `DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)` pentru data unui document; o copie privată a `TimeZoneInfo`
+- Verificare: automată la compilare pentru fus: analizorul de API-uri interzise (`RS0030`) refuză `TimeZoneInfo.FindSystemTimeZoneById` în afara lui `RomaniaTime`; data UTC folosită ca „azi”, manual la revizuire
 
 ## NET-19 — Cod și identificatori în engleză; termenii fiscali românești păstrează numele din glosar; mesajele pentru utilizator în română, în resurse
 - Nivel: R

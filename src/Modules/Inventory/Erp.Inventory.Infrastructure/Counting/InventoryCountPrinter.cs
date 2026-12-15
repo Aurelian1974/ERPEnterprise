@@ -63,7 +63,7 @@ public sealed class InventoryCountPrinter : IInventoryCountPrinter
         return Document.Create(document => document.Page(page =>
         {
             Header(page, company, "LISTA DE INVENTARIERE", $"{count.Number} · gestiunea {count.WarehouseCode} {count.WarehouseName} · lista {list.ListNo} {list.Name}" +
-                (count.ReferenceAt is { } at ? $" · data {at.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Romanian)}" : "") +
+                (count.ReferenceAt is { } at ? $" · data {TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), RomaniaTime.Zone).ToString("dd.MM.yyyy HH:mm", Romanian)}" : "") +
                 (withBook ? " · exemplarul comisiei" : ""));
             page.Content().PaddingTop(12).Column(c =>
             {
@@ -131,7 +131,7 @@ public sealed class InventoryCountPrinter : IInventoryCountPrinter
         return Document.Create(document => document.Page(page =>
         {
             Header(page, company, "PROCES-VERBAL DE INVENTARIERE", $"{count.Number} · gestiunea {count.WarehouseCode} {count.WarehouseName}" +
-                (count.ReferenceAt is { } at ? $" · data de referință {at.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Romanian)}" : ""));
+                (count.ReferenceAt is { } at ? $" · data de referință {TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), RomaniaTime.Zone).ToString("dd.MM.yyyy HH:mm", Romanian)}" : ""));
             page.Content().PaddingTop(12).Column(c =>
             {
                 c.Spacing(8);

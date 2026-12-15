@@ -21,7 +21,7 @@ internal sealed class GetOrgTreeHandler(IOrganizationStore store, ICurrentContex
 {
     // Statutul fiscal al sediilor se calculeaza cu regula valabila azi (data locala a serverului, ca la cursurile valutare).
     public Task<OrgTreeDto> Handle(GetOrgTree request, CancellationToken cancellationToken) =>
-        store.GetTreeAsync(context.UserId, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), cancellationToken);
+        store.GetTreeAsync(context.UserId, RomaniaTime.Today(clock), cancellationToken);
 }
 
 internal sealed class GetCompanyHandler(IOrganizationStore store, ICurrentContext context) : IQueryHandler<GetCompany, CompanyDetailDto>

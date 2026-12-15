@@ -127,7 +127,7 @@ public sealed class InvoiceTradeService(IInvoiceTradeStore store, IViesClient vi
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
-            result = new ViesResult(null, DateOnly.FromDateTime(time.GetLocalNow().DateTime), null, null, null, "Serviciul VIES nu răspunde: " + e.Message);
+            result = new ViesResult(null, RomaniaTime.Today(time), null, null, null, "Serviciul VIES nu răspunde: " + e.Message);
         }
 
         var id = await store.AddViesCheckAsync(context.CompanyId, partner.PartnerId, country, number, result, context.UserId, ct).ConfigureAwait(false);

@@ -21,6 +21,18 @@ public sealed class UblInvoiceWriterTests
                 new EInvoiceLineRow(2, "Transport", null, null, "C62", 1m, 200m, 200m, "S", 21m)],
             vat ?? [new EInvoiceVatRow("S", 21m, 1100m, 231m, null, null)], []);
 
+    [Fact]
+    [Trait("Regula", "NET-30")]
+    public void A_text_longer_than_the_RO_CIUS_limit_is_refused_not_cut()
+    {
+        var name = new string('a', 101);
+        var (document, errors) = EInvoiceDocuments.Build(1, Source(lines: [new EInvoiceLineRow(1, name, "M1", null, "H87", 1m, 1100m, 1100m, "S", 21m)]));
+        var error = Assert.Single(errors);
+        Assert.Contains("Linia 1", error, StringComparison.Ordinal);
+        Assert.Contains("100", error, StringComparison.Ordinal);
+        Assert.Equal(name, document.Lines[0].Name);
+    }
+
     private static XElement Root(EInvoiceSource source)
     {
         var (document, errors) = EInvoiceDocuments.Build(1, source);

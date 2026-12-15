@@ -129,9 +129,9 @@ public interface IPersonIdProtector
 /// <summary>Ziua de lucru a Romaniei (Europe/Bucharest), din ceasul serverului.</summary>
 public static class BusinessDay
 {
-    public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    public static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
-    public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+    public static DateOnly Today(TimeProvider time) => RomaniaTime.Today(time);
 }
 
 internal static class CashAccess

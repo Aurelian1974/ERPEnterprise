@@ -48,7 +48,7 @@ public sealed class PurchaseTraceStore(IDbSession session) : IPurchaseTraceStore
     internal static DateTime RomaniaMidnightUtc(DateOnly day) =>
         TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Romania);
 
-    private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Romania = RomaniaTime.Zone;
 
     public Task WriteAsync(PurchaseExceptionDto exception, CancellationToken ct)
     {

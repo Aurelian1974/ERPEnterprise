@@ -35,6 +35,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 - [ ] Niciun ID literal de utilizator, firmă sau rol; utilizatorul vine din context sau din eveniment (`NET-23`).
 - [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect și mesajul în `detail` (`NET-09`, `NET-10`).
 - [ ] Lucrul de fundal își creează scope propriu și nu folosește `HttpContext` sau serviciile cererii; ora vine din `TimeProvider` (`NET-27`, `NET-15`).
+- [ ] „Azi” pentru datele documentelor vine din ajutorul comun al zilei României, nu din data UTC sau din ora serverului (`NET-29`); textele peste limita unui format fiscal se refuză, nu se taie (`NET-30`).
 
 **Interfață** ([componente](../03_React/Components.md), [formulare](../03_React/Forms_Validation.md), [temă](../03_React/UI_DesignSystem.md), [TypeScript](../04_TypeScript/Types.md))
 

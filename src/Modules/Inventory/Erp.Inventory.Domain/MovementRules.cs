@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Inventory.Domain;
 
 /// <summary>Regulile datei unei miscari (02.05, S2 regula 8; decizia 6), fara acces la date.</summary>
@@ -21,7 +23,7 @@ public static class MovementRules
 /// <summary>Ziua de lucru a Romaniei (Europe/Bucharest), din ceasul serverului.</summary>
 public static class BusinessDay
 {
-    public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    public static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
-    public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+    public static DateOnly Today(TimeProvider time) => RomaniaTime.Today(time);
 }

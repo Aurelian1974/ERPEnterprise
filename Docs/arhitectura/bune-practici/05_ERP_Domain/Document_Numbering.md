@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: orice document care primește număr dintr-o serie, fiscală sau internă.
 - Reguli legate: principiul P8 (numărul se alocă în tranzacția documentului); concurența din [hartă](Concurrency.md).
 
-Fișierul nu are reguli proprii: arată ce reguli se aplică temei, ce cere legea și unde e specificația (decizia DS3). Regulile candidate scoase din cod stau în [raportul pasului T7](../RAPORT-DOMENIU-ERP.md) până le confirmă Aurelian.
+Fișierul nu are reguli proprii: arată ce reguli se aplică temei, ce cere legea și unde e specificația (decizia DS3).
 
 ## Reguli care se aplică
 

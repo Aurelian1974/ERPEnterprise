@@ -1,5 +1,6 @@
 using System.Data;
 using Dapper;
+using Erp.Core.Contracts;
 using Microsoft.Data.SqlClient;
 
 namespace Erp.Worker.Jobs;
@@ -21,7 +22,7 @@ public sealed class UserAccessExpirationJob(Func<SqlConnection> connect, TimePro
         var correlationId = Guid.NewGuid();
         var deactivated = (await connection.QueryAsync<(int Id, Guid SubjectId, string Reason)>(new CommandDefinition(
             "core.usp_User_DeactivateExpired",
-            new { Today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).ToDateTime(TimeOnly.MinValue), CorrelationId = correlationId },
+            new { Today = RomaniaTime.Today(clock).ToDateTime(TimeOnly.MinValue), CorrelationId = correlationId },
             transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))).ToList();
 
         foreach (var user in deactivated)

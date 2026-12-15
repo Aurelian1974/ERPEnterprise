@@ -17,7 +17,6 @@ public sealed class DepreciationRunJob(IServiceScopeFactory scopes, TimeProvider
 
     public const string Schedule = "0 6 * * *";
 
-    private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
@@ -30,7 +29,7 @@ public sealed class DepreciationRunJob(IServiceScopeFactory scopes, TimeProvider
                 .ConfigureAwait(false)).ToList();
         }
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Romania).DateTime);
+        var today = RomaniaTime.Today(time);
         var generated = 0;
         foreach (var company in companies)
         {

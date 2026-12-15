@@ -421,7 +421,7 @@ internal sealed class ImportItemBatchHandler(IImportJobStore jobs, IItemStore it
         var existing = await items.FindForImportAsync([.. batch.Select(r => r.Code).OfType<string>()], cancellationToken).ConfigureAwait(false);
         var barcodes = await items.FindBarcodesAsync([.. batch.Select(r => r.Barcode).OfType<string>()], cancellationToken).ConfigureAwait(false);
         var lookups = await items.GetLookupsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var today = RomaniaTime.Today(clock);
         foreach (var row in batch)
         {
             var match = row.Code is null ? null : existing.FirstOrDefault(e => string.Equals(e.Code, row.Code, StringComparison.OrdinalIgnoreCase));

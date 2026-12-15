@@ -4,13 +4,16 @@ Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă,
 
 ## Domeniul ERP și sursele fiscale din 15.12.2026
 
-Făcute de Claude la pasul T7 din [plan](PLAN-STANDARDE.md). Nicio regulă nu a fost schimbată: constatările și regulile candidate sunt în [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md) și așteaptă decizia lui Aurelian.
+Făcute de Claude la pasul T7 din [plan](PLAN-STANDARDE.md). Constatările și regulile candidate din [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md) au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS25).
 
 | Ce | Schimbare | Motiv |
 | --- | --- | --- |
 | `05_ERP_Domain` | Hărți noi, fără reguli proprii: [audit](05_ERP_Domain/Audit_Trail.md), [numerotare](05_ERP_Domain/Document_Numbering.md), [concurență](05_ERP_Domain/Concurrency.md) | Planul, secțiunea 5: ce reguli se aplică temei și unde e specificația |
 | `05_ERP_Domain` | Cele patru fișiere existente au primit trimiterile la specificații în locul notei „fișier în lucru” | Decizia DS3 |
 | `SURSE.md` | `CF-319`, `OMFP-2634` și `RO-CIUS` au trecut din `NEVERIFICAT` la surse deschise | Actele au fost deschise și citite pe portalul legislativ |
+| `TST-06` | Precizare: e-Factura se probează manual la serviciul public de validare ANAF până la testul automat cu Schematronul oficial | Constatarea A2 |
+| `NET-29` | Nouă (O): ziua de lucru dintr-un singur ajutor comun, `RomaniaTime`; aplicată: 19 copii ale fusului și 6 funcții `Today` trec prin el, 19 locuri cu dată UTC sau oră locală folosesc ziua României, tipăritul listei de inventariere la fel; fusul e interzis la compilare în afara ajutorului; licența rămâne excepție | Constatarea B3, candidata K1 |
+| `NET-30` | Nouă (O): textul peste limita unui format fiscal se refuză, nu se taie; aplicată în `UblInvoiceWriter` (denumirea liniei, adresele, observațiile, mențiunile legale) | `RO-CIUS`; constatarea B1, candidata K2 |
 
 ## Modificări după bibliografia React din 15.12.2026
 

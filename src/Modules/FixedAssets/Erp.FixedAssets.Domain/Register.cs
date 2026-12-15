@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.FixedAssets.Domain;
 
 /// <summary>Starea fisei (02.15 M2 3.1; 0 Ciorna e precizarea M2.1: fisa unei intrari nevalidate, fara numar de inventar).</summary>
@@ -31,12 +33,12 @@ public static class AssetMovementTypes
 /// <summary>Ziua de lucru a firmei (Europe/Bucharest), pentru datele implicite ale documentelor.</summary>
 public static class BusinessDay
 {
-    public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    public static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
     public static DateOnly Today(TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(time);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+        return RomaniaTime.Today(time);
     }
 }
 

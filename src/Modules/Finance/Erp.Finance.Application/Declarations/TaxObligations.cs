@@ -67,7 +67,7 @@ public sealed partial class TaxObligationService(ITaxObligationStore store, IVat
         if (int.TryParse(account, NumberStyles.None, CultureInfo.InvariantCulture, out var accountId) && !string.IsNullOrEmpty(iban)
             && obligation.OperationTypeId is { } operationType)
         {
-            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            var today = RomaniaTime.Today(clock);
             var company = await companies.GetAtAsync(evt.CompanyId, today, ct).ConfigureAwait(false);
             var reference = Reference(obligation.Id);
             var remittance = string.Create(CultureInfo.InvariantCulture, $"{obligation.FormCode} {obligation.PeriodFrom:MM.yyyy}");

@@ -42,7 +42,7 @@ public sealed class AnafEInvoiceClient(AnafApiClient api)
 {
     public const string Service = "EFACTURA";
 
-    private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Romania = RomaniaTime.Zone;
 
     /// <summary>Incarca XML-ul; nu se reia singura dupa un timeout (55104, rezultat necunoscut).</summary>
     public async Task<AnafUploadResponse> UploadAsync(int connectionId, string endpoint, string xml, CancellationToken ct)

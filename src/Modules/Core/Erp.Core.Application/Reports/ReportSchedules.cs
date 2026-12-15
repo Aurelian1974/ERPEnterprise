@@ -71,7 +71,7 @@ public interface IReportScheduleStore
 /// <summary>Cand ruleaza o programare: ora locala a firmei (Europe/Bucharest) transformata in UTC, in prima zi potrivita de dupa un moment dat.</summary>
 public static class ReportScheduleRules
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
     public static bool TryParseTime(string? text, out TimeOnly time) =>
         TimeOnly.TryParseExact(text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time);

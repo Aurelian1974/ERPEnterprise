@@ -23,11 +23,11 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
     private const int SystemUserId = 1;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static TimeZoneInfo Romania => TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    public static TimeZoneInfo Romania => RomaniaTime.Zone;
 
     public async Task RunAsync(CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Romania).DateTime);
+        var today = RomaniaTime.Today(clock);
         await using var connection = connect();
         await connection.OpenAsync(ct);
         var hasToday = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(

@@ -21,7 +21,7 @@ public sealed class AnafETransportGateway(IAnafRequestStore requests, IETranspor
 {
     public const string RequestEntityType = "Intg.AnafRequest";
 
-    private static readonly TimeZoneInfo Romania = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Romania = RomaniaTime.Zone;
 
     public async Task<bool> IsEnabledAsync(int companyId, CancellationToken ct) =>
         license.IsModuleActive(IntegrationsModule.Code)
@@ -95,7 +95,7 @@ public sealed class AnafETransportGateway(IAnafRequestStore requests, IETranspor
     /// <summary>55501: data transportului dupa ziua curenta (ora Romaniei) plus 3 zile.</summary>
     private string? WindowError(DateOnly transportDate)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, Romania));
+        var today = RomaniaTime.Today(clock);
         return ETransportRules.IsWithinWindow(transportDate, today)
             ? null
             : $"Data transportului {transportDate:dd.MM.yyyy} este la mai mult de {ETransportRules.MaxDaysAhead} zile de azi; declarația se trimite cel mult cu "

@@ -88,7 +88,7 @@ public static partial class EInvoiceDocuments
                 allowances.Add((l.VatCategoryCode, l.VatPercent, documentPart));
             }
 
-            return new EInvoiceLineDto(l.LineNo, Cut(name, 100), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, qty, unit, allowance,
+            return new EInvoiceLineDto(l.LineNo, Limit(name, 100, $"Linia {l.LineNo}: denumirea articolului", errors), l.SellerItemCode, l.CustomerItemCode, l.UneceCode, qty, unit, allowance,
                 lineNet, l.VatCategoryCode, l.VatPercent, string.IsNullOrWhiteSpace(l.CnCode) ? null : l.CnCode.Replace(" ", "", StringComparison.Ordinal),
                 string.IsNullOrWhiteSpace(l.CpvCode) ? null : l.CpvCode, grossPrice);
         }).ToList();
@@ -107,7 +107,9 @@ public static partial class EInvoiceDocuments
             errors.Add("Factura nu are număr (nu este validată).");
         }
 
-        var notes = new[] { h.Notes, h.LegalMentions }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => Cut(n!.Trim(), 300)).ToList();
+        var notes = new[] { h.Notes, h.LegalMentions }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).ToList();
+        Limit(h.Notes?.Trim() ?? string.Empty, 300, "Observațiile facturii", errors);
+        Limit(h.LegalMentions?.Trim() ?? string.Empty, 300, "Mențiunile legale", errors);
         var document = new EInvoiceDocumentDto(companyId, SalesModule.Code, h.Id, typeCode, h.Number ?? string.Empty, h.DocDate,
             h.TaxPointDate is { } tp && tp != h.DocDate ? tp : null, h.DueDate, h.CurrencyCode.Trim(), h.CurrencyCode.Trim() == "RON" ? null : h.ExchangeRate,
             Money(sign * h.VatAmountRon), seller, buyer, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom ?? h.CreditPeriodFrom,
@@ -121,7 +123,7 @@ public static partial class EInvoiceDocuments
     {
         var fiscal = Digits(s.FiscalCode);
         var (city, county) = Place("vânzătorului", s.Address, s.City, s.CountyCode, s.CountryCode, errors);
-        return new EInvoicePartyDto(s.Name.Trim(), s.VatPayer ? "RO" + fiscal : null, s.VatPayer ? (s.TradeRegisterNo ?? fiscal) : fiscal, Cut(s.Address.Trim(), 150),
+        return new EInvoicePartyDto(s.Name.Trim(), s.VatPayer ? "RO" + fiscal : null, s.VatPayer ? (s.TradeRegisterNo ?? fiscal) : fiscal, Limit(s.Address.Trim(), 150, "Adresa vânzătorului", errors),
             city, s.PostalCode, county, s.CountryCode, null, null);
     }
 
@@ -154,7 +156,7 @@ public static partial class EInvoiceDocuments
             legalId = b.VatPayer ? null : code;
         }
 
-        return new EInvoicePartyDto(b.Name.Trim(), vatId, legalId, Cut((b.Address ?? string.Empty).Trim(), 150), city, b.PostalCode, county, b.CountryCode,
+        return new EInvoicePartyDto(b.Name.Trim(), vatId, legalId, Limit((b.Address ?? string.Empty).Trim(), 150, "Adresa cumpărătorului", errors), city, b.PostalCode, county, b.CountryCode,
             b.Email, b.Phone);
     }
 
@@ -207,7 +209,16 @@ public static partial class EInvoiceDocuments
         return value.StartsWith("RO", StringComparison.Ordinal) ? value[2..].Trim() : value;
     }
 
-    private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
+    /// <summary>Limitele RO_CIUS (BR-RO-L100, L150, L300): textul prea lung se refuza, nu se taie (NET-30).</summary>
+    private static string Limit(string value, int max, string what, List<string> errors)
+    {
+        if (value.Length > max)
+        {
+            errors.Add($"{what}: {value.Length} caractere; e-Factura admite cel mult {max}. Scurtează textul.");
+        }
+
+        return value;
+    }
 
     private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

@@ -93,7 +93,7 @@ internal sealed class GetNumberSeriesOptionsHandler(INumberSeriesService series,
             return Task.FromResult(new NumberSeriesOptions([], null));
         }
 
-        var date = request.Date ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var date = request.Date ?? RomaniaTime.Today(clock);
         return series.GetOptionsAsync(context.CompanyId, request.DocumentType, date, request.BranchId,
             new NumberSeriesChoice(null, context.UserId, request.LocationId, (PartnerScope?)request.PartnerScope), cancellationToken);
     }

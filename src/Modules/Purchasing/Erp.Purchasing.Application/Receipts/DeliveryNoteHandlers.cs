@@ -13,9 +13,8 @@ internal static class DeliveryNoteErrors
 /// <summary>Ora locală a sosirii (Europe/Bucharest, NET-15) când utilizatorul nu o dă.</summary>
 internal static class ReceiptClock
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
-    public static DateTime Now(TimeProvider time) => TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime;
+    public static DateTime Now(TimeProvider time) => RomaniaTime.Now(time);
 }
 
 internal sealed class ListSupplierDeliveryNotesHandler(ISupplierDeliveryNoteStore store, ReceiptWarehouseAccess access, ICurrentContext context)

@@ -17,7 +17,7 @@ namespace Erp.Core.Infrastructure.Reports;
 /// </summary>
 public sealed class ReportScheduleRunner(IServiceScopeFactory scopes, TimeProvider time, ILogger<ReportScheduleRunner> log)
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
     /// <summary>Ruleaza programarile scadente acum; intoarce numarul de emailuri puse in outbox.</summary>
     public async Task<int> RunDueAsync(CancellationToken ct)

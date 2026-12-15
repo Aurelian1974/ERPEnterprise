@@ -16,7 +16,7 @@ public sealed class ViesRestClient(TimeProvider time) : IViesClient
     public async Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct)
     {
         var url = new Uri($"https://ec.europa.eu/taxation_customs/vies/rest-api/ms/{Uri.EscapeDataString(countryCode)}/vat/{Uri.EscapeDataString(vatNumber)}");
-        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var today = RomaniaTime.Today(time);
         try
         {
             using var response = await Http.GetAsync(url, ct).ConfigureAwait(false);

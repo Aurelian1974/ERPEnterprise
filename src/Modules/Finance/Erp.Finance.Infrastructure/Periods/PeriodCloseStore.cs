@@ -248,9 +248,8 @@ public sealed class AutoSoftCloseJob(IServiceScopeFactory scopes, FinanceConnect
     /// <summary>Zilnic la 00:40, ora Romaniei.</summary>
     public const string Schedule = "40 0 * * *";
 
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
-    public Task<int> RunAsync(CancellationToken ct) => RunAsync(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime), ct);
+    public Task<int> RunAsync(CancellationToken ct) => RunAsync(RomaniaTime.Today(time), ct);
 
     public async Task<int> RunAsync(DateOnly today, CancellationToken ct)
     {

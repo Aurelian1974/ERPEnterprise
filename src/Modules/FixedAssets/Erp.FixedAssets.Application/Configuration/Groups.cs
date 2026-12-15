@@ -105,7 +105,7 @@ internal sealed class SaveAssetGroupHandler(IFixedAssetConfigurationStore store,
     public async Task<SavedItem> Handle(SaveAssetGroup request, CancellationToken cancellationToken)
     {
         var g = Normalize(request.Group);
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = RomaniaTime.Today(time);
         await CheckAccountsAsync(g, today, cancellationToken).ConfigureAwait(false);
 
         var nature = (AssetNature)g.Nature;

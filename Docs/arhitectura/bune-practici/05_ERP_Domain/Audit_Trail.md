@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: orice comandă care schimbă date de business, tabelele de audit și de istoric, citirea datelor personale.
 - Reguli legate: principiul P5 (tot ce se schimbă lasă urmă) și P8 (documentul, outbox-ul și auditul se salvează împreună).
 
-Fișierul nu are reguli proprii: arată ce reguli se aplică temei și unde e specificația (decizia DS3). Regulile candidate scoase din cod stau în [raportul pasului T7](../RAPORT-DOMENIU-ERP.md) până le confirmă Aurelian.
+Fișierul nu are reguli proprii: arată ce reguli se aplică temei și unde e specificația (decizia DS3).
 
 ## Reguli care se aplică
 

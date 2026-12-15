@@ -61,7 +61,6 @@ public sealed class TaxDeadlineJob(IServiceScopeFactory scopes, FinanceConnectio
     /// <summary>Zilnic la 07:20, ora Romaniei.</summary>
     public const string Schedule = "20 7 * * *";
 
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
@@ -71,7 +70,7 @@ public sealed class TaxDeadlineJob(IServiceScopeFactory scopes, FinanceConnectio
             companies = (await sql.QueryAsync<int>(new CommandDefinition("SELECT DISTINCT CompanyId FROM fin.TaxCalendarItem", cancellationToken: ct)).ConfigureAwait(false)).ToList();
         }
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+        var today = RomaniaTime.Today(time);
         var created = 0;
         foreach (var company in companies)
         {

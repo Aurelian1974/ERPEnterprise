@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: editarea aceluiași rând de doi utilizatori, numerotare, stoc, solduri, outbox, comenzi retrimise.
 - Reguli legate: principiul P8 (o singură tranzacție pe comandă); numerotarea din [hartă](Document_Numbering.md).
 
-Fișierul nu are reguli proprii: arată ce reguli se aplică temei și unde e specificația (decizia DS3). Regulile candidate scoase din cod stau în [raportul pasului T7](../RAPORT-DOMENIU-ERP.md) până le confirmă Aurelian.
+Fișierul nu are reguli proprii: arată ce reguli se aplică temei și unde e specificația (decizia DS3).
 
 ## Reguli care se aplică
 

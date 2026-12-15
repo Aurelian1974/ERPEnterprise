@@ -168,7 +168,7 @@ internal sealed class SavePartnerHandler(IPartnerStore store, INumberSeriesServi
                 throw Field("Code", "Alegeți firma curentă (seria de coduri a partenerilor e pe firmă) sau introduceți codul.");
             }
 
-            var allocated = await PartnerCodes.NextAsync(store, series, context.CompanyId, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime),
+            var allocated = await PartnerCodes.NextAsync(store, series, context.CompanyId, RomaniaTime.Today(clock),
                 context.UserId, cancellationToken).ConfigureAwait(false);
             code = allocated.Code;
             seriesCreated = allocated.SeriesCreated;

@@ -238,7 +238,7 @@ internal sealed class SaveItemHandler(IItemStore store, INumberSeriesService ser
                 });
             }
 
-            code = await ItemCodes.NextAsync(store, series, context.CompanyId, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), context.UserId,
+            code = await ItemCodes.NextAsync(store, series, context.CompanyId, RomaniaTime.Today(clock), context.UserId,
                 cancellationToken).ConfigureAwait(false);
         }
 

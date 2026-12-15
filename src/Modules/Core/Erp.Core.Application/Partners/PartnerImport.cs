@@ -178,7 +178,7 @@ internal sealed class AnalyzePartnerImportHandler(IPartnerSpreadsheet spreadshee
             errors.AddRange(issues);
         }
 
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var today = RomaniaTime.Today(clock);
         var checkedAt = new Dictionary<int, DateTime>();
         if (request.AnafCheck)
         {
@@ -532,7 +532,7 @@ internal sealed class ImportPartnerBatchHandler(IImportJobStore jobs, IPartnerSt
         var rows = JsonSerializer.Deserialize<List<PartnerImportRow>>(record.Payload ?? "[]", ImportJson.Options) ?? [];
         var batch = rows.Skip(job.ImportedRows).Take(ImportJson.BatchSize).ToList();
         var existing = await jobs.FindPartnersAsync([.. batch.Select(r => (r.RowNumber, r.Code, r.FiscalCode))], cancellationToken).ConfigureAwait(false);
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var today = RomaniaTime.Today(clock);
         foreach (var row in batch)
         {
             var (match, _, conflict) = ImportMatch.Find(existing, row.Code, row.FiscalCode);

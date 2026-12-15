@@ -86,7 +86,7 @@ public static class ReportCsv
 /// <summary>PDF-ul unui raport: antetul firmei, titlul si filtrele, tabelul (A4 pe lat cand are multe coloane) si numarul paginii.</summary>
 public static class ReportPdf
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Bucharest");
+    private static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
 
     public static byte[] Render(CompanySnapshotDto company, ReportTable table, DateTimeOffset generatedAt)
     {
