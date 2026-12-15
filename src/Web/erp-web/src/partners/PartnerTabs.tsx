@@ -109,7 +109,7 @@ export function PartnerAddressesTab({
           isActive: address.isActive,
         };
   const form = useForm<AddressInput, unknown, AddressValues>({
-    resolver: zodResolver(addressSchema) as Resolver<AddressInput, unknown, AddressValues>,
+    resolver: zodResolver(addressSchema),
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [selected]);
@@ -308,7 +308,7 @@ const contactSchema = z
     notes: optionalText,
     isActive: z.boolean(),
   })
-  .refine((v) => v.phone !== null || v.email !== null, { message: t('validation.contactReach'), path: ['phone'] });
+  .refine((v) => v.phone !== null || v.email !== null, { error: t('validation.contactReach'), path: ['phone'] });
 type ContactInput = z.input<typeof contactSchema>;
 type ContactValues = z.output<typeof contactSchema>;
 
@@ -329,7 +329,7 @@ export function PartnerContactsTab({ partner, canManage }: { readonly partner: P
           isActive: contact.isActive,
         };
   const form = useForm<ContactInput, unknown, ContactValues>({
-    resolver: zodResolver(contactSchema) as Resolver<ContactInput, unknown, ContactValues>,
+    resolver: zodResolver(contactSchema),
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [selected]);
@@ -423,7 +423,7 @@ export function changeSummary(changes: string | null | undefined): string {
       .filter(([, value]) => value !== null && value !== undefined)
       .map(
         ([key, value]) =>
-          `${fieldLabel(key)}: ${typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : typeof value === 'object' ? JSON.stringify(value) : String(value)}`,
+          `${fieldLabel(key)}: ${typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : typeof value === 'object' ? JSON.stringify(value) : String(value as string | number)}`,
       )
       .join(' · ');
   } catch {

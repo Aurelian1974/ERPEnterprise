@@ -296,8 +296,8 @@ export const docsApi = {
   async revisionSnapshot(type: number, id: number, revision: number): Promise<string> {
     const path = { params: { path: { id, revision } }, parseAs: 'text' as const };
     return type === DocType.quote
-      ? (unwrap(await api.GET('/api/sales/quotes/{id}/revisions/{revision}', path)) as unknown as string)
-      : (unwrap(await api.GET('/api/sales/orders/{id}/revisions/{revision}', path)) as unknown as string);
+      ? unwrap(await api.GET('/api/sales/quotes/{id}/revisions/{revision}', path))
+      : unwrap(await api.GET('/api/sales/orders/{id}/revisions/{revision}', path));
   },
   async saveOrder(body: SaveSalesOrder) {
     return body.id == null

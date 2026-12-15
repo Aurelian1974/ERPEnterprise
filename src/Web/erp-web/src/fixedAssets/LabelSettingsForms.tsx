@@ -55,7 +55,7 @@ const splitFields = (fields: string) =>
 
 /** Calea previzualizării formatului, și nesalvat (plan 5.1, E10): o etichetă de probă, ca PDF. */
 export function labelPreviewPath(f: Pick<LabelFormat, 'symbology' | 'widthMm' | 'heightMm' | 'fields'>): string {
-  const query = new URLSearchParams({ symbology: f.symbology, widthMm: String(f.widthMm), heightMm: String(f.heightMm), fields: f.fields });
+  const query = new URLSearchParams({ symbology: f.symbology, widthMm: f.widthMm, heightMm: f.heightMm, fields: f.fields });
   return `/api/fixed-assets/label-formats/preview?${query.toString()}`;
 }
 
@@ -173,7 +173,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
         <input
           className="cell-input num"
           inputMode="decimal"
-          defaultValue={String(draft.widthMm).replace('.', ',')}
+          defaultValue={draft.widthMm.replace('.', ',')}
           disabled={locked}
           aria-invalid={errors.size !== undefined}
           onChange={(e) => set({ widthMm: e.target.value.trim().replace(',', '.') })}
@@ -184,7 +184,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
         <input
           className="cell-input num"
           inputMode="decimal"
-          defaultValue={String(draft.heightMm).replace('.', ',')}
+          defaultValue={draft.heightMm.replace('.', ',')}
           disabled={locked}
           aria-invalid={errors.size !== undefined}
           onChange={(e) => set({ heightMm: e.target.value.trim().replace(',', '.') })}

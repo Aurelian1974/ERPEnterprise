@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
@@ -375,7 +375,7 @@ function EmployeeForm({
   const isNew = employee === undefined;
   const defaults = useMemo(() => defaultsFor(employee, lookups), [employee, lookups]);
   const form = useForm<EmployeeInput, unknown, EmployeeValues>({
-    resolver: zodResolver(employeeSchema) as Resolver<EmployeeInput, unknown, EmployeeValues>,
+    resolver: zodResolver(employeeSchema),
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [employee?.id, employee?.rowVersion]);

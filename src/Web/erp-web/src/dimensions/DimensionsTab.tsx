@@ -34,7 +34,7 @@ export function DimensionsTab({ user }: { readonly user: CurrentUser }) {
   const data = query.data;
   const current = typeof selected === 'number' ? data?.values.find((v) => v.id === selected) : undefined;
   const typeName = data?.types.find((x) => x.code === type)?.name ?? '';
-  const [typeForm, setTypeForm] = useState<string | 'new' | undefined>();
+  const [typeForm, setTypeForm] = useState<string | undefined>();
   const editedType = typeForm === 'new' ? undefined : data?.types.find((x) => x.code === typeForm);
 
   return (

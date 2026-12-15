@@ -438,7 +438,7 @@ function CostsTable({ construction, canManage }: { readonly construction: Constr
                   {c.transactionCode} {c.sourceDocumentRef ?? ''}
                   <div className="muted small">
                     {t(costKindKey(c.costKind))}
-                    {c.ifrsOnly === true && ` · ${t('fa.inc.ifrsOnly')}`}
+                    {c.ifrsOnly && ` · ${t('fa.inc.ifrsOnly')}`}
                   </div>
                 </td>
                 <td>{dateText(c.costDate)}</td>

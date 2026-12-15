@@ -6,7 +6,7 @@ import { TwoFactorPage } from './TwoFactorPage';
 
 const get = vi.fn();
 
-vi.mock('../api/client', () => ({ api: { GET: (path: string, init: unknown) => get(path, init), POST: vi.fn() } }));
+vi.mock('../api/client', () => ({ api: { GET: (path: string, init: unknown) => get(path, init) as unknown, POST: vi.fn() } }));
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 function renderPage() {

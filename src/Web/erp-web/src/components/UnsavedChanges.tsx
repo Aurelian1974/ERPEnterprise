@@ -24,7 +24,7 @@ const emit = () => {
 };
 
 export const unsavedChanges = {
-  any(): boolean {
+  any(this: void): boolean {
     return dirty.size > 0;
   },
   set(id: string, isDirty: boolean): void {
@@ -62,13 +62,13 @@ export const unsavedChanges = {
     });
   },
   /** Exista o confirmare ceruta de confirmDiscard care asteapta raspuns. */
-  isAsking(): boolean {
+  isAsking(this: void): boolean {
     return pending !== undefined;
   },
   answer(discard: boolean): void {
     pending?.(discard);
   },
-  subscribe(listener: Listener): () => void {
+  subscribe(this: void, listener: Listener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },

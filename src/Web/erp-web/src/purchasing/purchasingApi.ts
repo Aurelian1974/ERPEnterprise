@@ -216,7 +216,7 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
     allowInvoiceWithReceipt: d.allowInvoiceWithReceipt,
     receiptTolerancePct: decimalOf(parseDecimal(d.receiptTolerancePct)),
     underDeliveryAutoClosePct: decimalOf(parseDecimal(d.underDeliveryAutoClosePct)),
-    requiresOrder: d.requiresOrder as SavePurchaseSettings['requiresOrder'],
+    requiresOrder: d.requiresOrder,
     requiresOrderAboveAmount: d.requiresOrderAboveAmount.trim() === '' ? null : decimalOf(parseDecimal(d.requiresOrderAboveAmount)),
     blindReceipt: d.blindReceipt,
     receiptDateRule: d.receiptDateRule,

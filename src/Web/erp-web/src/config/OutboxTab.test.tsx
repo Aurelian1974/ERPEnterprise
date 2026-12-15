@@ -7,7 +7,9 @@ import { OutboxBadge, OutboxTab } from './OutboxTab';
 const get = vi.fn();
 const post = vi.fn();
 
-vi.mock('../api/client', () => ({ api: { GET: (path: string, init: unknown) => get(path, init), POST: (path: string, init: unknown) => post(path, init) } }));
+vi.mock('../api/client', () => ({
+  api: { GET: (path: string, init: unknown) => get(path, init) as unknown, POST: (path: string, init: unknown) => post(path, init) as unknown },
+}));
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });

@@ -249,8 +249,8 @@ export function pickPayload(order: OrderDetail, draft: PickDraft) {
   for (const line of order.lines) {
     const picks = order.picks.filter((p) => p.lineId === line.id);
     const values = picks.map((p) => ({ p, v: value(p) }));
-    if (values.some((x) => Number.isNaN(x.v) || Number(x.v) < 0)) invalid.push(line.id);
-    const total = values.reduce((sum, x) => sum + Number(Number.isNaN(x.v) ? 0 : x.v), 0);
+    if (values.some((x) => Number.isNaN(x.v) || x.v < 0)) invalid.push(line.id);
+    const total = values.reduce((sum, x) => sum + (Number.isNaN(x.v) ? 0 : x.v), 0);
     if (total > Number(line.qtyRequested)) over.push(line.id);
     const reason = draft.reason[line.id] ?? line.differenceReasonId ?? undefined;
     if (total < Number(line.qtyRequested) && reason === undefined) missingReason.push(line.id);

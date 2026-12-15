@@ -11,10 +11,10 @@ const del = vi.fn();
 
 vi.mock('../api/client', () => ({
   api: {
-    GET: (path: string, init: unknown) => get(path, init),
-    PUT: (path: string, init: unknown) => put(path, init),
-    POST: (path: string, init: unknown) => post(path, init),
-    DELETE: (path: string, init: unknown) => del(path, init),
+    GET: (path: string, init: unknown) => get(path, init) as unknown,
+    PUT: (path: string, init: unknown) => put(path, init) as unknown,
+    POST: (path: string, init: unknown) => post(path, init) as unknown,
+    DELETE: (path: string, init: unknown) => del(path, init) as unknown,
   },
 }));
 

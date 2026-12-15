@@ -83,7 +83,7 @@ export function searchQuery(criteria: PartnerCriteria): SearchQuery {
     ...Object.fromEntries(entries.filter(([, value]) => value !== undefined)),
     ...ownerQuery(criteria.owner),
     ...contextQuery(criteria.context ?? ''),
-  } as SearchQuery;
+  };
 }
 
 export function usePartners(criteria: PartnerCriteria) {

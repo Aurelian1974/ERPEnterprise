@@ -41,39 +41,37 @@ const matches = (item: CashFlowPlanItem, filter: Filter) => {
   return filter === 'active' || (filter === 'once' ? item.recurrence === RecurrenceValue.once : item.recurrence !== RecurrenceValue.once);
 };
 
-const emptyDraft = (): SaveCashFlowPlanItem =>
-  ({
-    id: null,
-    categoryId: 0,
-    description: '',
-    currencyCode: 'RON',
-    amount: '',
-    treasuryAccountId: null,
-    firstDate: isoToday(),
-    recurrence: RecurrenceValue.monthly,
-    recurrenceDay: null,
-    endDate: null,
-    isActive: true,
-    probability: 100,
-    rowVersion: null,
-  }) as SaveCashFlowPlanItem;
+const emptyDraft = (): SaveCashFlowPlanItem => ({
+  id: null,
+  categoryId: 0,
+  description: '',
+  currencyCode: 'RON',
+  amount: '',
+  treasuryAccountId: null,
+  firstDate: isoToday(),
+  recurrence: RecurrenceValue.monthly,
+  recurrenceDay: null,
+  endDate: null,
+  isActive: true,
+  probability: 100,
+  rowVersion: null,
+});
 
-const toDraft = (i: CashFlowPlanItem): SaveCashFlowPlanItem =>
-  ({
-    id: i.id,
-    categoryId: i.categoryId,
-    description: i.description,
-    currencyCode: i.currencyCode,
-    amount: i.amount,
-    treasuryAccountId: i.treasuryAccountId,
-    firstDate: i.firstDate,
-    recurrence: i.recurrence,
-    recurrenceDay: i.recurrenceDay,
-    endDate: i.endDate,
-    isActive: i.isActive,
-    probability: i.probability,
-    rowVersion: i.rowVersion,
-  }) as SaveCashFlowPlanItem;
+const toDraft = (i: CashFlowPlanItem): SaveCashFlowPlanItem => ({
+  id: i.id,
+  categoryId: i.categoryId,
+  description: i.description,
+  currencyCode: i.currencyCode,
+  amount: i.amount,
+  treasuryAccountId: i.treasuryAccountId,
+  firstDate: i.firstDate,
+  recurrence: i.recurrence,
+  recurrenceDay: i.recurrenceDay,
+  endDate: i.endDate,
+  isActive: i.isActive,
+  probability: i.probability,
+  rowVersion: i.rowVersion,
+});
 
 /** Planificare › Sume planificate (02.02, F5 3.5; macheta f5-04). */
 export function CashFlowPlanItemsPage() {

@@ -635,7 +635,7 @@ function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetai
     const invoice = window.prompt(t('bank.newOrder.invoice'));
     if (invoice === null || invoice.trim() === '') return;
     try {
-      await unwrap(
+      unwrap(
         await api.POST('/api/finance/bank-statement-lines/{id}/payment-order', {
           params: { path: { id: line.id } },
           body: {

@@ -71,7 +71,7 @@ export function itemSearchQuery(criteria: ItemCriteria): SearchQuery {
     ...Object.fromEntries(entries.filter(([, value]) => value !== undefined)),
     ...ownerQuery(criteria.owner),
     ...contextQuery(criteria.context ?? ''),
-  } as SearchQuery;
+  };
 }
 
 export function useItems(criteria: ItemCriteria) {

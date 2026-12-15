@@ -152,7 +152,7 @@ function LabeledInput({
   );
 }
 
-const CUSTOMS_LINE_FIELDS: readonly { key: keyof CustomsLineDraft & string; label: TextKey; num?: boolean; upper?: boolean; size?: number }[] = [
+const CUSTOMS_LINE_FIELDS: readonly { key: keyof CustomsLineDraft; label: TextKey; num?: boolean; upper?: boolean; size?: number }[] = [
   { key: 'ncCode', label: 'purch.customs.cn', size: 10 },
   { key: 'originCountryCode', label: 'purch.customs.origin', upper: true, size: 3 },
   { key: 'preferenceCode', label: 'purch.customs.preference', size: 4 },
@@ -699,7 +699,7 @@ export function CustomsTariffPage() {
                   {r.countryCode ?? (r.countryGroupId === null || r.countryGroupId === undefined ? t('purch.imp.scope.all') : groupName(r.countryGroupId))}
                 </td>
                 <td>{r.preferenceCode}</td>
-                <td className="num">{String(r.ratePct).replace('.', ',')}%</td>
+                <td className="num">{r.ratePct.replace('.', ',')}%</td>
                 <td>{r.proofOfOriginType ?? '—'}</td>
                 <td>{isoToRo(r.validFrom)}</td>
                 <td>{r.validTo === null || r.validTo === undefined ? '—' : isoToRo(r.validTo)}</td>

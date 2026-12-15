@@ -368,8 +368,8 @@ const linesOf = (document: ValueChange | undefined): ImpairmentLineDraft[] =>
     assetId: l.assetId,
     inventoryNumber: l.inventoryNumber,
     name: l.assetName,
-    recoverable: l.recoverableValue == null ? '' : String(l.recoverableValue),
-    amount: l.recoverableValue == null && l.amount != null ? String(l.amount) : '',
+    recoverable: l.recoverableValue == null ? '' : l.recoverableValue,
+    amount: l.recoverableValue == null && l.amount != null ? l.amount : '',
   }));
 
 /** Ciorna deprecierii (MVM-DEP) sau a reluarii (MVM-DEPR, cu fisele deprecierii sursa): antetul si, pe fisa, valoarea recuperabila sau suma. */

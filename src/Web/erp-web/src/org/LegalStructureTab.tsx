@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -106,7 +106,7 @@ export function LegalStructureTab({
           capitalPercent: current.capitalPercent.replace('.', ','),
         };
   const form = useForm<ShareholdingInput, unknown, ShareholdingValues>({
-    resolver: zodResolver(shareholdingSchema) as Resolver<ShareholdingInput, unknown, ShareholdingValues>,
+    resolver: zodResolver(shareholdingSchema),
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [selected]);

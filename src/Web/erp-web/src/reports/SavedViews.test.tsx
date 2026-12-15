@@ -11,9 +11,9 @@ const del = vi.fn();
 
 vi.mock('../api/client', () => ({
   api: {
-    GET: (path: string, init: unknown) => get(path, init),
-    PUT: (path: string, init: unknown) => put(path, init),
-    DELETE: (path: string, init: unknown) => del(path, init),
+    GET: (path: string, init: unknown) => get(path, init) as unknown,
+    PUT: (path: string, init: unknown) => put(path, init) as unknown,
+    DELETE: (path: string, init: unknown) => del(path, init) as unknown,
   },
 }));
 vi.mock('../api/session', () => ({ useCurrentUser: () => ({ data: { companyId: 1, permissions: ['Core.ReportSchedule.Manage'] } }) }));

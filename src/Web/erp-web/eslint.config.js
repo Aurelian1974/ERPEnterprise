@@ -1,18 +1,17 @@
-import js from '@eslint/js';
-import globals from 'globals';
-import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
+import { base, ignores } from './eslint.base.js';
 
-export default tseslint.config(
-  { ignores: ['node_modules', 'test-results', 'playwright-report', 'src/api/schema.d.ts'] },
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [js.configs.recommended, ...tseslint.configs.strict],
-    languageOptions: { ecmaVersion: 2023, globals: { ...globals.browser, ...globals.node } },
-    plugins: { 'react-hooks': reactHooks },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      '@typescript-eslint/no-explicit-any': 'error',
-    },
+// Configurarea completa (UI-01): `strict` plus regulile cu informatii de tip din `recommended-type-checked` si patru reguli din
+// `strict-type-checked` (varianta V2, Docs/arhitectura/bune-practici/RAPORT-MASURARE-ESLINT.md).
+export default tseslint.config(ignores, base, {
+  files: ['**/*.{ts,tsx}'],
+  // Numai regulile setului: primele doua elemente (parserul si dezactivarile eslint:recommended) sunt deja in `strict`.
+  extends: [tseslint.configs.recommendedTypeChecked.at(-1)],
+  languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+  rules: {
+    '@typescript-eslint/no-deprecated': 'error',
+    '@typescript-eslint/no-unnecessary-boolean-literal-compare': 'error',
+    '@typescript-eslint/no-unnecessary-template-expression': 'error',
+    '@typescript-eslint/no-unnecessary-type-conversion': 'error',
   },
-);
+});

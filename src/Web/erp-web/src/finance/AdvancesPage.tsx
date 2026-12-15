@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -187,7 +187,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
   const [created, setCreated] = useState<number | undefined>();
   const today = isoToRo(todayIso());
   const form = useForm<Input, unknown, Values>({
-    resolver: zodResolver(schema) as Resolver<Input, unknown, Values>,
+    resolver: zodResolver(schema),
     defaultValues: {
       employeeId: null,
       purpose: Purpose.CurrentExpenses,

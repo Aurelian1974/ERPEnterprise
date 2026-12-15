@@ -24,7 +24,8 @@ export function loadRomanianCulture(): void {
   // 4 ianuarie 2026 e duminica: CLDR numeste zilele sun…sat.
   const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 4 + i)));
   const byIndex = (values: string[]) => Object.fromEntries(values.map((v, i) => [String(i + 1), v]));
-  const byDay = (values: string[]) => Object.fromEntries(values.map((v, i) => [['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][i], v]));
+  const byDay = (values: string[]) =>
+    Object.fromEntries(values.map((v, i): [string, string] => [String(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][i]), v]));
   const monthSet = {
     abbreviated: byIndex(names({ month: 'short' }, months)),
     narrow: byIndex(names({ month: 'narrow' }, months)),

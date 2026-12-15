@@ -365,7 +365,7 @@ export function parseSnapshot(raw: unknown): Snapshot {
   let value: unknown = raw;
   for (let i = 0; i < 2 && typeof value === 'string'; i++) value = JSON.parse(value);
   const root = (value ?? {}) as { Header?: unknown; Lines?: unknown };
-  const header = Array.isArray(root.Header) ? root.Header[0] : root.Header;
+  const header: unknown = Array.isArray(root.Header) ? root.Header[0] : root.Header;
   return { Header: (header ?? null) as Snapshot['Header'], Lines: (Array.isArray(root.Lines) ? root.Lines : []) as SnapshotLine[] };
 }
 

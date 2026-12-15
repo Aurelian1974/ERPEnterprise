@@ -461,9 +461,10 @@ function PortfolioForm({
   const exclusive = useExclusive();
   const zones = useSalesZones();
   const groups = useSalesNomenclature(NomenclatureKind.customerGroup);
-  const initialKind = row === undefined ? 'customer' : row.partnerId != null ? 'customer' : row.salesZoneId != null ? 'zone' : 'group';
+  const initialKind: 'customer' | 'zone' | 'group' =
+    row === undefined ? 'customer' : row.partnerId != null ? 'customer' : row.salesZoneId != null ? 'zone' : 'group';
   const initial = {
-    kind: initialKind as 'customer' | 'zone' | 'group',
+    kind: initialKind,
     partnerId: row?.partnerId ?? (null as number | null),
     partnerName: row?.partnerName ?? '',
     salesZoneId: row?.salesZoneId ?? (null as number | null),

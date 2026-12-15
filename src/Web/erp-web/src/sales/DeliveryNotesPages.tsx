@@ -920,7 +920,7 @@ function ConfirmForm({
   const received = Object.fromEntries(
     note.lines.map((l) => [l.id, qty[l.id] === undefined || qty[l.id]?.trim() === '' ? Number(l.qtyBase) : parseNumber(qty[l.id] ?? '')]),
   );
-  const invalid = note.lines.filter((l) => Number.isNaN(received[l.id]) || Number(received[l.id] ?? 0) < 0).map((l) => l.id);
+  const invalid = note.lines.filter((l) => Number.isNaN(received[l.id]) || (received[l.id] ?? 0) < 0).map((l) => l.id);
   const issues = receiptIssues(note.lines, received, reason);
   const refused = note.lines.some((l) => (received[l.id] ?? Number(l.qtyBase)) < Number(l.qtyBase));
   const submit = () => {

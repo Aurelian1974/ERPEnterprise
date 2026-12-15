@@ -107,7 +107,7 @@ export function toSaveManualReceipt(h: ManualHeader, lines: readonly ManualLine[
     warehouseId: h.warehouseId ?? 0,
     receiptDate: h.date,
     currencyCode: optional(h.currencyCode),
-    docKind: h.docKind as SaveReceipt['docKind'],
+    docKind: h.docKind,
     supplierDocNo: h.docKind === DocKind.none ? null : optional(h.docNo),
     supplierDocDate: h.docKind === DocKind.none ? null : optional(h.docDate),
     notes: optional(h.notes),

@@ -26,7 +26,7 @@ export const analyticAllocationApi = {
   async preview(date: string) {
     return unwrap(await api.GET('/api/fixed-assets/analytic-allocations/preview', { params: { query: { date } } }));
   },
-  async list() {
+  async list(this: void) {
     return unwrap(await api.GET('/api/fixed-assets/analytic-allocations'));
   },
   async create(date: string, notes: string | null) {

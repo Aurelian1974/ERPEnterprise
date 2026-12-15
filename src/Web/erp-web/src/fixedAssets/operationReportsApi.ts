@@ -66,5 +66,4 @@ export function useConservedAssets() {
 }
 
 /** Felul documentului din raportul modernizărilor și reevaluărilor. */
-export const valueChangeKindKey = (kind: string) =>
-  (kind === 'REVALUATION' ? 'fa.report.kind.revaluation' : 'fa.report.kind.improvement') as 'fa.report.kind.revaluation' | 'fa.report.kind.improvement';
+export const valueChangeKindKey = (kind: string) => (kind === 'REVALUATION' ? 'fa.report.kind.revaluation' : 'fa.report.kind.improvement');

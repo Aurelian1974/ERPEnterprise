@@ -103,7 +103,7 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
   const save = () =>
     valuationApi.saveValuationChange({
       id: document?.id ?? null,
-      newMethod: method as ValuationChange['newMethod'],
+      newMethod: method,
       effectiveDate: monthStart(month),
       reason,
       itemIds: items.map((i) => i.id),

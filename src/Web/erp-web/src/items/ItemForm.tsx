@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { OWNER_COMPANY, ownerFields, ownerLabel } from '../org/owner';
 import { OwnerDisplay, type NewOwner } from '../org/OwnerFilter';
-import { Controller, useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ import { applyServerErrors, optionalText, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
-import { fromFormProps, propError, propKey, toFormProps, type PropInput } from '../partners/partnerModel';
+import { fromFormProps, propError, propKey, toFormProps } from '../partners/partnerModel';
 import {
   fromRo,
   groupPath,
@@ -202,7 +202,7 @@ export function ItemForm({
   const isNew = item === undefined;
   const schema = useMemo(() => itemSchema(definitions, isNew), [definitions, isNew]);
   const defaults = useMemo(() => defaultsFor(item, lookups), [item, lookups]);
-  const form = useForm<ItemInput, unknown, ItemValues>({ resolver: zodResolver(schema) as Resolver<ItemInput, unknown, ItemValues>, defaultValues: defaults });
+  const form = useForm<ItemInput, unknown, ItemValues>({ resolver: zodResolver(schema), defaultValues: defaults });
   useFormReset(form, defaults, [item?.id, item?.rowVersion]);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -270,7 +270,7 @@ export function ItemForm({
           volumeM3: fromRo(rest.volumeM3),
           cnCode: rest.cnCode === null ? null : rest.cnCode.replace(/ /g, ''),
           uoms: exceptionValues.map((u) => ({ ...u, factorToBase: fromRo(u.factorToBase) ?? '0', isBase: false })),
-          properties: fromFormProps(definitions, props as Record<string, PropInput>),
+          properties: fromFormProps(definitions, props),
         });
         form.reset(form.getValues());
         guard.markClean();
@@ -585,21 +585,17 @@ function ItemProperties({
                   .map((o) => ({ value: String(o.id), text: o.label }));
                 switch (definition.dataType) {
                   case DataType.Bool:
-                    return <SwitchField key={definition.id} control={control} name={name as never} label={label} />;
+                    return <SwitchField key={definition.id} control={control} name={name} label={label} />;
                   case DataType.List:
-                    return (
-                      <SelectField key={definition.id} control={control} name={name as never} label={label} options={options} allowEmpty={t('common.none')} />
-                    );
+                    return <SelectField key={definition.id} control={control} name={name} label={label} options={options} allowEmpty={t('common.none')} />;
                   case DataType.MultiList:
-                    return <MultiSelectField key={definition.id} control={control} name={name as never} label={label} options={options} />;
+                    return <MultiSelectField key={definition.id} control={control} name={name} label={label} options={options} />;
                   case DataType.User:
-                    return (
-                      <SelectField key={definition.id} control={control} name={name as never} label={label} options={users} allowEmpty={t('common.none')} />
-                    );
+                    return <SelectField key={definition.id} control={control} name={name} label={label} options={users} allowEmpty={t('common.none')} />;
                   case DataType.Date:
-                    return <DateField key={definition.id} control={control} name={name as never} label={label} />;
+                    return <DateField key={definition.id} control={control} name={name} label={label} />;
                   default:
-                    return <TextField key={definition.id} control={control} name={name as never} label={label} />;
+                    return <TextField key={definition.id} control={control} name={name} label={label} />;
                 }
               })}
           </div>

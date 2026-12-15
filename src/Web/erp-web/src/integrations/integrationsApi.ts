@@ -139,7 +139,7 @@ export function useAnafRequests(filter: { readonly from?: string; readonly to?: 
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET('/api/integrations/anaf/requests', {
-          params: { query: { ...rangeQuery(filter), ...(filter.status === undefined ? {} : { status: filter.status as AnafRequestRow['status'] }) } },
+          params: { query: { ...rangeQuery(filter), ...(filter.status === undefined ? {} : { status: filter.status }) } },
           signal,
         }),
       ),

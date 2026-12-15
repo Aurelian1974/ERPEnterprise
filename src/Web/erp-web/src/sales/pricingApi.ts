@@ -193,8 +193,8 @@ export function changePct(oldPrice: number | null | undefined, newPrice: number)
 /** Descrierea unei reguli de rotunjire pentru un nivel din lant: pasul, terminatia si sensul. */
 export function roundingText(level: Pick<PriceChainLevel, 'roundingStep' | 'roundingEnding' | 'roundingDirection'>): string | null {
   if (level.roundingStep == null) return null;
-  const step = String(level.roundingStep).replace('.', ',');
-  const ending = level.roundingEnding == null ? '' : ` / ,${String(level.roundingEnding).split('.')[1] ?? '00'}`;
+  const step = level.roundingStep.replace('.', ',');
+  const ending = level.roundingEnding == null ? '' : ` / ,${level.roundingEnding.split('.')[1] ?? '00'}`;
   const arrow = level.roundingDirection === Direction.up ? '↑' : level.roundingDirection === Direction.down ? '↓' : '≈';
   return `${step}${ending} ${arrow}`;
 }

@@ -272,8 +272,8 @@ function OperationLines({ document }: { readonly document: InUseOperation }) {
                   <td>
                     <span className="mono">{r.variantCode}</span> {r.itemName}
                   </td>
-                  <td className="num">{String(r.qty).replace('.', ',')}</td>
-                  <td className="num">{String(r.unitPrice).replace('.', ',')}</td>
+                  <td className="num">{r.qty.replace('.', ',')}</td>
+                  <td className="num">{r.unitPrice.replace('.', ',')}</td>
                   <td className="num">{money(r.amount)}</td>
                 </tr>
               ))}
@@ -299,8 +299,8 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
     lineNumber: l.lineNumber,
     recordId: l.inUseRecordId,
     label: `${l.itemCode} · ${l.itemName}${l.individualNumber == null ? '' : ` (${l.individualNumber})`}`,
-    available: String(l.recordQuantity),
-    quantity: String(l.quantity),
+    available: l.recordQuantity,
+    quantity: l.quantity,
     toEmployeeId: l.toEmployeeId ?? null,
     toLocationId: l.toLocationId ?? null,
     fromLocationId: l.fromLocationId,
@@ -309,7 +309,7 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
     treatment: l.treatment ?? null,
     chargeEmployeeId: l.chargeEmployeeId ?? null,
     chargePartner: l.chargePartnerId == null ? null : { id: l.chargePartnerId, name: l.chargePartnerName ?? '' },
-    chargeAmount: l.chargeAmount == null ? '' : String(l.chargeAmount),
+    chargeAmount: l.chargeAmount == null ? '' : l.chargeAmount,
     dueDate: l.dueDate ?? '',
     decisionRef: l.decisionRef ?? '',
   })),
@@ -319,8 +319,8 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
     itemVariantId: r.itemVariantId,
     label: `${r.variantCode} · ${r.itemName}`,
     uomCode: '',
-    qty: String(r.qty).replace('.', ','),
-    unitPrice: String(r.unitPrice).replace('.', ','),
+    qty: r.qty.replace('.', ','),
+    unitPrice: r.unitPrice.replace('.', ','),
   })),
 });
 
@@ -376,8 +376,8 @@ function OperationForm({
           lineNumber: next,
           recordId: r.id,
           label: `${r.itemCode} · ${r.itemName}${r.individualNumber == null ? '' : ` (${r.individualNumber})`}`,
-          available: String(r.quantity),
-          quantity: String(r.quantity),
+          available: r.quantity,
+          quantity: r.quantity,
           toEmployeeId: null,
           toLocationId: null,
           fromLocationId: r.locationId,
@@ -529,7 +529,7 @@ function OperationForm({
                 {t(draft.kind === 2 ? 'fa.inuse.op.storage' : 'fa.inuse.location')}
                 <select className="cell-input" value={l.toLocationId ?? ''} onChange={(e) => setLine(l.lineNumber, { toLocationId: idOf(e.target.value) })}>
                   <option value="">—</option>
-                  {(draft.kind === 2 ? lookups.locations.filter((x) => x.isInUseStorage === true) : lookups.locations).map((x) => (
+                  {(draft.kind === 2 ? lookups.locations.filter((x) => x.isInUseStorage) : lookups.locations).map((x) => (
                     <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>
                   ))}
                 </select>

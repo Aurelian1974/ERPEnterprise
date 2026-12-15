@@ -12,8 +12,8 @@ let permissions = ['Intg.Message.View', 'Intg.Message.Retry'];
 
 vi.mock('../api/client', () => ({
   api: {
-    GET: (path: string, init: unknown) => get(path, init),
-    POST: (path: string, init: unknown) => post(path, init),
+    GET: (path: string, init: unknown) => get(path, init) as unknown,
+    POST: (path: string, init: unknown) => post(path, init) as unknown,
   },
 }));
 

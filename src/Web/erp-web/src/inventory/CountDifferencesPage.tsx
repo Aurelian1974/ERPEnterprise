@@ -126,7 +126,7 @@ export function CountDifferencesPage() {
                           parts.map((p) => <span key={p.key} className="pill ok">{`${t(p.key)} ${qtyToRo(p.qty)}`}</span>)
                         )}
                         {pending && <span className="pill warn">{t('inv.diff.unsettled', { qty: qtyToRo(d.unsettledQty) })}</span>}
-                        {d.isDepreciationProposal === true && <span className="pill violet">{t('inv.diff.depreciation')}</span>}
+                        {d.isDepreciationProposal && <span className="pill violet">{t('inv.diff.depreciation')}</span>}
                       </td>
                     </tr>
                   );
@@ -364,10 +364,10 @@ function SettleForm({ countId, difference, editable }: { readonly countId: numbe
         </div>
       )}
       {!minus && <p className="muted small">{t(d.isForeignSerial ? 'inv.diff.foreignHint' : 'inv.diff.plusHint')}</p>}
-      {(editable || d.isDepreciationProposal === true) && (
+      {(editable || d.isDepreciationProposal) && (
         <div className="form-grid">
           <h3>{t('inv.diff.depreciation')}</h3>
-          {d.isDepreciationProposal === true ? (
+          {d.isDepreciationProposal ? (
             <button type="button" className="btn ghost" disabled={!editable} onClick={() => void depreciation(false)}>
               {t('inv.diff.removeDepreciation')}
             </button>

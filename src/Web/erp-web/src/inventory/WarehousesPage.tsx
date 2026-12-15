@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
@@ -450,7 +450,7 @@ function WarehouseForm({
   const locked = warehouse?.hasMovements === true;
   const defaults = useMemo(() => defaultsFor(warehouse), [warehouse]);
   const form = useForm<WarehouseInput, unknown, WarehouseValues>({
-    resolver: zodResolver(warehouseSchema) as Resolver<WarehouseInput, unknown, WarehouseValues>,
+    resolver: zodResolver(warehouseSchema),
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [warehouse?.id, warehouse?.rowVersion]);

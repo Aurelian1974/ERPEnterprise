@@ -8,7 +8,7 @@ const get = vi.fn();
 const put = vi.fn();
 
 vi.mock('../api/client', () => ({
-  api: { GET: (path: string, init: unknown) => get(path, init), PUT: (path: string, init: unknown) => put(path, init) },
+  api: { GET: (path: string, init: unknown) => get(path, init) as unknown, PUT: (path: string, init: unknown) => put(path, init) as unknown },
 }));
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });

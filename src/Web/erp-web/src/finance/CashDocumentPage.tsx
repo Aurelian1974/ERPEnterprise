@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router';
-import { Controller, useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -302,7 +302,7 @@ function CashDocumentForm({
     [document, initialKind, accountId, day, lookups.operationTypes, prefill],
   );
   const form = useForm<DocumentInput, unknown, DocumentValues>({
-    resolver: zodResolver(documentSchema) as Resolver<DocumentInput, unknown, DocumentValues>,
+    resolver: zodResolver(documentSchema),
     defaultValues: defaults,
   });
   const guard = useUnsavedChanges(form.formState.isDirty);

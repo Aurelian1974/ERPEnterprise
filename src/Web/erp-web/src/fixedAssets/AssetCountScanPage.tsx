@@ -477,7 +477,7 @@ function ScanRow({
       : line.lineKind === 2
         ? `${Number(line.foundQuantity ?? 0).toLocaleString('ro-RO')} / ${Number(line.expectedQuantity).toLocaleString('ro-RO')}`
         : t('fa.scan.foundState') + (line.condition !== null ? ` · ${t(conditionKey(line.condition))}` : '');
-  const renewal = line.labelRenewal === true ? ` · ${t('fa.scan.labelRenewalState')}` : '';
+  const renewal = line.labelRenewal ? ` · ${t('fa.scan.labelRenewalState')}` : '';
   const mark = !scanned ? 'neg' : here && !elsewhere ? 'pos' : 'warn';
   return (
     <li className="scan-row">
@@ -511,12 +511,7 @@ function ScanRow({
           </div>
           {/* Plan 5.1 (E9b): și obiectul de inventar pe bucată (poziția cu un singur exemplar). */}
           {(line.lineKind === 1 || (line.lineKind === 2 && Number(line.expectedQuantity) === 1)) && (
-            <button
-              type="button"
-              className="btn small"
-              disabled={line.labelRenewal === true}
-              onClick={() => onRecord({ code: line.labelCode, labelRenewal: true })}
-            >
+            <button type="button" className="btn small" disabled={line.labelRenewal} onClick={() => onRecord({ code: line.labelCode, labelRenewal: true })}>
               {t('fa.scan.labelRenewal')}
             </button>
           )}

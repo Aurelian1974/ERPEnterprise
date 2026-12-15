@@ -11,7 +11,7 @@ const saveCompany = vi.fn();
 
 vi.mock('./orgApi', async (original) => ({
   ...(await original<typeof import('./orgApi')>()),
-  orgApi: { saveCompany: (body: unknown) => saveCompany(body) },
+  orgApi: { saveCompany: (body: unknown) => saveCompany(body) as unknown },
 }));
 
 // Toast-ul Syncfusion, ca in Notifier.test.tsx: in jsdom ramane doar regiunea role="status".

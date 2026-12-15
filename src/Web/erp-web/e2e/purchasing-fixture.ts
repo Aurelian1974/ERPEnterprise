@@ -203,6 +203,6 @@ export async function validatedReceipt(page: Page, data: PurchasingData, qty: nu
   const validated = await page.request.post(`/api/purchasing/receipts/${id}/validate`, { headers });
   expect(validated.ok(), await validated.text()).toBeTruthy();
   const detail = await page.request.get(`/api/purchasing/receipts/${id}`, { headers });
-  const lines = ((await detail.json()) as { lines: { uomId: number; netAmountRon: number; vatAmountRon: number }[] }).lines;
+  const lines = ((await detail.json()) as { lines: { uomId: number; netAmountRon: string; vatAmountRon: string }[] }).lines;
   return { id, lines };
 }

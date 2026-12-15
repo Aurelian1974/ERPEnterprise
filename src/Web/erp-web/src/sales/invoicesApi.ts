@@ -342,7 +342,7 @@ export const invoicesApi = {
     return unwrap(
       await api.POST('/api/sales/invoices/{id}/e-invoice/response', {
         ...byId(id),
-        body: { invoiceId: id, status: status as S['SalesEInvoiceStatus'], uploadIndex, messages: messages === null ? null : [...messages] },
+        body: { invoiceId: id, status: status, uploadIndex, messages: messages === null ? null : [...messages] },
       }),
     );
   },

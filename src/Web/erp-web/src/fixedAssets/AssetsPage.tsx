@@ -532,7 +532,7 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
           </button>
         </div>
       )}
-      {asset.isProperty === true && <PropertyVatSection key={asset.rowVersion} asset={asset} />}
+      {asset.isProperty && <PropertyVatSection key={asset.rowVersion} asset={asset} />}
     </>
   );
 }

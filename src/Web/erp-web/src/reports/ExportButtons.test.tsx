@@ -10,7 +10,7 @@ describe('exportul rapoartelor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'PDF' }));
     await userEvent.click(screen.getByRole('button', { name: 'CSV' }));
     await userEvent.click(screen.getByRole('button', { name: 'Excel' }));
-    expect(onExport.mock.calls.map((c) => c[0])).toEqual(['Pdf', 'Csv', 'Excel']);
+    expect(onExport.mock.calls.map((c) => c[0] as unknown)).toEqual(['Pdf', 'Csv', 'Excel']);
   });
 
   it('nu exportă cât timp o operație e în curs', () => {

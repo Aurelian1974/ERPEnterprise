@@ -1064,7 +1064,7 @@ function toSavePlan(d: PlanDraft, id: number | null, rowVersion: string | null):
     partnerId: d.partner?.id ?? 0,
     contractRef: text(d.contractRef),
     currencyCode: d.currencyCode.trim().toUpperCase(),
-    frequency: d.frequency as SavePlan['frequency'],
+    frequency: d.frequency,
     intervalCount: d.frequency === Frequency.everyN ? Number(d.intervalCount) : 1,
     billingDay: Number(d.billingDay),
     billingMode: d.billingMode,

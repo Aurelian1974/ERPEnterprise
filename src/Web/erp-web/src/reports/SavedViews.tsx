@@ -94,7 +94,7 @@ export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>)
     if (current?.id === null || current === undefined) return;
     setError(undefined);
     try {
-      await remove.mutateAsync(current.id as number);
+      await remove.mutateAsync(current.id);
       setPicked(null);
       setEditing(false);
       notify(t('reports.views.deleted'));
@@ -113,7 +113,7 @@ export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>)
         <select value={selected ?? ''} onChange={(e) => choose(e.target.value === '' ? null : Number(e.target.value))}>
           <option value="">{t('reports.views.none')}</option>
           {list.map((v) => (
-            <option key={v.id} value={v.id as number}>
+            <option key={v.id} value={v.id}>
               {v.name}
               {v.isDefault ? ` ★` : ''}
               {v.isOwner ? '' : ` (${v.ownerName})`}
@@ -178,7 +178,7 @@ export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>)
         </span>
       )}
       <ErrorBanner message={error} />
-      {owned && canSchedule && scheduling && current?.id !== null && current !== undefined && <ReportSchedules viewId={current.id as number} />}
+      {owned && canSchedule && scheduling && current?.id !== null && current !== undefined && <ReportSchedules viewId={current.id} />}
     </div>
   );
 }

@@ -84,7 +84,7 @@ export function TextField<T extends FieldValues>({
             <TextBoxComponent
               id={id}
               type={password === true ? 'password' : 'text'}
-              value={(field.value as string | null | undefined) ?? ''}
+              value={field.value ?? ''}
               input={(args: { value: string }) => field.onChange(upper === true ? args.value.toUpperCase() : args.value)}
               blur={field.onBlur}
               enabled={disabled !== true}
@@ -128,7 +128,7 @@ export function DateField<T extends FieldValues>({
           <DateInput
             id={id}
             format={format}
-            value={field.value as string | null | undefined}
+            value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}
             {...(disabled === undefined ? {} : { disabled })}
@@ -167,7 +167,7 @@ export function NumberField<T extends FieldValues>({
         <Shell id={id} label={label} error={fieldState.error?.message} className={className}>
           <NumericTextBoxComponent
             id={id}
-            value={field.value as number}
+            value={field.value}
             format={grouping ? 'n0' : '0'}
             decimals={0}
             validateDecimalOnType
@@ -220,10 +220,10 @@ export function SelectField<T extends FieldValues>({
             value={field.value === null || field.value === undefined ? '' : String(field.value)}
             placeholder={t('common.select')}
             allowFiltering={data.length > 10}
-            select={(args: { itemData: { value?: unknown } | null }) => {
+            select={(args: { itemData: { value?: string | null } | null }) => {
               // „select” vine doar din alegerea utilizatorului (mouse sau tastatura); „change” apare si la relegarea listei.
               const raw = args.itemData?.value;
-              const value = raw === undefined || raw === null || raw === '' ? null : String(raw);
+              const value = raw === undefined || raw === null || raw === '' ? null : raw;
               field.onChange(numeric === true && value !== null ? Number(value) : value);
             }}
             enabled={disabled !== true}
@@ -260,7 +260,7 @@ export function MultiSelectField<T extends FieldValues>({
             id={id}
             dataSource={data as unknown as { [key: string]: object }[]}
             fields={{ text: 'text', value: 'value' }}
-            value={(field.value as string[] | null | undefined) ?? []}
+            value={field.value ?? []}
             mode="Box"
             placeholder={t('common.select')}
             change={(args: { value: unknown }) => field.onChange(Array.isArray(args.value) ? args.value.map(String) : [])}

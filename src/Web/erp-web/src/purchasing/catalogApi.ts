@@ -93,7 +93,7 @@ export const catalogApi = {
   async deleteUom(id: number) {
     return unwrap(await api.DELETE('/api/purchasing/supplier-uom-maps/{id}', { params: { path: { id } } }));
   },
-  async template() {
+  async template(this: void) {
     return unwrap(await api.GET('/api/purchasing/supplier-items/import-template'));
   },
   async importFile(body: components['schemas']['ImportSupplierCatalog']) {

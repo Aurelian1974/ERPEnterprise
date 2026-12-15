@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
-import { useForm, useWatch, type DefaultValues, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from 'react-hook-form';
+import { useForm, useWatch, type DefaultValues, type FieldValues, type Path, type PathValue, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -206,7 +206,7 @@ export function GroupForm({
     <FormShell
       title={<h2 className="form-title">{group?.name ?? t('org.newGroup')}</h2>}
       error={save.error}
-      onSubmit={form.handleSubmit((v) => save.submit(v), save.invalid)}
+      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
       footer={<Footer onCancel={() => (group === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
     >
       <div className="grid g3">
@@ -248,7 +248,7 @@ export const companySchema = z
     postalCode: optionalText,
     phone: optionalPhone,
     email: optionalEmail,
-    defaultPrecisionPolicyId: z.number({ message: t('common.required') }),
+    defaultPrecisionPolicyId: z.number({ error: t('common.required') }),
     includeInConsolidation: z.boolean(),
     isActive: z.boolean(),
   })
@@ -316,7 +316,7 @@ export function CompanyForm({
           isActive: company.isActive,
         };
   const form = useForm<CompanyInput, unknown, CompanyValues>({
-    resolver: zodResolver(companySchema) as Resolver<CompanyInput, unknown, CompanyValues>,
+    resolver: zodResolver(companySchema),
     defaultValues: defaults as DefaultValues<CompanyInput>,
   });
   useFormReset(form, defaults, [company?.id, company?.rowVersion]);
@@ -355,7 +355,7 @@ export function CompanyForm({
   return (
     <FormShell
       error={save.error}
-      onSubmit={form.handleSubmit((v) => save.submit(v), save.invalid)}
+      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
       footer={<Footer info={info} onCancel={() => (company === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
     >
       {company === undefined && <h2 className="form-title">{t('org.newCompany')}</h2>}
@@ -518,7 +518,7 @@ export function BranchForm({
           isDesignatedSeat: branch.isDesignatedSeat,
         };
   const form = useForm<BranchInput, unknown, BranchValues>({
-    resolver: zodResolver(branchSchema) as Resolver<BranchInput, unknown, BranchValues>,
+    resolver: zodResolver(branchSchema),
     defaultValues: defaults as DefaultValues<BranchInput>,
   });
   useFormReset(form, defaults, [branchId, branch?.rowVersion]);
@@ -556,7 +556,7 @@ export function BranchForm({
         </h2>
       }
       error={save.error}
-      onSubmit={form.handleSubmit((v) => save.submit(v), save.invalid)}
+      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
       footer={<Footer onCancel={() => (branch === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
       after={after}
     >
@@ -610,7 +610,7 @@ export const locationSchema = z
     name: required.max(200),
     branchId: z.number().nullable(),
     locationType: z
-      .number({ message: t('common.required') })
+      .number({ error: t('common.required') })
       .int()
       .min(1)
       .max(6),
@@ -687,7 +687,7 @@ export function LocationForm({
           isInUseStorage: location.isInUseStorage,
         };
   const form = useForm<LocationInput, unknown, LocationValues>({
-    resolver: zodResolver(locationSchema) as Resolver<LocationInput, unknown, LocationValues>,
+    resolver: zodResolver(locationSchema),
     defaultValues: defaults as DefaultValues<LocationInput>,
   });
   useFormReset(form, defaults, [locationId, location?.rowVersion]);
@@ -706,7 +706,7 @@ export function LocationForm({
     <FormShell
       title={<h2 className="form-title">{location?.name ?? t('org.newLocation')}</h2>}
       error={save.error}
-      onSubmit={form.handleSubmit((v) => save.submit(v), save.invalid)}
+      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
       footer={<Footer onCancel={() => (location === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
       after={after}
     >

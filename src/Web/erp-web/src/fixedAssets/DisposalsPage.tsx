@@ -271,7 +271,7 @@ function Charges({ document }: { readonly document: Disposal }) {
             <td className="mono">{document.lines.find((l) => l.assetId === c.assetId)?.inventoryNumber ?? ''}</td>
             <td>
               {t(treatmentKey(c.treatment))}
-              {c.isCalamity === true ? ` · ${t('fa.imf.calamity')}` : ''}
+              {c.isCalamity ? ` · ${t('fa.imf.calamity')}` : ''}
             </td>
             <td>{c.employeeName ?? c.partnerName ?? '—'}</td>
             <td className="num">{c.amount == null ? '—' : money(c.amount)}</td>

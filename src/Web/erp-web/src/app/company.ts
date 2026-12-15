@@ -11,7 +11,7 @@ function read(): number | undefined {
 let current = read();
 
 export const companyStore = {
-  get(): number | undefined {
+  get(this: void): number | undefined {
     return current;
   },
   set(companyId: number | undefined): void {
@@ -26,7 +26,7 @@ export const companyStore = {
     }
     listeners.forEach((listener) => listener());
   },
-  subscribe(listener: () => void): () => void {
+  subscribe(this: void, listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },

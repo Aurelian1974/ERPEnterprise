@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { Controller, useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -224,7 +224,7 @@ export function UserForm({
   const isNew = user === undefined;
   const schema = useMemo(() => userSchema(lookups.externalAccessMaxMonths), [lookups.externalAccessMaxMonths]);
   const defaults = useMemo(() => defaultsFor(user, lookups), [user, lookups]);
-  const form = useForm<UserInput, unknown, UserValues>({ resolver: zodResolver(schema) as Resolver<UserInput, unknown, UserValues>, defaultValues: defaults });
+  const form = useForm<UserInput, unknown, UserValues>({ resolver: zodResolver(schema), defaultValues: defaults });
   useFormReset(form, defaults, [user?.id, user?.rowVersion]);
   const roles = useFieldArray({ control: form.control, name: 'roles' });
   const queryClient = useQueryClient();

@@ -55,7 +55,7 @@ export function searchQuery(criteria: UserCriteria): SearchQuery {
     ['Page', criteria.page],
     ['PageSize', PAGE_SIZE],
   ];
-  return Object.fromEntries(entries.filter(([, value]) => value !== undefined)) as SearchQuery;
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
 }
 
 export function useUsers(criteria: UserCriteria) {

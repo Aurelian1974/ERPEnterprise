@@ -68,7 +68,7 @@ export function SearchPicker({
     [find],
   );
   const changed = (args: ChangeEventArgs) => {
-    if (args.isInteracted !== true) {
+    if (!args.isInteracted) {
       return;
     }
     const item = args.itemData as unknown as PickItem | null;

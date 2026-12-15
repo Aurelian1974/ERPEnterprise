@@ -225,7 +225,7 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
           </select>
         );
       case DataType.MultiList: {
-        const chosen = Array.isArray(raw) ? raw : [];
+        const chosen = raw === undefined || typeof raw === 'string' ? [] : raw;
         return (
           <span className="chips-row">
             {options.map((o) => (

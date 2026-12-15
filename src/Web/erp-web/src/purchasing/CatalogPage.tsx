@@ -676,7 +676,7 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
         : {
             id: m.id,
             code: m.supplierUomCode,
-            variant: m.itemVariantId === null ? undefined : { id: m.itemVariantId, label: `${m.variantCode ?? ''}` },
+            variant: m.itemVariantId === null ? undefined : { id: m.itemVariantId, label: m.variantCode ?? '' },
             uomId: m.uomId,
             rowVersion: m.rowVersion,
           },

@@ -23,7 +23,6 @@ import {
   statusPills,
   totalsByAccount,
   type ProposalDetail,
-  type ProposalItem,
 } from './paymentProposalApi';
 import { useTreasuryAccounts } from './treasuryApi';
 
@@ -61,7 +60,7 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
         await api.GET('/api/finance/payment-proposals', {
           params: {
             query: {
-              ...(mode === 'pending' ? { pendingForMe: true } : status === undefined ? {} : { status: status as ProposalItem['status'] }),
+              ...(mode === 'pending' ? { pendingForMe: true } : status === undefined ? {} : { status: status }),
             },
           },
         }),

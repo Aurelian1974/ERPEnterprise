@@ -13,12 +13,12 @@ const saveBlob = vi.fn();
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 vi.mock('../api/client', () => ({
-  api: { POST: (path: string, init: unknown) => post(path, init) },
+  api: { POST: (path: string, init: unknown) => post(path, init) as unknown },
 }));
 
 vi.mock('../api/download', () => ({
   downloadFile: vi.fn(),
-  saveBlob: (blob: Blob, name: string) => saveBlob(blob, name),
+  saveBlob: (blob: Blob, name: string) => saveBlob(blob, name) as unknown,
 }));
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
@@ -72,7 +72,7 @@ describe('XmlValidationPage (i4-01)', () => {
     await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(pdf, 'FA-1-nevalidat.pdf'));
     expect(post).toHaveBeenCalledWith(
       '/api/integrations/anaf/xml/pdf',
-      expect.objectContaining({ body: expect.objectContaining({ standard: 1, validate: false }) }),
+      expect.objectContaining({ body: expect.objectContaining({ standard: 1, validate: false }) as unknown }),
     );
   });
 

@@ -10,7 +10,7 @@ const get = vi.fn();
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 vi.mock('../api/client', () => ({
-  api: { GET: (path: string, init: unknown) => get(path, init), POST: vi.fn(), PUT: vi.fn() },
+  api: { GET: (path: string, init: unknown) => get(path, init) as unknown, POST: vi.fn(), PUT: vi.fn() },
 }));
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });

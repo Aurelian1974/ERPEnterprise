@@ -24,7 +24,7 @@ Regulile sunt împărțite pe subiecte, în fișiere de cel mult 150 de linii, �
 
 Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [jurnalul modificărilor](CHANGELOG.md); bibliografia verificată, în [surse](SURSE.md); forma unei reguli în fișierele pe subiecte, în [șablon](_SABLON.md).
 
-[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md), [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md), [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) , [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md) și [raportul probei cu defecte plantate](RAPORT-PROBA-REVIZUIRE.md) (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
+[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md), [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md), [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) , [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md), [raportul probei cu defecte plantate](RAPORT-PROBA-REVIZUIRE.md) și [măsurarea regulilor ESLint cu tipuri](RAPORT-MASURARE-ESLINT.md) (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
 
 ## Stare și istoric
 
@@ -41,6 +41,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 15.12.2026 | [Modificări după bibliografia React](CHANGELOG.md#modificări-după-bibliografia-react-din-15122026) (Claude): surse la `UI-03a` și `UI-01`; forma excepției ESLint, verificată automat; listele de căutare prin `useQuery`; regulile noi `UI-19`–`UI-21` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Domeniul ERP și sursele fiscale](CHANGELOG.md#domeniul-erp-și-sursele-fiscale-din-15122026) (Claude): hărțile de audit, numerotare și concurență; `TST-06` precizată pentru e-Factura; regulile noi `NET-29`, `NET-30` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Modificări după proba revizuirii](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026) (Claude): criteriile cu test de integrare și secțiunile noi ale raportului de revizuire, severitățile confirmate, limita verificării la `UI-03b` | Validat de Aurelian, 15.12.2026 (decizia DS26) |
+| 15.12.2026 | [Regulile ESLint cu informații de tip](CHANGELOG.md#regulile-eslint-cu-informații-de-tip-din-15122026) (Claude): `UI-01` descrie configurarea cu `recommended-type-checked` și hook-ul fără tipuri | Validat de Aurelian, 15.12.2026 (decizia DS27) |
 
 ## Cum se aplică
 

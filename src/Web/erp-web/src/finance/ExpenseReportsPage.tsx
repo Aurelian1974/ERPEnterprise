@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
-import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -235,7 +235,7 @@ function ReportForm({
           },
     [report],
   );
-  const form = useForm<Input, unknown, Values>({ resolver: zodResolver(schema) as Resolver<Input, unknown, Values>, defaultValues: defaults });
+  const form = useForm<Input, unknown, Values>({ resolver: zodResolver(schema), defaultValues: defaults });
   const guard = useUnsavedChanges(form.formState.isDirty);
   const { fields: lines, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
   const employeeId = useWatch({ control: form.control, name: 'employeeId' });

@@ -315,9 +315,9 @@ const linesOf = (document: ValueChange | undefined): RevaluationLineDraft[] =>
     assetId: l.assetId,
     inventoryNumber: l.inventoryNumber,
     name: l.assetName,
-    fairValue: l.recoverableValue == null ? '' : String(l.recoverableValue),
+    fairValue: l.recoverableValue == null ? '' : l.recoverableValue,
     remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths),
-    replacementCost: l.replacementCost == null ? '' : String(l.replacementCost),
+    replacementCost: l.replacementCost == null ? '' : l.replacementCost,
   }));
 
 /** Ciorna reevaluarii (MVM-REV): antetul si, pe fisa, valoarea justa din raport si durata ramasa noua (optionala). */

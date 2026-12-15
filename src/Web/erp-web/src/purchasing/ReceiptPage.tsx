@@ -119,9 +119,9 @@ const nz = (text: string) => (text.trim() === '' ? null : text.trim());
 
 function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
   return {
-    counted: String(line.countedQty).replace('.', ','),
-    refused: String(line.refusedQty).replace('.', ','),
-    price: String(line.unitPrice).replace('.', ','),
+    counted: line.countedQty.replace('.', ','),
+    refused: line.refusedQty.replace('.', ','),
+    price: line.unitPrice.replace('.', ','),
     reason: line.overToleranceReason ?? '',
     closeRest: line.closeSourceRemainder,
     tracking: receipt.tracking
@@ -129,7 +129,7 @@ function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
       .map((x) => ({
         key: newKey(),
         seq: x.seq,
-        qty: String(x.qty).replace('.', ','),
+        qty: x.qty.replace('.', ','),
         lot: x.lotCode ?? '',
         production: x.productionDate ?? '',
         expiry: x.expiryDate ?? '',
@@ -257,7 +257,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
     await queryClient.invalidateQueries({ queryKey: returnKeys.all });
     void navigate(`/achizitii/retururi/${saved.id}`);
   };
-  const canRecount = counting === false && h.isBlind && !h.recountUsed && h.status === ReceiptStatus.draft && diffLines.length > 0;
+  const canRecount = !counting && h.isBlind && !h.recountUsed && h.status === ReceiptStatus.draft && diffLines.length > 0;
 
   return (
     <div className="page wide purchasing-page">
@@ -860,7 +860,7 @@ function DiscrepanciesTab({
             lineId: d.lineId,
             kind: d.kind,
             qty: d.qty,
-            decision: current(d).decision as DiscrepancyInput['decision'],
+            decision: current(d).decision,
             reasonId: d.reasonId,
             notes: nz(current(d).notes),
           })),

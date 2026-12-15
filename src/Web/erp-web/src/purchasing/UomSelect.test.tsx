@@ -29,7 +29,7 @@ describe('UomSelect', () => {
     const onChange = vi.fn();
     render(<UomSelect itemId={10} value={null} onChange={onChange} label="UM" />);
     expect(onChange).toHaveBeenCalledWith(5);
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('5');
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('5');
   });
 
   it('nu schimbă unitatea deja aleasă', () => {

@@ -16,8 +16,8 @@ const post = vi.fn();
 
 vi.mock('../api/client', () => ({
   api: {
-    GET: (path: string, init: unknown) => get(path, init),
-    POST: (path: string, init: unknown) => post(path, init),
+    GET: (path: string, init: unknown) => get(path, init) as unknown,
+    POST: (path: string, init: unknown) => post(path, init) as unknown,
     PUT: vi.fn(),
   },
 }));
@@ -40,7 +40,7 @@ const line = (id: number, partnerId: number, doc: string, amount: string, status
   treasuryCurrencyCode: 'RON',
   priority: 3,
   warnings: [],
-  lineStatus: status as ProposalLine['lineStatus'],
+  lineStatus: status,
   rejectReason: null,
   paymentOrderId: null,
   paymentOrderNumber: null,
@@ -59,7 +59,7 @@ const proposal = (status: number, over: Partial<ProposalDetail> = {}): ProposalD
   requiredApprovalLevel: 2,
   currentApprovalLevel: 1,
   submissionNo: 1,
-  status: status as ProposalDetail['status'],
+  status: status,
   lastApproverId: null,
   returnReason: null,
   submittedAt: null,

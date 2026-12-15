@@ -41,7 +41,7 @@ export function searchQuery(criteria: EmployeeCriteria): SearchQuery {
     ['Page', criteria.page],
     ['PageSize', PAGE_SIZE],
   ];
-  return Object.fromEntries(entries.filter(([, value]) => value !== undefined)) as SearchQuery;
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
 }
 
 export function useEmployees(criteria: EmployeeCriteria) {

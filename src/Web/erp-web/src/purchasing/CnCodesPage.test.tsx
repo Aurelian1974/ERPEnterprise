@@ -8,7 +8,7 @@ import { CnCodesPage } from './ImportPages';
 const get = vi.fn();
 
 vi.mock('../api/client', () => ({
-  api: { GET: (path: string, init: unknown) => get(path, init) },
+  api: { GET: (path: string, init: unknown) => get(path, init) as unknown },
 }));
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });

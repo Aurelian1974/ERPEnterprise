@@ -266,7 +266,7 @@ function EstimateLines({ document, options }: { readonly document: ValueChange; 
                 <td className="num">{l.remainingLifeMonths ?? '—'}</td>
                 <td>{l.newDepreciationProfileId == null ? '—' : nameOf(options.profiles, l.newDepreciationProfileId)}</td>
                 <td className="num">{l.newSalvageValue == null ? '—' : money(l.newSalvageValue)}</td>
-                <td className="num">{l.newUnitsTotal == null ? '—' : String(l.newUnitsTotal).replace('.', ',')}</td>
+                <td className="num">{l.newUnitsTotal == null ? '—' : l.newUnitsTotal.replace('.', ',')}</td>
               </>
             )}
           </tr>
@@ -329,8 +329,8 @@ const linesOf = (document: ValueChange | undefined): EstimateLineDraft[] =>
     bookCode: l.bookCode ?? 'BOOK',
     remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths),
     profileId: l.newDepreciationProfileId ?? null,
-    salvage: l.newSalvageValue == null ? '' : String(l.newSalvageValue),
-    units: l.newUnitsTotal == null ? '' : String(l.newUnitsTotal),
+    salvage: l.newSalvageValue == null ? '' : l.newSalvageValue,
+    units: l.newUnitsTotal == null ? '' : l.newUnitsTotal,
     groupId: l.newAssetGroupId ?? null,
     classificationId: l.newClassificationId ?? null,
     cause: l.reclassCause ?? null,

@@ -7,7 +7,9 @@ import { RetentionSettings } from './RetentionSettings';
 const get = vi.fn();
 const put = vi.fn();
 
-vi.mock('../api/client', () => ({ api: { GET: (path: string, init: unknown) => get(path, init), PUT: (path: string, init: unknown) => put(path, init) } }));
+vi.mock('../api/client', () => ({
+  api: { GET: (path: string, init: unknown) => get(path, init) as unknown, PUT: (path: string, init: unknown) => put(path, init) as unknown },
+}));
 vi.mock('@syncfusion/ej2-react-notifications', () => ({ ToastComponent: () => null }));
 
 const defaults = { outboxDays: 30, idempotencyHours: 24, loginEventDays: 365, readNotificationDays: 90, reportAttachmentDays: 30 };

@@ -51,7 +51,7 @@ export function CityField<T extends FieldValues & AddressFields>({
       }
     }
     previousCounty.current = county;
-    previousCode.current = form.getValues('citySirutaCode' as Path<T>) as number | null | undefined;
+    previousCode.current = form.getValues('citySirutaCode' as Path<T>);
   }, [form, county, code, siruta]);
 
   return siruta ? (
@@ -99,7 +99,7 @@ function SirutaSelect<T extends FieldValues & AddressFields>({
       void searchCities(county, args.text).then(
         (list) => {
           list.forEach((c) => known.current.set(c.sirutaCode, c));
-          args.updateData(options(list) as unknown as { [key: string]: object }[]);
+          args.updateData(options(list));
         },
         () => args.updateData([]),
       );
@@ -115,7 +115,7 @@ function SirutaSelect<T extends FieldValues & AddressFields>({
       </label>
       <DropDownListComponent
         id={id}
-        dataSource={data as unknown as { [key: string]: object }[]}
+        dataSource={data}
         fields={{ text: 'text', value: 'value' }}
         value={value === null ? null : String(value)}
         placeholder={t('city.choose')}

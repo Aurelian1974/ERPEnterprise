@@ -1,5 +1,6 @@
 // Hook PostToolUse (Edit|Write) pentru Claude Code: dupa modificarea unui .ts/.tsx din src/Web/erp-web, ruleaza ESLint pe fisierul acela
-// (aceleasi reguli ca `npm run lint` din ci-web.yml). Fara probleme: tacut. Cu probleme: codul 2 si iesirea ESLint pe stderr, pe care Claude o
+// cu regulile fara informatii de tip (eslint.fast.config.js: circa 2 secunde pe fisier; decizia DS27). Regulile cu tipuri din `npm run lint`
+// se verifica la commit, la revizuirea pasului si in ci-web.yml. Fara probleme: tacut. Cu probleme: codul 2 si iesirea ESLint pe stderr, pe care Claude o
 // primeste si o corecteaza imediat, nu abia la hook-ul pre-commit sau in CI.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -28,7 +29,7 @@ if (relative.startsWith('..') || path.isAbsolute(relative) || !/\.(ts|tsx)$/.tes
 const eslint = path.join(web, 'node_modules', 'eslint', 'bin', 'eslint.js');
 if (!existsSync(eslint)) process.exit(0);
 
-const result = spawnSync(process.execPath, [eslint, '--no-warn-ignored', relative], { cwd: web, encoding: 'utf8' });
+const result = spawnSync(process.execPath, [eslint, '--config', 'eslint.fast.config.js', '--no-warn-ignored', relative], { cwd: web, encoding: 'utf8' });
 if (result.status === 1) {
   process.stderr.write(`ESLint a găsit probleme în ${relative}:\n${result.stdout}${result.stderr}`);
   process.exit(2);

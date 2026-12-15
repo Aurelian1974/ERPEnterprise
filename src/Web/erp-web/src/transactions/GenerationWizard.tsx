@@ -104,7 +104,7 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
     (lineQueries[i]?.data ?? []).map((line) => ({ spec, line })),
   );
   const keyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => `${spec.sourceDocumentType}|${lineKey(line)}`;
-  const qtyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => parseQty(quantities[keyOf(spec, line)] ?? String(line.available));
+  const qtyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => parseQty(quantities[keyOf(spec, line)] ?? line.available);
 
   const selected = lines.filter(({ spec, line }) => !skipped.has(keyOf(spec, line)) && (qtyOf(spec, line) ?? 0) > 0);
   const anyOver = selected.some(({ spec, line }) => pickStatus(line, qtyOf(spec, line)).state === 'over');
@@ -282,7 +282,7 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
                         inputMode="decimal"
                         disabled={!on}
                         aria-label={`${t('wizard.col.take')}: ${line.label ?? key}`}
-                        value={quantities[key] ?? String(line.available)}
+                        value={quantities[key] ?? line.available}
                         onChange={(e) => setQuantities((q) => ({ ...q, [key]: e.target.value }))}
                       />
                     </td>

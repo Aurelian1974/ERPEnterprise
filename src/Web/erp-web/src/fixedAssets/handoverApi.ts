@@ -187,63 +187,57 @@ export const handoverApi = {
     const notes = 'Predare la plecare';
     if (plan.target === 'transfer') {
       const toSuccessor = resolution === 1 ? c.successorId : null;
-      return (
-        await unwrap(
-          await api.POST('/api/fixed-assets/transfers', {
-            body: {
-              transactionTypeId: c.transactionId,
-              documentDate: c.date,
-              reasonId: null,
-              fromEmployeeId: c.employeeId,
-              toEmployeeId: toSuccessor,
-              notes,
-              lines: [{ assetId: item.assetId ?? 0, locationId: c.locationId, responsibleEmployeeId: toSuccessor, costCenterId: null, departmentId: null }],
-            },
-          }),
-        )
-      ).id;
-    }
-    if (plan.target === 'disposal') {
-      return (
-        await unwrap(
-          await api.POST('/api/fixed-assets/disposals', {
-            body: {
-              transactionTypeId: c.transactionId,
-              documentDate: c.date,
-              reasonId: null,
-              partnerId: null,
-              notes,
-              lines: [{ assetId: item.assetId ?? 0 }],
-              members: null,
-              isSponsorship: false,
-            },
-          }),
-        )
-      ).id;
-    }
-    return (
-      await unwrap(
-        await api.POST('/api/fixed-assets/in-use/operations', {
+      return unwrap(
+        await api.POST('/api/fixed-assets/transfers', {
           body: {
             transactionTypeId: c.transactionId,
             documentDate: c.date,
-            reason: notes,
-            notes: null,
-            lines: [
-              {
-                lineNumber: 1,
-                inUseRecordId: item.inUseRecordId ?? 0,
-                quantity: decimalOf(Number(item.quantity)),
-                toEmployeeId: resolution === 1 ? c.successorId : null,
-                toLocationId: plan.needsLocation ? c.locationId : null,
-                condition: resolution === 2 ? 1 : null,
-                treatment: resolution === 4 ? 1 : null,
-                chargeEmployeeId: resolution === 4 ? c.employeeId : null,
-              },
-            ],
+            reasonId: null,
+            fromEmployeeId: c.employeeId,
+            toEmployeeId: toSuccessor,
+            notes,
+            lines: [{ assetId: item.assetId ?? 0, locationId: c.locationId, responsibleEmployeeId: toSuccessor, costCenterId: null, departmentId: null }],
           },
         }),
-      )
+      ).id;
+    }
+    if (plan.target === 'disposal') {
+      return unwrap(
+        await api.POST('/api/fixed-assets/disposals', {
+          body: {
+            transactionTypeId: c.transactionId,
+            documentDate: c.date,
+            reasonId: null,
+            partnerId: null,
+            notes,
+            lines: [{ assetId: item.assetId ?? 0 }],
+            members: null,
+            isSponsorship: false,
+          },
+        }),
+      ).id;
+    }
+    return unwrap(
+      await api.POST('/api/fixed-assets/in-use/operations', {
+        body: {
+          transactionTypeId: c.transactionId,
+          documentDate: c.date,
+          reason: notes,
+          notes: null,
+          lines: [
+            {
+              lineNumber: 1,
+              inUseRecordId: item.inUseRecordId ?? 0,
+              quantity: decimalOf(Number(item.quantity)),
+              toEmployeeId: resolution === 1 ? c.successorId : null,
+              toLocationId: plan.needsLocation ? c.locationId : null,
+              condition: resolution === 2 ? 1 : null,
+              treatment: resolution === 4 ? 1 : null,
+              chargeEmployeeId: resolution === 4 ? c.employeeId : null,
+            },
+          ],
+        },
+      }),
     ).id;
   },
 };

@@ -292,7 +292,7 @@ function StepDetail({
             {step.issues.map((i, n) => (
               <tr key={n}>
                 <td>{i.message}</td>
-                <td className="num">{i.amount == null ? '' : formatAmount(String(i.amount))}</td>
+                <td className="num">{i.amount == null ? '' : formatAmount(i.amount)}</td>
               </tr>
             ))}
           </tbody>

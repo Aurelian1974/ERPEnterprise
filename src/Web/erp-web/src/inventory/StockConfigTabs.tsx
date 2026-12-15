@@ -190,7 +190,7 @@ export function StockGeneralTab() {
               label="inv.cfg.valuation"
               value={d.defaultValuationMethod}
               options={[1, 2, 3, 4].map((m) => [m, methodLabel(m)] as const)}
-              onChange={(v) => set({ defaultValuationMethod: v as StockSettings['defaultValuationMethod'] })}
+              onChange={(v) => set({ defaultValuationMethod: v })}
             />
             <p className="muted small">
               {`${t('inv.level.title')}: ${t(d.stockKeepingLevel === 2 ? 'inv.level.depot' : 'inv.level.warehouse')}`} ·{' '}
@@ -203,7 +203,7 @@ export function StockGeneralTab() {
                 [1, 'inv.negative.blocked'],
                 [2, 'inv.negative.allowed'],
               ]}
-              onChange={(v) => set({ defaultNegativeStockPolicy: v as StockSettings['defaultNegativeStockPolicy'] })}
+              onChange={(v) => set({ defaultNegativeStockPolicy: v })}
             />
             <NumberField label="inv.cfg.backdatingDays" value={d.backdatingDays} onChange={(v) => set({ backdatingDays: int(v) })} />
             <Check label="inv.cfg.backdatingWithRight" checked={d.backdatingWithRight} onChange={(v) => set({ backdatingWithRight: v })} />

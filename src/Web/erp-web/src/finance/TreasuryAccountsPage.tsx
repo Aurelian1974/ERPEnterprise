@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
-import { Controller, useFieldArray, useForm, useWatch, type Control, type Resolver } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
@@ -405,7 +405,7 @@ function TreasuryForm({
   const isNew = account === undefined;
   const defaults = useMemo(() => defaultsFor(account), [account]);
   const form = useForm<TreasuryInput, unknown, TreasuryValues>({
-    resolver: zodResolver(treasurySchema) as Resolver<TreasuryInput, unknown, TreasuryValues>,
+    resolver: zodResolver(treasurySchema),
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [account?.id, account?.rowVersion]);

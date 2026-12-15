@@ -303,8 +303,8 @@ const requestLines = (d: RequestDetail): FormLine[] =>
     description: l.description ?? '',
     itemKind: l.itemKind,
     uomId: l.uomId,
-    qty: String(l.qty).replace('.', ','),
-    price: l.estimatedPriceSource === 4 ? String(l.estimatedUnitPrice).replace('.', ',') : '',
+    qty: l.qty.replace('.', ','),
+    price: l.estimatedPriceSource === 4 ? l.estimatedUnitPrice.replace('.', ',') : '',
     notes: l.notes ?? '',
   }));
 

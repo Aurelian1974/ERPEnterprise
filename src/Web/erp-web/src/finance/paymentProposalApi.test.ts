@@ -18,7 +18,7 @@ const line = (id: number, partnerId: number, amount: string, status = 1, account
   treasuryCurrencyCode: currency,
   priority: 3,
   warnings: [],
-  lineStatus: status as ProposalLine['lineStatus'],
+  lineStatus: status,
   rejectReason: null,
   paymentOrderId: null,
   paymentOrderNumber: null,

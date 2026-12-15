@@ -26,7 +26,7 @@ export interface ProfileDraft {
 
 export const draftOf = (p: DepreciationProfile): ProfileDraft => ({
   profile: p,
-  pct: p.acceleratedFirstYearPct == null ? '' : String(p.acceleratedFirstYearPct).replace('.', ','),
+  pct: p.acceleratedFirstYearPct == null ? '' : p.acceleratedFirstYearPct.replace('.', ','),
   life: p.defaultLifeMonths == null ? '' : String(p.defaultLifeMonths),
 });
 

@@ -95,7 +95,7 @@ export function localOverrides(overrides: readonly PermissionOverride[], userId:
 /** Exceptiile pentru toate firmele vazute dintr-o firma (pe „toate firmele” ele sunt chiar cele locale). */
 export function globalOverrides(overrides: readonly PermissionOverride[], userId: number, companyId: number | null): Map<number, Effect> {
   return companyId === null
-    ? new Map()
+    ? new Map<number, Effect>()
     : new Map(overrides.filter((o) => o.userId === userId && o.companyId === null).map((o) => [o.permissionId, o.effect as Effect]));
 }
 

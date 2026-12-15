@@ -612,7 +612,7 @@ export function SupplierEvaluationPage() {
           {isoToRo(h.periodFrom)} – {isoToRo(h.periodTo)} · {t(EVAL_STATUS_LABEL[h.status] ?? 'purch.eval.status.1')}
           {h.returnComment !== null && h.returnComment !== undefined && ` · ${h.returnComment}`}
         </p>
-        {h.supplierBlocked === true && (
+        {h.supplierBlocked && (
           <div className="banner error" role="status">
             {t('purch.eval.supplierBlocked', { reason: h.supplierBlockReason ?? '—' })}
           </div>

@@ -1372,7 +1372,7 @@ function RowAccounts({ year, quarter, rowCode }: { readonly year: number; readon
 /** Regimul impozitului pe profit pe perioade si regulile versionate in vigoare (C4.6b). */
 function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
   const { act, error } = useAct();
-  const [form, setForm] = useState({ validFrom: `${today().slice(0, 7)}`, regime: 1, rate: '', note: '' });
+  const [form, setForm] = useState({ validFrom: today().slice(0, 7), regime: 1, rate: '', note: '' });
   const settings = useQuery({
     queryKey: ['finance', 'profit-tax', 'settings'],
     queryFn: async () => unwrap(await api.GET('/api/finance/profit-tax/settings')),
@@ -1393,7 +1393,7 @@ function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
                 <tr key={r.id}>
                   <td>{isoToRo(r.validFrom)}</td>
                   <td>{t(r.regime === 2 ? 'tax.regimeMicro' : 'tax.regimeProfit')}</td>
-                  <td className="num">{r.rate == null ? t('tax.regimeLegalRate') : `${String(r.rate)}%`}</td>
+                  <td className="num">{r.rate == null ? t('tax.regimeLegalRate') : `${r.rate}%`}</td>
                   <td className="muted">{r.note ?? ''}</td>
                 </tr>
               ))}
@@ -1466,7 +1466,7 @@ function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
               {data.rules.map((r) => (
                 <tr key={r.code}>
                   <td>{r.description}</td>
-                  <td className="num">{String(r.value)}</td>
+                  <td className="num">{r.value}</td>
                   <td className="muted">{isoToRo(r.validFrom)}</td>
                 </tr>
               ))}

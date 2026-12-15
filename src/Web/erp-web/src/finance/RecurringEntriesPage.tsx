@@ -15,7 +15,7 @@ import { useDimensions } from '../dimensions/dimensionsApi';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
-import { fractionText, isBalanced, periodicities, recurringLines, type LineKind, type RecurringRow } from './recurringModel';
+import { fractionText, isBalanced, periodicities, recurringLines, type RecurringRow } from './recurringModel';
 
 type Template = components['schemas']['RecurringTemplateDto'];
 
@@ -217,7 +217,7 @@ function TemplateEditor({
           key: ++rowKey,
           accountCode: byId.get(l.accountId)?.code ?? '',
           side: l.side,
-          kind: (l.balanceAccountId === null || l.balanceAccountId === undefined ? 'fixed' : 'balance') as LineKind,
+          kind: l.balanceAccountId === null || l.balanceAccountId === undefined ? 'fixed' : 'balance',
           amountRon: l.amountRon ?? '',
           balanceAccountCode: l.balanceAccountId === null || l.balanceAccountId === undefined ? '' : (byId.get(l.balanceAccountId)?.code ?? ''),
           numerator: String(l.numerator ?? 1),

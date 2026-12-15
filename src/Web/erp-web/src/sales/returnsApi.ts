@@ -135,7 +135,7 @@ export const returnsApi = {
     return unwrap(
       await api.POST('/api/sales/returns/{id}/disposition', {
         ...byId(id),
-        body: { id, lines: lines.map((l) => ({ ...l, disposition: l.disposition as S['ReturnDisposition'] })), rowVersion },
+        body: { id, lines: lines.map((l) => ({ ...l, disposition: l.disposition })), rowVersion },
       }),
     );
   },

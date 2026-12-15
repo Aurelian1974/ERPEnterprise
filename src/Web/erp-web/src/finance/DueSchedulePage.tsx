@@ -18,7 +18,7 @@ import { useNotifier } from '../components/Notifier';
 type Range = 14 | 28;
 type View = 'list' | 'calendar';
 /** Ziua selectata: data ISO sau „overdue” (restantele). */
-type Selected = string | 'overdue';
+type Selected = string;
 
 const weekdays: readonly TextKey[] = ['due.wd.sun', 'due.wd.mon', 'due.wd.tue', 'due.wd.wed', 'due.wd.thu', 'due.wd.fri', 'due.wd.sat'];
 

@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Regulile ESLint cu informații de tip din 15.12.2026
+
+Făcute de Claude la pasul T11 din [plan](PLAN-STANDARDE.md), după [măsurătoare](RAPORT-MASURARE-ESLINT.md). Varianta V2 și hook-ul fără tipuri au fost alese de Aurelian pe 15.12.2026 (decizia DS27). Nicio regulă nouă în Bune practici.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `UI-01` | Detalii și Verificare: ESLint rulează `strict`, `recommended-type-checked` și patru reguli din `strict-type-checked`; hook-ul de după editare rulează numai regulile fără tipuri (`eslint.fast.config.js`) | Punctul B4 din raportul bibliografiei React; lint-ul cu tipuri durează circa 6,5 s pe fișier |
+| `src/Web/erp-web` | Cele 218 abateri măsurate corectate (106 fișiere), fără dezactivări pe rând; `no-invalid-void-type` acceptă `this: void`, forma cerută de `unbound-method` pentru metodele desprinse de obiect | Aplicarea variantei V2 |
+
 ## Modificări după proba revizuirii din 15.12.2026
 
 Făcute de Claude după [raportul probei cu defecte plantate](RAPORT-PROBA-REVIZUIRE.md) (pasul T10 din [plan](PLAN-STANDARDE.md)). Propunerile F1–F5 au fost aprobate de Aurelian pe 15.12.2026, cu recomandările lui Claude (decizia DS26). Nicio regulă nouă.

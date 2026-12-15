@@ -540,7 +540,7 @@ export function PurchaseNeedPage() {
                 <td>{t(NEED_ORIGIN_LABEL[l.origin] ?? 'purch.need.origin.1')}</td>
                 <td>
                   {l.variantCode === null || l.variantCode === undefined ? <em>{l.description}</em> : `${l.variantCode} · ${l.variantName ?? ''}`}
-                  {l.variantInactive === true && (
+                  {l.variantInactive && (
                     <span className="pill warn" title={t('purch.need.variantInactiveHint')}>
                       {' '}
                       {t('purch.need.variantInactive')}
@@ -1227,8 +1227,8 @@ export function QuotationComparisonPage() {
                   {s.partnerName}
                   <div className="muted small">
                     {s.number} · {s.currencyCode}
-                    {Number(s.rate) === 1 ? '' : ` × ${String(s.rate)}`} · {s.leadTimeDays ?? '—'}/{s.paymentTermDays ?? '—'} {t('purch.quote.days')} ·{' '}
-                    {t('purch.cmp.rating')} {String(s.ratingScore)}
+                    {Number(s.rate) === 1 ? '' : ` × ${s.rate}`} · {s.leadTimeDays ?? '—'}/{s.paymentTermDays ?? '—'} {t('purch.quote.days')} ·{' '}
+                    {t('purch.cmp.rating')} {s.ratingScore}
                   </div>
                 </th>
               ))}
@@ -1261,7 +1261,7 @@ export function QuotationComparisonPage() {
                             />{' '}
                             {moneyText(x.comparablePriceRon)}
                             {x.isAlternative && ` (${t('purch.quote.alternative')})`}
-                            {x.score !== null && x.score !== undefined && <span className="muted small"> · {String(x.score)}</span>}
+                            {x.score !== null && x.score !== undefined && <span className="muted small"> · {x.score}</span>}
                           </label>
                         ))}
                         {c.length === 0 && '—'}

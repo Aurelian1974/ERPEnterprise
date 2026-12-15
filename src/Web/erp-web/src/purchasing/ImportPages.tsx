@@ -197,7 +197,7 @@ export function CustomsDeclarationPage() {
         <p className="muted small">
           {t('purch.customs.meta', {
             date: isoToRo(h.declarationDate),
-            rate: String(h.customsExchangeRate),
+            rate: h.customsExchangeRate,
             currency: h.customsCurrencyCode,
             dispatch: h.dispatchCountryCode ?? '—',
             origin: h.originCountryCode ?? '—',

@@ -159,7 +159,7 @@ export const discountsApi = {
   async saveSettings(body: SavePriceSettings) {
     return unwrap(await api.PUT('/api/sales/price-settings', { body }));
   },
-  async justify(id: number, reasonId: number | null, note: string | null, rowVersion: string) {
+  async justify(this: void, id: number, reasonId: number | null, note: string | null, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/orders/{id}/price-justify', { params: { path: { id } }, body: { id, reasonId, note, rowVersion } }));
   },
   async justifyDraft(kind: DraftPricingKind, id: number, reasonId: number | null, note: string | null, rowVersion: string) {
@@ -173,7 +173,7 @@ export const discountsApi = {
       ? unwrap(await api.POST('/api/sales/proformas/{id}/price-approval', { params: { path: { id } } }))
       : unwrap(await api.POST('/api/sales/invoices/{id}/price-approval', { params: { path: { id } } }));
   },
-  async justifyQuote(id: number, reasonId: number | null, note: string | null, rowVersion: string) {
+  async justifyQuote(this: void, id: number, reasonId: number | null, note: string | null, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/quotes/{id}/price-justify', { params: { path: { id } }, body: { id, reasonId, note, rowVersion } }));
   },
   async saveAgreement(body: SaveRebateAgreement) {

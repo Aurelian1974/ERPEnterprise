@@ -14,9 +14,9 @@ const lookupAnaf = vi.fn();
 vi.mock('./partnerApi', async (original) => ({
   ...(await original<typeof import('./partnerApi')>()),
   partnerApi: {
-    save: (body: unknown) => save(body),
-    revealPersonalId: (id: number) => revealPersonalId(id),
-    lookupAnaf: (fiscalCode: string) => lookupAnaf(fiscalCode),
+    save: (body: unknown) => save(body) as unknown,
+    revealPersonalId: (id: number) => revealPersonalId(id) as unknown,
+    lookupAnaf: (fiscalCode: string) => lookupAnaf(fiscalCode) as unknown,
   },
 }));
 

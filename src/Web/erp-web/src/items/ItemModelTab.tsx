@@ -82,7 +82,7 @@ function ModelEditor({
       model.attributes.map((a) => [
         a.attributeId,
         {
-          number: a.numberValue == null ? '' : String(a.numberValue),
+          number: a.numberValue == null ? '' : a.numberValue,
           text: a.textValue ?? '',
           valueId: a.valueId ?? null,
         },

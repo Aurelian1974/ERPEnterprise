@@ -59,7 +59,7 @@ export const priceApi = {
     );
     return rows[0];
   },
-  async template() {
+  async template(this: void) {
     return unwrap(await api.GET('/api/purchasing/price-lists/import-template'));
   },
   async importFile(body: components['schemas']['ImportSupplierPriceList']) {

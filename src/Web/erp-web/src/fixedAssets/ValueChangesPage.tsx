@@ -345,7 +345,7 @@ function ValueChangeForm({
               assetId: l.assetId,
               inventoryNumber: l.inventoryNumber,
               name: l.assetName,
-              amount: l.amount == null ? '' : String(l.amount),
+              amount: l.amount == null ? '' : l.amount,
               remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths),
               asComponent: l.asComponent,
               componentName: l.componentName ?? '',

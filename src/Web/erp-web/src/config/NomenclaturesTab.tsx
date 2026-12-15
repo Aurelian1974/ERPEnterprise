@@ -748,7 +748,9 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
           error ??
           form.formState.errors.lines?.message ??
           (Array.isArray(form.formState.errors.lines)
-            ? form.formState.errors.lines.find((l) => l?.factorToBase?.message !== undefined)?.factorToBase?.message
+            ? (form.formState.errors.lines as readonly ({ factorToBase?: { message?: string } } | undefined)[]).find(
+                (l) => l?.factorToBase?.message !== undefined,
+              )?.factorToBase?.message
             : undefined)
         }
       />

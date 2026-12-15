@@ -46,7 +46,7 @@ Scripturile `.ps1` se ruleaza cu instrumentul PowerShell, din radacina depozitul
 
 - **Reguli pe domenii**: `.claude/rules/*.md` incarca instructiunea potrivita din `.github/instructions` dupa calea fisierelor atinse (backend, sql, frontend, testing, installer, documentation). Daca lucrezi fara sa fi citit un fisier din domeniu (de exemplu SQL construit din C#), citeste manual instructiunea.
 - **Skill-uri**: `/erp-module-spec`, `/erp-vertical-slice`, `/erp-installer`, `/erp-autonomous` (lucru autonom pe pasi; fisiere in `.claude/work/`); continutul lor este in `.github/skills/<nume>/SKILL.md`.
-- **Hook PostToolUse**: dupa `Edit`/`Write` pe un `.ts`/`.tsx` din `src/Web/erp-web` ruleaza ESLint pe fisier; problemele raportate se corecteaza imediat.
+- **Hook PostToolUse**: dupa `Edit`/`Write` pe un `.ts`/`.tsx` din `src/Web/erp-web` ruleaza ESLint fara tipuri; problemele se corecteaza imediat.
 - **Hook Git pre-commit** (`.githooks/pre-commit`): ESLint, Prettier, `check:decimal` pe UI, `check-sql-scripts.ps1` la `.sql`, `check-docs.ps1` la `.md`. Nu il ocoli cu `--no-verify`.
 - **CI**: pe GitHub ruleaza doar `ci-web.yml` (lint, tipuri, Vitest). Backend-ul, kitul si integrarea SQL ruleaza local in `eod.ps1` (Docker); `ci.yml` doar la cerere (`GIT-04`). E2E: numai local.
 

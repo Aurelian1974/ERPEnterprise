@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { OWNER_COMPANY, ownerFields, ownerLabel } from '../org/owner';
 import { OwnerDisplay, type NewOwner } from '../org/OwnerFilter';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -30,7 +30,7 @@ import {
   type PropertyDefinition,
   type Saved,
 } from './partnerApi';
-import { anafToForm, applies, fromFormProps, propError, propKey, toFormProps, type PropInput } from './partnerModel';
+import { anafToForm, applies, fromFormProps, propError, propKey, toFormProps } from './partnerModel';
 
 import { useFormReset } from '../components/useFormReset';
 
@@ -226,7 +226,7 @@ export function PartnerForm({
   const schema = useMemo(() => partnerSchema(definitions, isNew), [definitions, isNew]);
   const defaults = useMemo(() => defaultsFor(partner, definitions), [partner, definitions]);
   const form = useForm<PartnerInput, unknown, PartnerValues>({
-    resolver: zodResolver(schema) as Resolver<PartnerInput, unknown, PartnerValues>,
+    resolver: zodResolver(schema),
     defaultValues: defaults,
   });
   // Dupa salvare sau reincarcare (alt RowVersion) formularul preia datele serverului.
@@ -278,7 +278,7 @@ export function PartnerForm({
           fiscalCode: individual ? null : rest.fiscalCode,
           changePersonalId: individual && rest.changePersonalId,
           personalId: individual && rest.changePersonalId ? rest.personalId : null,
-          properties: fromFormProps(definitions, props as Record<string, PropInput>),
+          properties: fromFormProps(definitions, props),
         });
         form.reset(form.getValues());
         guard.markClean();
@@ -309,7 +309,7 @@ export function PartnerForm({
     try {
       const company = await partnerApi.lookupAnaf(fiscalCode.trim());
       for (const [field, value] of Object.entries(anafToForm(company, orgLookups.counties))) {
-        form.setValue(field as keyof PartnerInput, value as never, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+        form.setValue(field as keyof PartnerInput, value, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
       }
       form.clearErrors('fiscalCode');
       setAnaf(company);
@@ -541,10 +541,10 @@ function RoleField({ form, readOnly }: { readonly form: PartnerFormApi; readonly
             control={form.control}
             name={name}
             render={({ field }) => (
-              <label className={field.value === true ? 'role-toggle on' : 'role-toggle'}>
+              <label className={field.value ? 'role-toggle on' : 'role-toggle'}>
                 <input
                   type="checkbox"
-                  checked={field.value === true}
+                  checked={field.value}
                   disabled={readOnly}
                   onChange={(e) => {
                     field.onChange(e.target.checked);
