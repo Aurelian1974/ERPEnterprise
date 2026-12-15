@@ -41,7 +41,7 @@ public sealed class TransactionTypeService(IDbSession session, ICurrentContext c
 
     public async Task<TransactionTypeDto> GetAsync(int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_TransactionType_Get", new { Id = id },
+        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_TransactionType_Get", new { context.CompanyId, Id = id },
             session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<TransactionTypeRow>().ConfigureAwait(false)
             ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Tranzacția nu există.");

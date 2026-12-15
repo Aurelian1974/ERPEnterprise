@@ -26,7 +26,7 @@ public interface ITreasuryAccountQueries
 {
     Task<IReadOnlyList<TreasuryAccountDto>> GetByCompanyAsync(int companyId, TreasuryAccountKind? kind, CancellationToken ct);
 
-    Task<TreasuryBalanceDto> GetBalanceAsync(int treasuryAccountId, DateOnly day, CancellationToken ct);
+    Task<TreasuryBalanceDto> GetBalanceAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct);
 }
 
 /// <summary>

@@ -238,16 +238,16 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
 /// <summary>Listele de preturi pentru celelalte module (Stocuri, POS): datele listei, pretul de lista si exportul preturilor in vigoare.</summary>
 public sealed class PriceListQueries(IDbSession session, PriceEngine engine) : IPriceListQueries
 {
-    public async Task<PriceListInfo?> GetAsync(int priceListId, CancellationToken ct)
+    public async Task<PriceListInfo?> GetAsync(int companyId, int priceListId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<InfoRow>(new CommandDefinition("sales.usp_PriceList_Info", new { Id = priceListId },
+        var r = await session.Connection.QuerySingleOrDefaultAsync<InfoRow>(new CommandDefinition("sales.usp_PriceList_Info", new { CompanyId = companyId, Id = priceListId },
             session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         return r is null ? null : new PriceListInfo(r.Id, r.CompanyId, r.Code, r.Name, (PriceListKind)r.Kind, r.CurrencyCode, r.PricesIncludeVat, r.IsActive);
     }
 
-    public async Task<decimal?> GetListPriceAsync(int priceListId, int itemVariantId, DateOnly date, CancellationToken ct)
+    public async Task<decimal?> GetListPriceAsync(int companyId, int priceListId, int itemVariantId, DateOnly date, CancellationToken ct)
     {
-        if (await GetAsync(priceListId, ct).ConfigureAwait(false) is not { } list)
+        if (await GetAsync(companyId, priceListId, ct).ConfigureAwait(false) is not { } list)
         {
             return null;
         }
@@ -257,8 +257,13 @@ public sealed class PriceListQueries(IDbSession session, PriceEngine engine) : I
         return result.Lines[0].ListPrice;
     }
 
-    public async Task<IReadOnlyList<PriceListExportRow>> ExportAsync(int priceListId, DateOnly date, CancellationToken ct)
+    public async Task<IReadOnlyList<PriceListExportRow>> ExportAsync(int companyId, int priceListId, DateOnly date, CancellationToken ct)
     {
+        if (await GetAsync(companyId, priceListId, ct).ConfigureAwait(false) is null)
+        {
+            return [];
+        }
+
         var rows = await session.Connection.QueryAsync<ExportRow>(new CommandDefinition("sales.usp_PriceList_Export",
             new { PriceListId = priceListId, OnDate = date.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
             cancellationToken: ct)).ConfigureAwait(false);

@@ -54,21 +54,20 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | R11 | Prettier în `src/Web/erp-web` (`UI-01`, DR7): configurare, script, verificare în `ci-web.yml` și în pre-commit | Nu | Făcut, 15.12.2026: 517 fișiere reformatate într-un commit mecanic, trecut în `.git-blame-ignore-revs` |
 | R12 | `SP-25`: verificarea celor 157 de proceduri din secțiunea 5; fiecare primește `@CompanyId` sau comentariul de excepție, cu testele de integrare ale modulului | Nu | Făcut, 15.12.2026: 2 proceduri au primit `@CompanyId`, 155 comentariul de excepție (secțiunea 5) |
 | R13 | `NET-25` (DR8): câmpurile de sume, prețuri, cantități și cursuri din contractul API trec de la număr JSON la text, câte un modul pe pas (Nucleu, Finanțe, Stocuri, Achiziții, Vânzări, apoi celelalte), fiecare cu tipurile OpenAPI regenerate, interfața adaptată și testele modulului | Nu (DR8) | De făcut |
-| R14 | `SP-25`: verificarea pe codul apelant a celor 4 căutări după `Id` rămase din grupa „întorc firma rândului” (secțiunea 5) | Nu | De făcut |
+| R14 | `SP-25`: verificarea pe codul apelant a celor 4 căutări după `Id` rămase din grupa „întorc firma rândului” (secțiunea 5) | Nu | Făcut, 15.12.2026: 3 au primit `@CompanyId`, una a rămas excepție (pas intern) |
 
 ## 4. Rămase de făcut
 
 - R13: trecerea la text a circa 800 de câmpuri numerice din contractul OpenAPI (circa 260 sunt deja text), pe module. Până atunci câmpurile noi se declară text.
-- R14: `core.TransactionType_Get`, `fin.JournalEntry_Header`, `fin.TreasuryAccount_GetBalance`, `sales.PriceList_Info` întorc firma rândului, dar nu toți apelanții au fost urmăriți; unde apelantul nu compară firma, procedura primește `@CompanyId`.
 - Testele end-to-end (Playwright) nu au fost rulate după R10–R12.
 
 ## 5. Inventarul `SP-25` (15.12.2026) și rezultatul R12
 
 Din 1.623 de proceduri, 157 ating cel puțin o tabelă cu `CompanyId` fără să aibă parametrul `@CompanyId` (lista e scoasă automat din scripturi, după numele tabelelor din text). R12 le-a trecut pe toate; celelalte proceduri fără parametru (186) nu ating nicio tabelă pe firmă.
 
-**Au primit `@CompanyId` (2), cu test de integrare că un `Id` al altei firme se comportă ca inexistent:** `fin.usp_JournalEntry_ControlledAccounts` și `purch.usp_Rfq_HasOrders`, apelate cu `Id` din cerere înaintea oricărei verificări de firmă.
+**Au primit `@CompanyId` (5):** în R12, `fin.usp_JournalEntry_ControlledAccounts` și `purch.usp_Rfq_HasOrders`, apelate cu `Id` din cerere înaintea oricărei verificări de firmă; în R14, `core.usp_TransactionType_Get` (14 apeluri trimiteau tranzacția din cerere sau din document fără comparație de firmă; tranzacțiile comune, fără firmă, rămân vizibile), `fin.usp_TreasuryAccount_GetBalance` și `sales.usp_PriceList_Info` (contracte pentru alte module, încă fără consumatori: firma a intrat și în `ITreasuryAccountQueries`, `IPriceListQueries`). Teste de integrare că un `Id` al altei firme se comportă ca inexistent: pentru primele trei.
 
-**Au primit comentariul de excepție `-- SP-25, exceptie: ...` (155), pe grupe:**
+**Au primit comentariul de excepție `-- SP-25, exceptie: ...` (152), pe grupe:**
 
 | Grupă | Număr | Motivul scris în procedură |
 | --- | --- | --- |
@@ -80,6 +79,6 @@ Din 1.623 de proceduri, 157 ating cel puțin o tabelă cu `CompanyId` fără să
 | Ecrane pe mai multe firme | 13 | Firmele vin din drepturile actorului (`@ActorId`, `core.fn_UserCompanies`) |
 | Firma în parametru cu alt nume (`@FromCompanyId`, `@ContextCompanyId`…) | 5 | Operație între firme sau nomenclator comun cu rânduri ale firmei |
 | Administrare la nivelul instalării sau al grupului (firme, utilizatori, plan alternativ, balanța de grup) | 15 | Lucrează peste firme prin definiție |
-| Căutări după `Id` pentru alte module sau pași interni | 7 | Întorc firma rândului, pe care o compară apelantul; verificate: `core.DimensionValue_Get` și `sales.Invoice_Summary` (apelantul compară firma), `fin.JournalEntry_FirstError` (apelată numai din SQL); restul în R14 |
+| Căutări după `Id` pentru alte module sau pași interni | 4 | `core.DimensionValue_Get` și `sales.Invoice_Summary` întorc firma rândului, pe care o compară apelantul; `fin.JournalEntry_FirstError` e apelată numai din SQL; `fin.JournalEntry_Header` citește nota abia scrisă în aceeași tranzacție |
 
 Regăsire: `Select-String -Path src -Recurse -Include *.sql -Pattern 'SP-25, exceptie'`.

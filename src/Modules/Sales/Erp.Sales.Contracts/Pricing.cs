@@ -134,13 +134,13 @@ public sealed record PriceListExportRow(int ItemVariantId, string Sku, decimal M
 /// <summary>Folosit de Stocuri (S1 intrarea in gestiunea cu amanuntul, S3 MP) si de POS.</summary>
 public interface IPriceListQueries
 {
-    Task<PriceListInfo?> GetAsync(int priceListId, CancellationToken ct);
+    Task<PriceListInfo?> GetAsync(int companyId, int priceListId, CancellationToken ct);
 
     /// <summary>Pretul de lista pe UM de baza, in moneda listei, pentru prima unitate (lantul de liste inclus); fara pret: null.</summary>
-    Task<decimal?> GetListPriceAsync(int priceListId, int itemVariantId, DateOnly date, CancellationToken ct);
+    Task<decimal?> GetListPriceAsync(int companyId, int priceListId, int itemVariantId, DateOnly date, CancellationToken ct);
 
     /// <summary>Liniile proprii ale listei in vigoare la data, pe variante (liniile de pe model se desfac pe variantele active fara linie proprie).</summary>
-    Task<IReadOnlyList<PriceListExportRow>> ExportAsync(int priceListId, DateOnly date, CancellationToken ct);
+    Task<IReadOnlyList<PriceListExportRow>> ExportAsync(int companyId, int priceListId, DateOnly date, CancellationToken ct);
 }
 
 /// <summary>Un pret nou dintr-o lista: tinta (varianta sau model), pragul, pretul si sfarsitul liniei temporare.</summary>

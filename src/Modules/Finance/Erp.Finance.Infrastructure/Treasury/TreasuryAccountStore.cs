@@ -100,10 +100,10 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
 /// <summary>ITreasuryAccountQueries (F1 6): conturile active ale unei firme si soldul unui cont, pentru celelalte module.</summary>
 public sealed class TreasuryAccountQueries(IDbSession session, IExchangeRateProvider rates, IPrecisionService precision) : ITreasuryAccountQueries
 {
-    public async Task<TreasuryBalanceDto> GetBalanceAsync(int treasuryAccountId, DateOnly day, CancellationToken ct)
+    public async Task<TreasuryBalanceDto> GetBalanceAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct)
     {
         var row = await session.Connection.QuerySingleOrDefaultAsync<BalanceRow>(new CommandDefinition("fin.usp_TreasuryAccount_GetBalance",
-            new { TreasuryAccountId = treasuryAccountId, Day = TreasuryAccountStore.DateTime(day) }, session.Transaction, commandType: CommandType.StoredProcedure,
+            new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = TreasuryAccountStore.DateTime(day) }, session.Transaction, commandType: CommandType.StoredProcedure,
             cancellationToken: ct)).ConfigureAwait(false)
             ?? throw ErpException.NotFound(FinanceErrorCodes.TreasuryAccountNotFound, "Contul de trezorerie nu există.");
         var currency = row.CurrencyCode.Trim();
