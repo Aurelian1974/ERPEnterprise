@@ -34,7 +34,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Bibliografia din care regulile îș
 
 Adrese corectate față de listă: `COPILOT-INSTR` s-a mutat (vechea adresă redirecționează), iar `MF-EFACTURA` se deschide numai cu cratimă (`informatii-tehnice`; forma din listă dă 404).
 
-**Citite la pasul T4 (15.12.2026)**, cu ce s-a citit din fiecare în [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md): `SOMMARSKOG-ERR` (părțile 1–3 integral, părțile 2–3 recitite până la capăt pe 15.12.2026; anexele necitite), `MS-INDEX`, `MS-LOCKING`, `MS-SQLSEC`, `MS-SEQUENCE`, `OWASP-SQLI`, `DBUP`. Celelalte sunt numai deschise.
+**Citite la pasul T4 (15.12.2026)**, cu ce s-a citit din fiecare în [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md): `SOMMARSKOG-ERR` (părțile 1–3 integral, părțile 2–3 recitite până la capăt pe 15.12.2026; anexele necitite), `MS-INDEX`, `MS-LOCKING`, `MS-SQLSEC`, `MS-SEQUENCE`, `OWASP-SQLI`, `DBUP`. **Citite la pasul T5 (15.12.2026)**, integral, cu detaliile în [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md): `FOWLER-ASYNC`, `FOWLER-ASPNET`, `MS-UNITTEST`, `RFC-9457`. Celelalte sunt numai deschise.
 
 ## 2. `NEVERIFICAT`: nu se citează în reguli
 

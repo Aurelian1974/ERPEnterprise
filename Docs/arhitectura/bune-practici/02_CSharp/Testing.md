@@ -20,7 +20,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Detalii: Teste unitare (xUnit) pentru calcule și reguli pure: rotunjiri, TVA, validatori, conversii UM, reguli de stare. Rapide, fără bază de date.
 - Motiv: Rotunjirile, TVA-ul și regulile de stare au multe cazuri-limită, care se acoperă ieftin numai fără bază.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: MS-UNITTEST
 - Verificare: manual la revizuire
 
 ## TST-03 — Teste de integrare pe SQL Server real, cu migrațiile aplicate: drumul bun și fiecare `THROW` al fiecărei proceduri

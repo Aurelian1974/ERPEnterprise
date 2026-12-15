@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Surse confirmate la bibliografia C# din 15.12.2026
+
+Făcute de Claude după [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md) (pasul T5 din [plan](PLAN-STANDARDE.md)). Enunțurile nu s-au schimbat; diferențele, abaterile și propunerile din raport așteaptă decizia lui Aurelian.
+
+| Regulă | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-16` | Sursa: `FOWLER-ASYNC` în locul deciziei proprii | Sursa citită integral confirmă regula |
+| `NET-10` | Sursa: `RFC-9457` în locul deciziei proprii | Formatul e cel din RFC; încadrarea pe statusuri rămâne a noastră (diferențele B1 și B2 din raport) |
+| `TST-02` | Sursa: `MS-UNITTEST` în locul deciziei proprii | Sursa citită integral confirmă regula |
+
 ## Modificări după bibliografia SQL din 15.12.2026
 
 Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS22).

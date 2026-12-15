@@ -12,7 +12,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Detalii: Tot I/O-ul e asincron, cu `CancellationToken` transmis până la Dapper; fără `.Result`, `.Wait()` sau `async void`.
 - Motiv: Un apel blocant ține un fir ocupat și poate bloca cererea, iar fără token o cerere abandonată continuă să lucreze în bază.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: FOWLER-ASYNC
 - Corect: `await invoices.ValidateAsync(context.CompanyId, cmd.InvoiceId, number, cmd.RowVersion, ct)`
 - Greșit: `.Result`, `.Wait()`, `async void`, o metodă asincronă fără `CancellationToken`
 - Verificare: analizoarele .NET la nivel recomandat (`NET-13`), pentru ce prind ele; restul manual la revizuire

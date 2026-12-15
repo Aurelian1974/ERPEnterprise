@@ -21,7 +21,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Detalii: API-ul întoarce erorile ca ProblemDetails (RFC 9457): 400 validare (cu erorile pe câmp), 403 drepturi sau licență, 404 inexistent, 409 conflict (perioadă închisă, `RowVersion`, stare greșită), 500 doar pentru erori neprevăzute, fără detalii tehnice către client.
 - Motiv: Interfața leagă eroarea de câmp și alege mesajul după un format și un status stabile.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: RFC-9457
 - Verificare: manual la revizuire
 
 ## NET-26 — Rutele sunt `/api/<modul>/<resursă>`, cu litere mici, cratimă și plural
