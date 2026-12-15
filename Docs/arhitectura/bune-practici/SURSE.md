@@ -1,0 +1,47 @@
+# Bune practici · Surse
+
+Parte din [Bune practici](BUNE_PRACTICI.md). Bibliografia din care regulile își iau câmpul „Sursă” ([șablon](_SABLON.md)). Pornită de la lista lui Aurelian din 15.12.2026 ([planul restructurării](PLAN-STANDARDE.md), pasul T1).
+
+**Autoritate:** 1 legislație și specificații oficiale; 2 documentația producătorului; 3 autori și organizații recunoscute; 4 decizie proprie (nu se trece aici: se scrie `DECIZIE-PROPRIE` în regulă). La conflict câștigă numărul mai mic, în afara unei decizii proprii scrise.
+
+**„Deschisă la”** înseamnă că pagina s-a deschis la adresa dată, cu titlul din tabel. Conținutul se citește la pasul ariei (T4–T7), când sursa primește reguli; o regulă nu citează o sursă necitită. Sursele fiscale se redeschid la fiecare modificare legislativă.
+
+## 1. Surse deschise
+
+| ID | Titlu | Autor | Adresă | Autoritate | Deschisă la |
+| --- | --- | --- | --- | --- | --- |
+| `GOOGLE-REVIEW` | Engineering Practices: Code Review | Google | https://google.github.io/eng-practices/review/ | 3 | 15.12.2026 |
+| `CLAUDE-SUBAGENTS` | Create custom subagents | Anthropic | https://code.claude.com/docs/en/sub-agents | 2 | 15.12.2026 |
+| `CLAUDE-MEMORY` | How Claude remembers your project | Anthropic | https://code.claude.com/docs/en/memory | 2 | 15.12.2026 |
+| `CLAUDE-HOOKS` | Automate actions with hooks | Anthropic | https://code.claude.com/docs/en/hooks-guide | 2 | 15.12.2026 |
+| `COPILOT-INSTR` | Adding repository custom instructions for GitHub Copilot | GitHub | https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions | 2 | 15.12.2026 |
+| `SOMMARSKOG-ERR` | Error and Transaction Handling in SQL Server (partea 1; părțile 2–3 și anexele se deschid la T4) | Erland Sommarskog | https://sommarskog.se/error_handling/Part1.html | 3 | 15.12.2026 |
+| `MS-INDEX` | Index Architecture and Design Guide | Microsoft | https://learn.microsoft.com/sql/relational-databases/sql-server-index-design-guide | 2 | 15.12.2026 |
+| `MS-LOCKING` | Transaction Locking and Row Versioning Guide | Microsoft | https://learn.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide | 2 | 15.12.2026 |
+| `MS-SQLSEC` | SQL Server Security Best Practices | Microsoft | https://learn.microsoft.com/sql/relational-databases/security/sql-server-security-best-practices | 2 | 15.12.2026 |
+| `MS-SEQUENCE` | Sequence Numbers | Microsoft | https://learn.microsoft.com/sql/relational-databases/sequence-numbers/sequence-numbers | 2 | 15.12.2026 |
+| `OWASP-SQLI` | SQL Injection Prevention Cheat Sheet | OWASP | https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html | 3 | 15.12.2026 |
+| `DBUP` | DbUp, documentația | DbUp | https://dbup.readthedocs.io/en/latest/ | 2 | 15.12.2026 |
+| `FOWLER-ASYNC` | AsyncGuidance | David Fowler | https://github.com/davidfowl/AspNetCoreDiagnosticScenarios/blob/master/AsyncGuidance.md | 3 | 15.12.2026 |
+| `FOWLER-ASPNET` | AspNetCoreGuidance | David Fowler | https://github.com/davidfowl/AspNetCoreDiagnosticScenarios/blob/master/AspNetCoreGuidance.md | 3 | 15.12.2026 |
+| `MS-UNITTEST` | Best practices for writing unit tests | Microsoft | https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices | 2 | 15.12.2026 |
+| `RFC-9457` | RFC 9457: Problem Details for HTTP APIs | IETF | https://www.rfc-editor.org/rfc/rfc9457 | 1 | 15.12.2026 |
+| `REACT-EFFECT` | You Might Not Need an Effect | React | https://react.dev/learn/you-might-not-need-an-effect | 2 | 15.12.2026 |
+| `TKDODO-QUERY` | Practical React Query | Dominik Dorfmeister (TkDodo) | https://tkdodo.eu/blog/practical-react-query | 3 | 15.12.2026 |
+| `TSESLINT-CONFIGS` | Shared Configs | typescript-eslint | https://typescript-eslint.io/users/configs/ | 2 | 15.12.2026 |
+| `MF-EFACTURA` | e-Factura: informații tehnice | Ministerul Finanțelor | https://mfinante.gov.ro/web/efactura/informatii-tehnice | 1 | 15.12.2026 |
+| `ANAF-SAFT` | SAF-T (D406): validator, XSD, schemă | ANAF | https://static.anaf.ro/static/10/Anaf/Informatii_R/saf_t.htm | 1 | 15.12.2026 |
+
+Adrese corectate față de listă: `COPILOT-INSTR` s-a mutat (vechea adresă redirecționează), iar `MF-EFACTURA` se deschide numai cu cratimă (`informatii-tehnice`; forma din listă dă 404).
+
+## 2. `NEVERIFICAT`: nu se citează în reguli
+
+Intră în tabelul de mai sus numai după ce sunt deschise și primesc adresă.
+
+| Sursă | Ce lipsește |
+| --- | --- |
+| Codul fiscal, art. 319 (conținutul facturii); OMFP 2634/2015, pct. 24 (regimul intern de numerotare) | Forma consolidată de pe https://legislatie.just.ro: s-a deschis numai pagina de start a portalului, nu actele |
+| RO_CIUS: OMF 1366/2021, modificat prin OMF 4092/2022 | Adresa PDF-urilor de pe static.anaf.ro |
+| Aaron Bertrand, seria „Bad Habits to Kick” | Adresa indexului |
+| Cărți: Ben-Gan (*T-SQL Querying*), Davidson (*Pro SQL Server Relational Database Design*), Ambler și Sadalage (*Refactoring Databases*), Vanderkam (*Effective TypeScript*), Khorikov (*Unit Testing Principles, Practices, and Patterns*), *Framework Design Guidelines* | Nu pot fi deschise de agent; o regulă din ele intră numai dacă Aurelian dă pasajul |
+| CIS Benchmark SQL Server, textul EN 16931, Microsoft REST API Guidelines, OWASP Code Review Guide, Stephen Cleary, Kimberly Tripp, WAI-ARIA Authoring Practices, Legea contabilității, GDPR | Adresa și deschiderea |

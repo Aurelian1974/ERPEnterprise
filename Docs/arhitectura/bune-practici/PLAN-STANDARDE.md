@@ -156,7 +156,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | Pas | Ce face | Schimbă conținutul regulilor | Stare |
 | --- | --- | --- | --- |
 | T0 | Inventarul și acest plan | Nu | Făcut, 15.12.2026 |
-| T1 | Fundația: `_SABLON.md`, `SURSE.md` (sursele din propunere, fiecare redeschisă), `CHANGELOG.md` scos din index, `check-docs.ps1` adaptat la blocuri și subfoldere | Nu | De făcut |
+| T1 | Fundația: `_SABLON.md`, `SURSE.md` (sursele din propunere, fiecare redeschisă), `CHANGELOG.md` scos din index, `check-docs.ps1` adaptat la blocuri și subfoldere | Nu | Făcut, 15.12.2026: 21 de surse deschise (două adrese corectate), restul `NEVERIFICAT`; verificatorul citește ambele forme de regulă prin `build/DocsRules.psm1`, cu 10 teste Pester; cere la fiecare bloc Nivel, Motiv, Sursă cunoscută și Verificare și limitează fișierele pe subiecte la 150 de linii |
 | T2 | `00_Proces`: cele nouă fișiere; `GIT-01`–`GIT-06` și checklist-ul mutate | Nu (conținut nou numai pentru revizuire, după răspunsurile la Î3–Î7) | De făcut |
 | T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | De făcut |
 | T4 | `01_SQLServer`: confruntarea cu bibliografia (Sommarskog, ghidurile Microsoft, OWASP, DbUp); raport cu confirmări, conflicte, propuneri | Numai ce aprobă Aurelian | De făcut |
@@ -170,8 +170,9 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 
 ## 7. Rămase de făcut
 
-- Pașii T1–T11.
-- Întrebările Î1–Î7 (secțiunea 8). T1 nu depinde de ele; T2 depinde de Î3–Î7.
+- Pașii T2–T11.
+- Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7. Părțile 2–3 și anexele lui Sommarskog se deschid la T4.
+- Întrebările Î1–Î7 (secțiunea 8). T2 depinde de Î3–Î7; T3 (migrarea SQL) depinde numai de Î2.
 - `Docs/PLAN_Bune_practici.md` (propunerea inițială) rămâne în depozit până când Aurelian spune că se poate șterge.
 
 ## 8. Întrebări pentru Aurelian

@@ -4,8 +4,9 @@
 .DESCRIPTION
     Ruleaza in cateva secunde, din .githooks/pre-commit la orice .md din zonele verificate, sau manual: ./build/check-docs.ps1
     1. linkurile locale din Docs/arhitectura/bune-practici, .github, .claude, AGENTS.md si CLAUDE.md duc la fisiere existente;
-    2. intervalele din tabelul de parti al indexului (BUNE_PRACTICI.md) corespund regulilor definite in fiecare parte: 01..NN, fara
-       goluri si fara dubluri;
+    2. intervalele din indexul BUNE_PRACTICI.md corespund regulilor definite (randuri de tabel in partile vechi, blocuri
+       `## SQL-16a — ...` in fisierele pe subiecte, cu subfolderele): 01..NN, fara goluri si fara dubluri; fiecare bloc are Nivel,
+       Motiv, Sursă (din SURSE.md sau DECIZIE-PROPRIE) si Verificare; fisierele pe subiecte au cel mult 150 de linii;
     3. orice identificator de regula citat in aceste fisiere e definit;
     4. limitele de cuvinte din .github/README.md (AGENTS.md + copilot-instructions.md, CLAUDE.md, instructiuni, agenti, skill-uri);
     5. puntile din .claude: globurile `paths` egale cu `applyTo`, numele skill-ului egal cu folderul, aceeasi descriere in ambele parti.
@@ -18,6 +19,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $practices = Join-Path $root 'Docs/arhitectura/bune-practici'
 $problems = [System.Collections.Generic.List[string]]::new()
+Import-Module (Join-Path $PSScriptRoot 'DocsRules.psm1') -Force
 
 function Get-Relative([string] $Path) { [System.IO.Path]::GetRelativePath($root, $Path).Replace('\', '/') }
 function Get-WordCount([string] $Path) { @((Get-Content $Path -Raw) -split '\s+' | Where-Object { $_ }).Count }
@@ -27,7 +29,7 @@ function Get-FrontMatterValue([string] $Path, [string] $Key) {
 }
 
 $files = @(
-    Get-ChildItem $practices -Filter *.md
+    Get-ChildItem $practices -Recurse -Filter *.md
     Get-ChildItem (Join-Path $root '.github') -Recurse -Filter *.md
     Get-ChildItem (Join-Path $root '.claude') -Recurse -Filter *.md | Where-Object { $_.FullName -notmatch '[\\/]\.claude[\\/]work[\\/]' }
     Get-Item (Join-Path $root 'AGENTS.md'), (Join-Path $root 'CLAUDE.md')
@@ -44,35 +46,18 @@ foreach ($file in $files) {
     }
 }
 
-# 2. Intervalele din index fata de regulile definite in fiecare parte.
-$defined = [System.Collections.Generic.HashSet[string]]::new()
-$index = Get-Content (Join-Path $practices 'BUNE_PRACTICI.md') -Raw
-$parts = [regex]::Matches($index, '(?m)^\| \[[^\]]+\]\(([A-Z_]+\.md)\) \| `([A-Z]+)-01`–`\2-(\d+)` \|')
-if ($parts.Count -eq 0) { $problems.Add('Tabelul de parti din BUNE_PRACTICI.md nu a putut fi citit.') }
-foreach ($part in $parts) {
-    $name = $part.Groups[1].Value
-    $prefix = $part.Groups[2].Value
-    $last = [int] $part.Groups[3].Value
-    $ids = @([regex]::Matches((Get-Content (Join-Path $practices $name) -Raw), "(?m)^\| ``($prefix-(\d+))`` \| [OR] \|") |
-        ForEach-Object { $_.Groups[1].Value })
-    foreach ($duplicate in $ids | Group-Object | Where-Object Count -gt 1) { $problems.Add("${name}: regula $($duplicate.Name) e definita de $($duplicate.Count) ori.") }
-    foreach ($number in 1..$last) {
-        $id = '{0}-{1:00}' -f $prefix, $number
-        if ($ids -notcontains $id) { $problems.Add("${name}: lipseste $id, desi indexul spune $prefix-01–$prefix-$('{0:00}' -f $last).") }
-    }
-    foreach ($id in $ids) {
-        [void] $defined.Add($id)
-        if ([int] ($id -split '-')[1] -gt $last) { $problems.Add("${name}: $id e definita, dar indexul se opreste la $prefix-$('{0:00}' -f $last).") }
-    }
-}
+# 2. Regulile definite (randuri de tabel si blocuri pe subiecte, cu subfolderele) fata de intervalele din index; campurile blocurilor,
+#    sursele din SURSE.md si limita de linii a fisierelor pe subiecte (build/DocsRules.psm1).
+$rules = Test-ErpPracticeRules -Folder $practices
+$problems.AddRange([string[]] $rules.Problems)
+$defined = $rules.Defined
 
 # 3. Identificatorii citati sunt definiti.
-$prefixes = @($parts | ForEach-Object { $_.Groups[2].Value }) -join '|'
-if ($prefixes) {
+if ($rules.Prefixes.Count -gt 0) {
     foreach ($file in $files) {
-        $cited = [regex]::Matches((Get-Content $file.FullName -Raw), "(?<![A-Za-z0-9-])(($prefixes)-\d{2})(?!\d)") |
-            ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
-        foreach ($id in $cited) {
+        foreach ($id in Get-ErpCitedRules -Text ([string] (Get-Content $file.FullName -Raw)) -Prefixes $rules.Prefixes) {
+            # Planurile si sablonul numesc si reguli care urmeaza sa fie impartite (SQL-16a): acolo se verifica numai regula de baza.
+            if ($file.Name -match '^(PLAN-|_SABLON)') { $id = $id -replace '[a-z]$', '' }
             if (-not $defined.Contains($id)) { $problems.Add("$(Get-Relative $file.FullName) citeaza $id, care nu e definita.") }
         }
     }
@@ -113,4 +98,4 @@ if ($problems.Count -gt 0) {
     $problems | ForEach-Object { Write-Host "  - $_" }
     exit 1
 }
-Write-Host "check-docs: in regula ($($files.Count) fisiere, $($defined.Count) reguli)."
+Write-Host "check-docs: in regula ($($files.Count) fisiere, $(@($defined | Where-Object { $_ -match '\d$' }).Count) reguli)."
