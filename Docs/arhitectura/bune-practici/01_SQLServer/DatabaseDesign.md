@@ -6,20 +6,20 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [indecși](IndexingStandard.md) (`SQL-16a`–`SQL-16c`, `SQL-18`), [tipuri de date](DataTypes.md), [ștergerea datelor](../05_ERP_Domain/Posting_Immutability.md) (`SQL-20`), auditul imuabil (`SP-21`).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_SCHEMA.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_SCHEMA.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 ## SQL-13 — Cheia primară e `int IDENTITY` sau `bigint IDENTITY`, după volum, și e indexul clustered
 - Nivel: O
 - Detalii: **Chei primare:** `int IDENTITY` pentru nomenclatoare și antete de documente, `bigint IDENTITY` pentru tabelele care cresc mult (linii, mișcări de stoc, note contabile, audit, outbox). Cheia primară e și indexul clustered.
 - Motiv: O cheie îngustă și crescătoare ține mici toți indecșii tabelei și inserează la capăt.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: MS-INDEX
 - Verificare: manual la revizuire
 
 ## SQL-14 — `uniqueidentifier` numai pentru date născute în afara bazei, ca o coloană `UNIQUE` separată, niciodată cheie clustered
 - Nivel: O
 - Detalii: **`uniqueidentifier`** doar pentru date născute în afara bazei (bonuri POS offline, `EventId`, importări și sincronizări), ca o coloană `UNIQUE` separată (`ExternalId`); niciodată cheie clustered. Opțional `PublicId` pe documentele expuse în URL sau API.
 - Motiv: Un GUID aleator ca cheie clustered fragmentează tabela și lățește fiecare index al ei.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: MS-INDEX
 - Corect: `ExternalId uniqueidentifier NOT NULL CONSTRAINT UQ_<Tabel>_ExternalId UNIQUE`, lângă `Id bigint IDENTITY`
 - Greșit: `Id uniqueidentifier PRIMARY KEY CLUSTERED`
 - Verificare: manual la revizuire

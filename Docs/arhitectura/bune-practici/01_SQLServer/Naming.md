@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [tipuri de date](DataTypes.md), [collation](Collation.md) (`SQL-24`, `SQL-25`), [proceduri](StoredProcedures.md).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_SCHEMA.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_SCHEMA.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 ## SQL-01 — Fiecare modul are schema lui; nimic în `dbo`, iar referințele sunt calificate cu schema
 - Nivel: O

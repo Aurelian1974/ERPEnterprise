@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [proceduri](StoredProcedures.md), [tranzacții și erori](Transactions_ErrorHandling.md), [indecși](IndexingStandard.md), intrările nesigure (`SEC-01`), accesul la date din C# (`NET-07`, `NET-08`).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 ## SP-05 — Fără `SELECT *`: coloanele se listează explicit, în ordinea așteptată de DTO
 - Nivel: O
@@ -20,7 +20,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Detalii: SQL dinamic doar cu `sp_executesql` și parametri; niciodată valori concatenate în text. Numele de obiecte dinamice (rar) trec prin `QUOTENAME` și o listă permisă.
 - Motiv: Valorile concatenate în text sunt calea injecției SQL (`SEC-01`).
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: OWASP-SQLI, MS-SQLSEC
 - Corect: `EXEC sys.sp_executesql @Sql, N'@CompanyId int, @Code nvarchar(50)', @CompanyId, @Code;`
 - Greșit: `EXEC (N'… WHERE Code = ''' + @Code + N'''');`
 - Verificare: manual la revizuire

@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [proceduri](StoredProcedures.md), codurile stabile din C# (`NET-09`), consumatorii de evenimente (`NET-22`), `RowVersion` (`SQL-11`), outbox-ul (P8).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 ## SP-03 — Procedurile apelate din aplicație nu deschid tranzacții proprii
 - Nivel: O
@@ -28,14 +28,14 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Detalii: Baza de date rulează cu `READ_COMMITTED_SNAPSHOT ON`: citirile nu blochează scrierile și nu sunt blocate de ele. Se setează la instalare.
 - Motiv: Citirile nu blochează scrierile și nu sunt blocate de ele.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: MS-LOCKING
 - Verificare: installer-ul o setează la instalare (08)
 
 ## SP-15 — Tranzacțiile sunt scurte: fără apeluri HTTP, fișiere sau așteptări de utilizator în interiorul lor
 - Nivel: O
 - Detalii: Tranzacțiile sunt scurte: fără apeluri HTTP, fișiere sau așteptări de utilizator în interiorul lor. Ce iese în afară (e-Factura, email) pleacă prin outbox după commit (P8).
 - Motiv: Blocările ținute cât durează un apel extern îi opresc pe ceilalți utilizatori, iar efectul extern nu se poate anula la rollback.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: MS-LOCKING
 - Verificare: manual la revizuire
 
 ## SP-16 — Citirea care precede o actualizare a aceluiași rând îl blochează, iar ordinea de blocare e mereu aceeași

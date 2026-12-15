@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [scrierea interogărilor](TSQLCoding.md), [tranzacții și erori](Transactions_ErrorHandling.md), [denumiri](Naming.md) (`SQL-05`), calculele fiscale (`SP-13`, în [bani și rotunjiri](../05_ERP_Domain/Money_Rounding.md)).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 ## SP-01 — Orice scriere de date de business trece printr-o procedură stocată a modulului care deține tabelul
 - Nivel: O
@@ -18,7 +18,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 ## SP-02 — Fiecare procedură începe cu `SET NOCOUNT ON; SET XACT_ABORT ON;`
 - Nivel: O
 - Motiv: Fără `XACT_ABORT`, unele erori lasă tranzacția deschisă și pe jumătate făcută; `NOCOUNT` scoate mesajele de numărare a rândurilor.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: SOMMARSKOG-ERR
 - Verificare: manual la revizuire
 
 ## SP-07 — Listele se trimit ca parametru tabelă (TVP), nu ca text separat prin virgulă și nu prin apeluri repetate

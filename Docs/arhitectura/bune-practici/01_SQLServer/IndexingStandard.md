@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [chei și constrângeri](DatabaseDesign.md) (`SQL-13`, `SQL-17`), indecșii de căutare (`SQL-24`, `SQL-25`), izolarea pe firmă (`SP-25`), condițiile SARGable (`SP-09`).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_SCHEMA.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_SCHEMA.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 `SQL-16` a fost împărțită pe 15.12.2026 în `SQL-16a`–`SQL-16d` (patru reguli într-o singură celulă); `SQL-16d` e în [chei și constrângeri](DatabaseDesign.md). O trimitere la `SQL-16` le cuprinde pe toate.
 
@@ -37,5 +37,5 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: R
 - Detalii: Indecșii acoperă căutările din ecrane (`INCLUDE` pentru coloanele afișate în listă). Un index nou se justifică printr-o interogare concretă; fără indecși „de rezervă”. Tabelele de documente au index pe `(CompanyId, DocumentDate)`.
 - Motiv: Fiecare index în plus încetinește scrierile și ocupă spațiu, deci trebuie să răspundă unei căutări reale.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: MS-INDEX
 - Verificare: manual la revizuire

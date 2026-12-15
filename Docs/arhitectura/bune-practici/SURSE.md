@@ -15,7 +15,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Bibliografia din care regulile îș
 | `CLAUDE-MEMORY` | How Claude remembers your project | Anthropic | https://code.claude.com/docs/en/memory | 2 | 15.12.2026 |
 | `CLAUDE-HOOKS` | Automate actions with hooks | Anthropic | https://code.claude.com/docs/en/hooks-guide | 2 | 15.12.2026 |
 | `COPILOT-INSTR` | Adding repository custom instructions for GitHub Copilot | GitHub | https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions | 2 | 15.12.2026 |
-| `SOMMARSKOG-ERR` | Error and Transaction Handling in SQL Server (partea 1; părțile 2–3 și anexele se deschid la T4) | Erland Sommarskog | https://sommarskog.se/error_handling/Part1.html | 3 | 15.12.2026 |
+| `SOMMARSKOG-ERR` | Error and Transaction Handling in SQL Server, părțile 1–3 (`Part2.html`, `Part3.html` la aceeași adresă; revizuite în 2022, 2026 și 2024) | Erland Sommarskog | https://sommarskog.se/error_handling/Part1.html | 3 | 15.12.2026 |
 | `MS-INDEX` | Index Architecture and Design Guide | Microsoft | https://learn.microsoft.com/sql/relational-databases/sql-server-index-design-guide | 2 | 15.12.2026 |
 | `MS-LOCKING` | Transaction Locking and Row Versioning Guide | Microsoft | https://learn.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide | 2 | 15.12.2026 |
 | `MS-SQLSEC` | SQL Server Security Best Practices | Microsoft | https://learn.microsoft.com/sql/relational-databases/security/sql-server-security-best-practices | 2 | 15.12.2026 |
@@ -33,6 +33,8 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Bibliografia din care regulile îș
 | `ANAF-SAFT` | SAF-T (D406): validator, XSD, schemă | ANAF | https://static.anaf.ro/static/10/Anaf/Informatii_R/saf_t.htm | 1 | 15.12.2026 |
 
 Adrese corectate față de listă: `COPILOT-INSTR` s-a mutat (vechea adresă redirecționează), iar `MF-EFACTURA` se deschide numai cu cratimă (`informatii-tehnice`; forma din listă dă 404).
+
+**Citite la pasul T4 (15.12.2026)**, cu ce s-a citit din fiecare în [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md): `SOMMARSKOG-ERR` (partea 1 integral, părțile 2–3 parțial; anexele necitite), `MS-INDEX`, `MS-LOCKING`, `MS-SQLSEC`, `MS-SEQUENCE`, `OWASP-SQLI`, `DBUP`. Celelalte sunt numai deschise.
 
 ## 2. `NEVERIFICAT`: nu se citează în reguli
 

@@ -6,7 +6,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Versiune țintă: SQL Server 2022+
 - Reguli legate: [denumiri](Naming.md), [proceduri](StoredProcedures.md), testul de actualizare (`TST-03`, [anexa de rulare](../00_Proces/Verificari_Rulare.md), secțiunea 3.4).
 
-Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_MIGRATII.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie se adaugă la pasul T4 din [plan](../PLAN-STANDARDE.md).
+Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_MIGRATII.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
 ## MIG-01 — Orice modificare de schemă e un script DbUp în proiectul care deține schema, numit `<AAAA.LL.NNN>_<Descriere>.sql`
 - Nivel: O
@@ -35,7 +35,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Nivel: O
 - Detalii: Obiectele programabile stau în fișiere separate, rulate la fiecare actualizare cu `CREATE OR ALTER`, în `<proiect>/Database/Programmability/{Procedures,Functions,Views}/<schemă>.<Obiect>.sql`; tabelele, tipurile tabelă și transformările de date, în scripturi de migrare rulate o singură dată (datele livrate: `MIG-06`). Un singur fișier per obiect, fără numere de versiune în nume: versiunea e automată (numărul de commituri care au schimbat fișierul) și se vede în `core.v_ScriptVersionCurrent` (08, 5.9). Ordinea de rulare e: modulul, apoi funcțiile, vederile și procedurile, apoi numele; o funcție nu folosește o vedere din `Programmability`, iar o vedere care folosește altă vedere a aceleiași scheme se bazează pe ordinea numelor sau conține logica ei (de exemplu lanțul din `core.v_ItemVariantEffective`).
 - Motiv: Procedura se vede întreagă într-un singur fișier, cu istoricul ei în Git, nu împrăștiată prin migrații.
-- Sursă: DECIZIE-PROPRIE: documentul inițial (14.11.2026), precizat la revizuirile din 20.11, 03.12 și 15.12.2026
+- Sursă: DBUP
 - Corect: `Database/Programmability/Procedures/sales.usp_Invoice_Validate.sql`, începând cu `CREATE OR ALTER PROCEDURE`
 - Greșit: `sales.usp_Invoice_Validate_v2.sql`; o procedură creată într-un script de migrare
 - Verificare: `build/check-sql-scripts.ps1`, din hook-ul pre-commit și din build-ul kitului (cere `CREATE OR ALTER`); ordinea de rulare e verificată de construirea bazei la integrarea SQL
