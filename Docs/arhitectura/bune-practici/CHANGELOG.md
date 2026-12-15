@@ -4,7 +4,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă,
 
 ## Modificări după bibliografia SQL din 15.12.2026
 
-Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS20).
+Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS21).
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
@@ -12,6 +12,9 @@ Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md)
 | `SP-02` | Verificare automată în `build/check-sql-scripts.ps1`; 867 de proceduri completate cu `SET XACT_ABORT ON` | Regula era respectată numai de 756 din 1.623 de proceduri |
 | `SP-26` | Nouă (R): instrucțiunea dinaintea lui `THROW` se încheie cu `;` | `SOMMARSKOG-ERR`; propunerea P1 |
 | `SP-26` | Verificare automată în `build/check-sql-scripts.ps1` pentru `THROW` fără argumente (DS20) | Căutarea precisă din 15.12.2026: 6 retrimiteri, toate corecte; verificarea le ține așa |
+| `SP-27` | A cincea condiție: SQL dinamic numai în `TRY…CATCH` care retrimite; aplicată în `core.usp_VatRate_SaveBatch` și `core.usp_Maintenance_IndexesAndStatistics` (DS21) | `SOMMARSKOG-ERR`, partea 3, „Error Handling with Dynamic SQL”; constatarea D2 |
+| `SP-03` | Precizare: revenirea la un punct de salvare numai pe o ramură fără eroare (DS21) | `SOMMARSKOG-ERR`, partea 2, „SAVE TRANSACTION”; constatarea D3 |
+| `SP-02` | Adăugat: declanșatoarele noi încep cu `SET NOCOUNT ON` (DS21) | `SOMMARSKOG-ERR`, partea 3, declanșatoare; constatarea D5 |
 | `SP-27` | Nouă (O): fără erori prinse ca să se continue și fără `TRY…CATCH` general; cele patru condiții care îl înlocuiesc | Propunerea P2 și diferența B1 față de `SOMMARSKOG-ERR` |
 | `SP-28` | Nouă (R): curățările și completările în masă din joburi lucrează în loturi | `MS-LOCKING`; propunerea P4, restrânsă la joburi și migrații |
 | `SQL-26` | Nouă (R): ordinea coloanelor într-un index compus | `MS-INDEX`; propunerea P3, cu `CompanyId` rămas primul |

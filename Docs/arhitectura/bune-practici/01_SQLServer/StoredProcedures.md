@@ -17,9 +17,10 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SP-02 — Fiecare procedură începe cu `SET NOCOUNT ON; SET XACT_ABORT ON;`
 - Nivel: O
+- Detalii: Un declanșator nou începe cu `SET NOCOUNT ON;` (`XACT_ABORT` e pornit implicit în declanșatoare). Cele 6 declanșatoare livrate fără el rămân așa (`MIG-02`): sunt apelate numai din proceduri, de la care moștenesc opțiunea.
 - Motiv: Fără `XACT_ABORT`, unele erori lasă tranzacția deschisă și pe jumătate făcută; `NOCOUNT` scoate mesajele de numărare a rândurilor.
 - Sursă: SOMMARSKOG-ERR
-- Verificare: `build/check-sql-scripts.ps1` (hook-ul pre-commit și `build/eod.ps1`) refuză o procedură din `Programmability/Procedures` fără cele două instrucțiuni
+- Verificare: `build/check-sql-scripts.ps1` (hook-ul pre-commit și `build/eod.ps1`) refuză o procedură din `Programmability/Procedures` fără cele două instrucțiuni; declanșatoarele, manual la revizuire
 
 ## SP-07 — Listele se trimit ca parametru tabelă (TVP), nu ca text separat prin virgulă și nu prin apeluri repetate
 - Nivel: O

@@ -47,6 +47,12 @@ BEGIN
         IF @Command IS NULL
             BREAK;
 
-        EXEC sys.sp_executesql @Command;
+        -- SP-27: o eroare de sintaxa in SQL dinamic nu opreste procedura nici cu XACT_ABORT ON; CATCH-ul o retrimite si jobul pica vizibil.
+        BEGIN TRY
+            EXEC sys.sp_executesql @Command;
+        END TRY
+        BEGIN CATCH
+            THROW;
+        END CATCH;
     END;
 END;

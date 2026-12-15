@@ -36,7 +36,13 @@ BEGIN
         IF @Probe <> N''
         BEGIN
             SET @Probe = N'SELECT @Used = CASE WHEN 1 = 0' + @Probe + N' THEN 1 ELSE 0 END;';
-            EXEC sys.sp_executesql @Probe, N'@Used bit OUTPUT', @Used = @Used OUTPUT;
+            -- SP-27: o eroare de sintaxa in SQL dinamic nu opreste procedura nici cu XACT_ABORT ON; CATCH-ul o retrimite, ca proba sa nu treaca drept „nefolosita”.
+            BEGIN TRY
+                EXEC sys.sp_executesql @Probe, N'@Used bit OUTPUT', @Used = @Used OUTPUT;
+            END TRY
+            BEGIN CATCH
+                THROW;
+            END CATCH;
         END;
 
         IF @Used = 1
