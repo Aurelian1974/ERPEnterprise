@@ -17,7 +17,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SP-20 — Datele personale sensibile se criptează la nivel de coloană
 - Nivel: O
-- Detalii: Datele personale sensibile (CNP, salarii unde e cazul) se criptează la nivel de coloană; cheile nu stau în baza de date în clar. Detaliile vin în secțiunea 06 Securitate.
+- Detalii: Datele personale sensibile (CNP, salarii unde e cazul) se criptează la nivel de coloană; cheile nu stau în baza de date în clar. Detaliile vin în secțiunea 06 Securitate, unde se alege mecanismul; ghidul Microsoft (`MS-SQLSEC`, „Column-level protection”) recomandă Always Encrypted.
 - Motiv: Un backup sau un acces direct la bază nu trebuie să expună CNP-uri sau salarii.
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Verificare: manual la revizuire

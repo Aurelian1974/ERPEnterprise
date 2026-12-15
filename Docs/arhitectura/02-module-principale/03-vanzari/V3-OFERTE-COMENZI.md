@@ -627,7 +627,7 @@ Proceduri: `sales.usp_Quote_Save` (antet + linii + livrări prin TVP), `sales.us
 | 52225 | `SALES_IMPORT_PROFILE_INVALID` | 400 | Fișierul nu se potrivește profilului (coloane lipsă, format de dată sau de număr greșit) |
 | 52226 | `SALES_LINE_PRICE_MISSING` | 409 | Ieșirea din ciornă a unei oferte cu o linie de articol fără preț (adăugat la implementarea V3.1) |
 
-- Abatere de la `SQL-16c` pentru `IX_SalesOrder_Payer` (`PayerPartnerId`, `Status`): nu începe cu `CompanyId`. Motiv: servește consumatorul unificării partenerilor (02.01, N5.4), care actualizează plătitorul pe toate firmele; indexul e livrat (`2026.12.267`, `MIG-02`). Permanentă; aprobată de Aurelian pe 15.12.2026.
+- Abatere de la `SQL-16c` pentru `IX_SalesOrder_Payer` (`PayerPartnerId`, `Status`) și `IX_OrderImportProfile_Partner` (`PartnerId`): nu încep cu `CompanyId`. Motiv: servesc consumatorul unificării partenerilor (02.01, N5.4), care actualizează partenerul pe toate firmele; indecșii sunt livrați (`2026.12.267`, `MIG-02`). Permanentă; aprobată de Aurelian pe 15.12.2026.
 
 ## 8. Permisiuni și roluri
 

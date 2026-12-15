@@ -580,6 +580,8 @@ Proceduri: `sales.usp_PriceList_Save`, `sales.usp_PriceListLine_Save` (refuză l
 | 52119 | `SALES_PRICE_TEMP_OVERLAP` | 409 | Linie temporară suprapusă cu altă linie temporară pe aceeași țintă și prag, sau începută înaintea primei linii permanente a țintei |
 | 52120 | `SALES_PARTNER_PRICELIST_INVALID` | 409 | A doua listă proprie activă a partenerului în aceeași monedă; lista proprie atribuită altui client, grupe, gestiuni sau folosită ca părinte; partenerul nu e client |
 
+- Abatere de la `SQL-16c` pentru `IX_RebateAgreement_Partner` (`PartnerId`, `Status`): nu începe cu `CompanyId`. Motiv: servește consumatorul unificării partenerilor (02.01, N5.4), care actualizează partenerul pe toate firmele; indexul e livrat (`2026.12.267`, `MIG-02`). Permanentă; aprobată de Aurelian pe 15.12.2026.
+
 ## 8. Permisiuni și roluri
 
 | Permisiune | Ce permite |

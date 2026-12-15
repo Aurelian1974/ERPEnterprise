@@ -399,7 +399,7 @@ Proceduri: `sales.usp_DeliveryOrder_Save`, `sales.usp_DeliveryOrder_Release` (sc
 | 52366 | `SALES_PLAN_OVER_CAPACITY` | 409 | Încărcătura depășește capacitatea vehiculului (avertizare; blocare cu setarea vehiculului `StrictCapacity`) |
 | 52367 | `SALES_POD_REQUIRED` | 409 | Factura din aviz fără confirmarea livrării, cu `PodRequiredForInvoice` = 1 |
 
-- Abatere de la `SQL-16c` pentru `IX_SDN_Payer` (`PayerPartnerId`, `Status`): nu începe cu `CompanyId`. Motiv: servește consumatorul unificării partenerilor (02.01, N5.4), care actualizează plătitorul pe toate firmele; indexul e livrat (`2026.12.267`, `MIG-02`). Permanentă; aprobată de Aurelian pe 15.12.2026.
+- Abatere de la `SQL-16c` pentru `IX_SDN_Payer` (`PayerPartnerId`, `Status`), `IX_SDN_PartnerStatus` (`PartnerId`, `Status`), `IX_SDN_Carrier` (`CarrierPartnerId`, `Status`) și `IX_DeliveryPlan_Carrier` (`CarrierPartnerId`, `Status`): nu încep cu `CompanyId`. Motiv: servesc consumatorul unificării partenerilor (02.01, N5.4), care actualizează partenerul pe toate firmele; indecșii sunt livrați (`2026.12.267`, `MIG-02`). Permanentă; aprobată de Aurelian pe 15.12.2026.
 
 ## 8. Permisiuni și roluri
 

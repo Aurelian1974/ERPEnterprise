@@ -587,6 +587,8 @@ Proceduri:
 | 52550 | `SALES_EINV_NOT_CORRECTABLE` | 409 | Corecție după respingere pe un câmp care schimbă valorile (se stornează) |
 | 52551 | `SALES_EINV_ALREADY_VALID` | 409 | Retrimiterea unei facturi deja validate de ANAF |
 
+- Abatere de la `SQL-16c` pentru `IX_SI_Payer` (`PayerPartnerId`, `Status`): nu începe cu `CompanyId`. Motiv: servește consumatorul unificării partenerilor (02.01, N5.4), care actualizează plătitorul pe toate firmele; indexul e livrat (`2026.12.267`, `MIG-02`). Permanentă; aprobată de Aurelian pe 15.12.2026.
+
 ## 8. Permisiuni și roluri
 
 | Permisiune | Ce permite |

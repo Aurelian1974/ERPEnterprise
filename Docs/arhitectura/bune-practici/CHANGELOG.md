@@ -4,7 +4,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă,
 
 ## Modificări după bibliografia SQL din 15.12.2026
 
-Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS18).
+Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) (pasul T4 din [plan](PLAN-STANDARDE.md)); validate de Aurelian pe 15.12.2026 (deciziile DS13–DS19).
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
@@ -16,7 +16,9 @@ Făcute de Claude după [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md)
 | `SQL-26` | Nouă (R): ordinea coloanelor într-un index compus | `MS-INDEX`; propunerea P3, cu `CompanyId` rămas primul |
 | `MIG-08` | Nouă (O): migrațiile rulează cu tranzacție pe script | `DBUP`; propunerea P5, practica din `MigrationRunner` |
 | `SP-25` | Verificare automată în `build/check-sql-scripts.ps1`; păstrată în locul Row-Level Security | Diferența B3; o procedură nouă fără filtru era prinsă numai la revizuire |
-| `SQL-16c` | Abatere scrisă pentru `IX_SalesOrder_Payer` și `IX_SDN_Payer` (V3 și V4, secțiunea 7) | Indecși livrați, folosiți de unificarea partenerilor pe toate firmele |
+| `SP-16` | Adăugat: „optimized locking” nu se activează fără reanalizarea regulii | `MS-LOCKING`; diferența B5 |
+| `SP-20` | Adăugat: mecanismul se alege la 06 Securitate, cu recomandarea Always Encrypted în față | `MS-SQLSEC`; diferența B4 |
+| `SQL-16c` | Abatere scrisă pentru cei opt indecși ai unificării partenerilor de pe tabele pe firmă (V2–V5, secțiunea 7) | Indecși livrați, folosiți de unificarea partenerilor pe toate firmele |
 
 ## Revizuirea de formă și concordanță din 15.12.2026
 

@@ -31,7 +31,7 @@ Necitite, deci fără efect asupra regulilor: cărțile (Ben-Gan, Davidson, Ambl
 
 ## 3. Unde sursa spune altceva decât regula
 
-**Decizii (Aurelian, 15.12.2026, DS14 și DS18):** B1 rămâne ca decizie proprie, scrisă în `SP-27`; B2 e aplicată în `SP-03`; B3 rămâne `@CompanyId`, cu verificare automată. B4 și B5 sunt încă nehotărâte.
+**Decizii (Aurelian, 15.12.2026, DS14 și DS18):** B1 rămâne ca decizie proprie, scrisă în `SP-27`; B2 e aplicată în `SP-03`; B3 rămâne `@CompanyId`, cu verificare automată. B4 și B5 aplicate după recomandare (DS19).
 
 | Nr. | Regulă | Ce spune sursa | Ce facem noi | Recomandare |
 | --- | --- | --- | --- | --- |

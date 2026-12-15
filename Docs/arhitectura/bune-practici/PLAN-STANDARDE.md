@@ -31,6 +31,7 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS16 | `IX_SalesOrder_Payer` și `IX_SDN_Payer` rămân cum sunt, ca abatere scrisă de la `SQL-16c`. | Aurelian, 15.12.2026 |
 | DS17 | Regulile propuse P1–P5 sunt validate: `SP-26`, `SP-27`, `SQL-26` (cu `CompanyId` rămas primul), `SP-28` (restrânsă la joburi și migrații), `MIG-08`. | Aurelian, 15.12.2026 |
 | DS18 | Izolarea pe firmă rămâne prin `@CompanyId` (`SP-25`), nu prin Row-Level Security, cu verificare automată în `build/check-sql-scripts.ps1`; procedurile rămân fără `TRY…CATCH` general (`SP-27`). | Aurelian, 15.12.2026 |
+| DS19 | B4 și B5 după recomandarea raportului: mecanismul de criptare din `SP-20` se alege la 06 Securitate, cu `MS-SQLSEC` în față; `SP-16` spune că „optimized locking” nu se activează fără reanalizarea regulii. Ceilalți șase indecși ai unificării partenerilor de pe tabele pe firmă primesc aceeași abatere de la `SQL-16c` ca în DS16. `SP-04` rămâne neschimbată; `fin.usp_JournalEntry_Insert` se aliniază la ea. | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -188,9 +189,8 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 - Din T6: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `UI` sunt formulate de Claude și nevalidate. Motivul lui `UI-14` (fără fundal alb) trimite numai la decizia din 20.11.2026, pentru că rațiunea ei nu e scrisă nicăieri; de completat de Aurelian.
 - Din T5: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `NET`, `SEC` și `TST` sunt formulate de Claude și nevalidate, ca la SQL (T3).
 - Din T4b: `core.usp_ItemVariant_Generate` e probată numai prin comandă (`GenerateItemVariants`); ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție, deci alte ramuri cu eroare ale serviciilor apelate așa nu sunt probate în tranzacție.
-- Din T4: rămân nehotărâte B4 (mecanismul de criptare din `SP-20`) și B5 (nota despre „optimized locking” la `SP-16`) din [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md); B6 și B7 rămân cum sunt, după recomandarea raportului. Row-Level Security ca a doua plasă se discută la documentul 06 Securitate.
-- Din T4a: aceeași migrare (`2026.12.267`) a creat și alți indecși pentru unificarea partenerilor care nu încep cu `CompanyId` (`IX_SDN_PartnerStatus`, `IX_SDN_Carrier`, `IX_SI_Payer`, `IX_DeliveryPlan_Carrier`, `IX_OrderImportProfile_Partner`, `IX_RebateAgreement_Partner`); nu am verificat care tabele au `CompanyId`. De hotărât de Aurelian dacă primesc aceeași abatere ca cei doi din DS16.
-- Din T4a: `fin.usp_JournalEntry_Insert` întoarce erorile de business ca rând (`ErrorCode`, `ErrorMessage`), nu cu `THROW`, și anulează până la un punct de salvare; de văzut dacă e o excepție scrisă de la `SP-04` sau trebuie marcată.
+- Din T4: Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20` se discută la documentul 06 Securitate.
+- Din T4a: `fin.usp_JournalEntry_Insert` și `fin.usp_JournalEntry_ReverseFromEvent` întorc motivele de respingere ca rând (`ErrorCode`, `ErrorMessage`), nu cu `THROW`. Aurelian a hotărât alinierea la `SP-04` (DS19), dar felul în care se face cere o decizie: cu `XACT_ABORT ON`, un `THROW` compromite tranzacția consumatorului, în care C2 (4.1) cere ca nota respinsă să fie pusă în coadă. Întrebare pusă pe 15.12.2026; neimplementat până la răspuns.
 - Din T4c: `SP-26` (`;` înaintea lui `THROW`) nu are verificare automată; căutarea din T4 a fost aproximativă.
 - Din T4: părțile 2–3 ale lui Sommarskog sunt citite numai parțial (secțiunile „Retry Logic” și SQL dinamic lipsesc); anexele, necitite.
 - Din T3: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor SQL sunt formulate de Claude; Aurelian le validează sau le corectează odată cu raportul bibliografiei (T4). 47 din cele 60 de blocuri au la Verificare numai „manual la revizuire”.

@@ -43,9 +43,9 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SP-16 — Citirea care precede o actualizare a aceluiași rând îl blochează, iar ordinea de blocare e mereu aceeași
 - Nivel: O
-- Detalii: Citirea care precede o actualizare a aceluiași rând (sold, stoc, serie) folosește `WITH (UPDLOCK, ROWLOCK)` sau se face direct prin `UPDATE ... OUTPUT`. Ordinea de blocare e mereu aceeași (de exemplu articole sortate după `ItemId`), ca să evităm deadlock-urile.
+- Detalii: Citirea care precede o actualizare a aceluiași rând (sold, stoc, serie) folosește `WITH (UPDLOCK, ROWLOCK)` sau se face direct prin `UPDATE ... OUTPUT`. Ordinea de blocare e mereu aceeași (de exemplu articole sortate după `ItemId`), ca să evităm deadlock-urile. „Optimized locking” (SQL Server 2025) nu se activează pe baza ERP fără reanalizarea acestei reguli: ghidul Microsoft nu recomandă indicațiile de blocare când e activ.
 - Motiv: Sub snapshot, două tranzacții pot citi aceeași valoare veche și pot scrie amândouă pe baza ei.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026; nota despre „optimized locking” după MS-LOCKING, validată pe 15.12.2026
 - Corect: `SELECT @Status = Status, @Version = RowVersion FROM inv.Recall WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;` sau `UPDATE … OUTPUT`
 - Greșit: `SELECT` fără blocare, urmat de `UPDATE` cu valoarea calculată
 - Verificare: manual la revizuire; testele de concurență pentru numerotare, stoc, solduri și outbox (`TST-05`)
