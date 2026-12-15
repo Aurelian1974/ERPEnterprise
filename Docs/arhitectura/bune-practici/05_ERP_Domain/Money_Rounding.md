@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: orice calcul sau transport de sume, prețuri, cantități, cursuri sau TVA, în SQL, C#, API și interfață.
 - Reguli legate: tipurile din bază (`SQL-07`), perechea din interfață (`UI-05`), principiul P7 și `IPrecisionService`.
 
-Fișier în lucru: are regulile mutate din SQL (T3) și din backend (T5); cele din interfață vin la T6, iar trimiterile la specificații și regulile candidate la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
+Fișier în lucru: are regulile mutate din SQL, backend și interfață (T3, T5, T6); trimiterile la specificații și regulile candidate vin la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
 
 ## SP-13 — Calculele fiscale și contabile se fac într-un singur loc: în C#, cu `IPrecisionService`
 - Nivel: O
@@ -33,3 +33,12 @@ Fișier în lucru: are regulile mutate din SQL (T3) și din backend (T5); cele d
 - Corect: `"netAmount": "1234.56"`
 - Greșit: `"netAmount": 1234.56`
 - Verificare: `DecimalText` din `Erp.Core.Api` (convertorul JSON și regula din schema OpenAPI, pentru orice tip `Erp.*`); în interfață `npm run check:decimal`
+
+## UI-05 — Sume, prețuri, cantități: nu se calculează în JavaScript cu `number`
+- Nivel: O
+- Detalii: Sume, prețuri, cantități: nu se calculează în JavaScript cu `number`. Totalurile afișate în timpul editării vin de la server (endpoint de calcul) sau dintr-o bibliotecă zecimală (`decimal.js`) cu aceleași reguli de rotunjire; valoarea salvată e mereu cea calculată de server. Valorile circulă în JSON ca string.
+- Motiv: `number` e binar (`0.1 + 0.2` nu dă `0.3`), deci totalul afișat ar putea diferi de cel salvat.
+- Sursă: DECIZIE-PROPRIE: documentul inițial (14.11.2026); verificarea automată din 15.12.2026 (R15 din planul revizuirii)
+- Corect: `sumAmounts(lines.map(l => l.netAmount))`; totalul venit de la server
+- Greșit: `line.netAmount + line.vatAmount` între două texte; `a.price > b.price`
+- Verificare: `npm run check:decimal` în `ci-web.yml` și hook-ul pre-commit (adunare, comparație, egalitate și test de adevăr între două texte zecimale)

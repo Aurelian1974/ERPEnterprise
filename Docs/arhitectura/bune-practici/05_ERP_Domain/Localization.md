@@ -5,7 +5,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 - Se aplică la: date și ore, texte pentru utilizator, comparații de coduri, în C# și în interfață.
 - Reguli legate: tipurile de dată din bază (`SQL-08`), codurile și căutarea fără majuscule (`SQL-24`, `SQL-25`), formatul românesc din interfață (`UI-06`).
 
-Fișier în lucru: are regulile mutate din SQL (T3) și din backend (T5); cele din interfață vin la T6, iar trimiterile la specificații și regulile candidate la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
+Fișier în lucru: are regulile mutate din SQL, backend și interfață (T3, T5, T6); trimiterile la specificații și regulile candidate vin la T7 ([plan](../PLAN-STANDARDE.md)). Specificațiile rămân sursa pentru domeniu (decizia DS3).
 
 ## NET-15 — Timpul vine din `TimeProvider` injectat; momentele în UTC, zilele ca `DateOnly`
 - Nivel: O
@@ -30,4 +30,13 @@ Fișier în lucru: are regulile mutate din SQL (T3) și din backend (T5); cele d
 - Sursă: DECIZIE-PROPRIE: decizia lui Aurelian din 14.11.2026 (baza case sensitive)
 - Corect: `StringComparer.Ordinal` pentru permisiuni; `StringComparer.OrdinalIgnoreCase` pentru codul de partener
 - Greșit: `string.Compare(a, b, true)`, `ToUpper()` fără cultură
+- Verificare: manual la revizuire
+
+## UI-06 — Format românesc la afișare; toate textele prin fișierul de traduceri
+- Nivel: O
+- Detalii: Format românesc la afișare: `1.234,567890` (zecimale după politica de precizie), date `zz.ll.aaaa`, fus orar Europe/Bucharest. Toate textele prin fișierul de traduceri (`src/i18n/ro.ts`, română implicit), nu scrise direct în componente.
+- Motiv: Utilizatorul citește sumele și datele în forma românească, iar textele strânse într-un loc pot fi corectate și traduse.
+- Sursă: DECIZIE-PROPRIE: documentul inițial (14.11.2026), precizat la revizuirea din 03.12.2026
+- Corect: `1.234,567890`, `15.12.2026`; text luat din `src/i18n/ro.ts`
+- Greșit: `1,234.56`, `2026-12-15` pe ecran; text scris direct în componentă
 - Verificare: manual la revizuire

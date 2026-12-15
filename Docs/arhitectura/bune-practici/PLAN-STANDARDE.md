@@ -166,7 +166,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | Făcut, 15.12.2026: 57 de reguli în zece fișiere, cu textul vechi neschimbat în „Detalii” (mutat de un script, nu rescris); `SQL-16` împărțită în `SQL-16a`–`SQL-16d`; `SQL-20` și `SP-13` direct în `05_ERP_Domain` (fișiere în lucru până la T7); motivul, exemplele și verificarea fiecărei reguli sunt scrise de Claude și nu au fost încă validate; toate sursele sunt deocamdată `DECIZIE-PROPRIE` |
 | T4 | `01_SQLServer`: confruntarea cu bibliografia (Sommarskog, ghidurile Microsoft, OWASP, DbUp); raport cu confirmări, conflicte, propuneri | Numai ce aprobă Aurelian | Raport făcut, 15.12.2026 ([RAPORT-BIBLIOGRAFIE-SQL.md](RAPORT-BIBLIOGRAFIE-SQL.md)): 9 reguli au primit sursă; 7 diferențe față de surse (B1–B7), 4 abateri ale codului (C1–C4) și 5 reguli propuse (P1–P5) așteaptă decizia lui Aurelian |
 | T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | Migrarea făcută, 15.12.2026: 43 de reguli (`NET`, `SEC`, `TST`) în șapte fișiere din `02_CSharp` și trei din `05_ERP_Domain` (`Money_Rounding`, `Localization`, `Fiscal_eFactura_SAFT`), cu textul vechi în „Detalii”; `BACKEND_NET.md`, `SECURITATE.md` și `TESTE.md` au dispărut. Bibliografia: de făcut |
-| T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | De făcut |
+| T6 | `03_React` și `04_TypeScript`: migrare, apoi bibliografie (react.dev, TkDodo, typescript-eslint) | La fel | Migrarea făcută, 15.12.2026: 18 reguli `UI` în șase fișiere, `UI-03` împărțită în `UI-03a` și `UI-03b`, `UI-05`, `UI-06` și `UI-08` în `05_ERP_Domain`; `FRONTEND_REACT.md` a dispărut, deci toate cele 124 de reguli sunt în structura nouă. Bibliografia: de făcut |
 | T7 | `05_ERP_Domain`: hărțile, regulile mutate, candidatele `DE CONFIRMAT` din cod; sursele fiscale de nivel 1 citite efectiv | Numai ce aprobă Aurelian | De făcut |
 | T8 | Rutarea: indexul complet, `AGENTS.md`, instrucțiunile, regulile `.claude`, `.github/README.md`; verificare că regulile globale se încarcă o singură dată | Nu | De făcut |
 | T9 | Agentul de revizuire (`.claude/agents/code-reviewer.md`) și `build/prepare-review.ps1`; legătura cu `erp-autonomous` | Nu | De făcut |
@@ -175,7 +175,8 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 
 ## 7. Rămase de făcut
 
-- Pașii T5 (bibliografia) și T6–T11.
+- Pașii T5 și T6 (bibliografia fiecăruia) și T7–T11.
+- Din T6: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `UI` sunt formulate de Claude și nevalidate. Motivul lui `UI-14` (fără fundal alb) trimite numai la decizia din 20.11.2026, pentru că rațiunea ei nu e scrisă nicăieri; de completat de Aurelian.
 - Din T5: câmpurile Motiv, Corect, Greșit și Verificare ale regulilor `NET`, `SEC` și `TST` sunt formulate de Claude și nevalidate, ca la SQL (T3).
 - Din T4: deciziile lui Aurelian la B1–B7, C1–C4 și P1–P5 din [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md). Cele mai mari: 867 de proceduri fără `SET XACT_ABORT ON` (C1), 172 de proceduri cu tranzacție proprie, contrar textului `SP-03` (C2), și 6 proceduri cu `TRY…CATCH` care continuă după eroare, posibil defect, de verificat cu teste (C3). După decizii: regulile se actualizează, iar corecturile de cod devin pași proprii.
 - Din T4: părțile 2–3 ale lui Sommarskog sunt citite numai parțial (secțiunile „Retry Logic” și SQL dinamic lipsesc); anexele, necitite.

@@ -8,12 +8,13 @@ Pentru lucru asistat de agenți: [instrucțiuni comune](../../AGENTS.md) și [gh
 arhitectura/
 ├── README.md                          ← acest index
 ├── RAMASE-GENERALE.md                 punctele scoase din planurile modulelor, în așteptarea unei decizii
-├── bune-practici/                     ✓ validat · reguli SQL și cod, un fișier per parte (revizuirile din 03.12 și 15.12.2026 validate pe 15.12.2026)
+├── bune-practici/                     ✓ validat · reguli SQL și cod, în fișiere pe subiecte (revizuirile din 03.12 și 15.12.2026 validate pe 15.12.2026)
 │   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
 │   ├── 01_SQLServer/                  denumiri, tipuri, chei, indecși, collation, interogări, proceduri, tranzacții și erori, migrații, securitate
-│   ├── 05_ERP_Domain/                 reguli de domeniu peste SQL, backend și interfață (în lucru)
+│   ├── 05_ERP_Domain/                 bani și rotunjiri, timp și text, documente validate, fiscal (în lucru)
 │   ├── 02_CSharp/                     structură, endpoint-uri, acces la date, erori și jurnale, cod asincron, securitate, teste
-│   ├── FRONTEND_REACT.md · SURSE.md · CHANGELOG.md
+│   ├── 03_React/ · 04_TypeScript/     componente, date de pe server, formulare, temă; tipuri și contractul API
+│   ├── SURSE.md · CHANGELOG.md · _SABLON.md
 │   └── 00_Proces/                     Git și livrare, checklist-ul, cerința și revizuirea unui pas, excepții
 ├── 00-schita/                         schița de arhitectură (punctul de plecare)
 │   ├── ARHITECTURA_ERP.md

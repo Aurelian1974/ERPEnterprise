@@ -35,7 +35,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 - [ ] Niciun ID literal de utilizator, firmă sau rol; utilizatorul vine din context sau din eveniment (`NET-23`).
 - [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect (`NET-09`, `NET-10`).
 
-**Interfață** ([frontend](../FRONTEND_REACT.md))
+**Interfață** ([componente](../03_React/Components.md), [formulare](../03_React/Forms_Validation.md), [temă](../03_React/UI_DesignSystem.md), [TypeScript](../04_TypeScript/Types.md))
 
 - [ ] Orice salvare are feedback, fără flicker la reîncărcare (`UI-11`, `UI-12`).
 - [ ] Fișele nu pierd modificările nesalvate fără confirmare (`UI-18`).
