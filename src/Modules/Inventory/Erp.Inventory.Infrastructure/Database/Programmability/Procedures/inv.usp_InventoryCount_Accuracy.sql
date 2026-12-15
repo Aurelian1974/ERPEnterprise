@@ -10,16 +10,18 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Luna e a zilei Romaniei a referintei, aceeasi zi dupa care se filtreaza perioada (NET-29).
     SELECT w.Id AS WarehouseId, w.Code AS WarehouseCode, w.DimensionValueId AS WarehouseDimensionId,
-        DATEFROMPARTS(YEAR(c.ReferenceAt), MONTH(c.ReferenceAt), 1) AS Month,
+        DATEFROMPARTS(YEAR(r.RefDate), MONTH(r.RefDate), 1) AS Month,
         COUNT(DISTINCT c.Id) AS Counts, COUNT(*) AS KeyLines, SUM(CASE WHEN d.DiffQty = 0 THEN 1 ELSE 0 END) AS ExactLines,
         CAST(ROUND(100.0 * SUM(CASE WHEN d.DiffQty = 0 THEN 1 ELSE 0 END) / COUNT(*), 2) AS decimal(5,2)) AS AccuracyPct,
         SUM(ABS(d.DiffValue)) AS AbsDiffValue, SUM(d.DiffValue) AS NetDiffValue
     FROM inv.InventoryCount AS c
     JOIN inv.Warehouse AS w ON w.Id = c.WarehouseId
     JOIN inv.InventoryDifference AS d ON d.InventoryCountId = c.Id AND d.IsForeignSerial = 0
-    WHERE c.CompanyId = @CompanyId AND c.Status = 5 AND CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'GTB Standard Time' AS date) BETWEEN @From AND @To
+    CROSS APPLY (SELECT CAST(CAST(c.ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'GTB Standard Time' AS date) AS RefDate) AS r
+    WHERE c.CompanyId = @CompanyId AND c.Status = 5 AND r.RefDate BETWEEN @From AND @To
       AND (@WarehouseId IS NULL OR c.WarehouseId = @WarehouseId)
-    GROUP BY w.Id, w.Code, w.DimensionValueId, DATEFROMPARTS(YEAR(c.ReferenceAt), MONTH(c.ReferenceAt), 1)
+    GROUP BY w.Id, w.Code, w.DimensionValueId, DATEFROMPARTS(YEAR(r.RefDate), MONTH(r.RefDate), 1)
     ORDER BY w.Code, Month;
 END;

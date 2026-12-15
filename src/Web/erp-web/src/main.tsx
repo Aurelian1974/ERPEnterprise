@@ -3,6 +3,7 @@ import './i18n/zodMessages';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
+import { retryQuery } from './api/problem';
 import { createRouter } from './app/routes';
 import { NotifierProvider } from './components/Notifier';
 // Paleta (ST5) inaintea temei Syncfusion; theme/syncfusion.css vine dupa ea si ii rescrie variabilele.
@@ -30,7 +31,7 @@ import './theme/syncfusion.css';
 import './styles.css';
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: retryQuery } },
 });
 
 const root = document.getElementById('root');

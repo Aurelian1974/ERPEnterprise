@@ -126,5 +126,12 @@ public sealed class InventoryTerminalIntegrationTests : InventoryTestBase, IClas
         Assert.Equal((count.Number, 1, 0), (status.LastNumber, status.CountsInYear, status.OpenCounts));
         var accuracy = Assert.Single(await Send(new GetStockAccuracy(Today.AddDays(-1), Today.AddDays(1), warehouse)));
         Assert.Equal((1, 1, 1, "100"), (accuracy.Counts, accuracy.KeyLines, accuracy.ExactLines, accuracy.AccuracyPct));
+
+        // Luna raportului e a zilei Romaniei (NET-29): referinta din 31.01, 22:30 UTC, e 01.02 ora Romaniei, deci inventarul apare in februarie
+        // si numai in perioada care cuprinde 01.02.
+        await Execute("UPDATE inv.InventoryCount SET ReferenceAt = '2026-01-31T22:30:00' WHERE Id = @Id", new { count.Id });
+        var february = Assert.Single(await Send(new GetStockAccuracy(new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 1), warehouse)));
+        Assert.Equal((new DateOnly(2026, 2, 1), 1), (february.Month, february.Counts));
+        Assert.Empty(await Send(new GetStockAccuracy(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), warehouse)));
     }
 }

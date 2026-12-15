@@ -18,7 +18,7 @@ SQL: `core.usp_OrgTree_Get`, `core.usp_Company_Save`, `core.usp_CompanyGroup_Sav
 - [x] **Securitate** BE: `GetCompanyAccess` (tab-ul Utilizatori) nu verifică firma cerută (`CompanyScope.Ensure`): cu `Core.User.Manage` pe firma A se citea accesul firmei B. FE: cererea trimite firma.
 - [x] **Eroare** FE: fișa firmei nu se reinițializează la schimbarea firmei (tab-ul ales, data „se aplică de la”, panourile vizitate rămâneau de la firma anterioară): cheie pe firmă.
 - [x] FE: după salvarea firmei se reîncarcă și „Date pe perioade” și „Istoric” (rămâneau vechi).
-- [x] FE: data „se aplică de la” egală cu azi se trimite goală, ca ziua s-o decidă serverul (ziua UTC a jobului `CompanyVersionJob`); altfel, după miezul nopții ora României, o modificare de azi ieșea „programată”.
+- [x] FE: data „se aplică de la” egală cu azi se trimite goală, ca ziua s-o decidă serverul (de la 16.12.2026 ziua României, în `core.usp_Company_Save` și în jobul `CompanyVersionJob`; la data reviziei era ziua UTC); altfel, după miezul nopții ora României, o modificare de azi ieșea „programată”.
 - [x] FE: eroarea de încărcare a ecranului și a fișei firmei are buton „Reîncearcă” (înainte doar mesaj).
 - [x] FE: capitalul social din „Date pe perioade” formatat din șir (`formatAmount`), fără conversie la `number`.
 - [x] BE: validatoarele firmei, punctului de lucru și locației cer județul pentru România pe câmp (înainte doar eroarea generică din SQL „Țara sau județul nu există în nomenclator”); `CompanyId` trebuie > 0 la punct de lucru, locație, cont bancar, adresă și contact.

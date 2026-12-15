@@ -39,6 +39,17 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   throw new ApiError(result.response.status, result.error);
 }
 
+/**
+ * Reincercarea unei interogari: o eroare de client (400-499: validare, drepturi, lipsa, conflict) nu se schimba la reincercare si se arata
+ * imediat; celelalte (retea, 5xx) se reincearca de cel mult trei ori, ca implicitul TanStack Query.
+ */
+export function retryQuery(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+    return false;
+  }
+  return failureCount < 3;
+}
+
 /** Optiunile de cerere pentru o firma anume (sau instalarea), independent de firma curenta din antet. */
 export function forCompany(companyId: number) {
   return { headers: { [companyHeader]: String(companyId) } };
