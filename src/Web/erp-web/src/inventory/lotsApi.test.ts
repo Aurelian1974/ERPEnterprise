@@ -88,7 +88,7 @@ describe('loturile (02.05, S4.5)', () => {
   });
 
   it('lotul din afara propunerii își spune motivul', () => {
-    const proposal = [{ lotId: 2, ckuCode: 'C', lotCode: 'L2', expiryDate: null, qtyBase: 10, daysLeft: 45, isFirstChoice: true }];
+    const proposal = [{ lotId: 2, ckuCode: 'C', lotCode: 'L2', expiryDate: null, qtyBase: '10', daysLeft: 45, isFirstChoice: true }];
     expect(exclusionReason(lot({ status: LotStatus.Quarantine }), proposal, 4)).toBe('inv.prop.excludedStatus');
     expect(exclusionReason(lot({ daysLeft: -1 }), proposal, 5)).toBe('inv.prop.excludedExpired');
     expect(exclusionReason(lot({}), proposal, 6)).toBe('inv.prop.notNeeded');

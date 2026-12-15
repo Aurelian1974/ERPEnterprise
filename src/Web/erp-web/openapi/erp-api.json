@@ -47,6 +47,120 @@
         }
       }
     },
+    "/api/core/cities": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SearchCities",
+        "parameters": [
+          {
+            "name": "County",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SirutaCode",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CityOptionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/addresses/unresolved/organization": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListUnresolvedOrganizationAddresses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnresolvedAddressDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/addresses/unresolved/partners": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "ListUnresolvedPartnerAddresses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnresolvedAddressDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/addresses/organization-city": {
       "put": {
         "tags": [
@@ -162,120 +276,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/core/addresses/unresolved/organization": {
-      "get": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "ListUnresolvedOrganizationAddresses",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/UnresolvedAddressDto"
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/core/addresses/unresolved/partners": {
-      "get": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "ListUnresolvedPartnerAddresses",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/UnresolvedAddressDto"
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/core/cities": {
-      "get": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "SearchCities",
-        "parameters": [
-          {
-            "name": "County",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Search",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "SirutaCode",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CityOptionDto"
-                  }
                 }
               }
             }
@@ -6177,84 +6177,6 @@
         }
       }
     },
-    "/api/core/settings/retention": {
-      "get": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "GetRetentionSettings",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetentionSettingsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "SaveRetentionSettings",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveRetentionSettings"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetentionSettingsDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/core/settings/smtp": {
       "get": {
         "tags": [
@@ -6372,6 +6294,84 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/core/settings/retention": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetRetentionSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SaveRetentionSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRetentionSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12910,6 +12910,36 @@
         }
       }
     },
+    "/api/core/outbox/summary": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetOutboxSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxSummaryDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/outbox": {
       "get": {
         "tags": [
@@ -13008,6 +13038,47 @@
         }
       }
     },
+    "/api/core/outbox/{id}": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "GetOutboxMessage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxMessageDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/outbox/retry": {
       "post": {
         "tags": [
@@ -13047,77 +13118,6 @@
           },
           "409": {
             "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/core/outbox/summary": {
-      "get": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "GetOutboxSummary",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OutboxSummaryDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/core/outbox/{id}": {
-      "get": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "GetOutboxMessage",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OutboxMessageDetailDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42214,6 +42214,45 @@
                   "items": {
                     "$ref": "#/components/schemas/MovementReasonDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/receivers": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetReceiverChoices",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiverChoicesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -72468,6 +72507,14 @@
               "type": "number",
               "format": "double"
             }
+          },
+          {
+            "name": "discountPct",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
           }
         ],
         "responses": {
@@ -72824,6 +72871,463 @@
           "Sales"
         ],
         "operationId": "ValidateInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/asset-sale-invoices": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetAssetSaleInvoices",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SalesInvoiceStatus"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesInvoiceRow"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "CreateAssetSaleInvoice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/asset-sale-invoices/{id}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetAssetSaleInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoiceDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "UpdateAssetSaleInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDocumentSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/asset-sale-invoices/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetAssetSaleInvoicePdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/asset-sale-invoices/{id}/delete": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "DeleteAssetSaleInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/asset-sale-invoices/{id}/validate": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "ValidateAssetSaleInvoice",
         "parameters": [
           {
             "name": "id",
@@ -82732,6 +83236,74 @@
         }
       }
     },
+    "/api/fixed-assets/label-formats/preview": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PreviewLabelFormat",
+        "parameters": [
+          {
+            "name": "symbology",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "widthMm",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "heightMm",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/label-formats": {
       "post": {
         "tags": [
@@ -83351,6 +83923,137 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/intakes/{id}/group-transfer-lives": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetGroupTransferLives",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupTransferLifeDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/intakes/{id}/group-transfer-origin": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetGroupTransferOrigin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupTransferOriginDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/group-invoice-matches": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetGroupInvoiceMatches",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupInvoiceMatchDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -85568,6 +86271,199 @@
         }
       }
     },
+    "/api/fixed-assets/assets/{id}/subsidies": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetAssetSubsidies",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetSubsidiesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AddAssetSubsidy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAssetSubsidy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-subsidies/{id}": {
+      "delete": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "DeleteAssetSubsidy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/document-lookups": {
       "get": {
         "tags": [
@@ -85680,6 +86576,88 @@
         }
       }
     },
+    "/api/fixed-assets/assets/{id}/property-vat": {
+      "put": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "SaveAssetPropertyVat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAssetPropertyVat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/assets/labels": {
       "post": {
         "tags": [
@@ -85691,6 +86669,69 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PrintAssetLabels"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/in-use/labels": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintInUseLabels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintInUseLabels"
               }
             }
           },
@@ -86716,6 +87757,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "estimateFromPlan",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -86890,6 +87938,59 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/reports/number-register/print": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintInventoryNumberRegister",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeDisposed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeCancelled",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeComponents",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           },
           "403": {
             "description": "Forbidden",
@@ -87126,6 +88227,22 @@
           },
           {
             "name": "transactionTypeId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint8"
+            }
+          },
+          {
+            "name": "partnerId",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -89366,6 +90483,87 @@
         }
       }
     },
+    "/api/fixed-assets/in-use/records/{id}/serial-number": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "SetInUseSerialNumber",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInUseSerialNumber"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedInUseSerialNumber"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/in-use/items": {
       "get": {
         "tags": [
@@ -90041,6 +91239,39 @@
         }
       }
     },
+    "/api/fixed-assets/in-use/unconfirmed": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetUnconfirmedReceipts",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnconfirmedReceiptDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/in-use/mine": {
       "get": {
         "tags": [
@@ -90398,6 +91629,356 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClosedEmployeeHandover"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/handovers/{id}/attachments": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetHandoverAttachments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HandoverAttachmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AttachHandoverDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachHandoverDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/handovers/{id}/attachments/{attachmentId}": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "DownloadHandoverAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/minimum-wages": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "GetMinimumGrossWages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MinimumGrossWageDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AddMinimumGrossWage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMinimumGrossWage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/handovers/{id}/refresh": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "RefreshEmployeeHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshEmployeeHandover"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshedEmployeeHandover"
                 }
               }
             }
@@ -91041,6 +92622,119 @@
         }
       }
     },
+    "/api/fixed-assets/asset-counts/{id}/decision": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "AttachAssetCountDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachAssetCountDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedAssetCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "DownloadAssetCountDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/asset-counts/{id}/lists": {
       "get": {
         "tags": [
@@ -91059,6 +92753,48 @@
           },
           {
             "name": "locationId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/location-labels": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintAssetCountLocationLabels",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "labelFormatId",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -91395,7 +93131,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/AssetCountAccountRowDto"
+                    "$ref": "#/components/schemas/AssetCountResultRowDto"
                   }
                 }
               }
@@ -91504,6 +93240,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssetCountScanListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixed-assets/asset-counts/{id}/scan-search": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "SearchAssetCountLines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetCountScanSearchDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -93271,6 +95089,40 @@
         }
       }
     },
+    "/api/fixed-assets/disposals/{id}/charge-decision": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintChargeDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixed-assets/transfers/{id}/pdf": {
       "get": {
         "tags": [
@@ -94929,6 +96781,40 @@
         }
       }
     },
+    "/api/fixed-assets/value-changes/{id}/revaluation-report": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "PrintRevaluationReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/two-factor": {
       "get": {
         "tags": [
@@ -95486,6 +97372,42 @@
           }
         }
       },
+      "AddAssetSubsidy": {
+        "required": [
+          "assetId",
+          "subsidyAccount",
+          "amount",
+          "grantDate",
+          "documentRef"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subsidyAccount": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "grantDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "documentRef": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AddAssetThreshold": {
         "required": [
           "validFrom",
@@ -95604,6 +97526,30 @@
             }
           }
         }
+      },
+      "AddMinimumGrossWage": {
+        "required": [
+          "validFrom",
+          "amount",
+          "legalReference"
+        ],
+        "type": "object",
+        "properties": {
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "legalReference": {
+            "type": "string"
+          }
+        }
+      },
+      "AddressCityKind": {
+        "type": "integer"
       },
       "AddressTypeDto": {
         "required": [
@@ -96965,16 +98911,13 @@
             "format": "int32"
           },
           "grossValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "accumulatedDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "impairment": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "rowVersion": {
             "type": "string",
@@ -97027,16 +98970,13 @@
             ]
           },
           "grossValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "accumulatedDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "impairment": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -98522,8 +100462,7 @@
             "format": "uint8"
           },
           "grossValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "suspendedBooks": {
             "type": [
@@ -98618,27 +100557,6 @@
           }
         }
       },
-      "AssetCountAccountRowDto": {
-        "required": [
-          "accountCode",
-          "bookValue",
-          "inventoryValue"
-        ],
-        "type": "object",
-        "properties": {
-          "accountCode": {
-            "type": "string"
-          },
-          "bookValue": {
-            "type": "number",
-            "format": "double"
-          },
-          "inventoryValue": {
-            "type": "number",
-            "format": "double"
-          }
-        }
-      },
       "AssetCountCommitteeDto": {
         "required": [
           "committeeNo",
@@ -98705,6 +100623,33 @@
               "type": "integer",
               "format": "int32"
             }
+          }
+        }
+      },
+      "AssetCountComponentDto": {
+        "required": [
+          "assetId",
+          "inventoryNumber",
+          "name",
+          "bookValue"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "bookValue": {
+            "type": "string"
           }
         }
       },
@@ -98845,27 +100790,23 @@
           "expectedQuantity": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "foundQuantity": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "bookValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "condition": {
             "type": [
@@ -98904,16 +100845,14 @@
           "chargeAmount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "fairValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "assetGroupId": {
             "type": [
@@ -99048,8 +100987,7 @@
             "format": "int32"
           },
           "bookValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "changedLines": {
             "type": "integer",
@@ -99082,6 +101020,19 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "decisionAttachmentId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "decisionFileName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -99256,12 +101207,10 @@
             ]
           },
           "expectedQuantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "bookValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "checkMode": {
             "type": "integer",
@@ -99273,9 +101222,8 @@
           "foundQuantity": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "foundLocationId": {
             "type": [
@@ -99325,6 +101273,27 @@
               "string"
             ],
             "format": "date"
+          },
+          "impairedValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "impairmentReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "components": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssetCountComponentDto"
+            }
           }
         }
       },
@@ -99501,8 +101470,7 @@
             "format": "int32"
           },
           "bookValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "finishedAt": {
             "type": [
@@ -99597,6 +101565,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "AssetCountResultRowDto": {
+        "required": [
+          "accountCode",
+          "bookValue",
+          "inventoryValue"
+        ],
+        "type": "object",
+        "properties": {
+          "accountCode": {
+            "type": "string"
+          },
+          "bookValue": {
+            "type": "string"
+          },
+          "inventoryValue": {
+            "type": "string"
           }
         }
       },
@@ -99922,6 +101909,57 @@
               "integer"
             ],
             "format": "int16"
+          }
+        }
+      },
+      "AssetCountScanSearchDto": {
+        "required": [
+          "lineId",
+          "lineKind",
+          "labelCode",
+          "name",
+          "serialNumber",
+          "expectedLocationId",
+          "expectedLocationName",
+          "scanned"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineKind": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedLocationId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "expectedLocationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scanned": {
+            "type": "boolean"
           }
         }
       },
@@ -100312,6 +102350,21 @@
                 "$ref": "#/components/schemas/EntityPropertiesDto"
               }
             ]
+          },
+          "propertyVatClass": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "propertyVatOption": {
+            "type": "boolean",
+            "default": false
+          },
+          "isProperty": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -100337,32 +102390,26 @@
             "type": "string"
           },
           "grossValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "accumulatedDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "exitDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "exitMonths": {
             "type": "integer",
             "format": "int16"
           },
           "impairment": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "revaluationReserve": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "netValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -100417,9 +102464,8 @@
           "amount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "dueDate": {
             "type": [
@@ -100433,6 +102479,10 @@
               "null",
               "string"
             ]
+          },
+          "isCalamity": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -100484,6 +102534,10 @@
               "null",
               "string"
             ]
+          },
+          "isCalamity": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -100518,7 +102572,8 @@
           "recoveryStockDocumentId",
           "recoveryStockNumber",
           "recoveries",
-          "rowVersion"
+          "rowVersion",
+          "bookNetValue"
         ],
         "type": "object",
         "properties": {
@@ -100687,6 +102742,9 @@
             "type": "string",
             "format": "byte"
           },
+          "bookNetValue": {
+            "type": "string"
+          },
           "contractRef": {
             "type": [
               "null",
@@ -100701,6 +102759,13 @@
               "null",
               "string"
             ]
+          },
+          "toInUseCause": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
           },
           "charges": {
             "type": "array",
@@ -100726,10 +102791,6 @@
               "null",
               "string"
             ]
-          },
-          "bookNetValue": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -100829,9 +102890,8 @@
           "incomeAmount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "priorAssetStatus": {
             "type": [
@@ -100842,6 +102902,18 @@
           },
           "isPosted": {
             "type": "boolean"
+          },
+          "conditionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractValue": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -100868,6 +102940,19 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "conditionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -100938,16 +103023,14 @@
           "grossValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "netValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           }
         }
       },
@@ -101014,16 +103097,13 @@
             "type": "string"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -101085,7 +103165,9 @@
           "rows",
           "total",
           "checks",
-          "concordant"
+          "concordant",
+          "accountRows",
+          "estimatedFromMonth"
         ],
         "type": "object",
         "properties": {
@@ -101117,6 +103199,19 @@
           },
           "concordant": {
             "type": "boolean"
+          },
+          "accountRows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetGroupBalanceRowDto"
+            }
+          },
+          "estimatedFromMonth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -101400,6 +103495,11 @@
               "string"
             ],
             "format": "byte"
+          },
+          "intangibleKind": {
+            "type": "integer",
+            "format": "uint8",
+            "default": 0
           }
         }
       },
@@ -101577,19 +103677,16 @@
             "format": "int16"
           },
           "priorAccumulatedDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "salvageValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "unitsTotal": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "depreciationStart": {
             "type": [
@@ -101601,19 +103698,16 @@
           "openingGrossValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "openingImpairment": {
-            "type": "number",
-            "format": "double",
-            "default": 0
+            "type": "string",
+            "default": "0.00"
           },
           "openingRevaluationReserve": {
-            "type": "number",
-            "format": "double",
-            "default": 0
+            "type": "string",
+            "default": "0.00"
           }
         }
       },
@@ -101759,9 +103853,8 @@
           "exchangeRate": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "commissionImmediately": {
             "type": "boolean"
@@ -102005,16 +104098,13 @@
             ]
           },
           "intakeValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "nonDeductibleVat": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "additionalCost": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "locationId": {
             "type": [
@@ -102336,8 +104426,7 @@
             "format": "int32"
           },
           "totalValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -102465,7 +104554,10 @@
             "format": "int64"
           },
           "assetId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int64"
           },
           "inventoryNumber": {
@@ -102483,6 +104575,13 @@
           "scannedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "inUseRecordId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -102930,12 +105029,31 @@
           "effects": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AssetValueDelta"
+              "$ref": "#/components/schemas/AssetValueDeltaDto"
             }
           },
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "targetAssetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "targetInventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -103031,12 +105149,10 @@
             "type": "string"
           },
           "grossValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "accumulatedDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -103098,9 +105214,8 @@
           "grossAmount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "locationId": {
             "type": [
@@ -103218,6 +105333,60 @@
             ]
           },
           "sourceDocumentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AssetSubsidiesDto": {
+        "required": [
+          "items",
+          "remaining"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetSubsidyDto"
+            }
+          },
+          "remaining": {
+            "type": "string"
+          }
+        }
+      },
+      "AssetSubsidyDto": {
+        "required": [
+          "id",
+          "subsidyAccount",
+          "amount",
+          "grantDate",
+          "documentRef",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subsidyAccount": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "grantDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "documentRef": {
+            "type": "string"
+          },
+          "notes": {
             "type": [
               "null",
               "string"
@@ -103718,40 +105887,31 @@
             "format": "int32"
           },
           "grossValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "accumulatedDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "impairment": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "netValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "revaluationReserve": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "documentGrossDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "documentImpairmentDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "documentDepreciationDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "documentReserveDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -103963,9 +106123,8 @@
           "amount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "remainingLifeMonths": {
             "type": [
@@ -104033,16 +106192,14 @@
           "newSalvageValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "newUnitsTotal": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "notes": {
             "type": [
@@ -104053,9 +106210,8 @@
           "recoverableValue": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "newClassificationId": {
             "type": [
@@ -104070,6 +106226,25 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "reclassCause": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "taxPriorYearsDifference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacementCost": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -104174,6 +106349,20 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "reclassCause": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "replacementCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -104233,9 +106422,8 @@
           "amount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           }
         }
       },
@@ -104304,7 +106492,7 @@
           }
         }
       },
-      "AssetValueDelta": {
+      "AssetValueDeltaDto": {
         "required": [
           "assetId",
           "inventoryNumber",
@@ -104331,20 +106519,16 @@
             "type": "string"
           },
           "grossDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "depreciationDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "impairmentDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "reserveDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -104456,6 +106640,27 @@
           }
         }
       },
+      "AttachAssetCountDecision": {
+        "required": [
+          "id",
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "AttachAssetCountScanPhoto": {
         "required": [
           "id",
@@ -104514,6 +106719,27 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "AttachHandoverDocument": {
+        "required": [
+          "id",
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
           },
           "fileName": {
             "type": "string"
@@ -110131,6 +112357,22 @@
           }
         }
       },
+      "CityProposalDto": {
+        "required": [
+          "sirutaCode",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "sirutaCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ClassificationNodeDto": {
         "required": [
           "id",
@@ -110350,6 +112592,13 @@
           "chargeTotal": {
             "type": "number",
             "format": "double"
+          },
+          "withholdingAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -110367,6 +112616,13 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "withholdingBasis": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
           }
         }
       },
@@ -110764,6 +113020,53 @@
           },
           "hasChildren": {
             "type": "boolean"
+          }
+        }
+      },
+      "CnCodeVersionDto": {
+        "required": [
+          "code",
+          "nameRo",
+          "nameEn",
+          "supplementaryUom",
+          "validFrom",
+          "validTo",
+          "sourceVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameRo": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "supplementaryUom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "format": "int16"
           }
         }
       },
@@ -113526,7 +115829,8 @@
           "sourceDocumentRef",
           "status",
           "reversalDate",
-          "reversalReason"
+          "reversalReason",
+          "ifrsOnly"
         ],
         "type": "object",
         "properties": {
@@ -113550,15 +115854,13 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "qty": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "description": {
             "type": [
@@ -113630,8 +115932,7 @@
             ]
           },
           "ifrsOnly": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           }
         }
       },
@@ -113684,7 +115985,12 @@
           "createdAt",
           "createdBy",
           "costs",
-          "rowVersion"
+          "rowVersion",
+          "ifrsOnlyAmount",
+          "ifrsOnlySettled",
+          "remainingAmount",
+          "ifrsOnlyRemaining",
+          "budgetExceeded"
         ],
         "type": "object",
         "properties": {
@@ -113755,17 +116061,14 @@
           "budget": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "accumulatedAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "settledAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "status": {
             "type": "integer",
@@ -113796,22 +116099,16 @@
             "format": "byte"
           },
           "ifrsOnlyAmount": {
-            "type": "number",
-            "format": "double",
-            "default": 0
+            "type": "string"
           },
           "ifrsOnlySettled": {
-            "type": "number",
-            "format": "double",
-            "default": 0
+            "type": "string"
           },
           "remainingAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "ifrsOnlyRemaining": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "budgetExceeded": {
             "type": "boolean"
@@ -113879,21 +116176,17 @@
           "budget": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "accumulatedAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "settledAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "remainingAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "status": {
             "type": "integer",
@@ -114050,20 +116343,16 @@
             ]
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "costAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "remainingQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "remainingAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -114955,6 +117244,13 @@
             "items": {
               "$ref": "#/components/schemas/DisposalInUseItemInput"
             }
+          },
+          "toInUseCause": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
           }
         }
       },
@@ -115002,6 +117298,13 @@
             "items": {
               "$ref": "#/components/schemas/RestructureTargetInput"
             }
+          },
+          "targetAssetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -115564,6 +117867,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "classificationCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -121513,6 +123822,50 @@
           }
         }
       },
+      "DepreciationGrantReleaseDto": {
+        "required": [
+          "assetGroupId",
+          "code",
+          "name",
+          "costCenterId",
+          "costCenterCode",
+          "lines",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "assetGroupId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "costCenterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
       "DepreciationMonthGroupDto": {
         "required": [
           "assetGroupId",
@@ -121729,8 +124082,7 @@
           "yearTotals": {
             "type": "array",
             "items": {
-              "type": "number",
-              "format": "double"
+              "type": "string"
             }
           },
           "months": {
@@ -121768,16 +124120,13 @@
             "format": "int32"
           },
           "openingNet": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "closingNet": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "phase": {
             "type": "integer",
@@ -122267,6 +124616,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DepreciationNoteLineDto"
+            }
+          },
+          "grantRelease": {
+            "type": "string"
+          },
+          "grantReleases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationGrantReleaseDto"
             }
           }
         }
@@ -124811,6 +127169,22 @@
           }
         }
       },
+      "EmployeeChoice": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "EmployeeDetailDto": {
         "required": [
           "id",
@@ -125001,9 +127375,8 @@
           "chargeTotal": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "notes": {
             "type": [
@@ -125020,6 +127393,19 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "withholdingBasis": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "withholdingAmount": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -125080,12 +127466,10 @@
             ]
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "resolution": {
             "type": [
@@ -125179,9 +127563,8 @@
           "chargeTotal": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "items": {
             "type": "integer",
@@ -126483,8 +128866,8 @@
             "format": "date"
           },
           "rate": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "multiplier": {
             "type": "integer",
@@ -126494,8 +128877,8 @@
             "type": "string"
           },
           "perUnit": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -127511,6 +129894,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "isInUseStorage": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -127970,12 +130357,10 @@
             "type": "string"
           },
           "gross": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "net": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -127999,12 +130384,10 @@
             "format": "int32"
           },
           "gross": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "net": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "wearPercent": {
             "type": [
@@ -128014,8 +130397,7 @@
             "format": "double"
           },
           "monthDepreciation": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "runStatus": {
             "type": [
@@ -128029,12 +130411,10 @@
             "format": "int32"
           },
           "constructionAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "inUseValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "inUsePersons": {
             "type": "integer",
@@ -128056,15 +130436,13 @@
             "format": "date"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "isEstimate": {
             "type": "boolean"
           },
           "planned": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -128306,6 +130684,26 @@
           "inUsePersonAnalytics": {
             "type": "boolean",
             "default": false
+          },
+          "openingRequiresBalance": {
+            "type": "boolean",
+            "default": false
+          },
+          "revaluationPolicyText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contributionReserveTaxable": {
+            "type": "boolean",
+            "default": true
+          },
+          "labelLinkBaseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -130084,35 +132482,35 @@
             ]
           },
           "total": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "consumed": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "inDraft": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "closed": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "available": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "maxTakeable": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "overTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -130144,23 +132542,23 @@
           "qty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -131463,6 +133861,76 @@
           }
         }
       },
+      "GroupInvoiceMatchDto": {
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "supplierDocNo",
+          "partnerName",
+          "lineId",
+          "lineNumber",
+          "variantName",
+          "qty",
+          "intakeId",
+          "intakeNumber",
+          "intakeStatus",
+          "closedQty",
+          "takenBeforeQty"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "supplierDocNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineNumber": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string"
+          },
+          "intakeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "intakeNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "intakeStatus": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "closedQty": {
+            "type": "string"
+          },
+          "takenBeforeQty": {
+            "type": "string"
+          }
+        }
+      },
       "GroupOptionDto": {
         "required": [
           "id",
@@ -131557,6 +134025,71 @@
           }
         }
       },
+      "GroupTransferLifeDto": {
+        "required": [
+          "lineNumber",
+          "bookCode",
+          "depreciationProfileId",
+          "groupMonths",
+          "sellerRemainingMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "bookCode": {
+            "type": "string"
+          },
+          "depreciationProfileId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "groupMonths": {
+            "type": "integer",
+            "format": "int16"
+          },
+          "sellerRemainingMonths": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int16"
+          }
+        }
+      },
+      "GroupTransferOriginDto": {
+        "required": [
+          "intakeLineId",
+          "sellerCompanyName",
+          "disposalNumber",
+          "inventoryNumber",
+          "assetName"
+        ],
+        "type": "object",
+        "properties": {
+          "intakeLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sellerCompanyName": {
+            "type": "string"
+          },
+          "disposalNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inventoryNumber": {
+            "type": "string"
+          },
+          "assetName": {
+            "type": "string"
+          }
+        }
+      },
       "Gs1ParseResult": {
         "required": [
           "gtin",
@@ -131613,6 +134146,47 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "HandoverAttachmentDto": {
+        "required": [
+          "id",
+          "fileName",
+          "contentType",
+          "size",
+          "sha256",
+          "createdAt",
+          "createdByName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -133272,7 +135846,8 @@
           "createdBy",
           "lines",
           "records",
-          "rowVersion"
+          "rowVersion",
+          "amount"
         ],
         "type": "object",
         "properties": {
@@ -133371,8 +135946,7 @@
             "format": "byte"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -133435,16 +136009,13 @@
             "type": "string"
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "unitValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "employeeId": {
             "type": [
@@ -133490,6 +136061,13 @@
               "null",
               "string"
             ]
+          },
+          "placedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -133564,6 +136142,13 @@
               "null",
               "string"
             ]
+          },
+          "placedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -133617,8 +136202,7 @@
             "format": "int32"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -133647,12 +136231,10 @@
             ]
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -133695,19 +136277,52 @@
             "format": "date"
           },
           "register": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "ledger": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "difference": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "balanced": {
             "type": "boolean"
+          },
+          "employees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InUseOpeningEmployeeDto"
+            }
+          }
+        }
+      },
+      "InUseOpeningEmployeeDto": {
+        "required": [
+          "employeeId",
+          "register",
+          "ledger",
+          "difference"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "register": {
+            "type": "string"
+          },
+          "ledger": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
           }
         }
       },
@@ -133740,8 +136355,7 @@
             "format": "int32"
           },
           "total": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "errors": {
             "type": "array",
@@ -133774,7 +136388,8 @@
           "lines",
           "members",
           "recoveries",
-          "rowVersion"
+          "rowVersion",
+          "value"
         ],
         "type": "object",
         "properties": {
@@ -133893,8 +136508,7 @@
             "format": "byte"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -134002,23 +136616,19 @@
             "format": "int32"
           },
           "recordQuantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "recordValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "value": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "toEmployeeId": {
             "type": [
@@ -134109,9 +136719,8 @@
           "chargeAmount": {
             "type": [
               "null",
-              "number"
-            ],
-            "format": "double"
+              "string"
+            ]
           },
           "dueDate": {
             "type": [
@@ -134282,12 +136891,10 @@
             "format": "int32"
           },
           "quantity": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "value": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -134345,16 +136952,13 @@
             "type": "string"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "unitPrice": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -134513,6 +137117,12 @@
           },
           "transactionCode": {
             "type": "string"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -134649,6 +137259,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/InUseSheetThirdPartyDto"
+            }
+          },
+          "thirdPartyMovements": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InUseSheetThirdPartyMovementDto"
             }
           }
         }
@@ -134876,6 +137495,49 @@
           "receivedOn": {
             "type": "string",
             "format": "date"
+          },
+          "declaredValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "InUseSheetThirdPartyMovementDto": {
+        "required": [
+          "date",
+          "received",
+          "id",
+          "inventoryNumber",
+          "name",
+          "ownerName",
+          "declaredValue"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "received": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inventoryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
           },
           "declaredValue": {
             "type": [
@@ -136062,6 +138724,12 @@
           "estimatedGainLoss": {
             "type": "number",
             "format": "double"
+          },
+          "propertyVatRegime": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -137116,9 +139784,9 @@
           "numberValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "textValue": {
             "type": [
@@ -138070,9 +140738,9 @@
           "numberValue": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "textValue": {
             "type": [
@@ -140278,6 +142946,26 @@
           }
         }
       },
+      "LocationChoice": {
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "LocationLevelDto": {
         "required": [
           "id",
@@ -140623,8 +143311,8 @@
             "format": "date"
           },
           "qtyBase": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "daysLeft": {
             "type": "integer",
@@ -142916,6 +145604,31 @@
       "MidpointRounding": {
         "type": "integer"
       },
+      "MinimumGrossWageDto": {
+        "required": [
+          "id",
+          "validFrom",
+          "amount",
+          "legalReference"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "legalReference": {
+            "type": "string"
+          }
+        }
+      },
       "MonthlyBalanceBuiltDto": {
         "required": [
           "periodEnd",
@@ -143471,7 +146184,10 @@
           "parentInventoryNumber",
           "assetGroupCode",
           "intakeId",
-          "intakeDocument"
+          "intakeDocument",
+          "allocatedOn",
+          "classificationCode",
+          "locationName"
         ],
         "type": "object",
         "properties": {
@@ -143517,6 +146233,22 @@
             "format": "int64"
           },
           "intakeDocument": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allocatedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "classificationCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationName": {
             "type": [
               "null",
               "string"
@@ -143867,16 +146599,13 @@
             "format": "uint8"
           },
           "registerAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "ledgerAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "difference": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "groups": {
             "type": "array",
@@ -144244,8 +146973,7 @@
             "format": "int32"
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -148639,28 +151367,22 @@
             "type": "string"
           },
           "qty": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "remainingQty": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "netAmountRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "nonDeductibleVatRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "valueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "unitValueRon": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "costCenterId": {
             "type": [
@@ -151468,6 +154190,36 @@
         "type": "object",
         "properties": {
           "assetIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "output": {
+            "$ref": "#/components/schemas/LabelOutput"
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int16",
+            "default": 1
+          },
+          "labelFormatId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PrintInUseLabels": {
+        "required": [
+          "recordIds"
+        ],
+        "type": "object",
+        "properties": {
+          "recordIds": {
             "type": "array",
             "items": {
               "type": "integer",
@@ -158454,6 +161206,27 @@
           }
         }
       },
+      "ReceiverChoicesDto": {
+        "required": [
+          "employees",
+          "locations"
+        ],
+        "type": "object",
+        "properties": {
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeChoice"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocationChoice"
+            }
+          }
+        }
+      },
       "ReceiveReturn": {
         "required": [
           "id",
@@ -159385,6 +162158,45 @@
           "removed": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "RefreshedEmployeeHandover": {
+        "required": [
+          "id",
+          "rowVersion",
+          "added"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RefreshEmployeeHandover": {
+        "required": [
+          "id",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -162017,8 +164829,7 @@
             ]
           },
           "amount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "assets": {
             "type": "integer",
@@ -162050,28 +164861,24 @@
             "format": "int32"
           },
           "netValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "fairValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "increases": {
             "type": "integer",
             "format": "int32"
           },
           "increaseAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "decreases": {
             "type": "integer",
             "format": "int32"
           },
           "decreaseAmount": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "lines": {
             "type": "array",
@@ -162112,24 +164919,19 @@
             "type": "string"
           },
           "netValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "fairValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "difference": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "reserveDelta": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "result": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           }
         }
       },
@@ -169547,6 +172349,13 @@
             "items": {
               "$ref": "#/components/schemas/DisposalInUseItemInput"
             }
+          },
+          "toInUseCause": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
           }
         }
       },
@@ -169682,6 +172491,35 @@
           }
         }
       },
+      "SaveAssetPropertyVat": {
+        "required": [
+          "id",
+          "propertyVatClass",
+          "propertyVatOption",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "propertyVatClass": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "propertyVatOption": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "SaveAssetRestructure": {
         "required": [
           "id",
@@ -169731,6 +172569,13 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "targetAssetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -172982,6 +175827,25 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SavedInUseSerialNumber": {
+        "required": [
+          "id",
+          "serialNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -182197,6 +185061,10 @@
               "string"
             ],
             "format": "byte"
+          },
+          "allocateNumber": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -182257,8 +185125,8 @@
             "type": "string"
           },
           "overTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "allowManualLines": {
             "type": "boolean"
@@ -182974,6 +185842,30 @@
             ]
           },
           "saftContactPerson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declarantLastName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declarantFirstName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declarantFunction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "caen": {
             "type": [
               "null",
               "string"
@@ -184198,6 +187090,25 @@
           }
         }
       },
+      "SetInUseSerialNumber": {
+        "required": [
+          "id",
+          "serialNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetItemBlock": {
         "required": [
           "itemId",
@@ -184338,6 +187249,52 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "SetOrganizationAddressCity": {
+        "required": [
+          "kind",
+          "id",
+          "citySirutaCode"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AddressCityKind"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "citySirutaCode": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SetPartnerAddressCity": {
+        "required": [
+          "partnerId",
+          "addressId",
+          "citySirutaCode"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "addressId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "citySirutaCode": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -191557,8 +194514,7 @@
             "format": "date"
           },
           "declaredValue": {
-            "type": "number",
-            "format": "double"
+            "type": "string"
           },
           "locationId": {
             "type": "integer",
@@ -191857,23 +194813,23 @@
           "qty": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amount": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           },
           "amountRon": {
             "type": [
               "null",
-              "number"
+              "string"
             ],
-            "format": "double"
+            "format": "decimal"
           }
         }
       },
@@ -191956,8 +194912,8 @@
             ]
           },
           "overTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "limitsConsumption": {
             "type": "boolean"
@@ -192333,8 +195289,8 @@
             ]
           },
           "overTolerancePct": {
-            "type": "number",
-            "format": "double"
+            "type": "string",
+            "format": "decimal"
           },
           "allowManualLines": {
             "type": "boolean"
@@ -193315,6 +196271,44 @@
           }
         }
       },
+      "UnconfirmedReceiptDto": {
+        "required": [
+          "employeeId",
+          "employeeNo",
+          "employeeName",
+          "positions",
+          "unconfirmed",
+          "lastConfirmedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "employeeNo": {
+            "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "positions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unconfirmed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastConfirmedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "UndoAllocation": {
         "required": [
           "allocationId",
@@ -193549,6 +196543,73 @@
           "lineCount": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "UnresolvedAddressDto": {
+        "required": [
+          "kind",
+          "id",
+          "ownerId",
+          "ownerCode",
+          "ownerName",
+          "label",
+          "address",
+          "countyCode",
+          "city",
+          "proposals"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AddressCityKind"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ownerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ownerCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityProposalDto"
+            }
           }
         }
       },
@@ -194821,6 +197882,12 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "unfinishedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -195895,6 +198962,30 @@
               "null",
               "string"
             ]
+          },
+          "declarantLastName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declarantFirstName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declarantFunction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "caen": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -196878,185 +199969,6 @@
               "string"
             ],
             "format": "date-time"
-          }
-        }
-      },
-      "CnCodeVersionDto": {
-        "required": [
-          "code",
-          "nameRo",
-          "nameEn",
-          "supplementaryUom",
-          "validFrom",
-          "validTo",
-          "sourceVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "nameRo": {
-            "type": "string"
-          },
-          "nameEn": {
-            "type": "string"
-          },
-          "supplementaryUom": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "validFrom": {
-            "type": "string",
-            "format": "date"
-          },
-          "validTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "sourceVersion": {
-            "type": "integer",
-            "format": "int16"
-          }
-        }
-      },
-      "SetPartnerAddressCity": {
-        "required": [
-          "partnerId",
-          "addressId",
-          "citySirutaCode"
-        ],
-        "type": "object",
-        "properties": {
-          "partnerId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "addressId": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "citySirutaCode": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "SetOrganizationAddressCity": {
-        "required": [
-          "kind",
-          "id",
-          "citySirutaCode"
-        ],
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/AddressCityKind"
-          },
-          "id": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "citySirutaCode": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "UnresolvedAddressDto": {
-        "required": [
-          "kind",
-          "id",
-          "ownerId",
-          "ownerCode",
-          "ownerName",
-          "label",
-          "address",
-          "countyCode",
-          "city",
-          "proposals"
-        ],
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/AddressCityKind"
-          },
-          "id": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "ownerId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "ownerCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "ownerName": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "countyCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "city": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "proposals": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CityProposalDto"
-            }
-          }
-        }
-      },
-      "AddressCityKind": {
-        "type": "integer"
-      },
-      "CityProposalDto": {
-        "required": [
-          "sirutaCode",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "sirutaCode": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "name": {
-            "type": "string"
           }
         }
       }

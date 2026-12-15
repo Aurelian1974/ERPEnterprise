@@ -53,31 +53,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/core/addresses/organization-city": {
+    "/api/core/cities": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: operations["SetOrganizationAddressCity"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/core/addresses/partner-city": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["SetPartnerAddressCity"];
+        get: operations["SearchCities"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -117,15 +101,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/core/cities": {
+    "/api/core/addresses/organization-city": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SearchCities"];
-        put?: never;
+        get?: never;
+        put: operations["SetOrganizationAddressCity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/addresses/partner-city": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetPartnerAddressCity"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1237,22 +1237,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/core/settings/retention": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetRetentionSettings"];
-        put: operations["SaveRetentionSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/core/settings/smtp": {
         parameters: {
             query?: never;
@@ -1279,6 +1263,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SendTestEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/settings/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRetentionSettings"];
+        put: operations["SaveRetentionSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2805,38 +2805,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/core/outbox": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["SearchOutbox"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/core/outbox/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["RetryOutboxMessages"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/core/outbox/summary": {
         parameters: {
             query?: never;
@@ -2845,6 +2813,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetOutboxSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchOutbox"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2863,6 +2847,22 @@ export interface paths {
         get: operations["GetOutboxMessage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/outbox/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RetryOutboxMessages"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14325,86 +14325,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sales/asset-sale-invoices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAssetSaleInvoices"];
-        put?: never;
-        post: operations["CreateAssetSaleInvoice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sales/asset-sale-invoices/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAssetSaleInvoice"];
-        put: operations["UpdateAssetSaleInvoice"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sales/asset-sale-invoices/{id}/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["DeleteAssetSaleInvoice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sales/asset-sale-invoices/{id}/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ValidateAssetSaleInvoice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sales/asset-sale-invoices/{id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAssetSaleInvoicePdf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sales/invoices": {
         parameters: {
             query?: never;
@@ -14527,6 +14447,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ValidateInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/asset-sale-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetSaleInvoices"];
+        put?: never;
+        post: operations["CreateAssetSaleInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/asset-sale-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetSaleInvoice"];
+        put: operations["UpdateAssetSaleInvoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/asset-sale-invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetSaleInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/asset-sale-invoices/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteAssetSaleInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/asset-sale-invoices/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateAssetSaleInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16533,54 +16533,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/fixed-assets/handovers/{id}/attachments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetHandoverAttachments"];
-        put?: never;
-        post: operations["AttachHandoverDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/handovers/{id}/attachments/{attachmentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["DownloadHandoverAttachment"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/minimum-wages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetMinimumGrossWages"];
-        put?: never;
-        post: operations["AddMinimumGrossWage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/fixed-assets/thresholds": {
         parameters: {
             query?: never;
@@ -16725,6 +16677,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/label-formats/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PreviewLabelFormat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/label-formats": {
         parameters: {
             query?: never;
@@ -16853,6 +16821,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/intakes/{id}/group-transfer-origin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGroupTransferOrigin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/group-invoice-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGroupInvoiceMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/intakes/{id}/validate": {
         parameters: {
             query?: never;
@@ -16895,38 +16895,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CancelAssetIntake"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/intakes/{id}/group-transfer-origin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetGroupTransferOrigin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/group-invoice-matches": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetGroupInvoiceMatches"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17317,86 +17285,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/fixed-assets/document-lookups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetFixedAssetDocumentLookups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/assets/{id}/descriptive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["SaveAssetDescriptive"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/in-use/labels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PrintInUseLabels"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/assets/labels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PrintAssetLabels"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/assets/{id}/labels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAssetLabelHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/fixed-assets/assets/{id}/subsidies": {
         parameters: {
             query?: never;
@@ -17429,6 +17317,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/document-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFixedAssetDocumentLookups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/{id}/descriptive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveAssetDescriptive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/assets/{id}/property-vat": {
         parameters: {
             query?: never;
@@ -17438,6 +17358,54 @@ export interface paths {
         };
         get?: never;
         put: operations["SaveAssetPropertyVat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrintAssetLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/in-use/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrintInUseLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/assets/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAssetLabelHistory"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -17741,6 +17709,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetInventoryNumberRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/reports/number-register/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintInventoryNumberRegister"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18213,6 +18197,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/in-use/records/{id}/serial-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetInUseSerialNumber"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/in-use/items": {
         parameters: {
             query?: never;
@@ -18271,22 +18271,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ValidateInUseIssue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fixed-assets/in-use/records/{id}/serial-number": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SetInUseSerialNumber"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18469,6 +18453,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/handovers/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetHandoverAttachments"];
+        put?: never;
+        post: operations["AttachHandoverDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/handovers/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownloadHandoverAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/minimum-wages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMinimumGrossWages"];
+        put?: never;
+        post: operations["AddMinimumGrossWage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/handovers/{id}/refresh": {
         parameters: {
             query?: never;
@@ -18613,22 +18645,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/fixed-assets/asset-counts/{id}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AttachAssetCountDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/fixed-assets/asset-counts/{id}/cancel": {
         parameters: {
             query?: never;
@@ -18639,6 +18655,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CancelAssetCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fixed-assets/asset-counts/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownloadAssetCountDecision"];
+        put?: never;
+        post: operations["AttachAssetCountDecision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19173,6 +19205,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/disposals/{id}/charge-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintChargeDecision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-assets/transfers/{id}/pdf": {
         parameters: {
             query?: never;
@@ -19509,6 +19557,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-assets/value-changes/{id}/revaluation-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PrintRevaluationReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/two-factor": {
         parameters: {
             query?: never;
@@ -19740,6 +19804,14 @@ export interface components {
             transactionTypeId: number;
             picks?: components["schemas"]["GenerationPick"][];
         };
+        AddMinimumGrossWage: {
+            /** Format: date */
+            validFrom: string;
+            /** Format: double */
+            amount: number;
+            legalReference: string;
+        };
+        AddressCityKind: number;
         AddressTypeDto: {
             /** Format: int32 */
             id: number;
@@ -20589,11 +20661,6 @@ export interface components {
             /** Format: int32 */
             openCount: number;
         };
-        AssetCountResultRowDto: {
-            accountCode: string;
-            bookValue: string;
-            inventoryValue: string;
-        };
         AssetCountCommitteeDto: {
             /** Format: int16 */
             committeeNo: number;
@@ -20609,6 +20676,13 @@ export interface components {
             isCentral: boolean;
             members: components["schemas"]["AssetCountMemberInput"][];
             locationIds: number[];
+        };
+        AssetCountComponentDto: {
+            /** Format: int64 */
+            assetId: number;
+            inventoryNumber: null | string;
+            name: string;
+            bookValue: string;
         };
         AssetCountDifferenceDto: {
             /** Format: int64 */
@@ -20659,20 +20733,6 @@ export interface components {
             documentId: null | number;
             documentNumber: null | string;
             documentValidated: null | boolean;
-        };
-        AssetSubsidiesDto: {
-            items: components["schemas"]["AssetSubsidyDto"][];
-            remaining: string;
-        };
-        AssetSubsidyDto: {
-            /** Format: int64 */
-            id: number;
-            subsidyAccount: string;
-            amount: string;
-            /** Format: date */
-            grantDate: string;
-            documentRef: string;
-            notes: null | string;
         };
         AssetCountDto: {
             /** Format: int64 */
@@ -20770,14 +20830,9 @@ export interface components {
             contractNumber: null | string;
             /** Format: date */
             contractStart: null | string;
+            impairedValue?: null | string;
+            impairmentReason?: null | string;
             components?: null | components["schemas"]["AssetCountComponentDto"][];
-        };
-        AssetCountComponentDto: {
-            /** Format: int64 */
-            assetId: number;
-            inventoryNumber: null | string;
-            name: string;
-            bookValue: string;
         };
         AssetCountListItemDto: {
             /** Format: int64 */
@@ -20865,6 +20920,11 @@ export interface components {
             assetGroupId?: null | number;
             reason?: null | string;
         };
+        AssetCountResultRowDto: {
+            accountCode: string;
+            bookValue: string;
+            inventoryValue: string;
+        };
         AssetCountScanHeaderDto: {
             /** Format: int64 */
             assetCountId: number;
@@ -20922,19 +20982,6 @@ export interface components {
             /** @default false */
             labelRenewal: boolean;
         };
-        AssetCountScanSearchDto: {
-            /** Format: int64 */
-            lineId: number;
-            /** Format: uint8 */
-            lineKind: number;
-            labelCode: string;
-            name: string;
-            serialNumber: null | string;
-            /** Format: int32 */
-            expectedLocationId: null | number;
-            expectedLocationName: null | string;
-            scanned: boolean;
-        };
         AssetCountScanListDto: {
             header: components["schemas"]["AssetCountScanHeaderDto"];
             lines: components["schemas"]["AssetCountScanLineDto"][];
@@ -20964,6 +21011,19 @@ export interface components {
             duplicate: boolean;
             /** Format: int16 */
             alreadyFoundCommitteeNo: null | number;
+        };
+        AssetCountScanSearchDto: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: uint8 */
+            lineKind: number;
+            labelCode: string;
+            name: string;
+            serialNumber: null | string;
+            /** Format: int32 */
+            expectedLocationId: null | number;
+            expectedLocationName: null | string;
+            scanned: boolean;
         };
         AssetCountScopeDto: {
             /** Format: int64 */
@@ -21053,10 +21113,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             technicalData?: null | components["schemas"]["EntityPropertiesDto"];
-            /** Format: int32 */
+            /** Format: uint8 */
             propertyVatClass?: null | number;
-            propertyVatOption?: boolean;
-            isProperty?: boolean;
+            /** @default false */
+            propertyVatOption: boolean;
+            /** @default false */
+            isProperty: boolean;
         };
         AssetDisposalBookDto: {
             /** Format: int64 */
@@ -21086,7 +21148,8 @@ export interface components {
             /** Format: date */
             dueDate: null | string;
             decisionRef: null | string;
-            isCalamity?: boolean;
+            /** @default false */
+            isCalamity: boolean;
         };
         AssetDisposalChargeInput: {
             /** Format: int64 */
@@ -21103,7 +21166,7 @@ export interface components {
             dueDate?: null | string;
             decisionRef?: null | string;
             /** @default false */
-            isCalamity?: boolean;
+            isCalamity: boolean;
         };
         AssetDisposalDto: {
             /** Format: int64 */
@@ -21151,17 +21214,17 @@ export interface components {
             recoveries: components["schemas"]["AssetDisposalRecoveryDto"][];
             /** Format: byte */
             rowVersion: string;
+            bookNetValue: string;
             contractRef?: null | string;
             isSponsorship?: boolean;
             investmentAccountCode?: null | string;
-            /** Format: int32 */
+            /** Format: uint8 */
             toInUseCause?: null | number;
             charges?: components["schemas"]["AssetDisposalChargeDto"][];
             inUseItems?: components["schemas"]["AssetDisposalInUseItemDto"][];
             /** Format: int64 */
             inUseIssueId?: null | number;
             inUseIssueNumber?: null | string;
-            bookNetValue: string;
         };
         AssetDisposalInUseItemDto: {
             /** Format: int64 */
@@ -21853,39 +21916,19 @@ export interface components {
             sourceDocumentRef: null | string;
             sourceDocumentType: null | string;
         };
-        HandoverAttachmentDto: {
-            /** Format: int32 */
-            id: number;
-            fileName: string;
-            contentType: string;
-            /** Format: int64 */
-            size: number;
-            sha256: string;
-            /** Format: date-time */
-            createdAt: string;
-            createdByName: null | string;
+        AssetSubsidiesDto: {
+            items: components["schemas"]["AssetSubsidyDto"][];
+            remaining: string;
         };
-        AttachHandoverDocument: {
+        AssetSubsidyDto: {
             /** Format: int64 */
             id: number;
-            fileName: string;
-            /** Format: byte */
-            content: string;
-        };
-        MinimumGrossWageDto: {
-            /** Format: int32 */
-            id: number;
-            /** Format: date */
-            validFrom: string;
+            subsidyAccount: string;
             amount: string;
-            legalReference: string;
-        };
-        AddMinimumGrossWage: {
             /** Format: date */
-            validFrom: string;
-            /** Format: double */
-            amount: number;
-            legalReference: string;
+            grantDate: string;
+            documentRef: string;
+            notes: null | string;
         };
         AssetThresholdDto: {
             /** Format: int32 */
@@ -22099,7 +22142,7 @@ export interface components {
             newClassificationId?: null | number;
             /** Format: int32 */
             oldAssetGroupId?: null | number;
-            /** Format: int32 */
+            /** Format: uint8 */
             reclassCause?: null | number;
             taxPriorYearsDifference?: null | string;
             replacementCost?: null | string;
@@ -22132,7 +22175,7 @@ export interface components {
             newAssetGroupId?: null | number;
             /** Format: int32 */
             newClassificationId?: null | number;
-            /** Format: int32 */
+            /** Format: uint8 */
             reclassCause?: null | number;
             /** Format: double */
             replacementCost?: null | number;
@@ -22209,6 +22252,13 @@ export interface components {
             /** Format: int32 */
             priceListId: null | number;
         };
+        AttachAssetCountDecision: {
+            /** Format: int64 */
+            id: number;
+            fileName: string;
+            /** Format: byte */
+            content: string;
+        };
         AttachAssetCountScanPhoto: {
             /** Format: int64 */
             id: number;
@@ -22227,6 +22277,13 @@ export interface components {
         };
         AttachExpenseReportReceipt: {
             /** Format: int32 */
+            id: number;
+            fileName: string;
+            /** Format: byte */
+            content: string;
+        };
+        AttachHandoverDocument: {
+            /** Format: int64 */
             id: number;
             fileName: string;
             /** Format: byte */
@@ -23049,13 +23106,6 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
-        AttachAssetCountDecision: {
-            /** Format: int64 */
-            id: number;
-            fileName: string;
-            /** Format: byte */
-            content: string;
-        };
         CancelAssetCount: {
             /** Format: int64 */
             id: number;
@@ -23127,16 +23177,6 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
-        };
-        SetInUseSerialNumber: {
-            /** Format: int64 */
-            id: number;
-            serialNumber: null | string;
-        };
-        SavedInUseSerialNumber: {
-            /** Format: int64 */
-            id: number;
-            serialNumber: null | string;
         };
         CancelInUseOperation: {
             /** Format: int64 */
@@ -23757,41 +23797,6 @@ export interface components {
             /** Format: int32 */
             companyCount: number;
         };
-        SetPartnerAddressCity: {
-            /** Format: int32 */
-            partnerId: number;
-            /** Format: int32 */
-            addressId: null | number;
-            /** Format: int32 */
-            citySirutaCode: number;
-        };
-        SetOrganizationAddressCity: {
-            kind: components["schemas"]["AddressCityKind"];
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            citySirutaCode: number;
-        };
-        UnresolvedAddressDto: {
-            kind: components["schemas"]["AddressCityKind"];
-            /** Format: int32 */
-            id: number;
-            /** Format: int32 */
-            ownerId: number;
-            ownerCode: null | string;
-            ownerName: string;
-            label: null | string;
-            address: null | string;
-            countyCode: null | string;
-            city: null | string;
-            proposals: components["schemas"]["CityProposalDto"][];
-        };
-        AddressCityKind: number;
-        CityProposalDto: {
-            /** Format: int32 */
-            sirutaCode: number;
-            name: string;
-        };
         CityOptionDto: {
             /** Format: int32 */
             sirutaCode: number;
@@ -23802,6 +23807,11 @@ export interface components {
             /** Format: uint8 */
             parentKind: null | number;
             postalCode: null | string;
+        };
+        CityProposalDto: {
+            /** Format: int32 */
+            sirutaCode: number;
+            name: string;
         };
         ClassificationNodeDto: {
             /** Format: int32 */
@@ -23880,20 +23890,6 @@ export interface components {
             rowVersion: string;
             /** Format: uint8 */
             withholdingBasis?: null | number;
-        };
-        RefreshEmployeeHandover: {
-            /** Format: int64 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-        };
-        RefreshedEmployeeHandover: {
-            /** Format: int64 */
-            id: number;
-            /** Format: byte */
-            rowVersion: string;
-            /** Format: int32 */
-            added: number;
         };
         CloseLineBody: {
             /** Format: int64 */
@@ -24803,7 +24799,6 @@ export interface components {
             /** Format: date */
             reversalDate: null | string;
             reversalReason: null | string;
-            /** @default false */
             ifrsOnly: boolean;
         };
         ConstructionCostsAdded: {
@@ -25165,7 +25160,7 @@ export interface components {
             investmentAccountCode?: null | string;
             charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
             inUseItems?: null | components["schemas"]["DisposalInUseItemInput"][];
-            /** Format: int32 */
+            /** Format: uint8 */
             toInUseCause?: null | number;
         };
         CreateAssetRestructure: {
@@ -26985,6 +26980,18 @@ export interface components {
             months: components["schemas"]["ForecastMonthDto"][];
             constructions: components["schemas"]["ForecastConstructionDto"][];
         };
+        DepreciationGrantReleaseDto: {
+            /** Format: int32 */
+            assetGroupId: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterCode: null | string;
+            /** Format: int32 */
+            lines: number;
+            amount: string;
+        };
         DepreciationMonthGroupDto: {
             /** Format: int32 */
             assetGroupId: number;
@@ -27146,18 +27153,6 @@ export interface components {
             /** Format: int32 */
             lines: number;
         };
-        DepreciationGrantReleaseDto: {
-            /** Format: int32 */
-            assetGroupId: number;
-            code: string;
-            name: string;
-            /** Format: int32 */
-            costCenterId: null | number;
-            costCenterCode: null | string;
-            /** Format: int32 */
-            lines: number;
-            amount: string;
-        };
         DepreciationRunCostCenterDto: {
             /** Format: int32 */
             costCenterId: null | number;
@@ -27199,8 +27194,8 @@ export interface components {
             groups?: components["schemas"]["DepreciationRunGroupDto"][];
             costCenters?: components["schemas"]["DepreciationRunCostCenterDto"][];
             note?: components["schemas"]["DepreciationNoteLineDto"][];
-            grantRelease: string;
-            grantReleases: components["schemas"]["DepreciationGrantReleaseDto"][];
+            grantRelease?: string;
+            grantReleases?: components["schemas"]["DepreciationGrantReleaseDto"][];
         };
         DepreciationRunExceptionDto: {
             /** Format: int64 */
@@ -27889,6 +27884,11 @@ export interface components {
             xml: string;
             errors: string[];
         };
+        EmployeeChoice: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+        };
         EmployeeDetailDto: {
             /** Format: int32 */
             id: number;
@@ -28343,13 +28343,13 @@ export interface components {
             currency: string;
             /** Format: date */
             rateDate: string;
-            /** Format: double */
-            rate: number;
+            /** Format: decimal */
+            rate: string;
             /** Format: int32 */
             multiplier: number;
             source: string;
-            /** Format: double */
-            perUnit?: number;
+            /** Format: decimal */
+            perUnit?: string;
         };
         ExchangeRatesDto: {
             /** Format: date */
@@ -28610,7 +28610,8 @@ export interface components {
             id: number;
             code: string;
             name: string;
-            isInUseStorage?: boolean;
+            /** @default false */
+            isInUseStorage: boolean;
         };
         FamilyAttributeInput: {
             /** Format: int32 */
@@ -28851,12 +28852,10 @@ export interface components {
             inUsePersonAnalytics: boolean;
             /** @default false */
             openingRequiresBalance: boolean;
-            /** @default null */
-            revaluationPolicyText?: string | null;
+            revaluationPolicyText?: null | string;
             /** @default true */
             contributionReserveTaxable: boolean;
-            /** @default null */
-            labelLinkBaseUrl?: string | null;
+            labelLinkBaseUrl?: null | string;
         };
         ForecastConstructionDto: {
             /** Format: int64 */
@@ -29321,20 +29320,20 @@ export interface components {
             lineId: null | number;
             label: null | string;
             unit: null | string;
-            /** Format: double */
-            total: number;
-            /** Format: double */
-            consumed: number;
-            /** Format: double */
-            inDraft: number;
-            /** Format: double */
-            closed: number;
-            /** Format: double */
-            available: number;
-            /** Format: double */
-            maxTakeable: null | number;
-            /** Format: double */
-            overTolerancePct: number;
+            /** Format: decimal */
+            total: string;
+            /** Format: decimal */
+            consumed: string;
+            /** Format: decimal */
+            inDraft: string;
+            /** Format: decimal */
+            closed: string;
+            /** Format: decimal */
+            available: string;
+            /** Format: decimal */
+            maxTakeable: null | string;
+            /** Format: decimal */
+            overTolerancePct: string;
         };
         GenerationPick: {
             sourceDocumentType: string;
@@ -29342,12 +29341,12 @@ export interface components {
             sourceDocumentId: number;
             /** Format: int64 */
             sourceLineId: null | number;
-            /** Format: double */
-            qty: null | number;
-            /** Format: double */
-            amount: null | number;
-            /** Format: double */
-            amountRon: null | number;
+            /** Format: decimal */
+            qty: null | string;
+            /** Format: decimal */
+            amount: null | string;
+            /** Format: decimal */
+            amountRon: null | string;
         };
         GetEInvoiceXmlPdf: {
             standard: components["schemas"]["EInvoiceStandard"];
@@ -29463,45 +29462,6 @@ export interface components {
             validTo: null | string;
             isSystem: boolean;
             isActive: boolean;
-        };
-        GroupTransferLifeDto: {
-            /** Format: int16 */
-            lineNumber: number;
-            bookCode: string;
-            /** Format: int32 */
-            depreciationProfileId: number;
-            /** Format: int16 */
-            groupMonths: number;
-            /** Format: int16 */
-            sellerRemainingMonths: null | number;
-        };
-        GroupTransferOriginDto: {
-            /** Format: int64 */
-            intakeLineId: number;
-            sellerCompanyName: string;
-            disposalNumber: null | string;
-            inventoryNumber: string;
-            assetName: string;
-        };
-        GroupInvoiceMatchDto: {
-            /** Format: int64 */
-            invoiceId: number;
-            invoiceNumber: string;
-            supplierDocNo: null | string;
-            partnerName: string;
-            /** Format: int64 */
-            lineId: number;
-            /** Format: int16 */
-            lineNumber: number;
-            variantName: string;
-            qty: string;
-            /** Format: int64 */
-            intakeId: number;
-            intakeNumber: null | string;
-            /** Format: uint8 */
-            intakeStatus: number;
-            closedQty: string;
-            takenBeforeQty: string;
         };
         GoodsReceiptDetail: {
             header: components["schemas"]["GoodsReceiptHeaderDto"];
@@ -29758,6 +29718,26 @@ export interface components {
             code: string;
             name: string;
         };
+        GroupInvoiceMatchDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceNumber: string;
+            supplierDocNo: null | string;
+            partnerName: string;
+            /** Format: int64 */
+            lineId: number;
+            /** Format: int16 */
+            lineNumber: number;
+            variantName: string;
+            qty: string;
+            /** Format: int64 */
+            intakeId: number;
+            intakeNumber: null | string;
+            /** Format: uint8 */
+            intakeStatus: number;
+            closedQty: string;
+            takenBeforeQty: string;
+        };
         GroupOptionDto: {
             /** Format: int32 */
             id: number;
@@ -29785,6 +29765,25 @@ export interface components {
             needsReview: boolean;
             amountDue: null | string;
         };
+        GroupTransferLifeDto: {
+            /** Format: int16 */
+            lineNumber: number;
+            bookCode: string;
+            /** Format: int32 */
+            depreciationProfileId: number;
+            /** Format: int16 */
+            groupMonths: number;
+            /** Format: int16 */
+            sellerRemainingMonths: null | number;
+        };
+        GroupTransferOriginDto: {
+            /** Format: int64 */
+            intakeLineId: number;
+            sellerCompanyName: string;
+            disposalNumber: null | string;
+            inventoryNumber: string;
+            assetName: string;
+        };
         Gs1ParseResult: {
             gtin: null | string;
             lotCode: null | string;
@@ -29796,6 +29795,18 @@ export interface components {
             /** Format: double */
             quantity: null | number;
             errors: string[];
+        };
+        HandoverAttachmentDto: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number;
+            sha256: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: null | string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -30367,8 +30378,7 @@ export interface components {
             ledger: string;
             difference: string;
             balanced: boolean;
-            /** @default null */
-            employees: null | components["schemas"]["InUseOpeningEmployeeDto"][];
+            employees?: null | components["schemas"]["InUseOpeningEmployeeDto"][];
         };
         InUseOpeningEmployeeDto: {
             /** Format: int32 */
@@ -30539,18 +30549,6 @@ export interface components {
             unitPrice: string;
             amount: string;
         };
-        UnconfirmedReceiptDto: {
-            /** Format: int32 */
-            employeeId: number;
-            employeeNo: string;
-            employeeName: string;
-            /** Format: int32 */
-            positions: number;
-            /** Format: int32 */
-            unconfirmed: number;
-            /** Format: date */
-            lastConfirmedOn: null | string;
-        };
         InUseReceiptConfirmed: {
             /** Format: int32 */
             confirmed: number;
@@ -30666,17 +30664,6 @@ export interface components {
             /** Format: date */
             lastConfirmedOn: null | string;
         };
-        InUseSheetThirdPartyMovementDto: {
-            /** Format: date */
-            date: string;
-            received: boolean;
-            /** Format: int64 */
-            id: number;
-            inventoryNumber: null | string;
-            name: string;
-            ownerName: string;
-            declaredValue: null | string;
-        };
         InUseSheetThirdPartyDto: {
             /** Format: int64 */
             id: number;
@@ -30690,6 +30677,17 @@ export interface components {
             locationName: string;
             /** Format: date */
             receivedOn: string;
+            declaredValue: null | string;
+        };
+        InUseSheetThirdPartyMovementDto: {
+            /** Format: date */
+            date: string;
+            received: boolean;
+            /** Format: int64 */
+            id: number;
+            inventoryNumber: null | string;
+            name: string;
+            ownerName: string;
             declaredValue: null | string;
         };
         InventoryCountDto: {
@@ -31275,8 +31273,8 @@ export interface components {
         ItemAttributeValueInput: {
             /** Format: int32 */
             attributeId: number;
-            /** Format: double */
-            numberValue: null | number;
+            /** Format: decimal */
+            numberValue: null | string;
             textValue: null | string;
             /** Format: int32 */
             valueId: null | number;
@@ -31528,8 +31526,8 @@ export interface components {
             templateCode: string;
             /** Format: int32 */
             sortOrder: number;
-            /** Format: double */
-            numberValue: null | number;
+            /** Format: decimal */
+            numberValue: null | string;
             textValue: null | string;
             /** Format: int32 */
             valueId: null | number;
@@ -32117,6 +32115,12 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        LocationChoice: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
         LocationLevelDto: {
             /** Format: int32 */
             id: number;
@@ -32205,8 +32209,8 @@ export interface components {
             lotCode: string;
             /** Format: date */
             expiryDate: null | string;
-            /** Format: double */
-            qtyBase: number;
+            /** Format: decimal */
+            qtyBase: string;
             /** Format: int32 */
             daysLeft: number;
             isFirstChoice: boolean;
@@ -32818,26 +32822,19 @@ export interface components {
             removeId: number;
         };
         MidpointRounding: number;
+        MinimumGrossWageDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date */
+            validFrom: string;
+            amount: string;
+            legalReference: string;
+        };
         MonthlyBalanceBuiltDto: {
             /** Format: date */
             periodEnd: string;
             /** Format: int32 */
             rows: number;
-        };
-        EmployeeChoice: {
-            /** Format: int32 */
-            id: number;
-            name: string;
-        };
-        LocationChoice: {
-            /** Format: int32 */
-            id: number;
-            code: string;
-            name: string;
-        };
-        ReceiverChoicesDto: {
-            employees: components["schemas"]["EmployeeChoice"][];
-            locations: components["schemas"]["LocationChoice"][];
         };
         MovementReasonDto: {
             /** Format: int32 */
@@ -35195,8 +35192,8 @@ export interface components {
             vatPercent: null | number;
         };
         PriceTargetKind: number;
-        PrintInUseLabels: {
-            recordIds: number[];
+        PrintAssetLabels: {
+            assetIds: number[];
             output?: components["schemas"]["LabelOutput"];
             /**
              * Format: int16
@@ -35206,8 +35203,8 @@ export interface components {
             /** Format: int32 */
             labelFormatId?: null | number;
         };
-        PrintAssetLabels: {
-            assetIds: number[];
+        PrintInUseLabels: {
+            recordIds: number[];
             output?: components["schemas"]["LabelOutput"];
             /**
              * Format: int16
@@ -37289,6 +37286,10 @@ export interface components {
             /** Format: double */
             vatAmountRon: number;
         };
+        ReceiverChoicesDto: {
+            employees: components["schemas"]["EmployeeChoice"][];
+            locations: components["schemas"]["LocationChoice"][];
+        };
         ReceiveReturn: {
             /** Format: int64 */
             id: number;
@@ -37544,6 +37545,20 @@ export interface components {
             updated: number;
             /** Format: int32 */
             removed: number;
+        };
+        RefreshedEmployeeHandover: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            added: number;
+        };
+        RefreshEmployeeHandover: {
+            /** Format: int64 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
         };
         RegisterCardSettlement: {
             acquirerCode: string;
@@ -40356,7 +40371,7 @@ export interface components {
             investmentAccountCode?: null | string;
             charges?: null | components["schemas"]["AssetDisposalChargeInput"][];
             inUseItems?: null | components["schemas"]["DisposalInUseItemInput"][];
-            /** Format: int32 */
+            /** Format: uint8 */
             toInUseCause?: null | number;
         };
         SaveAssetIntake: {
@@ -40391,6 +40406,15 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        SaveAssetPropertyVat: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uint8 */
+            propertyVatClass: null | number;
+            propertyVatOption: boolean;
+            /** Format: byte */
+            rowVersion: string;
+        };
         SaveAssetRestructure: {
             /** Format: int64 */
             id: number;
@@ -40405,15 +40429,6 @@ export interface components {
             rowVersion: string;
             /** Format: int64 */
             targetAssetId?: null | number;
-        };
-        SaveAssetPropertyVat: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            propertyVatClass: null | number;
-            propertyVatOption: boolean;
-            /** Format: byte */
-            rowVersion: string;
         };
         SaveAssetTechnicalData: {
             /** Format: int64 */
@@ -41258,6 +41273,11 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
+        };
+        SavedInUseSerialNumber: {
+            /** Format: int64 */
+            id: number;
+            serialNumber: null | string;
         };
         SaveDiscountRule: {
             /** Format: int32 */
@@ -43705,8 +43725,8 @@ export interface components {
             behavior: string;
             code: string;
             name: string;
-            /** Format: double */
-            overTolerancePct: number;
+            /** Format: decimal */
+            overTolerancePct: string;
             allowManualLines: boolean;
             allowCostCenter: boolean;
             postingFlags: string[];
@@ -44207,6 +44227,11 @@ export interface components {
             /** Format: int32 */
             accountId: number;
         };
+        SetInUseSerialNumber: {
+            /** Format: int64 */
+            id: number;
+            serialNumber: null | string;
+        };
         SetItemBlock: {
             /** Format: int32 */
             itemId: number;
@@ -44248,6 +44273,21 @@ export interface components {
             isBlocked: boolean;
             /** Format: byte */
             rowVersion: string;
+        };
+        SetOrganizationAddressCity: {
+            kind: components["schemas"]["AddressCityKind"];
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            citySirutaCode: number;
+        };
+        SetPartnerAddressCity: {
+            /** Format: int32 */
+            partnerId: number;
+            /** Format: int32 */
+            addressId: null | number;
+            /** Format: int32 */
+            citySirutaCode: number;
         };
         SetPartnerBlock: {
             /** Format: int32 */
@@ -46280,12 +46320,12 @@ export interface components {
             transactionCode: string;
             transactionName: string;
             state: components["schemas"]["LinkState"];
-            /** Format: double */
-            qty: null | number;
-            /** Format: double */
-            amount: null | number;
-            /** Format: double */
-            amountRon: null | number;
+            /** Format: decimal */
+            qty: null | string;
+            /** Format: decimal */
+            amount: null | string;
+            /** Format: decimal */
+            amountRon: null | string;
         };
         TransactionAdminDto: {
             /** Format: int32 */
@@ -46301,8 +46341,8 @@ export interface components {
             name: string;
             mode: components["schemas"]["TransactionMode"];
             consumptionGroup: null | string;
-            /** Format: double */
-            overTolerancePct: number;
+            /** Format: decimal */
+            overTolerancePct: string;
             limitsConsumption: boolean;
             allowManualLines: boolean;
             allowCostCenter: boolean;
@@ -46390,8 +46430,8 @@ export interface components {
             name: string;
             mode: components["schemas"]["TransactionMode"];
             consumptionGroup: null | string;
-            /** Format: double */
-            overTolerancePct: number;
+            /** Format: decimal */
+            overTolerancePct: string;
             allowManualLines: boolean;
             allowCostCenter: boolean;
             postingFlags: string[];
@@ -46646,6 +46686,18 @@ export interface components {
             /** Format: uint8 */
             batchStatus: null | number;
         };
+        UnconfirmedReceiptDto: {
+            /** Format: int32 */
+            employeeId: number;
+            employeeNo: string;
+            employeeName: string;
+            /** Format: int32 */
+            positions: number;
+            /** Format: int32 */
+            unconfirmed: number;
+            /** Format: date */
+            lastConfirmedOn: null | string;
+        };
         UndoAllocation: {
             /** Format: int64 */
             allocationId: number;
@@ -46718,6 +46770,20 @@ export interface components {
             credit: string;
             /** Format: int32 */
             lineCount: number;
+        };
+        UnresolvedAddressDto: {
+            kind: components["schemas"]["AddressCityKind"];
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            ownerId: number;
+            ownerCode: null | string;
+            ownerName: string;
+            label: null | string;
+            address: null | string;
+            countyCode: null | string;
+            city: null | string;
+            proposals: components["schemas"]["CityProposalDto"][];
         };
         UomLineDto: {
             /** Format: int32 */
@@ -47032,8 +47098,7 @@ export interface components {
             id: number;
             /** Format: byte */
             rowVersion: string;
-            /** @default null */
-            unfinishedReason?: string | null;
+            unfinishedReason?: null | string;
         };
         ValidateAssetDisposal: {
             /** Format: int64 */
@@ -47658,6 +47723,88 @@ export interface operations {
             };
         };
     };
+    SearchCities: {
+        parameters: {
+            query: {
+                County: string;
+                Search?: string;
+                SirutaCode?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityOptionDto"][];
+                };
+            };
+        };
+    };
+    ListUnresolvedOrganizationAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnresolvedAddressDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListUnresolvedPartnerAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnresolvedAddressDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     SetOrganizationAddressCity: {
         parameters: {
             query?: never;
@@ -47756,88 +47903,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListUnresolvedOrganizationAddresses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnresolvedAddressDto"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListUnresolvedPartnerAddresses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnresolvedAddressDto"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    SearchCities: {
-        parameters: {
-            query: {
-                County: string;
-                Search?: string;
-                SirutaCode?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CityOptionDto"][];
                 };
             };
         };
@@ -52195,35 +52260,6 @@ export interface operations {
             };
         };
     };
-    GetRetentionSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RetentionSettingsDto"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     GetSmtpSettings: {
         parameters: {
             query?: never;
@@ -52244,48 +52280,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    SaveRetentionSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveRetentionSettings"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RetentionSettingsDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52370,6 +52364,77 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRetentionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionSettingsDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveRetentionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRetentionSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57285,6 +57350,35 @@ export interface operations {
             };
         };
     };
+    GetOutboxSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxSummaryDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     SearchOutbox: {
         parameters: {
             query?: {
@@ -57331,6 +57425,37 @@ export interface operations {
             };
         };
     };
+    GetOutboxMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxMessageDetailDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RetryOutboxMessages: {
         parameters: {
             query?: never;
@@ -57364,66 +57489,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetOutboxSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OutboxSummaryDto"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetOutboxMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OutboxMessageDetailDto"];
-                };
-            };
-            /** @description Not Found */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102671,347 +102736,6 @@ export interface operations {
             };
         };
     };
-    GetAssetSaleInvoices: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["SalesInvoiceStatus"];
-                partnerId?: number;
-                search?: string;
-                from?: string;
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesInvoiceRow"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    CreateAssetSaleInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveInvoice"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesDocumentSaved"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetAssetSaleInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesInvoiceDetail"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    UpdateAssetSaleInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveInvoice"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesDocumentSaved"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    DeleteAssetSaleInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeleteInvoice"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": boolean;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ValidateAssetSaleInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ValidateInvoice"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceState"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetAssetSaleInvoicePdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     GetInvoices: {
         parameters: {
             query?: {
@@ -103425,6 +103149,347 @@ export interface operations {
         };
     };
     ValidateInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceState"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetSaleInvoices: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SalesInvoiceStatus"];
+                partnerId?: number;
+                search?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAssetSaleInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetSaleInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateAssetSaleInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDocumentSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAssetSaleInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteAssetSaleInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidateAssetSaleInvoice: {
         parameters: {
             query?: never;
             header?: never;
@@ -110427,218 +110492,6 @@ export interface operations {
             };
         };
     };
-    GetHandoverAttachments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HandoverAttachmentDto"][];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    AttachHandoverDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachHandoverDocument"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": number;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    DownloadHandoverAttachment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                attachmentId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetMinimumGrossWages: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MinimumGrossWageDto"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    AddMinimumGrossWage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddMinimumGrossWage"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": number;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     GetAssetThresholds: {
         parameters: {
             query?: never;
@@ -111284,6 +111137,47 @@ export interface operations {
             };
         };
     };
+    PreviewLabelFormat: {
+        parameters: {
+            query: {
+                symbology: string;
+                widthMm: number;
+                heightMm: number;
+                fields?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     CreateLabelFormat: {
         parameters: {
             query?: never;
@@ -111652,99 +111546,6 @@ export interface operations {
             };
         };
     };
-    GetGroupTransferLives: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GroupTransferLifeDto"][];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetGroupTransferOrigin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GroupTransferOriginDto"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetGroupInvoiceMatches: {
-        parameters: {
-            query?: {
-                invoiceId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GroupInvoiceMatchDto"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     UpdateAssetIntake: {
         parameters: {
             query?: never;
@@ -111860,6 +111661,99 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGroupTransferLives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupTransferLifeDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGroupTransferOrigin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupTransferOriginDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGroupInvoiceMatches: {
+        parameters: {
+            query?: {
+                invoiceId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupInvoiceMatchDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113538,6 +113432,157 @@ export interface operations {
             };
         };
     };
+    GetAssetSubsidies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSubsidiesDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddAssetSubsidy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddAssetSubsidy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteAssetSubsidy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetFixedAssetDocumentLookups: {
         parameters: {
             query?: never;
@@ -113629,16 +113674,18 @@ export interface operations {
             };
         };
     };
-    PrintInUseLabels: {
+    SaveAssetPropertyVat: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PrintInUseLabels"];
+                "application/json": components["schemas"]["SaveAssetPropertyVat"];
             };
         };
         responses: {
@@ -113647,7 +113694,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -113661,6 +113746,64 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PrintAssetLabels"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintInUseLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintInUseLabels"];
             };
         };
         responses: {
@@ -113731,165 +113874,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetAssetSubsidies: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetSubsidiesDto"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    AddAssetSubsidy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddAssetSubsidy"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": number;
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    DeleteAssetSubsidy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": number;
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    SaveAssetPropertyVat: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveAssetPropertyVat"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114671,6 +114655,38 @@ export interface operations {
             };
         };
     };
+    PrintInventoryNumberRegister: {
+        parameters: {
+            query?: {
+                search?: string;
+                includeDisposed?: boolean;
+                includeCancelled?: boolean;
+                includeComponents?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetInUseGroupedReport: {
         parameters: {
             query?: {
@@ -114776,6 +114792,8 @@ export interface operations {
                 employeeId?: number;
                 assetGroupId?: number;
                 transactionTypeId?: number;
+                status?: number;
+                partnerId?: number;
             };
             header?: never;
             path: {
@@ -116450,6 +116468,68 @@ export interface operations {
             };
         };
     };
+    SetInUseSerialNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInUseSerialNumber"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInUseSerialNumber"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     SearchInUseItems: {
         parameters: {
             query?: {
@@ -116728,41 +116808,6 @@ export interface operations {
             };
         };
     };
-    SetInUseSerialNumber: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetInUseSerialNumber"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SavedInUseSerialNumber"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-        };
-    };
     CancelInUseIssue: {
         parameters: {
             query?: never;
@@ -116960,7 +117005,7 @@ export interface operations {
     GetUnconfirmedReceipts: {
         parameters: {
             query?: {
-                date?: null | string;
+                date?: string;
             };
             header?: never;
             path?: never;
@@ -117265,6 +117310,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosedEmployeeHandover"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetHandoverAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverAttachmentDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AttachHandoverDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachHandoverDocument"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DownloadHandoverAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMinimumGrossWages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinimumGrossWageDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddMinimumGrossWage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMinimumGrossWage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
                 };
             };
             /** @description Bad Request */
@@ -117751,7 +118008,7 @@ export interface operations {
             };
         };
     };
-    AttachAssetCountDecision: {
+    CancelAssetCount: {
         parameters: {
             query?: never;
             header?: never;
@@ -117762,7 +118019,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AttachAssetCountDecision"];
+                "application/json": components["schemas"]["CancelAssetCount"];
             };
         };
         responses: {
@@ -117813,7 +118070,36 @@ export interface operations {
             };
         };
     };
-    CancelAssetCount: {
+    DownloadAssetCountDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AttachAssetCountDecision: {
         parameters: {
             query?: never;
             header?: never;
@@ -117824,7 +118110,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CancelAssetCount"];
+                "application/json": components["schemas"]["AttachAssetCountDecision"];
             };
         };
         responses: {
@@ -118234,6 +118520,57 @@ export interface operations {
             };
         };
     };
+    GetAssetCountScanList: {
+        parameters: {
+            query: {
+                locationId: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCountScanListDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     SearchAssetCountLines: {
         parameters: {
             query: {
@@ -118256,28 +118593,13 @@ export interface operations {
                     "application/json": components["schemas"]["AssetCountScanSearchDto"][];
                 };
             };
-        };
-    };
-    GetAssetCountScanList: {
-        parameters: {
-            query: {
-                locationId: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetCountScanListDto"];
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Forbidden */
@@ -119616,6 +119938,35 @@ export interface operations {
             };
         };
     };
+    PrintChargeDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     PrintAssetTransfer: {
         parameters: {
             query?: never;
@@ -120892,6 +121243,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RevaluationPreviewDto"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintRevaluationReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

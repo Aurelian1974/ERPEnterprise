@@ -29,3 +29,11 @@ export const decimalText = (value: string): string => value.replace('.', ',');
 export const requestNumber = (value: string): number => Number(value);
 
 export const requestNumberOrNull = (value: string | null | undefined): number | null => (value == null ? null : Number(value));
+
+/** Numarul introdus sau calculat in interfata, ca text zecimal pentru o cerere (NET-25): cel mult sase zecimale, fara notatie stiintifica. */
+export const decimalOf = (value: number): string => {
+  const text = value.toFixed(6);
+  return text.replace(/0+$/, '').replace(/\.$/, '');
+};
+
+export const decimalOrNull = (value: number | null | undefined): string | null => (value == null ? null : decimalOf(value));

@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -62,7 +63,7 @@ export function returnPicks(receiptId: number, lines: readonly ReceiptLine[], qu
             sourceDocumentType: 'Purchasing.GoodsReceipt',
             sourceDocumentId: receiptId,
             sourceLineId: l.id,
-            qty: value * l.uomFactor,
+            qty: decimalOf(value * l.uomFactor),
             amount: null,
             amountRon: null,
           },

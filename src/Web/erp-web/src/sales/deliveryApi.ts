@@ -1,3 +1,4 @@
+import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -401,7 +402,14 @@ export function orderPicks(
 ): GenPick[] {
   return lines
     .filter((l) => l.kind === 1 && freeQty(l) > 0)
-    .map((l) => ({ sourceDocumentType: 'Sales.Order', sourceDocumentId: orderId, sourceLineId: l.id, qty: freeQty(l), amount: null, amountRon: null }));
+    .map((l) => ({
+      sourceDocumentType: 'Sales.Order',
+      sourceDocumentId: orderId,
+      sourceLineId: l.id,
+      qty: decimalOf(freeQty(l)),
+      amount: null,
+      amountRon: null,
+    }));
 }
 
 /** Alegerile stornarii: liniile avizului cu cantitatea ceruta (pozitiva, cel mult cat se mai poate storna). */
@@ -410,7 +418,7 @@ export function reversalPicks(noteId: number, lines: readonly NoteLine[], qty: R
     const value = qty[l.id] ?? 0;
     const max = l.reversibleQtyBase ?? l.qtyBase - l.reversedQtyBase;
     return value > 0 && value <= max
-      ? [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: noteId, sourceLineId: l.id, qty: value, amount: null, amountRon: null }]
+      ? [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: noteId, sourceLineId: l.id, qty: decimalOf(value), amount: null, amountRon: null }]
       : [];
   });
 }

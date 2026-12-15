@@ -37,7 +37,7 @@ export function LotProposalPage() {
   const lots = useLots(variant?.id, warehouse, '');
   const allocations = proposal.data ?? [];
   const rows = warehouse === undefined || variant === undefined ? [] : (lots.data ?? []).filter((l) => l.warehouseId === warehouse && Number(l.qtyOnHand) > 0);
-  const proposed = allocations.reduce((s, a) => s + a.qtyBase, 0);
+  const proposed = allocations.reduce((s, a) => s + Number(a.qtyBase), 0);
 
   return (
     <div className="page wide">

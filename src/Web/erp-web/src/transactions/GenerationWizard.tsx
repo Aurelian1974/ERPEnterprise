@@ -3,6 +3,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { formatDate } from '../format/date';
+import { decimalOrNull } from '../format/money';
 import { t } from '../i18n';
 import { asDate, lineKey, pickStatus, transactionApi, type GenerationLine, type SourceDocument, type TransactionType } from './transactionsApi';
 
@@ -11,9 +12,9 @@ export interface GenerationPickInput {
   readonly sourceDocumentType: string;
   readonly sourceDocumentId: number;
   readonly sourceLineId: number | null;
-  readonly qty: number | null;
-  readonly amount: number | null;
-  readonly amountRon: number | null;
+  readonly qty: string | null;
+  readonly amount: string | null;
+  readonly amountRon: string | null;
 }
 
 /** Antetul documentului destinatie, deja completat: filtreaza documentele sursa (partener, gestiune, moneda). */
@@ -36,7 +37,7 @@ interface Props {
 }
 
 const message = (error: unknown) => (error instanceof ApiError ? error.message : error instanceof Error ? error.message : t('app.loadError'));
-const number = (value: number) => value.toLocaleString('ro-RO', { maximumFractionDigits: 6 });
+const number = (value: number | string) => Number(value).toLocaleString('ro-RO', { maximumFractionDigits: 6 });
 const parseQty = (text: string): number | null => {
   const value = Number(text.replace(',', '.'));
   return text.trim() === '' || Number.isNaN(value) ? null : value;
@@ -136,7 +137,7 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
       await onGenerate(
         transaction,
         selected.map(({ spec, line }) => {
-          const value = qtyOf(spec, line);
+          const value = decimalOrNull(qtyOf(spec, line));
           return {
             sourceDocumentType: spec.sourceDocumentType,
             sourceDocumentId: line.documentId,

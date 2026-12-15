@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { decimalOf } from '../format/money';
 
 export type TransactionsPage = components['schemas']['TransactionsPageDto'];
 export type TransactionAdmin = components['schemas']['TransactionAdminDto'];
@@ -90,7 +91,7 @@ export function draftOf(t: TransactionAdmin): TransactionDraft {
     behavior: t.behavior,
     code: t.code,
     name: t.name,
-    overTolerancePct: t.overTolerancePct,
+    overTolerancePct: Number(t.overTolerancePct),
     allowManualLines: t.allowManualLines,
     allowCostCenter: t.allowCostCenter,
     postingFlags: t.postingFlags.join(', '),
@@ -133,7 +134,7 @@ export function toSaveBody(d: TransactionDraft): SaveTransaction {
     behavior: d.behavior,
     code: d.code.trim(),
     name: d.name.trim(),
-    overTolerancePct: d.overTolerancePct,
+    overTolerancePct: decimalOf(d.overTolerancePct),
     allowManualLines: d.allowManualLines,
     allowCostCenter: d.allowCostCenter,
     postingFlags: splitFlags(d.postingFlags),
@@ -190,9 +191,11 @@ export function pickStatus(line: GenerationLine, qty: number | null): PickStatus
   if (qty === null || !(qty > 0)) {
     return { state: 'empty', excess: 0, excessPct: 0 };
   }
-  const excess = Math.max(0, qty - line.available);
-  const excessPct = line.total > 0 ? (excess / line.total) * 100 : 0;
-  if (line.maxTakeable !== null && qty > line.maxTakeable + 1e-9) {
+  // Cantitatile vin ca text zecimal (NET-25); aici doar se coloreaza randul, limita o verifica serverul la generare.
+  const total = Number(line.total);
+  const excess = Math.max(0, qty - Number(line.available));
+  const excessPct = total > 0 ? (excess / total) * 100 : 0;
+  if (line.maxTakeable !== null && qty > Number(line.maxTakeable) + 1e-9) {
     return { state: 'over', excess, excessPct };
   }
   return { state: excess > 0 ? 'tolerance' : 'ok', excess, excessPct };

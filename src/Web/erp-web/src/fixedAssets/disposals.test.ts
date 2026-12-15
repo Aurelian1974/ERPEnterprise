@@ -154,6 +154,7 @@ describe('ciorna ieșirii', () => {
       partnerId: null,
       partnerName: null,
       amount: '2100.00',
+      isCalamity: false,
       dueDate: null,
       decisionRef: null,
     };

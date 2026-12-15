@@ -281,7 +281,7 @@ const link = (patch: Partial<TrailLink>): TrailLink => ({
   transactionCode: 'NIR-CF',
   transactionName: 'NIR din comandă',
   state: LinkState.active,
-  qty: 1920,
+  qty: '1920',
   amount: null,
   amountRon: null,
   ...patch,
@@ -292,11 +292,11 @@ describe('drumul documentului (a1-03)', () => {
     document: { module: 'purch', documentType: 'Purchasing.PurchaseOrder', documentId: 1 },
     links: [
       link({}),
-      link({ dest: { module: 'purch', documentType: 'Purchasing.GoodsReceipt', documentId: 11 }, state: LinkState.draft, qty: 12 }),
+      link({ dest: { module: 'purch', documentType: 'Purchasing.GoodsReceipt', documentId: 11 }, state: LinkState.draft, qty: '12' }),
       link({
         consumptionGroup: 'INVOICE',
         transactionCode: 'FF-NIR',
-        qty: 1920,
+        qty: '1920',
         source: { module: 'purch', documentType: 'Purchasing.GoodsReceipt', documentId: 10 },
         dest: { module: 'purch', documentType: 'Purchasing.SupplierInvoice', documentId: 20 },
         depth: 2,
@@ -306,7 +306,7 @@ describe('drumul documentului (a1-03)', () => {
         source: { module: 'purch', documentType: 'Purchasing.PurchaseNeed', documentId: 5 },
         dest: { module: 'purch', documentType: 'Purchasing.PurchaseOrder', documentId: 1 },
         consumptionGroup: 'ORDER',
-        qty: 5040,
+        qty: '5040',
       }),
     ],
   };
@@ -322,8 +322,8 @@ describe('drumul documentului (a1-03)', () => {
   });
 
   it('cantitățile se adună pe grup, separat activ și ciornă', () => {
-    expect(groupTotals([link({}), link({ state: LinkState.draft, qty: 12 }), link({ state: LinkState.inactive, qty: 500 })])).toEqual([
-      { group: 'RECEIVE', active: 1920, draft: 12, amountRon: 0 },
+    expect(groupTotals([link({}), link({ state: LinkState.draft, qty: '12' }), link({ state: LinkState.inactive, qty: '500' })])).toEqual([
+      { group: 'RECEIVE', active: 1920, draft: 12, amountRon: '0.00' },
     ]);
   });
 });

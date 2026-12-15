@@ -97,7 +97,20 @@ builder.Services.AddErpDataProtection(builder.Configuration, Connect, developmen
 
 builder.Services.AddErpAuth(builder.Configuration);
 builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
-builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+{
+    // Zecimalele modulelor trecute sunt text in contract (NET-25), la fel ca in serializare (DecimalText).
+    if (context.JsonPropertyInfo is { } property && Erp.Core.Api.DecimalText.Applies(property.DeclaringType, property.PropertyType))
+    {
+        schema.Type = property.PropertyType == typeof(decimal?)
+            ? Microsoft.OpenApi.JsonSchemaType.String | Microsoft.OpenApi.JsonSchemaType.Null
+            : Microsoft.OpenApi.JsonSchemaType.String;
+        schema.Format = "decimal";
+        schema.Pattern = null;
+    }
+
+    return Task.CompletedTask;
+}).AddDocumentTransformer((document, _, _) =>
 {
     document.Info.Title = "ERP API";
     document.Info.Version = build.Version;

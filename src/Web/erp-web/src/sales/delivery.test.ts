@@ -30,14 +30,14 @@ describe('restul liber al comenzii (V4 3.1)', () => {
       { id: 2, kind: 2, openQtyBase: 4, draftDeliveryQtyBase: 0, preparingQtyBase: 0 },
       { id: 3, kind: 1, openQtyBase: 4, draftDeliveryQtyBase: 4, preparingQtyBase: 0 },
     ]);
-    expect(picks).toEqual([{ sourceDocumentType: 'Sales.Order', sourceDocumentId: 7, sourceLineId: 1, qty: 4, amount: null, amountRon: null }]);
+    expect(picks).toEqual([{ sourceDocumentType: 'Sales.Order', sourceDocumentId: 7, sourceLineId: 1, qty: '4', amount: null, amountRon: null }]);
   });
 });
 
 describe('stornarea si confirmarea avizului', () => {
   it('stornarea ia doar cantitati pozitive, cel mult cat se mai poate storna', () => {
     const lines = [noteLine(1, 10, 4), noteLine(2, 5)];
-    expect(reversalPicks(9, lines, { 1: 6, 2: 0 }).map((p) => [p.sourceLineId, p.qty])).toEqual([[1, 6]]);
+    expect(reversalPicks(9, lines, { 1: 6, 2: 0 }).map((p) => [p.sourceLineId, p.qty])).toEqual([[1, '6']]);
     expect(reversalPicks(9, lines, { 1: 7 })).toEqual([]);
   });
 

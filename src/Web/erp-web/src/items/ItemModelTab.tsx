@@ -103,7 +103,7 @@ function ModelEditor({
       if (a.dataType === 1) {
         return v.number.trim() === ''
           ? []
-          : [{ attributeId: a.attributeId, numberValue: Number(v.number.replace(',', '.')), textValue: null, valueId: null, measureSystemValueId: null }];
+          : [{ attributeId: a.attributeId, numberValue: v.number.trim().replace(',', '.'), textValue: null, valueId: null, measureSystemValueId: null }];
       }
       if (a.dataType === 2) {
         return v.text.trim() === ''

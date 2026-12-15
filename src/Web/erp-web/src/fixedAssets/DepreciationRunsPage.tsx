@@ -282,7 +282,13 @@ export function DepreciationRunsPage() {
                   }}
                 >
                   {t(label)}{' '}
-                  {key === 'catchUps' ? doc.catchUps.length : key === 'exceptions' ? doc.exceptions.length : key === 'grants' ? doc.grantReleases.length : ''}
+                  {key === 'catchUps'
+                    ? doc.catchUps.length
+                    : key === 'exceptions'
+                      ? doc.exceptions.length
+                      : key === 'grants'
+                        ? (doc.grantReleases ?? []).length
+                        : ''}
                 </button>
               ))}
             </div>
@@ -493,7 +499,7 @@ function CatchUpsTable({ doc }: { readonly doc: DepreciationRun }) {
 
 /** Reluarea 4753 / 4754 = 7584 pe grupă și centru de cost (M7.8; plan 5.1, E17); restul pe fișă e în tab-ul „Subvenții” al fișei. */
 function GrantReleasesTable({ doc }: { readonly doc: DepreciationRun }) {
-  if (doc.grantReleases.length === 0) {
+  if ((doc.grantReleases ?? []).length === 0) {
     return <p className="muted">{t('fa.run.noGrants')}</p>;
   }
   return (
@@ -512,7 +518,7 @@ function GrantReleasesTable({ doc }: { readonly doc: DepreciationRun }) {
           </tr>
         </thead>
         <tbody>
-          {doc.grantReleases.map((g) => (
+          {(doc.grantReleases ?? []).map((g) => (
             <tr key={`${String(g.assetGroupId)}-${String(g.costCenterId ?? 0)}`}>
               <td>
                 <span className="mono">{g.code}</span> {g.name}
