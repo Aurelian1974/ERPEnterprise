@@ -46,7 +46,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 - `ci-web.yml` rulează automat la schimbările de UI (lint, tipuri, Vitest). O schimbare numai de documentație nu rulează CI.
 - `ci.yml` (backend, installer, integrare SQL) rulează doar la cerere (`workflow_dispatch`).
 - Dependabot (`.github/dependabot.yml`) deschide săptămânal PR-uri grupate pentru NuGet și npm și lunar pentru acțiunile GitHub (`SEC-04`). MediatR rămâne la 12.x (licența); Hangfire se actualizează manual, cu scriptul lui.
-- Scanarea dependențelor vulnerabile, cerută de `SEC-04`, nu rulează încă automat nici în `eod.ps1`, nici pe GitHub: de făcut, pasul R9 din [planul revizuirii](PLAN-REVIZUIRE.md).
+- Scanarea dependențelor vulnerabile, cerută de `SEC-04`, nu are încă un pas propriu nici în `eod.ps1`, nici pe GitHub (`ci-web.yml` instalează cu `npm ci --no-audit`): de făcut, pasul R9 din [planul revizuirii](PLAN-REVIZUIRE.md).
 - `.githooks/pre-commit` rulează ESLint pe fișierele UI din commit și verificările scripturilor SQL (`build/check-sql-scripts.ps1`: `MIG-01`, `MIG-02`) la orice `.sql` și concordanța documentelor (`build/check-docs.ps1`: linkuri, intervalele de reguli din index, limitele de cuvinte și punțile din `.claude`) la orice `.md` din Bune practici, `.github`, `.claude`, `AGENTS.md` sau `CLAUDE.md`. Se activează o dată pe clonă: `git config core.hooksPath .githooks`.
 
 ## 3. Deciziile din spatele regulilor

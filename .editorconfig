@@ -1,0 +1,35 @@
+# Configurarea comuna a editoarelor pentru toata solutia (NET-13). Descrie stilul deja folosit in depozit; nu ridica
+# severitatea niciunei reguli de analiza, deci nu schimba rezultatul compilarii (avertismentele raman cele din Directory.Build.props).
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Sfarsitul de linie il hotaraste Git (core.autocrlf si .gitattributes); aici numai scripturile sh, care cer LF.
+[.githooks/*]
+end_of_line = lf
+
+[*.{cs,csx,cshtml,razor,sql,ps1,psm1,psd1}]
+indent_size = 4
+
+[*.{csproj,props,targets,slnx,xml,xaml,config,json,yml,yaml,ts,tsx,js,mjs,css,html}]
+indent_size = 2
+
+# Markdown: doua spatii la sfarsit de rand inseamna rand nou.
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+# Spatii de nume la nivel de fisier, using-uri in afara lor, System nesortat separat (ordinea existenta).
+csharp_style_namespace_declarations = file_scoped
+csharp_using_directive_placement = outside_namespace
+dotnet_sort_system_directives_first = false
+# Acolade pe rand nou (stilul Allman, implicit in .NET).
+csharp_new_line_before_open_brace = all
+# Tipuri explicite pentru cele predefinite; var unde tipul se vede.
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+csharp_style_var_when_type_is_apparent = true

@@ -45,12 +45,14 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | R5 | Checklist-ul completat cu regulile obligatorii fără punct de verificare | Nu | Făcut, 15.12.2026 |
 | R6 | `.github` și `.claude`: trimiteri la `SECURITATE`, `GIT_CI` și checklist; glob pentru SQL din C#; regulile noi în instrucțiuni; `erp-vertical-slice` completat; `AGENTS.md`, `CLAUDE.md` și `erp-autonomous` sub limită | Nu | Făcut, 15.12.2026 (`AGENTS.md` 627 de cuvinte, `CLAUDE.md` 647, `erp-autonomous` 496) |
 | R7 | Verificare automată în pre-commit (`build/check-docs.ps1`): linkuri, intervalele de ID-uri din index față de regulile definite, limitele de cuvinte, paritatea `applyTo` ↔ `paths` | Nu | Făcut, 15.12.2026 |
-| R8 | `.editorconfig` comun (`NET-13`, DR3), cu avertismentele de compilare pe care le scoate | Nu | De făcut |
+| R8 | `.editorconfig` comun (`NET-13`, DR3), cu avertismentele de compilare pe care le scoate | Nu | Făcut, 15.12.2026: descrie stilul existent, fără severități ridicate; compilarea Release trece cu 0 avertismente |
 | R9 | Scanarea dependențelor vulnerabile la livrare (`dotnet list package --vulnerable`, `npm audit`), cerută de `SEC-04` și de vechiul `GIT-04`, dar nerulată nicăieri (constatat la R2) | Nu | De făcut |
 
 ## 4. Rămase de făcut
 
-- R8, R9 (tabelul de mai sus).
+- R9 (tabelul de mai sus). De confirmat la R9: pachetele NuGet par acoperite deja de auditul de la restaurare (avertismentele `NU190x` devin erori prin `TreatWarningsAsErrors`); `npm ci --no-audit` din `ci-web.yml` sare auditul npm.
+- `NET-13` cere și „analizoare .NET la nivel recomandat”, dar `Directory.Build.props` nu setează `AnalysisMode`: de hotărât (Aurelian) dacă se activează `Recommended`, cu avertismentele pe care le scoate, sau se schimbă textul regulii.
+- `UI-01` cere Prettier, dar `src/Web/erp-web` nu îl are în `package.json` (numai ESLint): de hotărât (Aurelian) dacă se adaugă sau se scoate din regulă.
 - După validarea lui `SP-25`: șablonul de procedură din `SQL_PROCEDURI.md` 4 primește `@CompanyId`; inventarul procedurilor pe tabele pe firmă fără `@CompanyId` (331 de proceduri nu îl au; multe sunt pe nomenclatoare comune).
 - `NET-25`: de verificat câmpurile `amount: number` din `src/Web/erp-web/src/api/schema.d.ts` (sume ca număr JSON sau alt fel de valoare).
 - Validarea lui Aurelian pentru regulile propuse în R1 (`SEC-04`) și R4 (`SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-06`, `SEC-07`).

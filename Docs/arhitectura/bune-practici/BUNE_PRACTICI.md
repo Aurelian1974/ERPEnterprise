@@ -85,6 +85,7 @@ Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Râ
 | `TST-10` (R, propusă) | Teste Vitest pentru interfață și Pester pentru scripturile de build | Rulează deja (`ci-web.yml`, `eod.ps1`), dar nicio regulă nu le numea |
 | `SEC-06` (propusă) | Antiforgery, 401/403 fără redirect, chei API | Regulile erau numai în 08, secțiunea 8, și în instrucțiunea de backend |
 | Checklist | Punctele pentru `NET-06`, `NET-07`, `NET-16`, `UI-05`, `UI-07`, `SEC-03`, `SEC-04`, `TST-09`, regulile propuse și grupul „Livrare” (`GIT-02`, `GIT-04`, „Rămase de făcut”) | Reguli obligatorii fără punct de verificare |
+| `NET-13` | Creat `.editorconfig` în rădăcina depozitului (DR3 din plan) | Regula îl cerea, dar fișierul nu exista |
 | `SEC-04` (propusă) | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
 
 ## Revizuirea din 15.12.2026
