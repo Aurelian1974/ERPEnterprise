@@ -102,7 +102,7 @@ BEGIN
         END;
     END;
 
-    SET @Today = ISNULL(@Today, CAST(SYSUTCDATETIME() AS date));
+    SET @Today = ISNULL(@Today, CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date));
     IF NOT EXISTS (SELECT 1 FROM core.CompanyVersion WHERE CompanyId = @Id)
         SET @EffectiveFrom = '19000101';
     SET @EffectiveFrom = ISNULL(@EffectiveFrom, @Today);

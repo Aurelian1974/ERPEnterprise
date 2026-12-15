@@ -29,7 +29,7 @@ BEGIN
     IF @Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.ReportSchedule WHERE Id = @Id AND CompanyId = @CompanyId AND OwnerUserId = @UserId)
         THROW 50065, N'Programarea nu există sau nu vă aparține.', 1;
 
-    DECLARE @Today date = CAST(SYSUTCDATETIME() AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     DECLARE @Recipients TABLE (UserId int NOT NULL PRIMARY KEY);
     INSERT @Recipients (UserId) SELECT DISTINCT CAST(j.value AS int) FROM OPENJSON(@RecipientsJson) AS j;
 

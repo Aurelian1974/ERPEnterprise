@@ -16,8 +16,7 @@ public sealed partial class TodaySourceTests
         "src/Modules/Core/Erp.Core.Infrastructure/Licensing/LicenseRefresher.cs",
         "src/Shared/Erp.Licensing/LicenseReader.cs",
         "src/Tools/Erp.LicenseGen.Core/GeneratorViewModel.cs",
-        // Ziua UTC a serverului SQL, pentru testele procedurilor care inca o folosesc (R85); si fisierul acesta, cu exemplele lui.
-        "src/Tests/Erp.Testing.Sql/SqlServerDay.cs",
+        // Fisierul acesta, cu exemplele lui.
         "src/Tests/Erp.Architecture.Tests/TodaySourceTests.cs",
     ];
 
@@ -28,6 +27,44 @@ public sealed partial class TodaySourceTests
     private static partial Regex ClockDay();
 
     internal static bool TakesTheDayFromTheClock(string source) => ClockDay().IsMatch(source);
+
+    // In SQL: o zi scoasa din ceasul UTC sau din ora serverului. Ziua Romaniei se calculeaza cu SYSDATETIMEOFFSET() AT TIME ZONE;
+    // momentele (ModifiedAt = SYSUTCDATETIME()) raman. Nu prinde: YEAR(...) pe ceas, conversia implicita (DECLARE @d date = SYSUTCDATETIME()),
+    // DATEADD peste ceas si SQL-ul scris in fisierele .cs (raman la revizuire).
+    [GeneratedRegex(@"(?:CAST|CONVERT)\s*\(\s*(?:date\s*,\s*)?(?:SYSUTCDATETIME|GETUTCDATE|GETDATE|SYSDATETIME)\s*\(\s*\)",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex SqlClockDay();
+
+    internal static bool SqlTakesTheDayFromTheClock(string script) => SqlClockDay().IsMatch(script);
+
+    [Theory]
+    [Trait("Regula", "NET-29")]
+    [InlineData("DECLARE @Today date = CAST(SYSUTCDATETIME() AS date);", true)]
+    [InlineData("WHERE ValidTo >= CAST(GETDATE() AS date)", true)]
+    [InlineData("IF @ValidTo < CONVERT(date, SYSDATETIME())", true)]
+    [InlineData("SET @D = cast( getutcdate() as date)", true)]
+    [InlineData("DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);", false)]
+    [InlineData("SET ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId", false)]
+    [InlineData("WHERE CAST(c.ReferenceAt AS date) = @Date", false)]
+    public void A_day_taken_from_the_clock_in_sql_is_found(string script, bool expected) => Assert.Equal(expected, SqlTakesTheDayFromTheClock(script));
+
+    [Fact]
+    [Trait("Regula", "NET-29")]
+    public void Sql_programmability_takes_today_from_the_romanian_day()
+    {
+        var root = RepositoryRoot();
+        var offenders = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.sql", SearchOption.AllDirectories)
+            .Select(path => (Path: path, Relative: Path.GetRelativePath(root, path).Replace('\\', '/')))
+            // Migrarile si seed-urile livrate nu se editeaza (MIG-02); regula priveste obiectele recreate la fiecare versiune.
+            .Where(f => f.Relative.Contains("/Database/Programmability/", StringComparison.Ordinal))
+            .Where(f => SqlTakesTheDayFromTheClock(File.ReadAllText(f.Path)))
+            .Select(f => f.Relative)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "NET-29: in SQL ziua de lucru e ziua Romaniei (SYSDATETIMEOFFSET() AT TIME ZONE), nu ceasul UTC sau al serverului: "
+            + string.Join(", ", offenders));
+    }
 
     [Theory]
     [Trait("Regula", "NET-29")]

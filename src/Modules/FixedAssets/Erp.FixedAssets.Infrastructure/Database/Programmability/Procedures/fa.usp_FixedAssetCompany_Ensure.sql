@@ -17,7 +17,7 @@ BEGIN
         RETURN;
 
     DECLARE @OwnTransaction bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
-    DECLARE @Today date = CAST(SYSUTCDATETIME() AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
 
     BEGIN TRY
         IF @OwnTransaction = 1 BEGIN TRANSACTION;

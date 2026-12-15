@@ -8,7 +8,7 @@ namespace Erp.Worker.Jobs;
 /// <summary>
 /// Jobul zilnic al utilizatorilor (02.01, 3.4): dezactiveaza externii cu accesul expirat si angajatii cu contractul incetat
 /// (core.usp_User_DeactivateExpired: stare, audit, outbox) si le inchide sesiunile cu un SecurityStamp nou
-/// (ids.usp_UserAccount_AdminReset), totul intr-o singura tranzactie. Ziua e cea UTC, ca in core.v_UserLoginStatus.
+/// (ids.usp_UserAccount_AdminReset), totul intr-o singura tranzactie. Ziua e cea a Romaniei, ca in core.v_UserLoginStatus.
 /// </summary>
 public sealed class UserAccessExpirationJob(Func<SqlConnection> connect, TimeProvider clock, ILogger<UserAccessExpirationJob> log)
 {

@@ -73,7 +73,7 @@ BEGIN
     ORDER BY held.Name, s.CapitalPercent DESC, s.Id;
 
     SELECT f.BranchId, f.Status, f.CifBranchId, f.UatSirutaCode, f.CompanyVariantStatus, f.BranchVariantStatus, f.NewSince
-    FROM core.fn_SecondaryEstablishmentStatus(ISNULL(@AtDate, CAST(GETDATE() AS date))) AS f
+    FROM core.fn_SecondaryEstablishmentStatus(ISNULL(@AtDate, CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))) AS f
     JOIN #Companies AS v ON v.Id = f.CompanyId
     ORDER BY f.BranchId;
 END;

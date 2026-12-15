@@ -10,7 +10,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Yesterday date = DATEADD(DAY, -1, CAST(SYSUTCDATETIME() AS date));
+    DECLARE @Yesterday date = DATEADD(DAY, -1, CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date));
     DECLARE @Touched int = 0;
 
     UPDATE h

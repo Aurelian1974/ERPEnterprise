@@ -16,7 +16,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSUTCDATETIME() AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     IF @UserId = @SubstituteUserId OR @ValidTo < @ValidFrom
         THROW 50067, N'Inlocuitorul trebuie să fie alt utilizator, iar perioada are început și sfârșit în ordine.', 1;
 

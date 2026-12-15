@@ -19,7 +19,7 @@ BEGIN
         THROW 52017, N'Regula a fost schimbată de alt utilizator; reîncărcați datele.', 1;
     IF @Status NOT IN (2, 3)
         THROW 52109, N'Regula se activează sau se suspendă.', 1;
-    IF @Status = 2 AND @ValidTo < CAST(SYSDATETIME() AS date)
+    IF @Status = 2 AND @ValidTo < CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)
         THROW 52109, N'Regula a expirat; prelungiți-i valabilitatea înainte de activare.', 1;
 
     UPDATE sales.DiscountRule SET [Status] = @Status, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;

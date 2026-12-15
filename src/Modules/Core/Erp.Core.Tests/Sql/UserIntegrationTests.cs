@@ -484,7 +484,7 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
 
         var newEmail = $"{Unique("radu")}@exemplu.ro";
         await Send(new SaveEmployee(employeeId, employee.CompanyId, null, employee.EmployeeNo, "Radu", "Dobrescu", employee.Department,
-            employee.JobTitle, newEmail, employee.Phone, employee.HireDate, Erp.Testing.Sql.SqlServerDay.UtcToday, true, employee.RowVersion));
+            employee.JobTitle, newEmail, employee.Phone, employee.HireDate, RomaniaTime.Today(TimeProvider.System), true, employee.RowVersion));
 
         var user = await Send(new GetUser(created.Id));
         Assert.Equal(("Radu Dobrescu", newEmail), (user.DisplayName, user.Email));

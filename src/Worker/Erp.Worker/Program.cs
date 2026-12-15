@@ -234,7 +234,7 @@ internal sealed class HangfireProcessingFactory(JobStorage storage, string insta
     public IAsyncDisposable Start()
     {
         var jobs = new RecurringJobManager(storage);
-        // 02.01, 3.4: zilnic, imediat dupa miezul noptii UTC (ziua folosita si de autentificare, core.v_UserLoginStatus).
+        // 02.01, 3.4: zilnic, imediat dupa miezul noptii UTC; autentificarea (core.v_UserLoginStatus) refuza accesul de la miezul noptii Romaniei, cu 2-3 ore inainte.
         jobs.AddOrUpdate<UserAccessExpirationJob>(UserAccessExpirationJob.Id, job => job.RunAsync(CancellationToken.None), "5 0 * * *",
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         // 02.01, 4.7 si 5: notificarile zilnice si rezumatul pe email la 07:00 ora Romaniei, mesajele outbox esuate din ora in ora.

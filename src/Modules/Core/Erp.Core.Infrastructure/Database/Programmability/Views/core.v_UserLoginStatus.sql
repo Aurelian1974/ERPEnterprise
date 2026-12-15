@@ -9,9 +9,9 @@ SELECT u.Id AS UserId,
        u.DisplayName,
        u.IsSystem,
        CAST(CASE WHEN u.IsActive = 1
-                  AND (u.ValidUntil IS NULL OR u.ValidUntil >= CAST(SYSUTCDATETIME() AS date))
-                  AND (u.ValidFrom IS NULL OR u.ValidFrom <= CAST(SYSUTCDATETIME() AS date))
-                  AND (e.LeaveDate IS NULL OR e.LeaveDate > CAST(SYSUTCDATETIME() AS date))
+                  AND (u.ValidUntil IS NULL OR u.ValidUntil >= CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))
+                  AND (u.ValidFrom IS NULL OR u.ValidFrom <= CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))
+                  AND (e.LeaveDate IS NULL OR e.LeaveDate > CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))
                  THEN 1 ELSE 0 END AS bit) AS CanSignIn
 FROM core.[User] AS u
 LEFT JOIN core.Employee AS e ON e.Id = u.EmployeeId;

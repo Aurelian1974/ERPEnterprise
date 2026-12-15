@@ -224,7 +224,7 @@ public sealed class SupplierPriceIntegrationTests(PurchasingDatabase database) :
 
         var closed = await State(past);
         Assert.Equal(PriceListStatus.Expired, closed.Status);
-        Assert.Equal(Erp.Testing.Sql.SqlServerDay.UtcToday.AddDays(-1), closed.ValidTo);
+        Assert.Equal(RomaniaTime.Today(TimeProvider.System).AddDays(-1), closed.ValidTo);
         Assert.Equal((PriceListStatus.Draft, null), await State(future));
         // Preturile de pana ieri raman pentru datele vechi.
         var old = await Send(new ProposeSupplierPrices(supplier, new DateOnly(2024, 6, 1), "RON", [new(variant, baseUom, 1m)]));

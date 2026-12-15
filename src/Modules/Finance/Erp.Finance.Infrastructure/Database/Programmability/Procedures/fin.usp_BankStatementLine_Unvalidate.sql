@@ -53,7 +53,7 @@ BEGIN
     UPDATE cp SET Status = r.PreviousStatus, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fin.CommercialPaper AS cp JOIN @Reverted AS r ON r.PaperId = cp.Id;
     INSERT INTO fin.CommercialPaperEvent (CommercialPaperId, Status, EventDate, BankStatementLineId, Note, CreatedBy)
-    SELECT r.PaperId, r.PreviousStatus, CAST(SYSUTCDATETIME() AS date), @BankStatementLineId, N'Desfacerea validării liniei de extras', @UserId FROM @Reverted AS r;
+    SELECT r.PaperId, r.PreviousStatus, CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date), @BankStatementLineId, N'Desfacerea validării liniei de extras', @UserId FROM @Reverted AS r;
     UPDATE fin.BankStatement SET Status = 2, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @StatementId AND Status = 3;
 
     SELECT RowVersion FROM fin.BankStatementLine WHERE Id = @BankStatementLineId;

@@ -40,7 +40,7 @@ BEGIN
 
     IF @DefaultClassificationId IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM fa.AssetClassification
-        WHERE Id = @DefaultClassificationId AND IsSelectable = 1 AND (ValidTo IS NULL OR ValidTo >= CAST(SYSUTCDATETIME() AS date)))
+        WHERE Id = @DefaultClassificationId AND IsSelectable = 1 AND (ValidTo IS NULL OR ValidTo >= CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)))
         THROW 65002, N'Clasa aleasă nu are durată de amortizare sau este abrogată.', 1;
 
     IF (@InventoryNumberSeriesId IS NOT NULL AND NOT EXISTS (

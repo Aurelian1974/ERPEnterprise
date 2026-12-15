@@ -20,8 +20,7 @@ public sealed partial class OrganizationIntegrationTests
     {
         var created = await CreateCompanyAsync(Code());
         var original = await Send(new GetCompany(created.Id), created.Id);
-        // core.usp_Company_Save compara inca data intrarii in vigoare cu ziua UTC a serverului.
-        var today = Erp.Testing.Sql.SqlServerDay.UtcToday;
+        var today = RomaniaTime.Today(TimeProvider.System);
 
         // O schimbare de azi se vede imediat, iar documentele mai vechi pastreaza denumirea de dinainte.
         await Send(Change(original, original.Name + " Nou", false, today), created.Id);

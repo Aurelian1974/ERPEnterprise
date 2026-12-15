@@ -7,7 +7,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Today date = CAST(SYSUTCDATETIME() AS date);
+    DECLARE @Today date = CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date);
     SELECT u.Id AS UserId, u.SubjectId, u.DisplayName, u.Email
     FROM core.ReportScheduleRecipient AS r
     JOIN core.[User] AS u ON u.Id = r.UserId

@@ -58,7 +58,7 @@ BEGIN
 
     UPDATE fa.FixedAssetSettings
     SET IfrsBookEnabled = @IfrsBookEnabled,
-        IfrsEnabledAt = CASE WHEN @IfrsBookEnabled = 1 AND IfrsEnabledAt IS NULL THEN CAST(SYSUTCDATETIME() AS date) ELSE IfrsEnabledAt END,
+        IfrsEnabledAt = CASE WHEN @IfrsBookEnabled = 1 AND IfrsEnabledAt IS NULL THEN CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date) ELSE IfrsEnabledAt END,
         IntakeFromInvoiceMode = @IntakeFromInvoiceMode, AutoCommissionOnIntake = @AutoCommissionOnIntake, DepreciationRunDay = @DepreciationRunDay,
         DepreciationByCostCenter = @DepreciationByCostCenter, DepreciationPostingDetail = @DepreciationPostingDetail,
         ConservationSuspendsBook = @ConservationSuspendsBook, ConservationSuspendsTax = @ConservationSuspendsTax, RevaluationMethod = @RevaluationMethod,

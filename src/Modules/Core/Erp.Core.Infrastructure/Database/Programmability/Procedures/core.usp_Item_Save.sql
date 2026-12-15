@@ -43,7 +43,7 @@ BEGIN
         THROW 50021, N'Setul de UM nu există, e inactiv sau nu are UM de bază.', 1;
 
     IF NOT EXISTS (SELECT 1 FROM core.VatRate WHERE Id = @DefaultVatRateId
-                   AND (ValidTo IS NULL OR ValidTo >= CAST(SYSUTCDATETIME() AS date)
+                   AND (ValidTo IS NULL OR ValidTo >= CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)
                         OR (@Id IS NOT NULL AND EXISTS (SELECT 1 FROM core.Item WHERE Id = @Id AND DefaultVatRateId = @DefaultVatRateId))))
         THROW 50021, N'Cota TVA aleasă nu există sau nu mai e în vigoare.', 1;
 
