@@ -1,6 +1,6 @@
 # ERP · Bune practici (SQL și cod)
 
-14 noiembrie 2026 · Aurelian · **Validat (14.11.2026); completat pe 14.11.2026 cu regulile pentru baza case sensitive (`SQL-21`–`SQL-25`, `NET-21`, `TST-09`), validat 14.11.2026; completat pe 20.11.2026 cu regulile temei vizuale (`UI-13`–`UI-17`), validat 20.11.2026, și cu garda modificărilor nesalvate (`UI-18`), validată 20.11.2026; precizări la `MIG-02` și `MIG-04` despre versionarea automată a scripturilor, 20.11.2026.** Împărțit pe părți și revizuit pe 03.12.2026 (Claude): modificările de conținut din [revizuirea din 03.12.2026](#revizuirea-din-03122026) sunt **propuse, de validat de Aurelian**; la fel și regulile din [revizuirea din 15.12.2026](#revizuirea-din-15122026). · Versiune editabilă (anterioară împărțirii): https://claude.ai/artifact/JP7yeX8cA7AP8PRRMJGiTA
+14 noiembrie 2026 · Aurelian · **Validat**; starea fiecărei completări e în [Stare și istoric](#stare-și-istoric). · Versiune editabilă (anterioară împărțirii): https://claude.ai/artifact/JP7yeX8cA7AP8PRRMJGiTA
 
 Acest document strânge regulile de scriere pentru tot codul ERP-ului: baza de date SQL Server, backend-ul .NET, frontend-ul React, testele și fluxul de lucru Git. E un document transversal: nu aparține unei secțiuni, ci se aplică tuturor. Pornește de la principiile P1–P10 din [01 Scop și principii](../01-scop-si-principii/SCOP_SI_PRINCIPII.md) și de la deciziile deja luate: Dapper și proceduri stocate fără ORM, SQL Server 2022, .NET 10, modular monolith, o bază de date per grup de client.
 
@@ -20,9 +20,21 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 | [Securitate și GDPR](SECURITATE.md) | `SEC-01`–`SEC-05` | Intrări nesigure, secrete, date personale, dependențe, fișiere încărcate | Importuri, încărcări, date personale, dependențe |
 | [Checklist de revizuire](CHECKLIST_REVIZUIRE.md) | — | Verificările pentru o schimbare de cod și pentru un document de arhitectură | Revizuire (`GIT-03`), validarea unui document |
 
+[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire.
+
+## Stare și istoric
+
+| Dată | Ce s-a adăugat sau schimbat | Stare |
+| --- | --- | --- |
+| 14.11.2026 | Documentul inițial; regulile pentru baza case sensitive (`SQL-21`–`SQL-25`, `NET-21`, `TST-09`) | Validat de Aurelian, 14.11.2026 |
+| 20.11.2026 | Tema vizuală (`UI-13`–`UI-17`), garda modificărilor nesalvate (`UI-18`), precizări la `MIG-02` și `MIG-04` despre versionarea automată a scripturilor | Validat de Aurelian, 20.11.2026 |
+| 03.12.2026 | Împărțirea pe părți și [revizuirea din 03.12.2026](#revizuirea-din-03122026) (Claude) | Validat de Aurelian, 15.12.2026 |
+| 15.12.2026 | [Revizuirea din 15.12.2026](#revizuirea-din-15122026) (Claude): `NET-22`–`NET-24`, `SP-22`–`SP-24`, `SQL-16`, `MIG-04` | Validat de Aurelian, 15.12.2026 |
+| 15.12.2026 | [Revizuirea de formă și concordanță](#revizuirea-de-formă-și-concordanță-din-15122026) (Claude), după [plan](PLAN-REVIZUIRE.md) | În lucru; schimbările de conținut sunt **propuse, de validat de Aurelian** |
+
 ## Cum se aplică
 
-**Fiecare regulă are un identificator** (de exemplu `SQL-07`, `NET-12`, `UI-03`, `TST-04`), ca documentele de arhitectură, revizuirile de cod și mesajele de commit să o poată referi scurt. Prefixul spune partea în care se găsește (tabelul de mai sus).
+**Fiecare regulă are un identificator** (de exemplu `SQL-07`, `NET-12`, `UI-03`, `TST-04`), ca documentele de arhitectură, revizuirile de cod și mesajele de commit să o poată referi scurt. Prefixul spune partea în care se găsește (tabelul de mai sus). În fiecare parte regulile sunt grupate pe teme, deci numerele nu sunt neapărat în ordine: o regulă se caută după identificator, nu după poziție.
 
 **Două niveluri**, marcate în tabele cu **O** sau **R**:
 
@@ -57,9 +69,19 @@ Documentele scrise înainte de 03.12.2026 trimit la secțiunile documentului uni
 | 8.1–8.2 Checklist | [CHECKLIST_REVIZUIRE.md](CHECKLIST_REVIZUIRE.md) |
 | 8.3 Plaje de coduri de eroare | [SQL_PROCEDURI.md](SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul), secțiunea 5 |
 
+## Revizuirea de formă și concordanță din 15.12.2026
+
+Făcută de Claude după [plan](PLAN-REVIZUIRE.md), la cererea lui Aurelian. Rândurile marcate „propusă” schimbă conținutul unei reguli și sunt **de validat de Aurelian**; celelalte îndreaptă numai forma sau o trimitere rămasă în urmă.
+
+| Regulă | Schimbare | Motiv |
+| --- | --- | --- |
+| Index | Tabelul [Stare și istoric](#stare-și-istoric) în locul paragrafului din antet; nota despre ordinea identificatorilor | Starea validărilor nu se putea citi |
+| `MIG-07`, `TST-09` | „În CI” devine „la integrarea SQL (`GIT-04`)”; `MIG-07` numește testul de actualizare | Din 09.12.2026 verificările backend rulează local, din `build/eod.ps1` |
+| `SEC-04` (propusă) | Dependabot săptămânal, PR-urile unite cel târziu lunar | Regula spunea „lunar”, iar `GIT-04` descrie PR-uri săptămânale |
+
 ## Revizuirea din 15.12.2026
 
-Propusă de Claude, **de validat de Aurelian**. Punctele `NET-22`, `NET-23` și precizarea `SQL-16` vin din constatările lui Aurelian la revizuirea consumatorului `MergePartnerFinance` (N5.4, 14.12.2026): atomicitatea, utilizatorul `1` scris ca o constantă și indecșii pe `PartnerId`. Celelalte vin din lucrul la unificarea dublurilor (N5.3–N5.7).
+Propusă de Claude, validată de Aurelian pe 15.12.2026. Punctele `NET-22`, `NET-23` și precizarea `SQL-16` vin din constatările lui Aurelian la revizuirea consumatorului `MergePartnerFinance` (N5.4, 14.12.2026): atomicitatea, utilizatorul `1` scris ca o constantă și indecșii pe `PartnerId`. Celelalte vin din lucrul la unificarea dublurilor (N5.3–N5.7).
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
@@ -75,7 +97,7 @@ Propusă de Claude, **de validat de Aurelian**. Punctele `NET-22`, `NET-23` și 
 
 ## Revizuirea din 03.12.2026
 
-Propusă de Claude, **de validat de Aurelian**. Regulile au fost comparate cu codul existent; unde documentul rămăsese în urma practicii deja aplicate, regula descrie acum practica.
+Propusă de Claude, validată de Aurelian pe 15.12.2026. Regulile au fost comparate cu codul existent; unde documentul rămăsese în urma practicii deja aplicate, regula descrie acum practica.
 
 | Regulă | Schimbare | Motiv |
 | --- | --- | --- |
