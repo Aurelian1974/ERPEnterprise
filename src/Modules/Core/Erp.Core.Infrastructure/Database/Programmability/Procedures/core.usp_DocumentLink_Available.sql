@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_DocumentLink_Available
     @Lines core.DocumentLinkLineList READONLY
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Disponibilul pe un set de linii sursa (02.01, 3.6.2), pe grupul de consum al fiecarei linii:
     -- Disponibil = cantitatea liniei − legaturile in ciorna si active − cantitatea inchisa manual.
     -- Masura e cea completata pe linie: cantitatea (SourceQty), altfel valoarea in moneda documentului, altfel valoarea in lei.

@@ -9,6 +9,7 @@ CREATE OR ALTER PROCEDURE core.usp_LoginEvent_Insert
     @CorrelationId uniqueidentifier
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Jurnalul de autentificari (02.01, 9): fiecare incercare. La succes se actualizeaza core.[User].LastLoginAt.
     -- Cand incercarea curenta blocheaza contul (A20), evenimentul UtilizatorBlocat intra in outbox in aceeasi tranzactie;
     -- notificarea administratorilor il consuma (4.7).

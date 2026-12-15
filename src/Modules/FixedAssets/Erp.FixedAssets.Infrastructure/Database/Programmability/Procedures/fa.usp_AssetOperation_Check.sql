@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetOperation_Check
     @ValidatedAt     datetime2(3) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Regulile comune ale operatiilor M4 (02.15 M4 2, decizia 2 a detalierii M4), apelate din validarea si stornarea fiecarui document, in tranzactia
     -- aplicatiei. La validare (@DocumentId NULL): luna efectului e dupa ultima luna amortizata (neta) a fiecarei fise (65402). La stornare: pe
     -- aceleasi fise nu exista, dupa validarea documentului, o alta operatie (jurnalul valorilor sau locul) sau o amortizare care sa nu fi fost

@@ -11,6 +11,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AltChart_Save
     @UserId                  int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Un plan alternativ (C1 3.1, 4.2): adaugare sau modificare cu RowVersion (51802), codul unic (51803), firmele pentru care se calculeaza
     -- maparea (JSON [id]; lista goala = toate). Planul romanesc nu se modifica de aici (51812).
     SET NOCOUNT ON;

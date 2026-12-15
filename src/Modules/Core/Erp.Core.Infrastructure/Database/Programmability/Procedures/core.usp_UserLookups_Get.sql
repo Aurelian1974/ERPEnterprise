@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_UserLookups_Get
     @ActorId int
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Listele fisei utilizatorului (02.01, 11): rolurile, firmele active si responsabilii interni posibili pentru externi
     -- (utilizatori activi angajati sau conturi de sistem, fara contul tehnic „system”). Firmele, grupurile, punctele de lucru si
     -- locatiile sunt cele din aria lui @ActorId (core.fn_UserManageArea; revizia ADM-02); ultimul rezultat spune daca poate atribui

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fa.usp_AssetDisposal_Effects
     @Id  bigint
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna a validarii si stornarii iesirii, care au filtrat documentul pe firma.
     -- Valorile la iesire ale documentului (02.15 M5 3.1), cate un rand pe linie si regim: folosite de validare si stornare pentru eveniment si nota.
     -- GrantRelease (M7.8): soldul donatiei sau al plusului la inventar reluat la venituri, cu operatia intrarii (contul de debit 4753 sau 4754).
     SET NOCOUNT ON;

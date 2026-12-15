@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_OrgTree_Get
     @AtDate date = NULL       -- data statutului fiscal al sediilor (implicit azi)
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Arborele structurii organizatorice (02.01, 3.1, macheta 03), filtrat dupa drepturi: firmele cu Core.Company.View
     -- (cu punctele de lucru si locatiile lor) si grupurile care le contin. Cine are dreptul la nivel de instalare
     -- (atribuire cu CompanyId NULL) vede si grupurile fara firme. Include si nodurile inactive (filtrul e in interfata).

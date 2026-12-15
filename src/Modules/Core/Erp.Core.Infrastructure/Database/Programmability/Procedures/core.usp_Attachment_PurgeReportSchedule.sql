@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Attachment_PurgeReportSchedule
     @Take   int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Retentia (02.01, 4.9; A4.3): un lot din fisierele trimise de programarile de rapoarte (EntityType = 'ReportSchedule'), create inainte de
     -- @Before (durata din Retention.Policy, implicit 30 de zile). Sunt copii ale unor rapoarte, nu documente fiscale. Un fisier al unui email
     -- inca netrimis ramane. Emailurile raman in istoric, fara fisier: legatura EmailMessageAttachment se sterge inaintea atasamentului.

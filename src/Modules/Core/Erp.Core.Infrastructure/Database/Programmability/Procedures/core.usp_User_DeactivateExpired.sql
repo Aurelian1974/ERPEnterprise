@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_DeactivateExpired
     @CorrelationId uniqueidentifier
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Jobul zilnic (02.01, 3.4): dezactiveaza externii al caror acces a expirat (ValidUntil < azi) si angajatii cu contractul
     -- incetat (LeaveDate <= azi). Autentificarea ii refuza deja (core.v_UserLoginStatus); jobul trece contul pe inactiv, scrie
     -- auditul ca utilizatorul „system” si evenimentul UtilizatorDezactivat in outbox, in aceeasi tranzactie (P8).

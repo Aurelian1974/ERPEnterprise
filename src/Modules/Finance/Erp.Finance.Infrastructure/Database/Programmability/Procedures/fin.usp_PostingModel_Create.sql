@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModel_Create
     @UserId       int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Un model nou, creat de utilizator, pentru un tip de eveniment fara model (C2 3.2: un model pe tip de eveniment, 51856), in unul din
     -- jurnalele livrate active (modelele sunt comune instalarii, 51857). Variantele si liniile se adauga apoi cu fin.usp_PostingModelVariant_Create.
     SET NOCOUNT ON;

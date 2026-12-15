@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_JournalEntry_Header
     @Id  bigint
 AS
 BEGIN
+    -- SP-25, exceptie: cautare dupa Id pentru alte module sau pasi interni: intoarce firma randului, pe care o compara apelantul.
     -- Antetul unei note dupa validare sau storno, pentru evenimentul NotaContabilaValidata (C2 5.1).
     SET NOCOUNT ON;
 

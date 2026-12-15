@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE fin.usp_CashFlow_Companies
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Firmele pentru joburile de cash-flow (F5 3.6, 3.7): cele cu conturi incluse in prognoza; instantaneul automat (Fin.Forecast.AutoSnapshot,
     -- implicit pornit) si daca au reguli de alerta active.
     SET NOCOUNT ON;

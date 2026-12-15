@@ -25,6 +25,7 @@ CREATE OR ALTER PROCEDURE core.usp_Company_Save
     @UserId                   int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Firma (02.01, 3.1): cod unic in instalare (fara diferenta de majuscule), CUI unic, adresa din nomenclatoare;
     -- o firma cu puncte de lucru sau locatii active nu se dezactiveaza. Ruleaza in tranzactia comenzii.
     -- Datele cu istoric (3.6 punctul 2: denumire, sediu, regim TVA, registru, capital) se salveaza ca versiune de la @EffectiveFrom

@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE core.usp_DimensionType_Save
     @RowVersion binary(8) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Tip de dimensiune definit de client (02.01, 3.6 punctul 15): codul e fix dupa creare (50018 la duplicat); tipurile de sistem
     -- nu se dezactiveaza (50021). Un tip cu valori active nu se dezactiveaza (50010).
     SET NOCOUNT ON;

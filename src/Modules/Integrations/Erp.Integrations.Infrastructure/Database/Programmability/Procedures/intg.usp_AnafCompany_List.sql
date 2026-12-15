@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE intg.usp_AnafCompany_List
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Firmele instalarii si serviciile ANAF pornite pe fiecare (02.14, 3.2); fara rand = fluxul manual.
     SET NOCOUNT ON;
 

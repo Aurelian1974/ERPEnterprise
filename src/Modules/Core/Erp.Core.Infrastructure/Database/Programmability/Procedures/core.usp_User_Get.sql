@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_Get
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Fisa utilizatorului (machetele 06b, 06c): contul, angajatul legat sau organizatia externa, starea de securitate din ids
     -- (fara hash-uri) si atribuirile de roluri. Contul tehnic „system” (Id = 1) nu se deschide.
     SET NOCOUNT ON;

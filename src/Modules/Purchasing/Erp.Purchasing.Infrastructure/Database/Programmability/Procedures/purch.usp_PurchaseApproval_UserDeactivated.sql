@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseApproval_UserDeactivated
     @UserId int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Documentele „De aprobat” (referate si comenzi) care il aveau pe utilizatorul dezactivat ca aprobator desemnat pe nivelul curent: aprobator anume (regula cu
     -- utilizatori) sau responsabil al centrului de cost (02.04, A2 5.2, UtilizatorDezactivat). Pentru fiecare, cati aprobatori activi mai are nivelul si
     -- inlocuitorii activi ai utilizatorului de azi (core.ApproverSubstitute), ca aplicatia sa-i anunte pe ei sau, la nevoie, Seful achizitiilor. Al doilea set:

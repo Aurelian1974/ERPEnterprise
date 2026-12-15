@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_TaxCalendar_Group
     @To      date
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Calendarul fiscal pe firmele grupului (macheta c4-01, C4.7b): termenele din interval ale firmelor active la care utilizatorul are dreptul
     -- Fin.Tax.View (core.fn_UserCompanies), cu declaratia perioadei (cea depusa in vigoare, altfel cea in lucru), starea si marcajul.
     SET NOCOUNT ON;

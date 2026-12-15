@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE sales.usp_Item_Merge
     @UserId       int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Consumatorul ArticolUnificat in Vanzari (02.01, 3.6 punctul 7, decizia D6; N5.5): liniile ciornelor (oferta, comanda, proforma, aviz, factura,
     -- retur) de pe varianta implicita a articolului unit trec pe varianta implicita a celui pastrat, daca UM-ul liniei exista la pastrat cu acelasi
     -- factor; la fel codurile clientilor, liniile listelor de preturi (fara dublura pastratului) si articolul gratuit al regulilor de discount, cand

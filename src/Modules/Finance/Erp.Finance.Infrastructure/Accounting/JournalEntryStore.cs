@@ -82,8 +82,8 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
         return new JournalEntryPageDto(total, items);
     }
 
-    public Task<bool> TouchesControlledAccountsAsync(long id, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Command("fin.usp_JournalEntry_ControlledAccounts", new { Id = id }, ct));
+    public Task<bool> TouchesControlledAccountsAsync(int companyId, long id, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<bool>(Command("fin.usp_JournalEntry_ControlledAccounts", new { CompanyId = companyId, Id = id }, ct));
 
     public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));

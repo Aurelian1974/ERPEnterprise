@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Audit_Get
     @Id     bigint
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Detaliul unei intrari din Configurare › Audit (macheta 07h), cu aceleasi reguli de vizibilitate ca usp_Audit_Search.
     -- Changes pastreaza valorile de dupa modificare; PreviousChanges = intrarea anterioara a aceleiasi inregistrari (valorile
     -- de dinainte), din care interfata face tabelul Camp / Inainte / Dupa. Niciun rand = intrarea nu exista sau nu e vizibila.

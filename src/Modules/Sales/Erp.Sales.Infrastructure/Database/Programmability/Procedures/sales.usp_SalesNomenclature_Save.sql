@@ -15,6 +15,7 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesNomenclature_Save
     @UserId           int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- O valoare dintr-un nomenclator al vanzarilor (02.03, V1 3.8). Cod unic fara diferenta de majuscule (SQL-24; motivele: unic pe tip), 52021;
     -- codul unei valori livrate (IsSystem) sau deja folosite nu se mai schimba, 52014. Nimic nu se sterge (SQL-20): o valoare se dezactiveaza.
     -- Tipul unui motiv nu se schimba dupa creare (motivele sunt cautate pe tip). Versiune diferita: 52017; valoare inexistenta: 52020.

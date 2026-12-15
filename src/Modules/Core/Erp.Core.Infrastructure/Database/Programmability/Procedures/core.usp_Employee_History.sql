@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Employee_History
     @Top int = 200
 AS
 BEGIN
+    -- SP-25, exceptie: istoricul unei fise citite dupa Id; accesul la fisa il verifica apelantul inaintea apelului.
     -- Tab-ul Istoric al fisei angajatului (02.01, 11), cele mai noi intai.
     SET NOCOUNT ON;
 

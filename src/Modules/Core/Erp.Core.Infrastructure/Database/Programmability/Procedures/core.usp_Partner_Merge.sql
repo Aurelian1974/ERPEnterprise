@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_Partner_Merge
     @UserId   int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Unirea a doi parteneri (02.01, 3.6 punctul 7), in tranzactia comenzii: adresele, conturile (fara IBAN-urile pe care pastratul le
     -- are deja), contactele, proprietatile (doar cele pe care pastratul nu le are), codurile articolelor la partener (fara cele care
     -- s-ar dubla), utilizatorii externi legati si CUI-ul (daca pastratul nu are) trec pe partenerul pastrat. Implicitele adreselor si

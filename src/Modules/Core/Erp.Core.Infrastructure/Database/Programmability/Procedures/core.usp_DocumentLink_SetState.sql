@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE core.usp_DocumentLink_SetState
     @DestLineIds      nvarchar(max) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Starea legaturilor unui document destinatie (02.01, 3.6, regula 5), in tranzactia lui (SP-03):
     -- 2 = validarea destinatiei activeaza legaturile in ciorna; 0 = anularea ciornei sau stornarea destinatiei le dezactiveaza
     -- (nu se sterg), iar cantitatea redevine disponibila pe sursa. @DestLineIds (lista JSON de id-uri) restrange dezactivarea la legaturile liniilor date

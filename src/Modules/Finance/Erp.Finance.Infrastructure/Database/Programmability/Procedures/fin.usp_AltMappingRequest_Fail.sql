@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AltMappingRequest_Fail
     @UserId        int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Esecul vizibil al jobului de recalculare (C1 4.4): cererea deschisa devine esuata, cu mesajul; lunile deja recalculate raman.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

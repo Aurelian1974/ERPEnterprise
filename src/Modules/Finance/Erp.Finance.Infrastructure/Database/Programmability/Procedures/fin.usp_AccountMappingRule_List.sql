@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AccountMappingRule_List
     @ChartId int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Regulile unui plan alternativ in ordinea prioritatii (C1 3.5; macheta c1-03), cu sursele din lista si tintele.
     SET NOCOUNT ON;
 

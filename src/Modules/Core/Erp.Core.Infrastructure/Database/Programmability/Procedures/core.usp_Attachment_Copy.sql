@@ -8,6 +8,7 @@ CREATE OR ALTER PROCEDURE core.usp_Attachment_Copy
     @UserId         int
 AS
 BEGIN
+    -- SP-25, exceptie: firma vine in parametru cu alt nume (operatie intre firme sau pe nomenclator comun cu randuri ale firmei).
     -- Copiaza atasamentele unei entitati a firmei sursa la o entitate a altei firme din aceeasi baza (IAttachmentStore.CopyAsync; de exemplu fisa
     -- transferata in grup, 02.15 M5 3.6). Continutul ramane acelasi (acelasi hash); fisierele au fost verificate la salvarea lor. Intoarce numarul copiat.
     SET NOCOUNT ON;

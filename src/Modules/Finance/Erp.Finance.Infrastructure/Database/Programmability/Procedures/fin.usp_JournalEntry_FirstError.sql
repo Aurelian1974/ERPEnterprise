@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_JournalEntry_FirstError
     @ErrorMessage  nvarchar(400) OUTPUT
 AS
 BEGIN
+    -- SP-25, exceptie: cautare dupa Id pentru alte module sau pasi interni: intoarce firma randului, pe care o compara apelantul.
     -- Verificarile unei note inainte de validare (C2 3.1 regulile 2 si 8), pe set, fara sa arunce: prima eroare (codul si mesajul, cu contul
     -- liniei) sau 0. Echilibrul pe lei (51843), conturile (frunza activa a planului romanesc, permisa firmei, in vigoare la data contabila; 51844),
     -- dimensiunile cerute sau interzise de cont (51845; nu si pe notele de inchidere si de deschidere, fara dimensiuni prin definitie, C3 3.5), partenerul sau angajatul cerut (51846), moneda permisa (51847). Contarea automata o

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_Item_Get
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Fisa articolului (macheta 05/05b): datele generale (cu codul CPV, V5.5), exceptiile de UM, codurile de bare si valorile proprietatilor.
     SET NOCOUNT ON;
 

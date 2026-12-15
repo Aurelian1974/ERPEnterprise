@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GroupBalance_Get
     @RunId  int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- O rulare a balantei de grup (macheta c5-05): antetul, firmele si liniile pe cont, firma si fel (sold, eliminare).
     SET NOCOUNT ON;
     SELECT r.Id, r.ChartId, c.Code AS ChartCode, r.PeriodYear, r.PeriodMonth, r.IsFinal, r.RunAt FROM fin.GroupBalanceRun AS r

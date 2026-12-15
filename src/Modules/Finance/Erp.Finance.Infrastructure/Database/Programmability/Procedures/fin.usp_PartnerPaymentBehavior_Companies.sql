@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE fin.usp_PartnerPaymentBehavior_Companies
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Firmele pentru jobul lunar al istoricului de plata (F5 3.4): cele cu partide de client, cu Fin.Forecast.HistoryMonths (implicit 12).
     SET NOCOUNT ON;
 

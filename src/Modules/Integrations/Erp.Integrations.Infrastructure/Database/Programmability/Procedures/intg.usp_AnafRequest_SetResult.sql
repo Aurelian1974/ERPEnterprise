@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_SetResult
     @Error             nvarchar(2000) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Rezultatul final (02.14, 3.3): 3 Prelucrata OK sau 4 Respinsa (stareMesaj nok sau XML nepreluat la incarcare), cu mesajul SPV al raspunsului. O stare
     -- finala nu se mai schimba; acelasi rezultat din nou nu schimba nimic. Intoarce Changed = 1 la trecere (atunci se publica evenimentul). 55102 inexistenta,
     -- 55108 stare invalida.

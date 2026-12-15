@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE inv.usp_ItemStockSettings_EnsureDefaults
     @UserId int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Consumatorul ArticolModificat (02.05, S1 5.2): randul de setari cu valorile implicite ale firmei, in fiecare firma initializata in Stocuri,
     -- pentru un model stocabil care nu il are inca. Idempotenta; modelele nestocabile nu primesc nimic.
     SET NOCOUNT ON;

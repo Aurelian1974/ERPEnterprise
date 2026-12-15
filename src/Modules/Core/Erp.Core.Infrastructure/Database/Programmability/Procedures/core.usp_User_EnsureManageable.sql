@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_EnsureManageable
     @CheckAssignments bit = 0
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Aria administratorului de utilizatori (02.01, 8; revizia ADM-02, 03.12.2026; core.fn_UserManageArea): Core.User.Manage se
     -- verifica pe firma curenta, dar utilizatorii si rolurile lor tin de instalare. Administratorul instalarii administreaza pe oricine;
     -- ceilalti doar utilizatorii din aria lor (core.fn_UserManageableUsers, @TargetId) si atribuiri pe firmele lor (cu punctele de lucru

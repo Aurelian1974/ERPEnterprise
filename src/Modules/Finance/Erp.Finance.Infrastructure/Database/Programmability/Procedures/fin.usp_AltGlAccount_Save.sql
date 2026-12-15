@@ -9,6 +9,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AltGlAccount_Save
     @UserId      int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Un cont al unui plan alternativ (C1 4.2): codul liber, unic in plan (51803), parintele din acelasi plan (51805), nivelul dupa parinte.
     -- Un cont folosit ca tinta de o regula activa nu se dezactiveaza (51810). Frunzele planului se recalculeaza.
     SET NOCOUNT ON;

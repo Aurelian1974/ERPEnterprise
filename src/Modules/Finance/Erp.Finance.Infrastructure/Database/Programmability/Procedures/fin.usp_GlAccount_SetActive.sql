@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GlAccount_SetActive
     @UserId      int
 AS
 BEGIN
+    -- SP-25, exceptie: firma vine in parametru cu alt nume (operatie intre firme sau pe nomenclator comun cu randuri ale firmei).
     -- Activarea sau dezactivarea unui cont (C1 2, regula 9; 3.3): un cont nu se sterge. Nu se dezactiveaza un cont cu analitice active
     -- (51814); activarea cere parintele activ. Verificarea rulajului din anul deschis (51804) vine cu notele contabile (C2).
     SET NOCOUNT ON;

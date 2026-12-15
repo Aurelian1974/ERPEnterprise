@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_OpenItem_FindBySource
     @Role               tinyint
 AS
 BEGIN
+    -- SP-25, exceptie: cautare dupa Id-ul documentului sursa, unic in instalare; apelantii lucreaza pe firma documentului.
     -- Partida unei facturi dupa documentul sursa (F3 4.1 pasul 4: factura stornata), fara parte de document.
     SET NOCOUNT ON;
 

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_TaxObligation_Refresh
     @Id  int
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna, apelata din fin.usp_TaxObligation_Pay si fin.usp_TaxObligation_Unpay.
     -- Suma platita a unei obligatii din platile ei nestornate; stinsa (PaidAt = ultima plata) cand acopera suma, iar suma planificata in F5
     -- urmeaza starea (inactiva cand obligatia e stinsa). Apelata din usp_TaxObligation_Pay si _Unpay, in tranzactia lor.
     SET NOCOUNT ON;

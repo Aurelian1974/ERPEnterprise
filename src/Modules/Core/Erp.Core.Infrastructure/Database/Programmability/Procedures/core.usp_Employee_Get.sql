@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Employee_Get
     @ActorId int
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Fisa minima a angajatului (02.01, 3.4) si contul de utilizator legat, daca exista; nimic daca @ActorId nu are
     -- Core.Employee.View pe firma angajatului (revizia ADM-03, 03.12.2026).
     SET NOCOUNT ON;

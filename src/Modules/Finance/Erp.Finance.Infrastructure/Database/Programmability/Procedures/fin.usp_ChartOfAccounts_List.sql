@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE fin.usp_ChartOfAccounts_List
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Planurile de conturi (C1 3.1; macheta c1-02): statutarul primul, apoi alternativele, cu numarul de conturi, de reguli si de firme.
     SET NOCOUNT ON;
 

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE inv.usp_Item_MergeCheck
     @ItemId int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Unificarea articolului eliminat (02.01, 5, decizia D6; N5.3): gestiunile, din toate firmele, in care oricare varianta a lui are stoc,
     -- cantitate rezervata sau rezervari deschise (active, in asteptare, partial livrate, neacoperite). Stocul nu se muta automat: se
     -- goleste intai prin transfer sau inventar.

@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_SetUploaded
     @NextAttemptAt datetime2(3)
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Incarcarea reusita (02.14, 4.3 pasul 3) sau legata dupa un timeout (cazul limita 1): „Incarcata” cu indexul, starea se cere de la @NextAttemptAt.
     -- Idempotent pe acelasi index. Intoarce Changed = 1 daca cererea abia a trecut in „Incarcata” (atunci se publica EFacturaTrimisa). 55102 inexistenta,
     -- 55103 cerere in stare finala sau cu alt index.

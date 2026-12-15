@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_SetUit
     @Uit varchar(16)
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- UIT-ul intors la incarcarea notificarii e-Transport (02.14, 4.7 pasul 3): valid doar dupa stareMesaj ok. Nu schimba UIT-ul deja scris. 55102 inexistenta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

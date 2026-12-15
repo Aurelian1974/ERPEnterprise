@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_Claim
     @Take       int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Cererile scadente ale unui job (02.14, 4.3): @Phase 1 = de incarcat (In coada, Eroare de transmitere), 2 = de verificat starea (Incarcata). Numai
     -- firmele cu serviciul pornit si conexiunea activa sau „Expira curand”; restul raman in coada. Randurile blocate de alt job se sar (READPAST), iar cele
     -- luate primesc scadenta @LeaseUntil, ca o a doua instanta sa nu le ia in timpul apelului ANAF (fara tranzactie deschisa pe durata HTTP).

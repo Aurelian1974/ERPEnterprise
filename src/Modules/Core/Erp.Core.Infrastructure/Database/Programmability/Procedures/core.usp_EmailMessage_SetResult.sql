@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_EmailMessage_SetResult
     @Error nvarchar(1000) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Rezultatul unei incercari de trimitere (02.01, 4.7): trimis, sau inca de trimis cu ultima eroare si numarul de incercari.
     SET NOCOUNT ON;
 

@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE core.usp_ImportJob_Update
     @UserId       int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Progresul confirmarii (loturi de 500, 4.8 pasul 4), anularea sau esecul unui lot. La final datele randurilor se sterg.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

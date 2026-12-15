@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE fin.usp_Intercompany_DifferenceDocuments
     @SecondCompanyId  int
 AS
 BEGIN
+    -- SP-25, exceptie: firma vine in parametru cu alt nume (operatie intre firme sau pe nomenclator comun cu randuri ale firmei).
     -- Documentele care explica o diferenta intra-grup (C5 3.7, C5.4b): notele de pe primul cont al perechii la prima firma, cu partenerul celei
     -- de-a doua (Side 1, suma debit - credit), si de pe al doilea cont la a doua firma, cu partenerul primei (Side 2, suma credit - debit), in
     -- fereastra anului financiar al fiecarei firme. Potrivirea pe numarul documentului se face in aplicatie.

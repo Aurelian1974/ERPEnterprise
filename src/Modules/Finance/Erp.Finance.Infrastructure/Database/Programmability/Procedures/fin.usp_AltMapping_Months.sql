@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AltMapping_Months
     @To       date
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Lunile cu note validate ale firmelor planului alternativ in interval (C1 4.4 pasul 1), cu numarul de linii si inghetarea fiecareia.
     SET NOCOUNT ON;
 

@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_EmergencyReset
     @MachineName   nvarchar(128)
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- „Resetează accesul administratorului” (INSTALARE_ACTUALIZARE.md 11.3): utilizatorul redevine activ, primeste din nou rolul
     -- ADMIN la nivel de instalare daca il pierduse, iar resetarea ajunge in audit. Tranzactia e deschisa de installer (SP-03).
     SET NOCOUNT ON;

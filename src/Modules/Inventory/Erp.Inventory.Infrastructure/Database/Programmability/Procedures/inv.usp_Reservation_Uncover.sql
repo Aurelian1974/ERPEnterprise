@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE inv.usp_Reservation_Uncover
     @UserId             int
 AS
 BEGIN
+    -- SP-25, exceptie: cheile de stoc date apartin firmei apelantului; apelata si din inv.usp_Reservation_Consume.
     -- Rezervarile ramase fara marfa pe cheile date (02.05, S5 3.6; decizia 7): faptul POS care a luat marfa rezervata, lotul rezervat specific
     -- devenit nedisponibil, minusul de inventar. Cantitatea neacoperita trece din rezervat in asteptare, iar rezervarea in Neacoperita, in ordinea
     -- inversa prioritatii (prioritatea cea mai mica, apoi data ceruta cea mai tarzie, apoi cea mai noua):

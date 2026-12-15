@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_EmployeeLookups_Get
     @ActorId int
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Listele fisei angajatului (02.01, 3.4): firmele active pe care @ActorId are Core.Employee.View si punctele lor de lucru active
     -- (revizia ADM-03, 03.12.2026).
     SET NOCOUNT ON;

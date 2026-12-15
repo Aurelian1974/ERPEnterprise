@@ -33,6 +33,7 @@ Plan de lucru pentru revizuirea de formă și concordanță a [Bunelor practici]
 | DR5 | Regulile `SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-06`, `SEC-07` și precizarea la `SEC-04` sunt validate. |
 | DR6 | `NET-13`: se activează `AnalysisMode` `Recommended` (pasul R10). |
 | DR7 | `UI-01`: Prettier se adaugă în `src/Web/erp-web` (pasul R11). |
+| DR8 | `NET-25`: toate câmpurile de sume, prețuri și cantități din contractul API trec la text, pe pași (pasul R13); regula rămâne neschimbată. |
 
 ## 3. Pași
 
@@ -51,32 +52,34 @@ Fiecare pas se livrează separat cu `build/eod.ps1`. Regulile noi sau cu sens sc
 | R9 | Scanarea dependențelor vulnerabile la livrare (`dotnet list package --vulnerable`, `npm audit`), cerută de `SEC-04` și de vechiul `GIT-04`, dar nerulată nicăieri (constatat la R2) | Nu | Făcut, 15.12.2026: `build/check-vulnerabilities.ps1` în `eod.ps1`, `npm audit` în `ci-web.yml`; prima rulare a găsit și a reparat o vulnerabilitate critică npm (`cross-spawn`); NuGet nu avea niciuna |
 | R10 | `AnalysisMode` `Recommended` în `Directory.Build.props` (`NET-13`, DR6): regulile de denumire și de jurnalizare care contrazic convențiile proiectului se dezactivează în `.editorconfig`, cu motiv; restul avertismentelor se repară | Nu | Făcut, 15.12.2026: din 2.270 de avertismente, 13 reguli dezactivate cu motiv (denumiri, jurnalizare, micro-optimizări; în teste și cultura și `Dispose`), 35 de locuri reparate (`CancellationToken` în pipeline, cultura invariantă, opțiuni JSON refolosite), 3 suprimări locale cu justificare |
 | R11 | Prettier în `src/Web/erp-web` (`UI-01`, DR7): configurare, script, verificare în `ci-web.yml` și în pre-commit | Nu | Făcut, 15.12.2026: 517 fișiere reformatate într-un commit mecanic, trecut în `.git-blame-ignore-revs` |
-| R12 | `SP-25`: verificarea celor 157 de proceduri din secțiunea 5; fiecare primește `@CompanyId` sau comentariul de excepție, cu testele de integrare ale modulului | Nu | De făcut |
+| R12 | `SP-25`: verificarea celor 157 de proceduri din secțiunea 5; fiecare primește `@CompanyId` sau comentariul de excepție, cu testele de integrare ale modulului | Nu | Făcut, 15.12.2026: 2 proceduri au primit `@CompanyId`, 155 comentariul de excepție (secțiunea 5) |
+| R13 | `NET-25` (DR8): câmpurile de sume, prețuri, cantități și cursuri din contractul API trec de la număr JSON la text, câte un modul pe pas (Nucleu, Finanțe, Stocuri, Achiziții, Vânzări, apoi celelalte), fiecare cu tipurile OpenAPI regenerate, interfața adaptată și testele modulului | Nu (DR8) | De făcut |
+| R14 | `SP-25`: verificarea pe codul apelant a celor 4 căutări după `Id` rămase din grupa „întorc firma rândului” (secțiunea 5) | Nu | De făcut |
 
 ## 4. Rămase de făcut
 
-- R12 (tabelul de mai sus), pe lista din secțiunea 5.
-- **Decizie cerută (Aurelian), `NET-25`:** contractul OpenAPI are circa 800 de câmpuri de sume, prețuri și cantități ca număr JSON (`qty`, `unitPrice`, `netAmountRon`, `vatAmount`…) și circa 260 ca text, deși `NET-25` și `UI-05` cer text. De hotărât: trecerea tuturor la text (schimbare de contract în toate modulele și în interfață, pe pași) sau schimbarea regulii (numărul JSON permis, cu limita de precizie a tipului `number` din JavaScript, circa 15 cifre semnificative). Până la decizie, câmpurile noi se declară text.
+- R13: trecerea la text a circa 800 de câmpuri numerice din contractul OpenAPI (circa 260 sunt deja text), pe module. Până atunci câmpurile noi se declară text.
+- R14: `core.TransactionType_Get`, `fin.JournalEntry_Header`, `fin.TreasuryAccount_GetBalance`, `sales.PriceList_Info` întorc firma rândului, dar nu toți apelanții au fost urmăriți; unde apelantul nu compară firma, procedura primește `@CompanyId`.
+- Testele end-to-end (Playwright) nu au fost rulate după R10–R12.
 
-## 5. Inventarul `SP-25` (15.12.2026)
+## 5. Inventarul `SP-25` (15.12.2026) și rezultatul R12
 
-Din 1.611 proceduri, 343 nu au parametrul `@CompanyId`; 157 dintre ele ating cel puțin o tabelă cu `CompanyId` (247 din 582 de tabele). Lista e scoasă automat din scripturi (numele tabelelor apar în textul procedurii), deci e o listă de verificat, nu de greșeli: multe sunt ajutătoare apelate după o citire deja filtrată pe firmă, lucrători de sistem (outbox, coada ANAF, curățări) sau unificări care lucrează declarat pe toate firmele. Pasul R12 le trece pe rând: fie primesc `@CompanyId`, fie primesc comentariul cerut de `SP-25` pentru excepție.
+Din 1.623 de proceduri, 157 ating cel puțin o tabelă cu `CompanyId` fără să aibă parametrul `@CompanyId` (lista e scoasă automat din scripturi, după numele tabelelor din text). R12 le-a trecut pe toate; celelalte proceduri fără parametru (186) nu ating nicio tabelă pe firmă.
 
-**Fără nicio mențiune `CompanyId` în text (90), clasificate după antetul și parametrii fiecăreia (15.12.2026):**
+**Au primit `@CompanyId` (2), cu test de integrare că un `Id` al altei firme se comportă ca inexistent:** `fin.usp_JournalEntry_ControlledAccounts` și `purch.usp_Rfq_HasOrders`, apelate cu `Id` din cerere înaintea oricărei verificări de firmă.
 
-| Grupă | Proceduri | Ce face R12 |
+**Au primit comentariul de excepție `-- SP-25, exceptie: ...` (155), pe grupe:**
+
+| Grupă | Număr | Motivul scris în procedură |
 | --- | --- | --- |
-| De verificat pe codul apelant (15): citesc sau scriu după `Id` un document al unei firme | `core.DocumentLine_Reopen`; `fin.BankStatement_PreviousClosing`, `ExpenseReport_SetSettlement`, `JournalEntry_ControlledAccounts`, `OpenItem_FindBySource`, `TaxObligation_Refresh`; `fa.AssetDisposal_Effects`; `intg.AnafConnection_List`; `inv.Depot_ProposeWarehouse`, `Reservation_Uncover`; `purch.CustomsDeclaration_IsConsumed`, `CustomsDeclaration_SetStatus`, `LandedCost_SetValidated`, `Rfq_HasOrders`; `sales.PriceList_Export` | Dacă apelantul nu a verificat deja firma documentului, procedura primește `@CompanyId`; altfel comentariul de excepție |
-| Lucrători de sistem, pe toate firmele (24): outbox, inbox, retenții, email, notificări, joburi, coada ANAF | `core.Attachment_PurgeReportSchedule`, `EmailMessage_SetResult`, `ImportJob_Update`, `InboxProcessed_Purge`, `Notification_Digest*`, `Notification_Purge`, `Outbox_*`, `ReportSchedule_Complete`; `fin.AltMappingRequest_Fail`, `TaxReturnGeneration_Update`; `intg.AnafMessage_Set*`, `AnafRequest_*` | Comentariul de excepție cerut de `SP-25` |
-| Unificări și consumatori de evenimente, pe toate firmele (10) | `core.Item_Merge`, `Partner_Merge`; `fa.Partner_Merge`; `inv.Item_MergeCheck`; `purch.Item_Merge`, `PurchaseNeedLine_PostponeInactive`, `SupplierInvoice_SetPaid`, `SupplierItem_DeactivateForPartner`, `SupplierPriceList_DeactivateForPartner`; `sales.Item_Merge` | Comentariul de excepție |
-| Ajutătoare interne, apelate dintr-o procedură care a filtrat deja pe firmă (13) | `core.DocumentLink_Available`, `DocumentLink_EnsureSourceFree`, `DocumentLink_SetState`; `fin.CashAdvance_Apply`, `CashAdvance_RefreshStatus`, `OpenItemSchedule_Refresh`; `fa.AssetOperation_Check`; `purch.ImportReceipt_RefreshCosts`, `ImportReceipt_SaveCosts`, `PurchaseNeed_RefreshOpen`, `PurchaseOrder_ApplyVersion`, `Rfq_RefreshStatus` | Comentariul de excepție, cu procedura apelantă |
-| Nomenclatoare ale instalării, care ating numai în treacăt o tabelă pe firmă (28): parteneri, articole, utilizatori, roluri, planuri de conturi, modele de contare, nomenclatoarele vânzărilor | `core.DimensionType_Save`, `Employee_History`, `Item_Get`, `Item_History`, `Item_Save`, `Partner_Get`, `Partner_History`, `Partner_Save`, `Role_Delete`, `User_GetAccount`, `User_History`; `fin.AccountMappingRule_Reorder`, `AltGlAccount_Save`, `AltMapping_Check`, `ChartOfAccounts_List`, `GlAccount_DimensionRules`, `GlAccount_RefreshPostable`, `IntercompanyPair_Save`, `PostingModel*`; `sales.PriceRoundingRule_*`, `SalesNomenclature_*` | Nimic, dacă verificarea confirmă că datele întoarse nu sunt ale unei firme anume; istoricul (`*_History`) se verifică pe scope-ul auditului |
+| Citiri și scrieri după `Id`, cu firma verificată de apelant | 13 | Motivul fiecăreia, cu apelantul care a verificat firma |
+| Lucrători de sistem și operații ale instalării (outbox, inbox, email, notificări, joburi, coada ANAF, conturi expirate) | 46 | Prelucrează rândurile tuturor firmelor |
+| Unificări de parteneri și articole, consumatori de evenimente | 15 | Nomenclator comun: mută rândurile din toate firmele |
+| Ajutătoare interne | 13 | Apelate dintr-o procedură care a filtrat deja pe firmă |
+| Nomenclatoare ale instalării (parteneri, articole, roluri, planuri de conturi, modele de contare, nomenclatoarele vânzărilor) și istoricul fișelor | 29 | Tabelele pe firmă sunt citite numai pentru legături sau folosire în orice firmă; la istoric, accesul la fișă îl verifică apelantul |
+| Ecrane pe mai multe firme | 13 | Firmele vin din drepturile actorului (`@ActorId`, `core.fn_UserCompanies`) |
+| Firma în parametru cu alt nume (`@FromCompanyId`, `@ContextCompanyId`…) | 5 | Operație între firme sau nomenclator comun cu rânduri ale firmei |
+| Administrare la nivelul instalării sau al grupului (firme, utilizatori, plan alternativ, balanța de grup) | 15 | Lucrează peste firme prin definiție |
+| Căutări după `Id` pentru alte module sau pași interni | 7 | Întorc firma rândului, pe care o compară apelantul; verificate: `core.DimensionValue_Get` și `sales.Invoice_Summary` (apelantul compară firma), `fin.JournalEntry_FirstError` (apelată numai din SQL); restul în R14 |
 
-**Cu `CompanyId` folosit în text, dar fără parametru (67), de obicei firma dedusă din rândul citit:**
-
-- `core` (28): `Attachment_Copy`, `Audit_Get`, `Audit_Search`, `Company_Get`, `Company_History`, `Company_Save`, `DimensionValue_Get`, `EmailMessage_Get`, `Employee_Get`, `EmployeeLookups_Get`, `LoginEvent_Insert`, `OrgTree_Get`, `Outbox_FetchBatch`, `Outbox_Get`, `Outbox_Retry`, `Outbox_Search`, `Outbox_Summary`, `PropertyDefinition_List`, `ReportSchedule_Due`, `TransactionType_Get`, `User_CreateInitialAdmin`, `User_DeactivateExpired`, `User_EmergencyReset`, `User_EnsureManageable`, `User_Get`, `User_Save`, `UserLookups_Get`, `UserRoleAssignment_Save`
-- `fin` (26): `AccountMappingRule_List`, `AltChart_Get`, `AltChart_Save`, `AltMapping_Months`, `AltMappingRequest_List`, `BankFolderImport_Accounts`, `CashAdvance_MarkOverdue`, `CashFlow_Companies`, `CashRegisterDay_ListAutoClose`, `FiscalYear_DueForCreation`, `GlAccount_SetActive`, `GlAccountDimensionRule_Save`, `GroupBalance_Get`, `GroupBalance_Run`, `Intercompany_DifferenceDocuments`, `Intercompany_Differences`, `JournalEntry_FirstError`, `JournalEntry_Header`, `Partner_Merge`, `PartnerPaymentBehavior_Companies`, `PostingModel_Create`, `RecurringEntryTemplate_Companies`, `Report_CompanyDimensions`, `TaxCalendar_Group`, `TaxReturnGeneration_Next`, `TreasuryAccount_GetBalance`
-- `intg` (5): `AnafCompany_List`, `AnafConnection_Due`, `AnafMessage_Undownloaded`, `AnafRequest_Claim`, `AnafRequest_Get`
-- `inv` (3): `Item_Merge`, `ItemStockSettings_EnsureDefaults`, `Partner_Merge`
-- `purch` (2): `Partner_Merge`, `PurchaseApproval_UserDeactivated`
-- `sales` (3): `Invoice_Summary`, `Partner_Merge`, `PriceList_Info`
+Regăsire: `Select-String -Path src -Recurse -Include *.sql -Pattern 'SP-25, exceptie'`.

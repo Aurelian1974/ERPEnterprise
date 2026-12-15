@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AccountMappingRule_Reorder
     @UserId   int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Renumeroteaza prioritatile regulilor unui plan (C1 3.5, macheta c1-03: mutarea unui rand): JSON [{id, priority}] pentru toate regulile
     -- planului, cu prioritati unice (51809). Intai se muta temporar pe valori negative, ca indexul unic sa nu se loveasca la schimb.
     SET NOCOUNT ON;

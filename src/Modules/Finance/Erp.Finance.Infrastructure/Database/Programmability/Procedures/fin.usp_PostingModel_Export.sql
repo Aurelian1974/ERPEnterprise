@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE fin.usp_PostingModel_Export
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Exportul Excel al modelelor de contare (C2 3.2, macheta c2-03): fiecare linie a fiecarei variante (si a celor oprite sau inlocuite), cu
     -- modelul, jurnalul, conditiile si perioada variantei, componenta, filtrele, partea, semnul, cheia si contul implicit.
     SET NOCOUNT ON;

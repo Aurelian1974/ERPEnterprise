@@ -222,6 +222,10 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
 
         // 53118: atribuirea nu se mai reface dupa ce s-a generat o comanda din ea.
         Assert.Equal(QuotationErrorCodes.AwardLocked, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfqAward(rfqId, award)))).Code);
+
+        // SP-25: pentru alta firma, aceeasi cerere se comporta ca inexistenta.
+        Assert.True(await Query<bool>("EXEC purch.usp_Rfq_HasOrders @CompanyId = @company, @RfqId = @rfqId", new { company = Database.CompanyId, rfqId }));
+        Assert.False(await Query<bool>("EXEC purch.usp_Rfq_HasOrders @CompanyId = @company, @RfqId = @rfqId", new { company = Database.CompanyId + 1000, rfqId }));
     }
 
     [Fact]

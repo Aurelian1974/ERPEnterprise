@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_Company_Get
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Fisa firmei (macheta 03, tab-urile Date generale si Conturi bancare). Dreptul se verifica in aplicatie.
     SET NOCOUNT ON;
 

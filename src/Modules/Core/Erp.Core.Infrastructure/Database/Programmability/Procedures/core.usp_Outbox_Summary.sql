@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Outbox_Summary
     @Now    datetime2(3)
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Contoarele monitorului de integrari (02.01, 4.5 si 10; macheta 07i): mesajele in asteptare (si cel mai vechi), cele esuate definitiv,
     -- cele procesate in ultimele 24 de ore si timpul lor mediu de procesare (de la scriere la livrare, in milisecunde). Se vad mesajele
     -- firmelor pe care utilizatorul are Core.Integration.Monitor; cele fara firma doar cu dreptul pe toate firmele (ca la Audit).

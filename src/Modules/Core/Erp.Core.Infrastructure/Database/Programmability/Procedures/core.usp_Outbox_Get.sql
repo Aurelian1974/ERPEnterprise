@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Outbox_Get
     @Id     bigint
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Detaliul unui mesaj din monitorul de integrari (02.01, 4.5; macheta 07i): continutul, ultima eroare si consumatorii care l-au procesat
     -- deja (core.InboxProcessed; la reluare nu ruleaza din nou). Fara rand = mesajul nu exista sau nu e vizibil utilizatorului.
     SET NOCOUNT ON;

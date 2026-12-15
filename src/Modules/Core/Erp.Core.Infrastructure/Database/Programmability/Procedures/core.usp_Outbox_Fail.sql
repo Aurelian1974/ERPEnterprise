@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE core.usp_Outbox_Fail
     @Failed        bit
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Livrarea a esuat (02.01, 4.5): o noua incercare la @NextAttemptAt (1 min, 5 min, 30 min, 2 h) sau, dupa ultima, starea Failed (2),
     -- vizibila in monitorul de integrari.
     SET NOCOUNT ON;

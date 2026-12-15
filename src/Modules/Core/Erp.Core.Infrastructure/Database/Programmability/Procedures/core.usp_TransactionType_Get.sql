@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_TransactionType_Get
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: cautare dupa Id pentru alte module sau pasi interni: intoarce firma randului, pe care o compara apelantul.
     -- O tranzactie cu sursele ei (02.01, 3.6.1); doua seturi de rezultate. Fara rand, tranzactia nu exista.
     SET NOCOUNT ON;
 

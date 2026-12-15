@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_Get
     @Id bigint
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- O cerere (02.14, 3.3), pentru publicarea evenimentelor de raspuns.
     SET NOCOUNT ON;
 

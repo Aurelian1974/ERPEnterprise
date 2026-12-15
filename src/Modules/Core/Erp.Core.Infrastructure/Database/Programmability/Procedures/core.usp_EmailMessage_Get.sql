@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_EmailMessage_Get
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Mesajul de trimis si atasamentele lui (Worker-ul, 02.01, 4.7).
     SET NOCOUNT ON;
 

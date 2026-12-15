@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE intg.usp_AnafConnection_Due
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Conexiunile autorizate si nedezactivate, pentru jobul de reimprospatare (02.14, 4.1 pasul 4), cu firma in contextul careia ruleaza: prima firma
     -- deservita, altfel prima firma activa a instalarii (notificarile cer o firma).
     SET NOCOUNT ON;

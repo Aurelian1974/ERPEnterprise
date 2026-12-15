@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GlAccount_RefreshPostable
     @ChartId int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Recalculeaza frunzele unui plan (C1 2, regula 3): un cont activ fara copii activi primeste note; clasele si grupele planului
     -- romanesc (nivelurile 1 si 2) nu primesc niciodata.
     SET NOCOUNT ON;

@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModelVariant_Delete
     @UserId      int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Stergerea unei variante (C2 3.2, macheta c2-03), numai daca nu a produs nicio nota si nu are o versiune mai noua (51861): o varianta
     -- folosita se opreste, ca auditorul sa vada regula care a produs nota. Nici ultima varianta activa a unui model activ (51860). Daca varianta
     -- stearsa e versiunea noua a alteia, versiunea anterioara isi recapata sfarsitul valabilitatii. RowVersion (51842).

@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_SetPayload
     @PayloadAttachmentId int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Fisierul de trimis al cererii (02.14, 3.3), ca atasament al cererii, in aceeasi tranzactie cu punerea in coada. 55102 cerere inexistenta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

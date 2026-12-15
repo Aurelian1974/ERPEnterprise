@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_PropertyDefinition_List
     @EntityType varchar(20)
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Definitiile proprietatilor unei entitati, active si inactive (Configurare › Proprietati), cu numarul de inregistrari
     -- care au valori (tipul unei proprietati folosite nu se mai schimba) si optiunile listelor.
     SET NOCOUNT ON;

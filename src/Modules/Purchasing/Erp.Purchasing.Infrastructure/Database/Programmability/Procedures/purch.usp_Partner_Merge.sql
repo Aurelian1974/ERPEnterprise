@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE purch.usp_Partner_Merge
     @UserId          int
 AS
 BEGIN
+    -- SP-25, exceptie: unificarea unui nomenclator comun muta randurile din toate firmele.
     -- Consumatorul PartenerUnificat in Achizitii (02.01, 3.6 punctul 7, decizia D6; N5.4): ciornele si documentele deschise ale furnizorului unit
     -- trec pe cel pastrat, la fel datele proprii (conditii, catalog, reguli, UM-uri, liste de preturi, achizitori); la conflict raman cele ale
     -- pastratului, iar ale celui unit raman pe el (inactiv). Documentele validate si istoricul (VIES, abateri, performanta) nu se ating.

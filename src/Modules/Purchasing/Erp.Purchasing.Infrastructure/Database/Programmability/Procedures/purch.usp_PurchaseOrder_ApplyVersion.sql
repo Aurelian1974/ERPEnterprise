@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseOrder_ApplyVersion
     @ActorId  int
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Procedura interna (apelata de usp_PurchaseOrder_Revise si usp_PurchaseOrder_RestoreRevision): pune continutul unei versiuni peste comanda, pe loc.
     -- Liniile se potrivesc dupa LineNumber si se actualizeaza (legaturile din aval raman valabile); liniile noi se adauga; livrarile se refac. Cu @Explicit = 0
     -- (revizie), confirmarile se pastreaza doar pe livrarile si preturile nemodificate, iar fara confirmare ceruta tot ce e comandat ramane confirmat la

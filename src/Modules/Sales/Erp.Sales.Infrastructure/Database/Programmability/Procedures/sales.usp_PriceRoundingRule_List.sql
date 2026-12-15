@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE sales.usp_PriceRoundingRule_List
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Regulile de rotunjire (02.03, V2 3.2), nomenclator al instalarii. IsUsed: pe o lista sau pe o modificare de pret (codul nu se mai schimba).
     SET NOCOUNT ON;
 

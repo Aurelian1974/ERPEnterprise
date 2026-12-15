@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_CreateInitialAdmin
     @MachineName    nvarchar(128)
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Administratorul integrat (08, 8.8, pasul I-13): cont de sistem, rolul ADMIN la nivel de instalare, audit.
     -- Tranzactia e deschisa de installer (SP-03).
     SET NOCOUNT ON;

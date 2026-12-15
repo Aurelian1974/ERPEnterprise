@@ -1,6 +1,7 @@
 CREATE OR ALTER PROCEDURE fin.usp_PostingModel_List
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Modelele de contare (C2 3.2, macheta c2-03): evenimentul, jurnalul si numarul de variante active.
     SET NOCOUNT ON;
 

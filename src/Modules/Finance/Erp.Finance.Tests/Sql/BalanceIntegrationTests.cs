@@ -108,6 +108,25 @@ public sealed class BalanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Contains(";EUR;1000.00;4975.00;0.00;100.00;0.00;497.50;900.00;4477.50", valuta, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("Criteriu", "SP-25")]
+    public async Task The_controlled_accounts_check_sees_only_the_entries_of_its_company()
+    {
+        var a = (await Send(new GetGlAccounts())).ToDictionary(x => x.Code, x => x.Id);
+        var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        var draft = await Send(new SaveManualEntry(null, journal, new DateOnly(2026, 11, 5), "Test SP-25", null,
+            [new(a["462"], 1, "100"), new(a["5121"], 2, "100")]));
+
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        await connection.ExecuteAsync("UPDATE fin.GlAccount SET ManualPosting = 0 WHERE Id = @Id", new { Id = a["5121"] });
+        Task<bool> Touches(int company) => connection.ExecuteScalarAsync<bool>("fin.usp_JournalEntry_ControlledAccounts",
+            new { CompanyId = company, draft.Id }, commandType: System.Data.CommandType.StoredProcedure);
+
+        // Nota firmei foloseste un cont tinut de module; pentru alta firma, acelasi Id se comporta ca inexistent.
+        Assert.True(await Touches(Database.CompanyId));
+        Assert.False(await Touches(Database.CompanyId + 1000));
+    }
+
     private async Task Entry(int journal, DateOnly day, JournalLineInput[] lines, byte? kind = null)
     {
         var draft = await Send(new SaveManualEntry(null, journal, day, "Test balanță", null, lines));

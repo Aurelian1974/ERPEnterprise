@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE sales.usp_Partner_Merge
     @UserId          int
 AS
 BEGIN
+    -- SP-25, exceptie: unificarea unui nomenclator comun muta randurile din toate firmele.
     -- Consumatorul PartenerUnificat in Vanzari (02.01, 5, decizia D6; N5.4): ciornele si documentele deschise ale partenerului unit trec pe cel
     -- pastrat (client, platitor, transportator), la fel datele proprii ale modulului; la conflict raman cele ale pastratului, iar ale celui unit
     -- raman pe el (inactiv). Documentele validate nu se ating. Idempotent: a doua rulare nu mai gaseste nimic de mutat.

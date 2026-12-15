@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE inv.usp_Depot_ProposeWarehouse
     @ItemVariantId int
 AS
 BEGIN
+    -- SP-25, exceptie: contract intre module (IWarehouseLookup): apelantul da depozitul de pe documentul firmei lui.
     -- Gestiunea propusa pe linia unui document la nivelul „depozit” (02.05, S1 3.8, decizia 8): regula pe articol, apoi pe grupa articolului
     -- (cea mai apropiata in arbore), apoi gestiunea implicita a depozitului. Doar gestiunile active din depozit; NULL daca nu gaseste.
     SET NOCOUNT ON;

@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_Item_Merge
     @UserId   int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Unirea a doua articole (02.01, 3.6 punctul 7): codurile de bare, exceptiile de UM (fara cele pe care pastratul le are), codurile
     -- la parteneri, traducerile si proprietatile lipsa trec pe articolul pastrat; garantiile SGR care trimiteau la cel unit trimit la
     -- pastrat. Blocarea si dimensiunile implicite raman ale pastratului. Articolul unit se dezactiveaza cu MergedIntoId; modulele

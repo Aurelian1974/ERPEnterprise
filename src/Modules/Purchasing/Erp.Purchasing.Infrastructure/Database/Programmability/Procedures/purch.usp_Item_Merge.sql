@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE purch.usp_Item_Merge
     @UserId       int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Consumatorul ArticolUnificat in Achizitii (02.01, 3.6 punctul 7, decizia D6; N5.5): liniile ciornelor (comanda, NIR, retur fara lot si serie,
     -- factura ciorna sau de aprobat, cerere de oferta, oferta, referat, necesar) de pe varianta implicita a articolului unit trec pe varianta implicita
     -- a celui pastrat, daca UM-ul liniei exista la pastrat cu acelasi factor; la fel catalogul furnizorului, regulile de potrivire, UM-urile

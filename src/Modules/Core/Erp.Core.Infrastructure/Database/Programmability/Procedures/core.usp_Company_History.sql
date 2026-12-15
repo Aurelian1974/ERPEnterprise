@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Company_History
     @Top int = 200
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Tab-ul Istoric al fisei firmei (02.01, 11): auditul firmei si al punctelor de lucru, locatiilor, adreselor, persoanelor de
     -- contact, conturilor bancare, seriilor, dimensiunilor si participatiilor la capitalul ei, cele mai noi intai.
     SET NOCOUNT ON;

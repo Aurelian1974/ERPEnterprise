@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE core.usp_DocumentLink_EnsureSourceFree
     @LineIds            core.BigIdList READONLY
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Regula 6 din 02.01, 3.6: o linie sursa preluata (legatura in ciorna sau activa) nu se mai modifica, nu se sterge, iar documentul
     -- ei nu se anuleaza (50046). Modulul sursa o apeleaza in tranzactia modificarii; blocheaza sursa, ca o preluare simultana sa astepte.
     -- @AllLines = 1: tot documentul (anulare); altfel doar liniile din @LineIds (modificare sau stergere de linii).

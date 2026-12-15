@@ -10,6 +10,7 @@ CREATE OR ALTER PROCEDURE sales.usp_PriceRoundingRule_Save
     @UserId     int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- O regula de rotunjire (02.03, V2 3.2). Pasul pozitiv, terminatia mai mica decat pasul si doar in sus sau in jos (52019); cod duplicat (52021);
     -- codul unei reguli folosite nu se schimba, iar pasul, terminatia si sensul ei nici atat: preturile calculate deja ar avea alta regula (52014);
     -- regula lipsa (52020); versiune diferita (52017).

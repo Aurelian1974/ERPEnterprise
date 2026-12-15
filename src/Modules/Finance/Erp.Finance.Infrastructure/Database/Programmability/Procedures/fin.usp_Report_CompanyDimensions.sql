@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE fin.usp_Report_CompanyDimensions
     @Permission  nvarchar(100)
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Firmele pe care utilizatorul poate rula rapoarte (C5.1b, coloanele pe firme): firmele active la care are dreptul (core.fn_UserCompanies),
     -- cu codul si denumirea; apoi dimensiunile lor (filtrele CC=, PR= ale formulelor, pe firma coloanei).
     SET NOCOUNT ON;

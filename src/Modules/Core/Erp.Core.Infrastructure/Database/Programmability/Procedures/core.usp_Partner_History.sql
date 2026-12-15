@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Partner_History
     @Top int = 200
 AS
 BEGIN
+    -- SP-25, exceptie: istoricul unei fise citite dupa Id; accesul la fisa il verifica apelantul inaintea apelului.
     -- Tab-ul Istoric al fisei (02.01, 11): intrarile de audit ale partenerului si ale adreselor, conturilor si contactelor lui,
     -- cele mai noi intai. Changes nu contine date personale (NET-18); citirile CNP-ului apar ca actiune separata.
     SET NOCOUNT ON;

@@ -50,7 +50,7 @@ public interface IQuotationAwardStore
 {
     Task<ComparisonData?> GetComparisonDataAsync(int companyId, long rfqId, CancellationToken ct);
 
-    Task<bool> HasOrdersAsync(long rfqId, CancellationToken ct);
+    Task<bool> HasOrdersAsync(int companyId, long rfqId, CancellationToken ct);
 
     Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, decimal awardedValueRon, decimal? incumbentValueRon, int userId, CancellationToken ct);
 
@@ -229,7 +229,7 @@ internal sealed class SaveRfqAwardHandler(QuotationComparer comparer, IQuotation
     {
         var companyId = context.CompanyId;
         var today = OrderDays.Today(time);
-        if (await store.HasOrdersAsync(request.RfqId, cancellationToken).ConfigureAwait(false))
+        if (await store.HasOrdersAsync(companyId, request.RfqId, cancellationToken).ConfigureAwait(false))
         {
             throw new ErpException(ErpErrorKind.Conflict, QuotationErrorCodes.AwardLocked, "Din atribuire s-a generat deja o comandă; închideți linia de ofertă și refaceți atribuirea.");
         }

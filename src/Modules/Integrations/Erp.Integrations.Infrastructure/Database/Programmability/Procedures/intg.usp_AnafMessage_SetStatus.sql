@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafMessage_SetStatus
     @At     datetime2(3)
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Starea mesajului SPV (02.14, 3.4): 3 Predat modulului destinatar (cu momentul) sau 4 Eroare la descarcare (se reia). Un mesaj predat nu se mai schimba.
     -- 55201 mesaj inexistent, 55208 stare invalida.
     SET NOCOUNT ON;

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_ReportSchedule_Due
     @Now datetime2(3)
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Programarile active scadente (NextRunAt <= @Now), din toate firmele active (02.01, 3.5; A4.3), cu vizualizarea lor; cele mai vechi intai.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

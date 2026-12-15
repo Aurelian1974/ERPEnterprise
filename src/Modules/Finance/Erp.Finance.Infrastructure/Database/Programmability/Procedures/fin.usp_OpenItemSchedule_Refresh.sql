@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_OpenItemSchedule_Refresh
     @Items nvarchar(max)
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Restul de plata al ratelor (02.02, F3 3.1), dupa o alocare sau o desfacere: ce s-a stins din partida (valoarea minus restul) acopera
     -- ratele in ordinea scadentei. @Items: lista JSON [{"Id":...}]; partidele fara rate sunt ignorate. In tranzactia apelantului.
     SET NOCOUNT ON;

@@ -27,6 +27,7 @@ CREATE OR ALTER PROCEDURE core.usp_Item_Save
     @UserId            int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Articolul (02.01, 3.3): cod unic fara diferenta de majuscule; UM de baza copiata din set (linia de baza); cota TVA in vigoare;
     -- ambalajul SGR e un articol activ de tip ambalaj. Cu @SaveUoms, exceptiile de UM (doar UM din afara bazei setului) se inlocuiesc;
     -- cu @SaveProperties, valorile proprietatilor articolului se inlocuiesc. Ruleaza in tranzactia comenzii.

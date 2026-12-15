@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_CashRegisterDay_ListAutoClose
     @UpTo date
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Zilele deschise pana la @UpTo (ziua precedenta) ale caselor active cu inchidere automata (02.02, F1 4.2), in ordinea zilelor pe
     -- fiecare casa: jobul de la miezul noptii le inchide pe rand si se opreste la prima zi care nu indeplineste conditiile.
     SET NOCOUNT ON;

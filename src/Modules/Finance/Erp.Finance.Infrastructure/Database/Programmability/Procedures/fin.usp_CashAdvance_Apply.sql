@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE fin.usp_CashAdvance_Apply
     @UserId         int
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Efectul unui document de casa validat asupra avansului lui (02.02, F1 4.4; apelat din fin.usp_CashDocument_Validate, deci si la
     -- stornari, cu sume negative): plata avansului il trece in Acordat (stornarea ei, in Stornat); restituirea si diferenta de plata din
     -- decont modifica soldul. Dupa decontul validat, avansul e Decontat cand soldul ajunge la zero, altfel Decontat partial.

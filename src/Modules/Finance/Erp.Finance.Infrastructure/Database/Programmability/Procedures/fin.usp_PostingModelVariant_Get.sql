@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModelVariant_Get
     @Id  int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Conditiile unei variante (fara linii): la salvarea liniilor cu data de la care se aplica, versiunea noua le copiaza (C2 3.2 „Versiuni”).
     SET NOCOUNT ON;
 

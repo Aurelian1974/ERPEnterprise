@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModel_Load
     @OnDate     date
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Modelul activ al unui tip de eveniment (C2 4.1 pasul 2): antetul cu jurnalul, variantele active in vigoare la data contabila si liniile
     -- lor, cu codul contului implicit. Fara rand daca tipul nu are model activ.
     SET NOCOUNT ON;

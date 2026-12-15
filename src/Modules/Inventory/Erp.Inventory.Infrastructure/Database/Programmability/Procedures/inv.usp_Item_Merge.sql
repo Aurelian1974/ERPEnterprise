@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE inv.usp_Item_Merge
     @UserId       int
 AS
 BEGIN
+    -- SP-25, exceptie: unificarea unui nomenclator comun muta randurile din toate firmele.
     -- Consumatorul ArticolUnificat in Stocuri (02.01, 3.6 punctul 7, decizia D6; N5.5): unificarea a fost refuzata daca articolul unit avea stoc sau
     -- rezervari (inv.usp_Item_MergeCheck, N5.3); aici trec pe pastrat liniile fara lot ale documentelor de stoc ciorna, de pe varianta implicita,
     -- daca UM-ul liniei exista la pastrat cu acelasi factor, si regulile de valabilitate pe partener fara dublura pastratului. Setarile de stoc ale

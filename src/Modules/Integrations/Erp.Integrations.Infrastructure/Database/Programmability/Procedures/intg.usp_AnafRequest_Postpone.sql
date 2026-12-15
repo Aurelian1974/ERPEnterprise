@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_Postpone
     @Error         nvarchar(2000) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Cererea ramane in starea ei si se reia la @NextAttemptAt (02.14, 4.3): stareMesaj „in prelucrare” sau o eroare tranzitorie la verificarea starii
     -- (fara incercare numarata; @Error NULL sterge eroarea). O cerere in stare finala nu se modifica.
     SET NOCOUNT ON;

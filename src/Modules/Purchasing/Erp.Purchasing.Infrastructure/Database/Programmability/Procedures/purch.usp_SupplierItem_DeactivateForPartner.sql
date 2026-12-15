@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierItem_DeactivateForPartner
     @ActorId   int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Consumatorul PartenerModificat (02.04, A1 5.2): partenerul care nu mai e furnizor activ isi pierde randurile active de catalog;
     -- listele de preturi vin cu A1.3. Idempotent. Intoarce numarul de randuri dezactivate.
     SET NOCOUNT ON;

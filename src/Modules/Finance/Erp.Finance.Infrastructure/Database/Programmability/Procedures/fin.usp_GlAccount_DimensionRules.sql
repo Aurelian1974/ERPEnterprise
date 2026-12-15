@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GlAccount_DimensionRules
     @AccountId int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Regulile de dimensiuni efective ale unui cont (C1 3.2, IChartOfAccountsQueries): a contului sau, lipsind, a celui mai apropiat parinte.
     SET NOCOUNT ON;
 

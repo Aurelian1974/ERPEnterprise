@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_Intercompany_Differences
     @Month    tinyint
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Diferentele intra-grup (C5 3.7): pe fiecare pereche de conturi si pereche de firme, soldul debitor al primului cont la firma A cu partenerul
     -- firmei B fata de soldul creditor al celui de-al doilea cont la firma B cu partenerul firmei A (factura in tranzit, curs diferit); nu se ajusteaza.
     -- Fiecare firma in fereastra anului ei financiar (C5.4b), ca la rulare.

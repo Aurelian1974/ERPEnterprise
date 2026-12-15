@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE fin.usp_IntercompanyPair_Save
     @UserId           int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- O pereche de eliminare intra-grup (C5 3.7): primul cont e cel cu sold debitor (creanta, cheltuiala), al doilea cel cu sold creditor (datoria,
     -- venitul); amandoua se marcheaza pentru eliminare. Conturile trebuie sa fie ale planului alternativ (51980). Intoarce Id-ul.
     SET NOCOUNT ON;

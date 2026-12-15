@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_Outbox_Retry
     @All    bit = 0
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Reluarea mesajelor esuate definitiv din monitorul de integrari (02.01, 4.5; macheta 07i): starea redevine „in asteptare”, cu
     -- incercarile de la zero si livrarea imediata; procesatorul le ia la urmatorul lot. Acelasi EventId: consumatorii care l-au procesat deja
     -- (core.InboxProcessed) nu ruleaza din nou. @All = 1: toate esuatele vizibile; altfel cele din @Ids. Vizibilitatea ca in usp_Outbox_Summary.

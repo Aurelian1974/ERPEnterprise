@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_Notification_DigestPending
     @Take int = 5000
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Notificarile din rezumatul zilnic in asteptare (02.01, 4.7: EmailMode 2), cu adresa utilizatorului activ; cele mai vechi intai.
     -- Utilizatorul dezactivat sau fara adresa nu primeste rezumat: randurile lui raman in asteptare pana la stergere.
     SET NOCOUNT ON;

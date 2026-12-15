@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GroupBalance_Run
     @UserId   int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Balanta de grup (C5 3.7, 4.3; decizia 3) pe planul alternativ: soldurile firmelor planului cumulate de la inceputul anului financiar al fiecarei
     -- firme care contine luna aleasa pana la luna aleasa (fin.ufn_GroupBalance_CompanyWindow; anul calendaristic la firmele fara an definit; din
     -- maparea liniilor, C1) si eliminarile: liniile conturilor marcate cu partener din alta firma a grupului (core.Partner.IntraGroupCompanyId; pe liniile fara partener, cel al notei),

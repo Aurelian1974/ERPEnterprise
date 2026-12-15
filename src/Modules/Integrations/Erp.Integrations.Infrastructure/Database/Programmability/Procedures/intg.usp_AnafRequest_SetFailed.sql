@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafRequest_SetFailed
     @MaxAttempts    int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- O incarcare esuata (02.14, 4.3 pasul 5): „Eroare de transmitere”, incercarea numarata, reluare la @NextAttemptAt; la @MaxAttempts, „Abandonata”.
     -- @OutcomeUnknown = 1: corpul poate fi ajuns la ANAF (timeout, 5xx), deci la reluare se cauta intai mesajul in lista. Intoarce starea, incercarile si
     -- Publish = 1 cand trebuie publicat EFacturaEroareTransmitere (prima eroare a cererii si abandonul). 55102 inexistenta, 55103 cerere in alta stare.

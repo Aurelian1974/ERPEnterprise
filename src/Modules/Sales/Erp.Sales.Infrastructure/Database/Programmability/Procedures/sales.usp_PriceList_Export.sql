@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE sales.usp_PriceList_Export
     @OnDate      date
 AS
 BEGIN
+    -- SP-25, exceptie: contract intre module (IPriceListQueries): apelantul da lista de preturi a firmei lui.
     -- Preturile proprii ale unei liste in vigoare la o data, pe variante (IPriceListQueries.ExportAsync, POS si e-commerce, V2 6): pe aceeasi tinta si
     -- prag castiga linia temporara; liniile de pe model se desfac pe variantele active ale modelului care n-au linie proprie in vigoare.
     SET NOCOUNT ON;

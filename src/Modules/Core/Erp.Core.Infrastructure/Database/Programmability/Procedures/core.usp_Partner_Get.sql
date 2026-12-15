@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_Partner_Get
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Fisa partenerului (macheta 04): datele generale, adresele, conturile bancare, contactele si valorile proprietatilor.
     -- CNP-ul nu se intoarce aici; doar faptul ca exista (citirea lui e separata, cu permisiune si jurnalizata).
     SET NOCOUNT ON;

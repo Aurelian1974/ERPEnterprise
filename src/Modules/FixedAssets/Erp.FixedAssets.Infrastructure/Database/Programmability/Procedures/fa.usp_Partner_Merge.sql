@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fa.usp_Partner_Merge
     @UserId          int
 AS
 BEGIN
+    -- SP-25, exceptie: unificare sau consumator de eveniment: lucreaza declarat pe toate firmele.
     -- Consumatorul PartenerUnificat in Mijloace fixe (02.01, 3.6 punctul 7, decizia D6; N5.4): intrarile, iesirile si operatiile cu obiecte de inventar
     -- ciorna (cu fisele lor ciorna si imputarile), plus proprietarul bunurilor tertilor aflate in evidenta, trec pe partenerul pastrat. Documentele
     -- validate, fisele inregistrate, costurile investitiilor si bunurile restituite raman pe cel unit. Idempotent: a doua rulare nu mai gaseste nimic.

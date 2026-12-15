@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE fin.usp_TaxReturnGeneration_Update
     @Error     nvarchar(1000) = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Starea unei cereri de generare (C4.5b): preluarea (1 -> 2, intoarce 1 doar pentru jobul care a preluat-o), progresul, sfarsitul (3 gata,
     -- 4 esuata, cu eroarea). Scrierile sunt scurte si confirmate imediat, ca progresul sa se vada in timpul generarii.
     SET NOCOUNT ON;

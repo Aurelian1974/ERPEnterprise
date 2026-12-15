@@ -9,6 +9,7 @@ CREATE OR ALTER PROCEDURE core.usp_Outbox_Search
     @PageSize  int = 50
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Lista monitorului de integrari (02.01, 4.5; macheta 07i), cele mai noi intai, doar citire. Vizibilitatea pe firme ca in
     -- core.usp_Outbox_Summary. @From inclusiv, @To exclusiv (UTC, pe CreatedAt). @Search e deja protejat pentru LIKE: cauta in continut
     -- (numarul documentului, numele partenerului), in tipul evenimentului si Id-ul exact al mesajului, evenimentului sau corelarii.

@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_Partner_Merge
     @UserId          int
 AS
 BEGIN
+    -- SP-25, exceptie: unificarea unui nomenclator comun muta randurile din toate firmele.
     -- Consumatorul PartenerUnificat in Finante (02.01, 3.6 punctul 7, decizia D6; N5.4): ciornele (dispozitii de casa, ordine de plata, importul
     -- soldurilor initiale), liniile de extras nevalidate si datele proprii (profilul financiar, regulile de potrivire bancara si de mapare) trec pe
     -- partenerul pastrat. Partidele, notele contabile, registrele, confirmarile de sold, penalitatile, propunerile de plata si instrumentele de plata

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesNomenclature_List
     @Kind tinyint
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Nomenclatoarele vanzarilor (02.03, V1 3.8), intr-o forma comuna pentru ecranul v1-08: 1 grupe comerciale · 2 canale · 3 moduri de livrare ·
     -- 4 motive. Coloanele proprii unui nomenclator sunt goale la celelalte. IsUsed spune daca valoarea apare deja pe date (codul nu se mai schimba, 52014).
     SET NOCOUNT ON;

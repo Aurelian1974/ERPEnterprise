@@ -57,7 +57,7 @@ public interface IJournalEntryStore
 
     Task<JournalEntryPageDto> SearchAsync(int companyId, JournalSearch search, CancellationToken ct);
 
-    Task<bool> TouchesControlledAccountsAsync(long id, CancellationToken ct);
+    Task<bool> TouchesControlledAccountsAsync(int companyId, long id, CancellationToken ct);
 
     Task<string?> SettingAsync(int companyId, string code, CancellationToken ct);
 }
@@ -172,7 +172,7 @@ internal sealed class ValidateManualEntryHandler(IJournalEntryStore store, IOutb
     public async Task<EntrySaved> Handle(ValidateManualEntry request, CancellationToken cancellationToken)
     {
         if (!context.HasPermission(FinancePermissions.ManualEntryControlledAccounts)
-            && await store.TouchesControlledAccountsAsync(request.Id, cancellationToken).ConfigureAwait(false))
+            && await store.TouchesControlledAccountsAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false))
         {
             throw new ErpException(ErpErrorKind.Forbidden, "FIN_ENTRY_CONTROLLED_ACCOUNT",
                 "Nota folosește un cont ținut de module (clienți, furnizori, stocuri, trezorerie, TVA); cere dreptul Fin.ManualEntry.ControlledAccounts.");

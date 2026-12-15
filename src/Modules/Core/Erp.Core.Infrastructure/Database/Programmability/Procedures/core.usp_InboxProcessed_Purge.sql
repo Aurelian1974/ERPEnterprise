@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_InboxProcessed_Purge
     @Take   int
 AS
 BEGIN
+    -- SP-25, exceptie: lucrator de sistem: prelucreaza dupa Id randurile tuturor firmelor.
     -- Retentia (02.01, 4.9): un lot de note inbox mai vechi de @Before, pe aceeasi fereastra ca outbox-ul. Nota unui mesaj care mai exista
     -- nelivrat complet (in asteptare sau esuat) ramane, ca reluarea lui sa nu repete consumatorii care au reusit deja.
     SET NOCOUNT ON;

@@ -36,6 +36,7 @@ CREATE OR ALTER PROCEDURE core.usp_Partner_Save
     @UserId              int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Partenerul (02.01, 3.2): cod unic fara diferenta de majuscule, un CUI o singura data in nomenclator, adresa din
     -- nomenclatoare. Cu @SaveProperties = 1, valorile proprietatilor partenerului se inlocuiesc cu @Properties (validate dupa
     -- tip in aplicatie; aici: definitia apartine partenerilor, e activa, iar optiunea ii apartine). Ruleaza in tranzactia comenzii.

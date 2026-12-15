@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE purch.usp_ImportReceipt_RefreshCosts
     @ReceiptId bigint
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- La validarea NIR-ului (02.04 A6 4.4 pasii 4–5): costul unitar refacut din componente (cantitatea acceptata poate fi schimbata dupa aplicarea costurilor),
     -- diferenta de curs (marfa la cursul NIR-ului − valoarea facturii in lei) si starea DVI-urilor folosite.
     SET NOCOUNT ON;

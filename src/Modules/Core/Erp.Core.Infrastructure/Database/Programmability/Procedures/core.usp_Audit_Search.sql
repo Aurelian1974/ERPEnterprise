@@ -11,6 +11,7 @@ CREATE OR ALTER PROCEDURE core.usp_Audit_Search
     @PageSize    int = 50
 AS
 BEGIN
+    -- SP-25, exceptie: ecran pe mai multe firme: firmele vin din drepturile actorului (@ActorId, core.fn_UserCompanies), nu dintr-o singura firma.
     -- Configurare › Audit (02.01, 11; macheta 07h), doar citire. Se vad intrarile firmelor pe care utilizatorul are Core.Audit.View;
     -- intrarile fara firma (utilizatori, roluri, licenta, nomenclatoare comune) doar cu dreptul pe toate firmele.
     -- @From inclusiv, @To exclusiv (UTC). @Search e deja protejat pentru LIKE; cauta in Changes, in numele utilizatorului si Id-ul exact.

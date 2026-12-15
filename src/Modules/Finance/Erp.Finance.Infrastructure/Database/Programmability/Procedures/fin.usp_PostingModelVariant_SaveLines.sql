@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModelVariant_SaveLines
     @UserId      int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Inlocuieste liniile unei variante (C2 3.2): JSON [{component, filterVatCategory, filterOperationTypeCode, side, sign, accountKey,
     -- defaultAccountCode, copyDimensions, groupBy, descriptionTemplate}], numerotate in ordine. Contul implicit e un cont frunza al planului
     -- romanesc (51844); RowVersion pe varianta (51842). Notele scrise raman cum au fost; recontarea le reface la cerere (C2 4.6).

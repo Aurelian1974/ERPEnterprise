@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_AltMappingRequest_List
     @Top        int = 20
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Cererile de recalculare ale unui plan (cele mai noi intai) sau o cerere anume, ori cele deschise pentru job (@OpenOnly, cele mai vechi intai);
     -- apoi lunile sarite (inghetate) ale acestor cereri, ca ecranul sa le listeze (C1-A8).
     SET NOCOUNT ON;

@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_Role_Delete
     @RowVersion binary(8)
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Stergerea unui rol al clientului (02.01, 8): rolurile de sistem nu se sterg (50035), iar un rol atribuit unor
     -- utilizatori nu se sterge (50010). Permisiunile rolului se sterg odata cu el.
     SET NOCOUNT ON;

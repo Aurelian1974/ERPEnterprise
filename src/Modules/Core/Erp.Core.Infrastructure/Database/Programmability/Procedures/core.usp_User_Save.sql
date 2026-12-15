@@ -24,6 +24,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_Save
     @UserId             int
 AS
 BEGIN
+    -- SP-25, exceptie: firma vine in parametru cu alt nume (operatie intre firme sau pe nomenclator comun cu randuri ale firmei).
     -- Contul unui utilizator (02.01, 3.4; machetele 06b, 06c), in tranzactia comenzii. Trei tipuri:
     --   angajat: legat de o fisa activa de angajat; numele si emailul se copiaza din fisa (nu se editeaza pe utilizator);
     --   extern: tip acces, organizatie (partener), responsabil intern, motiv si perioada de valabilitate obligatorii (50013);

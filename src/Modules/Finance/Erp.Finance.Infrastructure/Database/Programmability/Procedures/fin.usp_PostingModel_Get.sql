@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PostingModel_Get
     @Id  int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Un model de contare cu toate variantele (si cele oprite) si liniile lor, cu codul contului implicit (macheta c2-03), cheile de cont
     -- si tipurile de documente.
     SET NOCOUNT ON;

@@ -5,6 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_GlAccountDimensionRule_Save
     @UserId     int
 AS
 BEGIN
+    -- SP-25, exceptie: firma vine in parametru cu alt nume (operatie intre firme sau pe nomenclator comun cu randuri ale firmei).
     -- Regulile de dimensiuni proprii ale contului (C1 3.2), inlocuite in bloc: JSON [{dimensionType, mode}] (0 interzis, 1 optional,
     -- 2 obligatoriu). Un cont nu face mai larga regula mostenita de la parinte (51813): obligatoriu ramane obligatoriu, interzis ramane interzis.
     SET NOCOUNT ON;

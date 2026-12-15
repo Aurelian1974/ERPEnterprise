@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE core.usp_UserRoleAssignment_Save
     @ModifiedBy  int
 AS
 BEGIN
+    -- SP-25, exceptie: administrare la nivelul instalarii sau al grupului (firme, utilizatori, plan alternativ): lucreaza peste firme prin definitie.
     -- Rolurile unui utilizator (02.01, 3.4; tab-ul „Roluri și firme”), salvate impreuna in tranzactia comenzii: lista primita
     -- inlocuieste atribuirile existente; un rol exclusiv (IsExclusive, 50087) nu se combina cu alt rol; cele pastrate isi pastreaza restrictiile pe dimensiuni. Un rol se atribuie pe un nod
     -- (deciziile din 21.11.2026): instalare (toate campurile NULL, doar rolul de sistem ADMIN: 50034), grup de firme

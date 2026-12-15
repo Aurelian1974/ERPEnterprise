@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE purch.usp_ImportReceipt_SaveCosts
     @Costs     nvarchar(max)
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Componentele costului NIR-ului de import (02.04 A6 3.2, 4.4): rescrise pe NIR, cu consumul liniilor de cost (DVI, facturi auxiliare). O linie de cost consumata
     -- de alt NIR sau de un CA e refuzata (53655). Costul unitar al liniilor = Σ componente / cantitatea acceptata; TVA-ul NIR-ului de import e 0 (e pe DVI).
     SET NOCOUNT ON;

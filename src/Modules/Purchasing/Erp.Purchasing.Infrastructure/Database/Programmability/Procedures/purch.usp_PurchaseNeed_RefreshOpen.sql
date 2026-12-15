@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseNeed_RefreshOpen
     @Id bigint
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Starea liniilor dupa comenzile generate (02.04 A2 4.3 pasul 5): linia cu tot restul consumat pe ORDER (activ sau in ciorna) sau inchisa nu mai e deschisa;
     -- necesarul cu toate liniile consumate se inchide.
     SET NOCOUNT ON;

@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE purch.usp_Rfq_RefreshStatus
     @RfqId bigint
 AS
 BEGIN
+    -- SP-25, exceptie: procedura interna: apelantul a filtrat documentul pe firma, in aceeasi tranzactie.
     -- Dupa comenzile din oferte (02.04 A2 3.4, 3.5): oferta acceptata cu toate liniile acceptate preluate pe ORDER se inchide; cererea atribuita cu toate ofertele
     -- acceptate inchise se inchide.
     SET NOCOUNT ON;

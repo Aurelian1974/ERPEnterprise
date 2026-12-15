@@ -149,8 +149,8 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
         return new ComparisonData(h.RfqId, h.Number, h.Status, h.EstimatedValueRon, h.DeliveryWarehouseId, ToDate(h.DeliveryDate), lines, quotes, quoteLines, awards);
     }
 
-    public Task<bool> HasOrdersAsync(long rfqId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<bool>(Command("purch.usp_Rfq_HasOrders", new { RfqId = rfqId }, ct));
+    public Task<bool> HasOrdersAsync(int companyId, long rfqId, CancellationToken ct) =>
+        session.Connection.ExecuteScalarAsync<bool>(Command("purch.usp_Rfq_HasOrders", new { CompanyId = companyId, RfqId = rfqId }, ct));
 
     public Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, decimal awardedValueRon, decimal? incumbentValueRon, int userId,
         CancellationToken ct) =>

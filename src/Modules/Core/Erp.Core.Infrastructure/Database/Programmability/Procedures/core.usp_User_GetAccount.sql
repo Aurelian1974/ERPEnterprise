@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE core.usp_User_GetAccount
     @Id int
 AS
 BEGIN
+    -- SP-25, exceptie: nomenclator al instalarii, comun firmelor; tabelele pe firma sunt citite numai pentru legaturi sau folosire in orice firma.
     -- Datele contului pentru actiunile de securitate si sincronizarea cu ids (02.01, 3.4): fara contul tehnic „system”.
     SET NOCOUNT ON;
 

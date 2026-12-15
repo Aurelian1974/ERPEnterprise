@@ -2,6 +2,7 @@ CREATE OR ALTER PROCEDURE intg.usp_AnafConnection_List
     @Id int = NULL
 AS
 BEGIN
+    -- SP-25, exceptie: conexiunile ANAF sunt ale instalarii; firmele legate se numara, nu se intorc.
     -- Conexiunile ANAF (02.14, 3.1) fara secrete (regula 2): doar daca exista secretul si token-urile, cu expirarile si firmele deservite.
     SET NOCOUNT ON;
 
