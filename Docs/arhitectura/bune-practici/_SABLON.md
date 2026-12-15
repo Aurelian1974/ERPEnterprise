@@ -14,6 +14,7 @@ Reguli legate: <fișiere sau ID-uri din alte fișiere, citate, nu repetate>
 
 ## SQL-16a — <enunțul regulii, o propoziție>
 Nivel: O
+Detalii: <textul complet al regulii, când enunțul nu îl cuprinde; opțional>
 Motiv: <o propoziție: ce se strică fără regulă>
 Sursă: <ID din SURSE.md, mai multe despărțite prin virgulă> | DECIZIE-PROPRIE: <motivul sau decizia, cu dată>
 Corect:   <exemplu scurt, din proiect dacă există>
@@ -27,6 +28,7 @@ Verificare: <analizor | regulă ESLint | test | script | manual la revizuire>
 | --- | --- |
 | Titlul blocului | `## <ID> — <enunț>`, cu linie lungă (—) între ID și enunț. O regulă pe bloc. |
 | `Nivel` | `O` (obligatoriu) sau `R` (recomandat), cu sensul din [index](BUNE_PRACTICI.md#cum-se-aplică). |
+| `Detalii` | Opțional: restul textului regulii, pe o singură linie, când enunțul dintr-o propoziție nu îl cuprinde. La migrare, textul vechi al regulii se păstrează aici neschimbat. |
 | `Motiv`, `Sursă`, `Verificare` | Obligatorii. `Corect` și `Greșit` se pun când regula are un exemplu de cod; exemplele lungi merg într-un bloc de cod sub câmp. |
 | `Sursă` | Numai ID-uri din [SURSE.md](SURSE.md), verificate, sau `DECIZIE-PROPRIE:` urmat de motiv ori de decizia lui Aurelian cu dată. O sursă `NEVERIFICAT` nu se citează. |
 | `Verificare` | Ce oprește încălcarea: numele analizorului, al regulii ESLint, al testului sau al scriptului. `manual la revizuire` numai când nimic automat nu o prinde. |

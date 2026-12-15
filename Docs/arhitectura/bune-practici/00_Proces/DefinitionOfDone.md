@@ -1,10 +1,19 @@
-# Bune practici · Checklist de revizuire
+# Bune practici · Când e gata o schimbare (checklist de revizuire)
 
-Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei schimbări de cod (`GIT-03`) și la validarea unui document de arhitectură. Bifează doar punctele atinse de schimbare; pentru textul complet al unei reguli deschide partea ei.
+Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea oricărui pas, la revizuirea unei schimbări de cod (`GIT-03`, [revizuirea](CodeReview.md)) și la validarea unui document de arhitectură. Fostul `CHECKLIST_REVIZUIRE.md`, mutat pe 15.12.2026; secțiunile lui 1 și 2 sunt acum 2 și 3.
 
-## 1. Pentru fiecare schimbare de cod
+## 1. Un pas e încheiat când
 
-**SQL** ([schema](SQL_SCHEMA.md), [proceduri](SQL_PROCEDURI.md), [migrații](SQL_MIGRATII.md))
+1. S-a făcut ce cere [cerința pasului](StepDefinition.md) și nimic în plus.
+2. Verificările au trecut: cea mai mică verificare care acoperă schimbarea, apoi cele din `build/eod.ps1` (`GIT-04`, [cum rulează](Verificari_Rulare.md)).
+3. Punctele atinse din secțiunea 2 sunt bifate; pentru un document, cele din secțiunea 3. Se bifează doar punctele atinse; textul complet al unei reguli e în partea ei.
+4. Abaterile sunt marcate ca [excepții](Exceptii.md).
+5. La un pas cu cod, [revizuirea](CodeReview.md) a dat `APROBAT`. Un pas numai de documentație nu trece prin agentul de revizuire.
+6. S-a livrat: commit, push pe `main` și `build/eod.ps1` ([`GIT-02`, `GIT-04`](Git_Livrare.md)), iar integrarea SQL de după push a fost urmărită și raportată.
+
+## 2. Pentru fiecare schimbare de cod
+
+**SQL** ([schema](../SQL_SCHEMA.md), [proceduri](../SQL_PROCEDURI.md), [migrații](../SQL_MIGRATII.md))
 
 - [ ] Schema nouă respectă denumirile, tipurile și cheile (`SQL-01`–`SQL-20`).
 - [ ] SQL-ul e scris pentru baza case sensitive: identificatori exacți, `COLLATE DATABASE_DEFAULT` în `#t`, unicitate pe `CodeKey`, căutare pe `NameSearch` (`SQL-21`–`SQL-25`, `NET-21`).
@@ -15,7 +24,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] Procedurile pe tabele pe firmă primesc `@CompanyId` și filtrează după el (`SP-25`).
 - [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`).
 
-**Backend** ([backend](BACKEND_NET.md))
+**Backend** ([backend](../BACKEND_NET.md))
 
 - [ ] Comanda are modul, permisiune și audit declarate; endpoint-ul e subțire (`NET-03`, `NET-04`).
 - [ ] Handler-ul nu conține SQL și nu deschide conexiuni; tot I/O-ul e asincron, cu `CancellationToken` (`NET-06`, `NET-07`, `NET-16`).
@@ -26,7 +35,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] Niciun ID literal de utilizator, firmă sau rol; utilizatorul vine din context sau din eveniment (`NET-23`).
 - [ ] Erorile de business au cod stabil și ajung ca ProblemDetails cu statusul corect (`NET-09`, `NET-10`).
 
-**Interfață** ([frontend](FRONTEND_REACT.md))
+**Interfață** ([frontend](../FRONTEND_REACT.md))
 
 - [ ] Orice salvare are feedback, fără flicker la reîncărcare (`UI-11`, `UI-12`).
 - [ ] Fișele nu pierd modificările nesalvate fără confirmare (`UI-18`).
@@ -34,7 +43,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] Sumele nu se calculează cu `number`; acțiunile se ascund sau se dezactivează după permisiuni (`UI-05`, `UI-07`).
 - [ ] Textele sunt în fișierul de traduceri; tipurile API sunt regenerate după o schimbare de contract (`UI-03`, `UI-06`).
 
-**Teste și securitate** ([teste](TESTE.md), [securitate](SECURITATE.md))
+**Teste și securitate** ([teste](../TESTE.md), [securitate](../SECURITATE.md))
 
 - [ ] Există teste pentru drumul bun, pentru fiecare eroare și pentru criteriile de acceptare atinse (`TST-01`, `TST-03`).
 - [ ] Nicio dată personală sau secret în jurnale, cod sau mesaje de eroare (`NET-18`, `SEC-02`).
@@ -42,18 +51,19 @@ Parte din [Bune practici](BUNE_PRACTICI.md). Se folosește la revizuirea unei sc
 - [ ] Datele personale se citesc cu permisiunea dedicată și cu jurnal; nicio dependență cu vulnerabilitate critică cunoscută (`SEC-03`, `SEC-04`).
 - [ ] Integrarea SQL a trecut pe baza case sensitive (`TST-09`, `GIT-04`).
 
-**Livrare** ([Git și CI](GIT_CI.md))
+**Livrare** ([Git și livrare](Git_Livrare.md))
 
 - [ ] Mesajul de commit e în română și începe cu modulul și partea atinsă (`GIT-02`).
-- [ ] Documentația direct afectată e actualizată, iar lista 
+- [ ] Documentația direct afectată e actualizată, iar lista „Rămase de făcut” a părții e la zi (`AGENTS.md`).
+- [ ] La un pas cu cod, raportul de revizuire are verdictul `APROBAT` ([revizuirea](CodeReview.md); de la pasul T9 din [plan](../PLAN-STANDARDE.md)).
 
-## 2. Pentru fiecare document de arhitectură
+## 3. Pentru fiecare document de arhitectură
 
 (Fostul „Bune practici 8.2”.)
 
-- [ ] Tabelele din secțiunea 7 (Schema SQL) respectă `SQL-01`–`SQL-25`; exemplele `CREATE TABLE` și procedurile respectă [șablonul de procedură](SQL_PROCEDURI.md#4-șablon-de-procedură).
+- [ ] Tabelele din secțiunea 7 (Schema SQL) respectă `SQL-01`–`SQL-25`; exemplele `CREATE TABLE` și procedurile respectă [șablonul de procedură](../SQL_PROCEDURI.md#4-șablon-de-procedură).
 - [ ] Contractele din secțiunea 6 respectă `NET-01`, `NET-05`, `NET-14`, `NET-15`.
-- [ ] Erorile de business ale modulului au sub-plaja de coduri SQL a fiecărei părți (din [plaja modulului](SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul)) și codurile stabile listate (`SP-04`, `NET-09`).
+- [ ] Erorile de business ale modulului au sub-plaja de coduri SQL a fiecărei părți (din [plaja modulului](../SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul)) și codurile stabile listate (`SP-04`, `NET-09`).
 - [ ] Vederile publicate pentru Raportare au prefixul `vw_` și sunt declarate ca contract (`SQL-05`).
 - [ ] Criteriile de acceptare pot fi testate automat (`TST-01`).
-- [ ] Abaterile de la Bune practici sunt scrise explicit, cu motiv ([cum se aplică](BUNE_PRACTICI.md#cum-se-aplică)).
+- [ ] Abaterile de la Bune practici sunt scrise explicit, cu motiv ([cum se aplică](../BUNE_PRACTICI.md#cum-se-aplică)).

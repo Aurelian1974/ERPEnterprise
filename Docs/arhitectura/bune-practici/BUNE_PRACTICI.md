@@ -16,9 +16,10 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 | [Backend .NET](BACKEND_NET.md) | `NET-01`–`NET-26` | Structura modulelor, MediatR, Dapper, erori, cod C#, exemplu complet | C#, proiecte .NET, contracte, endpoint-uri |
 | [Frontend React](FRONTEND_REACT.md) | `UI-01`–`UI-18` | Structură, date, formulare, comportamentul ecranelor, temă vizuală | TypeScript, React, CSS, Razor |
 | [Teste](TESTE.md) | `TST-01`–`TST-10` | Tipuri de teste, SQL real, collation în CI | Scrierea și rularea testelor |
-| [Git și CI](GIT_CI.md) | `GIT-01`–`GIT-06` | Ramuri, mesaje de commit, revizuire, CI, versiuni, kit | Commit, pull request, workflow-uri, livrare |
+| [Git și livrare](00_Proces/Git_Livrare.md) | `GIT-01`–`GIT-06` | Ramuri, mesaje de commit, revizuire, CI, versiuni, kit; rularea scripturilor e în [anexă](00_Proces/Verificari_Rulare.md) | Commit, pull request, workflow-uri, livrare |
 | [Securitate și GDPR](SECURITATE.md) | `SEC-01`–`SEC-07` | Intrări nesigure, secrete, date personale, dependențe, fișiere încărcate | Importuri, încărcări, date personale, dependențe |
-| [Checklist de revizuire](CHECKLIST_REVIZUIRE.md) | — | Verificările pentru o schimbare de cod și pentru un document de arhitectură | Revizuire (`GIT-03`), validarea unui document |
+| [Când e gata o schimbare](00_Proces/DefinitionOfDone.md) | — | Checklist-ul de revizuire: verificările pentru o schimbare de cod și pentru un document de arhitectură | Încheierea unui pas, revizuire (`GIT-03`), validarea unui document |
+| [Proces](00_Proces/CodeReview.md) | — | [Cerința unui pas](00_Proces/StepDefinition.md), [revizuirea](00_Proces/CodeReview.md) cu [severități](00_Proces/ReviewSeverity.md) și [raport](00_Proces/ReviewReport.md), [excepțiile](00_Proces/Exceptii.md), [limitele agenților](00_Proces/AgentBoundaries.md) | Începerea și revizuirea unui pas cu cod; marcarea unei abateri |
 
 Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [jurnalul modificărilor](CHANGELOG.md); bibliografia verificată, în [surse](SURSE.md); forma unei reguli în fișierele pe subiecte, în [șablon](_SABLON.md).
 
@@ -33,7 +34,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 03.12.2026 | Împărțirea pe părți și [revizuirea din 03.12.2026](CHANGELOG.md#revizuirea-din-03122026) (Claude) | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Revizuirea din 15.12.2026](CHANGELOG.md#revizuirea-din-15122026) (Claude): `NET-22`–`NET-24`, `SP-22`–`SP-24`, `SQL-16`, `MIG-04` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Revizuirea de formă și concordanță](CHANGELOG.md#revizuirea-de-formă-și-concordanță-din-15122026) (Claude), după [plan](PLAN-REVIZUIRE.md) | Regulile noi și precizările (`SP-25`, `NET-25`, `NET-26`, `TST-10`, `SEC-04`, `SEC-06`, `SEC-07`) validate de Aurelian, 15.12.2026; lucrul rămas e în plan |
-| 15.12.2026 | Restructurarea pe subiecte, după [plan](PLAN-STANDARDE.md): fundația (pasul T1: [șablonul regulii](_SABLON.md), [sursele](SURSE.md), [jurnalul modificărilor](CHANGELOG.md)); regulile rămân neschimbate și în părțile de mai sus până la migrarea fiecărei arii | În lucru |
+| 15.12.2026 | Restructurarea pe subiecte, după [plan](PLAN-STANDARDE.md): fundația (pasul T1: [șablonul regulii](_SABLON.md), [sursele](SURSE.md), [jurnalul modificărilor](CHANGELOG.md)); procesul (pasul T2: folderul `00_Proces`, cu `GIT-01`–`GIT-06` și checklist-ul mutate și cu revizuirea de către agent, propusă); regulile rămân neschimbate și în părțile de mai sus până la migrarea fiecărei arii | În lucru |
 
 ## Cum se aplică
 
@@ -48,8 +49,8 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 
 1. Documentele detaliate (02.01–02.15 și secțiunile 03–10) nu repetă aceste reguli; le referă prin identificator acolo unde contează (de exemplu: „schema respectă `SQL-01`–`SQL-20`”).
 2. Exemplele de cod și SQL din documente respectă regulile; un exemplu care nu le respectă e o greșeală de corectat.
-3. Orice abatere apare în documentul modulului, în secțiunea 7 (Schema SQL) sau 6 (Contracte), într-un rând „Abatere de la `SQL-xx`: ce, de ce, până când” (sau „Permanentă”).
-4. La validarea fiecărui document se verifică și conformitatea cu Bune practici ([checklist](CHECKLIST_REVIZUIRE.md#2-pentru-fiecare-document-de-arhitectură)).
+3. Orice abatere apare în documentul modulului, în secțiunea 7 (Schema SQL) sau 6 (Contracte), într-un rând „Abatere de la `SQL-xx`: ce, de ce, până când” (sau „Permanentă”). Abaterile din cod se marchează ca [excepții](00_Proces/Exceptii.md).
+4. La validarea fiecărui document se verifică și conformitatea cu Bune practici ([checklist](00_Proces/DefinitionOfDone.md#3-pentru-fiecare-document-de-arhitectură)).
 5. Regulile se modifică doar prin revizuire; o regulă nouă primește următorul număr liber al prefixului, în partea lui, iar o regulă retrasă își păstrează numărul, marcat „retrasă”, ca referințele vechi să rămână corecte. O parte nouă se adaugă în tabelul de mai sus.
 
 ## Corespondența cu secțiunile vechi
@@ -67,7 +68,7 @@ Documentele scrise înainte de 03.12.2026 trimit la secțiunile documentului uni
 | 4.5 Exemplu de caz de utilizare | [BACKEND_NET.md](BACKEND_NET.md#5-exemplu-de-caz-de-utilizare-complet), secțiunea 5 |
 | 5 Frontend | [FRONTEND_REACT.md](FRONTEND_REACT.md) |
 | 6 Teste | [TESTE.md](TESTE.md) |
-| 7.1 Git și revizuire | [GIT_CI.md](GIT_CI.md) |
+| 7.1 Git și revizuire | [00_Proces/Git_Livrare.md](00_Proces/Git_Livrare.md) (fostul `GIT_CI.md`) |
 | 7.2 Securitate și GDPR | [SECURITATE.md](SECURITATE.md) |
-| 8.1–8.2 Checklist | [CHECKLIST_REVIZUIRE.md](CHECKLIST_REVIZUIRE.md) |
+| 8.1–8.2 Checklist | [00_Proces/DefinitionOfDone.md](00_Proces/DefinitionOfDone.md), secțiunile 2–3 (fostul `CHECKLIST_REVIZUIRE.md`) |
 | 8.3 Plaje de coduri de eroare | [SQL_PROCEDURI.md](SQL_PROCEDURI.md#5-plaje-de-coduri-de-eroare-sql-per-modul), secțiunea 5 |

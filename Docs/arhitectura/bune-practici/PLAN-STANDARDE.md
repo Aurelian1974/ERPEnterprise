@@ -17,9 +17,14 @@ Plan de lucru cerut de Aurelian pe 15.12.2026, pornit de la propunerea lui (`Doc
 | DS2 | Identificatorii existenți se păstrează (`SQL-16` rămâne `SQL-16`); o regulă împărțită primește litere (`SQL-16a`), una nouă următorul număr liber al prefixului. Motiv: 2.432 de citări în depozit, în 873 de fișiere din `src` și 67 de documente. | Aurelian, 15.12.2026 |
 | DS3 | Specificațiile (Nucleu, documentele de modul) rămân sursa pentru domeniu; `05_ERP_Domain` cuprinde reguli scurte de cod și trimiteri la ele, nu o a doua descriere. | Aurelian, 15.12.2026 |
 | DS4 | Conținutul regulilor se mută, nu se rescrie: la migrare se schimbă numai forma. | Aurelian, 15.12.2026 |
-| DS5 | Bibliografia vine după migrare, în trei categorii: confirmare (se completează sursa), conflict (decide Aurelian), regulă nouă (numai dacă situația există în cod, marcată „propus”). Sursele care nu pot fi deschise rămân `NEVERIFICAT` și nu dau reguli. | Propusă de Claude, 15.12.2026; de confirmat (Î1) |
-| DS6 | Folderele noi stau în `Docs/arhitectura/bune-practici/`, iar `BUNE_PRACTICI.md` rămâne indexul (55 de linkuri din alte documente duc la el). | Propusă de Claude; de confirmat (Î2) |
-| DS7 | Livrarea rămâne cea validată pe 09.12.2026: commit, push pe `main` și `build/eod.ps1` la fiecare pas. Interdicția de `git push` și ramura separată din propunere nu se preiau. | Decizie existentă; propunerea o contrazice (Î3) |
+| DS5 | Bibliografia vine după migrare, în trei categorii: confirmare (se completează sursa), conflict (decide Aurelian), regulă nouă (numai dacă situația există în cod, marcată „propus”). Sursele care nu pot fi deschise rămân `NEVERIFICAT` și nu dau reguli. | Aurelian, 15.12.2026 |
+| DS6 | Folderele noi stau în `Docs/arhitectura/bune-practici/`, iar `BUNE_PRACTICI.md` rămâne indexul (55 de linkuri din alte documente duc la el). | Aurelian, 15.12.2026 |
+| DS7 | Livrarea rămâne cea validată pe 09.12.2026: commit, push pe `main` și `build/eod.ps1` la fiecare pas. Interdicția de `git push` și ramura separată din propunere nu se preiau. | Aurelian, 15.12.2026 |
+| DS8 | Revizuirea de către agent e poartă obligatorie înainte de commit pentru pașii cu cod; pașii numai de documentație nu trec prin ea. | Aurelian, 15.12.2026 |
+| DS9 | Excepția în cod păstrează forma existentă, generalizată la toate regulile: `<ID>, exceptie: <motiv>`. Cele 153 de comentarii `SP-25` rămân cum sunt. | Aurelian, 15.12.2026 |
+| DS10 | După migrare, scrierea în fișierele de reguli din `00_Proces`–`05_ERP_Domain` se interzice agenților din permisiuni; indexul, planurile și `CHANGELOG.md` rămân editabile. | Aurelian, 15.12.2026 |
+| DS11 | Cerința, diff-ul, jurnalul verificărilor și raportul de revizuire ale unui pas stau în `artifacts/review/<pas>/`, în afara Git; verdictul se trece în mesajul de commit. | Aurelian, 15.12.2026 |
+| DS12 | Fișierele cu o singură regulă se păstrează sau se unesc cu vecinul după bibliografia fiecărei arii. | Aurelian, 15.12.2026 |
 
 ## 3. Structura țintă
 
@@ -114,7 +119,7 @@ Total: `SQL` 25, `SP` 25, `MIG` 7, `NET` 26, `UI` 18, `TST` 10, `GIT` 6, `SEC` 7
 
 ### 5.2 Goluri
 
-- **Fișiere cu o singură regulă azi:** `Async`, `Types`, `ApiContracts`, `Fiscal_eFactura_SAFT`. Rămân dacă bibliografia sau codul le dau reguli; altfel se unesc cu vecinul (Î6).
+- **Fișiere cu o singură regulă azi:** `Async`, `Types`, `ApiContracts`, `Fiscal_eFactura_SAFT`. Rămân dacă bibliografia sau codul le dau reguli; altfel se unesc cu vecinul (DS12).
 - **Fișiere de domeniu fără regulă proprie:** `Audit_Trail`, `Document_Numbering`, `Concurrency`. Sunt hărți: ce reguli se aplică temei și unde e specificația. Regulile candidate scoase din cod se marchează `DE CONFIRMAT`.
 - **Conținut nou, fără echivalent:** cerința scrisă a pasului, severitățile, formatul raportului, agentul de revizuire, scriptul de pregătire, `SURSE.md`, câmpurile Motiv, Sursă, Corect/Greșit și Verificare pe fiecare regulă.
 
@@ -141,12 +146,12 @@ Total: `SQL` 25, `SP` 25, `MIG` 7, `NET` 26, `UI` 18, `TST` 10, `GIT` 6, `SEC` 7
 
 | Propunerea | Ce e validat | Tratare |
 | --- | --- | --- |
-| Fără `git push`, ramură separată, oprire după fiecare fază | Livrare pe `main` cu `eod.ps1`, fără confirmare (09.12.2026) | DS7, Î3 |
-| Agenții nu modifică standardele, `AGENTS.md`, `.claude/` | „Actualizează documentația direct afectată” (`AGENTS.md`) | Î5; nu se poate aplica înaintea migrării |
-| Excepția în cod: `EXCEPTIE <ID>: <motiv>` | 153 de comentarii `-- SP-25, exceptie: …`; abaterile de schemă în documentul modulului | Î4 |
+| Fără `git push`, ramură separată, oprire după fiecare fază | Livrare pe `main` cu `eod.ps1`, fără confirmare (09.12.2026) | DS7 |
+| Agenții nu modifică standardele, `AGENTS.md`, `.claude/` | „Actualizează documentația direct afectată” (`AGENTS.md`) | DS10, la pasul T8 |
+| Excepția în cod: `EXCEPTIE <ID>: <motiv>` | 153 de comentarii `-- SP-25, exceptie: …`; abaterile de schemă în documentul modulului | DS9 |
 | ID-uri `<ARIE>-<SUBIECT>-<NNN>` | ID-urile existente | DS2 |
 | `CLAUDE.md` cu o singură linie | `CLAUDE.md` cu harta și comenzile (DR2 din planul revizuirii) | Rămâne cum e |
-| Folder `Pasi/` în depozit, cu `diff.patch` și jurnale | `.claude/work/` și `artifacts/`, ignorate de Git | Î7 |
+| Folder `Pasi/` în depozit, cu `diff.patch` și jurnale | `.claude/work/` și `artifacts/`, ignorate de Git | DS11 |
 | Nivel `OBLIGATORIU`/`RECOMANDAT` | `O`/`R` | Rămâne `O`/`R` |
 
 ## 6. Pași
@@ -157,7 +162,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 | --- | --- | --- | --- |
 | T0 | Inventarul și acest plan | Nu | Făcut, 15.12.2026 |
 | T1 | Fundația: `_SABLON.md`, `SURSE.md` (sursele din propunere, fiecare redeschisă), `CHANGELOG.md` scos din index, `check-docs.ps1` adaptat la blocuri și subfoldere | Nu | Făcut, 15.12.2026: 21 de surse deschise (două adrese corectate), restul `NEVERIFICAT`; verificatorul citește ambele forme de regulă prin `build/DocsRules.psm1`, cu 10 teste Pester; cere la fiecare bloc Nivel, Motiv, Sursă cunoscută și Verificare și limitează fișierele pe subiecte la 150 de linii |
-| T2 | `00_Proces`: cele nouă fișiere; `GIT-01`–`GIT-06` și checklist-ul mutate | Nu (conținut nou numai pentru revizuire, după răspunsurile la Î3–Î7) | De făcut |
+| T2 | `00_Proces`: cele nouă fișiere; `GIT-01`–`GIT-06` și checklist-ul mutate | Nu (conținut nou numai pentru revizuire) | Făcut, 15.12.2026: `GIT_CI.md` și `CHECKLIST_REVIZUIRE.md` au dispărut; regulile `GIT` au textul vechi în câmpul „Detalii”, adăugat șablonului; procedurile de rulare din `GIT_CI.md` și `TESTE.md` sunt în anexa `Verificari_Rulare.md`; trimiterile din `AGENTS.md`, `CLAUDE.md`, instrucțiuni și skill-uri actualizate |
 | T3 | `01_SQLServer`: migrarea formei pentru `SQL`, `SP`, `MIG`; fișierele vechi dispar; linkurile și instrucțiunea SQL actualizate | Nu | De făcut |
 | T4 | `01_SQLServer`: confruntarea cu bibliografia (Sommarskog, ghidurile Microsoft, OWASP, DbUp); raport cu confirmări, conflicte, propuneri | Numai ce aprobă Aurelian | De făcut |
 | T5 | `02_CSharp`: migrare, apoi bibliografie (Fowler, Microsoft, RFC 9457) | La fel | De făcut |
@@ -170,19 +175,13 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 
 ## 7. Rămase de făcut
 
-- Pașii T2–T11.
+- Pașii T3–T11.
 - Din T1: actele fiscale (Codul fiscal art. 319, OMFP 2634/2015, RO_CIUS) sunt `NEVERIFICAT` în `SURSE.md`; se deschid la T7. Părțile 2–3 și anexele lui Sommarskog se deschid la T4.
-- Întrebările Î1–Î7 (secțiunea 8). T2 depinde de Î3–Î7; T3 (migrarea SQL) depinde numai de Î2.
+- Din T2: revizuirea, severitățile și cerința pasului sunt scrise, dar se aplică abia de la T9 (agentul și `build/prepare-review.ps1`); încadrările pe severități sunt propuse și se ajustează după T10. Interdicția de scriere în fișierele de reguli (DS10) se pune în permisiuni la T8.
+- Din T2: 30 de comentarii `eslint-disable` din interfață nu au motiv scris; forma excepției pentru regulile ESLint se stabilește la T6.
+- Din T2: punctul de checklist despre lista „Rămase de făcut” și pasul 9 din `erp-vertical-slice` erau trunchiate din 15.12.2026 (commitul `c7e173a6`, textul de după „iar lista” lipsea); au fost completate după regula din `AGENTS.md`. De confirmat de Aurelian că formularea e cea dorită.
 - `Docs/PLAN_Bune_practici.md` (propunerea inițială) rămâne în depozit până când Aurelian spune că se poate șterge.
 
 ## 8. Întrebări pentru Aurelian
 
-| Nr. | Întrebare | Recomandare |
-| --- | --- | --- |
-| Î1 | Confruntarea cu bibliografia se face cum descrie DS5? | Da |
-| Î2 | Folderele noi stau în `Docs/arhitectura/bune-practici/` sau în `Bune_practici/` la rădăcină? | În `Docs/arhitectura/bune-practici/` |
-| Î3 | Revizuirea de către agent e poartă obligatorie înainte de commit sau informativă? | Obligatorie pentru pașii cu cod, nu pentru documentație; livrarea rămâne pe `main` |
-| Î4 | Forma excepției în cod: cea existentă (`<ID>, exceptie: <motiv>`) generalizată la toate regulile, sau `EXCEPTIE <ID>: <motiv>`, cu rescrierea celor 153 de comentarii? | Cea existentă |
-| Î5 | După migrare, agenții mai pot modifica standardele (cu regula „numai prin revizuire validată”) sau scrierea se interzice din permisiuni? | Interdicție din permisiuni pentru `00_Proces`–`05_ERP_Domain`; indexul, planurile și `CHANGELOG.md` rămân editabile |
-| Î6 | Fișierele cu o singură regulă se păstrează sau se unesc cu vecinul? | Se decide după bibliografia fiecărei arii |
-| Î7 | Cerința și raportul de revizuire ale unui pas se păstrează în Git (`Pasi/`) sau în `artifacts/`, cu verdictul în mesajul de commit? | În `artifacts/`, cu verdictul în mesajul de commit |
+Niciuna deschisă. Î1–Î7 au primit răspuns pe 15.12.2026 (deciziile DS5–DS12).

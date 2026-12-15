@@ -4,7 +4,7 @@ applyTo: '**/*Tests*/**/*,**/tests/**/*,**/*.Tests.csproj,**/*.test.ts,**/*.test
 ---
 # Teste
 
-Surse: [Bune practici teste](../../Docs/arhitectura/bune-practici/TESTE.md) (`TST-01`-`TST-10`; serverele si rularea: sectiunile 2-3); criteriile din documentul modulului.
+Surse: [Bune practici teste](../../Docs/arhitectura/bune-practici/TESTE.md) (`TST-01`-`TST-10`); serverele si rularea: [anexa](../../Docs/arhitectura/bune-practici/00_Proces/Verificari_Rulare.md), sectiunile 3-4; criteriile din documentul modulului.
 
 - Leaga testele de criteriul atins, de exemplu `[Trait("Criteriu", "02.01-A2")]` sau `08-IA-04`. Adauga teste pentru comportamentul schimbat, nu pentru constante/framework.
 - xUnit pentru reguli pure; SQL Server real (Testcontainers, cu imaginea/colatia din `ERP_TEST_SQL_IMAGE`/`ERP_TEST_SQL_COLLATION` si `build/test-sql.ps1 -Server dev|ci|valeria`; la sfarsitul zilei `eod.ps1 -SqlTests`, sau `ERP_TEST_SQL_SERVER`, `TST-03`; pentru `Erp.Setup.Tests` serverul cere autentificarea mixtă și SQL Agent) pentru proceduri: drum bun si fiecare `THROW`. Baza CS `Latin1_General_100_CS_AS_SC_UTF8` pe server `SQL_Latin1_General_CP1_CS_AS` (serverele CI nu se folosesc, D33), aceleasi migratii ca la client.

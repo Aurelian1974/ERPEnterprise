@@ -17,7 +17,7 @@ Identifica modulul si scopul cerut. Citeste fisa lui, dependentele si sablonul d
 3. Specifica proprietarul fiecarei date, scope-ul firmei, invarianti, tranzactii/outbox/idempotenta, precizie, erori stabile si permisiuni. Nu crea copii locale ale serviciilor Nucleului.
 4. Refera regulile din [Bune practici](../../../Docs/arhitectura/bune-practici/BUNE_PRACTICI.md) prin ID; citeste numai partile atinse (tabelul de parti din index). Pentru SQL verifica inclusiv CS/CI, iar pentru fiscalitate cere surse oficiale actuale; marcheaza ceea ce nu este verificat.
 5. Defineste criterii masurabile si teste pe drum bun, refuz, concurenta/rollback unde conteaza. Nu inventa praguri obligatorii pornind de la propuneri.
-6. Foloseste [checklist-ul pentru documente](../../../Docs/arhitectura/bune-practici/CHECKLIST_REVIZUIRE.md), sectiunea 2. Prezinta contradictiile cu surse, nu le rezolva prin presupuneri. Pastreaza documentul propus/nevalidat pana la aprobarea explicita.
+6. Foloseste [checklist-ul pentru documente](../../../Docs/arhitectura/bune-practici/00_Proces/DefinitionOfDone.md), sectiunea 3. Prezinta contradictiile cu surse, nu le rezolva prin presupuneri. Pastreaza documentul propus/nevalidat pana la aprobarea explicita.
 7. Daca se cere editare, salveaza documentul in folderul modulului si actualizeaza indexul direct afectat; daca se cere numai analiza sau agentul este read-only, returneaza propunerea fara fisiere.
 
 ## Rezultat si limita

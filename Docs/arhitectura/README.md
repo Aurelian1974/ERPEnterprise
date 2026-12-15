@@ -12,7 +12,8 @@ arhitectura/
 │   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
 │   ├── SQL_SCHEMA.md · SQL_PROCEDURI.md · SQL_MIGRATII.md
 │   ├── BACKEND_NET.md · FRONTEND_REACT.md · TESTE.md
-│   └── GIT_CI.md · SECURITATE.md · CHECKLIST_REVIZUIRE.md
+│   ├── SECURITATE.md · SURSE.md · CHANGELOG.md
+│   └── 00_Proces/                     Git și livrare, checklist-ul, cerința și revizuirea unui pas, excepții
 ├── 00-schita/                         schița de arhitectură (punctul de plecare)
 │   ├── ARHITECTURA_ERP.md
 │   ├── harta-contextelor.png

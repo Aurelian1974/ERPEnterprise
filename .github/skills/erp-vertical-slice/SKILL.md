@@ -18,7 +18,7 @@ Cerinta trebuie sa identifice modulul, comportamentul si criteriile de acceptare
 6. Pastreaza contractul API/ProblemDetails; regenereaza clientul OpenAPI cu generatorul proiectului daca se schimba contractul. UI respecta precizia, permisiunile, starea documentului si macheta relevanta, fara reguli financiare independente.
 7. Adauga teste pentru criteriile afectate: succes/refuz, firme neautorizate, coliziune `RowVersion`, retrimitere, rollback/concurenta dupa caz. Nu crea teste nerelevante doar pentru acoperire.
 8. Ruleaza build/type-check/lint/testele tintite deja disponibile, apoi verifica diff-ul si documentatia dependenta. Pentru SQL foloseste server real cu collation-ul clientului. Raporteaza comenzile si rezultatele reale.
-9. Parcurge punctele atinse din [checklist](../../../Docs/arhitectura/bune-practici/CHECKLIST_REVIZUIRE.md), actualizeaza lista 
+9. Parcurge punctele atinse din [checklist](../../../Docs/arhitectura/bune-practici/00_Proces/DefinitionOfDone.md), actualizeaza lista „Ramase de facut” a partii si livreaza conform `AGENTS.md` (commit, push, `build/eod.ps1`).
 
 ## Iesire
 
