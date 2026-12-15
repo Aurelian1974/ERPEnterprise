@@ -14,7 +14,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Ce nu face un agent (Claude Code
 | Nu rulează migrații sau SQL distructiv pe altă bază decât cea de dezvoltare ori de test | Cerința lui Aurelian, 15.12.2026 |
 | Nu adaugă pachete NuGet sau npm fără aprobare | Cerința lui Aurelian, 15.12.2026 |
 | Nu rescrie istoricul Git (`push --force`, `rebase` pe `main`) | Cerința lui Aurelian, 15.12.2026 |
-| Nu modifică fișierele de reguli din `00_Proces`–`05_ERP_Domain` decât la o revizuire cerută; indexul, planurile și jurnalul modificărilor rămân editabile | Decizia DS10; se aplică din permisiuni la pasul T8, după migrare |
+| Nu modifică fișierele de reguli din `00_Proces`–`05_ERP_Domain` decât la o revizuire cerută; indexul, planurile și jurnalul modificărilor rămân editabile | Decizia DS10; în Claude Code scrierea e refuzată din permisiuni (`.claude/settings.json`), pentru ceilalți agenți prin [instrucțiunea de documentație](../../../../.github/instructions/documentation.instructions.md) |
 | Agentul de revizuire nu modifică nimic și nu rulează comenzi | [Revizuirea](CodeReview.md) |
 
 Ce rămâne permis fără confirmare: commit, push pe `main` și `build/eod.ps1` la terminarea fiecărui pas (permisiunea din 09.12.2026, decizia DS7), și actualizarea documentației direct afectate, în afara fișierelor de reguli.

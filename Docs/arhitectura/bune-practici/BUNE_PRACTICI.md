@@ -6,7 +6,7 @@ Acest document strânge regulile de scriere pentru tot codul ERP-ului: baza de d
 
 ## Părțile documentului
 
-Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește doar partea atinsă de lucrare**, nu toate.
+Regulile sunt împărțite pe subiecte, în fișiere de cel mult 150 de linii, în folderele `00_Proces`–`05_ERP_Domain`. **Se citește doar fișierul atins de lucrare**, nu toate; o regulă se găsește căutând `## <ID>`. Agenții nu scriu în aceste fișiere decât la o revizuire cerută ([limitele agenților](00_Proces/AgentBoundaries.md), decizia DS10).
 
 | Parte | Prefix | Conține | Se citește când lucrezi la |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Regulile sunt împărțite pe domenii, într-un fișier per parte. **Se citește
 
 Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [jurnalul modificărilor](CHANGELOG.md); bibliografia verificată, în [surse](SURSE.md); forma unei reguli în fișierele pe subiecte, în [șablon](_SABLON.md).
 
-[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md) , [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md) și [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md), (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
+[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md), [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md), [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) și [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md) (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
 
 ## Stare și istoric
 
