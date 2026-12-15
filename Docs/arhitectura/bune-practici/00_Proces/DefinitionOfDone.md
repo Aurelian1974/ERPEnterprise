@@ -24,7 +24,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 - [ ] Procedurile pe tabele pe firmă primesc `@CompanyId` și filtrează după el (`SP-25`).
 - [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`).
 
-**Backend** ([backend](../BACKEND_NET.md))
+**Backend** ([structură](../02_CSharp/Architecture.md), [acces la date](../02_CSharp/DataAccess.md), [endpoint-uri](../02_CSharp/Api_Endpoints.md), [erori](../02_CSharp/ErrorHandling_Logging.md))
 
 - [ ] Comanda are modul, permisiune și audit declarate; endpoint-ul e subțire (`NET-03`, `NET-04`).
 - [ ] Handler-ul nu conține SQL și nu deschide conexiuni; tot I/O-ul e asincron, cu `CancellationToken` (`NET-06`, `NET-07`, `NET-16`).
@@ -43,7 +43,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 - [ ] Sumele nu se calculează cu `number`; acțiunile se ascund sau se dezactivează după permisiuni (`UI-05`, `UI-07`).
 - [ ] Textele sunt în fișierul de traduceri; tipurile API sunt regenerate după o schimbare de contract (`UI-03`, `UI-06`).
 
-**Teste și securitate** ([teste](../TESTE.md), [securitate](../SECURITATE.md))
+**Teste și securitate** ([teste](../02_CSharp/Testing.md), [securitate](../02_CSharp/Security.md))
 
 - [ ] Există teste pentru drumul bun, pentru fiecare eroare și pentru criteriile de acceptare atinse (`TST-01`, `TST-03`).
 - [ ] Nicio dată personală sau secret în jurnale, cod sau mesaje de eroare (`NET-18`, `SEC-02`).

@@ -12,8 +12,8 @@ arhitectura/
 │   ├── BUNE_PRACTICI.md               ← indexul părților și cum se aplică
 │   ├── 01_SQLServer/                  denumiri, tipuri, chei, indecși, collation, interogări, proceduri, tranzacții și erori, migrații, securitate
 │   ├── 05_ERP_Domain/                 reguli de domeniu peste SQL, backend și interfață (în lucru)
-│   ├── BACKEND_NET.md · FRONTEND_REACT.md · TESTE.md
-│   ├── SECURITATE.md · SURSE.md · CHANGELOG.md
+│   ├── 02_CSharp/                     structură, endpoint-uri, acces la date, erori și jurnale, cod asincron, securitate, teste
+│   ├── FRONTEND_REACT.md · SURSE.md · CHANGELOG.md
 │   └── 00_Proces/                     Git și livrare, checklist-ul, cerința și revizuirea unui pas, excepții
 ├── 00-schita/                         schița de arhitectură (punctul de plecare)
 │   ├── ARHITECTURA_ERP.md

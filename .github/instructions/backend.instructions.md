@@ -4,7 +4,7 @@ applyTo: '**/*.cs,**/*.csproj,**/*.props,**/*.razor,**/*.cshtml'
 ---
 # Backend
 
-Surse: [Bune practici backend](../../Docs/arhitectura/bune-practici/BACKEND_NET.md) (`NET-01`-`NET-26`), [securitate](../../Docs/arhitectura/bune-practici/SECURITATE.md) (`SEC-*`); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunile 4-6.
+Surse: [02_CSharp](../../Docs/arhitectura/bune-practici/02_CSharp/Architecture.md) (`NET-01`-`NET-26`: `Architecture`, `Api_Endpoints`, `DataAccess`, `ErrorHandling_Logging`, `Async`; o regula se gaseste cautand `## <ID>`), [securitate](../../Docs/arhitectura/bune-practici/02_CSharp/Security.md) (`SEC-*`), [bani](../../Docs/arhitectura/bune-practici/05_ERP_Domain/Money_Rounding.md) si [timp/text](../../Docs/arhitectura/bune-practici/05_ERP_Domain/Localization.md); [Nucleu](../../Docs/arhitectura/02-module-principale/01-nucleu/NUCLEU.md), sectiunile 4-6.
 
 - Proiecte `Erp.<Modul>.Contracts`, `.Domain`, `.Application`, `.Infrastructure`, `.Api`; organizare vertical slice. Nu aplica mecanic acest sablon proiectelor tehnice Auth/Setup/Shared.
 - Endpoint-uri subtiri -> MediatR. `Application` nu contine SQL/Dapper; handler-ele folosesc interfete de store/query, implementate in `Infrastructure`, cu `IDbSession` comun.

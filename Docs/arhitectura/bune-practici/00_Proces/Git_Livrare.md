@@ -3,7 +3,7 @@
 Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo.
 
 - Se aplică la: commit, pull request, CI (`.github/workflows`), livrare și kit.
-- Reguli legate: [teste](../TESTE.md), [când e gata o schimbare](DefinitionOfDone.md), [revizuirea](CodeReview.md). Cum rulează scripturile și deciziile din spatele regulilor: [anexa de rulare](Verificari_Rulare.md), secțiunile 1 și 2.
+- Reguli legate: [teste](../02_CSharp/Testing.md), [când e gata o schimbare](DefinitionOfDone.md), [revizuirea](CodeReview.md). Cum rulează scripturile și deciziile din spatele regulilor: [anexa de rulare](Verificari_Rulare.md), secțiunile 1 și 2.
 
 Regulile `GIT-01`–`GIT-06` au fost mutate pe 15.12.2026 din `GIT_CI.md`, cu textul neschimbat (în „Detalii”, unde enunțul nu îl cuprinde).
 

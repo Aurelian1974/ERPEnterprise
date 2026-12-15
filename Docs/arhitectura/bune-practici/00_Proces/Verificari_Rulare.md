@@ -1,6 +1,6 @@
 # Bune practici · Cum rulează verificările și testele (anexă)
 
-Parte din [Bune practici](../BUNE_PRACTICI.md). Nu are reguli: descrie ce fac acum scripturile de livrare și de test. La o schimbare a lor se actualizează această anexă, nu textul regulilor [`GIT-04`, `GIT-06`](Git_Livrare.md) și [`TST-03`, `TST-08`](../TESTE.md). Mutată pe 15.12.2026 din `GIT_CI.md` (secțiunile 2–3) și `TESTE.md` (secțiunile 2–3), fără schimbări de conținut.
+Parte din [Bune practici](../BUNE_PRACTICI.md). Nu are reguli: descrie ce fac acum scripturile de livrare și de test. La o schimbare a lor se actualizează această anexă, nu textul regulilor [`GIT-04`, `GIT-06`](Git_Livrare.md) și [`TST-03`, `TST-08`](../02_CSharp/Testing.md). Mutată pe 15.12.2026 din `GIT_CI.md` (secțiunile 2–3) și `TESTE.md` (secțiunile 2–3), fără schimbări de conținut.
 
 Trimiteri scurte: „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md).
 

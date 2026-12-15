@@ -1,6 +1,6 @@
 # Bune practici · Frontend React și TypeScript (`UI-`)
 
-Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la cod TypeScript/React, CSS și pagini Razor din `src/Web/erp-web` și `/account/*`. Reguli legate: [backend](BACKEND_NET.md) (`NET-10`, `NET-11`), [securitate](SECURITATE.md) (`SEC-01`).
+Parte din [Bune practici](BUNE_PRACTICI.md): nivelurile **O**/**R**, abaterile și modul de modificare sunt descrise acolo. Se citește la cod TypeScript/React, CSS și pagini Razor din `src/Web/erp-web` și `/account/*`. Reguli legate: backend (`NET-10` în [endpoint-uri](02_CSharp/Api_Endpoints.md), `NET-11` în [erori](02_CSharp/ErrorHandling_Logging.md)), [securitate](02_CSharp/Security.md) (`SEC-01`).
 
 Trimiteri scurte: „02.01” = [Nucleu](../02-module-principale/01-nucleu/NUCLEU.md); „10” = [Interfață și temă vizuală](../10-interfata-tema/INTERFATA_TEMA.md).
 

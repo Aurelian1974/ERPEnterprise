@@ -4,7 +4,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md): nivelurile **O**/**R**, abateril
 
 - Se aplică la: login-uri și roluri, coloane cu date personale, tabele de audit și jurnale fiscale.
 - Versiune țintă: SQL Server 2022+
-- Reguli legate: [securitate și GDPR în cod](../SECURITATE.md) (`SEC-01`–`SEC-07`), SQL dinamic (`SP-06`), izolarea pe firmă (`SP-25`), secretele din configurare (`NET-17`).
+- Reguli legate: [securitate și GDPR în cod](../02_CSharp/Security.md) (`SEC-01`–`SEC-07`), SQL dinamic (`SP-06`), izolarea pe firmă (`SP-25`), secretele din configurare (`NET-17`).
 
 Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NUCLEU.md); „07” = [Stack tehnologic](../../07-stack-tehnologic/STACK_TEHNOLOGIC.md); „08” = [Instalare și actualizare](../../08-instalare-actualizare/INSTALARE_ACTUALIZARE.md). Regulile au fost mutate pe 15.12.2026 din `SQL_PROCEDURI.md`, cu textul neschimbat în „Detalii”; sursele din bibliografie au fost adăugate la pasul T4, unde confirmă regula ([raport](../RAPORT-BIBLIOGRAFIE-SQL.md)).
 
