@@ -80,8 +80,8 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 
 | # | Punct | Sursă | Stare |
 | --- | --- | --- | --- |
-| R30 | NC8 moștenit de la familia de articole; `ItemTradeInfo` pe articol în documentele de achiziție | Achiziții §5, A6 | De făcut |
-| R31 | Înlocuitorii aprobatorilor și retrimiterea aprobărilor (`ApprovalReminderHours`); e-mailurile de mulțumire și de anulare; notificarea la termenul de răspuns | Achiziții §5, A2 | De făcut |
+| R30 | NC8 moștenit de la familia de articole; `ItemTradeInfo` pe articol în documentele de achiziție | Achiziții §5, A6 | Făcut (era deja în cod: Nucleu A3, 06.12.2026; constatat la 16.12.2026, planul Achizițiilor adus la zi) |
+| R31 | Înlocuitorii aprobatorilor și retrimiterea aprobărilor (`ApprovalReminderHours`); e-mailurile de mulțumire și de anulare; notificarea la termenul de răspuns | Achiziții §5, A2 | Făcut (era deja în cod: înlocuitori, reamintiri, e-mailuri, notificarea termenului; constatat la 16.12.2026, planul Achizițiilor adus la zi) |
 | R32 | `NeedDefaultWarehouseScope` în setările de achiziții; alegerea liniilor de cost din liste | Achiziții §5 | De făcut |
 | R33 | Nodurile din Stocuri și Finanțe pe drumul documentului; adâncimea 12 | Achiziții §5, A7 | De făcut |
 | R34 | Evenimentele `RetragereValidata` și `LotStareSchimbata` în nota de calitate a furnizorului | Achiziții §5, A7 | De făcut |
