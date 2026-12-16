@@ -1,3 +1,4 @@
+import { addDecimals, compareDecimals, negateDecimal, subtractDecimals } from '../format/money';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { fileToBase64 } from '../api/download';
@@ -57,8 +58,8 @@ export function CountFinalizePage() {
     );
   };
   const checks = c !== undefined && s !== undefined ? finalizeChecks(c, s, c.minutesFileId != null) : [];
-  const minusRows = rows.filter((d) => Number(d.diffQty) < 0 && Number(d.diffQty) + Number(d.lotCorrectionQty) < 0);
-  const plusRows = rows.filter((d) => Number(d.diffQty) > 0 && Number(d.diffQty) - Number(d.lotCorrectionQty) > 0);
+  const minusRows = rows.filter((d) => Number(d.diffQty) < 0 && compareDecimals(addDecimals(d.diffQty, d.lotCorrectionQty)) < 0);
+  const plusRows = rows.filter((d) => Number(d.diffQty) > 0 && compareDecimals(subtractDecimals(d.diffQty, d.lotCorrectionQty)) > 0);
   const lotRows = rows.filter((d) => Number(d.diffQty) < 0 && Number(d.lotCorrectionQty) > 0);
 
   return (
@@ -169,14 +170,14 @@ export function CountFinalizePage() {
                   {minusRows.length > 0 && (
                     <tr>
                       <td>{c.differenceNumber ?? 'DI'}</td>
-                      <td>{`COUNT_MINUS: ${minusRows.map((d) => `${d.variantCode} ${qtyToRo(String(-Number(d.diffQty) - Number(d.lotCorrectionQty)))}`).join(', ')}`}</td>
+                      <td>{`COUNT_MINUS: ${minusRows.map((d) => `${d.variantCode} ${qtyToRo(negateDecimal(addDecimals(d.diffQty, d.lotCorrectionQty)))}`).join(', ')}`}</td>
                       <td className="num">{`−${money(s.summary.minusValue)}`}</td>
                     </tr>
                   )}
                   {plusRows.length > 0 && (
                     <tr>
                       <td>{c.differenceNumber ?? 'DI'}</td>
-                      <td>{`COUNT_PLUS: ${plusRows.map((d) => `${d.variantCode} ${qtyToRo(String(Number(d.diffQty) - Number(d.lotCorrectionQty)))}`).join(', ')}`}</td>
+                      <td>{`COUNT_PLUS: ${plusRows.map((d) => `${d.variantCode} ${qtyToRo(subtractDecimals(d.diffQty, d.lotCorrectionQty))}`).join(', ')}`}</td>
                       <td className="num">{`+${money(s.summary.plusValue)}`}</td>
                     </tr>
                   )}
@@ -191,7 +192,7 @@ export function CountFinalizePage() {
                     <tr key={p.person}>
                       <td>ImputareInventar</td>
                       <td>{p.person}</td>
-                      <td className="num">{money(p.amount + p.vat)}</td>
+                      <td className="num">{money(p.total)}</td>
                     </tr>
                   ))}
                 </tbody>

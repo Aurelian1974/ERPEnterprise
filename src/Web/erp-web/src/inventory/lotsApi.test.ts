@@ -77,7 +77,7 @@ describe('loturile (02.05, S4.5)', () => {
       lot({ lotId: 2, qtyOnHand: '1920', status: LotStatus.Quarantine }),
       lot({ lotId: 3, qtyOnHand: '10', daysLeft: -2 }),
     ]);
-    expect(totals).toEqual({ qty: 2410, lots: 3, available: 480 });
+    expect(totals).toEqual({ qty: '2410', lots: 3, available: '480' });
   });
 
   it('acțiunea propusă la expirare depinde de tipul termenului și de zilele rămase', () => {
@@ -150,8 +150,8 @@ describe('loturile (02.05, S4.5)', () => {
       },
     ];
     expect(groupCustomers(customers)).toEqual([
-      { partnerId: 7, name: 'Mega', documents: 2, qty: 3000, last: '2026-11-21' },
-      { partnerId: 8, name: 'Hotel', documents: 1, qty: 960, last: '2026-11-20' },
+      { partnerId: 7, name: 'Mega', documents: 2, qty: '3000', last: '2026-11-21' },
+      { partnerId: 8, name: 'Hotel', documents: 1, qty: '960', last: '2026-11-20' },
     ]);
     expect(recallOutcomeLabel(null)).toBe('inv.recall.outcome.pending');
 
@@ -162,9 +162,9 @@ describe('loturile (02.05, S4.5)', () => {
       move({ movementId: 4, qtyBase: '-20', partnerId: 8, partnerName: 'Hotel', sourceDocumentNumber: 'FV 9' }),
     ];
     expect(traceCustomers(forward).map((c) => [c.name, c.qty])).toEqual([
-      ['Mega Retail SRL', 25],
-      ['Hotel', 20],
+      ['Mega Retail SRL', '25'],
+      ['Hotel', '20'],
     ]);
-    expect(deliveredSummary(forward)).toEqual({ received: 100, delivered: 45, customers: 2 });
+    expect(deliveredSummary(forward)).toEqual({ received: '100', delivered: '45', customers: 2 });
   });
 });

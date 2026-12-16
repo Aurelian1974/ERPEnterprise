@@ -1,3 +1,4 @@
+import { sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -113,15 +114,15 @@ export function settlementParts(d: CountDifference): { key: TextKey; qty: string
   return parts.filter((p) => Number(p.qty) > 0);
 }
 
-/** Totalul imputat pe persoane (valoare + TVA), cu numerele invariante ale serverului. */
-export function imputationTotals(rows: readonly Imputation[]): { person: string; amount: number; vat: number }[] {
-  const byPerson = new Map<string, { amount: number; vat: number }>();
+/** Totalul imputat pe persoane (valoare, TVA si totalul lor), adunat exact. */
+export function imputationTotals(rows: readonly Imputation[]): { person: string; amount: string; vat: string; total: string }[] {
+  const byPerson = new Map<string, { amount: string; vat: string }>();
   for (const r of rows) {
     const key = r.personName ?? '—';
-    const current = byPerson.get(key) ?? { amount: 0, vat: 0 };
-    byPerson.set(key, { amount: current.amount + Number(r.amount), vat: current.vat + Number(r.vatAmount) });
+    const current = byPerson.get(key);
+    byPerson.set(key, { amount: sumAmounts([current?.amount, r.amount]), vat: sumAmounts([current?.vat, r.vatAmount]) });
   }
-  return [...byPerson.entries()].map(([person, v]) => ({ person, amount: Math.round(v.amount * 100) / 100, vat: Math.round(v.vat * 100) / 100 }));
+  return [...byPerson.entries()].map(([person, v]) => ({ person, ...v, total: sumAmounts([v.amount, v.vat]) }));
 }
 
 /** Verificarile finalizarii (macheta s6-05), din stabilire si din fisa inventarului. */

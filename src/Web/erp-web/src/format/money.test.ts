@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isDecimalText,
   absDecimal,
   addDecimals,
   amountSign,
@@ -53,6 +54,14 @@ describe('adunări și scăderi exacte cu oricâte zecimale (R10)', () => {
   it('refuză un text care nu e număr', () => {
     expect(() => addDecimals('1,5')).toThrow();
     expect(() => compareDecimals('1e3')).toThrow();
+  });
+});
+
+describe('textul tastat (R10)', () => {
+  it('recunoaște numai un număr zecimal complet, cu care adunările nu aruncă', () => {
+    expect(['2.5', ' 12 ', '-3', '0.10000000000000', '.5'].map(isDecimalText)).toEqual([true, true, true, true, true]);
+    expect(addDecimals('.5', '-.25')).toBe('0.25');
+    expect(['', '.', '2.', '2a', '1,5', '0.12345678901', null, undefined].map(isDecimalText)).toEqual([false, false, false, false, false, false, false, false]);
   });
 });
 

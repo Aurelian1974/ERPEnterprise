@@ -1,3 +1,4 @@
+import { addDecimals } from '../format/money';
 import { useState } from 'react';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -48,12 +49,12 @@ export function ExpiriesPage() {
         <div className="tile warn">
           <span className="tile-label">{t('inv.exp.soon', { days })}</span>
           <strong>{t('inv.exp.lots', { count: new Set(soon.map((r) => r.lotId)).size })}</strong>
-          <span className="muted small">{t('inv.exp.pieces', { qty: qtyToRo(soon.reduce((s, r) => s + Number(r.qtyOnHand), 0)) })}</span>
+          <span className="muted small">{t('inv.exp.pieces', { qty: qtyToRo(addDecimals(...soon.map((r) => r.qtyOnHand))) })}</span>
         </div>
         <div className="tile bad">
           <span className="tile-label">{t('inv.exp.expired')}</span>
           <strong>{t('inv.exp.lots', { count: new Set(expired.map((r) => r.lotId)).size })}</strong>
-          <span className="muted small">{t('inv.exp.pieces', { qty: qtyToRo(expired.reduce((s, r) => s + Number(r.qtyOnHand), 0)) })}</span>
+          <span className="muted small">{t('inv.exp.pieces', { qty: qtyToRo(addDecimals(...expired.map((r) => r.qtyOnHand))) })}</span>
         </div>
       </div>
       <section className="card">

@@ -78,12 +78,12 @@ describe('availabilityTotals', () => {
       inTransitIn,
     });
     expect(availabilityTotals([row('9600', '0', '1200', '8400', '0', '0'), row('5760', '1920', '3840', '0', '240', '1200')])).toEqual({
-      onHand: 15360,
-      unavailable: 1920,
-      reserved: 5040,
-      available: 8400,
-      waiting: 240,
-      inTransit: 1200,
+      onHand: '15360',
+      unavailable: '1920',
+      reserved: '5040',
+      available: '8400',
+      waiting: '240',
+      inTransit: '1200',
     });
   });
 });

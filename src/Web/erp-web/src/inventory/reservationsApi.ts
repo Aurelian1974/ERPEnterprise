@@ -1,3 +1,4 @@
+import { addDecimals } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -81,14 +82,14 @@ export const sourceLabel = (r: Pick<ReservationItem, 'sourceModule' | 'sourceDoc
 
 /** Totalurile disponibilului pe gestiuni (cardurile machetei s5-01), cu numerele invariante ale serverului. */
 export function availabilityTotals(rows: readonly AvailabilityRow[]): {
-  onHand: number;
-  unavailable: number;
-  reserved: number;
-  available: number;
-  waiting: number;
-  inTransit: number;
+  onHand: string;
+  unavailable: string;
+  reserved: string;
+  available: string;
+  waiting: string;
+  inTransit: string;
 } {
-  const sum = (pick: (r: AvailabilityRow) => string) => rows.reduce((s, r) => s + Number(pick(r)), 0);
+  const sum = (pick: (r: AvailabilityRow) => string) => addDecimals(...rows.map(pick));
   return {
     onHand: sum((r) => r.onHand),
     unavailable: sum((r) => r.unavailable),

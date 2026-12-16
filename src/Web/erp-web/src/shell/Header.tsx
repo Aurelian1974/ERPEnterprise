@@ -30,7 +30,7 @@ export function initials(name: string): string {
     .filter((part) => part.length > 0);
   const first = parts[0]?.charAt(0) ?? '';
   const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? '') : '';
-  return (first + last).toLocaleUpperCase('ro-RO') || '?';
+  return `${first}${last}`.toLocaleUpperCase('ro-RO') || '?';
 }
 
 function onUserAction(args: MenuEventArgs): void {

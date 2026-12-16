@@ -1,3 +1,4 @@
+import { addDecimals, compareDecimals, isDecimalText, subtractDecimals } from '../format/money';
 import { useState } from 'react';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -37,7 +38,8 @@ export function LotProposalPage() {
   const lots = useLots(variant?.id, warehouse, '');
   const allocations = proposal.data ?? [];
   const rows = warehouse === undefined || variant === undefined ? [] : (lots.data ?? []).filter((l) => l.warehouseId === warehouse && Number(l.qtyOnHand) > 0);
-  const proposed = allocations.reduce((s, a) => s + Number(a.qtyBase), 0);
+  const proposed = addDecimals(...allocations.map((a) => a.qtyBase));
+  const missing = isDecimalText(qtyApi) ? subtractDecimals(qtyApi, proposed) : '0';
 
   return (
     <div className="page wide">
@@ -132,14 +134,12 @@ export function LotProposalPage() {
                   <strong>{t('inv.prop.total')}</strong>
                 </td>
                 <td className="num">
-                  <strong>{qtyToRo(rows.reduce((s, l) => s + Number(l.qtyOnHand), 0))}</strong>
+                  <strong>{qtyToRo(addDecimals(...rows.map((l) => l.qtyOnHand)))}</strong>
                 </td>
                 <td className="num">
                   <strong>{qtyToRo(proposed)}</strong>
                 </td>
-                <td>
-                  {proposed < Number(qtyApi || 0) ? <span className="pill bad">{t('inv.prop.short', { qty: qtyToRo(Number(qtyApi) - proposed) })}</span> : null}
-                </td>
+                <td>{compareDecimals(missing) > 0 ? <span className="pill bad">{t('inv.prop.short', { qty: qtyToRo(missing) })}</span> : null}</td>
               </tr>
             )}
           </tbody>

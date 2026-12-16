@@ -1,3 +1,4 @@
+import { addDecimals } from '../format/money';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { formatLongDate } from '../format/date';
@@ -24,7 +25,7 @@ export function ProjectedAvailabilityPage() {
   const projected = useProjected(warehouse, variant?.id, days);
   const view = projected.data;
   const shown = view === undefined ? [] : projectedDaysToShow(view);
-  const sum = (pick: (d: { incoming: string; outgoing: string }) => string) => (view?.days ?? []).reduce((s, d) => s + Number(pick(d)), 0);
+  const sum = (pick: (d: { incoming: string; outgoing: string }) => string) => addDecimals(...(view?.days ?? []).map(pick));
 
   return (
     <div className="page wide">

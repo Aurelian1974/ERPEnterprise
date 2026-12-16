@@ -1,3 +1,4 @@
+import { addDecimals } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
@@ -68,7 +69,7 @@ export function StockAtDatePage() {
   const [custody, setCustody] = useState(false);
   const rows = useStockAtDate(atDate, warehouse, variant?.id, byLot, custody);
   const data = rows.data ?? [];
-  const total = data.reduce((s, r) => s + Number(r.value ?? 0), 0);
+  const total = addDecimals(...data.map((r) => r.value));
   const hasValues = data.some((r) => r.value != null);
 
   const exportCsv = () =>
@@ -188,7 +189,7 @@ export function StockIntervalPage({ balance = false }: { readonly balance?: bool
   const rows = useStockInterval(from, to, warehouse, variant?.id, level, custody);
   const data = rows.data ?? [];
   const hasValues = data.some((r) => r.closingValue != null);
-  const sum = (pick: (r: (typeof data)[number]) => string | null | undefined) => data.reduce((s, r) => s + Number(pick(r) ?? 0), 0);
+  const sum = (pick: (r: (typeof data)[number]) => string | null | undefined) => addDecimals(...data.map(pick));
   const title: TextKey = balance ? 'menu.stockBalance' : 'menu.stockInterval';
 
   const exportCsv = () =>

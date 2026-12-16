@@ -57,8 +57,12 @@ export const decimalOrNull = (value: number | null | undefined): string | null =
 // ---------- Adunari si scaderi exacte pe texte zecimale (R10): cantitati, preturi si sume cu oricate zecimale ----------
 // Numai adunare, scadere si comparatie, care nu rotunjesc. Inmultirile, procentele si rotunjirile raman pe server (camp sau previzualizare).
 
-const DECIMAL = /^(-)?(\d+)(?:\.(\d+))?$/;
+const DECIMAL = /^(-)?(\d+|(?=\.\d))(?:\.(\d+))?$/;
 const SCALE = 10;
+
+/** Textul tastat e un numar zecimal intreg scris („2.5” sau „.5”, nu „2.” sau „2a”): se verifica inaintea adunarilor, care refuza cu exceptie un text gresit. */
+export const isDecimalText = (value: string | null | undefined): value is string =>
+  value != null && (DECIMAL.exec(value.trim())?.[3] ?? '').replace(/0+$/, '').length <= SCALE && DECIMAL.test(value.trim());
 
 function toUnits(value: string): bigint {
   const m = DECIMAL.exec(value.trim());

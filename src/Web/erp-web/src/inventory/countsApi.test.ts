@@ -115,7 +115,7 @@ describe('settlement helpers', () => {
       { id: 1, personName: 'Andreea Pop', amount: '8.36', vatAmount: '0.92' },
       { id: 2, personName: 'Andreea Pop', amount: '0.45', vatAmount: '0.09' },
     ] as Imputation[];
-    expect(imputationTotals(rows)).toEqual([{ person: 'Andreea Pop', amount: 8.81, vat: 1.01 }]);
+    expect(imputationTotals(rows)).toEqual([{ person: 'Andreea Pop', amount: '8.81', vat: '1.01', total: '9.82' }]);
   });
 
   it('blocks the finalization until the approval and the signed minutes are there (s6-05)', () => {

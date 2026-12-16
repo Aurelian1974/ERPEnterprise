@@ -4,7 +4,8 @@
 // Reparația: sumele în lei se adună cu sumAmounts (format/money), restul se citește cu Number(...) înaintea operației.
 // Găsește și aritmetica pe valoarea trecută prin Number(...) (R10): calculul cu număr binar poate diferi de cel salvat. Adunările și
 // scăderile se fac exact cu ajutoarele din format/money; înmulțirile, procentele și rotunjirile vin de la server (câmp sau previzualizare).
-// Limită: o valoare trecută printr-o funcție sau printr-un obiect nou nu mai e recunoscută. Rulare: npm run check:decimal.
+// Limită: o valoare trecută printr-o funcție sau printr-un obiect nou nu mai e recunoscută ca zecimală; de aceea `text + text` între câmpuri sau
+// variabile, fără niciun text literal, e refuzat oriunde (textele se lipesc cu un șablon `${a}${b}`). Rulare: npm run check:decimal.
 import path from 'node:path';
 import process from 'node:process';
 import ts from 'typescript';
@@ -84,7 +85,7 @@ const ARITHMETIC = new Set([
 ]);
 
 // Modulele trecute deja pe calculul de pe server (R10); lista crește cu fiecare modul, apoi dispare.
-const ARITHMETIC_CHECKED = /\/src\/(sales|format)\//;
+const ARITHMETIC_CHECKED = /\/src\/(sales|inventory|format)\//;
 
 /** Number(câmp zecimal), direct sau printr-o constantă locală, `??`/`?:` ori Math.abs/round/max/min. */
 function isNumericDecimal(expression, depth = 0) {
@@ -121,6 +122,19 @@ const isText = (node) => {
   return ts.isStringLiteralLike(n) || ts.isTemplateExpression(n);
 };
 
+/** Lantul de adunari contine un text literal, deci e o lipire voita. */
+const hasText = (node) => {
+  const n = strip(node);
+  return isText(n) || (ts.isBinaryExpression(n) && n.operatorToken.kind === K.PlusToken && (hasText(n.left) || hasText(n.right)));
+};
+const isStringType = (node) => (checker.getNonNullableType(checker.getTypeAtLocation(node)).flags & ts.TypeFlags.StringLike) !== 0;
+const MONEY_HELPER = /^(\w+(Decimal|Decimals|Amount|Amounts)|decimalOf|decimalText)$/;
+/** Text care poate fi o suma: camp, variabila sau rezultatul unui ajutor din format/money; alte apeluri (traduceri, decupari) sunt lipiri voite. */
+const isValueText = (node) => {
+  const n = strip(node);
+  return isStringType(n) && (!ts.isCallExpression(n) || MONEY_HELPER.test(n.expression.getText()));
+};
+
 const RELATIONAL = new Set([K.LessThanToken, K.GreaterThanToken, K.LessThanEqualsToken, K.GreaterThanEqualsToken]);
 const EQUALITY = new Set([K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.EqualsEqualsToken, K.ExclamationEqualsToken]);
 const NUMERIC_CALL = /^(Number\.(isFinite|isInteger|isNaN|isSafeInteger)|Math\.\w+|isFinite|isNaN)$/;
@@ -145,7 +159,9 @@ function visit(sourceFile, node) {
     if (RELATIONAL.has(op) && (left || right)) report(sourceFile, node, 'comparație între texte');
     else if (op === K.PlusToken && (left || right) && !isText(node.left) && !isText(node.right)) report(sourceFile, node, 'adunare care lipește texte');
     else if (op === K.PlusEqualsToken && right) report(sourceFile, node, 'adunare care lipește texte');
-    else if (EQUALITY.has(op) && (left || right) && !isNullish(node.left) && !isNullish(node.right) && !isText(node.left) && !isText(node.right)) {
+    else if ((op === K.PlusToken || op === K.PlusEqualsToken) && !hasText(node) && !hasText(node.right) && isValueText(node.left) && isValueText(node.right)) {
+      report(sourceFile, node, 'adunare care lipește texte');
+    } else if (EQUALITY.has(op) && (left || right) && !isNullish(node.left) && !isNullish(node.right) && !isText(node.left) && !isText(node.right)) {
       report(sourceFile, node, 'egalitate între texte');
     } else if ((op === K.AmpersandAmpersandToken || op === K.BarBarToken) && left) report(sourceFile, node, "test de adevăr ('0' e adevărat)");
   } else if (ts.isPrefixUnaryExpression(node) && node.operator === K.MinusToken && isNumericDecimal(node.operand)) {

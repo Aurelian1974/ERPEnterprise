@@ -1,3 +1,4 @@
+import { addDecimals, compareDecimals, decimalText, isDecimalText, subtractDecimals } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,7 +29,8 @@ export function TakeOverPage() {
   const { notify } = useNotifier();
   const source = candidates.find((c) => c.id === sourceId);
   const qtyApi = quantityForApi(qty);
-  const ready = r !== undefined && source !== undefined && qtyApi !== null && Number(qtyApi) > 0 && reason.trim() !== '';
+  const valid = isDecimalText(qtyApi);
+  const ready = r !== undefined && source !== undefined && valid && compareDecimals(qtyApi) > 0 && reason.trim() !== '';
 
   if (targetId === undefined) {
     return (
@@ -44,7 +46,7 @@ export function TakeOverPage() {
     const c = candidates.find((x) => x.id === id);
     setSourceId(id);
     if (c !== undefined && r !== undefined) {
-      setQty(String(Math.min(Number(c.qtyReserved), Number(r.qtyWaiting))).replace('.', ','));
+      setQty(decimalText(addDecimals(compareDecimals(c.qtyReserved, r.qtyWaiting) <= 0 ? c.qtyReserved : r.qtyWaiting)));
     }
   };
 
@@ -157,8 +159,8 @@ export function TakeOverPage() {
                 <li>
                   {t('inv.take.effectSource', {
                     order: sourceLabel(source, t('inv.res.manual')),
-                    reserved: qtyToRo(Number(source.qtyReserved) - Number(qtyApi)),
-                    waiting: qtyToRo(Number(source.qtyWaiting) + Number(qtyApi)),
+                    reserved: valid ? qtyToRo(subtractDecimals(source.qtyReserved, qtyApi)) : '—',
+                    waiting: valid ? qtyToRo(addDecimals(source.qtyWaiting, qtyApi)) : '—',
                   })}
                 </li>
                 <li>{t('inv.take.effectNotify', { order: sourceLabel(source, t('inv.res.manual')) })}</li>

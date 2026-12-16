@@ -1,3 +1,4 @@
+import { addDecimals, compareDecimals, subtractDecimals } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -92,41 +93,41 @@ export function qtyToRo(value: string | number | null | undefined): string {
 }
 
 /** Totalurile listei de loturi pe gestiune (subsolul machetei s4-01): bucatile, numarul loturilor si disponibilul (doar starea Disponibil). */
-export function lotTotals(rows: readonly LotItem[]): { qty: number; lots: number; available: number } {
+export function lotTotals(rows: readonly LotItem[]): { qty: string; lots: number; available: string } {
   const lots = new Set(rows.map((r) => r.lotId));
   return {
-    qty: rows.reduce((sum, r) => sum + Number(r.qtyOnHand), 0),
+    qty: addDecimals(...rows.map((r) => r.qtyOnHand)),
     lots: lots.size,
-    available: rows.filter((r) => r.status === LotStatus.Available && (r.daysLeft ?? 0) >= 0).reduce((sum, r) => sum + Number(r.qtyOnHand), 0),
+    available: addDecimals(...rows.filter((r) => r.status === LotStatus.Available && (r.daysLeft ?? 0) >= 0).map((r) => r.qtyOnHand)),
   };
 }
 
 /** Clientii retragerii grupati (macheta s4-05): bucatile, documentele distincte si ultima livrare, cei mai mari intai. */
-export function groupCustomers(rows: readonly RecallCustomer[]): { partnerId: number | null; name: string; documents: number; qty: number; last: string }[] {
-  const map = new Map<string, { partnerId: number | null; name: string; docs: Set<string>; qty: number; last: string }>();
+export function groupCustomers(rows: readonly RecallCustomer[]): { partnerId: number | null; name: string; documents: number; qty: string; last: string }[] {
+  const map = new Map<string, { partnerId: number | null; name: string; docs: Set<string>; qty: string; last: string }>();
   for (const r of rows) {
     const key = String(r.partnerId ?? 0);
-    const entry = map.get(key) ?? { partnerId: r.partnerId ?? null, name: r.partnerName ?? '—', docs: new Set<string>(), qty: 0, last: r.movementDate };
+    const entry = map.get(key) ?? { partnerId: r.partnerId ?? null, name: r.partnerName ?? '—', docs: new Set<string>(), qty: '0', last: r.movementDate };
     entry.docs.add(`${r.sourceDocumentType}:${r.sourceDocumentId}`);
-    entry.qty += Number(r.qtyBase);
+    entry.qty = addDecimals(entry.qty, r.qtyBase);
     entry.last = r.movementDate > entry.last ? r.movementDate : entry.last;
     map.set(key, entry);
   }
   return [...map.values()]
     .map((e) => ({ partnerId: e.partnerId, name: e.name, documents: e.docs.size, qty: e.qty, last: e.last }))
-    .sort((a, b) => b.qty - a.qty);
+    .sort((a, b) => compareDecimals(b.qty, a.qty));
 }
 
 /** Miscarile de iesire spre clienti din trasabilitate (inainte), pentru rezumatul „livrate la N clienti”. */
-export function deliveredSummary(forward: readonly LotTraceMovement[]): { received: number; delivered: number; customers: number } {
+export function deliveredSummary(forward: readonly LotTraceMovement[]): { received: string; delivered: string; customers: number } {
   const salesTypes = ['ISSUE_SALE', 'POS_SALE', 'RETURN_FROM_CUSTOMER'];
-  const received = forward
-    .filter((m) => Number(m.qtyBase) > 0 && m.depth === 0 && !m.movementTypeCode.startsWith('TRANSFER') && !salesTypes.includes(m.movementTypeCode))
-    .reduce((s, m) => s + Number(m.qtyBase), 0);
+  const received = forward.filter(
+    (m) => Number(m.qtyBase) > 0 && m.depth === 0 && !m.movementTypeCode.startsWith('TRANSFER') && !salesTypes.includes(m.movementTypeCode),
+  );
   const sales = forward.filter((m) => m.partnerId != null && salesTypes.includes(m.movementTypeCode));
   return {
-    received,
-    delivered: -sales.reduce((s, m) => s + Number(m.qtyBase), 0),
+    received: addDecimals(...received.map((m) => m.qtyBase)),
+    delivered: subtractDecimals('0', ...sales.map((m) => m.qtyBase)),
     customers: new Set(sales.filter((m) => Number(m.qtyBase) < 0).map((m) => m.partnerId)).size,
   };
 }

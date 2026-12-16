@@ -1,3 +1,4 @@
+import { addDecimals, compareDecimals, subtractDecimals } from '../format/money';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useNotifier } from '../components/Notifier';
@@ -11,25 +12,25 @@ const SalesTypes = ['ISSUE_SALE', 'POS_SALE', 'RETURN_FROM_CUSTOMER'];
 
 /** Clientii din trasabilitate (inainte), grupati pe partener: gestiunile, documentele, bucatile nete si ultima livrare. */
 export function traceCustomers(forward: readonly LotTraceMovement[]) {
-  const map = new Map<number, { name: string; warehouses: Set<string>; documents: Set<string>; qty: number; last: string }>();
+  const map = new Map<number, { name: string; warehouses: Set<string>; documents: Set<string>; qty: string; last: string }>();
   for (const m of forward.filter((x) => x.partnerId != null && SalesTypes.includes(x.movementTypeCode))) {
     const entry = map.get(m.partnerId ?? 0) ?? {
       name: m.partnerName ?? '—',
       warehouses: new Set<string>(),
       documents: new Set<string>(),
-      qty: 0,
+      qty: '0',
       last: m.movementDate,
     };
     entry.warehouses.add(m.warehouseCode);
     entry.documents.add(`${m.sourceDocumentType} ${m.sourceDocumentNumber ?? m.sourceDocumentId}`);
-    entry.qty -= Number(m.qtyBase);
+    entry.qty = subtractDecimals(entry.qty, m.qtyBase);
     entry.last = m.movementDate > entry.last ? m.movementDate : entry.last;
     map.set(m.partnerId ?? 0, entry);
   }
   return [...map.entries()]
     .map(([partnerId, e]) => ({ partnerId, ...e }))
-    .filter((e) => e.qty !== 0)
-    .sort((a, b) => b.qty - a.qty);
+    .filter((e) => compareDecimals(e.qty) !== 0)
+    .sort((a, b) => compareDecimals(b.qty, a.qty));
 }
 
 /**
@@ -129,7 +130,7 @@ export function LotTracePage() {
               received: qtyToRo(summary.received),
               delivered: qtyToRo(summary.delivered),
               customers: summary.customers,
-              stock: qtyToRo(data.stockNow.reduce((s, x) => s + Number(x.qtyOnHand), 0)),
+              stock: qtyToRo(addDecimals(...data.stockNow.map((x) => x.qtyOnHand))),
             })}
           </div>
           <table className="inline-table">

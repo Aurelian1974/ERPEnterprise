@@ -1,3 +1,4 @@
+import { compareDecimals, subtractDecimals, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -176,7 +177,7 @@ function SummaryCards({ settlement }: { readonly settlement: Settlement }) {
       </div>
       <div className="kpi">
         <div className="kpi-label">{t('inv.diff.imputed')}</div>
-        <div className="kpi-value">{money(imputed.reduce((sum, p) => sum + p.amount + p.vat, 0))}</div>
+        <div className="kpi-value">{money(sumAmounts(imputed.map((p) => p.total)))}</div>
         <div className="muted small">{imputed.map((p) => p.person).join(', ')}</div>
       </div>
       <div className="kpi">
@@ -455,7 +456,7 @@ function ShrinkageAndImputations({ settlement }: { readonly settlement: Settleme
         <p className="muted">{t('inv.diff.noImputations')}</p>
       ) : (
         imputed.map((p) => (
-          <p key={p.person}>{t('inv.diff.imputedLine', { person: p.person, amount: money(p.amount), vat: money(p.vat), total: money(p.amount + p.vat) })}</p>
+          <p key={p.person}>{t('inv.diff.imputedLine', { person: p.person, amount: money(p.amount), vat: money(p.vat), total: money(p.total) })}</p>
         ))
       )}
     </div>
@@ -482,7 +483,7 @@ function Pairs({
   const [qty, setQty] = useState('');
   const minuses = differences.filter((d) => Number(d.diffQty) < 0 && !d.isForeignSerial && Number(d.unsettledQty) > 0);
   const pluses = differences.filter(
-    (d) => Number(d.diffQty) > 0 && !d.isForeignSerial && Number(d.diffQty) - Number(d.compensatedQty) - Number(d.lotCorrectionQty) > 0,
+    (d) => Number(d.diffQty) > 0 && !d.isForeignSerial && compareDecimals(subtractDecimals(d.diffQty, d.compensatedQty, d.lotCorrectionQty)) > 0,
   );
   const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
     try {
