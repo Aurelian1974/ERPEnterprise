@@ -98067,8 +98067,8 @@
       "AddInvoicesToConstruction": {
         "required": [
           "constructionId",
-          "lines",
-          "transactionTypeId"
+          "transactionTypeId",
+          "lines"
         ],
         "type": "object",
         "properties": {
@@ -98076,20 +98076,14 @@
             "type": "integer",
             "format": "int64"
           },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConstructionInvoicePick"
-            }
-          },
           "transactionTypeId": {
             "type": "integer",
             "format": "int32"
           },
-          "picks": {
+          "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GenerationPick"
+              "$ref": "#/components/schemas/ConstructionInvoicePick"
             }
           }
         }
@@ -98159,8 +98153,8 @@
       "AddStockIssuesToConstruction": {
         "required": [
           "constructionId",
-          "lines",
-          "transactionTypeId"
+          "transactionTypeId",
+          "lines"
         ],
         "type": "object",
         "properties": {
@@ -98168,20 +98162,14 @@
             "type": "integer",
             "format": "int64"
           },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConstructionStockIssuePick"
-            }
-          },
           "transactionTypeId": {
             "type": "integer",
             "format": "int32"
           },
-          "picks": {
+          "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GenerationPick"
+              "$ref": "#/components/schemas/ConstructionStockIssuePick"
             }
           }
         }
@@ -132507,11 +132495,15 @@
       },
       "GenerateAssetIntakesFromInvoices": {
         "required": [
-          "lines",
-          "transactionTypeId"
+          "transactionTypeId",
+          "lines"
         ],
         "type": "object",
         "properties": {
+          "transactionTypeId": {
+            "type": "integer",
+            "format": "int32"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -132534,16 +132526,6 @@
               "null",
               "string"
             ]
-          },
-          "transactionTypeId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "picks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GenerationPick"
-            }
           }
         }
       },

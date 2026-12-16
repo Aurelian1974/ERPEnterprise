@@ -160,8 +160,12 @@ public sealed record AddConstructionInterest(long ConstructionId, DateOnly CostD
 [RequiresPermission(FixedAssetsPermissions.ConstructionManage)]
 [Audited("FixedAssets.Construction.AddInvoices")]
 public sealed record AddInvoicesToConstruction(long ConstructionId, int TransactionTypeId, IReadOnlyList<ConstructionInvoicePick> Lines)
-    : GenerateFromSourcesCommand<ConstructionCostsAdded>(TransactionTypeId,
-        [.. (Lines ?? []).Where(l => l is not null).Select(l => new GenerationPick(FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Qty, null, null))]);
+    : ICommand<ConstructionCostsAdded>, IGenerateFromSources
+{
+    /// <summary>Calculate din linii, ca validarea comuna sa verifice exact ce foloseste handler-ul; explicite, deci clientul nu le poate trimite (R111).</summary>
+    IReadOnlyList<GenerationPick> IGenerateFromSources.Picks =>
+        [.. Lines.Select(l => new GenerationPick(FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Qty, null, null))];
+}
 
 /// <summary>
 /// „Adauga la investitie” (INC-BC, M2 3.5, pasul M2.5b): liniile de investitie ale bonurilor de consum validate, pe grupul CIP_IN. Proiectul liniei e al investitiei
@@ -171,8 +175,12 @@ public sealed record AddInvoicesToConstruction(long ConstructionId, int Transact
 [RequiresPermission(FixedAssetsPermissions.ConstructionManage)]
 [Audited("FixedAssets.Construction.AddStockIssues")]
 public sealed record AddStockIssuesToConstruction(long ConstructionId, int TransactionTypeId, IReadOnlyList<ConstructionStockIssuePick> Lines)
-    : GenerateFromSourcesCommand<ConstructionCostsAdded>(TransactionTypeId,
-        [.. (Lines ?? []).Where(l => l is not null).Select(l => new GenerationPick(FixedAssetBehaviors.StockIssue, l.DocumentId, l.LineId, l.Qty, null, null))]);
+    : ICommand<ConstructionCostsAdded>, IGenerateFromSources
+{
+    /// <summary>Calculate din linii, ca validarea comuna sa verifice exact ce foloseste handler-ul; explicite, deci clientul nu le poate trimite (R111).</summary>
+    IReadOnlyList<GenerationPick> IGenerateFromSources.Picks =>
+        [.. Lines.Select(l => new GenerationPick(FixedAssetBehaviors.StockIssue, l.DocumentId, l.LineId, l.Qty, null, null))];
+}
 
 /// <summary>Storneaza un cost: factura redevine de adaugat, manopera primeste nota de storno; refuzat daca valoarea e deja decontata (65106).</summary>
 [Module(FixedAssetsModule.Code)]

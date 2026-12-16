@@ -19975,10 +19975,9 @@ export interface components {
         AddInvoicesToConstruction: {
             /** Format: int64 */
             constructionId: number;
-            lines: components["schemas"]["ConstructionInvoicePick"][];
             /** Format: int32 */
             transactionTypeId: number;
-            picks?: components["schemas"]["GenerationPick"][];
+            lines: components["schemas"]["ConstructionInvoicePick"][];
         };
         AddMinimumGrossWage: {
             /** Format: date */
@@ -20003,10 +20002,9 @@ export interface components {
         AddStockIssuesToConstruction: {
             /** Format: int64 */
             constructionId: number;
-            lines: components["schemas"]["ConstructionStockIssuePick"][];
             /** Format: int32 */
             transactionTypeId: number;
-            picks?: components["schemas"]["GenerationPick"][];
+            lines: components["schemas"]["ConstructionStockIssuePick"][];
         };
         AdvanceBalanceDto: {
             /** Format: int64 */
@@ -29364,15 +29362,14 @@ export interface components {
             picks: components["schemas"]["GenerationPick"][];
         };
         GenerateAssetIntakesFromInvoices: {
+            /** Format: int32 */
+            transactionTypeId: number;
             lines: components["schemas"]["PendingAssetLineInput"][];
             /** Format: date */
             documentDate?: null | string;
             /** @default false */
             commissionImmediately: boolean;
             sourceDocumentType?: null | string;
-            /** Format: int32 */
-            transactionTypeId: number;
-            picks?: components["schemas"]["GenerationPick"][];
         };
         GenerateBalanceConfirmations: {
             /** Format: date */

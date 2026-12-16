@@ -100,7 +100,8 @@ public interface IGenerateFromSources
 /// <summary>
 /// Baza comenzilor de generare ale modulelor destinatie (3.6.5): <c>record GenerateGoodsReceipt(...) : GenerateFromSourcesCommand&lt;SavedDocument&gt;</c>.
 /// Validarea comuna (tranzactia, sursele, starile, cantitatile) o face pipeline-ul Nucleului, in tranzactia comenzii; handler-ul modulului primeste doar cereri
-/// valide, mapeaza liniile si cere <see cref="IDocumentLinkService.ConsumeAsync"/>.
+/// valide, mapeaza liniile si cere <see cref="IDocumentLinkService.ConsumeAsync"/>. O comanda care isi deduce alegerile din alte campuri nu deriva de aici
+/// (clientul ar putea trimite si <c>Picks</c>, diferite de ele): implementeaza explicit <see cref="IGenerateFromSources"/>.
 /// </summary>
 public abstract record GenerateFromSourcesCommand<TDest>(int TransactionTypeId, IReadOnlyList<GenerationPick> Picks)
     : ICommand<TDest>, IGenerateFromSources;
