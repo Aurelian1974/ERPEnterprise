@@ -45,6 +45,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | R97 | Din revizuirea G18 (listele de alegere a costurilor de import): `purch.usp_SupplierInvoice_List` (`TOP 1000`) și `purch.usp_CustomsDeclaration_List` (`TOP 500`, toate stările) pot ascunde o factură de cost sau un DVI validat mai vechi, iar lista NIR-urilor nu e paginată pe server (`UI-10`); NIR-ul de stornare apare în listă și e refuzat abia de server; formularele a6-02/a6-03 țin starea în `useState`, nu în React Hook Form + Zod (`UI-04`); așezarea listelor de verificat vizual | Revizuirea G18 | De făcut |
 | R98 | Din pasul G19: `IMasterDataBlockCheck.CheckPartnerAsync` (blocările și limita de credit a Nucleului) nu e apelat de niciun modul; Vânzările verifică prin `ICreditCheck`, cu limita din condițiile clientului. De hotărât dacă limita Nucleului (`core`) și cea a Vânzărilor se unifică sau una dispare | Pasul G19 | De făcut (cere decizie) |
 | R99 | Din revizuirea G20: F4 §3.6 descrie `FxRevaluationRun` altfel decât tabela (lipsesc `IncludesAdvances`, `GeneratedAt`, `ReversedAt`, `ReversedBy`; `ReversalOfId` nu există în tabelă); `fin.usp_Partner_Merge` actualizează pe toate firmele fără predicatul `CompanyId IN (SELECT Id FROM core.Company)` din `SQL-16c` (de verificat indecșii migrării `2026.12.267`); testul marcajului „de regenerat” nu probează mai multe firme | Revizuirea G20 | De făcut |
+| R100 | Din revizuirea G21: consumatorii `SalesFactEvents` (Vânzări) și `FreezeSupplierPerformance` (Achiziții) scriu fără `session.RequireTransaction()` (`NET-22`); `sales.usp_Fact_Finalize` finalizează toate lunile până la cea închisă, indiferent dacă o lună anterioară e redeschisă în Finanțe (de confirmat) | Revizuirea G21 | De făcut |
 | R70 | `eslint.config.js` ia regulile din `recommendedTypeChecked` prin ultimul element al setului: de legat de numele configurării, nu de poziție | Standarde §7 (T11) | Făcut (G7, 15.12.2026) |
 | R71 | `prepare-review.ps1` rulează din nou compilarea și testele pe care le rulează și `eod.ps1` (timpul unui pas cu cod crește cu durata lor) | Standarde §7 (T9) | De făcut |
 | R72 | Proba agentului de revizuire, cazurile neprobate: un defect fără model corect alături, `NET-14`, o migrare, un diff mare, o excepție cu motiv slab | Standarde §7 (T10) | De făcut |
@@ -72,7 +73,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | # | Punct | Sursă | Stare |
 | --- | --- | --- | --- |
 | R22 | Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` pentru Raportare și CRM | Vânzări §7 | De făcut |
-| R23 | Marja definitivă automat la închiderea lunii în Stocuri | Vânzări §7 | De făcut |
+| R23 | Marja definitivă automat la închiderea lunii în Stocuri | Vânzări §7 | Făcut (G21, 16.12.2026; de revăzut de Aurelian, decizia 7 a sesiunii autonome din 15–16.12.2026: `LunaStocInchisa` se publică la închiderea definitivă a perioadei, `PerioadaContabilaInchisa`; fără modulul Stocuri activ rămâne numai comanda manuală) |
 | R24 | Ajustarea manuală a extrasului de comision (`AdjustmentRon`) | Vânzări §7 | De făcut |
 | R25 | Linia de bonus în marfă adăugată automat pe comandă | Vânzări §7 | De făcut |
 | R26 | Contarea provizionului de rabat (`RebateAccrualEnabled`) | Vânzări §7 | De făcut |

@@ -163,6 +163,22 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.05-S3-5.1")]
+    public async Task Closing_the_accounting_period_publishes_the_stock_month_closed_event_for_each_month_of_the_period()
+    {
+        // Un trimestru închis în Finanțe (an ales ca să nu se întâlnească cu alte teste): câte un LunaStocInchisa pe lună, pe firma evenimentului.
+        var year = 2000 + Random.Shared.Next(100, 900);
+        var closed = new PerioadaContabilaInchisa(year, 2, new DateOnly(year, 4, 1), new DateOnly(year, 6, 30)) { CompanyId = Database.CompanyId };
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<PublishStockMonthClosed>(sp).HandleAsync(closed, Ct));
+
+        var months = await Query<string>("""
+            SELECT STRING_AGG(JSON_VALUE(Payload, '$.month'), ',') WITHIN GROUP (ORDER BY Id)
+            FROM core.Outbox WHERE EventType LIKE N'%LunaStocInchisa' AND CompanyId = @C AND JSON_VALUE(Payload, '$.year') = @Y
+            """, new { C = Database.CompanyId, Y = year.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        Assert.Equal("4,5,6", months);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S3-3.5")]
     public async Task Negative_stock_and_a_missing_retail_discharge_are_listed_by_the_close_steps()
     {

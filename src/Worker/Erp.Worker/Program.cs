@@ -165,6 +165,8 @@ builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNea
 // Vanzari V7 (5.2): corectia de cost si incasarea trec pe randurile de vanzare.
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.CostStocAjustat, Erp.Sales.Infrastructure.Analysis.SalesFactEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.AlocareInregistrata, Erp.Sales.Infrastructure.Analysis.SalesFactEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa, Erp.Inventory.Infrastructure.Events.PublishStockMonthClosed>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.LunaStocInchisa, Erp.Sales.Infrastructure.Analysis.FinalizeSalesFactOnClose>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerModificat, Erp.Purchasing.Infrastructure.Events.DeactivateCatalogForPartner>();
 // Contarea documentelor Achizitiilor (02.04, A4 4.7): NIR-ul, NIR-ul de stornare si returul trimit TVA-ul nefacturat (si, fara Stocuri, marfa) la C2.
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptEvents>();

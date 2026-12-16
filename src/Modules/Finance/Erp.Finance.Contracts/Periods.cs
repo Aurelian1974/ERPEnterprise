@@ -34,7 +34,7 @@ public interface IAccountingPeriodGuard
 /// <summary>Inchiderea operativa a unei luni (C3 5.1). Consumatori: toate modulele (mesaj), POS.</summary>
 public sealed record PerioadaContabilaInchisaOperativ(int Year, int PeriodNo, DateOnly StartDate, DateOnly EndDate) : IntegrationEvent;
 
-/// <summary>Inchiderea unei luni (C3 5.1). Consumatori: C1 (inghetarea planurilor alternative), C4, Raportare.</summary>
+/// <summary>Inchiderea unei luni (C3 5.1). Consumatori: C1 (inghetarea planurilor alternative), C4, Raportare, Achizitii A7 (inghetarea performantei), Stocuri S3 (LunaStocInchisa).</summary>
 public sealed record PerioadaContabilaInchisa(int Year, int PeriodNo, DateOnly StartDate, DateOnly EndDate) : IntegrationEvent;
 
 /// <summary>Redeschiderea unei luni (C3 5.1). Consumatori: C2 (reincearca coada), C4 (declaratii de verificat), Raportare.</summary>

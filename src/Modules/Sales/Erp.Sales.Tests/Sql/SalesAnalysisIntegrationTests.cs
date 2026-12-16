@@ -252,7 +252,15 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Contains((await Send(new GetSalesMargin(Month, Today, 1))).CostChanges, c => c.AdjustmentKind == 1 && c.AmountRon >= 1240m);
 
         // Dupa marja definitiva, costul randului nu se mai schimba (52801); corectia intra ca rand de ajustare in luna ei.
-        Assert.True(await Send(new FinalizeSalesFact(Today.Year, Today.Month)) >= 2);
+        // Marja devine definitivă la închiderea lunii în Stocuri: luna anterioară închisă nu atinge rândurile lunii curente, luna curentă le finalizează.
+        Task Close(DateOnly month) => InTransaction(services => ActivatorUtilities.CreateInstance<FinalizeSalesFactOnClose>(services).HandleAsync(
+            new LunaStocInchisa(month.Year, month.Month) { CompanyId = Database.CompanyId }, Ct));
+        await Close(Month.AddMonths(-1));
+        Assert.DoesNotContain(await Facts(first.Header.Id), f => f.IsFinal);
+        await Close(Month);
+        await Close(Month);
+        Assert.All(await Facts(first.Header.Id), f => Assert.True(f.IsFinal));
+        Assert.Equal(0, await Send(new FinalizeSalesFact(Today.Year, Today.Month)));
         var direct = await Assert.ThrowsAsync<SqlException>(() => Query<int>("UPDATE sales.SalesFactLine SET CostAmountRon = CostAmountRon + 1 WHERE InvoiceId = @Id; SELECT 1;",
             new { first.Header.Id }));
         Assert.Equal(52801, direct.Number);

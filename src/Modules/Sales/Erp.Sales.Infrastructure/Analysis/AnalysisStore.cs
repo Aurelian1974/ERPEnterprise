@@ -402,3 +402,18 @@ public sealed class SalesAnalysisJob(IServiceScopeFactory scopes, TimeProvider t
         return targets + statements;
     }
 }
+
+/// <summary>
+/// Inchiderea lunii in Stocuri (LunaStocInchisa, S3 5.1): randurile faptului de vanzare ale lunii si ale celor dinainte devin definitive
+/// (02.03, V7 regula 3 si 5.2). Dupa inchidere corectiile de cost intra in prima luna deschisa (S3 regula 6), ca randuri de ajustare.
+/// Idempotent: randurile deja definitive sunt sarite.
+/// </summary>
+public sealed class FinalizeSalesFactOnClose(IDbSession session, ISalesAnalysisStore store) : IIntegrationEventHandler<LunaStocInchisa>
+{
+    public async Task HandleAsync(LunaStocInchisa evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        session.RequireTransaction();
+        await store.FinalizeAsync(evt.CompanyId, evt.Year, evt.Month, ct).ConfigureAwait(false);
+    }
+}

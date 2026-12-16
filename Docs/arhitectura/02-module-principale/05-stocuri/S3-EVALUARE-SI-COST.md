@@ -267,7 +267,7 @@ Costul standard se schimbă cu un document de actualizare (cine, când, de ce), 
 | --- | --- | --- | --- |
 | `MiscareStocValidata` v1 | (S2) poartă costul calculat de S3 | — | — |
 | `CostStocAjustat` v1 | Validarea unui `CA`, regularizarea unui negativ, recalcularea (grupat pe document sursă și lună) | `AdjustmentKind`, `SourceDocumentType`, `SourceDocumentId`, `AccountingDate`, liniile `{WarehouseId, ItemVariantId, Amount, TargetKind}` (`Stock` sau `Expense`), blocul `Accounting` | C2, Raportare; fiecare linie poartă și `SourceLineId` (ieșirea afectată), citit de Vânzări V7 pentru marjă (precizare din Vânzări V7, 27.11.2026) |
-| `LunaStocInchisa` v1 | Închiderea lunii în Stocuri (C3, după pasul `COST_RECALC_PENDING`) | `CompanyId`, luna | Vânzări V7 (marja devine definitivă) (precizare din Vânzări V7, 27.11.2026) |
+| `LunaStocInchisa` v1 | Închiderea lunii în Stocuri (C3, după pasul `COST_RECALC_PENDING`) | `CompanyId`, luna | Vânzări V7 (marja devine definitivă) (precizare din Vânzări V7, 27.11.2026). Implementat 16.12.2026 (pasul G21): `LunaStocInchisa(Year, Month)`, publicat de `PublishStockMonthClosed` la `PerioadaContabilaInchisa` din Finanțe (închiderea trece numai după pașii blocanți ai Stocurilor), câte unul pe fiecare lună a perioadei |
 | `DescarcareAmanuntValidata` v1 | Validarea documentului `DA` | `WarehouseId`, luna, K, vânzările fără TVA, adaosul, TVA-ul, costul, blocul `Accounting` | C2 |
 | `ModificarePretAmanuntValidata` v1 | Validarea documentului `MP` | `WarehouseId`, liniile cu diferența, blocul `Accounting` | C2, POS (prețurile casei) |
 

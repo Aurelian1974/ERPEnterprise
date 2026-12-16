@@ -124,3 +124,9 @@ public sealed record DescarcareAmanuntValidata(int WarehouseId, int DocumentId, 
 
 /// <summary>Iesirea unei serii catre un client (S4 5.1): data vanzarii si garantia. Consumator: Service (02.11).</summary>
 public sealed record SerieVanduta(int SerialId, string SerialNo, int ItemVariantId, int? PartnerId, DateOnly SoldAt, DateOnly? WarrantyUntil) : IntegrationEvent;
+
+/// <summary>
+/// Inchiderea lunii in Stocuri (S3 5.1): publicat la inchiderea perioadei in Finante (C3), dupa pasii blocanti ai Stocurilor.
+/// Consumatori: Vanzari V7 (marja devine definitiva).
+/// </summary>
+public sealed record LunaStocInchisa(int Year, int Month) : IntegrationEvent;

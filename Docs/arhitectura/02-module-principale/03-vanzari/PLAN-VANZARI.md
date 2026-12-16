@@ -239,7 +239,7 @@ Deciziile ambigue luate fără consultare la implementarea V5, cu varianta cea m
 | V2.2 | V2-A16 e verificat ca număr de apeluri (prețuri, reguli, cost), nu ca timp | Timpul depinde de mașină; pragul de 300 ms cere un mediu de măsurare stabil |
 | V7.1 | Toate liniile facturii intră în faptul de vânzare; agentul e cel al facturii, altfel al condițiilor clientului; canalul e al comenzii, altfel al condițiilor; „familia” este grupa de articole | Sunt datele existente pe documente; nu se inventează dimensiuni noi |
 | V7.1 | Suma încasată a rândului se ține în termeni de valoare netă, proporțional cu încasarea facturii | Baza comisionului este netă; TVA-ul nu intră în comision |
-| V7.1 | Marja devine definitivă printr-o comandă (`POST /fact/finalize`, cu `Sales.Fact.Reassign`), nu automat | Stocurile nu publică un eveniment de închidere a lunii; fără el, automatizarea ar fi inventată |
+| V7.1 | ~~Marja devine definitivă printr-o comandă (`POST /fact/finalize`, cu `Sales.Fact.Reassign`), nu automat~~ | Abatere închisă la 16.12.2026 (pasul G21): Stocurile publică `LunaStocInchisa`, iar marja devine definitivă automat; comanda rămâne |
 | V7.1 | Costul unui aviz încă nefacturat nu se corectează în fapt | Faptul există doar de la factură (decizia de validare 1) |
 | V7.1 | Nivelul de servire se recalculează la citirea raportului; vânzările pierdute sunt doar restul închis al liniilor | Fără job și fără stare intermediară; anulările fără linie nu au cantitate de raportat |
 | V7.1 | Numărul `CMS` se alocă în procedura extrasului; ajustarea manuală a extrasului rămâne 0 | Extrasul nu e document fiscal; ajustarea nu are flux specificat |
@@ -274,7 +274,7 @@ Lista la zi a ce nu s-a făcut în pașii V6.1, V6.2, V2.2 și V7.1 (stare la 06
 
 ### V7 Rapoarte
 
-- [ ] Marja definitivă automat la închiderea lunii în Stocuri (cere evenimentul de închidere din Stocuri; acum e comandă manuală)
+- [x] Marja definitivă automat la închiderea lunii: făcut 16.12.2026 (pasul G21), la `LunaStocInchisa`, publicat de Stocuri când Finanțele închid perioada; comanda manuală rămâne
 - [x] Rapoartele din catalog: ABC, clienți inactivi, istoricul prețurilor, promoții, order book, livrat nefacturat
 - [ ] Vederile `vw_SalesFact`, `vw_OrderBook`, `vw_OrderLineService`, `vw_CommissionStatement` pentru Raportare și CRM
 - [x] Trimiterea programată a rapoartelor (parte din V7-A10)
