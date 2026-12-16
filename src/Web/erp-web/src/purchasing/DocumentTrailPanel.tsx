@@ -1,3 +1,4 @@
+import { compareDecimals } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { t, type TextKey } from '../i18n';
@@ -112,7 +113,7 @@ function Step({
         <div className="muted small">{transaction !== undefined && `${transaction.transactionCode} · ${transaction.transactionName}`}</div>
         <div className="muted small">
           {groupTotals(step.links)
-            .map((g) => `${g.group}: ${qtyText(g.active)}${g.draft > 0 ? ` (+${qtyText(g.draft)} ${t('purch.trail.inDraft')})` : ''}`)
+            .map((g) => `${g.group}: ${qtyText(g.active)}${compareDecimals(g.draft) > 0 ? ` (+${qtyText(g.draft)} ${t('purch.trail.inDraft')})` : ''}`)
             .join(' · ')}
         </div>
       </div>

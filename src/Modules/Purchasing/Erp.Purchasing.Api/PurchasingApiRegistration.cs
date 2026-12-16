@@ -165,6 +165,10 @@ public static class PurchasingApiRegistration
             .WithName("GetPurchaseOrderPdf").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/orders/price-proposals", (ProposeOrderPrices body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("ProposeOrderPrices").Produces<IReadOnlyList<ProposedPrice?>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/orders/amounts-preview", (PreviewOrderAmounts body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewOrderAmounts").Produces<OrderAmounts>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapPost("/orders/{id:long}/confirmation/preview", (long id, PreviewOrderConfirmation body, ISender sender, CancellationToken ct) => sender.Send(body with { OrderId = id }, ct))
+            .WithName("PreviewOrderConfirmation").Produces<IReadOnlyList<ConfirmedPriceCheck>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapGet("/orders/{id:long}/award", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrderAward(id), ct))
             .WithName("GetPurchaseOrderAward").Produces<IReadOnlyList<OrderAwardRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/orders", (SavePurchaseOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
@@ -261,6 +265,8 @@ public static class PurchasingApiRegistration
             .WithName("GetReceivedNotInvoiced").Produces<IReadOnlyList<ReceivedNotInvoicedRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/receipts/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetGoodsReceipt(id), ct))
             .WithName("GetGoodsReceipt").Produces<GoodsReceiptDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/receipts/amounts-preview", (PreviewReceiptAmounts body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewReceiptAmounts").Produces<IReadOnlyList<ReceiptLineAmounts>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/receipts", (SaveGoodsReceipt body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
             .WithName("CreateGoodsReceipt").Produces<GoodsReceiptSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -431,6 +437,8 @@ public static class PurchasingApiRegistration
             .WithName("GetSupplierEvaluation").Produces<SupplierEvaluationDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/evaluations", (CreateSupplierEvaluation body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("CreateSupplierEvaluation").Produces<long>().ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/evaluations/score-preview", (PreviewEvaluationScore body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewEvaluationScore").Produces<EvaluationScorePreview>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/evaluations/campaigns", (LaunchEvaluationCampaign body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("LaunchEvaluationCampaign").Produces<EvaluationCampaignLaunched>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPut("/evaluations/{id:long}", (long id, SaveSupplierEvaluation body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
@@ -505,6 +513,8 @@ public static class PurchasingApiRegistration
             .WithName("ListPurchaseRequests").Produces<IReadOnlyList<PurchaseRequestRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/requests/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseRequest(id), ct))
             .WithName("GetPurchaseRequest").Produces<PurchaseRequestDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        purchasing.MapPost("/requests/value-preview", (PreviewRequestValue body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewRequestValue").Produces<RequestValue>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/requests", (SavePurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
             .WithName("CreatePurchaseRequest").Produces<PurchasingDocumentSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPut("/requests/{id:long}", (long id, SavePurchaseRequest body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))

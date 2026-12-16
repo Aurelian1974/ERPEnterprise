@@ -1,0 +1,94 @@
+using Erp.Core.Contracts;
+using Erp.Purchasing.Application.Analysis;
+using Erp.Purchasing.Application.Orders;
+using Erp.Purchasing.Application.Receipts;
+using Erp.Purchasing.Application.Requests;
+using Erp.Purchasing.Application.Returns;
+using Erp.Purchasing.Contracts;
+
+namespace Erp.Purchasing.Tests;
+
+/// <summary>Estimarile aratate in formulare, calculate pe server cu aceleasi reguli ca valorile salvate (UI-05, R10).</summary>
+public sealed class PurchasePreviewTests
+{
+    private static readonly FakePrecision Precision = new();
+
+    [Fact]
+    public async Task Order_amounts_round_each_line_and_add_them()
+    {
+        var amounts = await new PreviewOrderAmountsHandler(Precision, new FakeContext())
+            .Handle(new PreviewOrderAmounts([new(3m, 25m, 10m), new(1.5m, 1.11m, 0m), new(1m, 0.005m, 0m)]), TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { 67.5m, 1.67m, 0.01m }, amounts.Lines);
+        Assert.Equal(69.18m, amounts.NetAmount);
+    }
+
+    [Fact]
+    public async Task Receipt_amounts_follow_the_accepted_quantity_and_the_discount()
+    {
+        var rows = await new PreviewReceiptAmountsHandler(new GoodsReceiptBuilder(Precision, null!, new FakeContext()))
+            .Handle(new PreviewReceiptAmounts([new(5m, 1m, 25m, 0m), new(3m, 0m, 10m, 10m), new(3m, 8m, 10m, 0m)]), TestContext.Current.CancellationToken);
+        Assert.Equal([new ReceiptLineAmounts(4m, 100m), new ReceiptLineAmounts(3m, 27m), new ReceiptLineAmounts(0m, 0m)], rows);
+    }
+
+    [Theory]
+    [InlineData("1.5", true)]
+    [InlineData("9999999999999", true)]
+    [InlineData("10000000000000", false)]
+    [InlineData("10000000000000000000000000000", false)]
+    [InlineData("0.0000001", false)]
+    public void A_return_in_the_receipt_unit_refuses_a_quantity_that_would_overflow_the_conversion(string qty, bool accepted)
+    {
+        var pick = new GenerationPick(PurchaseDocumentTypes.GoodsReceipt, 1, 1, decimal.Parse(qty, System.Globalization.CultureInfo.InvariantCulture), null, null);
+        var result = new GenerateSupplierReturnValidator().Validate(new GenerateSupplierReturn(1, [pick], null, null, "Motiv", QtyInReceiptUom: true));
+        Assert.Equal(accepted, result.IsValid);
+    }
+
+    [Fact]
+    public async Task Request_value_rounds_each_line()
+    {
+        var value = await new PreviewRequestValueHandler(Precision, new FakeContext())
+            .Handle(new PreviewRequestValue([new(30m, 25m), new(1m, 0.125m), new(1m, 0.125m)]), TestContext.Current.CancellationToken);
+        Assert.Equal(750.26m, value.EstimatedValueRon);
+    }
+
+    [Theory]
+    [InlineData(1.16, 1.20, 1000, true)]
+    [InlineData(1.16, 1.16, 1000, false)]
+    [InlineData(1.16, 1.20, 100, false)]
+    [InlineData(100, 100.20, 1000, false)]
+    [InlineData(0, 5, 1000, false)]
+    public void A_confirmed_price_needs_a_decision_only_over_both_tolerances(decimal ordered, decimal confirmed, decimal qty, bool expected) =>
+        Assert.Equal(expected, PurchaseOrderRules.PriceNeedsDecision(ordered, confirmed, qty, 0.5m, 10m));
+
+    [Fact]
+    public async Task Evaluation_score_ignores_the_unrated_criteria()
+    {
+        var handler = new PreviewEvaluationScoreHandler();
+        Assert.Equal(70m, (await handler.Handle(new PreviewEvaluationScore([5, 4, 4, 3, 3, null]), TestContext.Current.CancellationToken)).ManualScore);
+        Assert.Null((await handler.Handle(new PreviewEvaluationScore([null]), TestContext.Current.CancellationToken)).ManualScore);
+    }
+
+    [Fact]
+    public void Previews_refuse_values_that_would_overflow()
+    {
+        const decimal huge = 1_000_000_000_000_000m;
+        Assert.False(new PreviewOrderAmountsValidator().Validate(new PreviewOrderAmounts([new(huge, huge, 0m)])).IsValid);
+        Assert.False(new PreviewOrderAmountsValidator().Validate(new PreviewOrderAmounts([new(1m, 1m, 101m)])).IsValid);
+        Assert.False(new PreviewOrderConfirmationValidator().Validate(new PreviewOrderConfirmation(1, [new(1, huge)])).IsValid);
+        Assert.False(new PreviewReceiptAmountsValidator().Validate(new PreviewReceiptAmounts([new(1m, 0m, huge, 0m)])).IsValid);
+        Assert.False(new PreviewRequestValueValidator().Validate(new PreviewRequestValue([new(huge, 1m)])).IsValid);
+        Assert.False(new PreviewEvaluationScoreValidator().Validate(new PreviewEvaluationScore([6])).IsValid);
+    }
+
+    private sealed class FakePrecision : IPrecisionService
+    {
+        public Task<PrecisionInfo> ResolveAsync(int companyId, int? itemId, int? priceListId, CancellationToken ct) =>
+            Task.FromResult(new PrecisionInfo(2, 3, 2, MidpointRounding.AwayFromZero));
+
+        public decimal RoundPrice(decimal value, PrecisionInfo precision) => Math.Round(value, precision.PriceDecimals, precision.Rounding);
+
+        public decimal RoundQuantity(decimal value, PrecisionInfo precision) => Math.Round(value, precision.QuantityDecimals, precision.Rounding);
+
+        public decimal RoundAmount(decimal value, PrecisionInfo precision) => Math.Round(value, precision.AmountDecimals, precision.Rounding);
+    }
+}

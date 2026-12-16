@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestSelection, currentSelection, pick, requestValue, type Comparison, type RequestLine } from './needsApi';
+import { bestSelection, currentSelection, pick, valueLines, type Comparison, type RequestLine } from './needsApi';
 
 const line = (id: number, qty: number, price: number, approvedQty: number | null = null, lineStatus = 1) =>
   ({
@@ -49,7 +49,10 @@ const comparison = {
 
 describe('necesar și oferte (A2)', () => {
   it('valoarea referatului folosește cantitatea aprobată și ignoră liniile respinse', () => {
-    expect(requestValue([line(1, 40, 25, 30), line(2, 10, 100), line(3, 5, 50, null, 2)])).toBe(30 * 25 + 10 * 100);
+    expect(valueLines([line(1, 40, 25, 30), line(2, 10, 100), line(3, 5, 50, null, 2)])).toEqual([
+      { qty: '30', estimatedUnitPrice: '25' },
+      { qty: '10', estimatedUnitPrice: '100' },
+    ]);
   });
 
   it('pornește de la cea mai bună ofertă pe fiecare linie, pentru toată cantitatea', () => {

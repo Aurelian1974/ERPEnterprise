@@ -1,3 +1,4 @@
+import { compareDecimals, negateDecimal, subtractDecimals } from '../format/money';
 import { useCallback, useMemo, useState, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,7 @@ import {
   PENDING_LABEL,
   docTypeShort,
   documentRoute,
-  manualScore,
+  useManualScore,
   reportsApi,
   reportsKeys,
   useDashboard,
@@ -219,7 +220,7 @@ function RankingTable({
           const trend =
             r.score.score === null || r.score.score === undefined || r.previousScore === null || r.previousScore === undefined
               ? null
-              : Number(r.score.score) - Number(r.previousScore);
+              : subtractDecimals(r.score.score, r.previousScore);
           return (
             <tr key={r.partnerId}>
               <td>
@@ -233,7 +234,9 @@ function RankingTable({
               <td>
                 <ClassPill value={r.score.class} />
               </td>
-              <td>{trend === null ? '—' : trend > 0 ? `▲ ${num(trend)}` : trend < 0 ? `▼ ${num(-trend)}` : '='}</td>
+              <td>
+                {trend === null ? '—' : compareDecimals(trend) > 0 ? `▲ ${num(trend)}` : compareDecimals(trend) < 0 ? `▼ ${num(negateDecimal(trend))}` : '='}
+              </td>
             </tr>
           );
         })}
@@ -500,10 +503,14 @@ export function SupplierEvaluationPage() {
   const [actions, setActions] = useState<
     { description: string; responsibleSide: number; responsible: string | null; dueDate: string; status: number }[] | null
   >(null);
+  // Nota goala („—”) nu se noteaza.
+  const rated = data.data?.criteria.map((c) => (ratings[c.criterionId] ?? c.rating) || null) ?? [];
+  const estimated = useManualScore(Object.keys(ratings).length === 0 ? null : rated);
   if (data.data === undefined) return <Loading error={data.error} />;
   const e = data.data;
   const h = e.header;
   const draft = h.status === 1;
+  const manual = estimated === undefined ? h.manualScore : estimated?.manualScore;
   const plan =
     actions ??
     e.actions.map((a) => ({
@@ -513,7 +520,6 @@ export function SupplierEvaluationPage() {
       dueDate: a.dueDate,
       status: a.status,
     }));
-  const manual = manualScore(e.criteria.map((c) => ratings[c.criterionId] ?? c.rating));
   return (
     <Page
       title={t('purch.eval.heading', { number: h.number ?? t('purch.eval.draft'), supplier: h.partnerName })}

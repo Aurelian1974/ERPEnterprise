@@ -22,8 +22,8 @@ import {
   useOrderPriceProposals,
   type ProposedPrice,
   emptyOrderLine,
-  estimateOrder,
-  lineEstimate,
+  amountLine,
+  useOrderAmounts,
   moneyText,
   newOrderDraft,
   orderHasErrors,
@@ -103,13 +103,17 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
   const deliveryDate = terms.data === undefined ? draft.deliveryDate : deliveryDateOf(draft.docDate, terms.data.leadTimeDays);
   // Pretul propus de server (lista cu praguri, apoi ultimul pret) pe liniile cu articol, UM si cantitate; apare in campurile goale de pret si reducere.
   const proposals = useOrderPriceProposals(draft.partnerId, draft.docDate, currency, priceRequests(draft.lines)).data;
-  const estimate = estimateOrder(draft.lines, proposals);
+  const estimate = useOrderAmounts(draft.lines, proposals);
   const partner = usePartner(draft.partnerId ?? undefined);
   const supplierAddress =
     partner.data === undefined
       ? ''
       : [partner.data.address, partner.data.city, partner.data.countyCode, partner.data.countryCode].filter((x) => x !== null && x.trim() !== '').join(', ');
   const proposalOf = (l: OrderLineDraft) => proposals?.get(l.key);
+  const lineValue = (l: OrderLineDraft) => {
+    const value = amountLine(l, proposalOf(l)) === null ? null : estimate?.byLine[l.key];
+    return value == null ? '—' : moneyText(value);
+  };
   const setLine = (key: number, patch: Partial<OrderLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
   const headerError = (key: keyof typeof errors.header) =>
@@ -388,7 +392,7 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
                       onChange={(ev) => setLine(l.key, { discountPct: ev.target.value })}
                     />
                   </td>
-                  <td className="num line-value">{lineEstimate(l, proposalOf(l)) === null ? '—' : moneyText(lineEstimate(l, proposalOf(l)) ?? 0)}</td>
+                  <td className="num line-value">{lineValue(l)}</td>
                   <td>
                     <input
                       className="cell-input"
@@ -412,7 +416,7 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
               );
             })}
           </tbody>
-          {estimate.count > 0 && (
+          {estimate != null && (
             <tfoot>
               <tr className="order-total-row">
                 <th scope="row" colSpan={6} className="num">

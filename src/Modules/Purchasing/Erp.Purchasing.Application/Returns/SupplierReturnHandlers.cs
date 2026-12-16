@@ -56,6 +56,12 @@ public sealed class SupplierReturnBuilder(ISupplierReturnStore store, IPurchaseO
         return parts;
     }
 
+    /// <summary>
+    /// Cantitatea aleasă în UM-ul liniei de NIR, în UM de bază, la scara coloanei (decimal(19,6)), ca în NIR (AcceptedQtyBase, QtyBase din urmărire);
+    /// politica de precizie a firmei are mai puține zecimale și ar face returul integral mai mare sau mai mic decât ce a intrat.
+    /// </summary>
+    public static decimal ToBase(ReturnReceiptLine row, decimal qty) => decimal.Round(qty * row.UomFactor, 6, MidpointRounding.AwayFromZero);
+
     public async Task<ReturnLineSave> FromReceiptAsync(short lineNumber, ReturnReceiptLine row, decimal qtyBase, CancellationToken ct)
     {
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
@@ -129,7 +135,8 @@ internal sealed class GenerateSupplierReturnHandler(ISupplierReturnStore store, 
         var lines = new List<ReturnLineSave>();
         foreach (var (lineId, qty) in picks)
         {
-            foreach (var (row, part) in SupplierReturnBuilder.Allocate(rows, lineId, qty))
+            var qtyBase = request.QtyInReceiptUom ? SupplierReturnBuilder.ToBase(rows.First(r => r.LineId == lineId), qty) : qty;
+            foreach (var (row, part) in SupplierReturnBuilder.Allocate(rows, lineId, qtyBase))
             {
                 lines.Add(await builder.FromReceiptAsync((short)(lines.Count + 1), row, part, cancellationToken).ConfigureAwait(false));
             }
@@ -194,7 +201,7 @@ internal sealed class SaveSupplierReturnHandler(ISupplierReturnStore store, Supp
                 // Cantitatea deja returnată din rând o include pe a acestei ciorne; se scade, ca rândul să poată fi păstrat sau mărit până la cât a intrat.
                 var own = existing!.Lines.Where(l => l.SourceTrackingId == trackingId).Sum(l => l.QtyBase);
                 var adjusted = row with { ReturnedBase = row.ReturnedBase - own };
-                var qtyBase = input.Qty * row.UomFactor;
+                var qtyBase = SupplierReturnBuilder.ToBase(row, input.Qty);
                 if (qtyBase > adjusted.TrackingQtyBase - adjusted.ReturnedBase)
                 {
                     throw ReturnErrors.TrackingMismatch($"Linia {number}: cantitatea depășește ce a rămas nereturnat din lotul NIR-ului {row.ReceiptNumber}.");

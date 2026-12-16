@@ -268,3 +268,29 @@ internal sealed class GenerateGoodsReceiptValidator : AbstractValidator<Generate
         RuleFor(x => x.Picks).NotEmpty().WithMessage("Alegeți cel puțin o linie sursă.");
     }
 }
+
+/// <summary>Cantitatea acceptată și valoarea liniilor corectate în formular, înainte de salvare (UI-05), în ordinea lor.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.ReceiptEdit)]
+public sealed record PreviewReceiptAmounts(IReadOnlyList<ReceiptAmountLine> Lines) : IQuery<IReadOnlyList<ReceiptLineAmounts>>;
+
+public sealed record ReceiptAmountLine(decimal CountedQty, decimal RefusedQty, decimal UnitPrice, decimal DiscountPct);
+
+public sealed record ReceiptLineAmounts(decimal AcceptedQty, decimal NetAmount);
+
+public sealed class PreviewReceiptAmountsValidator : AbstractValidator<PreviewReceiptAmounts>
+{
+    public PreviewReceiptAmountsValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => PreviewLimits.Accepts(l.CountedQty) && PreviewLimits.Accepts(l.RefusedQty) && PreviewLimits.Accepts(l.UnitPrice)
+                && l.DiscountPct is >= 0m and <= 100m)
+            .WithMessage("Cantitatea, prețul sau reducerea liniei nu sunt valide.");
+    }
+}
+
+internal sealed class PreviewReceiptAmountsHandler(GoodsReceiptBuilder builder) : IQueryHandler<PreviewReceiptAmounts, IReadOnlyList<ReceiptLineAmounts>>
+{
+    public Task<IReadOnlyList<ReceiptLineAmounts>> Handle(PreviewReceiptAmounts request, CancellationToken cancellationToken) =>
+        builder.PreviewAsync(request.Lines, cancellationToken);
+}

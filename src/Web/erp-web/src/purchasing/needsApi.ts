@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { usePreview } from '../components/usePreview';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
@@ -84,9 +85,16 @@ export const STATUS_PILL: Record<number, string> = {
   9: 'pill bad',
 };
 
-/** Valoarea estimată a referatului: cantitatea aprobată (sau cerută) × prețul estimat, fără liniile respinse (A2 3.1). */
-export function requestValue(lines: readonly RequestLine[]): number {
-  return lines.filter((l) => l.lineStatus === 1).reduce((sum, l) => sum + Number(l.approvedQty ?? l.qty) * Number(l.estimatedUnitPrice), 0);
+/** Liniile rămase în referat, cu cantitatea aprobată (sau cerută) și prețul estimat, fără cele respinse (A2 3.1). */
+export const valueLines = (lines: readonly RequestLine[]) =>
+  lines.filter((l) => l.lineStatus === 1).map((l) => ({ qty: l.approvedQty ?? l.qty, estimatedUnitPrice: l.estimatedUnitPrice }));
+
+/** Valoarea referatului după micșorările din formular, calculată de server ca la decizie; null = nimic schimbat, deci valoarea din antet. */
+export function useRequestValue(lines: readonly RequestLine[] | null) {
+  return usePreview(['purchasing', 'request-value'], lines === null ? null : { lines: valueLines(lines) }, async (body, signal) => {
+    const result = unwrap(await api.POST('/api/purchasing/requests/value-preview', { body, signal }));
+    return result.estimatedValueRon;
+  });
 }
 
 /** Atribuirea implicită: cea mai bună ofertă pe fiecare linie, pentru toată cantitatea (punctul de plecare al ecranului a2-05). */

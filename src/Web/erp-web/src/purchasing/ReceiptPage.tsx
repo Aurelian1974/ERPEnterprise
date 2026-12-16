@@ -32,7 +32,8 @@ import {
   isCounting,
   isEditable,
   acceptedOf,
-  acceptedValue,
+  amountLine,
+  useReceiptAmounts,
   qtyPatch,
   receiptApi,
   receiptKeys,
@@ -554,6 +555,16 @@ function LinesTable({
   readonly onRecount: (id: number, on: boolean) => void;
 }) {
   const blind = isCounting(receipt.header);
+  const corrected =
+    !editable || blind || hidePrices
+      ? []
+      : receipt.lines.flatMap((l) => {
+          const amount = amountLine(l, draftOf(l), canEditPrice);
+          return amount === null ? [] : [{ id: l.id, ...amount }];
+        });
+  const amounts = useReceiptAmounts(corrected);
+  // Cat se calculeaza o corectura ramane ultima valoare a liniei (UI-12); o estimare esuata nu arata o valoare veche.
+  const valueOf = (l: ReceiptLine) => (!corrected.some((c) => c.id === l.id) ? l.netAmount : amounts === null ? null : (amounts?.[l.id] ?? l.netAmount));
   return (
     <table className="simple receipt-lines order-lines">
       <thead>
@@ -606,6 +617,7 @@ function LinesTable({
           <LineRows
             key={l.id}
             line={l}
+            value={valueOf(l)}
             receipt={receipt}
             editable={editable}
             blind={blind}
@@ -625,6 +637,7 @@ function LinesTable({
 
 function LineRows({
   line,
+  value,
   receipt,
   editable,
   blind,
@@ -637,6 +650,8 @@ function LineRows({
   onRecount,
 }: {
   readonly line: ReceiptLine;
+  /** Valoarea fara TVA a liniei, cu corecturile din formular; null cand nu s-a putut estima. */
+  readonly value: string | null;
   readonly receipt: ReceiptDetail;
   readonly editable: boolean;
   readonly blind: boolean;
@@ -649,11 +664,8 @@ function LineRows({
   readonly onRecount: (on: boolean) => void;
 }) {
   const different = hasDifference(line);
-  // Cat se editeaza, acceptatul si valoarea se recalculeaza pe loc din numarat si refuzat; serverul le recalculeaza oricum la salvare.
-  const live = editable && !blind ? acceptedOf(draft.counted, draft.refused) : null;
-  const accepted = live ?? Number(line.acceptedQty);
-  const price = editable && canEditPrice && !Number.isNaN(parseDecimal(draft.price)) ? parseDecimal(draft.price) : Number(line.unitPrice);
-  const value = live === null ? line.netAmount : acceptedValue(accepted, price, Number(line.discountPct));
+  // Cat se editeaza, acceptatul urmeaza pe loc numaratul si refuzatul; serverul il recalculeaza oricum la salvare.
+  const accepted = (editable && !blind ? acceptedOf(draft.counted, draft.refused) : null) ?? line.acceptedQty;
   const colSpan = 3 + (canRecount ? 1 : 0) + (blind ? 1 : 5) + (hidePrices ? 0 : 2);
   const setTracking = (index: number, patch: Partial<TrackingDraft>) =>
     onChange({ tracking: draft.tracking.map((x, i) => (i === index ? { ...x, ...patch } : x)) });
@@ -726,7 +738,7 @@ function LineRows({
             )}
           </td>
         )}
-        {!hidePrices && <td className="num">{moneyText(value)}</td>}
+        {!hidePrices && <td className="num">{value === null ? '—' : moneyText(value)}</td>}
       </tr>
       {(draft.tracking.length > 0 || editable) && !blind && (
         <tr className="tracking-row">

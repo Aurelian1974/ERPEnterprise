@@ -5,7 +5,7 @@ import {
   NoteStatus,
   ReceiptStatus,
   acceptedOf,
-  acceptedValue,
+  amountLine,
   qtyPatch,
   canPrint,
   hasDifference,
@@ -181,16 +181,29 @@ describe('reguli ale NIR-ului', () => {
 
 describe('acceptat = numarat − refuzat', () => {
   it('se recalculeaza din numarat si refuzat, fara sa scada sub zero', () => {
-    expect(acceptedOf('5', '1')).toBe(4);
-    expect(acceptedOf('2,5', '0,5')).toBe(2);
-    expect(acceptedOf('3', '')).toBe(3);
-    expect(acceptedOf('3', '8')).toBe(0);
+    expect(acceptedOf('5', '1')).toBe('4');
+    expect(acceptedOf('2,5', '0,5')).toBe('2');
+    expect(acceptedOf('3', '')).toBe('3');
+    expect(acceptedOf('3', '8')).toBe('0');
     expect(acceptedOf('', '1')).toBeNull();
   });
 
-  it('valoarea liniei e pe cantitatea acceptata, cu reducerea', () => {
-    expect(acceptedValue(4, 25, 0)).toBe(100);
-    expect(acceptedValue(3, 10, 10)).toBe(27);
+  it('cere estimarea doar pentru liniile corectate, cu pretul scris numai cand se poate modifica', () => {
+    const line = { countedQty: '5', refusedQty: '0', unitPrice: '25.5', discountPct: '10' };
+    expect(amountLine(line, { counted: '5,0', refused: '', price: '25,50' }, true)).toBeNull();
+    expect(amountLine(line, { counted: '', refused: '1', price: '25,5' }, true)).toBeNull();
+    expect(amountLine(line, { counted: '5', refused: '1', price: '30' }, false)).toEqual({
+      countedQty: '5',
+      refusedQty: '1',
+      unitPrice: '25.5',
+      discountPct: '10',
+    });
+    expect(amountLine(line, { counted: '5', refused: '0', price: '30' }, true)).toEqual({
+      countedQty: '5',
+      refusedQty: '0',
+      unitPrice: '30',
+      discountPct: '10',
+    });
   });
 
   it('randul unic de urmarire urmeaza cantitatea acceptata; altfel ramane neschimbat', () => {

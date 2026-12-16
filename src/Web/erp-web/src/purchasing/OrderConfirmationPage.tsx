@@ -4,15 +4,28 @@ import { useQueryClient } from '@tanstack/react-query';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { decimalOf } from '../format/money';
+import { absDecimal, compareDecimals, decimalOf } from '../format/money';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { OrderScreen } from './OrderPage';
-import { isAfterSend, orderApi, orderKeys, orderLabel, priceNeedsDecision, scheduleDiff, type ConfirmLineInput, type OrderDetail } from './ordersApi';
+import {
+  isAfterSend,
+  orderApi,
+  orderKeys,
+  orderLabel,
+  priceState,
+  scheduleDiff,
+  useConfirmedPriceChecks,
+  type ConfirmLineInput,
+  type OrderDetail,
+  type ScheduleDiff,
+} from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
-import { decimalText, parseDecimal, problemText, usePurchaseSettings } from './purchasingApi';
+import { decimalText, parseDecimal, problemText } from './purchasingApi';
 
 type Pick12 = 1 | 2 | null;
+
+const isLess = (diff: ScheduleDiff) => diff.qtyDelta !== null && compareDecimals(diff.qtyDelta) < 0;
 
 interface ScheduleState {
   qty: string;
@@ -44,7 +57,6 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const settings = usePurchaseSettings();
   const [supplierRef, setSupplierRef] = useState(h.supplierConfirmationRef ?? '');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -78,8 +90,18 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
     ),
   );
 
-  const tolerancePct = Number(settings.data?.priceVarianceTolerancePct ?? 0);
-  const toleranceAmount = Number(settings.data?.priceVarianceToleranceAmount ?? 0);
+  const open = order.lines.filter((l) => !l.isClosed);
+  const confirmedPrice = (id: number) => {
+    const price = parseDecimal(lines[id]?.price ?? '');
+    return Number.isNaN(price) ? null : decimalOf(price);
+  };
+  const checks = useConfirmedPriceChecks(
+    h.id,
+    open.flatMap((l) => {
+      const price = confirmedPrice(l.id);
+      return price === null || compareDecimals(price, l.unitPrice) === 0 ? [] : [{ lineId: l.id, confirmedUnitPrice: price }];
+    }),
+  );
 
   const analysis = useMemo(
     () =>
@@ -87,21 +109,22 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
         .filter((l) => !l.isClosed)
         .map((line) => {
           const price = parseDecimal(lines[line.id]?.price ?? '');
-          const priceDiff = !Number.isNaN(price) && priceNeedsDecision(Number(line.unitPrice), price, Number(line.qty), tolerancePct, toleranceAmount);
+          const { over: priceDiff, checking } = priceState(line.unitPrice, Number.isNaN(price) ? null : decimalOf(price), line.id, checks);
           const rows = line.schedules.map((s) => {
             const st = schedules[s.id];
             const qty = parseDecimal(st?.qty ?? '');
             const diff = scheduleDiff(
-              { qty: Number(s.qty), requestedDate: s.requestedDate },
-              { qty: Number.isNaN(qty) ? null : qty, date: st?.date === '' ? null : (st?.date ?? null) },
+              { qty: s.qty, requestedDate: s.requestedDate },
+              { qty: Number.isNaN(qty) ? null : decimalOf(qty), date: st?.date === '' ? null : (st?.date ?? null) },
             );
             return { schedule: s, qty, diff, invalid: Number.isNaN(qty) || qty < 0 || qty > Number(s.qty) };
           });
-          return { line, price, priceDiff, rows };
+          return { line, price, priceDiff, checking, rows };
         }),
-    [order.lines, lines, schedules, tolerancePct, toleranceAmount],
+    [order.lines, lines, schedules, checks],
   );
 
+  const checking = analysis.some((a) => a.checking);
   const needsDecision = analysis.some(
     (a) =>
       Number.isNaN(a.price) ||
@@ -109,7 +132,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
       a.rows.some(
         (r) =>
           r.invalid ||
-          (r.diff.qtyDelta !== null && r.diff.qtyDelta < 0 && schedules[r.schedule.id]?.qtyDecision === null) ||
+          (isLess(r.diff) && schedules[r.schedule.id]?.qtyDecision === null) ||
           (r.diff.daysDelta !== null && r.diff.daysDelta > 0 && schedules[r.schedule.id]?.dateDecision === null),
       ),
   );
@@ -129,7 +152,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
         priceDecision: priceDiff ? (lines[line.id]?.priceDecision ?? null) : null,
         schedules: rows.map(({ schedule, qty, diff }) => {
           const st = schedules[schedule.id] as ScheduleState;
-          const less = diff.qtyDelta !== null && diff.qtyDelta < 0;
+          const less = isLess(diff);
           const later = diff.daysDelta !== null && diff.daysDelta > 0;
           return {
             scheduleId: schedule.id,
@@ -199,7 +222,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
               rows.map((r, index) => {
                 const st = schedules[r.schedule.id] as ScheduleState;
                 const ls = lines[line.id] as LineState;
-                const less = r.diff.qtyDelta !== null && r.diff.qtyDelta < 0;
+                const less = isLess(r.diff);
                 const later = r.diff.daysDelta !== null && r.diff.daysDelta > 0;
                 const first = index === 0;
                 return (
@@ -242,8 +265,8 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
                     <td className="small">
                       {r.diff.qtyDelta !== null && (
                         <div>
-                          {r.diff.qtyDelta > 0 ? '+' : '−'}
-                          {qtyText(Math.abs(r.diff.qtyDelta))}
+                          {less ? '−' : '+'}
+                          {qtyText(absDecimal(r.diff.qtyDelta))}
                         </div>
                       )}
                       {r.diff.daysDelta !== null && (
@@ -320,7 +343,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
           <Link className="btn" to={`/achizitii/comenzi/${h.id}`}>
             {t('purch.order.confirm.cancel')}
           </Link>
-          <button type="button" className="btn primary" disabled={busy || needsDecision} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={busy || checking || needsDecision} onClick={() => void save()}>
             {t('purch.order.confirm.save')}
           </button>
         </div>

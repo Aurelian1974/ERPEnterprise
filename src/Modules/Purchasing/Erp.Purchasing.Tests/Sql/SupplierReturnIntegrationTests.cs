@@ -19,10 +19,10 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
     private static async Task<ErpException> Refused(Func<Task> action) => await Assert.ThrowsAnyAsync<ErpException>(action);
 
     /// <summary>Un NIR validat din comandă: cantitatea și prețul date, avizul furnizorului completat; întoarce NIR-ul validat.</summary>
-    private async Task<GoodsReceiptDetail> ValidatedReceipt(int supplier, int warehouse, int variant, int uom, decimal qty, decimal price, string? lot = null)
+    private async Task<GoodsReceiptDetail> ValidatedReceipt(int supplier, int warehouse, int variant, int uom, decimal qty, decimal price, string? lot = null, decimal factor = 1m)
     {
         var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, qty, price));
-        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, qty)], null, null));
+        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, qty * factor)], null, null));
         var draft = await Send(new GetGoodsReceipt(generated.Single().Id));
         var h = draft.Header;
         IReadOnlyList<ReceiptTrackingInput>? tracking = lot is null ? null : [new ReceiptTrackingInput(1, qty, lot, null, Today.AddDays(300), null, null)];
@@ -34,6 +34,65 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
 
     private static GenerationPick ReceiptPick(GoodsReceiptDetail receipt, decimal qtyBase) =>
         new(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id, receipt.Lines[0].Id, qtyBase, null, null);
+
+    private Task<int> SecondUnit(int variant, decimal factor) => Query<int>("""
+        DECLARE @ItemId int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
+        DECLARE @Uom int = (SELECT TOP (1) Id FROM core.UnitOfMeasure WHERE IsActive = 1 AND Id NOT IN (SELECT UomId FROM core.ItemUom WHERE ItemId = @ItemId) ORDER BY Id);
+        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@ItemId, @Uom, @factor);
+        SELECT @Uom;
+        """, new { variant, factor });
+
+    /// <summary>Factor cu șase zecimale (mai multe decât politica de cantitate): returul integral încape, iar cantitatea și valoarea sunt cele din NIR.</summary>
+    [Theory]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    [InlineData("0.453592")]
+    [InlineData("0.333333")]
+    public async Task A_full_return_in_a_unit_with_a_six_decimal_factor_gives_back_exactly_what_was_received(string factorText)
+    {
+        var factor = decimal.Parse(factorText, System.Globalization.CultureInfo.InvariantCulture);
+        var (variant, _) = await NewStockItem();
+        // NIR manual: factorul vine din articol; cel din comandă e dedus din cantitatea de bază a comenzii, deja rotunjită la politica firmei.
+        var received = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), await NewSupplier(), null, await NewWarehouse(), Today, null, SupplierDocKind.DeliveryNote,
+            Unique("AV "), Today, null,
+            [new GoodsReceiptLineInput(null, variant, await SecondUnit(variant, factor), 1m, 0m, 100m, null, null, null, null, false, null, null, null)], null));
+        await Send(new ValidateGoodsReceipt(received.Id));
+        var receipt = await Send(new GetGoodsReceipt(received.Id));
+        Assert.Equal(factor, receipt.Lines[0].AcceptedQtyBase);
+
+        var saved = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 1m)], Today, null, "Retur integral", QtyInReceiptUom: true));
+        var line = Assert.Single((await Send(new GetSupplierReturn(saved.Id))).Lines);
+        Assert.Equal((factor, 1m, 100m), (line.QtyBase, line.Qty, line.NetAmountRon));
+
+        // Ciorna salvată din nou cu aceeași cantitate rămâne la fel: modificarea transformă cantitatea ca generarea.
+        var h = (await Send(new GetSupplierReturn(saved.Id))).Header;
+        await Send(new SaveSupplierReturn(saved.Id, null, h.PartnerId, h.WarehouseId, h.ReturnDate, null, null, "Retur integral", true, null, null, null, null,
+            [new SupplierReturnLineInput(line.SourceTrackingId, variant, null, line.Qty, null, null, null, null)], h.RowVersion));
+        var again = Assert.Single((await Send(new GetSupplierReturn(saved.Id))).Lines);
+        Assert.Equal((factor, 1m, 100m), (again.QtyBase, again.Qty, again.NetAmountRon));
+
+        // Nimic nu mai e de returnat: depășirea e refuzată după transformare, fiindcă validarea comună a generării compară numai UM de bază.
+        var rtNir = await TransactionId("RT-NIR");
+        Assert.Equal(PurchaseReturnErrorCodes.ReturnTrackingMismatch, (await Refused(() => Send(
+            new GenerateSupplierReturn(rtNir, [ReceiptPick(receipt, 0.01m)], Today, null, "Prea mult", QtyInReceiptUom: true)))).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public async Task A_quantity_typed_in_the_receipt_unit_is_converted_by_the_server()
+    {
+        var (variant, _) = await NewStockItem();
+        var box = await SecondUnit(variant, 12m);
+        var receipt = await ValidatedReceipt(await NewSupplier(), await NewWarehouse(), variant, box, 5m, 24m, factor: 12m);
+        Assert.Equal(60m, receipt.Lines[0].AcceptedQtyBase);
+        var rtNir = await TransactionId("RT-NIR");
+
+        // 1,5 cutii = 18 bucati; fara marcaj, aceeasi cantitate inseamna UM de baza.
+        var saved = await Send(new GenerateSupplierReturn(rtNir, [ReceiptPick(receipt, 1.5m)], Today, null, "Cutii deteriorate", QtyInReceiptUom: true));
+        var line = Assert.Single((await Send(new GetSupplierReturn(saved.Id))).Lines);
+        Assert.Equal((18m, 1.5m, 36m), (line.QtyBase, line.Qty, line.NetAmountRon));
+        Assert.Equal(PurchaseReturnErrorCodes.ReturnTrackingMismatch, (await Refused(() => Send(
+            new GenerateSupplierReturn(rtNir, [ReceiptPick(receipt, 4m)], Today, null, "Prea mult", QtyInReceiptUom: true)))).Code);
+    }
 
     [Fact]
     [Trait("Criteriu", "02.04-A4-A9")]

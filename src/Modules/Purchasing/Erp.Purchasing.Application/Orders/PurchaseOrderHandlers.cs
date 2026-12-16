@@ -1,6 +1,7 @@
 using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Inventory.Contracts;
+using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
 
@@ -42,6 +43,20 @@ public static class PurchaseOrderRules
             : (enteredPrice.Value, enteredDiscount ?? 0m, OrderPriceSource.Manual, proposed?.UnitPrice);
     }
 
+    /// <summary>Valoarea fara TVA a unei linii: cantitate × pret × (1 − reducere), rotunjita la bani; aceeasi la salvare si in estimarea din formular.</summary>
+    public static decimal LineNet(IPrecisionService precision, PrecisionInfo info, decimal qty, decimal unitPrice, decimal discountPct) =>
+        precision.RoundAmount(qty * unitPrice * (1m - (discountPct / 100m)), info);
+
+    /// <summary>
+    /// Pretul confirmat cere decizie numai peste ambele tolerante ale firmei (procent si valoare pe linie), ca in purch.usp_PurchaseOrder_Confirm (53211), unde un
+    /// pret comandat zero nu cere decizie.
+    /// </summary>
+    public static bool PriceNeedsDecision(decimal ordered, decimal confirmed, decimal qty, decimal tolerancePct, decimal toleranceAmount)
+    {
+        var delta = Math.Abs(confirmed - ordered);
+        return delta != 0m && ordered != 0m && delta * 100m > tolerancePct * ordered && delta * qty > toleranceAmount;
+    }
+
     /// <summary>Adresa la care pleaca comanda: cea de pe comanda, apoi adresa de comenzi din conditiile furnizorului, apoi emailul din fisa partenerului; null daca niciuna.</summary>
     public static string? Recipient(string? orderEmail, string? termsEmail, string? partnerEmail) =>
         new[] { orderEmail, termsEmail, partnerEmail }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
@@ -60,6 +75,30 @@ internal sealed class GetPurchaseOrderHandler(IPurchaseOrderStore store, ICurren
 {
     public async Task<PurchaseOrderDetail> Handle(GetPurchaseOrder request, CancellationToken cancellationToken) =>
         await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+}
+
+internal sealed class PreviewOrderAmountsHandler(IPrecisionService precision, ICurrentContext context) : IQueryHandler<PreviewOrderAmounts, OrderAmounts>
+{
+    public async Task<OrderAmounts> Handle(PreviewOrderAmounts request, CancellationToken cancellationToken)
+    {
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var lines = request.Lines.Select(l => PurchaseOrderRules.LineNet(precision, info, l.Qty, l.UnitPrice, l.DiscountPct)).ToList();
+        return new OrderAmounts(lines, lines.Sum());
+    }
+}
+
+internal sealed class PreviewOrderConfirmationHandler(IPurchaseOrderStore store, IPurchaseSettingsStore settings, ICurrentContext context)
+    : IQueryHandler<PreviewOrderConfirmation, IReadOnlyList<ConfirmedPriceCheck>>
+{
+    public async Task<IReadOnlyList<ConfirmedPriceCheck>> Handle(PreviewOrderConfirmation request, CancellationToken cancellationToken)
+    {
+        var order = await store.GetAsync(context.CompanyId, request.OrderId, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        var config = await settings.GetAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        var lines = order.Lines.ToDictionary(l => l.Id);
+        return [.. request.Lines.Where(l => lines.ContainsKey(l.LineId)).Select(l => new ConfirmedPriceCheck(l.LineId, l.ConfirmedUnitPrice,
+            PurchaseOrderRules.PriceNeedsDecision(lines[l.LineId].UnitPrice, l.ConfirmedUnitPrice, lines[l.LineId].Qty, config.PriceVarianceTolerancePct,
+                config.PriceVarianceToleranceAmount)))];
+    }
 }
 
 internal sealed class GetPurchaseOrderPdfHandler(IPurchaseOrderStore store, IPurchaseOrderPrinter printer, ICompanyDirectory companies, IWarehouseLookup warehouses,

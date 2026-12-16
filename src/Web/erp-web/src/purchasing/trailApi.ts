@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
-import { sumAmounts } from '../format/money';
+import { addDecimals, sumAmounts } from '../format/money';
 
 export type DocumentTrail = components['schemas']['DocumentTrail'];
 export type TrailLink = components['schemas']['TrailLink'];
@@ -66,13 +66,13 @@ export function trailSteps(trail: DocumentTrail, onlyValidated: boolean): { upst
 }
 
 /** Cantitatea din legaturi pe un grup de consum: activa (consumata) si in ciorna (rezervata); valoarea in lei cand legatura e pe antet. */
-export function groupTotals(links: readonly TrailLink[]): { group: string; active: number; draft: number; amountRon: string }[] {
-  const byGroup = new Map<string, { group: string; active: number; draft: number; amountRon: string }>();
+export function groupTotals(links: readonly TrailLink[]): { group: string; active: string; draft: string; amountRon: string }[] {
+  const byGroup = new Map<string, { group: string; active: string; draft: string; amountRon: string }>();
   for (const l of links) {
     if (l.state === LinkState.inactive) continue;
-    const row = byGroup.get(l.consumptionGroup) ?? { group: l.consumptionGroup, active: 0, draft: 0, amountRon: '0.00' };
-    if (l.state === LinkState.active) row.active += Number(l.qty ?? 0);
-    else row.draft += Number(l.qty ?? 0);
+    const row = byGroup.get(l.consumptionGroup) ?? { group: l.consumptionGroup, active: '0', draft: '0', amountRon: '0.00' };
+    if (l.state === LinkState.active) row.active = addDecimals(row.active, l.qty);
+    else row.draft = addDecimals(row.draft, l.qty);
     row.amountRon = sumAmounts([row.amountRon, l.amountRon]);
     byGroup.set(l.consumptionGroup, row);
   }

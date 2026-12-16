@@ -88,6 +88,13 @@ public interface IGenerateFromSources
     int TransactionTypeId { get; }
 
     IReadOnlyList<GenerationPick> Picks { get; }
+
+    /// <summary>
+    /// true = cantitatile alese sunt in UM-ul liniei sursa, nu in UM de baza: validarea comuna nu le compara cu disponibilul (in UM de baza);
+    /// handler-ul le transforma si trebuie sa cheme <see cref="IDocumentLinkService.ConsumeAsync"/> in aceeasi tranzactie, singura limita comuna
+    /// ramasa (50045); validatorul comenzii limiteaza marimea cantitatii (NET-10).
+    /// </summary>
+    bool PicksInSourceUom => false;
 }
 
 /// <summary>

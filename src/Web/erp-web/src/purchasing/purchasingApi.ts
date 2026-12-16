@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { decimalOf, inputNumber } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
@@ -116,7 +116,7 @@ export const QUOTE_WEIGHT_KEYS = ['quoteWeightPrice', 'quoteWeightLeadTime', 'qu
 /** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
 export function parseDecimal(text: string): number {
   const value = text.trim().replace(',', '.');
-  return value === '' || !/^\d+(\.\d+)?$/.test(value) ? Number.NaN : Number(value);
+  return value === '' || !/^\d+(\.\d+)?$/.test(value) ? Number.NaN : inputNumber(Number(value));
 }
 
 export const decimalText = (value: number | string) => String(value).replace('.', ',');

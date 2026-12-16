@@ -74,14 +74,19 @@ public sealed record ListSupplierReturns(SupplierReturnStatus? Status = null, in
 public sealed record GetSupplierReturn(long Id) : IQuery<SupplierReturnDetail>;
 
 /// <summary>
-/// Returul din NIR (RT-NIR, A4 4.11 pasul 1): asistentul alege liniile NIR-urilor validate și cantitățile (UM de bază); cantitatea se împarte pe loturile liniei, în
+/// Returul din NIR (RT-NIR, A4 4.11 pasul 1): asistentul alege liniile NIR-urilor validate și cantitățile (UM de bază, sau UM-ul liniei NIR-ului
+/// cu QtyInReceiptUom, pe care îl transformă serverul); cantitatea se împarte pe loturile liniei, în
 /// ordinea lor, din ce n-a fost încă returnat. Furnizorul, gestiunea și moneda sunt aceleași pe toate liniile (53321). Legăturile RETURN rămân în ciornă până la validare.
 /// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReturnEdit)]
 [Audited("Purch.SupplierReturn.Generate")]
 public sealed record GenerateSupplierReturn(int TransactionTypeId, IReadOnlyList<GenerationPick> Picks, DateOnly? ReturnDate, int? ReasonId, string? Reason,
-    bool ExpectCreditNote = true, string? Notes = null) : GenerateFromSourcesCommand<SupplierReturnSaved>(TransactionTypeId, Picks);
+    bool ExpectCreditNote = true, string? Notes = null, bool QtyInReceiptUom = false)
+    : GenerateFromSourcesCommand<SupplierReturnSaved>(TransactionTypeId, Picks), IGenerateFromSources
+{
+    bool IGenerateFromSources.PicksInSourceUom => QtyInReceiptUom;
+}
 
 /// <summary>
 /// O linie de retur: din NIR (SourceTrackingId, rândul de urmărire al liniei NIR-ului; prețul și costul vin din NIR) sau manuală (varianta, UM-ul, lotul, prețul și TVA-ul
@@ -118,6 +123,9 @@ internal sealed class GenerateSupplierReturnValidator : AbstractValidator<Genera
         RuleFor(x => x.Picks).NotEmpty().WithMessage("Alegeți cel puțin o linie de NIR de returnat.");
         RuleForEach(x => x.Picks).Must(p => p.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && p.SourceLineId is not null && p.Qty is > 0m)
             .WithMessage("Returul preia linii de NIR, cu cantitate pozitivă.");
+        // În UM-ul NIR-ului, cantitatea se înmulțește cu factorul înaintea comparării cu disponibilul: fără limită ar depăși tipul decimal (500 în loc de 400, NET-10).
+        RuleForEach(x => x.Picks).Must(p => p.Qty is not { } qty || PreviewLimits.Accepts(qty)).When(x => x.QtyInReceiptUom)
+            .WithMessage("Cantitatea returnată e prea mare sau are mai mult de șase zecimale.");
         RuleFor(x => x).Must(x => x.ReasonId is not null || !string.IsNullOrWhiteSpace(x.Reason)).WithMessage("Returul la furnizor cere un motiv.")
             .OverridePropertyName("Reason");
         RuleFor(x => x.Reason).MaximumLength(500).WithMessage("Motivul are cel mult 500 de caractere.");

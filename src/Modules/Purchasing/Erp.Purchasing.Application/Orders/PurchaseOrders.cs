@@ -228,6 +228,44 @@ public sealed class ProposeOrderPricesValidator : AbstractValidator<ProposeOrder
     }
 }
 
+/// <summary>Valorile fara TVA ale liniilor din formular, inainte de salvare (UI-05), in ordinea lor, cu aceeasi rotunjire ca la salvare.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderManage)]
+public sealed record PreviewOrderAmounts(IReadOnlyList<OrderAmountLine> Lines) : IQuery<OrderAmounts>;
+
+public sealed record OrderAmountLine(decimal Qty, decimal UnitPrice, decimal DiscountPct);
+
+public sealed record OrderAmounts(IReadOnlyList<decimal> Lines, decimal NetAmount);
+
+public sealed class PreviewOrderAmountsValidator : AbstractValidator<PreviewOrderAmounts>
+{
+    public PreviewOrderAmountsValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => PreviewLimits.Accepts(l.Qty) && PreviewLimits.Accepts(l.UnitPrice) && l.DiscountPct is >= 0m and <= 100m)
+            .WithMessage("Cantitatea, prețul sau reducerea liniei nu sunt valide.");
+    }
+}
+
+/// <summary>Care dintre preturile confirmate de furnizor cer decizie (peste toleranta firmei), inainte de salvarea confirmarii (A3 4.4).</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderManage)]
+public sealed record PreviewOrderConfirmation(long OrderId, IReadOnlyList<ConfirmedPriceLine> Lines) : IQuery<IReadOnlyList<ConfirmedPriceCheck>>;
+
+public sealed record ConfirmedPriceLine(long LineId, decimal ConfirmedUnitPrice);
+
+/// <summary>Raspunsul repeta pretul verificat, ca ecranul sa stie daca e pentru textul de acum.</summary>
+public sealed record ConfirmedPriceCheck(long LineId, decimal ConfirmedUnitPrice, bool NeedsDecision);
+
+public sealed class PreviewOrderConfirmationValidator : AbstractValidator<PreviewOrderConfirmation>
+{
+    public PreviewOrderConfirmationValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => PreviewLimits.Accepts(l.ConfirmedUnitPrice)).WithMessage("Prețul confirmat nu este valid.");
+    }
+}
+
 /// <summary>
 /// Un rand al instantaneului atribuirii vazut pe comanda CF-OF (A2 3.5.1, decizia 12): linia cererii, oferta aleasa, pretul comparabil ales si cel mai bun,
 /// ofertele primite, motivul si decizia. Comanda manuala sau din necesar nu are randuri.

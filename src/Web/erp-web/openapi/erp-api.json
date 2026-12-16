@@ -53085,6 +53085,130 @@
         }
       }
     },
+    "/api/purchasing/orders/amounts-preview": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "PreviewOrderAmounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewOrderAmounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAmounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/{id}/confirmation/preview": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "PreviewOrderConfirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewOrderConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmedPriceCheck"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/orders/{id}/award": {
       "get": {
         "tags": [
@@ -54738,6 +54862,59 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/receipts/amounts-preview": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "PreviewReceiptAmounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewReceiptAmounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptLineAmounts"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -58029,6 +58206,56 @@
         }
       }
     },
+    "/api/purchasing/evaluations/score-preview": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "PreviewEvaluationScore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewEvaluationScore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationScorePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/evaluations/campaigns": {
       "post": {
         "tags": [
@@ -59580,6 +59807,56 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/requests/value-preview": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "PreviewRequestValue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequestValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -115515,6 +115792,44 @@
           }
         }
       },
+      "ConfirmedPriceCheck": {
+        "required": [
+          "lineId",
+          "confirmedUnitPrice",
+          "needsDecision"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confirmedUnitPrice": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "needsDecision": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmedPriceLine": {
+        "required": [
+          "lineId",
+          "confirmedUnitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confirmedUnitPrice": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
       "ConfirmEntityCategory": {
         "required": [
           "year",
@@ -129066,6 +129381,21 @@
           }
         }
       },
+      "EvaluationScorePreview": {
+        "required": [
+          "manualScore"
+        ],
+        "type": "object",
+        "properties": {
+          "manualScore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
+          }
+        }
+      },
       "ExceptionLogRow": {
         "required": [
           "id",
@@ -132746,6 +133076,10 @@
               "null",
               "string"
             ]
+          },
+          "qtyInReceiptUom": {
+            "type": "boolean",
+            "default": false
           },
           "transactionTypeId": {
             "type": "integer",
@@ -147657,6 +147991,48 @@
           }
         }
       },
+      "OrderAmountLine": {
+        "required": [
+          "qty",
+          "unitPrice",
+          "discountPct"
+        ],
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "unitPrice": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "discountPct": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "OrderAmounts": {
+        "required": [
+          "lines",
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
       "OrderAwardRow": {
         "required": [
           "rfqNumber",
@@ -153018,6 +153394,24 @@
           }
         }
       },
+      "PreviewEvaluationScore": {
+        "required": [
+          "ratings"
+        ],
+        "type": "object",
+        "properties": {
+          "ratings": {
+            "type": "array",
+            "items": {
+              "type": [
+                "null",
+                "integer"
+              ],
+              "format": "uint8"
+            }
+          }
+        }
+      },
       "PreviewMassInvoicing": {
         "required": [
           "filter"
@@ -153026,6 +153420,39 @@
         "properties": {
           "filter": {
             "$ref": "#/components/schemas/MassInvoicingFilter"
+          }
+        }
+      },
+      "PreviewOrderAmounts": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderAmountLine"
+            }
+          }
+        }
+      },
+      "PreviewOrderConfirmation": {
+        "required": [
+          "orderId",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedPriceLine"
+            }
           }
         }
       },
@@ -153119,6 +153546,34 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceVariationInput"
+            }
+          }
+        }
+      },
+      "PreviewReceiptAmounts": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptAmountLine"
+            }
+          }
+        }
+      },
+      "PreviewRequestValue": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestValueLine"
             }
           }
         }
@@ -161080,6 +161535,33 @@
           }
         }
       },
+      "ReceiptAmountLine": {
+        "required": [
+          "countedQty",
+          "refusedQty",
+          "unitPrice",
+          "discountPct"
+        ],
+        "type": "object",
+        "properties": {
+          "countedQty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "refusedQty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "unitPrice": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "discountPct": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
       "ReceiptCommitteeMemberDto": {
         "required": [
           "userId",
@@ -161164,6 +161646,23 @@
           },
           "isAuto": {
             "type": "boolean"
+          }
+        }
+      },
+      "ReceiptLineAmounts": {
+        "required": [
+          "acceptedQty",
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "acceptedQty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -164064,6 +164563,35 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RequestValue": {
+        "required": [
+          "estimatedValueRon"
+        ],
+        "type": "object",
+        "properties": {
+          "estimatedValueRon": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "RequestValueLine": {
+        "required": [
+          "qty",
+          "estimatedUnitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "estimatedUnitPrice": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },

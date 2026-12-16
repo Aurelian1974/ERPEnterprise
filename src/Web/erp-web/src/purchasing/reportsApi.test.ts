@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docTypeShort, documentRoute, manualScore, priceHistorySeries, type PricePoint } from './reportsApi';
+import { docTypeShort, documentRoute, priceHistorySeries, type PricePoint } from './reportsApi';
 
 describe('rapoarte și trasabilitate (A7)', () => {
   it('istoricul prețurilor: o serie de preț facturat pe furnizor și una punctată de cost complet din recepții, în ordinea datelor', () => {
@@ -30,12 +30,6 @@ describe('rapoarte și trasabilitate (A7)', () => {
     ]);
     expect(series[1]?.name).toContain('Shenzhen Pack');
     expect(series[1]?.points[0]?.y).toBe(2.9);
-  });
-
-  it('media criteriilor 3,8 din 5 dă 70,0 din 100, ca în EVF 0012', () => {
-    expect(manualScore([5, 4, 4, 3, 3])).toBe(70);
-    expect(manualScore([null, undefined])).toBeNull();
-    expect(manualScore([1, 5])).toBe(50);
   });
 
   it('nodurile drumului deschid fișa documentului, cele fără fișă rămân text', () => {

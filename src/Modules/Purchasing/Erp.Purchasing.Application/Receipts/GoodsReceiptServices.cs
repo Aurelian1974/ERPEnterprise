@@ -84,6 +84,20 @@ public sealed class GoodsReceiptBuilder(IPrecisionService precision, IExchangeRa
         }
     }
 
+    /// <summary>Cantitatea acceptată (numărată − refuzată) și valoarea ei fără TVA, cu reducerea; aceleași la salvare și în estimarea din formular.</summary>
+    private (decimal Accepted, decimal Net) LineAmounts(decimal counted, decimal refused, decimal unitPrice, decimal discountPct, PrecisionInfo info)
+    {
+        var accepted = precision.RoundQuantity(counted - refused, info);
+        return (accepted, precision.RoundAmount(accepted * unitPrice * ((100m - discountPct) / 100m), info));
+    }
+
+    public async Task<IReadOnlyList<ReceiptLineAmounts>> PreviewAsync(IReadOnlyList<ReceiptAmountLine> lines, CancellationToken ct)
+    {
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        return [.. lines.Select(l => LineAmounts(l.CountedQty, Math.Min(l.RefusedQty, l.CountedQty), l.UnitPrice, l.DiscountPct, info))
+            .Select(x => new ReceiptLineAmounts(x.Accepted, x.Net))];
+    }
+
     public async Task<ReceiptSave> BuildAsync(ReceiptHeaderDraft header, decimal rate, DateOnly? rateDate, IReadOnlyList<ReceiptLineDraft> lines, CancellationToken ct)
     {
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
@@ -93,9 +107,8 @@ public sealed class GoodsReceiptBuilder(IPrecisionService precision, IExchangeRa
         foreach (var line in lines)
         {
             number++;
-            var accepted = precision.RoundQuantity(line.CountedQty - line.RefusedQty, info);
+            var (accepted, lineNet) = LineAmounts(line.CountedQty, line.RefusedQty, line.UnitPrice, line.DiscountPct, info);
             var factor = (100m - line.DiscountPct) / 100m;
-            var lineNet = precision.RoundAmount(accepted * line.UnitPrice * factor, info);
             var lineNetRon = header.CurrencyCode == "RON" ? lineNet : precision.RoundAmount(lineNet * rate, info);
             var lineVat = precision.RoundAmount(lineNetRon * line.VatPercent / 100m, info);
             var unitCost = precision.RoundPrice(line.UnitPrice * factor * rate / line.UomFactor, info);

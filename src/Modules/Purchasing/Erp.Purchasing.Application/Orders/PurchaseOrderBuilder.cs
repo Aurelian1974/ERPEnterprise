@@ -85,7 +85,7 @@ public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPri
                 throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie are o cotă de TVA inexistentă.");
             }
 
-            var lineNet = precision.RoundAmount(line.Qty * unitPrice * (1m - (discount / 100m)), info);
+            var lineNet = PurchaseOrderRules.LineNet(precision, info, line.Qty, unitPrice, discount);
             net += lineNet;
             vat += precision.RoundAmount(lineNet * vatPercent / 100m, info);
 

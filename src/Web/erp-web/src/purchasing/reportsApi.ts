@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { usePreview } from '../components/usePreview';
 import { unwrap } from '../api/problem';
 import { t, type TextKey } from '../i18n';
 import type { LineChartSeries } from '../components/LineChart';
@@ -294,10 +295,9 @@ export const reportsApi = {
     unwrap(await api.POST('/api/purchasing/evaluations/{id}/return', { params: { path: { id } }, body: { id, comment } })),
 };
 
-/** Valoarea notei de evaluare din criteriile notate (1–5 adus la 0–100), ca în aplicație (A7 3.3): media 3,8 → 70. */
-export function manualScore(ratings: readonly (number | null | undefined)[]): number | null {
-  const rated = ratings.filter((r): r is number => typeof r === 'number' && r > 0);
-  if (rated.length === 0) return null;
-  const average = rated.reduce((a, b) => a + b, 0) / rated.length;
-  return Math.round(((average - 1) / 4) * 1000) / 10;
+/** Scorul manual al notelor alese în formular, calculat de server ca la salvare (A7 3.3); null = nicio notă schimbată, deci scorul din antet. */
+export function useManualScore(ratings: readonly (number | null)[] | null) {
+  return usePreview(['purchasing', 'evaluation-score'], ratings === null ? null : { ratings }, async (body, signal) =>
+    unwrap(await api.POST('/api/purchasing/evaluations/score-preview', { body: { ratings: [...body.ratings] }, signal })),
+  );
 }

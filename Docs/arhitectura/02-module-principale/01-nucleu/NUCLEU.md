@@ -624,7 +624,7 @@ public interface IDocumentStatusLog
 }
 ```
 
-Pe lângă acestea, un `[Behavior]` pe comanda MediatR de generare (`GenerateFromSourcesCommand<TDest>`) aduce validarea comună: tranzacția e activă și permisă utilizatorului (`50041`, `50042`), sursele sunt de tipul și în starea permise (`50043`, `50044`), iar cantitățile nu depășesc maximul preluabil (`50045`), doar pentru tranzacțiile cu `LimitsConsumption` = 1.
+Pe lângă acestea, un `[Behavior]` pe comanda MediatR de generare (`GenerateFromSourcesCommand<TDest>`) aduce validarea comună: tranzacția e activă și permisă utilizatorului (`50041`, `50042`), sursele sunt de tipul și în starea permise (`50043`, `50044`), iar cantitățile nu depășesc maximul preluabil (`50045`), doar pentru tranzacțiile cu `LimitsConsumption` = 1. Excepție: comanda care primește cantitățile în UM-ul liniei sursă (`PicksInSourceUom`, de exemplu returul la furnizor) nu le compară aici cu disponibilul, care e în UM de bază; handler-ul le transformă, iar depășirea o refuză `ConsumeAsync`, în aceeași tranzacție.
 
 #### 3.6.6 Tabele și coduri de eroare
 

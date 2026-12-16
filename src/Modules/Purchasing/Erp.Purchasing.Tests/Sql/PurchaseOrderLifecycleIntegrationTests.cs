@@ -196,6 +196,11 @@ public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase da
         var accepted = (await Get(id)).Lines[0];
         Assert.Equal((100m, 100.20m, OrderLineConfirmation.AcceptedWithDifferences), (accepted.UnitPrice, accepted.ConfirmedUnitPrice, accepted.ConfirmationState));
 
+        // Verificarea din formular spune acelasi lucru ca procedura.
+        var checks = await Send(new PreviewOrderConfirmation(id, [new ConfirmedPriceLine(line.Id, 100.20m)]), Database.BuyerId);
+        Assert.Equal(new ConfirmedPriceCheck(line.Id, 100.20m, false), Assert.Single(checks));
+        Assert.True(Assert.Single(await Send(new PreviewOrderConfirmation(id, [new ConfirmedPriceLine(line.Id, 110m)]), Database.BuyerId)).NeedsDecision);
+
         // 110 e peste toleranta: fara decizie 53211; contestat ramane pretul comenzii; acceptat creeaza o revizie cu pretul nou.
         var over = new ConfirmLineInput(line.Id, 110m, null, null);
         Assert.Equal("PURCH_ORDER_DIFFERENCES_PENDING", (await Refused(() => Send(new RecordOrderConfirmation(id, null, 1, [over]), Database.BuyerId))).Code);

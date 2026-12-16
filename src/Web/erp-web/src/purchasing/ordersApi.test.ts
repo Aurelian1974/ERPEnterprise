@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isoToRo } from '../partners/partnerModel';
 import {
   OrderStatus,
-  estimateOrder,
-  lineEstimate,
+  amountLine,
   sendRoute,
   canWithdraw,
   emptyOrderLine,
@@ -14,10 +13,10 @@ import {
   toSaveOrder,
   validateOrder,
   compareVersions,
-  lineRestQty,
+  hasOpenQty,
   orderAlert,
   parseSnapshot,
-  priceNeedsDecision,
+  priceState,
   scheduleDiff,
   versionOfSnapshot,
 } from './ordersApi';
@@ -29,21 +28,22 @@ const FORMAT = { qty: qtyText, price: priceText, money: (n: number) => n.toFixed
 
 describe('confirmarea furnizorului (a3-04)', () => {
   it('măsoară diferența de cantitate și de zile pe livrare', () => {
-    const asked = { qty: 9852, requestedDate: '2026-11-29' };
-    expect(scheduleDiff(asked, { qty: 9600, date: '2026-12-01' })).toEqual({ qtyDelta: -252, daysDelta: 2 });
-    expect(scheduleDiff(asked, { qty: 9852, date: '2026-11-29' })).toEqual({ qtyDelta: null, daysDelta: null });
+    const asked = { qty: '9852', requestedDate: '2026-11-29' };
+    expect(scheduleDiff(asked, { qty: '9600', date: '2026-12-01' })).toEqual({ qtyDelta: '-252', daysDelta: 2 });
+    expect(scheduleDiff(asked, { qty: '9852', date: '2026-11-29' })).toEqual({ qtyDelta: null, daysDelta: null });
     expect(scheduleDiff(asked, { qty: null, date: null })).toEqual({ qtyDelta: null, daysDelta: null });
-    expect(scheduleDiff(asked, { qty: 9852, date: '2026-11-27' }).daysDelta).toBe(-2);
+    expect(scheduleDiff(asked, { qty: '9852', date: '2026-11-27' }).daysDelta).toBe(-2);
   });
 
-  it('prețul cere decizie numai peste ambele toleranțe (procent și valoare pe linie)', () => {
-    // 1,16 → 1,20 pe 1.000 buc: +3,4% și +40 lei.
-    expect(priceNeedsDecision(1.16, 1.2, 1000, 0.5, 10)).toBe(true);
-    expect(priceNeedsDecision(1.16, 1.16, 1000, 0.5, 10)).toBe(false);
-    // peste procent, sub valoarea acceptată pe linie
-    expect(priceNeedsDecision(1.16, 1.2, 100, 0.5, 10)).toBe(false);
-    // sub procent
-    expect(priceNeedsDecision(100, 100.2, 1000, 0.5, 10)).toBe(false);
+  it('prețul cere decizie după răspunsul serverului; cât se verifică un preț nou rămâne ultimul răspuns', () => {
+    const checks = { 7: { confirmedUnitPrice: '1.2', needsDecision: true } };
+    expect(priceState('1.16', '1.160', 7, checks)).toEqual({ over: false, checking: false });
+    expect(priceState('1.16', null, 7, checks)).toEqual({ over: false, checking: false });
+    expect(priceState('1.16', '1.2', 7, checks)).toEqual({ over: true, checking: false });
+    expect(priceState('1.16', '1.25', 7, checks)).toEqual({ over: true, checking: true });
+    expect(priceState('1.16', '1.2', 7, undefined)).toEqual({ over: false, checking: true });
+    // verificarea a esuat: salvarea ramane posibila, refuzul e al serverului
+    expect(priceState('1.16', '1.2', 7, null)).toEqual({ over: false, checking: false });
   });
 });
 
@@ -82,10 +82,10 @@ describe('lista de comenzi (a3-01)', () => {
     expect([1, 2, 3, 4, 5, 6, 9].filter(canWithdraw)).toEqual([OrderStatus.pendingApproval, OrderStatus.approved]);
   });
 
-  it('restul liniei scade primitul și închisul, în UM a liniei', () => {
-    expect(lineRestQty({ qty: '100', qtyBase: '1200', receivedQty: '0', closedQty: '0' })).toBe(100);
-    expect(lineRestQty({ qty: '100', qtyBase: '1200', receivedQty: '600', closedQty: '300' })).toBe(25);
-    expect(lineRestQty({ qty: '10', qtyBase: '10', receivedQty: '12', closedQty: '0' })).toBe(0);
+  it('linia are rest cât primitul și închisul nu acoperă cantitatea', () => {
+    expect(hasOpenQty({ qtyBase: '1200', receivedQty: '0', closedQty: '0' })).toBe(true);
+    expect(hasOpenQty({ qtyBase: '1200', receivedQty: '600', closedQty: '600' })).toBe(false);
+    expect(hasOpenQty({ qtyBase: '10', receivedQty: '12', closedQty: '0' })).toBe(false);
   });
 });
 
@@ -265,42 +265,24 @@ describe('trimiterea comenzii (a3-03)', () => {
 });
 
 describe('valoarea estimata a liniilor comenzii', () => {
-  it('calculeaza cantitate × pret × (1 − reducere), rotunjit la bani', () => {
-    expect(lineEstimate({ qty: '3', unitPrice: '25', discountPct: '10' })).toBe(67.5);
-    expect(lineEstimate({ qty: '1,5', unitPrice: '1,1', discountPct: '' })).toBe(1.65);
+  it('trimite cantitatea, pretul si reducerea ca text zecimal', () => {
+    expect(amountLine({ qty: '3', unitPrice: '25', discountPct: '10' })).toEqual({ qty: '3', unitPrice: '25', discountPct: '10' });
+    expect(amountLine({ qty: '1,5', unitPrice: '1,1', discountPct: '' })).toEqual({ qty: '1.5', unitPrice: '1.1', discountPct: '0' });
   });
 
   it('ramane goala cat pretul lipseste sau datele sunt invalide', () => {
-    expect(lineEstimate({ qty: '3', unitPrice: '', discountPct: '0' })).toBeNull();
-    expect(lineEstimate({ qty: '0', unitPrice: '5', discountPct: '0' })).toBeNull();
-    expect(lineEstimate({ qty: '2', unitPrice: '5', discountPct: '120' })).toBeNull();
-  });
-
-  it('aduna doar liniile cu pret', () => {
-    expect(
-      estimateOrder([
-        { key: 1, qty: '2', unitPrice: '10', discountPct: '0' },
-        { key: 2, qty: '5', unitPrice: '', discountPct: '0' },
-        { key: 3, qty: '1', unitPrice: '0,5', discountPct: '0' },
-      ]),
-    ).toEqual({ total: 20.5, count: 2 });
+    expect(amountLine({ qty: '3', unitPrice: '', discountPct: '0' })).toBeNull();
+    expect(amountLine({ qty: '3', unitPrice: 'x', discountPct: '0' })).toBeNull();
+    expect(amountLine({ qty: '0', unitPrice: '5', discountPct: '0' })).toBeNull();
+    expect(amountLine({ qty: '2', unitPrice: '5', discountPct: '120' })).toBeNull();
+    expect(amountLine({ qty: '9'.repeat(22), unitPrice: '5', discountPct: '0' })).toBeNull();
   });
 
   it('pretul și reducerea goale se iau din propunerea serverului; cele scrise au prioritate', () => {
     const proposal = { unitPrice: '50', currencyCode: 'RON', discountPct: '10', source: 2, priceListId: 4, isConverted: false, priceDate: '2026-12-01' };
-    const proposals = new Map([[2, proposal]]);
-    expect(lineEstimate({ qty: '2', unitPrice: '', discountPct: '' }, proposal)).toBe(90);
-    expect(lineEstimate({ qty: '2', unitPrice: '', discountPct: '0' }, proposal)).toBe(100);
-    expect(lineEstimate({ qty: '2', unitPrice: '40', discountPct: '' }, proposal)).toBe(72);
-    expect(
-      estimateOrder(
-        [
-          { key: 1, qty: '1', unitPrice: '', discountPct: '' },
-          { key: 2, qty: '1', unitPrice: '', discountPct: '' },
-        ],
-        proposals,
-      ),
-    ).toEqual({ total: 45, count: 1 });
+    expect(amountLine({ qty: '2', unitPrice: '', discountPct: '' }, proposal)).toEqual({ qty: '2', unitPrice: '50', discountPct: '10' });
+    expect(amountLine({ qty: '2', unitPrice: '', discountPct: '0' }, proposal)).toEqual({ qty: '2', unitPrice: '50', discountPct: '0' });
+    expect(amountLine({ qty: '2', unitPrice: '40', discountPct: '' }, proposal)).toEqual({ qty: '2', unitPrice: '40', discountPct: '10' });
   });
 
   it('cere propunerea doar pentru liniile cu articol, UM și cantitate pozitivă', () => {

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { usePreview } from '../components/usePreview';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
-import { sumAmounts } from '../format/money';
+import { compareDecimals, decimalOf, positiveDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import type { OrderRow } from './ordersApi';
 import { decimalText, parseDecimal } from './purchasingApi';
 
@@ -63,6 +64,7 @@ export const ROLE_LABEL: Record<number, TextKey> = { 1: 'purch.receipt.role.1', 
 
 export const receiptKeys = {
   all: ['purchasing', 'receipts'] as const,
+  amounts: ['purchasing', 'receipt-amounts'] as const,
   list: (key: string) => ['purchasing', 'receipts', 'list', key] as const,
   detail: (id: number) => ['purchasing', 'receipts', 'detail', id] as const,
   report: (id: number) => ['purchasing', 'receipts', 'report', id] as const,
@@ -311,25 +313,53 @@ export const isEditable = (h: Pick<ReceiptHeader, 'status' | 'isReversal'>) =>
   (h.status === ReceiptStatus.draft || h.status === ReceiptStatus.counting) && !h.isReversal;
 
 /** Linia are lipsa sau plus fata de cantitatea de pe document: candidata la renumarare (A4 4.3 pct. 4). */
-export const hasDifference = (l: Pick<ReceiptLine, 'docQty' | 'countedQty'>) =>
-  l.docQty !== null && l.docQty !== undefined && Math.abs(Number(l.docQty) - Number(l.countedQty)) > 1e-9;
+export const hasDifference = (l: Pick<ReceiptLine, 'docQty' | 'countedQty'>) => l.docQty != null && compareDecimals(l.docQty, l.countedQty) !== 0;
 
 /** Formularul de tiparire cere valorile; in numarare ele nu exista, deci nu se tipareste. */
 export const canPrint = (h: Pick<ReceiptHeader, 'status' | 'number'>) =>
   h.number !== null && (h.status === ReceiptStatus.validated || h.status === ReceiptStatus.reversed);
 
 /** Cantitatea acceptata = numarata − refuzata, nu sub zero; gol sau invalid se socoteste zero (la refuzat) sau face rezultatul necunoscut (la numarat). */
-export function acceptedOf(counted: string, refused: string): number | null {
+export function acceptedOf(counted: string, refused: string): string | null {
   const c = parseDecimal(counted);
   if (Number.isNaN(c)) return null;
-  const r = refused.trim() === '' ? 0 : parseDecimal(refused);
-  return Math.max(0, Math.round((c - (Number.isNaN(r) ? 0 : r)) * 1e6) / 1e6);
+  const r = parseDecimal(refused);
+  return positiveDecimal(subtractDecimals(decimalOf(c), decimalOf(Number.isNaN(r) ? 0 : r)));
 }
 
-/** Valoarea liniei fara TVA pe cantitatea acceptata: acceptat × pret × (1 − reducere), rotunjita la bani. */
-export function acceptedValue(accepted: number, unitPrice: number, discountPct: number): number {
-  return Math.round(accepted * unitPrice * (1 - discountPct / 100) * 100) / 100;
+/** Linia corectata in formular, pentru estimarea valorii; null cand e ca pe server sau numaratul e invalid. */
+export function amountLine(
+  line: Pick<ReceiptLine, 'countedQty' | 'refusedQty' | 'unitPrice' | 'discountPct'>,
+  draft: { readonly counted: string; readonly refused: string; readonly price: string },
+  canEditPrice: boolean,
+) {
+  const counted = parseDecimal(draft.counted);
+  if (Number.isNaN(counted)) return null;
+  const refused = parseDecimal(draft.refused);
+  const price = canEditPrice ? parseDecimal(draft.price) : Number.NaN;
+  const changed = {
+    countedQty: decimalOf(counted),
+    refusedQty: decimalOf(Number.isNaN(refused) ? 0 : refused),
+    unitPrice: Number.isNaN(price) ? line.unitPrice : decimalOf(price),
+    discountPct: line.discountPct,
+  };
+  const same = (['countedQty', 'refusedQty', 'unitPrice'] as const).every((k) => compareDecimals(changed[k], line[k]) === 0);
+  return same ? null : changed;
 }
+
+/** Valorile fara TVA ale liniilor corectate, pe identificatorul lor, calculate de server ca la salvare (UI-05). */
+export function useReceiptAmounts(lines: readonly ({ readonly id: number } & NonNullable<ReturnType<typeof amountLine>>)[]) {
+  return usePreview(receiptKeys.amounts, lines.length === 0 ? null : lines, async (body, signal) => {
+    const request = { lines: body.map(({ countedQty, refusedQty, unitPrice, discountPct }) => ({ countedQty, refusedQty, unitPrice, discountPct })) };
+    const rows = unwrap(await api.POST('/api/purchasing/receipts/amounts-preview', { body: request, signal }));
+    return Object.fromEntries(body.map((l, i) => [l.id, rows[i]?.netAmount ?? null]));
+  });
+}
+
+const isSameQty = (text: string, qty: string) => {
+  const value = parseDecimal(text);
+  return !Number.isNaN(value) && compareDecimals(decimalOf(value), qty) === 0;
+};
 
 /**
  * Cand se schimba numaratul sau refuzul, daca linia are un singur rand de urmarire pe toata cantitatea acceptata de pana atunci, randul urmeaza noua cantitate acceptata
@@ -342,7 +372,7 @@ export function qtyPatch<T extends { counted: string; refused: string; tracking:
   const before = acceptedOf(draft.counted, draft.refused);
   const after = acceptedOf(patch.counted ?? draft.counted, patch.refused ?? draft.refused);
   const only = draft.tracking.length === 1 ? draft.tracking[0] : undefined;
-  if (only === undefined || before === null || after === null || parseDecimal(only.qty) !== before) return patch as Partial<T>;
+  if (only === undefined || before === null || after === null || !isSameQty(only.qty, before)) return patch as Partial<T>;
   return { ...patch, tracking: [{ ...only, qty: decimalText(after) }] } as unknown as Partial<T>;
 }
 

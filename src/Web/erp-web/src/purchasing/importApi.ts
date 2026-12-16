@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { absDecimal, addDecimals, compareDecimals, decimalOf, subtractDecimals } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -86,10 +86,10 @@ export function cnText(code: string | null | undefined): string {
 }
 
 /** Diferența dintre taxa din DVI și cea propusă, peste 1 leu (avertizarea de pe linie, A6 4.2). */
-export function dutyGap(line: CustomsLine): number | null {
+export function dutyGap(line: CustomsLine): string | null {
   if (line.proposedDutyRon === null || line.proposedDutyRon === undefined) return null;
-  const gap = Number(line.dutyRon) + Number(line.additionalDutyRon) - Number(line.proposedDutyRon) - Number(line.proposedAdditionalRon ?? 0);
-  return Math.abs(gap) > 1 ? gap : null;
+  const gap = subtractDecimals(addDecimals(line.dutyRon, line.additionalDutyRon), line.proposedDutyRon, line.proposedAdditionalRon);
+  return compareDecimals(absDecimal(gap), '1') > 0 ? gap : null;
 }
 
 export const importKeys = {

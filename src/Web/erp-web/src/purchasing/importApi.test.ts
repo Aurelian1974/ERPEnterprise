@@ -47,7 +47,7 @@ describe('importul (A6)', () => {
   it('arată diferența de taxă doar peste 1 leu față de propunere', () => {
     const dvi = { dutyRon: '2890.74', additionalDutyRon: '0', proposedDutyRon: '2890.74', proposedAdditionalRon: null } as unknown as CustomsLine;
     expect(dutyGap(dvi)).toBeNull();
-    expect(dutyGap({ ...dvi, dutyRon: '2900' })).toBeCloseTo(9.26, 2);
+    expect(dutyGap({ ...dvi, dutyRon: '2900' })).toBe('9.26');
     expect(dutyGap({ ...dvi, proposedDutyRon: null })).toBeNull();
   });
 });

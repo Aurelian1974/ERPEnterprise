@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Contracts;
+using FluentValidation;
 
 namespace Erp.Purchasing.Application.Analysis;
 
@@ -269,6 +270,28 @@ internal sealed class SaveSupplierEvaluationHandler(ISupplierEvaluationStore sto
             request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         return (await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false))!.Header;
     }
+}
+
+/// <summary>Scorul manual al notelor alese in formular, inainte de salvare (UI-05), cu formula evaluarii (A7 3.3).</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.EvaluationEdit)]
+public sealed record PreviewEvaluationScore(IReadOnlyList<byte?> Ratings) : IQuery<EvaluationScorePreview>;
+
+public sealed record EvaluationScorePreview(decimal? ManualScore);
+
+internal sealed class PreviewEvaluationScoreValidator : AbstractValidator<PreviewEvaluationScore>
+{
+    public PreviewEvaluationScoreValidator()
+    {
+        RuleFor(x => x.Ratings).NotNull();
+        RuleForEach(x => x.Ratings).Must(r => r is null or (>= 1 and <= 5)).WithMessage("Criteriile se notează de la 1 la 5.");
+    }
+}
+
+internal sealed class PreviewEvaluationScoreHandler : IQueryHandler<PreviewEvaluationScore, EvaluationScorePreview>
+{
+    public Task<EvaluationScorePreview> Handle(PreviewEvaluationScore request, CancellationToken cancellationToken) =>
+        Task.FromResult(new EvaluationScorePreview(EvaluationRules.ManualScore(request.Ratings)));
 }
 
 internal sealed class SubmitSupplierEvaluationHandler(ISupplierEvaluationStore store, INumberSeriesService numbers, ICurrentContext context, TimeProvider time)

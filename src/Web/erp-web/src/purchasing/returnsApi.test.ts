@@ -5,11 +5,11 @@ import { returnPicks, toSaveReturn, type ReturnDetail } from './returnsApi';
 const line = (id: number, uomFactor: number) => ({ id, uomFactor }) as unknown as ReceiptLine;
 
 describe('returul la furnizor (A4 4.11)', () => {
-  it('trimite doar liniile cu cantitate pozitivă, în UM de bază', () => {
+  it('trimite doar liniile cu cantitate pozitivă, în UM-ul liniei', () => {
     const picks = returnPicks(7, [line(1, 1), line(2, 12), line(3, 1)], { 1: '2,5', 2: '1', 3: '0' });
     expect(picks).toEqual([
       { sourceDocumentType: 'Purchasing.GoodsReceipt', sourceDocumentId: 7, sourceLineId: 1, qty: '2.5', amount: null, amountRon: null },
-      { sourceDocumentType: 'Purchasing.GoodsReceipt', sourceDocumentId: 7, sourceLineId: 2, qty: '12', amount: null, amountRon: null },
+      { sourceDocumentType: 'Purchasing.GoodsReceipt', sourceDocumentId: 7, sourceLineId: 2, qty: '1', amount: null, amountRon: null },
     ]);
     expect(returnPicks(7, [line(1, 1)], { 1: 'abc' })).toEqual([]);
   });

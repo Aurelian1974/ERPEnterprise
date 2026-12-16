@@ -19,7 +19,7 @@ import {
   canWithdraw,
   isAfterSend,
   isTerminal,
-  lineRestQty,
+  hasOpenQty,
   moneyText,
   orderApi,
   orderKeys,
@@ -213,7 +213,7 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
   };
 
   const decide = (decision: 1 | 2 | 3) => run(() => orderApi.decide(h.id, decision, comment), t(`purch.order.decided.${decision}`));
-  const rest = order.lines.some((l) => !l.isClosed && lineRestQty(l) > 0);
+  const rest = order.lines.some((l) => !l.isClosed && hasOpenQty(l));
 
   return (
     <>
@@ -543,7 +543,6 @@ function LineRow({
   readonly onClose: (lineId: number) => void;
   readonly onReopen: (lineId: number) => void;
 }) {
-  const rest = lineRestQty(line);
   return (
     <tr className={line.isClosed ? 'muted' : ''}>
       <td>{line.lineNumber}</td>
@@ -577,7 +576,7 @@ function LineRow({
               {t('purch.order.act.reopen')}
             </button>
           ) : (
-            rest > 0 && (
+            hasOpenQty(line) && (
               <button type="button" className="link-button" onClick={() => onClose(line.id)}>
                 {t('purch.order.act.closeLine')}
               </button>

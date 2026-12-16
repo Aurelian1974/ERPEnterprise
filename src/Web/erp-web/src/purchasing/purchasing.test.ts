@@ -323,7 +323,7 @@ describe('drumul documentului (a1-03)', () => {
 
   it('cantitățile se adună pe grup, separat activ și ciornă', () => {
     expect(groupTotals([link({}), link({ state: LinkState.draft, qty: '12' }), link({ state: LinkState.inactive, qty: '500' })])).toEqual([
-      { group: 'RECEIVE', active: 1920, draft: 12, amountRon: '0.00' },
+      { group: 'RECEIVE', active: '1920', draft: '12', amountRon: '0.00' },
     ]);
   });
 });

@@ -136,6 +136,34 @@ public sealed record CancelPurchaseRequest(long Id, string Reason) : ICommand<Pu
 [Audited("Purch.PurchaseRequest.CloseLine")]
 public sealed record ClosePurchaseRequestLine(long RequestId, long LineId, string Reason) : ICommand<PurchaseRequestStatus>;
 
+/// <summary>Valoarea estimata a liniilor ramase in referat dupa micsorarile aprobatorului, inainte de decizie (UI-05): fiecare linie rotunjita, ca in decizie.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.RequestCreate)]
+public sealed record PreviewRequestValue(IReadOnlyList<RequestValueLine> Lines) : IQuery<RequestValue>;
+
+public sealed record RequestValueLine(decimal Qty, decimal EstimatedUnitPrice);
+
+public sealed record RequestValue(decimal EstimatedValueRon);
+
+internal sealed class PreviewRequestValueValidator : AbstractValidator<PreviewRequestValue>
+{
+    public PreviewRequestValueValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => PreviewLimits.Accepts(l.Qty) && PreviewLimits.Accepts(l.EstimatedUnitPrice))
+            .WithMessage("Cantitatea sau prețul estimat nu sunt valide.");
+    }
+}
+
+internal sealed class PreviewRequestValueHandler(IPrecisionService precision, ICurrentContext context) : IQueryHandler<PreviewRequestValue, RequestValue>
+{
+    public async Task<RequestValue> Handle(PreviewRequestValue request, CancellationToken cancellationToken)
+    {
+        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        return new RequestValue(request.Lines.Sum(l => precision.RoundAmount(l.Qty * l.EstimatedUnitPrice, info)));
+    }
+}
+
 /// <summary>Salvarea unui document cu identificator bigint si versiunea lui.</summary>
 public sealed record PurchasingDocumentSaved(long Id, byte[] RowVersion);
 

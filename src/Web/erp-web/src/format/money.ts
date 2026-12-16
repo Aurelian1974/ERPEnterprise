@@ -46,6 +46,9 @@ export const requestNumber = (value: string): number => Number(value);
 
 export const requestNumberOrNull = (value: string | null | undefined): number | null => (value == null ? null : Number(value));
 
+/** Coloanele sunt cel mult decimal(19,6): de la 10^13 in sus o valoare tastata nu incape nicaieri, deci e un camp gresit (ca PreviewLimits pe server). */
+export const inputNumber = (value: number): number => (Math.abs(value) < 1e13 ? value : Number.NaN);
+
 /** Numarul introdus sau calculat in interfata, ca text zecimal pentru o cerere (NET-25): cel mult sase zecimale, fara notatie stiintifica. */
 export const decimalOf = (value: number): string => {
   const text = value.toFixed(6);

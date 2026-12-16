@@ -1,6 +1,8 @@
-import { decimalOf } from '../format/money';
+import { compareDecimals, decimalOf, subtractDecimals } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { usePreview } from '../components/usePreview';
+import { parseDecimal } from './purchasingApi';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
@@ -61,6 +63,8 @@ export const orderKeys = {
   revisions: (id: number) => ['purchasing', 'orders', 'revisions', id] as const,
   snapshot: (id: number, revision: number) => ['purchasing', 'orders', 'snapshot', id, revision] as const,
   pending: ['purchasing', 'approvals', 'pending'] as const,
+  amounts: ['purchasing', 'order-amounts'] as const,
+  confirmedPrices: (id: number) => ['purchasing', 'confirmed-prices', id] as const,
 };
 
 export function useOrders(view: number) {
@@ -255,32 +259,34 @@ export const orderLabel = (number: string | null, id: number) => number ?? `#${i
 
 // ---------- Reguli pure ----------
 
-/** Valoarea estimata fara TVA a unei linii din formular (cantitate × pret × (1 − reducere)); goala cat pretul lipseste (il propune serverul) sau cantitatea e invalida. */
-/** Valoarea estimata a liniei; pretul si reducerea goale se iau din propunerea serverului (ca la salvare). */
-export function lineEstimate(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>, proposed?: ProposedPrice | null): number | null {
+/**
+ * Linia pentru care serverul estimeaza valoarea: cantitatea, pretul si reducerea; cele goale se iau din propunerea serverului (ca la salvare). Null cat pretul
+ * lipseste sau o valoare e invalida.
+ */
+export function amountLine(l: Pick<OrderLineDraft, 'qty' | 'unitPrice' | 'discountPct'>, proposed?: ProposedPrice | null) {
   const qty = parse(l.qty);
-  const price = l.unitPrice.trim() === '' ? Number(proposed?.unitPrice ?? Number.NaN) : parse(l.unitPrice);
-  if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0) return null;
-  const discount = l.discountPct.trim() === '' ? Number(proposed?.discountPct ?? 0) : parse(l.discountPct);
-  if (Number.isNaN(discount) || discount < 0 || discount > 100) return null;
-  return Math.round(qty * price * (1 - discount / 100) * 100) / 100;
+  const unitPrice = l.unitPrice.trim() === '' ? proposed?.unitPrice : decimalOrUndefined(parse(l.unitPrice));
+  const discountPct = l.discountPct.trim() === '' ? (proposed?.discountPct ?? '0') : decimalOrUndefined(parse(l.discountPct));
+  if (Number.isNaN(qty) || qty <= 0 || unitPrice === undefined || discountPct === undefined || Number(discountPct) > 100) return null;
+  return { qty: decimalOf(qty), unitPrice, discountPct };
 }
 
-/** Totalul estimat al liniilor cu pret si numarul lor; valorile oficiale le calculeaza serverul. */
-export function estimateOrder(
+const decimalOrUndefined = (value: number) => (Number.isNaN(value) ? undefined : decimalOf(value));
+
+/** Valorile estimate ale liniilor, pe cheia lor, cu totalul si numarul lor, calculate de server ca la salvare (UI-05). */
+export function useOrderAmounts(
   lines: readonly Pick<OrderLineDraft, 'key' | 'qty' | 'unitPrice' | 'discountPct'>[],
   proposals?: ReadonlyMap<number, ProposedPrice | null>,
-): { total: number; count: number } {
-  let total = 0;
-  let count = 0;
-  for (const l of lines) {
-    const value = lineEstimate(l, proposals?.get(l.key));
-    if (value !== null) {
-      total += value;
-      count++;
-    }
-  }
-  return { total: Math.round(total * 100) / 100, count };
+) {
+  const ready = lines.flatMap((l) => {
+    const line = amountLine(l, proposals?.get(l.key));
+    return line === null ? [] : [{ key: l.key, ...line }];
+  });
+  return usePreview(orderKeys.amounts, ready.length === 0 ? null : ready, async (body, signal) => {
+    const request = { lines: body.map(({ qty, unitPrice, discountPct }) => ({ qty, unitPrice, discountPct })) };
+    const result = unwrap(await api.POST('/api/purchasing/orders/amounts-preview', { body: request, signal }));
+    return { total: result.netAmount, count: body.length, byLine: Object.fromEntries(body.map((l, n) => [l.key, result.lines[n] ?? null])) };
+  });
 }
 
 /** Alerta de pe randul listei (A3 4.5): ce are de facut utilizatorul sau ce intarzie, ca o cheie de text cu parametri. */
@@ -308,17 +314,14 @@ export const isAfterSend = (status: number) => status === OrderStatus.sent || st
 
 export const isTerminal = (status: number) => status === OrderStatus.closed || status === OrderStatus.cancelled;
 
-/** Cantitatea ramasa de primit pe o linie, in UM a liniei (cantitatea de baza ramasa, repartizata proportional). */
-export function lineRestQty(line: Pick<OrderLine, 'qty' | 'qtyBase' | 'receivedQty' | 'closedQty'>): number {
-  if (Number(line.qtyBase) <= 0) return 0;
-  const restBase = Math.max(0, Number(line.qtyBase) - Number(line.receivedQty) - Number(line.closedQty));
-  return (restBase / Number(line.qtyBase)) * Number(line.qty);
-}
+/** Linia mai are cantitate nereceptionata si neinchisa (in UM de baza). */
+export const hasOpenQty = (line: Pick<OrderLine, 'qtyBase' | 'receivedQty' | 'closedQty'>): boolean =>
+  compareDecimals(subtractDecimals(line.qtyBase, line.receivedQty, line.closedQty)) > 0;
 
 // ---------- Confirmare (a3-04) ----------
 
 export interface ScheduleDiff {
-  readonly qtyDelta: number | null;
+  readonly qtyDelta: string | null;
   readonly daysDelta: number | null;
 }
 
@@ -326,17 +329,40 @@ const MS_DAY = 86_400_000;
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_DAY);
 
 /** Diferenta dintre ce s-a cerut si ce confirma furnizorul pe o livrare: cantitate si zile; null = neschimbat. */
-export function scheduleDiff(asked: { qty: number; requestedDate: string }, confirmed: { qty: number | null; date: string | null }): ScheduleDiff {
-  const qtyDelta = confirmed.qty !== null && confirmed.qty !== asked.qty ? confirmed.qty - asked.qty : null;
+export function scheduleDiff(asked: { qty: string; requestedDate: string }, confirmed: { qty: string | null; date: string | null }): ScheduleDiff {
+  const delta = confirmed.qty === null ? '0' : subtractDecimals(confirmed.qty, asked.qty);
   const daysDelta = confirmed.date !== null && confirmed.date !== asked.requestedDate ? daysBetween(asked.requestedDate, confirmed.date) : null;
-  return { qtyDelta, daysDelta };
+  return { qtyDelta: compareDecimals(delta) === 0 ? null : delta, daysDelta };
 }
 
-/** Pretul confirmat difera peste toleranta firmei (procent SI valoare pe linie): atunci cere decizie, ca in purch.usp_PurchaseOrder_Confirm. */
-export function priceNeedsDecision(ordered: number, confirmed: number, qty: number, tolerancePct: number, toleranceAmount: number): boolean {
-  if (confirmed === ordered) return false;
-  const delta = Math.abs(confirmed - ordered);
-  return delta * 100 > tolerancePct * ordered && delta * qty > toleranceAmount;
+export interface ConfirmedPrice {
+  readonly lineId: number;
+  readonly confirmedUnitPrice: string;
+}
+
+/** Care preturi confirmate cer decizie (peste toleranta firmei), dupa regula serverului (53211), pe linie. */
+export function useConfirmedPriceChecks(orderId: number, lines: readonly ConfirmedPrice[]) {
+  return usePreview(orderKeys.confirmedPrices(orderId), lines.length === 0 ? null : lines, async (body, signal) => {
+    const rows = unwrap(
+      await api.POST('/api/purchasing/orders/{id}/confirmation/preview', { params: { path: { id: orderId } }, body: { orderId, lines: [...body] }, signal }),
+    );
+    return Object.fromEntries(rows.map((r) => [r.lineId, r]));
+  });
+}
+
+type PriceChecks = Readonly<Record<number, { readonly confirmedUnitPrice: string; readonly needsDecision: boolean }>> | null | undefined;
+
+/**
+ * Starea pretului confirmat pe o linie: `over` = peste toleranta (cat se verifica un pret nou ramane ultimul raspuns, UI-12), `checking` = raspunsul nu e inca
+ * pentru pretul scris. Daca verificarea a esuat (null), salvarea ramane posibila: serverul refuza oricum o diferenta nedecisa.
+ */
+export function priceState(unitPrice: string, confirmed: string | null, lineId: number, checks: PriceChecks): { over: boolean; checking: boolean } {
+  if (confirmed === null || compareDecimals(confirmed, unitPrice) === 0) return { over: false, checking: false };
+  const check = checks?.[lineId];
+  return {
+    over: check?.needsDecision ?? false,
+    checking: checks !== null && (check === undefined || compareDecimals(check.confirmedUnitPrice, confirmed) !== 0),
+  };
 }
 
 // ---------- Revizii (a3-05) ----------
@@ -577,10 +603,7 @@ export function draftOfOrder(d: OrderDetail): OrderDraft {
   };
 }
 
-const parse = (text: string) => {
-  const value = text.trim().replace(',', '.');
-  return value === '' || !/^\d+(\.\d+)?$/.test(value) ? Number.NaN : Number(value);
-};
+const parse = parseDecimal;
 
 type LineField = 'variant' | 'uom' | 'qty' | 'unitPrice' | 'discountPct';
 

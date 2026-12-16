@@ -49,7 +49,8 @@ public sealed class GenerationValidator(
     public decimal ToleranceFor(TransactionTypeDto transaction) =>
         behaviors.Find(transaction.Behavior) is { ForbidsTolerance: true } ? 0m : transaction.OverTolerancePct;
 
-    public async Task ValidateAsync(int companyId, int transactionTypeId, IReadOnlyList<GenerationPick> picks, CancellationToken ct)
+    public async Task ValidateAsync(int companyId, int transactionTypeId, IReadOnlyList<GenerationPick> picks, CancellationToken ct,
+        bool picksInSourceUom = false)
     {
         var transaction = await RequireUsableAsync(companyId, transactionTypeId, ct).ConfigureAwait(false);
         if (transaction.Mode == TransactionMode.Manual)
@@ -109,7 +110,8 @@ public sealed class GenerationValidator(
             }
         }
 
-        if (!transaction.LimitsConsumption || keys.Count == 0)
+        // Cantitatile in UM-ul sursei nu se pot compara aici cu disponibilul; le verifica ConsumeAsync, dupa ce handler-ul le-a transformat.
+        if (!transaction.LimitsConsumption || keys.Count == 0 || picksInSourceUom)
         {
             return;
         }
@@ -153,7 +155,7 @@ internal sealed class GenerateFromSourcesBehavior<TRequest, TResponse>(Generatio
 {
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        await validator.ValidateAsync(context.CompanyId, request.TransactionTypeId, request.Picks, cancellationToken).ConfigureAwait(false);
+        await validator.ValidateAsync(context.CompanyId, request.TransactionTypeId, request.Picks, cancellationToken, request.PicksInSourceUom).ConfigureAwait(false);
         return await next(cancellationToken).ConfigureAwait(false);
     }
 }

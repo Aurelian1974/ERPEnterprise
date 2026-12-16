@@ -5,7 +5,7 @@ import { downloadFile, fileToBase64 } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { decimalOrNull } from '../format/money';
+import { decimalOrNull, subtractDecimals } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
@@ -27,7 +27,7 @@ import {
   needsApi,
   needsKeys,
   pick,
-  requestValue,
+  useRequestValue,
   useApprovalRules,
   useApproverOptions,
   useComparison,
@@ -172,19 +172,21 @@ export function PurchaseRequestPage() {
   const { error, busy, run } = useAction();
   const [comment, setComment] = useState('');
   const [changes, setChanges] = useState<Record<number, { approvedQty?: number; reject?: boolean }>>({});
+  const changed = (detail.data?.lines ?? []).map((l) => ({
+    ...l,
+    approvedQty: decimalOrNull(changes[l.id]?.approvedQty) ?? l.approvedQty,
+    lineStatus: changes[l.id]?.reject === true ? 2 : l.lineStatus,
+  }));
+  const isChanged = Object.keys(changes).length > 0;
+  const valueAfter = useRequestValue(isChanged ? changed : null);
   if (detail.data === undefined) return <Loading error={detail.error} />;
-  const { header: h, lines, approvals } = detail.data;
+  const { header: h, approvals } = detail.data;
   const mine = user?.userId === h.requesterUserId;
   const canClose = h.status === RequestStatus.approved && (user?.permissions.includes('Purch.Need.Manage') ?? false);
   const closeLine = (lineId: number) => {
     const reason = window.prompt(t('purch.req.closeReason'));
     if (reason !== null && reason.trim() !== '') void run(() => needsApi.closeRequestLine(h.id, lineId, reason.trim()), t('purch.req.lineClosed'));
   };
-  const changed = lines.map((l) => ({
-    ...l,
-    approvedQty: decimalOrNull(changes[l.id]?.approvedQty) ?? l.approvedQty,
-    lineStatus: changes[l.id]?.reject === true ? 2 : l.lineStatus,
-  }));
   const lineChanges = Object.entries(changes).map(([id, c]) => ({
     lineId: Number(id),
     approvedQty: decimalOrNull(c.approvedQty),
@@ -219,7 +221,7 @@ export function PurchaseRequestPage() {
           </div>
           <div className="kpi">
             <span className="kpi-label">{t('purch.req.valueAfter')}</span>
-            <span className="kpi-value">{moneyText(requestValue(changed))}</span>
+            <span className="kpi-value">{valueAfter === null ? '—' : moneyText(valueAfter ?? h.estimatedValueRon)}</span>
           </div>
           <div className="kpi">
             <span className="kpi-label">{t('purch.req.level')}</span>
@@ -1155,7 +1157,7 @@ export function QuotationComparisonPage() {
   const chosen = selection ?? currentSelection(data);
   const awarded = rfq.data?.header.status === RfqStatus.awarded;
   const savings =
-    data.incumbentValueRon === null || data.incumbentValueRon === undefined ? null : Number(data.incumbentValueRon) - Number(data.awardedValueRon);
+    data.incumbentValueRon === null || data.incumbentValueRon === undefined ? null : subtractDecimals(data.incumbentValueRon, data.awardedValueRon);
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">

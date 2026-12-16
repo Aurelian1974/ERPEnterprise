@@ -10165,6 +10165,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/orders/amounts-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewOrderAmounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/orders/{id}/confirmation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewOrderConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/orders/{id}/award": {
         parameters: {
             query?: never;
@@ -10527,6 +10559,22 @@ export interface paths {
         get: operations["GetGoodsReceipt"];
         put: operations["UpdateGoodsReceipt"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts/amounts-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewReceiptAmounts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11365,6 +11413,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/evaluations/score-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewEvaluationScore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/evaluations/campaigns": {
         parameters: {
             query?: never;
@@ -11759,6 +11823,22 @@ export interface paths {
         get: operations["GetPurchaseRequest"];
         put: operations["UpdatePurchaseRequest"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/requests/value-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewRequestValue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24698,6 +24778,19 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ConfirmedPriceCheck: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: decimal */
+            confirmedUnitPrice: string;
+            needsDecision: boolean;
+        };
+        ConfirmedPriceLine: {
+            /** Format: int64 */
+            lineId: number;
+            /** Format: decimal */
+            confirmedUnitPrice: string;
+        };
         ConfirmEntityCategory: {
             /** Format: int32 */
             year: number;
@@ -28415,6 +28508,10 @@ export interface components {
             supplierBlocked: boolean;
             supplierBlockReason?: null | string;
         };
+        EvaluationScorePreview: {
+            /** Format: decimal */
+            manualScore: null | string;
+        };
         ExceptionLogRow: {
             /** Format: int64 */
             id: number;
@@ -29412,6 +29509,8 @@ export interface components {
             /** @default true */
             expectCreditNote: boolean;
             notes?: null | string;
+            /** @default false */
+            qtyInReceiptUom: boolean;
             /** Format: int32 */
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
@@ -33385,6 +33484,19 @@ export interface components {
             /** Format: int32 */
             cashFlowCategoryId?: null | number;
         };
+        OrderAmountLine: {
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: decimal */
+            discountPct: string;
+        };
+        OrderAmounts: {
+            lines: number[];
+            /** Format: decimal */
+            netAmount: string;
+        };
         OrderAwardRow: {
             rfqNumber: null | string;
             /** Format: int16 */
@@ -34861,8 +34973,19 @@ export interface components {
             onDate: string;
             lines: components["schemas"]["BillingPlanAmountLine"][];
         };
+        PreviewEvaluationScore: {
+            ratings: (null | number)[];
+        };
         PreviewMassInvoicing: {
             filter: components["schemas"]["MassInvoicingFilter"];
+        };
+        PreviewOrderAmounts: {
+            lines: components["schemas"]["OrderAmountLine"][];
+        };
+        PreviewOrderConfirmation: {
+            /** Format: int64 */
+            orderId: number;
+            lines: components["schemas"]["ConfirmedPriceLine"][];
         };
         PreviewPriceChange: {
             /** Format: int32 */
@@ -34888,6 +35011,12 @@ export interface components {
         };
         PreviewPriceVariations: {
             lines: components["schemas"]["PriceVariationInput"][];
+        };
+        PreviewReceiptAmounts: {
+            lines: components["schemas"]["ReceiptAmountLine"][];
+        };
+        PreviewRequestValue: {
+            lines: components["schemas"]["RequestValueLine"][];
         };
         PriceChainLevel: {
             /** Format: uint8 */
@@ -37265,6 +37394,16 @@ export interface components {
             status: components["schemas"]["LotStatus"];
             qtyOnHand: string;
         };
+        ReceiptAmountLine: {
+            /** Format: decimal */
+            countedQty: string;
+            /** Format: decimal */
+            refusedQty: string;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: decimal */
+            discountPct: string;
+        };
         ReceiptCommitteeMemberDto: {
             /** Format: int32 */
             userId: number;
@@ -37291,6 +37430,12 @@ export interface components {
             reasonId: null | number;
             notes: null | string;
             isAuto: boolean;
+        };
+        ReceiptLineAmounts: {
+            /** Format: decimal */
+            acceptedQty: string;
+            /** Format: decimal */
+            netAmount: string;
         };
         ReceiptLineCostDto: {
             /** Format: int64 */
@@ -38099,6 +38244,16 @@ export interface components {
             /** Format: uint8 */
             round: number;
             reason: null | string;
+        };
+        RequestValue: {
+            /** Format: decimal */
+            estimatedValueRon: string;
+        };
+        RequestValueLine: {
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            estimatedUnitPrice: string;
         };
         RequiresOrderPolicy: number;
         ReservationDetailDto: {
@@ -88333,6 +88488,101 @@ export interface operations {
             };
         };
     };
+    PreviewOrderAmounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewOrderAmounts"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderAmounts"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewOrderConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewOrderConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedPriceCheck"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetPurchaseOrderAward: {
         parameters: {
             query?: never;
@@ -89594,6 +89844,48 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewReceiptAmounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewReceiptAmounts"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptLineAmounts"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91990,6 +92282,48 @@ export interface operations {
             };
         };
     };
+    PreviewEvaluationScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewEvaluationScore"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationScorePreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     LaunchEvaluationCampaign: {
         parameters: {
             query?: never;
@@ -93140,6 +93474,48 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewRequestValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequestValue"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestValue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

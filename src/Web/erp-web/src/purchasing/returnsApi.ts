@@ -1,6 +1,7 @@
 import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { parseDecimal } from './purchasingApi';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
@@ -53,17 +54,17 @@ export function returnLabel(number: string | null | undefined, id: number): stri
   return number ?? `#${id}`;
 }
 
-/** Cantitatea de returnat din fiecare linie de NIR (UM de baza), din textul introdus; liniile goale sau zero nu se trimit. */
+/** Cantitatea de returnat din fiecare linie de NIR (UM-ul liniei; serverul o trece in UM de baza), din textul introdus; liniile goale sau zero nu se trimit. */
 export function returnPicks(receiptId: number, lines: readonly ReceiptLine[], quantities: Readonly<Record<number, string>>) {
   return lines.flatMap((l) => {
-    const value = Number((quantities[l.id] ?? '').replace(',', '.'));
-    return Number.isFinite(value) && value > 0
+    const value = parseDecimal(quantities[l.id] ?? '');
+    return value > 0
       ? [
           {
             sourceDocumentType: 'Purchasing.GoodsReceipt',
             sourceDocumentId: receiptId,
             sourceLineId: l.id,
-            qty: decimalOf(value * Number(l.uomFactor)),
+            qty: decimalOf(value),
             amount: null,
             amountRon: null,
           },
@@ -76,7 +77,7 @@ export const returnApi = {
   async generate(transactionTypeId: number, picks: ReturnType<typeof returnPicks>, reason: string) {
     return unwrap(
       await api.POST('/api/purchasing/returns/generate', {
-        body: { transactionTypeId, picks, returnDate: null, reasonId: null, reason: reason.trim(), expectCreditNote: true, notes: null },
+        body: { transactionTypeId, picks, returnDate: null, reasonId: null, reason: reason.trim(), expectCreditNote: true, notes: null, qtyInReceiptUom: true },
       }),
     );
   },
