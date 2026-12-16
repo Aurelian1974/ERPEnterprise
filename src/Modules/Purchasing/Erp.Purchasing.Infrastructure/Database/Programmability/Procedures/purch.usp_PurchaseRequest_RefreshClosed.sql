@@ -24,7 +24,8 @@ BEGIN
         WHERE l.RequestId = @Id AND l.LineStatus = 1
           AND ISNULL(l.ApprovedQty, l.Qty) * l.UomFactor - ISNULL(c.Qty, 0) - ISNULL(x.ClosedQty, 0) > 0)
     BEGIN
-        UPDATE purch.PurchaseRequest SET [Status] = 4, ClosedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
+        UPDATE purch.PurchaseRequest SET [Status] = 4, ClosedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id AND CompanyId = @CompanyId;
         EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseRequest', @DocumentId = @Id,
             @FromStatus = 3, @ToStatus = 4, @Reason = @Reason, @UserId = @UserId;
         SET @Status = 4;

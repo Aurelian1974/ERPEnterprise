@@ -45,8 +45,7 @@ BEGIN
         THROW 53208, N'O livrare are cantitate confirmată negativă sau peste cea comandată, ori dată confirmată înaintea datei comenzii.', 1;
 
     DECLARE @TolPct decimal(9,4), @TolAmount decimal(19,4);
-    SELECT @TolPct = ISNULL(PriceVarianceTolerancePct, 0), @TolAmount = ISNULL(PriceVarianceToleranceAmount, 0) FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId;
-    SELECT @TolPct = ISNULL(@TolPct, 0), @TolAmount = ISNULL(@TolAmount, 0);
+    SELECT @TolPct = Pct, @TolAmount = Amount FROM purch.fn_PriceTolerance(@CompanyId);
 
     -- Diferentele de decis (53211): nimic nu se scrie pana nu sunt toate decise.
     IF EXISTS (SELECT 1 FROM #InS AS s JOIN purch.PurchaseOrderSchedule AS x ON x.Id = s.ScheduleId

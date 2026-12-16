@@ -37,6 +37,6 @@ BEGIN
     FROM purch.SupplierTerms AS t WHERE t.CompanyId = @CompanyId AND t.PartnerId = @PartnerId;
 
     -- 3 setarile A3 ale firmei, 4 cotele de TVA (procentele pentru cotele alese pe linie).
-    SELECT OrderConfirmationRequired, OrderSendMode, OrderReapprovalTolerancePct, PriceVarianceTolerancePct FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId;
+    SELECT OrderConfirmationRequired, OrderSendMode, OrderReapprovalTolerancePct FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId;
     SELECT Id, [Percent] FROM core.VatRate;
 END;

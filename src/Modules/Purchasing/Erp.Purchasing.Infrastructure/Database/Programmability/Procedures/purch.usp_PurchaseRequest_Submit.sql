@@ -34,12 +34,12 @@ BEGIN
     SET Number = ISNULL(Number, @Number), [Status] = @NewStatus, EstimatedValueRon = @Value, RequiredLevel = @Required, CurrentLevel = CASE WHEN @Required = 0 THEN 0 ELSE 1 END,
         SubmittedAt = SYSUTCDATETIME(), SubmittedBy = @UserId, ApprovedAt = CASE WHEN @Required = 0 THEN SYSUTCDATETIME() END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
-    WHERE Id = @Id;
+    WHERE Id = @Id AND CompanyId = @CompanyId;
     UPDATE purch.PurchaseRequestLine SET ApprovedQty = Qty WHERE RequestId = @Id AND LineStatus = 1;
 
     DECLARE @Reason nvarchar(200) = CASE WHEN @Required = 0 THEN N'Aprobat automat, sub pragul nivelului 1' END;
     EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseRequest', @DocumentId = @Id,
         @FromStatus = 1, @ToStatus = @NewStatus, @Reason = @Reason, @UserId = @UserId;
 
-    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, EstimatedValueRon, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id;
+    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, EstimatedValueRon, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id AND CompanyId = @CompanyId;
 END;

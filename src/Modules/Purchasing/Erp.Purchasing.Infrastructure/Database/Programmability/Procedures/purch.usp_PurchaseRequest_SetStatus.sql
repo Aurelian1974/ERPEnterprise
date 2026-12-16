@@ -20,7 +20,8 @@ BEGIN
         IF @Status <> 2
             THROW 53104, N'Doar un referat „De aprobat” se retrage.', 1;
         SET @NewStatus = 1;
-        UPDATE purch.PurchaseRequest SET [Status] = 1, CurrentLevel = 0, RequiredLevel = 0, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
+        UPDATE purch.PurchaseRequest SET [Status] = 1, CurrentLevel = 0, RequiredLevel = 0, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id AND CompanyId = @CompanyId;
         UPDATE purch.PurchaseRequestLine SET ApprovedQty = NULL, LineStatus = 1, RejectReason = NULL WHERE RequestId = @Id;
     END
     ELSE
@@ -30,11 +31,12 @@ BEGIN
                       WHERE d.SourceDocumentType = 'Purchasing.PurchaseRequest' AND l.RequestId = @Id AND d.State IN (1, 2))
             THROW 53102, N'Referatul se anulează doar din ciornă sau aprobat, cât nicio linie nu e în necesar.', 1;
         SET @NewStatus = 9;
-        UPDATE purch.PurchaseRequest SET [Status] = 9, CancelReason = @Reason, ClosedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId WHERE Id = @Id;
+        UPDATE purch.PurchaseRequest SET [Status] = 9, CancelReason = @Reason, ClosedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        WHERE Id = @Id AND CompanyId = @CompanyId;
     END;
 
     EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseRequest', @DocumentId = @Id,
         @FromStatus = @Status, @ToStatus = @NewStatus, @Reason = @Reason, @UserId = @UserId;
 
-    SELECT Id, ISNULL(Number, N'') AS Number, [Status], CurrentLevel, RequiredLevel, EstimatedValueRon, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id;
+    SELECT Id, ISNULL(Number, N'') AS Number, [Status], CurrentLevel, RequiredLevel, EstimatedValueRon, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id AND CompanyId = @CompanyId;
 END;

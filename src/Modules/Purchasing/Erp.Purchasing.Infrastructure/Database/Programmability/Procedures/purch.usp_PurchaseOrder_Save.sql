@@ -97,7 +97,7 @@ BEGIN
         THROW 53015, N'Un centru de cost sau un proiect al unei linii nu există în firmă.', 1;
 
     -- Pretul manual peste cel propus, peste toleranta firmei, cere motiv (A3 3.3, 53204).
-    DECLARE @TolPct decimal(9,4) = ISNULL((SELECT PriceVarianceTolerancePct FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId), 0);
+    DECLARE @TolPct decimal(9,4) = (SELECT Pct FROM purch.fn_PriceTolerance(@CompanyId));
     IF EXISTS (SELECT 1 FROM #Lines WHERE PriceSource = 5 AND ProposedUnitPrice IS NOT NULL AND UnitPrice > ProposedUnitPrice * (1 + @TolPct / 100.0) AND PriceReason IS NULL)
         THROW 53204, N'Prețul introdus manual depășește prețul propus peste toleranță; precizați motivul.', 1;
 

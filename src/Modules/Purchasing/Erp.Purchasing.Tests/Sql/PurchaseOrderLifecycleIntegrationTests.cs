@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Orders;
+using Erp.Purchasing.Application.Prices;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -311,6 +312,45 @@ public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase da
         finally
         {
             await Query<int>("UPDATE purch.PurchaseSettings SET OrderReapprovalTolerancePct = 0 WHERE CompanyId = @CompanyId; SELECT 1", new { Database.CompanyId });
+        }
+    }
+
+    [Fact]
+    public async Task A_company_without_settings_uses_the_default_price_tolerances_everywhere()
+    {
+        // R103: fara rand in purch.PurchaseSettings, salvarea, revizia si confirmarea iau aceleasi tolerante implicite (0,5% si 10 lei) ca setarile si previzualizarea.
+        var (variant, uom) = await NewVariant();
+        var supplier = await NewSupplier();
+        var list = await Send(new SaveSupplierPriceList(null, supplier, Unique("L"), "Lista", "RON", false, Today.AddDays(-30), null, null, null,
+            [new PriceLineInput(variant, uom, 0, 100m, 0m, null, null)], null));
+        await Send(new ActivateSupplierPriceList(list.Id));
+        await Query<int>("DELETE FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId; SELECT 1", new { Database.CompanyId });
+        try
+        {
+            // Salvarea: 0,4% peste lista trece fara motiv, 0,6% nu (53204).
+            var id = await SentOrder(supplier, Line(variant, uom, 1000m, 100.40m), Line(variant, uom, 5m, 100m));
+            Assert.Equal("PURCH_ORDER_PRICE_REASON_REQUIRED", (await Refused(() => SentOrder(supplier, Line(variant, uom, 1m, 100.60m)))).Code);
+
+            // Confirmarea: sub 0,5% la linia mare si sub 10 lei la linia mica nu cere decizie, ca in previzualizare; peste ambele, da (53211).
+            var lines = (await Get(id)).Lines;
+            Assert.All(await Send(new PreviewOrderConfirmation(id, [new ConfirmedPriceLine(lines[0].Id, 100.80m), new ConfirmedPriceLine(lines[1].Id, 101m)]), Database.BuyerId),
+                c => Assert.False(c.NeedsDecision));
+            await Send(new RecordOrderConfirmation(id, null, 1, [new ConfirmLineInput(lines[0].Id, 100.80m, null, null), new ConfirmLineInput(lines[1].Id, 101m, null, null)]),
+                Database.BuyerId);
+            Assert.Equal("PURCH_ORDER_DIFFERENCES_PENDING", (await Refused(() =>
+                Send(new RecordOrderConfirmation(id, null, 1, [new ConfirmLineInput(lines[0].Id, 102m, null, null)]), Database.BuyerId))).Code);
+
+            // Revizia: aceeasi toleranta ca la salvare.
+            var order = await Get(id);
+            Assert.Equal("PURCH_ORDER_PRICE_REASON_REQUIRED", (await Refused(() =>
+                Send(Revision(order, "Preț nou", (l, i) => i with { UnitPrice = 100.60m }), Database.BuyerId))).Code);
+            await Send(Revision(order, "Preț nou", (l, i) => i with { UnitPrice = 100.45m }), Database.BuyerId);
+            Assert.All((await Get(id)).Lines, l => Assert.Equal(100.45m, l.UnitPrice));
+        }
+        finally
+        {
+            await Query<int>("INSERT INTO purch.PurchaseSettings (CompanyId, OrderApprovalRulesSeeded, RequestApprovalRulesSeeded, CreatedBy) VALUES (@CompanyId, 1, 1, 1); SELECT 1",
+                new { Database.CompanyId });
         }
     }
 

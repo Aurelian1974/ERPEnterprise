@@ -59,7 +59,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         return new OrderLineData(rows,
             t is null ? null : new OrderSupplierTerms(t.PaymentTermDays, t.CurrencyCode.Trim(), t.LeadTimeDays, t.Incoterm?.Trim(), t.IncotermPlace, t.TransportModeCode?.Trim(), t.OrderEmail,
                 t.OrderChannel, t.MinOrderAmount, t.ConfirmationRequired, t.AutoEmailSupplier, t.IsBlocked, t.BuyerUserId, t.DefaultWarehouseId),
-            s is null ? new OrderSettings(false, 1, 0m, 0m) : new OrderSettings(s.OrderConfirmationRequired, s.OrderSendMode, s.OrderReapprovalTolerancePct, s.PriceVarianceTolerancePct),
+            s is null ? new OrderSettings(false, 1, 0m) : new OrderSettings(s.OrderConfirmationRequired, s.OrderSendMode, s.OrderReapprovalTolerancePct),
             vat);
     }
 
@@ -284,7 +284,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     private sealed record TermsRow(short PaymentTermDays, string CurrencyCode, short LeadTimeDays, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? OrderEmail,
         byte OrderChannel, decimal? MinOrderAmount, bool? ConfirmationRequired, bool AutoEmailSupplier, bool IsBlocked, int? BuyerUserId, int? DefaultWarehouseId);
 
-    private sealed record SettingsRow(bool OrderConfirmationRequired, byte OrderSendMode, decimal OrderReapprovalTolerancePct, decimal PriceVarianceTolerancePct);
+    private sealed record SettingsRow(bool OrderConfirmationRequired, byte OrderSendMode, decimal OrderReapprovalTolerancePct);
 
     private sealed record VatRow(int Id, decimal Percent);
 

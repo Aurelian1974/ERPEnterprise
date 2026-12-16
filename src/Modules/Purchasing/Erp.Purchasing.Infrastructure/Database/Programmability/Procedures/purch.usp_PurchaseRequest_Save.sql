@@ -39,7 +39,7 @@ BEGIN
         UPDATE purch.PurchaseRequest
         SET RequesterUserId = @RequesterUserId, CostCenterId = @CostCenterId, ProjectId = @ProjectId, WarehouseId = @WarehouseId, NeededBy = @NeededBy,
             [Priority] = @Priority, Justification = @Justification, EstimatedValueRon = @EstimatedValueRon, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
-        WHERE Id = @Id AND RowVersion = @RowVersion;
+        WHERE Id = @Id AND CompanyId = @CompanyId AND RowVersion = @RowVersion;
         IF @@ROWCOUNT = 0
             THROW 53014, N'Referatul a fost modificat de alt utilizator; reîncărcați datele.', 1;
         DELETE FROM purch.PurchaseRequestLine WHERE RequestId = @Id;
@@ -54,5 +54,5 @@ BEGIN
         Notes nvarchar(500));
     COMMIT;
 
-    SELECT Id, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id;
+    SELECT Id, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id AND CompanyId = @CompanyId;
 END;

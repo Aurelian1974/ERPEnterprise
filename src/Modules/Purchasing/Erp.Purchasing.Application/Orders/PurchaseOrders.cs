@@ -73,7 +73,7 @@ public sealed record OrderItemData(int ItemVariantId, int? RequestedUomId, strin
 public sealed record OrderSupplierTerms(short PaymentTermDays, string CurrencyCode, short LeadTimeDays, string? Incoterm, string? IncotermPlace, string? TransportModeCode,
     string? OrderEmail, byte OrderChannel, decimal? MinOrderAmount, bool? ConfirmationRequired, bool AutoEmailSupplier, bool IsBlocked, int? BuyerUserId, int? DefaultWarehouseId);
 
-public sealed record OrderSettings(bool ConfirmationRequired, byte SendMode, decimal ReapprovalTolerancePct, decimal PriceVarianceTolerancePct);
+public sealed record OrderSettings(bool ConfirmationRequired, byte SendMode, decimal ReapprovalTolerancePct);
 
 public sealed record OrderLineData(IReadOnlyList<OrderItemData> Items, OrderSupplierTerms? Terms, OrderSettings Settings, IReadOnlyDictionary<int, decimal> VatPercents);
 

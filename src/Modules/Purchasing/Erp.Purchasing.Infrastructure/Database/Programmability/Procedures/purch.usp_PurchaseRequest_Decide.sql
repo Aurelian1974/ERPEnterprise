@@ -37,7 +37,7 @@ BEGIN
                (@Kind = 1 AND EXISTS (SELECT 1 FROM core.UserRoleAssignment AS a JOIN core.[User] AS u ON u.Id = a.UserId
                                       WHERE a.UserId = x.UserId AND a.RoleId = @RoleId AND (a.CompanyId = @CompanyId OR a.CompanyId IS NULL) AND u.IsActive = 1))
             OR (@Kind = 2 AND EXISTS (SELECT 1 FROM purch.PurchaseApprovalRuleUser WHERE RuleId = @RuleId AND UserId = x.UserId))
-            OR (@Kind = 3 AND EXISTS (SELECT 1 FROM core.DimensionValue WHERE Id = @CostCenter AND ResponsibleUserId = x.UserId)))
+            OR (@Kind = 3 AND EXISTS (SELECT 1 FROM core.DimensionValue WHERE Id = @CostCenter AND CompanyId = @CompanyId AND ResponsibleUserId = x.UserId)))
         ORDER BY x.IsSubstitute, x.UserId);
 
     IF EXISTS (SELECT 1 FROM purch.PurchaseApproval WHERE CompanyId = @CompanyId AND DocumentType = 'PurchaseRequest' AND DocumentId = @Id
@@ -93,7 +93,7 @@ BEGIN
     SET [Status] = @NewStatus, CurrentLevel = @NewLevel, RequiredLevel = CASE WHEN @NewStatus = 1 THEN 0 ELSE RequiredLevel END,
         ApprovedAt = CASE WHEN @NewStatus = 3 THEN SYSUTCDATETIME() ELSE ApprovedAt END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
-    WHERE Id = @Id;
+    WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @NewStatus = 1
         UPDATE purch.PurchaseRequestLine SET ApprovedQty = NULL, LineStatus = 1, RejectReason = NULL WHERE RequestId = @Id;
 
@@ -101,5 +101,5 @@ BEGIN
         EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.PurchaseRequest', @DocumentId = @Id,
             @FromStatus = @Status, @ToStatus = @NewStatus, @Reason = @Comment, @UserId = @UserId;
 
-    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, EstimatedValueRon, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id;
+    SELECT Id, Number, [Status], CurrentLevel, RequiredLevel, EstimatedValueRon, RowVersion FROM purch.PurchaseRequest WHERE Id = @Id AND CompanyId = @CompanyId;
 END;

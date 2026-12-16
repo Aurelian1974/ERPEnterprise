@@ -65,7 +65,7 @@ BEGIN
                                                                    GROUP BY d.ConsumptionGroup) AS g)))
         THROW 53205, N'O linie preluată în aval nu își poate schimba articolul sau UM-ul și nu poate scădea sub cantitatea preluată.', 1;
 
-    DECLARE @TolPct decimal(9,4) = ISNULL((SELECT PriceVarianceTolerancePct FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId), 0);
+    DECLARE @TolPct decimal(9,4) = (SELECT Pct FROM purch.fn_PriceTolerance(@CompanyId));
     IF EXISTS (SELECT 1 FROM #Lines WHERE PriceSource = 5 AND ProposedUnitPrice IS NOT NULL AND UnitPrice > ProposedUnitPrice * (1 + @TolPct / 100.0) AND PriceReason IS NULL)
         THROW 53204, N'Prețul introdus manual depășește prețul propus peste toleranță; precizați motivul.', 1;
 
