@@ -96,8 +96,8 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
             .ConfigureAwait(false)).Select(r => new ProformaDto(r.Id, r.Number, Of(r.DocDate), Of(r.DueDate), (ProformaKind)r.Kind, r.PartnerId, r.SalesOrderId,
             r.CurrencyCode.Trim(), r.TotalAmount, r.PaidAmount)).ToList();
 
-    public async Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(long proformaId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PaymentRow>(Command("sales.usp_Proforma_Lookup", new { CompanyId = 0, Mode = (byte)4, Id = proformaId }, ct))
+    public async Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(int companyId, long proformaId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<PaymentRow>(Command("sales.usp_Proforma_Lookup", new { CompanyId = companyId, Mode = (byte)4, Id = proformaId }, ct))
             .ConfigureAwait(false)).Select(Payment).ToList();
 
     private async Task<ProformaPaymentResult> PaymentAsync(object parameters, CancellationToken ct)

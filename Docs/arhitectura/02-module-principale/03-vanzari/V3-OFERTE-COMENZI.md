@@ -421,7 +421,7 @@ public interface ISalesOrderQueries
 {
     Task<IReadOnlyList<OpenOrderLineDto>> GetOpenLinesAsync(int companyId, int warehouseId, DateOnly promisedUpTo,
         int? partnerId, bool includeOnHold, CancellationToken ct);
-    Task<SalesOrderSummaryDto?> GetAsync(long salesOrderId, CancellationToken ct);
+    Task<SalesOrderSummaryDto?> GetAsync(int companyId, long salesOrderId, CancellationToken ct);
 }
 public sealed record OpenOrderLineDto(long SalesOrderId, string Number, long LineId, long ScheduleId, int PartnerId,
     int DeliveryPointId, int ItemVariantId, int UomId, decimal OpenQty, decimal OpenQtyBase, decimal ReservedQtyBase,
@@ -446,7 +446,7 @@ public sealed record SalesBacklogRow(long DocumentId, SalesDocumentType Document
 public interface IProformaQueries
 {
     Task<IReadOnlyList<ProformaDto>> GetOpenAsync(int companyId, int partnerId, CancellationToken ct);
-    Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(long proformaId, CancellationToken ct);
+    Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(int companyId, long proformaId, CancellationToken ct);
 }
 ```
 

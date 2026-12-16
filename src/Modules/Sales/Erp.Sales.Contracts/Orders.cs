@@ -66,5 +66,5 @@ public interface ISalesOrderQueries
     Task<IReadOnlyList<OpenOrderLineDto>> GetOpenLinesAsync(int companyId, int warehouseId, DateOnly promisedUpTo, int? partnerId, bool includeOnHold,
         CancellationToken ct);
 
-    Task<SalesOrderSummaryDto?> GetAsync(long salesOrderId, CancellationToken ct);
+    Task<SalesOrderSummaryDto?> GetAsync(int companyId, long salesOrderId, CancellationToken ct);
 }

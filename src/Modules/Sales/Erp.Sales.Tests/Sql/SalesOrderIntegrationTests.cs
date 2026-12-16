@@ -343,7 +343,8 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
             var queries = services.GetRequiredService<ISalesOrderQueries>();
             Assert.DoesNotContain(await queries.GetOpenLinesAsync(Database.CompanyId, warehouse, Today.AddDays(30), partner, false, Ct), l => l.SalesOrderId == id);
             Assert.Contains(await queries.GetOpenLinesAsync(Database.CompanyId, warehouse, Today.AddDays(30), partner, true, Ct), l => l.SalesOrderId == id);
-            Assert.Equal("Rampa 2", (await queries.GetAsync(id, Ct))!.NoteToWarehouse);
+            Assert.Equal("Rampa 2", (await queries.GetAsync(Database.CompanyId, id, Ct))!.NoteToWarehouse);
+            Assert.Null(await queries.GetAsync(Database.OtherCompanyId, id, Ct));
         });
 
         FakePartnerBalances.Set(Database.CompanyId, partner, 0m);

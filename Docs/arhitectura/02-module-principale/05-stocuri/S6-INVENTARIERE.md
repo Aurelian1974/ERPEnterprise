@@ -87,7 +87,7 @@ Pornirea (`StartCount`) face, într-o tranzacție: verificarea comisiei și a de
 - **Zero confirmat:** o linie din instantaneu pe care nu s-a găsit nimic se marchează explicit „0 găsit”. Închiderea numărării cere ca toate liniile să aibă o cantitate sau zero confirmat (`54654`).
 - **Lot găsit cu alt termen:** dacă se scanează un lot cunoscut cu alt termen decât cel din evidență, linia cere confirmare (`54661`, ca `54452` din S4). La confirmare se creează CKU-ul nou, care apare ca plus pe CKU-ul nou și minus pe cel vechi (o corecție de lot, 3.6).
 - **Marfă fără lot lizibil:** se numără pe lotul `NEIDENTIFICAT` (S4 §3.7) și se corectează după inventar cu documentul `SL`.
-- **Serii:** fiecare serie se scanează. O serie citită de două ori în același inventar e refuzată (`54660`). O serie care în evidență e în altă gestiune se semnalează („serie găsită în altă gestiune”) și se stabilește ca transfer neînregistrat (3.6), nu ca plus. La seriile cu identificatori suplimentari (IMEI, MAC, VIN), lista arată identificatorul principal și îl verifică.
+- **Serii:** fiecare serie se scanează. O serie citită de două ori în același inventar e refuzată (`54660`). O serie care în evidență e în altă gestiune se semnalează („serie găsită în altă gestiune”) și se stabilește ca transfer neînregistrat (3.6), nu ca plus. O serie din evidența altei firme a grupului e refuzată ca una necunoscută (`54461`). La seriile cu identificatori suplimentari (IMEI, MAC, VIN), lista arată identificatorul principal și îl verifică.
 - **Starea lotului nu se schimbă la inventar:** loturile în carantină, blocate, expirate sau retrase se numără ca toate celelalte. Loturile expirate găsite se listează separat, ca propunere de descărcare `EXPIRED` (S2).
 
 ### 3.3 Renumărarea

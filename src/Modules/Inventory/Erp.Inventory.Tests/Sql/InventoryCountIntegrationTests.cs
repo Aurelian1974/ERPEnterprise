@@ -178,4 +178,32 @@ public sealed class InventoryCountIntegrationTests : InventoryTestBase, IClassFi
         Assert.Contains(differences, d => d.SerialNo == foreign && d.IsForeignSerial && d.DiffValue == "0");
         Assert.Contains(differences, d => d.SerialNo == sn2 && d.DiffQty == "-1");
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S6-A10")]
+    public async Task A_serial_of_another_company_is_refused_by_number_and_by_id_like_an_unknown_one()
+    {
+        var other = Database.OtherCompanyId;
+        var (item, ids) = await NewItem(Unique("ICS"), true, "U");
+        var variant = ids[0];
+        var settings = new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.Serial, null, null, null, false, null);
+        await Send(settings);
+        await Send(settings, companyId: other);
+        var warehouse = await NewDepot();
+        var theirs = (await Send(new SaveWarehouse(null, Unique("IC-"), "Gestiune", Database.OtherCompanyLocationId, WarehouseKind.Depot, ValuationBasis.Cost, null,
+            null, null, null, 1, null, WarehousePurpose.Regular, null), companyId: other)).Id;
+        var (ours, foreign) = (Unique("SN"), Unique("SN"));
+        await Post(false, Line("LOAD", warehouse, variant, 1, ours));
+        await InTransaction(sp => sp.GetRequiredService<IStockLedger>().PostAsync(new StockPostingRequest(other, "test", "TEST", Next(), "T", Today, Today, null,
+            false, [Line("LOAD", theirs, variant, 1, foreign)]), Ct), other);
+        var foreignId = await Query<int>("SELECT Id FROM inv.Serial WHERE ItemVariantId = @variant AND SerialNo = @foreign AND CompanyId = @other",
+            new { variant, foreign, other });
+        var count = await Started(warehouse, CountFreezeMode.None);
+
+        Assert.Equal("INV_SERIAL_NOT_IN_STOCK", (await Assert.ThrowsAsync<ErpException>(() => Count(count.Id, variant, "1", serial: foreign))).Code);
+        Assert.Equal("INV_SERIAL_NOT_IN_STOCK", (await Assert.ThrowsAsync<ErpException>(() => Send(new RecordCountLine(count.Id, 1, Guid.NewGuid().ToString("N"), 1,
+            variant, null, null, null, false, foreignId, null, null, "1", false, null)))).Code);
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM inv.InventoryCountLine WHERE InventoryCountId = @Id", new { count.Id }));
+        Assert.False((await Count(count.Id, variant, "1", serial: ours)).IsForeignSerial);
+    }
 }

@@ -107,9 +107,10 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
             r.MinShelfLifeDays, r.CreditHold, r.AdvanceHold, r.Priority))];
     }
 
-    public async Task<SalesOrderSummaryDto?> GetAsync(long salesOrderId, CancellationToken ct)
+    public async Task<SalesOrderSummaryDto?> GetAsync(int companyId, long salesOrderId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(Command(new { Mode = (byte)3, Id = salesOrderId }, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(Command(new { CompanyId = companyId, Mode = (byte)3, Id = salesOrderId }, ct))
+            .ConfigureAwait(false);
         return r is null
             ? null
             : new SalesOrderSummaryDto(r.Id, r.CompanyId, r.Number, (SalesOrderStatus)r.Status, r.PartnerId, r.DeliveryPointId, r.WarehouseId, r.CurrencyCode.Trim(),

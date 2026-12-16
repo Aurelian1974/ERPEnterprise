@@ -127,6 +127,19 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
     }
 
     [Fact]
+    public async Task A_tolerance_keeps_four_decimals_and_more_are_refused_on_the_field_instead_of_being_rounded_silently()
+    {
+        var from = database.Types["NIR-CF"];
+        var refused = Assert.IsType<ErpValidationException>(await Refused(() => Send(Copy(from, Code(), tolerance: 2.00005m))));
+        var error = Assert.Single(refused.Errors);
+        Assert.Equal(nameof(SaveTransactionType.OverTolerancePct), error.Key, ignoreCase: true);
+        Assert.Contains("cel mult patru zecimale", error.Value.Single(), StringComparison.Ordinal);
+
+        var saved = await Send(Copy(from, Code(), tolerance: 2.1234m));
+        Assert.Equal(2.1234m, (await Find(saved.Id)).OverTolerancePct);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A1-A2")]
     public async Task The_behavior_changes_only_before_the_first_use_and_is_refused_after_it()
     {

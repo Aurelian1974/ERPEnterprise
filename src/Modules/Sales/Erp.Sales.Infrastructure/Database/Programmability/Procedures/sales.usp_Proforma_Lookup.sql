@@ -30,6 +30,7 @@ BEGIN
     ELSE IF @Mode = 4
         SELECT y.Id, y.ProformaId, y.SourceModule, y.SourceDocumentId, y.SourceLineId, y.Number, y.PaymentDate, y.Amount, y.AmountRon, y.MatchedBy, y.LinkedAt
         FROM sales.SalesProformaPayment AS y
+        JOIN sales.SalesProforma AS p ON p.Id = y.ProformaId AND p.CompanyId = @CompanyId
         WHERE y.ProformaId = @Id AND y.UnlinkedAt IS NULL
         ORDER BY y.PaymentDate, y.Id;
 END;

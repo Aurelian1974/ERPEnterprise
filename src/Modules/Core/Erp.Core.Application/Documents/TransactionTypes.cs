@@ -73,7 +73,8 @@ internal sealed class SaveTransactionTypeValidator : AbstractValidator<SaveTrans
         RuleFor(x => x.Description).MaximumLength(1000).WithMessage("Descrierea are cel mult 1000 de caractere.");
         RuleFor(x => x.DocumentType).NotEmpty().MaximumLength(40);
         RuleFor(x => x.Behavior).NotEmpty().MaximumLength(60);
-        RuleFor(x => x.OverTolerancePct).InclusiveBetween(0m, 100m).WithMessage("Toleranța are între 0 și 100%.");
+        RuleFor(x => x.OverTolerancePct).InclusiveBetween(0m, 100m).WithMessage("Toleranța are între 0 și 100%.")
+            .Must(t => decimal.Round(t, 4) == t).WithMessage("Toleranța are cel mult patru zecimale.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
         RuleFor(x => x.CopiedFromId).NotNull().When(x => x.Id is null).WithMessage("O tranzacție nouă se creează prin copierea uneia existente.");
         RuleForEach(x => x.PostingFlags).Matches("^[A-Za-z][A-Za-z0-9_]{0,39}$").WithMessage("Semnalul de contare conține doar litere, cifre și „_”.");

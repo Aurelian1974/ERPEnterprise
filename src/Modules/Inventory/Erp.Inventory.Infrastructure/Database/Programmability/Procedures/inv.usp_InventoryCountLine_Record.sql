@@ -23,7 +23,7 @@ BEGIN
     --   lot: lotul dat sau gasit dupa cod si termen; cod cunoscut cu alt termen cere confirmarea (54661), apoi devine lot nou; cod necunoscut = lot
     --   nou (creat la finalizare); fara lot = lotul tehnic NEIDENTIFICAT;
     --   serie: seria data sau gasita dupa numar, cantitatea 1; aceeasi serie de doua ori in aceeasi runda: 54660; seria in evidenta in alta
-    --   gestiune se marcheaza (nu e plus, S6 3.6); seria necunoscuta: 54461.
+    --   gestiune a firmei se marcheaza (nu e plus, S6 3.6); seria necunoscuta sau din evidenta altei firme: 54461.
     -- Inventarul nu e in numarare sau lista e inchisa: 54653.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -69,19 +69,21 @@ BEGIN
     IF @Tracking IN (3, 4)
     BEGIN
         IF @SerialId IS NULL AND @SerialNo IS NOT NULL
-            SET @SerialId = (SELECT Id FROM inv.Serial WHERE ItemVariantId = @ItemVariantId AND SerialNo = @SerialNo);
+            SET @SerialId = (SELECT Id FROM inv.Serial
+                             WHERE CompanyId = @CompanyId AND ItemVariantId = @ItemVariantId AND SerialNo = @SerialNo);
         IF @SerialId IS NULL AND @IsZeroConfirmed = 0
         BEGIN
             IF @SerialNo IS NULL
                 THROW 54460, N'Articolul e urmărit pe serie: citiți seria.', 1;
-            THROW 54461, N'Seria nu există în evidență; o serie nouă intră în stoc printr-un document de intrare.', 1;
+            THROW 54461, N'Seria nu există în evidența firmei; o serie nouă intră în stoc printr-un document de intrare.', 1;
         END;
         IF @Qty * @Factor NOT IN (0, 1)
             THROW 54104, N'O serie se numără cu cantitatea 1.', 1;
         DECLARE @SerialWarehouse int, @SerialStatus tinyint;
-        SELECT @SerialWarehouse = WarehouseId, @SerialStatus = Status, @LotId = LotId FROM inv.Serial WHERE Id = @SerialId AND ItemVariantId = @ItemVariantId;
+        SELECT @SerialWarehouse = WarehouseId, @SerialStatus = Status, @LotId = LotId FROM inv.Serial
+        WHERE Id = @SerialId AND CompanyId = @CompanyId AND ItemVariantId = @ItemVariantId;
         IF @SerialStatus IS NULL
-            THROW 54461, N'Seria nu este a acestui articol.', 1;
+            THROW 54461, N'Seria nu este a acestui articol, în evidența firmei.', 1;
         IF @Qty > 0 AND EXISTS (SELECT 1 FROM inv.InventoryCountLine
                                 WHERE InventoryCountId = @InventoryCountId AND SerialId = @SerialId AND Round = @Round AND QtyBase > 0)
             THROW 54660, N'Seria a fost deja numărată în această rundă.', 1;

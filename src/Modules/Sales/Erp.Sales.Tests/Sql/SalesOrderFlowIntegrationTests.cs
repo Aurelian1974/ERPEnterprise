@@ -173,6 +173,12 @@ public sealed class SalesOrderFlowIntegrationTests(SalesDatabase database) : Sal
             { CompanyId = Database.CompanyId }, Ct));
         var again = await Send(new GetProforma(draft.Id));
         Assert.Single(again.Payments);
+        await InTransaction(async services =>
+        {
+            var queries = services.GetRequiredService<IProformaQueries>();
+            Assert.Single(await queries.GetPaymentsAsync(Database.CompanyId, draft.Id, Ct));
+            Assert.Empty(await queries.GetPaymentsAsync(Database.OtherCompanyId, draft.Id, Ct));
+        });
         Assert.Equal("SALES_DOCUMENT_LOCKED", await Error(() => Send(new CancelProforma(draft.Id, null, again.Header.RowVersion))));
     }
 

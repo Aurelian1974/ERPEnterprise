@@ -30,7 +30,7 @@ public interface IProformaQueries
 {
     Task<IReadOnlyList<ProformaDto>> GetOpenAsync(int companyId, int partnerId, CancellationToken ct);
 
-    Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(long proformaId, CancellationToken ct);
+    Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(int companyId, long proformaId, CancellationToken ct);
 }
 
 /// <summary>Emiterea proformei (V3 5.1). SourceDocumentRef: comanda sau oferta sursa, daca exista. Consumatori: F5 (incasare asteptata), Notificari.</summary>

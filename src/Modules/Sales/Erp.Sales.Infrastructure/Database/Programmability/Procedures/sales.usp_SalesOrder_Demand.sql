@@ -16,7 +16,7 @@ BEGIN
     -- 1 ISalesOrderDemand: restul pe livrari pentru variantele date (si gestiune), cu semnul de rezervare (in orizont) si de credit;
     -- 2 ISalesOrderQueries.GetOpenLines: livrarile deschise ale unei gestiuni cu data promisa (sau ceruta) pana la @PromisedUpTo, fara cele oprite (credit,
     --   avans) daca nu se cer explicit; restul in UM liniei proportional;
-    -- 3 ISalesOrderQueries.Get: rezumatul comenzii (@Id, fara filtru de firma: apelantul e in firma comenzii);
+    -- 3 ISalesOrderQueries.Get: rezumatul comenzii firmei (@Id);
     -- 4 IProjectedFlowSource: iesirile neacoperite de rezervare (livrarile din afara orizontului) pe zi, intre @From si @To.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -44,7 +44,7 @@ BEGIN
     ELSE IF @Mode = 3
         SELECT Id, CompanyId, Number, [Status], PartnerId, DeliveryPointId, WarehouseId, CurrencyCode, CustomerOrderRef, CustomerOrderDate, PaymentTermDays,
                CreditHold, AdvanceHold, NoteToWarehouse
-        FROM sales.SalesOrder WHERE Id = @Id;
+        FROM sales.SalesOrder WHERE Id = @Id AND CompanyId = @CompanyId;
     ELSE IF @Mode = 4
         -- Livrarile intarziate (ceruta inainte de @From) apasa pe prima zi.
         SELECT d.[Date], CAST(0 AS decimal(19,6)) AS Incoming, SUM(x.OpenQtyBase) AS Outgoing, MIN(o.Number) AS Reference,
