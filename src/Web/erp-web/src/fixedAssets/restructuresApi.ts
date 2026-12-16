@@ -1,4 +1,4 @@
-import { decimalOrNull } from '../format/money';
+import { addDecimals, compareDecimals, decimalOf, decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -58,7 +58,7 @@ export type RestructureErrorKey =
   | 'fa.cdm.lifeInvalid';
 
 /** Procentele fac 100 (comparat la a șasea zecimală, precizia coloanei). */
-const hundred = (values: readonly number[]) => Math.round(values.reduce((a, b) => a + b, 0) * 1e6) === 100 * 1e6;
+const hundred = (values: readonly number[]) => compareDecimals(addDecimals(...values.map(decimalOf)), '100') === 0;
 
 export function restructureErrors(draft: RestructureDraft): RestructureErrorKey[] {
   const errors: RestructureErrorKey[] = [];

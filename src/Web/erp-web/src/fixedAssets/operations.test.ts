@@ -345,6 +345,10 @@ describe('compunerea și descompunerea (M4.8)', () => {
     const targets = [keep, moved];
     expect(restructureErrors({ ...d, sources: [source(290)], targets })).toEqual([]);
     expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep, { ...moved, share: '30' }] })).toEqual(['fa.cdm.percentTotal']);
+    // 33,3 + 33,3 + 33,4 fac exact 100; 99,999999 nu.
+    const thirds = ['33,3', '33,3', '33,4'].map((share, i) => ({ ...(i === 0 ? keep : moved), share }));
+    expect(restructureErrors({ ...d, sources: [source(290)], targets: thirds })).toEqual([]);
+    expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep, { ...moved, share: '39,999999' }] })).toEqual(['fa.cdm.percentTotal']);
     expect(restructureErrors({ ...d, sources: [source(290)], targets: [keep] })).toEqual(['fa.cdm.minTargets', 'fa.cdm.percentTotal']);
     expect(restructureTargetsBody({ ...d, targets }).map((x) => [x.keepsSource, x.name, x.sharePercent, x.locationId, x.remainingLifeMonths])).toEqual([
       [true, null, '60', null, null],

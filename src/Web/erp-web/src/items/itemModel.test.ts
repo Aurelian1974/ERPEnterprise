@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flattenGroups } from '../config/NomenclaturesTab';
-import { effectiveLines } from './ItemForm';
+import { conversionExample, effectiveLines } from './ItemForm';
 import { fromRo, groupPath, itemSearchQuery, percentText, toRo, type ItemGroup } from './itemApi';
 
 const group = (id: number, name: string, parentId: number | null, sortOrder = 10): ItemGroup => ({
@@ -38,6 +38,23 @@ describe('articolele (02.01, 3.3)', () => {
       [2, '12', true],
       [4, '480', true],
     ]);
+  });
+
+  it('exemplul de conversie se adună exact, iar un factor scris pe jumătate nu oprește ecranul', () => {
+    const base = { isDefaultSales: false, isDefaultPurchase: false, isDefaultPos: false };
+    const set = [
+      { uomId: 1, factorToBase: '1', isBase: true, ...base },
+      { uomId: 2, factorToBase: '0.1', isBase: false, ...base },
+    ];
+    const units = new Map([1, 2, 4].map((id) => [id, { code: `U${id}` }]));
+    expect(conversionExample(set, undefined, units)?.total).toBe('0,3 U1');
+    expect(conversionExample(set, [{ uomId: 4, factorToBase: '12,5', ...base }], units)).toEqual({
+      expression: '3 U4 (3 × 12,5) + 2 U2 (2 × 0,1)',
+      total: '37,7 U1',
+    });
+    expect(conversionExample(set, [{ uomId: 4, factorToBase: '12,', ...base }], units)?.total).toBe('36,2 U1');
+    expect(effectiveLines(set, [{ uomId: 4, factorToBase: '12,', ...base }]).map((l) => l.uomId)).toEqual([2, 1, 4]);
+    expect(conversionExample(set, [{ uomId: 4, factorToBase: '12,5x', ...base }], units)?.expression).toBe('3 U2 (3 × 0,1)');
   });
 
   it('procentele și numerele trec între formatul românesc și cel al API-ului', () => {

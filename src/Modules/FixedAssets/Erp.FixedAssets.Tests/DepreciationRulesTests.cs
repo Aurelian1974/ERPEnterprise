@@ -147,6 +147,9 @@ public sealed class DepreciationRulesTests
         Assert.Equal(LifeCheck.InRange, FiscalRules.CheckLife(false, 60, null, null));
         Assert.Equal(48, FiscalRules.ProposedLifeMonths(true, 2, 4));
         Assert.Equal(36, FiscalRules.ProposedLifeMonths(false, 2, 4));
+        var node = new Erp.FixedAssets.Application.Configuration.ClassificationNodeDto(1, "2.2.9", null, 3, "Calculatoare", 2m, 4m, 2, true, null);
+        Assert.Equal((48, 36), (node.ProposedTaxLifeMonths, node.ProposedLifeMonths));
+        Assert.Null((node with { MinLifeYears = null }).ProposedTaxLifeMonths);
     }
 
     [Fact]

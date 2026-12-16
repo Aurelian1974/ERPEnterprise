@@ -61,11 +61,14 @@ export const decimalOrNull = (value: number | null | undefined): string | null =
 // Numai adunare, scadere si comparatie, care nu rotunjesc. Inmultirile, procentele si rotunjirile raman pe server (camp sau previzualizare).
 
 const DECIMAL = /^(-)?(\d+|(?=\.\d))(?:\.(\d+))?$/;
-const SCALE = 10;
+// Atatea zecimale poate avea un decimal de pe server (un produs nerotunjit, de exemplu maximul cu toleranta): niciun raspuns nu e refuzat la randare.
+const SCALE = 28;
+/** Cate zecimale poate avea un text tastat; mai multe nu incap in nicio coloana. */
+const TYPED_SCALE = 10;
 
 /** Textul tastat e un numar zecimal intreg scris („2.5” sau „.5”, nu „2.” sau „2a”): se verifica inaintea adunarilor, care refuza cu exceptie un text gresit. */
 export const isDecimalText = (value: string | null | undefined): value is string =>
-  value != null && (DECIMAL.exec(value.trim())?.[3] ?? '').replace(/0+$/, '').length <= SCALE && DECIMAL.test(value.trim());
+  value != null && (DECIMAL.exec(value.trim())?.[3] ?? '').replace(/0+$/, '').length <= TYPED_SCALE && DECIMAL.test(value.trim());
 
 function toUnits(value: string): bigint {
   const m = DECIMAL.exec(value.trim());
@@ -101,6 +104,15 @@ export const absDecimal = (value: DecimalLike): string => fromUnits(unitsOf(valu
 export const compareDecimals = (a: DecimalLike, b: DecimalLike = '0'): -1 | 0 | 1 => {
   const difference = unitsOf(a) - unitsOf(b);
   return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+};
+
+/** Cea mai mare dintre valori, exact; „0” pentru o lista goala sau numai cu valori negative. */
+export const maxDecimal = (values: readonly DecimalLike[]): string => values.reduce<string>((m, v) => (compareDecimals(v, m) > 0 ? (v ?? m) : m), '0');
+
+/** Latimea unei bare de grafic, 0–100: numai geometrie, nu un procent de afisat (procentele vin de la server). */
+export const barWidth = (value: DecimalLike, max: DecimalLike): number => {
+  const [v, m] = [unitsOf(value), unitsOf(max)];
+  return v <= 0n || m <= 0n ? 0 : v >= m ? 100 : Number((v * 10_000n) / m) / 100;
 };
 
 /** Valoarea, dar cel putin zero (restul unei cantitati). */

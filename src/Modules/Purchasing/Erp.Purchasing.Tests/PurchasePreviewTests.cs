@@ -18,7 +18,7 @@ public sealed class PurchasePreviewTests
     {
         var amounts = await new PreviewOrderAmountsHandler(Precision, new FakeContext())
             .Handle(new PreviewOrderAmounts([new(3m, 25m, 10m), new(1.5m, 1.11m, 0m), new(1m, 0.005m, 0m)]), TestContext.Current.CancellationToken);
-        Assert.Equal(new[] { 67.5m, 1.67m, 0.01m }, amounts.Lines);
+        Assert.Equal(new[] { 67.5m, 1.67m, 0.01m }, amounts.Lines.Select(l => l.NetAmount));
         Assert.Equal(69.18m, amounts.NetAmount);
     }
 

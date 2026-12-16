@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
-import { decimalOf } from '../format/money';
+import { compareDecimals, decimalOf, positiveDecimal, subtractDecimals } from '../format/money';
+import { usePreview } from '../components/usePreview';
 
 export type TransactionsPage = components['schemas']['TransactionsPageDto'];
 export type TransactionAdmin = components['schemas']['TransactionAdminDto'];
@@ -180,25 +181,33 @@ export function toggleStatus(current: readonly number[], status: number, on: boo
 
 // ---- Asistentul de generare (3.6.4) ----
 
-/** Cum se vede un rand la pasul 3: cat se preia fata de maximul preluabil si procentul din linie folosit din toleranta. */
+/** Cum se vede un rand la pasul 3: cat se preia peste disponibil (text zecimal, exact) si daca incape in maximul preluabil. */
 export interface PickStatus {
   readonly state: 'ok' | 'tolerance' | 'over' | 'empty';
-  readonly excess: number;
-  readonly excessPct: number;
+  readonly excess: string;
 }
 
 export function pickStatus(line: GenerationLine, qty: number | null): PickStatus {
-  if (qty === null || !(qty > 0)) {
-    return { state: 'empty', excess: 0, excessPct: 0 };
+  const taken = qty === null ? '0' : decimalOf(qty);
+  if (compareDecimals(taken) <= 0) {
+    return { state: 'empty', excess: '0' };
   }
   // Cantitatile vin ca text zecimal (NET-25); aici doar se coloreaza randul, limita o verifica serverul la generare.
-  const total = Number(line.total);
-  const excess = Math.max(0, qty - Number(line.available));
-  const excessPct = total > 0 ? (excess / total) * 100 : 0;
-  if (line.maxTakeable !== null && qty > Number(line.maxTakeable) + 1e-9) {
-    return { state: 'over', excess, excessPct };
+  const excess = positiveDecimal(subtractDecimals(taken, line.available));
+  if (line.maxTakeable !== null && compareDecimals(taken, line.maxTakeable) > 0) {
+    return { state: 'over', excess };
   }
-  return { state: excess > 0 ? 'tolerance' : 'ok', excess, excessPct };
+  return { state: compareDecimals(excess) > 0 ? 'tolerance' : 'ok', excess };
+}
+
+/** Procentul din linie al depasirilor in toleranta, pe cheia randului, calculat de server (UI-05); fara depasiri nu se cere nimic. */
+export function useExcessPercents(rows: readonly { readonly key: string; readonly total: string; readonly excess: string }[]) {
+  const ready = rows.filter((r) => compareDecimals(r.total) > 0);
+  return usePreview(['core', 'generation', 'excess'], ready.length === 0 ? null : ready, async (body, signal) => {
+    const lines = body.map(({ total, excess }) => ({ total, excess }));
+    const percents = unwrap(await api.POST('/api/core/document-generation/excess-preview', { body: { lines }, signal }));
+    return Object.fromEntries(body.map((r, i) => [r.key, percents[i]?.percent ?? null]));
+  });
 }
 
 export const lineKey = (line: Pick<GenerationLine, 'documentId' | 'lineId'>) => `${line.documentId}/${line.lineId ?? 'antet'}`;

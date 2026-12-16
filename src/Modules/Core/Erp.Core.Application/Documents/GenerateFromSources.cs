@@ -197,6 +197,33 @@ internal sealed class GetGenerationLinesValidator : AbstractValidator<GetGenerat
     }
 }
 
+/// <summary>Pasul 3: cat din linie reprezinta depasirea disponibilului, in procente (3.6.4), pentru cantitatile scrise; numai de afisat, fara date citite.</summary>
+[Module("Core")]
+[AuthenticatedUser]
+public sealed record PreviewGenerationExcess(IReadOnlyList<GenerationExcessLine> Lines) : IQuery<IReadOnlyList<GenerationExcessPercent>>;
+
+public sealed record GenerationExcessLine(decimal Total, decimal Excess);
+
+/// <summary>Procentul unei linii, in ordinea ceruta; obiect, nu zecimala goala, ca sa circule ca text (NET-25).</summary>
+public sealed record GenerationExcessPercent(decimal Percent);
+
+public sealed class PreviewGenerationExcessValidator : AbstractValidator<PreviewGenerationExcess>
+{
+    public PreviewGenerationExcessValidator()
+    {
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Lipsesc liniile.");
+        RuleForEach(x => x.Lines).Must(l => l is not null && l.Total > 0m && PreviewLimits.Accepts(l.Total) && PreviewLimits.Accepts(l.Excess))
+            .WithMessage("Cantitatea liniei sau depășirea nu este validă.");
+    }
+}
+
+internal sealed class PreviewGenerationExcessHandler : IQueryHandler<PreviewGenerationExcess, IReadOnlyList<GenerationExcessPercent>>
+{
+    public Task<IReadOnlyList<GenerationExcessPercent>> Handle(PreviewGenerationExcess request, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<GenerationExcessPercent>>(
+            [.. request.Lines.Select(l => new GenerationExcessPercent(decimal.Round(l.Excess / l.Total * 100m, 2, MidpointRounding.AwayFromZero)))]);
+}
+
 internal sealed class ListTransactionsForDocumentHandler(ITransactionTypeService transactions, ICurrentContext context)
     : IQueryHandler<ListTransactionsForDocument, IReadOnlyList<TransactionTypeDto>>
 {

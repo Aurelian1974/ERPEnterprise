@@ -559,6 +559,9 @@ public static class CoreApiRegistration
             .WithName("GetGenerationLines").Produces<IReadOnlyList<GenerationLineDto>>().ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        core.MapPost("/document-generation/excess-preview", (PreviewGenerationExcess body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewGenerationExcess").Produces<IReadOnlyList<GenerationExcessPercent>>().ProducesValidationProblem();
+
         // Drumul documentului (panoul „Legaturi”, a1-03): amonte si aval, pe firma curenta.
         core.MapGet("/document-links/trail", ([AsParameters] GetDocumentTrail query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetDocumentTrail").Produces<DocumentTrail>().ProducesValidationProblem();

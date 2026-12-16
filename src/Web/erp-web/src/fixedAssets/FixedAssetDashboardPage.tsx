@@ -6,6 +6,7 @@ import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { DateInput } from '../components/DateInput';
 import { LineChart, type LineChartSeries } from '../components/LineChart';
+import { barWidth, maxDecimal } from '../format/money';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -99,7 +100,7 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
   const k = data.kpis;
   const current = data.months[data.months.length - 1];
   // Graficul si barele cer coordonate numerice (doar desen; sumele afisate raman textul de pe server, plan 5.1, E19a).
-  const maxNet = Math.max(1, ...data.groups.map((g) => Number(g.net)));
+  const maxNet = maxDecimal(data.groups.map((g) => g.net));
   const todo = todoItems(data.todo);
   const runState = k.runStatus === 3 ? t('fa.dash.runValidated') : k.runStatus === 1 ? t('fa.dash.runDraft') : t('fa.dash.runNone');
   return (
@@ -140,7 +141,7 @@ function DashboardBody({ data, series }: { readonly data: FixedAssetDashboard; r
               <li key={g.groupCode}>
                 <span className="hbar-label" title={g.groupName}>{`${g.groupCode} · ${g.groupName}`}</span>
                 <span className="hbar-track">
-                  <span className="hbar-fill" style={{ width: `${String((Math.max(0, Number(g.net)) / maxNet) * 100)}%` }} />
+                  <span className="hbar-fill" style={{ width: `${String(barWidth(g.net, maxNet))}%` }} />
                 </span>
                 <span className="num">{money(g.net)}</span>
               </li>

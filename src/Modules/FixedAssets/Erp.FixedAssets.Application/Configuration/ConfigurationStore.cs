@@ -1,3 +1,5 @@
+using Erp.FixedAssets.Domain;
+
 namespace Erp.FixedAssets.Application.Configuration;
 
 // Configurarea Mijloacelor fixe (02.15 M1 3.4–3.11): DTO-urile ecranelor m1-02..m1-06 si portul de date, implementat in Infrastructure.
@@ -44,7 +46,14 @@ public sealed record AssetGroupListItemDto(int Id, string Code, string Name, byt
 
 /// <summary>Un nod al catalogului HG 2139/2004 (m1-02), lista plata ordonata dupa cod; arborele se construieste din ParentId.</summary>
 public sealed record ClassificationNodeDto(int Id, string Code, int? ParentId, byte Level, string Name, decimal? MinLifeYears, decimal? MaxLifeYears,
-    byte FiscalCategory, bool IsSelectable, DateOnly? ValidTo);
+    byte FiscalCategory, bool IsSelectable, DateOnly? ValidTo)
+{
+    /// <summary>Durata propusa pe regimul fiscal, in luni (maximul clasei); gol fara interval.</summary>
+    public int? ProposedTaxLifeMonths => FiscalRules.ProposedLifeMonths(true, MinLifeYears, MaxLifeYears);
+
+    /// <summary>Durata propusa pe celelalte regimuri, in luni (media intervalului).</summary>
+    public int? ProposedLifeMonths => FiscalRules.ProposedLifeMonths(false, MinLifeYears, MaxLifeYears);
+}
 
 /// <summary>Un element de nomenclator (3.10). Kind: REASON, MODE, CONDITION; ReasonKind doar la motive; Flag = RequiresAttachment / SuggestsImpairment.</summary>
 public sealed record NomenclatureItemDto(int? Id, string Kind, string Code, string Name, byte? ReasonKind, string? IntakeBehavior, bool Flag, bool IsSystem,

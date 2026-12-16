@@ -235,7 +235,10 @@ public sealed record PreviewOrderAmounts(IReadOnlyList<OrderAmountLine> Lines) :
 
 public sealed record OrderAmountLine(decimal Qty, decimal UnitPrice, decimal DiscountPct);
 
-public sealed record OrderAmounts(IReadOnlyList<decimal> Lines, decimal NetAmount);
+/// <summary>Valoarea unei linii e obiect, nu zecimala goala, ca sa circule ca text (NET-25).</summary>
+public sealed record OrderLineAmount(decimal NetAmount);
+
+public sealed record OrderAmounts(IReadOnlyList<OrderLineAmount> Lines, decimal NetAmount);
 
 public sealed class PreviewOrderAmountsValidator : AbstractValidator<PreviewOrderAmounts>
 {

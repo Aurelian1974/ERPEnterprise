@@ -12845,6 +12845,49 @@
         }
       }
     },
+    "/api/core/document-generation/excess-preview": {
+      "post": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "PreviewGenerationExcess",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewGenerationExcess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GenerationExcessPercent"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/document-links/trail": {
       "get": {
         "tags": [
@@ -113007,6 +113050,20 @@
               "string"
             ],
             "format": "date"
+          },
+          "proposedTaxLifeMonths": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "proposedLifeMonths": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -133122,6 +133179,35 @@
           }
         }
       },
+      "GenerationExcessLine": {
+        "required": [
+          "total",
+          "excess"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "excess": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "GenerationExcessPercent": {
+        "required": [
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
       "GenerationLineDto": {
         "required": [
           "documentId",
@@ -148023,8 +148109,7 @@
           "lines": {
             "type": "array",
             "items": {
-              "type": "number",
-              "format": "double"
+              "$ref": "#/components/schemas/OrderLineAmount"
             }
           },
           "netAmount": {
@@ -148727,6 +148812,18 @@
           "unresolved": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "OrderLineAmount": {
+        "required": [
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -153408,6 +153505,20 @@
                 "integer"
               ],
               "format": "uint8"
+            }
+          }
+        }
+      },
+      "PreviewGenerationExcess": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenerationExcessLine"
             }
           }
         }

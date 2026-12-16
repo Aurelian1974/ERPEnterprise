@@ -93,14 +93,21 @@ describe('asistentul de generare (a1-02)', () => {
   };
 
   it('coloreaza randul: in rest, in toleranta sau peste maxim', () => {
-    expect(pickStatus(line, 1920)).toEqual({ state: 'ok', excess: 0, excessPct: 0 });
+    expect(pickStatus(line, 1920)).toEqual({ state: 'ok', excess: '0' });
     const inTolerance = pickStatus(line, 1932);
-    expect(inTolerance.state).toBe('tolerance');
-    expect(inTolerance.excess).toBe(12);
-    expect(inTolerance.excessPct.toFixed(2)).toBe('0.31');
+    expect(inTolerance).toEqual({ state: 'tolerance', excess: '12' });
+    expect(pickStatus(line, 1920.1).excess).toBe('0.1');
+    expect(pickStatus(line, 1996.8).state).toBe('tolerance');
+    expect(pickStatus(line, 1996.800001).state).toBe('over');
     expect(pickStatus(line, 1997).state).toBe('over');
     expect(pickStatus(line, null).state).toBe('empty');
     expect(pickStatus(line, 0).state).toBe('empty');
+  });
+
+  it('un maxim cu multe zecimale (toleranta 2,125 % dintr-o cantitate cu sase zecimale) nu opreste ecranul', () => {
+    const fine = { ...line, total: '0.333333', available: '0.333333', maxTakeable: '0.34041632625', overTolerancePct: '2.125' };
+    expect(pickStatus(fine, 0.340416)).toEqual({ state: 'tolerance', excess: '0.007083' });
+    expect(pickStatus(fine, 0.340417).state).toBe('over');
   });
 
   it('fara limita de consum nu exista „peste maxim”', () => {

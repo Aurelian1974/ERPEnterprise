@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  barWidth,
+  maxDecimal,
   isDecimalText,
   absDecimal,
   addDecimals,
@@ -82,5 +84,18 @@ describe('sumele și numerele trimise ca text (NET-25)', () => {
     expect(decimalOf(0.0000001)).toBe('0');
     expect(decimalOf(100)).toBe('100');
     expect(decimalOrNull(null)).toBeNull();
+  });
+
+  it('compară și adună orice zecimală a serverului, până la 28 de cifre după virgulă', () => {
+    expect(compareDecimals('0.340416', '0.34041632625')).toBe(-1);
+    expect(subtractDecimals('1', '0.0000000000000000000000000001')).toBe('0.9999999999999999999999999999');
+  });
+
+  it('lățimea barei e o parte din maxim, între 0 și 100', () => {
+    const max = maxDecimal(['9.50', '10', '-3', null]);
+    expect(max).toBe('10');
+    expect(maxDecimal([])).toBe('0');
+    expect(['5', '-3', '10', '0'].map((v) => barWidth(v, max))).toEqual([50, 0, 100, 0]);
+    expect(barWidth('5', '0')).toBe(0);
   });
 });

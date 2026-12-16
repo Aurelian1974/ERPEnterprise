@@ -83,7 +83,7 @@ internal sealed class PreviewOrderAmountsHandler(IPrecisionService precision, IC
     {
         var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var lines = request.Lines.Select(l => PurchaseOrderRules.LineNet(precision, info, l.Qty, l.UnitPrice, l.DiscountPct)).ToList();
-        return new OrderAmounts(lines, lines.Sum());
+        return new OrderAmounts([.. lines.Select(n => new OrderLineAmount(n))], lines.Sum());
     }
 }
 

@@ -2789,6 +2789,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/document-generation/excess-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewGenerationExcess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/document-links/trail": {
         parameters: {
             query?: never;
@@ -24007,6 +24023,10 @@ export interface components {
             isSelectable: boolean;
             /** Format: date */
             validTo: null | string;
+            /** Format: int32 */
+            proposedTaxLifeMonths?: null | number;
+            /** Format: int32 */
+            proposedLifeMonths?: null | number;
         };
         CloseAssetCount: {
             /** Format: int64 */
@@ -29525,6 +29545,16 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        GenerationExcessLine: {
+            /** Format: decimal */
+            total: string;
+            /** Format: decimal */
+            excess: string;
+        };
+        GenerationExcessPercent: {
+            /** Format: decimal */
+            percent: string;
+        };
         GenerationLineDto: {
             /** Format: int64 */
             documentId: number;
@@ -33493,7 +33523,7 @@ export interface components {
             discountPct: string;
         };
         OrderAmounts: {
-            lines: number[];
+            lines: components["schemas"]["OrderLineAmount"][];
             /** Format: decimal */
             netAmount: string;
         };
@@ -33683,6 +33713,10 @@ export interface components {
             errors: number;
             /** Format: int32 */
             unresolved: number;
+        };
+        OrderLineAmount: {
+            /** Format: decimal */
+            netAmount: string;
         };
         OrderLineConfirmation: number;
         OrderLineInput: {
@@ -34975,6 +35009,9 @@ export interface components {
         };
         PreviewEvaluationScore: {
             ratings: (null | number)[];
+        };
+        PreviewGenerationExcess: {
+            lines: components["schemas"]["GenerationExcessLine"][];
         };
         PreviewMassInvoicing: {
             filter: components["schemas"]["MassInvoicingFilter"];
@@ -57630,6 +57667,39 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewGenerationExcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewGenerationExcess"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationExcessPercent"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

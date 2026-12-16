@@ -285,7 +285,7 @@ export function useOrderAmounts(
   return usePreview(orderKeys.amounts, ready.length === 0 ? null : ready, async (body, signal) => {
     const request = { lines: body.map(({ qty, unitPrice, discountPct }) => ({ qty, unitPrice, discountPct })) };
     const result = unwrap(await api.POST('/api/purchasing/orders/amounts-preview', { body: request, signal }));
-    return { total: result.netAmount, count: body.length, byLine: Object.fromEntries(body.map((l, n) => [l.key, result.lines[n] ?? null])) };
+    return { total: result.netAmount, count: body.length, byLine: Object.fromEntries(body.map((l, n) => [l.key, result.lines[n]?.netAmount ?? null])) };
   });
 }
 

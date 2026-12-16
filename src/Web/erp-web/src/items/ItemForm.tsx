@@ -12,6 +12,7 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, optionalText, required } from '../components/forms';
 import { formatDate } from '../format/date';
+import { addDecimals, compareDecimals, isDecimalText } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps } from '../partners/partnerModel';
@@ -518,6 +519,12 @@ interface FormUom {
   readonly isDefaultPos: boolean;
 }
 
+/** Factorul unei linii, sau „0” cat timp textul tastat nu e un numar (adunarile exacte il refuza); „12,” in curs de tastare e 12. */
+const factorOf = (line: { readonly factorToBase: string } | undefined): string => {
+  const text = line?.factorToBase.replace(/\.$/, '');
+  return isDecimalText(text) ? text : '0';
+};
+
 /** Liniile efective ale articolului: setul, cu exceptiile articolului in locul liniei din set (sau adaugate). */
 export function effectiveLines(
   setLines: readonly { uomId: number; factorToBase: string; isBase: boolean; isDefaultSales: boolean; isDefaultPurchase: boolean; isDefaultPos: boolean }[],
@@ -535,22 +542,26 @@ export function effectiveLines(
       lines.push({ ...e, factorToBase: fromRo(e.factorToBase) ?? '0', isBase: false, exception: true });
     }
   }
-  return lines.sort((a, b) => Number(a.factorToBase) - Number(b.factorToBase));
+  return lines.sort((a, b) => compareDecimals(factorOf(a), factorOf(b)));
 }
 
-/** Exemplul din macheta 05b: cea mai mare UM × 3 + urmatoarea × 2 = total in UM de baza. */
-function conversionExample(setLines: Parameters<typeof effectiveLines>[0], exceptions: readonly FormUom[] | undefined, units: Map<number, { code: string }>) {
-  const lines = effectiveLines(setLines, exceptions).filter((l) => !l.isBase && Number(l.factorToBase) > 0);
+/** Exemplul din macheta 05b: cea mai mare UM × 3 + urmatoarea × 2 = total in UM de baza; adunat exact, factor cu factor. */
+export function conversionExample(
+  setLines: Parameters<typeof effectiveLines>[0],
+  exceptions: readonly FormUom[] | undefined,
+  units: Map<number, { code: string }>,
+) {
+  const lines = effectiveLines(setLines, exceptions).filter((l) => !l.isBase && compareDecimals(factorOf(l)) > 0);
   const base = setLines.find((l) => l.isBase);
   if (lines.length === 0 || base === undefined) {
     return undefined;
   }
   const [largest, second] = [...lines].reverse();
   const parts = [{ count: 3, line: largest }, ...(second === undefined ? [] : [{ count: 2, line: second }])];
-  const total = parts.reduce((sum, p) => sum + p.count * Number(p.line?.factorToBase ?? 0), 0);
+  const total = addDecimals(...parts.flatMap((p) => Array<string>(p.count).fill(factorOf(p.line))));
   return {
     expression: parts.map((p) => `${p.count} ${units.get(p.line?.uomId ?? 0)?.code ?? ''} (${p.count} × ${toRo(p.line?.factorToBase ?? '0')})`).join(' + '),
-    total: `${total.toLocaleString('ro-RO')} ${units.get(base.uomId)?.code ?? ''}`,
+    total: `${Number(total).toLocaleString('ro-RO', { maximumFractionDigits: 6 })} ${units.get(base.uomId)?.code ?? ''}`,
   };
 }
 

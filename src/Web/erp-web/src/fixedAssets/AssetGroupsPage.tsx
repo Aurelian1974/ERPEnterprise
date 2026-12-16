@@ -530,13 +530,9 @@ function GroupForm({
   );
 }
 
-/** Durata propusa din clasa (M1 3.6): TAX = maximul intervalului, celelalte = media; in luni. */
+/** Durata propusa din clasa (M1 3.6), in luni, calculata de server: TAX = maximul intervalului, celelalte = media. */
 export function proposedLife(book: string, node: ClassificationNode | undefined): number | undefined {
-  if (node?.minLifeYears == null || node.maxLifeYears == null) {
-    return undefined;
-  }
-  const years = book === 'TAX' ? Number(node.maxLifeYears) : (Number(node.minLifeYears) + Number(node.maxLifeYears)) / 2;
-  return Math.round(years * 12);
+  return (book === 'TAX' ? node?.proposedTaxLifeMonths : node?.proposedLifeMonths) ?? undefined;
 }
 
 function BooksGrid({

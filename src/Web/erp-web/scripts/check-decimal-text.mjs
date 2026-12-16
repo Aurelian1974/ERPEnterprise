@@ -84,9 +84,6 @@ const ARITHMETIC = new Set([
   K.SlashEqualsToken,
 ]);
 
-// Modulele trecute deja pe calculul de pe server (R10); lista crește cu fiecare modul, apoi dispare.
-const ARITHMETIC_CHECKED = /\/src\/(sales|inventory|finance|purchasing|format)\//;
-
 /** Number(câmp zecimal), direct sau printr-o constantă locală, `??`/`?:` ori Math.abs/round/max/min. */
 function isNumericDecimal(expression, depth = 0) {
   const node = strip(expression);
@@ -142,7 +139,6 @@ const NUMERIC_METHOD = new Set(['toFixed', 'toLocaleString', 'toPrecision']);
 
 const findings = [];
 function report(sourceFile, node, kind) {
-  if (kind === ARITHMETIC_KIND && !ARITHMETIC_CHECKED.test(sourceFile.fileName.replaceAll('\\', '/'))) return;
   const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
   const file = path.relative(root, sourceFile.fileName).replaceAll('\\', '/');
   findings.push(`${file}:${line + 1} [${kind}] ${node.getText().replace(/\s+/g, ' ').slice(0, 140)}`);

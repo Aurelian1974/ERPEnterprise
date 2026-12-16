@@ -3,9 +3,18 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { formatDate } from '../format/date';
-import { decimalOrNull } from '../format/money';
+import { decimalOrNull, inputNumber } from '../format/money';
 import { t } from '../i18n';
-import { asDate, lineKey, pickStatus, transactionApi, type GenerationLine, type SourceDocument, type TransactionType } from './transactionsApi';
+import {
+  asDate,
+  lineKey,
+  pickStatus,
+  transactionApi,
+  useExcessPercents,
+  type GenerationLine,
+  type SourceDocument,
+  type TransactionType,
+} from './transactionsApi';
 
 /** Ce se preia dintr-o linie sursa; masura (cantitate sau valoare) o fixeaza sursa tranzactiei. */
 export interface GenerationPickInput {
@@ -38,8 +47,10 @@ interface Props {
 
 const message = (error: unknown) => (error instanceof ApiError ? error.message : error instanceof Error ? error.message : t('app.loadError'));
 const number = (value: number | string) => Number(value).toLocaleString('ro-RO', { maximumFractionDigits: 6 });
+const percent = (value: string | null | undefined) =>
+  value == null ? '—' : Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 const parseQty = (text: string): number | null => {
-  const value = Number(text.replace(',', '.'));
+  const value = inputNumber(Number(text.replace(',', '.')));
   return text.trim() === '' || Number.isNaN(value) ? null : value;
 };
 
@@ -108,6 +119,12 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
 
   const selected = lines.filter(({ spec, line }) => !skipped.has(keyOf(spec, line)) && (qtyOf(spec, line) ?? 0) > 0);
   const anyOver = selected.some(({ spec, line }) => pickStatus(line, qtyOf(spec, line)).state === 'over');
+  const excessPercents = useExcessPercents(
+    selected.flatMap(({ spec, line }) => {
+      const { state, excess } = pickStatus(line, qtyOf(spec, line));
+      return state === 'tolerance' ? [{ key: keyOf(spec, line), total: line.total, excess }] : [];
+    }),
+  );
   const missingRequired = sourceTypes.filter((s) => s.isRequired && (chosen[s.sourceDocumentType]?.length ?? 0) === 0);
 
   const next = () => {
@@ -291,7 +308,7 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
                         status.state === 'tolerance' &&
                         t('wizard.inTolerance', {
                           excess: number(status.excess),
-                          pct: status.excessPct.toFixed(2).replace('.', ','),
+                          pct: percent(excessPercents?.[key]),
                           tolerance: number(line.overTolerancePct),
                         })}
                       {on && status.state === 'over' && <strong>{t('wizard.overMax', { max: number(line.maxTakeable ?? 0) })}</strong>}

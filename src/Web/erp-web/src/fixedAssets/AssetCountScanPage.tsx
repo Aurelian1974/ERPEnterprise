@@ -6,6 +6,7 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { formatDateTime } from '../format/date';
+import { inputNumber } from '../format/money';
 import { dateText } from '../sales/salesApi';
 import {
   applyScan,
@@ -528,7 +529,7 @@ function ScanRow({
               <button
                 type="button"
                 className="btn small"
-                disabled={!/^\d+([.,]\d+)?$/.test(qty.trim())}
+                disabled={!/^\d+([.,]\d+)?$/.test(qty.trim()) || Number.isNaN(inputNumber(Number(qty.trim().replace(',', '.'))))}
                 onClick={() => {
                   onRecord({ code: line.labelCode, quantity: Number(qty.trim().replace(',', '.')) });
                   setQty('');
