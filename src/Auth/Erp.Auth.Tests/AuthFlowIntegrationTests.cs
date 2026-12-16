@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dapper;
+using Erp.Auth.Web;
 using Erp.Core.Api;
 using Erp.Core.Application;
 using Erp.Core.Infrastructure;
@@ -58,7 +59,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -268,6 +269,73 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'parola2fa.it' AND LockoutEndAt > SYSUTCDATETIME();"));
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'parola2fa.it';"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Recovery_codes_are_replaced_with_the_password_and_an_app_code_without_disabling_2fa()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var browser = host.Browser();
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "coduri.it", ["Password"] = AuthDatabase.UserPassword });
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.GetAsync("/api/antiforgery")).StatusCode);
+
+        async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(string path, string password, string code)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { password, code }) };
+            request.Headers.Add(AuthRegistration.AntiforgeryHeader, browser.Cookie(AuthRegistration.AntiforgeryRequestCookie));
+            using var response = await browser.SendAsync(request);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+            return (response.StatusCode, body.RootElement.Clone());
+        }
+
+        static List<string> Codes(JsonElement body) => [.. body.GetProperty("codes").EnumerateArray().Select(c => c.GetString()!)];
+        const string regenerate = "/api/account/two-factor/recovery-codes";
+        const string unused = "SELECT COUNT(*) FROM ids.UserRecoveryCode r JOIN ids.UserAccount a ON a.Id = r.UserAccountId WHERE a.UserName = N'coduri.it' AND r.UsedAt IS NULL;";
+
+        // Fara 2FA activ nu exista coduri de inlocuit.
+        using var status = JsonDocument.Parse(await (await browser.GetAsync("/api/account/two-factor")).Content.ReadAsStringAsync(Ct));
+        var key = status.RootElement.GetProperty("sharedKey").GetString()!.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+        var refused = await PostAsync(regenerate, AuthDatabase.UserPassword, Totp.Compute(key, DateTimeOffset.UtcNow));
+        Assert.Equal((HttpStatusCode.Conflict, TwoFactorApi.NotEnabled), (refused.Status, refused.Body.GetProperty("code").GetString()));
+
+        var enabled = await PostAsync("/api/account/two-factor/enable", AuthDatabase.UserPassword, Totp.Compute(key, DateTimeOffset.UtcNow));
+        Assert.Equal(HttpStatusCode.OK, enabled.Status);
+        var oldCodes = Codes(enabled.Body);
+        Assert.Equal(10, oldCodes.Count);
+
+        // Parola gresita si codul gresit sunt refuzate pe campul lor, iar codurile vechi raman.
+        var wrongPassword = await PostAsync(regenerate, "Gresita#1xyz", Totp.Compute(key, DateTimeOffset.UtcNow));
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.WrongPassword), (wrongPassword.Status, wrongPassword.Body.GetProperty("code").GetString()));
+        var malformedCode = await PostAsync(regenerate, AuthDatabase.UserPassword, "12-34");
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.InvalidCode), (malformedCode.Status, malformedCode.Body.GetProperty("code").GetString()));
+        // Un cod de 6 cifre care nu e al cheii: diferit de codurile ferestrelor din jurul momentului de acum.
+        var near = Enumerable.Range(-10, 21).Select(step => Totp.Compute(key, DateTimeOffset.UtcNow.AddSeconds(30 * step))).ToHashSet(StringComparer.Ordinal);
+        var notMine = Enumerable.Range(0, 100).Select(n => n.ToString("D6", System.Globalization.CultureInfo.InvariantCulture)).First(c => !near.Contains(c));
+        var wrongCode = await PostAsync(regenerate, AuthDatabase.UserPassword, notMine);
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.InvalidCode), (wrongCode.Status, wrongCode.Body.GetProperty("code").GetString()));
+        Assert.Equal(10, await database.ScalarAsync<int>(unused));
+
+        var replaced = await PostAsync(regenerate, AuthDatabase.UserPassword, Totp.Compute(key, DateTimeOffset.UtcNow));
+        Assert.Equal(HttpStatusCode.OK, replaced.Status);
+        var newCodes = Codes(replaced.Body);
+        Assert.Equal(10, newCodes.Count);
+        Assert.Empty(newCodes.Intersect(oldCodes));
+        Assert.Equal(10, await database.ScalarAsync<int>(unused));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT CAST(TwoFactorEnabled AS int) FROM ids.UserAccount WHERE UserName = N'coduri.it';"));
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/api/core/me")).StatusCode);
+
+        // La urmatoarea autentificare un cod vechi nu mai merge, unul nou da.
+        await browser.PostFormAsync("/account/logout", "/account/password", []);
+        var login = await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "coduri.it", ["Password"] = AuthDatabase.UserPassword });
+        Assert.StartsWith("/account/login-2fa", login.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        var withOld = await browser.PostFormAsync("/account/login-2fa?UseRecoveryCode=true", "/account/login-2fa?UseRecoveryCode=true",
+            new() { ["Code"] = oldCodes[0], ["UseRecoveryCode"] = "true" });
+        Assert.Equal(HttpStatusCode.OK, withOld.StatusCode);
+        Assert.Contains("nu este corect", await withOld.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        var withNew = await browser.PostFormAsync("/account/login-2fa?UseRecoveryCode=true", "/account/login-2fa?UseRecoveryCode=true",
+            new() { ["Code"] = newCodes[0], ["UseRecoveryCode"] = "true" });
+        Assert.Equal("/", withNew.Headers.Location?.OriginalString);
     }
 
     [Fact]

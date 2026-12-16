@@ -31,7 +31,7 @@ function downloadCodes(codes: readonly string[]) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-/** Contul meu › Autentificare în doi pași (02.01, 11.2): activare si dezactivare cu parola contului. */
+/** Contul meu › Autentificare în doi pași (02.01, 11.2): activare si dezactivare cu parola contului, coduri de rezerva noi. */
 export function TwoFactorPage() {
   const queryClient = useQueryClient();
   const status = useQuery({
@@ -93,7 +93,10 @@ export function TwoFactorPage() {
             <LoadError onRetry={() => void status.refetch()} />
           )
         ) : data.enabled ? (
-          <DisableForm required={data.required} onDone={refresh} />
+          <>
+            <RecoveryCodesForm onGenerated={setCodes} />
+            <DisableForm required={data.required} onDone={refresh} />
+          </>
         ) : (
           <EnableForm status={data} onEnabled={setCodes} />
         )}
@@ -145,6 +148,56 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
         <div className="actions">
           <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
             {t('twoFactor.enable')}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+/** Coduri de rezervă noi fără dezactivarea 2FA: cu parola contului și cu un cod din aplicație; cele vechi nu mai sunt valabile. */
+function RecoveryCodesForm({ onGenerated }: { readonly onGenerated: (codes: readonly string[]) => void }) {
+  const { notify } = useNotifier();
+  const [error, setError] = useState<string | undefined>();
+  const form = useForm<EnableValues>({ resolver: zodResolver(enableSchema) as Resolver<EnableValues>, defaultValues: { password: '', code: '' } });
+
+  const submit = form.handleSubmit(
+    async (values) => {
+      if (!window.confirm(t('twoFactor.regenConfirm'))) {
+        return;
+      }
+      setError(undefined);
+      try {
+        const result = unwrap(await api.POST('/api/account/two-factor/recovery-codes', { body: values }));
+        notify(t('twoFactor.regeneratedNotice'));
+        form.reset();
+        onGenerated(result.codes);
+      } catch (e) {
+        const message = applyServerErrors(e, form.setError, ['password', 'code']);
+        setError(message);
+        notify(message ?? t('common.notSaved'), 'error');
+        form.resetField('password');
+      }
+    },
+    () => notify(t('common.notSaved'), 'error'),
+  );
+
+  return (
+    <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
+      <ErrorBanner message={error} />
+      <div className="form-body">
+        <h3 className="section">{t('twoFactor.regenTitle')}</h3>
+        <p className="muted">{t('twoFactor.regenHint')}</p>
+        <div className="grid g2">
+          <TextField control={form.control} name="password" label={t('twoFactor.password')} password autoComplete="current-password" />
+          <TextField control={form.control} name="code" label={t('twoFactor.code')} autoComplete="one-time-code" />
+        </div>
+      </div>
+      <div className="form-footer">
+        <span className="muted" />
+        <div className="actions">
+          <button type="submit" className="btn secondary" disabled={form.formState.isSubmitting}>
+            {t('twoFactor.regenerate')}
           </button>
         </div>
       </div>

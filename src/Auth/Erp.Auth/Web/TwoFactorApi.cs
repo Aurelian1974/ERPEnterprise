@@ -17,11 +17,14 @@ public sealed record EnableTwoFactorRequest(string Password, string Code);
 
 public sealed record DisableTwoFactorRequest(string Password);
 
+public sealed record RegenerateRecoveryCodesRequest(string Password, string Code);
+
 public sealed record RecoveryCodesDto(IReadOnlyList<string> Codes);
 
 /// <summary>
 /// Activarea si dezactivarea 2FA din ecranul „Contul meu” (02.01, 11.2), cu parola contului. Cheia TOTP se pastreaza criptata,
 /// codurile de rezerva se afiseaza o singura data. 2FA obligatoriu nu se poate dezactiva; activarea obligatorie ramane pe /account/2fa.
+/// Codurile de rezerva se pot inlocui oricand, cu parola si cu un cod din aplicatie, fara dezactivarea 2FA.
 /// </summary>
 public static class TwoFactorApi
 {
@@ -29,6 +32,7 @@ public static class TwoFactorApi
     public const string InvalidCode = "IDS_TWO_FACTOR_CODE_INVALID";
     public const string DisableRefused = "IDS_TWO_FACTOR_REQUIRED";
     public const string LockedOut = "IDS_ACCOUNT_LOCKED";
+    public const string NotEnabled = "IDS_TWO_FACTOR_NOT_ENABLED";
 
     public static IEndpointRouteBuilder MapTwoFactorApi(this IEndpointRouteBuilder endpoints)
     {
@@ -36,6 +40,7 @@ public static class TwoFactorApi
         group.MapGet("/", StatusAsync).WithName("GetTwoFactorStatus");
         group.MapPost("/enable", EnableAsync).WithName("EnableTwoFactor");
         group.MapPost("/disable", DisableAsync).WithName("DisableTwoFactor");
+        group.MapPost("/recovery-codes", RegenerateAsync).WithName("RegenerateRecoveryCodes");
         return endpoints;
     }
 
@@ -61,12 +66,7 @@ public static class TwoFactorApi
         }
 
         await RequirePasswordAsync(flow, user, request.Password, text);
-        var code = AccountFlow.NormalizeCode(request.Code);
-        if (!AccountFlow.IsTotpFormat(code) || !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
-        {
-            throw new ErpException(ErpErrorKind.Validation, InvalidCode, text["Setup2fa.Invalid"]);
-        }
-
+        await RequireCodeAsync(users, user, request.Code, text);
         await users.SetTwoFactorEnabledAsync(user, true);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorModel.RecoveryCodeCount) ?? [];
         await signIn.RefreshSignInAsync(user);
@@ -91,8 +91,35 @@ public static class TwoFactorApi
         return Results.NoContent();
     }
 
+    /// <summary>Coduri de rezerva noi pentru un cont cu 2FA activ; cele vechi nu mai sunt valabile. Cere parola si un cod din aplicatie,
+    /// ca o sesiune ramasa deschisa sa nu ajunga pentru a le obtine.</summary>
+    private static async Task<RecoveryCodesDto> RegenerateAsync(RegenerateRecoveryCodesRequest request, HttpContext http, UserManager<UserAccount> users,
+        IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow)
+    {
+        var user = await CurrentAsync(http, users);
+        if (!user.TwoFactorEnabled)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, NotEnabled, text["Setup2fa.NotEnabled"]);
+        }
+
+        await RequirePasswordAsync(flow, user, request.Password, text);
+        await RequireCodeAsync(users, user, request.Code, text);
+        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorModel.RecoveryCodeCount) ?? [];
+        loggers.CreateLogger("Erp.Auth.TwoFactor").LogInformation("Coduri de rezerva 2FA inlocuite de utilizatorul {User}.", user.UserName);
+        return new RecoveryCodesDto([.. codes]);
+    }
+
     private static async Task<UserAccount> CurrentAsync(HttpContext http, UserManager<UserAccount> users) =>
         await users.GetUserAsync(http.User) ?? throw new ErpException(ErpErrorKind.Unauthenticated, "IDS_UNAUTHENTICATED", "Autentificați-vă.");
+
+    private static async Task RequireCodeAsync(UserManager<UserAccount> users, UserAccount user, string code, IStringLocalizer<AccountText> text)
+    {
+        var normalized = AccountFlow.NormalizeCode(code);
+        if (!AccountFlow.IsTotpFormat(normalized) || !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, normalized))
+        {
+            throw new ErpException(ErpErrorKind.Validation, InvalidCode, text["Setup2fa.Invalid"]);
+        }
+    }
 
     /// <summary>Parola contului, cu aceeasi blocare ca la autentificare (revizia GEN-02): vezi <see cref="AccountFlow.CheckPasswordAsync"/>.</summary>
     private static async Task RequirePasswordAsync(AccountFlow flow, UserAccount user, string password, IStringLocalizer<AccountText> text)

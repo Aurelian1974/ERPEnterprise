@@ -23,7 +23,7 @@ SQL: ➖ — fără proceduri proprii; datele sunt în `ids.UserAccount` prin Id
 
 ## Rămase (decizie sau alt ecran)
 
-- [ ] Regenerarea codurilor de rezervă fără dezactivarea 2FA: cu 2FA obligatoriu pentru toți, dezactivarea nu mai e posibilă, deci codurile pierdute se refac doar prin resetarea 2FA de către administrator. Funcționalitate nouă; de decis.
+- [x] Regenerarea codurilor de rezervă fără dezactivarea 2FA (pasul G13, 16.12.2026): formularul „Coduri de rezervă noi” din ecran, cu parola contului și un cod din aplicație (`POST /api/account/two-factor/recovery-codes`); codurile vechi își pierd valabilitatea. Cerința ambelor confirmări e o decizie a sesiunii autonome, de revăzut de Aurelian.
 
 ## Verificare
 

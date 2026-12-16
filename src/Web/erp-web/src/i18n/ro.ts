@@ -446,6 +446,12 @@ export const ro = {
   'twoFactor.disableConfirm': 'Dezactivați autentificarea în doi pași pentru contul dumneavoastră?',
   'twoFactor.codesFile': 'Coduri de rezervă ERP',
   'twoFactor.codeFormat': 'Codul are 6 cifre.',
+  'twoFactor.regenTitle': 'Coduri de rezervă noi',
+  'twoFactor.regenHint':
+    'Dacă ați pierdut sau ați folosit codurile de rezervă, generați altele. Confirmați cu parola contului și cu un cod din aplicația de autentificare; codurile vechi nu mai sunt valabile.',
+  'twoFactor.regenerate': 'Generează coduri noi',
+  'twoFactor.regenConfirm': 'Generați coduri de rezervă noi? Codurile vechi nu vor mai putea fi folosite.',
+  'twoFactor.regeneratedNotice': 'Codurile de rezervă au fost înlocuite.',
   'menu.nomenclatures': 'Nomenclatoare',
   'menu.partners': 'Parteneri',
   'partner.title': 'Parteneri',

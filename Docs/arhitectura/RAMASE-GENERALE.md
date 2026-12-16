@@ -39,6 +39,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | R91 | `inv.usp_InventoryCount_StatusReport` numără inventarele anului cu `YEAR(c.ReferenceAt)` pe valoarea UTC: un inventar cu referința pe 31.12 după 22:00 UTC intră în anul vechi, deși ziua României e în anul nou (`NET-29`, aceeași speță ca luna reparată la G10) | Revizuirea G10 | Făcut (G11, 16.12.2026) |
 | R92 | Din revizuirea G11: `GetInventoryStatusReport` și `GetStockAccuracy` nu au validator de formă, iar de la G11 un an sau o dată de capăt (`year` 0, 1, 9999; `from=0001-01-01`, `to=9999-12-31`) dă eroare SQL, deci 500 în loc de 400 (`NET-10`); subinterogările din `inv.usp_InventoryCount_StatusReport` pe `inv.InventoryCount` nu filtrează după `CompanyId` (`SP-25`, `SQL-16`; izolarea se ține prin gestiune) | Revizuirea G11 | Făcut (G12, 16.12.2026) |
 | R93 | Din revizuirea G12: rutele cu validator nu declară toate răspunsul 400 în OpenAPI (în Stocuri, 7 declarații la 63 de rute `GET`; `inventory-status` și `stock-accuracy` declară numai 403); de măsurat pe toate modulele și de hotărât dacă declararea devine regulă | Revizuirea G12 | De făcut |
+| R94 | Codul TOTP greșit nu e limitat la activarea 2FA și la regenerarea codurilor de rezervă din `TwoFactorApi` (parola greșită blochează contul, codul greșit nu numără încercări); de hotărât dacă intră în aceeași blocare; mesajul „Autentificați-vă.” din `TwoFactorApi.CurrentAsync` e literal în cod, nu în `AccountText.resx` | Pasul G13 | De făcut |
 | R70 | `eslint.config.js` ia regulile din `recommendedTypeChecked` prin ultimul element al setului: de legat de numele configurării, nu de poziție | Standarde §7 (T11) | Făcut (G7, 15.12.2026) |
 | R71 | `prepare-review.ps1` rulează din nou compilarea și testele pe care le rulează și `eod.ps1` (timpul unui pas cu cod crește cu durata lor) | Standarde §7 (T9) | De făcut |
 | R72 | Proba agentului de revizuire, cazurile neprobate: un defect fără model corect alături, `NET-14`, o migrare, un diff mare, o excepție cu motiv slab | Standarde §7 (T10) | De făcut |
@@ -50,7 +51,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 
 | # | Punct | Sursă | Stare |
 | --- | --- | --- | --- |
-| R13 | Regenerarea codurilor de rezervă fără dezactivarea 2FA | Revizia ecranelor, AUTH și GEN-02 | De făcut |
+| R13 | Regenerarea codurilor de rezervă fără dezactivarea 2FA | Revizia ecranelor, AUTH și GEN-02 | Făcut (G13, 16.12.2026; de revăzut de Aurelian: se cer și parola, și codul TOTP) |
 | R14 | Recuperarea parolei prin e-mail (link valabil 30 de minute) | Revizia ecranelor, AUTH-05 | De făcut |
 | R15 | `SaveUserPermissionOverrides` și `SaveRole`: aria (excepții pe toate firmele și roluri ale instalării modificate de managerul de roluri al unei firme) | Revizia ecranelor, ADM-02 | De făcut |
 | R16 | Domeniul atribuirii de rol (`DimensionScope`) aplicat în `HttpCurrentContext`; vederea responsabilului de loc din Mijloace fixe restrânsă la locațiile lui | Nucleu §5.4; Mijloace fixe §5.5 | De făcut |
