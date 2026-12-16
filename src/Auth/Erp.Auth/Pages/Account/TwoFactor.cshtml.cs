@@ -87,7 +87,7 @@ public sealed class TwoFactorModel(
         var code = AccountFlow.NormalizeCode(Code);
         Code = string.Empty;
         // Parola cu aceeași blocare ca la autentificare (revizia AUTH-03); la blocare sesiunea s-a închis.
-        switch (await flow.CheckPasswordAsync(user, password))
+        switch (await flow.CheckPasswordAsync(user, password, codeFollows: true))
         {
             case PasswordCheck.LockedOut:
                 return RedirectToPage("/Account/Login", new { Message = "locked" });
@@ -97,11 +97,15 @@ public sealed class TwoFactorModel(
                 return Page();
         }
 
-        if (!AccountFlow.IsTotpFormat(code) || !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        // Codul din aplicație, cu aceeași blocare ca parola (R94).
+        switch (await flow.CheckAuthenticatorCodeAsync(user, code))
         {
-            Error = text["Setup2fa.Invalid"];
-            await PrepareKeyAsync(user);
-            return Page();
+            case PasswordCheck.LockedOut:
+                return RedirectToPage("/Account/Login", new { Message = "locked" });
+            case PasswordCheck.Wrong:
+                Error = text["Setup2fa.Invalid"];
+                await PrepareKeyAsync(user);
+                return Page();
         }
 
         await users.SetTwoFactorEnabledAsync(user, true);

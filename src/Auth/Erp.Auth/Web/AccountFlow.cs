@@ -10,7 +10,7 @@ using QRCoder;
 
 namespace Erp.Auth.Web;
 
-/// <summary>Rezultatul verificarii parolei contului dintr-o sesiune deschisa.</summary>
+/// <summary>Rezultatul verificarii parolei contului sau a codului din aplicatie dintr-o sesiune deschisa.</summary>
 public enum PasswordCheck
 {
     Ok,
@@ -53,11 +53,27 @@ public sealed class AccountFlow(
     /// Parola contului cerută într-o sesiune deschisă (activarea / dezactivarea 2FA, schimbarea parolei), cu aceeași blocare ca la
     /// autentificare (reviziile GEN-02, AUTH-03, AUTH-04): altfel, dintr-o sesiune lăsată deschisă, parola se putea ghici fără limită.
     /// La blocare: toate sesiunile contului se revocă (și o sesiune furată), încercarea intră în jurnal, administratorul e anunțat
-    /// (outbox) și utilizatorul iese.
+    /// (outbox) și utilizatorul iese. Cu <paramref name="codeFollows"/> parola corectă nu readuce la zero încercările eșuate: o face
+    /// codul corect din <see cref="CheckAuthenticatorCodeAsync"/>, altfel parola trimisă odată cu fiecare cod ar șterge numărătoarea codurilor.
     /// </summary>
-    public async Task<PasswordCheck> CheckPasswordAsync(UserAccount user, string? password)
+    public async Task<PasswordCheck> CheckPasswordAsync(UserAccount user, string? password, bool codeFollows = false)
     {
         var wasLocked = await IsLockedOutAsync(user);
+        if (codeFollows)
+        {
+            if (wasLocked)
+            {
+                return await LockedOutAsync(user, wasLocked);
+            }
+
+            if (await users.CheckPasswordAsync(user, password ?? string.Empty))
+            {
+                return PasswordCheck.Ok;
+            }
+
+            return await FailedAsync(user);
+        }
+
         var result = await signIn.CheckPasswordSignInAsync(user, password ?? string.Empty, lockoutOnFailure: true);
         if (result.Succeeded)
         {
@@ -69,6 +85,45 @@ public sealed class AccountFlow(
             return PasswordCheck.Wrong;
         }
 
+        return await LockedOutAsync(user, wasLocked);
+    }
+
+    /// <summary>
+    /// Codul din aplicația de autentificare cerut într-o sesiune deschisă (activarea 2FA, coduri de rezervă noi), cu aceeași blocare ca
+    /// parola (R94): altfel, cu parola știută, cele 6 cifre se puteau ghici fără limită. Un cod care nu are 6 cifre nu consumă o
+    /// încercare, ca la autentificare; un cod corect readuce numărul încercărilor eșuate la zero.
+    /// </summary>
+    public async Task<PasswordCheck> CheckAuthenticatorCodeAsync(UserAccount user, string? code)
+    {
+        var normalized = NormalizeCode(code);
+        if (!IsTotpFormat(normalized))
+        {
+            return PasswordCheck.Wrong;
+        }
+
+        if (await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, normalized))
+        {
+            await users.ResetAccessFailedCountAsync(user);
+            return PasswordCheck.Ok;
+        }
+
+        return await IsLockedOutAsync(user) ? await LockedOutAsync(user, wasLocked: true) : await FailedAsync(user);
+    }
+
+    /// <summary>O încercare eșuată (numai la conturile cu blocare, ca la autentificare); la prag contul se blochează.</summary>
+    private async Task<PasswordCheck> FailedAsync(UserAccount user)
+    {
+        if (!await users.GetLockoutEnabledAsync(user))
+        {
+            return PasswordCheck.Wrong;
+        }
+
+        await users.AccessFailedAsync(user);
+        return await IsLockedOutAsync(user) ? await LockedOutAsync(user, wasLocked: false) : PasswordCheck.Wrong;
+    }
+
+    private async Task<PasswordCheck> LockedOutAsync(UserAccount user, bool wasLocked)
+    {
         await RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
         await sessions.RevokeAllAsync(user.Id, CancellationToken.None);
         await signIn.SignOutAsync();

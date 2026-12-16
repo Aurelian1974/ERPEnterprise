@@ -44,9 +44,10 @@ public static class TwoFactorApi
         return endpoints;
     }
 
-    private static async Task<TwoFactorStatusDto> StatusAsync(HttpContext http, UserManager<UserAccount> users, AccountFlow flow)
+    private static async Task<TwoFactorStatusDto> StatusAsync(HttpContext http, UserManager<UserAccount> users, AccountFlow flow,
+        IStringLocalizer<AccountText> text)
     {
-        var user = await CurrentAsync(http, users);
+        var user = await CurrentAsync(http, users, text);
         if (user.TwoFactorEnabled)
         {
             return new TwoFactorStatusDto(true, user.TwoFactorRequired, null, null);
@@ -59,14 +60,14 @@ public static class TwoFactorApi
     private static async Task<RecoveryCodesDto> EnableAsync(EnableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,
         SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, AccountFlow flow)
     {
-        var user = await CurrentAsync(http, users);
+        var user = await CurrentAsync(http, users, text);
         if (user.TwoFactorEnabled)
         {
             throw new ErpException(ErpErrorKind.Conflict, "IDS_TWO_FACTOR_ALREADY_ENABLED", text["Setup2fa.AlreadyEnabled"]);
         }
 
-        await RequirePasswordAsync(flow, user, request.Password, text);
-        await RequireCodeAsync(users, user, request.Code, text);
+        await RequirePasswordAsync(flow, user, request.Password, text, codeFollows: true);
+        await RequireCodeAsync(flow, user, request.Code, text);
         await users.SetTwoFactorEnabledAsync(user, true);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorModel.RecoveryCodeCount) ?? [];
         await signIn.RefreshSignInAsync(user);
@@ -76,7 +77,7 @@ public static class TwoFactorApi
     private static async Task<IResult> DisableAsync(DisableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,
         SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow)
     {
-        var user = await CurrentAsync(http, users);
+        var user = await CurrentAsync(http, users, text);
         if (!user.TwoFactorEnabled || user.TwoFactorRequired)
         {
             throw new ErpException(ErpErrorKind.Forbidden, DisableRefused, text["Setup2fa.DisableRefused"]);
@@ -96,35 +97,39 @@ public static class TwoFactorApi
     private static async Task<RecoveryCodesDto> RegenerateAsync(RegenerateRecoveryCodesRequest request, HttpContext http, UserManager<UserAccount> users,
         IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow)
     {
-        var user = await CurrentAsync(http, users);
+        var user = await CurrentAsync(http, users, text);
         if (!user.TwoFactorEnabled)
         {
             throw new ErpException(ErpErrorKind.Conflict, NotEnabled, text["Setup2fa.NotEnabled"]);
         }
 
-        await RequirePasswordAsync(flow, user, request.Password, text);
-        await RequireCodeAsync(users, user, request.Code, text);
+        await RequirePasswordAsync(flow, user, request.Password, text, codeFollows: true);
+        await RequireCodeAsync(flow, user, request.Code, text);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorModel.RecoveryCodeCount) ?? [];
         loggers.CreateLogger("Erp.Auth.TwoFactor").LogInformation("Coduri de rezerva 2FA inlocuite de utilizatorul {User}.", user.UserName);
         return new RecoveryCodesDto([.. codes]);
     }
 
-    private static async Task<UserAccount> CurrentAsync(HttpContext http, UserManager<UserAccount> users) =>
-        await users.GetUserAsync(http.User) ?? throw new ErpException(ErpErrorKind.Unauthenticated, "IDS_UNAUTHENTICATED", "Autentificați-vă.");
+    private static async Task<UserAccount> CurrentAsync(HttpContext http, UserManager<UserAccount> users, IStringLocalizer<AccountText> text) =>
+        await users.GetUserAsync(http.User) ?? throw new ErpException(ErpErrorKind.Unauthenticated, "IDS_UNAUTHENTICATED", text["Common.Unauthenticated"]);
 
-    private static async Task RequireCodeAsync(UserManager<UserAccount> users, UserAccount user, string code, IStringLocalizer<AccountText> text)
+    /// <summary>Codul din aplicatie, cu aceeasi blocare ca parola (R94): vezi <see cref="AccountFlow.CheckAuthenticatorCodeAsync"/>.</summary>
+    private static async Task RequireCodeAsync(AccountFlow flow, UserAccount user, string code, IStringLocalizer<AccountText> text)
     {
-        var normalized = AccountFlow.NormalizeCode(code);
-        if (!AccountFlow.IsTotpFormat(normalized) || !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, normalized))
+        switch (await flow.CheckAuthenticatorCodeAsync(user, code))
         {
-            throw new ErpException(ErpErrorKind.Validation, InvalidCode, text["Setup2fa.Invalid"]);
+            case PasswordCheck.LockedOut:
+                throw new ErpException(ErpErrorKind.Unauthenticated, LockedOut, text["Setup2fa.LockedOut"]);
+            case PasswordCheck.Wrong:
+                throw new ErpException(ErpErrorKind.Validation, InvalidCode, text["Setup2fa.Invalid"]);
         }
     }
 
     /// <summary>Parola contului, cu aceeasi blocare ca la autentificare (revizia GEN-02): vezi <see cref="AccountFlow.CheckPasswordAsync"/>.</summary>
-    private static async Task RequirePasswordAsync(AccountFlow flow, UserAccount user, string password, IStringLocalizer<AccountText> text)
+    private static async Task RequirePasswordAsync(AccountFlow flow, UserAccount user, string password, IStringLocalizer<AccountText> text,
+        bool codeFollows = false)
     {
-        switch (await flow.CheckPasswordAsync(user, password))
+        switch (await flow.CheckPasswordAsync(user, password, codeFollows))
         {
             case PasswordCheck.LockedOut:
                 throw new ErpException(ErpErrorKind.Unauthenticated, LockedOut, text["Setup2fa.LockedOut"]);

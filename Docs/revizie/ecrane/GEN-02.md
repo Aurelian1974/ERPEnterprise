@@ -23,7 +23,7 @@ SQL: ➖ — fără proceduri proprii; datele sunt în `ids.UserAccount` prin Id
 
 ## Rămase (decizie sau alt ecran)
 
-- [x] Regenerarea codurilor de rezervă fără dezactivarea 2FA (pasul G13, 16.12.2026): formularul „Coduri de rezervă noi” din ecran, cu parola contului și un cod din aplicație (`POST /api/account/two-factor/recovery-codes`); codurile vechi își pierd valabilitatea. Cerința ambelor confirmări e o decizie a sesiunii autonome, de revăzut de Aurelian.
+- [x] Regenerarea codurilor de rezervă fără dezactivarea 2FA (pasul G13, 16.12.2026): formularul „Coduri de rezervă noi” din ecran, cu parola contului și un cod din aplicație (`POST /api/account/two-factor/recovery-codes`); codurile vechi își pierd valabilitatea. Cerința ambelor confirmări e o decizie a sesiunii autonome, de revăzut de Aurelian. Codul din aplicație greșit numără încercări ca parola greșită, la activare și la codurile noi (pasul G14).
 
 ## Verificare
 
