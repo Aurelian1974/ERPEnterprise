@@ -85,6 +85,21 @@ public sealed class InUseSheetIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Equal("FA_INUSE_NOT_YOURS", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ConfirmInUseReceipt([others])))).Code);
         Assert.Equal("employeeId", Assert.Single((await Assert.ThrowsAsync<ErpValidationException>(() => Send(new GetInUseSheet(null, null)))).Errors.Keys));
 
+        // Angajatul si locatia altei firme: fisa nu le arata numele (SP-25; pasul G36).
+        var (foreignEmployee, foreignLocation) = await Query<(int, int)>("""
+            INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, HireDate, IsActive, CreatedBy)
+            VALUES (@Other, 'obs.alta', N'Angajat', N'Străin', '2020-01-01', 1, 1);
+            DECLARE @Employee int = SCOPE_IDENTITY();
+            INSERT INTO core.Location (CompanyId, Code, Name, LocationType, IsInUseStorage, CreatedBy)
+            VALUES (@Other, N'OBS-ALTA', N'Locație străină', 1, 0, 1);
+            SELECT @Employee, CAST(SCOPE_IDENTITY() AS int);
+            """, new { Other = Database.OtherCompanyId });
+        Assert.NotNull(before.EmployeeName);
+        var foreign = await Send(new GetInUseSheet(foreignEmployee, foreignLocation, Returned, Issue));
+        Assert.Null(foreign.EmployeeName);
+        Assert.Null(foreign.LocationName);
+        Assert.Empty(foreign.Positions);
+
         // „Bunurile mele”: monitorul, neconfirmat; confirmarea o data pe an.
         var mine = await Send(new GetMyInUseItems());
         Assert.Equal([monitor], mine.Positions.Select(p => p.Id));

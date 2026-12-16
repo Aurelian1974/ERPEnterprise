@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Precizarea la `SP-25` din 16.12.2026
+
+Făcută de Claude la pasul G36 (punctul R114 din [Rămase generale](../RAMASE-GENERALE.md)), după analiza celor circa 330 de proceduri care verifică firma la început și apoi filtrează numai după `Id`. Textul precizării și controlul automat au fost aprobate de Aurelian pe 16.12.2026. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SP-25` | Detalii: după verificarea inițială a înregistrării pe firmă, instrucțiunile următoare din aceeași procedură pot filtra numai după acel `Id` sau după cheia lui în tabelele-copil; orice alt identificator primit se verifică separat | Al doilea filtru nu adaugă protecție; riscul real e la ceilalți identificatori primiți, unde s-au găsit defectele |
+| `SP-25` | Verificare: `build/check-sql-scripts.ps1` refuză un parametru căutat într-o tabelă pe firmă fără ca vreo instrucțiune să îi verifice firma chiar pe tabela în care se caută; identificatorii din JSON, din tipuri tabel și din coloanele cu alt nume decât `Id` rămân la verificarea manuală | Verificarea era numai manuală |
+| Proceduri | `fa.usp_InUseSheet` întorcea numele angajatului și al locației altei firme, corectat; filtrul adăugat în `fa.usp_AssetCount_ScanList`, `fa.usp_AssetCount_SetDecision`, `sales.usp_ETransport_Data` și `sales.usp_SalesOrder_Settings`; excepții scrise în `intg.usp_AnafRequest_ETransport`, `fin.usp_AccountMappingRule_Save`, `fin.usp_AltMappingRequest_RunNext` și `core.usp_PropertyDefinition_Save` | Semnalate de controlul nou |
+
 ## Regulile ESLint cu informații de tip din 15.12.2026
 
 Făcute de Claude la pasul T11 din [plan](PLAN-STANDARDE.md), după [măsurătoare](RAPORT-MASURARE-ESLINT.md). Varianta V2 și hook-ul fără tipuri au fost alese de Aurelian pe 15.12.2026 (decizia DS27). Nicio regulă nouă în Bune practici.

@@ -49,6 +49,172 @@ function Remove-SqlComments {
     [regex]::Replace($withoutBlocks, '--[^\r\n]*', ' ')
 }
 
+# SP-25: expresiile analizei pe text a firmei. Firma curenta, si cu valoarea implicita: @CompanyId, @ContextCompanyId, ISNULL(@CompanyId, 0).
+$script:CurrentCompany = '(?:(?:ISNULL|NULLIF)\s*\(\s*@(?:Context)?CompanyId\s*,\s*\w+\s*\)|@(?:Context)?CompanyId\b)'
+$script:CompareOperator = '\s*(?:=|<>|!=|IS\s+(?:NOT\s+)?DISTINCT\s+FROM)\s*'
+$script:CompanyColumn = '(?<![@\w.\]])(?:(?<{0}>\w+)\.)?\[?CompanyId\b\]?'
+$script:IdColumn = '(?<![@\w.\]])(?:(?<{0}>\w+)\.)?\[?Id\b\]?'
+$script:TableSource = '(?i)\b(?:FROM|(?:(?<outer>LEFT)\s+(?:OUTER\s+)?)?JOIN|APPLY|USING|UPDATE|MERGE(?:\s+INTO)?)\s+\[?(\w+)\]?\.\[?(\w+)\]?(?:\s+WITH\s*\([^)]*\))?(?:\s+(?:AS\s+)?(?!(?:WHERE|ON|SET|WITH|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|OUTER|USING|WHEN|ORDER|GROUP|HAVING|OPTION|OUTPUT|VALUES|SELECT|THROW|BEGIN|END|ELSE|AND|OR|FOR|IF)\b)(\w+))?'
+
+function Get-SqlQueryPart {
+    <#
+    O instructiune impartita pe interogari: fiecare subinterogare „(SELECT ...” si fiecare ramura UNION/EXCEPT/INTERSECT e o parte, cu tabelele ei.
+    In textul partii, o subinterogare e inlocuita cu ~numar~, iar lista SET a unui UPDATE e scoasa (atribuirile nu sunt verificari).
+    #>
+    param([Parameter(Mandatory)][string]$Statement)
+
+    $texts = [Collections.Generic.List[Text.StringBuilder]]::new()
+    $parents = [Collections.Generic.List[int]]::new()
+    $texts.Add([Text.StringBuilder]::new()); $parents.Add(-1)
+    $open = [Collections.Generic.Stack[int]]::new()
+    $current = 0; $position = 0
+    foreach ($token in [regex]::Matches($Statement, '(?i)\((?=\s*(?<query>(?:SELECT|WITH)\b)?)|\)')) {
+        [void]$texts[$current].Append($Statement, $position, $token.Index - $position)
+        $position = $token.Index + 1
+        if ($token.Value -eq ')') {
+            $previous = if ($open.Count -gt 0) { $open.Pop() } else { $current }
+            if ($previous -eq $current) { [void]$texts[$current].Append(')') }
+            $current = $previous
+            continue
+        }
+        $open.Push($current)
+        if ($token.Groups['query'].Success) {
+            $texts.Add([Text.StringBuilder]::new()); $parents.Add($current)
+            [void]$texts[$current].Append(" ~$($texts.Count - 1)~ ")
+            $current = $texts.Count - 1
+        }
+        else { [void]$texts[$current].Append('(') }
+    }
+    [void]$texts[$current].Append($Statement, $position, $Statement.Length - $position)
+
+    $owner = @{}
+    for ($index = 0; $index -lt $texts.Count; $index++) {
+        foreach ($branch in [regex]::Split($texts[$index].ToString(), '(?i)\b(?:UNION(?:\s+ALL)?|EXCEPT|INTERSECT)\b')) {
+            $part = [pscustomobject]@{ Query = $index; Parent = $owner[$index]; Text = $branch; Conditions = ''; Tables = [Collections.Generic.List[object]]::new() }
+            foreach ($child in [regex]::Matches($branch, '~(\d+)~')) { $owner[[int]$child.Groups[1].Value] = $part }
+            foreach ($match in [regex]::Matches($branch, $script:TableSource)) {
+                $alias = if ($match.Groups[3].Success) { $match.Groups[3].Value } else { $match.Groups[2].Value }
+                $part.Tables.Add([pscustomobject]@{ Name = "$($match.Groups[1].Value).$($match.Groups[2].Value)"; Alias = $alias; Query = $index; Optional = $match.Groups['outer'].Success; Checked = $false })
+            }
+            $part.Conditions = [regex]::Replace($branch, '(?is)\bSET\b.*?(?=(?<!\bDISTINCT\s+)\bFROM\b|\b(?:WHERE|OUTPUT)\b|\bWHEN\s+(?:NOT\s+)?MATCHED\b|$)', ' ')
+            $part
+        }
+    }
+}
+
+function Resolve-SqlTable {
+    <# Tabela unei coloane: dupa alias, cautat si in interogarile din afara; fara alias, prima tabela a interogarii, la CompanyId prima pe firma. #>
+    param($Part, [string]$Alias, [Collections.Generic.HashSet[string]]$CompanyTables)
+
+    if (-not $Alias) {
+        foreach ($table in $Part.Tables) { if ($null -eq $CompanyTables -or $CompanyTables.Contains($table.Name)) { return $table } }
+        return
+    }
+    for ($scope = $Part; $null -ne $scope; $scope = $scope.Parent) {
+        foreach ($table in $scope.Tables) { if ($table.Alias -ceq $Alias) { return $table } }
+    }
+}
+
+function Get-CompanyUncheckedParameter {
+    <#
+    SP-25: parametrii dupa care o procedura citeste sau scrie o tabela pe firma (Id = @Param, Id IN (..., @Param)) fara ca vreo instructiune
+    a ei sa ii verifice firma. Verificarea tine de tabela pe care sta Id = @Param, nu de instructiune: CompanyId al ei comparat cu @CompanyId
+    (sau @ContextCompanyId), ori egal cu CompanyId al unei tabele verificate, ori citit intr-o variabila pe care procedura o compara cu
+    @CompanyId. Analiza e pe text: nu vede identificatorii din JSON sau din tipuri tabel si nici coloanele cu alt nume decat Id.
+    #>
+    param([Parameter(Mandatory)][string]$Code, [Parameter(Mandatory)][AllowEmptyCollection()][Collections.Generic.HashSet[string]]$CompanyTables)
+
+    $start = [regex]::Match($Code, '(?i)\bAS\s+BEGIN\b')
+    if (-not $start.Success) { return }
+    $body = [regex]::Replace($Code.Substring($start.Index + $start.Length), "'(?:[^']|'')*'", "''")
+
+    $parameters = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($match in [regex]::Matches($Code.Substring(0, $start.Index), '@\w+')) {
+        if ($match.Value -cnotmatch 'CompanyId$') { [void]$parameters.Add($match.Value) }
+    }
+
+    $current = $script:CurrentCompany
+    $operator = $script:CompareOperator
+    $column = $script:CompanyColumn -f 'a'
+    $other = $script:CompanyColumn -f 'b'
+    $id = $script:IdColumn -f 'a'
+    $otherId = $script:IdColumn -f 'b'
+    # Variabilele comparate cu firma curenta: IF @Owner <> @CompanyId, IF @CompanyId <> @Owner.
+    $owners = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($match in [regex]::Matches($body, "(@\w+)$operator$current|$current$operator(@\w+)")) {
+        [void]$owners.Add($match.Groups[1].Value + $match.Groups[2].Value)
+    }
+    [void]$owners.Remove('@CompanyId')
+
+    $found = [ordered]@{}
+    $checked = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($statement in $body.Split(';')) {
+        if ($statement -cnotmatch '\bId\b\]?\s*(?:=|IN\b)|=\s*(?:\w+\.)?\[?Id\b') { continue }
+        $parts = @(Get-SqlQueryPart -Statement $statement)
+
+        $links = [Collections.Generic.List[object]]::new()
+        foreach ($part in $parts) {
+            foreach ($match in [regex]::Matches($part.Conditions, "$column$operator$current|$current$operator$column")) {
+                $table = Resolve-SqlTable $part $match.Groups['a'].Value $CompanyTables
+                if ($table -and $table.Query -eq $part.Query) { $table.Checked = $true }
+            }
+            # x.CompanyId = y.CompanyId: verificarea trece numai spre o tabela a interogarii care are conditia (o subinterogare nu filtreaza
+            # tabela din afara) si nu porneste de la o tabela alaturata cu LEFT JOIN (care nu filtreaza celelalte tabele).
+            foreach ($match in [regex]::Matches($part.Conditions, "$column\s*=\s*$other")) {
+                $left = Resolve-SqlTable $part $match.Groups['a'].Value $CompanyTables
+                $right = Resolve-SqlTable $part $match.Groups['b'].Value $CompanyTables
+                if ($null -eq $left -or $null -eq $right) { continue }
+                foreach ($link in @(@{ From = $left; To = $right }, @{ From = $right; To = $left })) {
+                    if ($link.To.Query -eq $part.Query -and -not ($link.From.Optional -and $link.From.Query -eq $part.Query)) { $links.Add($link) }
+                }
+            }
+            # SELECT @Owner = CompanyId FROM ...
+            foreach ($match in [regex]::Matches($part.Text, "(?<owner>@\w+)\s*=\s*$column")) {
+                $table = Resolve-SqlTable $part $match.Groups['a'].Value $CompanyTables
+                if ($table -and $owners.Contains($match.Groups['owner'].Value)) { $table.Checked = $true }
+            }
+            # @Owner = (SELECT CompanyId FROM ...) si (SELECT CompanyId FROM ...) <> @CompanyId
+            $selected = [regex]::Match($part.Text, "(?i)^\s*SELECT\s+(?:TOP\s*\(\s*1\s*\)\s*)?$column\s+FROM\b")
+            if ($part.Parent -and $selected.Success) {
+                $place = [regex]::Match($part.Parent.Text, "(?:(?<owner>@\w+)(?:\s+\w+)?\s*=\s*)?~$($part.Query)~(?<compared>$operator$current)?")
+                if ($place.Groups['compared'].Success -or $owners.Contains($place.Groups['owner'].Value)) {
+                    $table = Resolve-SqlTable $part $selected.Groups['a'].Value $CompanyTables
+                    if ($table) { $table.Checked = $true }
+                }
+            }
+        }
+        do {
+            $changed = $false
+            foreach ($link in $links) {
+                if ($link.From.Checked -and -not $link.To.Checked) { $link.To.Checked = $true; $changed = $true }
+            }
+        } while ($changed)
+
+        # Mai multi parametri verificati impreuna: FROM (VALUES (@A), (@B)) AS v (Id) ... w.Id = v.Id AND w.CompanyId = @CompanyId.
+        $lists = @{}
+        foreach ($match in [regex]::Matches($statement, '(?i)\(\s*VALUES\s*((?:\(\s*@\w+\s*\)\s*,?\s*)+)\)\s*AS\s+(\w+)\s*\(\s*Id\s*\)')) {
+            $lists[$match.Groups[2].Value] = @([regex]::Matches($match.Groups[1].Value, '@\w+').Value)
+        }
+
+        foreach ($part in $parts) {
+            foreach ($match in [regex]::Matches($part.Conditions, "$id\s*(?:=\s*(?<p>@\w+)|IN\s*\(\s*(?<p>@\w+(?:\s*,\s*@\w+)*)\s*\)|=\s*$otherId)")) {
+                $table = Resolve-SqlTable $part $match.Groups['a'].Value
+                if ($null -eq $table -or -not $CompanyTables.Contains($table.Name)) { continue }
+                $names = if ($match.Groups['p'].Success) { [regex]::Matches($match.Groups['p'].Value, '@\w+').Value }
+                elseif ($lists.ContainsKey($match.Groups['b'].Value)) { $lists[$match.Groups['b'].Value] }
+                foreach ($name in $names) {
+                    if (-not $parameters.Contains($name)) { continue }
+                    if ($table.Checked) { [void]$checked.Add($name) }
+                    elseif (-not $found.Contains($name)) { $found[$name] = $table.Name }
+                }
+            }
+        }
+    }
+    foreach ($name in $found.Keys) {
+        if (-not $checked.Contains($name)) { [pscustomobject]@{ Parameter = $name; Table = $found[$name] } }
+    }
+}
+
 function Read-StrictUtf8 {
     <# Intoarce textul sau $null daca fisierul are BOM ori nu e UTF-8 valid (8.5: UTF-8 fara BOM). #>
     param([Parameter(Mandatory)][string]$Path, [ref]$Problem)
@@ -162,6 +328,13 @@ function Test-KitScripts {
                     $errors.Add("${relative}: folosește tabela pe firmă $table fără parametrul @CompanyId și fără comentariul '-- SP-25, exceptie: <motiv>' (SP-25).")
                     break
                 }
+            }
+        }
+
+        if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and $companyTables.Count -gt 0 -and
+            $code -match '@CompanyId\b' -and $text -notmatch 'SP-25, exceptie') {
+            foreach ($unchecked in Get-CompanyUncheckedParameter -Code $code -CompanyTables $companyTables) {
+                $errors.Add("${relative}: $($unchecked.Table) este căutată după $($unchecked.Parameter), dar nicio instrucțiune nu verifică firma acestui identificator (Id = $($unchecked.Parameter) AND CompanyId = @CompanyId, SP-25).")
             }
         }
 

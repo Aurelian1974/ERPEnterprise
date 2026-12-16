@@ -33,12 +33,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SP-25 — Orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el
 - Nivel: O
-- Detalii: Izolarea pe firmă: orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el, inclusiv la citirea după `Id` (`WHERE Id = @Id AND CompanyId = @CompanyId`), deci un `Id` al altei firme dă „nu există” (404), nu date. Valoarea vine din contextul cererii (`SEC-07`). Excepție: procedurile care lucrează declarat pe toate firmele (joburi, unificarea dublurilor), cu un comentariu care o spune (`SQL-16`).
+- Detalii: Izolarea pe firmă: orice procedură sau interogare pe o tabelă cu `CompanyId` primește `@CompanyId` și filtrează după el, inclusiv la citirea după `Id` (`WHERE Id = @Id AND CompanyId = @CompanyId`), deci un `Id` al altei firme dă „nu există” (404), nu date. Valoarea vine din contextul cererii (`SEC-07`). Excepție: procedurile care lucrează declarat pe toate firmele (joburi, unificarea dublurilor), cu un comentariu care o spune (`SQL-16`). Precizare: după ce procedura a verificat, la început, că înregistrarea este a firmei (`WHERE Id = @Id AND CompanyId = @CompanyId`, cu `THROW` dacă lipsește), instrucțiunile următoare din aceeași procedură pot filtra numai după acel `Id` sau după cheia lui în tabelele-copil. Precizarea nu acoperă alți identificatori primiți ca parametru, în JSON sau în tipuri tabel: fiecare se verifică separat.
 - Motiv: Un `Id` al altei firme, ghicit sau trimis în cerere, nu trebuie să întoarcă date (`SEC-07`).
 - Sursă: DECIZIE-PROPRIE: invarianta din `AGENTS.md`, regulă validată de Aurelian pe 15.12.2026 (DR5); păstrată în locul Row-Level Security (MS-SQLSEC) prin decizia din 15.12.2026 (DS18)
 - Corect: `WHERE Id = @InvoiceId AND CompanyId = @CompanyId`
 - Greșit: `WHERE Id = @InvoiceId`
-- Verificare: `build/check-sql-scripts.ps1` refuză o procedură care folosește o tabelă cu `CompanyId` fără parametrul `@CompanyId` și fără comentariul `-- SP-25, exceptie: …` ([excepții](../00_Proces/Exceptii.md)); folosirea parametrului în fiecare `WHERE` se verifică manual la revizuire. Inventarul excepțiilor e în [planul revizuirii](../PLAN-REVIZUIRE.md), secțiunea 5
+- Verificare: `build/check-sql-scripts.ps1` refuză o procedură care folosește o tabelă cu `CompanyId` fără parametrul `@CompanyId` și fără comentariul `-- SP-25, exceptie: …` ([excepții](../00_Proces/Exceptii.md)); refuză și un parametru după care se caută într-o tabelă cu `CompanyId` (`Id = @Param`, `Id IN (@Param, …)`), dacă nicio instrucțiune a procedurii nu îi verifică firma. Identificatorii din JSON, din tipuri tabel și din coloanele cu alt nume decât `Id` se verifică manual la revizuire. Inventarul excepțiilor e în [planul revizuirii](../PLAN-REVIZUIRE.md), secțiunea 5
 
 ## Șablon de procedură
 

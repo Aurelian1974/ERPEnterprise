@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Cererile e-Transport (02.14, 4.7): cu @Id, cererea; cu firma si UIT, ultima notificare sau corectie prelucrata a UIT-ului (declaratia in vigoare,
     -- baza corectiei urmatoare), cu fisierul ei.
+    -- SP-25, exceptie: cu @Id, cererea o citesc consumatorii si joburile ANAF, care lucreaza pe toate firmele si isi iau firma din rezultat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

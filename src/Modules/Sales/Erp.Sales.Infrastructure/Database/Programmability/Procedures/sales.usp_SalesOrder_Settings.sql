@@ -18,7 +18,7 @@ BEGIN
            CAST(CASE WHEN @PartnerId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sales.SalesOrder AS o WHERE o.CompanyId = s.CompanyId AND o.PartnerId = @PartnerId
                      AND o.ConfirmedAt IS NOT NULL AND o.[Status] <> 9 AND (@OrderId IS NULL OR o.Id <> @OrderId)) THEN 1 ELSE 0 END AS bit) AS IsNewCustomer,
            (SELECT COUNT(*) FROM sales.SalesOrder AS o JOIN sales.SalesOrderImportLine AS il ON il.MessageId = o.ImportMessageId
-            WHERE o.Id = @OrderId AND il.MatchStatus IN (2, 3, 4)) AS UnresolvedImportLines
+            WHERE o.Id = @OrderId AND o.CompanyId = s.CompanyId AND il.MatchStatus IN (2, 3, 4)) AS UnresolvedImportLines
     FROM sales.SalesSettings AS s
     LEFT JOIN sales.CustomerTerms AS t ON t.CompanyId = s.CompanyId AND t.PartnerId = @PartnerId
     WHERE s.CompanyId = @CompanyId;

@@ -42,6 +42,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 15.12.2026 | [Domeniul ERP și sursele fiscale](CHANGELOG.md#domeniul-erp-și-sursele-fiscale-din-15122026) (Claude): hărțile de audit, numerotare și concurență; `TST-06` precizată pentru e-Factura; regulile noi `NET-29`, `NET-30` | Validat de Aurelian, 15.12.2026 |
 | 15.12.2026 | [Modificări după proba revizuirii](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026) (Claude): criteriile cu test de integrare și secțiunile noi ale raportului de revizuire, severitățile confirmate, limita verificării la `UI-03b` | Validat de Aurelian, 15.12.2026 (decizia DS26) |
 | 15.12.2026 | [Regulile ESLint cu informații de tip](CHANGELOG.md#regulile-eslint-cu-informații-de-tip-din-15122026) (Claude): `UI-01` descrie configurarea cu `recommended-type-checked` și hook-ul fără tipuri | Validat de Aurelian, 15.12.2026 (decizia DS27) |
+| 16.12.2026 | [Precizarea la `SP-25`](CHANGELOG.md#precizarea-la-sp-25-din-16122026) (Claude): ce se poate filtra numai după `Id` după verificarea inițială pe firmă; controlul automat al identificatorilor primiți ca parametru | Validat de Aurelian, 16.12.2026 |
 
 ## Cum se aplică
 

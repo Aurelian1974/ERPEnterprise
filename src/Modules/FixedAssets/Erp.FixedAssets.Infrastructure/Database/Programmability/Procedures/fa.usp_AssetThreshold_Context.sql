@@ -25,5 +25,5 @@ BEGIN
            COALESCE(@ProfileClassificationId, g.DefaultClassificationId) AS DefaultClassificationId
     FROM (SELECT @CompanyId AS CompanyId) AS c
     LEFT JOIN fa.FixedAssetSettings AS s ON s.CompanyId = c.CompanyId
-    LEFT JOIN fa.AssetGroup AS g ON g.Id = @AssetGroupId AND g.CompanyId = c.CompanyId AND g.IsActive = 1;
+    LEFT JOIN fa.AssetGroup AS g ON g.Id = @AssetGroupId AND g.CompanyId = @CompanyId AND g.IsActive = 1;
 END;

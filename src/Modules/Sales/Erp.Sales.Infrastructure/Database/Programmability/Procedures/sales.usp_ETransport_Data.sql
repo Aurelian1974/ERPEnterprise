@@ -20,8 +20,8 @@ BEGIN
            CAST(ISNULL(c.IsEu, 0) AS bit) AS DestinationIsEu
     FROM sales.SalesDeliveryNote AS d
     JOIN core.Partner AS p ON p.Id = d.PartnerId
-    LEFT JOIN core.Location AS wl ON wl.Id = @LoadingLocationId
-    LEFT JOIN core.Location AS cl ON cl.Id = @ConsignmentLocationId
+    LEFT JOIN core.Location AS wl ON wl.Id = @LoadingLocationId AND wl.CompanyId = d.CompanyId
+    LEFT JOIN core.Location AS cl ON cl.Id = @ConsignmentLocationId AND cl.CompanyId = d.CompanyId
     LEFT JOIN sales.CustomerDeliveryPoint AS dp ON dp.Id = d.DeliveryPointId
     LEFT JOIN core.PartnerAddress AS pad ON pad.Id = dp.PartnerAddressId
     OUTER APPLY (SELECT TOP (1) a.CountryCode, a.CountyCode, a.City, a.Address FROM core.PartnerAddress AS a

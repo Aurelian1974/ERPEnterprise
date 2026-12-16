@@ -16,7 +16,7 @@ BEGIN
         THROW 65015, N'Inventarul nu există în firma curentă.', 1;
     IF @Status IN (4, 9)
         THROW 65405, N'Inventarul închis sau anulat nu se mai modifică.', 1;
-    IF NOT EXISTS (SELECT 1 FROM core.Attachment WHERE Id = @AttachmentId AND EntityType = 'FixedAssets.AssetCount' AND EntityId = @Id)
+    IF NOT EXISTS (SELECT 1 FROM core.Attachment WHERE Id = @AttachmentId AND CompanyId = @CompanyId AND EntityType = 'FixedAssets.AssetCount' AND EntityId = @Id)
         THROW 65406, N'Atașamentul nu aparține inventarului.', 1;
 
     UPDATE fa.AssetCount

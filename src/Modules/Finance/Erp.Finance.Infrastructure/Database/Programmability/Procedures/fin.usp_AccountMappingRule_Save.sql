@@ -30,6 +30,7 @@ BEGIN
     -- O regula de mapare (C1 3.5): prioritatea unica in plan (51809); sursa din planul romanesc (un cont, interval normalizat in C#, lista
     -- JSON [accountId]); tintele JSON [{accountId, percent}] din planul alternativ, conturi frunza active, cu procente care fac 100 (51808);
     -- valoarea dimensiunii de tipul cerut (51021). Modificare cu RowVersion (51802); sursele si tintele se inlocuiesc.
+    -- SP-25, exceptie: regulile tin de planurile alternative ale instalarii; @CompanyId (optional) e conditia regulii, nu firma curenta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

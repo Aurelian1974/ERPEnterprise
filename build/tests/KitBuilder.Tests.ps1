@@ -83,6 +83,71 @@ Describe 'Test-KitScripts' {
         $errors[0] | Should -Match 'usp_A.*sales\.SalesOrder.*SP-25'
     }
 
+    It 'cere firma la fiecare identificator primit ca parametru (SP-25): <Name>' -ForEach @(
+        @{ Name = 'identificatorul verificat la inceput se foloseste apoi singur'; Expected = $null
+           Body = 'IF NOT EXISTS (SELECT 1 FROM sales.SalesOrder WHERE Id = @Id AND CompanyId = @CompanyId) THROW 50001, N''x;'', 1; UPDATE sales.SalesOrder SET Note = N'''' WHERE Id = @Id;' }
+        @{ Name = 'filtrul de firma al altui identificator nu ajunge'; Expected = '@OtherId'
+           Body = 'SELECT 1 FROM sales.SalesOrder WHERE Id = @Id AND CompanyId = @CompanyId; SELECT o.Note FROM sales.SalesOrder AS o WHERE o.Id = @OtherId;' }
+        @{ Name = 'parametru niciodata verificat'; Expected = '@Id'
+           Body = 'SELECT @CompanyId; DELETE FROM sales.SalesOrder WHERE Id = @Id;' }
+        @{ Name = 'lista IN fara firma'; Expected = '@OtherId'
+           Body = 'SELECT 1 FROM sales.SalesOrder WHERE Id = @Id AND CompanyId = @CompanyId; SELECT 1 FROM sales.SalesOrder WHERE Id IN (@Id, @OtherId);' }
+        @{ Name = 'lista IN cu firma'; Expected = $null
+           Body = 'SELECT 1 FROM sales.SalesOrder WHERE Id IN (@Id, @OtherId) AND CompanyId = @CompanyId; DELETE FROM sales.SalesOrder WHERE Id = @OtherId;' }
+        @{ Name = 'lista de parametri verificata cu VALUES'; Expected = $null
+           Body = 'IF EXISTS (SELECT 1 FROM (VALUES (@Id), (@OtherId)) AS v (Id) WHERE NOT EXISTS (SELECT 1 FROM sales.SalesOrder AS o WHERE o.Id = v.Id AND o.CompanyId = @CompanyId)) THROW 50001, N''x'', 1; DELETE FROM sales.SalesOrder WHERE Id IN (@Id, @OtherId);' }
+        @{ Name = 'firma citita intr-o variabila si comparata'; Expected = $null
+           Body = 'DECLARE @Owner int; SELECT @Owner = CompanyId FROM sales.SalesOrder WHERE Id = @Id; IF @Owner <> @CompanyId THROW 50001, N''x'', 1;' }
+        @{ Name = 'firma comparata pentru alt identificator'; Expected = '@OtherId'
+           Body = 'DECLARE @Owner int; SELECT @Owner = CompanyId FROM sales.SalesOrder WHERE Id = @Id; IF @Owner <> @CompanyId THROW 50001, N''x'', 1; SELECT 1 FROM sales.SalesOrder WHERE Id = @OtherId;' }
+        @{ Name = 'firma citita, dar necomparata'; Expected = '@Id'
+           Body = 'DECLARE @Owner int; SELECT @Owner = CompanyId FROM sales.SalesOrder WHERE Id = @Id; SELECT @Owner, @CompanyId;' }
+        @{ Name = 'firma prezenta in instructiune, dar necomparata'; Expected = '@OtherId'
+           Body = 'INSERT INTO sales.Zone (Id, Owner) SELECT @CompanyId, o.Id FROM sales.SalesOrder AS o WHERE o.Id = @OtherId;' }
+        @{ Name = 'firma scrisa, nu verificata'; Expected = '@Id'
+           Body = 'UPDATE sales.SalesOrder SET CompanyId = @CompanyId WHERE Id = @Id;' }
+        @{ Name = 'firma din context'; Expected = $null
+           Body = 'IF NOT EXISTS (SELECT 1 FROM sales.SalesOrder WHERE Id = @Id AND (CompanyId IS NULL OR CompanyId = @ContextCompanyId)) THROW 50001, N''x'', 1; SELECT @CompanyId;' }
+        @{ Name = 'firma optionala'; Expected = $null
+           Body = 'SELECT 1 FROM sales.SalesOrder AS o WHERE o.Id = @Id AND o.CompanyId IS NOT DISTINCT FROM NULLIF(@CompanyId, 0);' }
+        @{ Name = 'JOIN cu firma verificata numai pe cealalta tabela'; Expected = '@OtherId'
+           Body = 'SELECT 1 FROM sales.Agreement AS a LEFT JOIN sales.SalesOrder AS o ON o.Id = @OtherId WHERE a.Id = @Id AND a.CompanyId = @CompanyId;' }
+        @{ Name = 'JOIN legat de firma tabelei verificate'; Expected = $null
+           Body = 'SELECT 1 FROM sales.Agreement AS a LEFT JOIN sales.SalesOrder AS o ON o.Id = @OtherId AND o.CompanyId = a.CompanyId WHERE a.Id = @Id AND a.CompanyId = @CompanyId;' }
+        @{ Name = 'doua subinterogari, una fara firma'; Expected = '@OtherId'
+           Body = 'SELECT (SELECT a.Note FROM sales.Agreement AS a WHERE a.Id = @Id AND a.CompanyId = @CompanyId) AS A, (SELECT o.Note FROM sales.SalesOrder AS o WHERE o.Id = @OtherId) AS B;' }
+        @{ Name = 'doua ramuri UNION, una fara firma'; Expected = '@OtherId'
+           Body = 'SELECT Id FROM sales.Agreement WHERE Id = @Id AND CompanyId = @CompanyId UNION ALL SELECT Id FROM sales.SalesOrder WHERE Id = @OtherId;' }
+        @{ Name = 'subinterogare legata de firma din afara'; Expected = $null
+           Body = 'SELECT (SELECT COUNT(*) FROM sales.SalesOrder AS o WHERE o.Id = @OtherId AND o.CompanyId = a.CompanyId) AS N FROM sales.Agreement AS a WHERE a.CompanyId = @CompanyId;' }
+        @{ Name = 'firma scrisa ca a doua atribuire din SET'; Expected = '@Id'
+           Body = 'UPDATE sales.SalesOrder SET Note = N'''', CompanyId = @CompanyId WHERE Id = @Id;' }
+        @{ Name = 'firma scrisa in SET dupa un CASE'; Expected = '@Id'
+           Body = 'SELECT @CompanyId; UPDATE sales.SalesOrder SET Note = CASE WHEN @OtherId = 1 THEN N'''' ELSE Note END, CompanyId = @CompanyId WHERE Id = @Id;' }
+        @{ Name = 'subinterogarea nu verifica tabela din afara'; Expected = '@OtherId'
+           Body = 'SELECT o.Note, (SELECT a.Note FROM sales.Agreement AS a WHERE a.CompanyId = @CompanyId AND a.CompanyId = o.CompanyId) AS A FROM sales.SalesOrder AS o WHERE o.Id = @OtherId;' }
+        @{ Name = 'LEFT JOIN cu firma nu verifica tabela principala'; Expected = '@OtherId'
+           Body = 'SELECT o.Note FROM sales.SalesOrder AS o LEFT JOIN sales.Agreement AS a ON a.CompanyId = o.CompanyId AND a.CompanyId = @CompanyId WHERE o.Id = @OtherId;' }
+        @{ Name = 'JOIN cu firma verifica tabela principala'; Expected = $null
+           Body = 'SELECT o.Note FROM sales.SalesOrder AS o JOIN sales.Agreement AS a ON a.CompanyId = o.CompanyId AND a.CompanyId = @CompanyId WHERE o.Id = @OtherId;' }
+        @{ Name = 'subinterogare comparata direct cu firma'; Expected = $null
+           Body = 'IF (SELECT CompanyId FROM sales.SalesOrder WHERE Id = @Id) <> @CompanyId THROW 50001, N''x'', 1;' }
+        @{ Name = 'tabela fara firma'; Expected = $null
+           Body = 'SELECT @CompanyId; SELECT z.Id FROM sales.Zone AS z WHERE z.Id = @Id;' }
+        @{ Name = 'exceptia scrisa'; Expected = $null
+           Body = "-- SP-25, exceptie: job pe toate firmele`nSELECT @CompanyId; SELECT 1 FROM sales.SalesOrder WHERE Id = @Id;" }
+    ) {
+        Add-Sql $repo "$sales/Migrations/2026.11.001_Create_Order.sql" "CREATE TABLE sales.SalesOrder (`n    Id int NOT NULL,`n    CompanyId int NOT NULL`n);`nCREATE TABLE sales.Agreement (`n    Id int NOT NULL,`n    CompanyId int NOT NULL`n);`nCREATE TABLE sales.Zone (`n    Id int NOT NULL`n);"
+        Add-Sql $repo "$sales/Programmability/Procedures/sales.usp_A.sql" "CREATE OR ALTER PROCEDURE sales.usp_A @Id int, @OtherId int, @CompanyId int, @ContextCompanyId int AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; $Body END;"
+
+        $errors = @(Test-KitScripts -RepoRoot $repo)
+        if ($null -eq $Expected) { $errors | Should -BeNullOrEmpty }
+        else {
+            $errors.Count | Should -Be 1
+            $errors[0] | Should -Match "usp_A.*sales\.SalesOrder.*$Expected.*SP-25"
+        }
+    }
+
     It 'cere ; inaintea unui THROW fara argumente (SP-26)' {
         $head = 'AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; BEGIN TRY SELECT 1; END TRY BEGIN CATCH'
         Add-Sql $repo "$core/Programmability/Procedures/core.usp_A.sql" "CREATE OR ALTER PROCEDURE core.usp_A $head IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION`n THROW; END CATCH; END;"

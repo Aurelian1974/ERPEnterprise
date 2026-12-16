@@ -19,6 +19,8 @@ BEGIN
     -- Definitia unei proprietati configurabile (02.01, 3.2; macheta 07l). Codul e unic pe entitate si firma (fara majuscule) si
     -- nu se schimba dupa creare; tipul unei proprietati folosite nu se mai schimba (se dezactiveaza si se creeaza alta).
     -- Optiunile listelor: cele cu Id se modifica, cele fara Id se adauga; nu se sterg (o optiune folosita se dezactiveaza).
+    -- SP-25, exceptie: administrare la nivelul instalarii, ca lista (core.usp_PropertyDefinition_List); @CompanyId e firma careia i se aplica
+    -- proprietatea (NULL = toate), nu firma curenta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

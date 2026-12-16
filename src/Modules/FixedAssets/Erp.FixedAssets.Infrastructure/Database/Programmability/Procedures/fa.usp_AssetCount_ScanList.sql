@@ -28,7 +28,7 @@ BEGIN
 
     SELECT @AssetCountId AS AssetCountId, @Number AS Number, @CountDate AS CountDate, loc.Id AS LocationId, loc.Code AS LocationCode,
            loc.Name AS LocationName, @CommitteeNo AS CommitteeNo, @CommitteeName AS CommitteeName
-    FROM core.Location AS loc WHERE loc.Id = @LocationId;
+    FROM core.Location AS loc WHERE loc.Id = @LocationId AND loc.CompanyId = @CompanyId;
 
     SELECT l.Id, l.LineKind, l.LabelCode, l.Name, l.ExpectedLocationId, el.Name AS ExpectedLocationName, l.ExpectedQuantity, l.CheckMode, l.IsConserved,
            l.FoundQuantity, l.FoundLocationId, l.Condition, l.ScannedAt, COALESCE(a.SerialNumber, r.SerialNumber) AS SerialNumber, l.LabelRenewal

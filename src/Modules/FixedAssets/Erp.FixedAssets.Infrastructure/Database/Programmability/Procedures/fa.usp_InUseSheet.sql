@@ -53,6 +53,6 @@ BEGIN
       AND m.MovementDate <= @AtDate AND (@FromDate IS NULL OR m.MovementDate >= @FromDate)
     ORDER BY m.MovementDate, m.Id;
 
-    SELECT (SELECT CONCAT(e.LastName, N' ', e.FirstName) FROM core.Employee AS e WHERE e.Id = @EmployeeId) AS EmployeeName,
-           (SELECT l.Name FROM core.Location AS l WHERE l.Id = @LocationId) AS LocationName;
+    SELECT (SELECT CONCAT(e.LastName, N' ', e.FirstName) FROM core.Employee AS e WHERE e.Id = @EmployeeId AND e.CompanyId = @CompanyId) AS EmployeeName,
+           (SELECT l.Name FROM core.Location AS l WHERE l.Id = @LocationId AND l.CompanyId = @CompanyId) AS LocationName;
 END;

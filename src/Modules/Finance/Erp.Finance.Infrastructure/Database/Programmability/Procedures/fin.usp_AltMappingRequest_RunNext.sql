@@ -6,6 +6,7 @@ BEGIN
     -- Un pas al jobului de recalculare (C1 4.4 pasul 2), in tranzactia comenzii: urmatoarea luna de facut a cererii. Luna inghetata se sare
     -- (C1-A8); altfel liniile ei se mapeaza din nou cu regulile de azi (fin.usp_AltMapping_Apply) si se scrie un rand in fin.AltMappingRun, pe numele celui care a cerut recalcularea.
     -- Fara luni ramase, cererea devine terminata. Intoarce Finished = 1 cand nu mai e nimic de facut, altfel luna tratata.
+    -- SP-25, exceptie: pas de job pe cererea instalarii; firma vine din lunile cererii, pe rand.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
