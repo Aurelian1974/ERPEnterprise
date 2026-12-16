@@ -44,7 +44,8 @@ public sealed record PenaltyCalculationDto(int Id, string Number, DateOnly Calcu
 public sealed record PenaltyCalculationItemDto(int Id, string Number, DateOnly CalculationDate, DateOnly PeriodFrom, DateOnly PeriodTo, int? PartnerId,
     string? PartnerName, PenaltyStatus Status, int PartnerCount, IReadOnlyList<CurrencyTotalDto> Totals);
 
-public sealed record ReferenceRateDto(DateOnly ValidFrom, string Rate);
+/// <summary>LegalRate: dobanda legala penalizatoare intre profesionisti (PenaltyRules.LegalSpread peste rata de referinta).</summary>
+public sealed record ReferenceRateDto(DateOnly ValidFrom, string Rate, string LegalRate);
 
 /// <summary>Accesul la date pentru penalitati (fin.usp_Penalty*, fin.usp_ReferenceRate_*, NET-06).</summary>
 public interface IPenaltyStore

@@ -149,7 +149,7 @@ function ItemsTable({
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const today = isoToday();
-  const total = items.reduce((sum, i) => sum + Number(i.openAmount), 0);
+  const total = sumAmounts(items.map((i) => i.openAmount));
   const canDispute = user.permissions.includes('Fin.OpenItem.SetDispute');
   const canBlock = user.permissions.includes('Fin.OpenItem.BlockPayment');
 
@@ -279,7 +279,7 @@ function ItemsTable({
             <td colSpan={5} className="strong">
               {t('settle.total')}
             </td>
-            <td className="num strong">{formatAmount(total.toFixed(2))}</td>
+            <td className="num strong">{formatAmount(total)}</td>
             <td colSpan={3} />
           </tr>
         </tfoot>

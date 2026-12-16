@@ -726,7 +726,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Permissions.UnionWith([FinancePermissions.PenaltyCalculate, FinancePermissions.PenaltyApprove, FinancePermissions.TreasuryConfigure]);
         await Send(new SaveReferenceRate(new DateOnly(2026, 1, 1), "6.75"));
         await Send(new SaveReferenceRate(new DateOnly(2026, 7, 1), "6.5"));
-        Assert.Contains(await Send(new GetReferenceRates()), r => r.ValidFrom == new DateOnly(2026, 7, 1) && r.Rate == "6.5");
+        Assert.Contains(await Send(new GetReferenceRates()), r => r.ValidFrom == new DateOnly(2026, 7, 1) && r.Rate == "6.5" && r.LegalRate == "14.5");
         var (from, to) = (new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31));
 
         // Contract 0,10%/zi cu suma fixa de 40 EUR; 400 platiti pe 10.10: doua intervale cu baze diferite.

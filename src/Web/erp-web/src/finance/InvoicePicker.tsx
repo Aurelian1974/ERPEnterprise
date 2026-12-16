@@ -1,3 +1,4 @@
+import { absDecimal, sumAmounts } from '../format/money';
 import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -13,7 +14,7 @@ export function invoiceChoices(items: readonly OpenItem[], role: number): OpenIt
 
 /** Eticheta facturii in lista: numarul, restul si scadenta. */
 export function invoiceText(item: OpenItem): string {
-  const open = formatAmount(Math.abs(Number(item.openAmount)).toFixed(2));
+  const open = formatAmount(sumAmounts([absDecimal(item.openAmount)]));
   return (
     `${item.documentNo} · ${t('invoice.rest', { amount: open })}${item.currencyCode === 'RON' ? '' : ` ${item.currencyCode}`} · ${t('invoice.due', { date: isoToRo(item.dueDate) })}` +
     (item.isDisputed ? ` · ${t('settle.disputed')}` : '')

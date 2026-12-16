@@ -1,3 +1,4 @@
+import { absDecimal, amountSign, decimalText, negateAmount, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useOutletContext, useSearchParams } from 'react-router';
@@ -160,16 +161,16 @@ function Workbench({
   const [adjust, setAdjust] = useState(false);
   const [reason, setReason] = useState(2);
 
-  const amountOf = (id: number) => Number(parseAmount(picked.get(id) ?? '') ?? 0);
-  const sum = (list: readonly OpenItem[]) => list.reduce((total, i) => total + (picked.has(i.openItemId) ? amountOf(i.openItemId) : 0), 0);
+  const amountOf = (id: number) => parseAmount(picked.get(id) ?? '') ?? '0';
+  const sum = (list: readonly OpenItem[]) => sumAmounts(list.filter((i) => picked.has(i.openItemId)).map((i) => amountOf(i.openItemId)));
   const debitTotal = sum(debits);
   const creditTotal = sum(credits);
-  const openTotal = (list: readonly OpenItem[]) => list.reduce((total, i) => total + Math.abs(Number(i.openAmount)), 0);
+  const openTotal = (list: readonly OpenItem[]) => sumAmounts(list.map((i) => absDecimal(i.openAmount)));
 
   const toggle = (item: OpenItem) => {
     const next = new Map(picked);
     if (next.has(item.openItemId)) next.delete(item.openItemId);
-    else next.set(item.openItemId, Math.abs(Number(item.openAmount)).toFixed(2).replace('.', ','));
+    else next.set(item.openItemId, decimalText(sumAmounts([absDecimal(item.openAmount)])));
     setPicked(next);
   };
   const setAmount = (id: number, value: string) => setPicked(new Map(picked).set(id, value));
@@ -177,7 +178,7 @@ function Workbench({
   const fifo = () => {
     const proposal = proposeFifo(items);
     const next = new Map<number, string>();
-    for (const [id, value] of [...proposal.debits, ...proposal.credits]) next.set(id, value.toFixed(2).replace('.', ','));
+    for (const [id, value] of [...proposal.debits, ...proposal.credits]) next.set(id, decimalText(value));
     setPicked(next);
   };
 
@@ -186,14 +187,14 @@ function Workbench({
     const next = new Map<number, string>();
     for (const id of [proposal.creditId, ...proposal.debitIds]) {
       const item = items.find((i) => i.openItemId === id);
-      if (item !== undefined) next.set(id, Math.abs(Number(item.openAmount)).toFixed(2).replace('.', ','));
+      if (item !== undefined) next.set(id, decimalText(sumAmounts([absDecimal(item.openAmount)])));
     }
     setPicked(next);
   };
 
   const take = (list: readonly OpenItem[]) => list.filter((i) => picked.has(i.openItemId)).map((i) => ({ id: i.openItemId, amount: amountOf(i.openItemId) }));
   const plannedPairs = pairAllocations(take(debits), take(credits));
-  const small = canWriteOff && threshold.data !== undefined ? smallRemainders(items, [...picked.keys()], plannedPairs, Number(threshold.data)) : [];
+  const small = canWriteOff && threshold.data !== undefined ? smallRemainders(items, [...picked.keys()], plannedPairs, threshold.data) : [];
 
   const allocate = async (confirm = false) => {
     setError(undefined);
@@ -210,14 +211,14 @@ function Workbench({
             partnerId,
             role,
             confirmWarnings: confirm,
-            pairs: pairs.map((p) => ({ debitOpenItemId: p.debitId, creditOpenItemId: p.creditId, amount: p.amount.toFixed(2) })),
+            pairs: pairs.map((p) => ({ debitOpenItemId: p.debitId, creditOpenItemId: p.creditId, amount: p.amount })),
           },
         }),
       );
       if (adjust && small.length > 0) {
         unwrap(
           await api.POST('/api/finance/write-offs', {
-            body: { reason, note: null, documentDate: null, items: small.map((r) => ({ openItemId: r.id, amount: r.amount.toFixed(2) })) },
+            body: { reason, note: null, documentDate: null, items: small.map((r) => ({ openItemId: r.id, amount: r.amount })) },
           }),
         );
       }
@@ -235,7 +236,7 @@ function Workbench({
     }
   };
 
-  const difference = Math.round((debitTotal - creditTotal) * 100) / 100;
+  const difference = sumAmounts([debitTotal, negateAmount(creditTotal)]);
   return (
     <div
       onKeyDown={(e) => {
@@ -267,11 +268,11 @@ function Workbench({
           disabled={!canAllocate}
         />
       </div>
-      {picked.size > 0 && difference !== 0 && (
+      {picked.size > 0 && amountSign(difference) !== 0 && (
         <div className="banner warn">
           {t('settle.alloc.difference', {
-            amount: formatAmount(Math.abs(difference).toFixed(2)),
-            side: t(difference > 0 ? 'settle.col.debit' : 'settle.col.credit'),
+            amount: formatAmount(sumAmounts([absDecimal(difference)])),
+            side: t(amountSign(difference) > 0 ? 'settle.col.debit' : 'settle.col.credit'),
           })}
         </div>
       )}
@@ -281,7 +282,7 @@ function Workbench({
             <label key={r.id} className="check">
               <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
               {t('settle.alloc.writeOff', {
-                amount: formatAmount(r.amount.toFixed(2)),
+                amount: formatAmount(r.amount),
                 document: r.documentNo,
                 reason: t(reason === 1 ? 'settle.reason.1' : reason === 2 ? 'settle.reason.2' : 'settle.reason.3'),
               })}
@@ -352,8 +353,8 @@ function Side({
   readonly picked: ReadonlyMap<number, string>;
   readonly onToggle: (item: OpenItem) => void;
   readonly onAmount: (id: number, value: string) => void;
-  readonly total: number;
-  readonly open: number;
+  readonly total: string;
+  readonly open: string;
   readonly disabled: boolean;
 }) {
   return (
@@ -403,7 +404,7 @@ function Side({
                   </td>
                   <td>{isoToRo(i.kind === 5 || i.kind === 10 ? i.documentDate : i.dueDate)}</td>
                   <td className="num">
-                    {formatAmount(Math.abs(Number(i.openAmount)).toFixed(2))}
+                    {formatAmount(sumAmounts([absDecimal(i.openAmount)]))}
                     {i.currencyCode === 'RON' ? '' : ` ${i.currencyCode}`}
                   </td>
                   <td className="num">
@@ -424,8 +425,8 @@ function Side({
         </table>
       )}
       <div className="row-between muted small">
-        <span>{t('settle.alloc.selected', { count: items.filter((i) => picked.has(i.openItemId)).length, amount: formatAmount(total.toFixed(2)) })}</span>
-        <span>{t('settle.alloc.openTotal', { amount: formatAmount(open.toFixed(2)) })}</span>
+        <span>{t('settle.alloc.selected', { count: items.filter((i) => picked.has(i.openItemId)).length, amount: formatAmount(total) })}</span>
+        <span>{t('settle.alloc.openTotal', { amount: formatAmount(open) })}</span>
       </div>
     </div>
   );

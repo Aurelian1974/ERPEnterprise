@@ -1,3 +1,4 @@
+import { splitPlan } from './accountSplit';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useOutletContext } from 'react-router';
@@ -289,12 +290,14 @@ function SplitPanel({
   const [percents, setPercents] = useState<Readonly<Record<number, string>>>({});
   const [error, setError] = useState<string | undefined>();
   const journal = journalId ?? journals.data?.find((j) => j.code === 'DV')?.id;
-  const total = Math.round(children.reduce((sum, c) => sum + (Number(percents[c.id]) || 0), 0) * 10000) / 10000;
+  const { total, complete, invalid, targets } = splitPlan(
+    children.map((c) => c.id),
+    percents,
+  );
 
   const run = exclusive(async () => {
     setError(undefined);
     try {
-      const targets = children.filter((c) => (Number(percents[c.id]) || 0) > 0).map((c) => ({ accountId: c.id, percent: String(percents[c.id]).trim() }));
       const result = unwrap(
         await api.POST('/api/finance/gl-accounts/{id}/split', {
           params: { path: { id: account.id } },
@@ -352,6 +355,7 @@ function SplitPanel({
                       className="cell-input"
                       inputMode="decimal"
                       aria-label={`${t('chart.splitPercent')} ${c.code}`}
+                      aria-invalid={invalid.includes(c.id)}
                       value={percents[c.id] ?? ''}
                       onChange={(e) => setPercents({ ...percents, [c.id]: e.target.value })}
                     />
@@ -360,7 +364,7 @@ function SplitPanel({
               ))}
             </tbody>
           </table>
-          <p className={total === 100 ? 'muted small' : 'small'}>{t('chart.splitTotal', { total })}</p>
+          <p className={complete ? 'muted small' : 'small'}>{t('chart.splitTotal', { total })}</p>
         </>
       )}
       <ErrorBanner message={error} />
@@ -371,7 +375,7 @@ function SplitPanel({
         <button
           type="button"
           className="btn primary"
-          disabled={children.length === 0 || date === '' || journal === undefined || total !== 100}
+          disabled={children.length === 0 || date === '' || journal === undefined || !complete}
           onClick={() => void run()}
         >
           {t('chart.splitRun')}

@@ -1,3 +1,4 @@
+import { sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { t, type TextKey } from '../i18n';
@@ -51,7 +52,7 @@ export function PartnerBalancesPage() {
           <Kpi label={t('settle.kpi.unallocated')} value={totals.unallocatedRon} note={t('settle.kpi.items', { count: totals.unallocatedCount })} tone="warn" />
           <Kpi
             label={t('settle.kpi.vat')}
-            value={(Number(totals.vatNonExigibleCollectedRon) + Number(totals.vatNonExigibleDeductibleRon)).toFixed(2)}
+            value={sumAmounts([totals.vatNonExigibleCollectedRon, totals.vatNonExigibleDeductibleRon])}
             note={t('settle.kpi.vatSplit', {
               collected: formatAmount(totals.vatNonExigibleCollectedRon),
               deductible: formatAmount(totals.vatNonExigibleDeductibleRon),

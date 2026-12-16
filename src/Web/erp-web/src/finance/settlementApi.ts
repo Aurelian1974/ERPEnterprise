@@ -1,8 +1,10 @@
+import { absDecimal, compareDecimals, negateAmount, sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
+import { fromCents, toCents } from './paymentProposalApi';
 
 export type PartnerBalanceList = components['schemas']['PartnerBalanceListDto'];
 export type PartnerBalanceRow = components['schemas']['PartnerBalanceRowDto'];
@@ -150,15 +152,15 @@ export const eInvoicePill = (status: number): string => eInvoicePills[status] ??
 
 /** Partile vechimii pentru bara din lista de solduri: procente din soldul de sensul rolului (in termen, 1–30, 31–60, peste 60). */
 export function agingShares(row: Pick<PartnerBalanceRow, 'currentRon' | 'days30Ron' | 'days60Ron' | 'over60Ron'>): number[] {
-  const values = [row.currentRon, row.days30Ron, row.days60Ron, row.over60Ron].map((v) => Math.abs(Number(v)));
-  const total = values.reduce((a, b) => a + b, 0);
-  return total === 0 ? [0, 0, 0, 0] : values.map((v) => Math.round((v * 1000) / total) / 10);
+  const values = [row.currentRon, row.days30Ron, row.days60Ron, row.over60Ron].map((v) => toCents(absDecimal(v)));
+  const total = values.reduce((a, b) => a + b, 0n);
+  return total === 0n ? [0, 0, 0, 0] : values.map((v) => Number((v * 2000n + total) / (total * 2n)) / 10);
 }
 
 /** O partida aleasa in ecranul Alocare, cu suma de alocat (pozitiva, in moneda partidei). */
 export interface AllocationPick {
   readonly id: number;
-  readonly amount: number;
+  readonly amount: string;
 }
 
 /**
@@ -168,22 +170,22 @@ export interface AllocationPick {
 export function pairAllocations(
   debits: readonly AllocationPick[],
   credits: readonly AllocationPick[],
-): { debitId: number; creditId: number; amount: number }[] {
-  const pairs: { debitId: number; creditId: number; amount: number }[] = [];
-  const d = debits.map((x) => ({ ...x, left: Math.round(x.amount * 100) }));
-  const c = credits.map((x) => ({ ...x, left: Math.round(x.amount * 100) }));
+): { debitId: number; creditId: number; amount: string }[] {
+  const pairs: { debitId: number; creditId: number; amount: string }[] = [];
+  const d = debits.map((x) => ({ ...x, left: toCents(x.amount) }));
+  const c = credits.map((x) => ({ ...x, left: toCents(x.amount) }));
   let i = 0;
   let j = 0;
   while (i < d.length && j < c.length) {
     const debit = d[i];
     const credit = c[j];
     if (debit === undefined || credit === undefined) break;
-    const cents = Math.min(debit.left, credit.left);
-    if (cents > 0) pairs.push({ debitId: debit.id, creditId: credit.id, amount: cents / 100 });
+    const cents = debit.left < credit.left ? debit.left : credit.left;
+    if (cents > 0n) pairs.push({ debitId: debit.id, creditId: credit.id, amount: fromCents(cents) });
     debit.left -= cents;
     credit.left -= cents;
-    if (debit.left === 0) i += 1;
-    if (credit.left === 0) j += 1;
+    if (debit.left === 0n) i += 1;
+    if (credit.left === 0n) j += 1;
   }
   return pairs;
 }
@@ -192,14 +194,14 @@ export function pairAllocations(
  * Propunerea FIFO (F3 4.3 pasul 3): toate creditele deschise (in ordinea lor) pe cele mai vechi debite, fara partidele in litigiu; intoarce
  * sumele propuse pe fiecare parte (doar cele cu suma > 0).
  */
-export function proposeFifo(items: readonly OpenItem[]): { debits: Map<number, number>; credits: Map<number, number> } {
+export function proposeFifo(items: readonly OpenItem[]): { debits: Map<number, string>; credits: Map<number, string> } {
   const open = items.filter((i) => !i.isDisputed && i.currencyCode === (items[0]?.currencyCode ?? 'RON'));
-  const debits = open.filter((i) => Number(i.openAmount) > 0).map((i) => ({ id: i.openItemId, amount: Number(i.openAmount) }));
-  const credits = open.filter((i) => Number(i.openAmount) < 0).map((i) => ({ id: i.openItemId, amount: -Number(i.openAmount) }));
-  const result = { debits: new Map<number, number>(), credits: new Map<number, number>() };
+  const debits = open.filter((i) => Number(i.openAmount) > 0).map((i) => ({ id: i.openItemId, amount: i.openAmount }));
+  const credits = open.filter((i) => Number(i.openAmount) < 0).map((i) => ({ id: i.openItemId, amount: negateAmount(i.openAmount) }));
+  const result = { debits: new Map<number, string>(), credits: new Map<number, string>() };
   for (const p of pairAllocations(debits, credits)) {
-    result.debits.set(p.debitId, Math.round(((result.debits.get(p.debitId) ?? 0) + p.amount) * 100) / 100);
-    result.credits.set(p.creditId, Math.round(((result.credits.get(p.creditId) ?? 0) + p.amount) * 100) / 100);
+    result.debits.set(p.debitId, sumAmounts([result.debits.get(p.debitId), p.amount]));
+    result.credits.set(p.creditId, sumAmounts([result.credits.get(p.creditId), p.amount]));
   }
   return result;
 }
@@ -214,8 +216,6 @@ export interface CombinationProposal {
 export const MAX_COMBINATION = 5;
 export const MAX_COMBINATION_CANDIDATES = 40;
 
-const cents = (value: string) => Math.round(Number(value) * 100);
-
 /**
  * Propuneri pe combinatii (F3 4.3 pasul 3): pentru fiecare credit deschis, cea mai scurta combinatie de cel mult 5 debite din aceeasi moneda a caror suma
  * este exact restul creditului; la aceeasi lungime se alege cea cu partidele cele mai vechi. O factura intra intr-o singura propunere, iar partidele in
@@ -224,19 +224,19 @@ const cents = (value: string) => Math.round(Number(value) * 100);
 export function proposeCombinations(items: readonly OpenItem[]): CombinationProposal[] {
   const usable = items.filter((i) => !i.isDisputed);
   const debits = usable
-    .filter((i) => cents(i.openAmount) > 0)
+    .filter((i) => toCents(i.openAmount) > 0n)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.openItemId - b.openItemId)
     .slice(0, MAX_COMBINATION_CANDIDATES)
-    .map((i) => ({ id: i.openItemId, cents: cents(i.openAmount), currency: i.currencyCode }));
-  const credits = usable.filter((i) => cents(i.openAmount) < 0);
+    .map((i) => ({ id: i.openItemId, cents: toCents(i.openAmount), currency: i.currencyCode }));
+  const credits = usable.filter((i) => toCents(i.openAmount) < 0n);
   const taken = new Set<number>();
   const result: CombinationProposal[] = [];
   for (const credit of credits) {
-    const target = -cents(credit.openAmount);
+    const target = -toCents(credit.openAmount);
     const pool = debits.filter((d) => d.currency === credit.currencyCode && !taken.has(d.id));
     let found: number[] | undefined;
-    const search = (start: number, left: number, chosen: number[], size: number): boolean => {
-      if (left === 0 && chosen.length === size) {
+    const search = (start: number, left: bigint, chosen: number[], size: number): boolean => {
+      if (left === 0n && chosen.length === size) {
         found = [...chosen];
         return true;
       }
@@ -267,16 +267,16 @@ export function proposeCombinations(items: readonly OpenItem[]): CombinationProp
 export function smallRemainders(
   items: readonly OpenItem[],
   picked: readonly number[],
-  pairs: readonly { debitId: number; creditId: number; amount: number }[],
-  limit: number,
-): { id: number; documentNo: string; amount: number }[] {
+  pairs: readonly { debitId: number; creditId: number; amount: string }[],
+  limit: string,
+): { id: number; documentNo: string; amount: string }[] {
   return items
     .filter((i) => picked.includes(i.openItemId))
     .map((i) => {
-      const allocated = pairs.filter((p) => p.debitId === i.openItemId || p.creditId === i.openItemId).reduce((sum, p) => sum + Math.round(p.amount * 100), 0);
-      return { id: i.openItemId, documentNo: i.documentNo, amount: (Math.round(Math.abs(Number(i.openAmount)) * 100) - allocated) / 100 };
+      const allocated = sumAmounts(pairs.filter((p) => p.debitId === i.openItemId || p.creditId === i.openItemId).map((p) => p.amount));
+      return { id: i.openItemId, documentNo: i.documentNo, amount: fromCents(toCents(absDecimal(i.openAmount)) - toCents(allocated)) };
     })
-    .filter((r) => r.amount > 0 && r.amount <= limit && allocatedAny(pairs, r.id));
+    .filter((r) => compareDecimals(r.amount) > 0 && compareDecimals(r.amount, limit) <= 0 && allocatedAny(pairs, r.id));
 }
 
 const allocatedAny = (pairs: readonly { debitId: number; creditId: number }[], id: number) => pairs.some((p) => p.debitId === id || p.creditId === id);

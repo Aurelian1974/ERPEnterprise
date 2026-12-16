@@ -37675,6 +37675,7 @@ export interface components {
             /** Format: date */
             validFrom: string;
             rate: string;
+            legalRate: string;
         };
         RefreshAssetCount: {
             /** Format: int64 */

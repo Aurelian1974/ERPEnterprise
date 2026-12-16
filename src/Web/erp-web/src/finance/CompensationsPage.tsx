@@ -1,3 +1,4 @@
+import { absDecimal, amountSign, sumAmounts } from '../format/money';
 import { useRef, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,10 +34,8 @@ const statusPills: Readonly<Record<number, string>> = { 1: 'pill warn', 2: 'pill
 const kindLabels: Readonly<Record<number, TextKey>> = { 1: 'comp.kind.1', 2: 'comp.kind.2', 3: 'comp.kind.3', 4: 'comp.kind.4' };
 const keys = { all: ['finance', 'compensations'] as const };
 
-/** Suma liniilor unui PV, in centi (echilibrul: 0). */
-export function balanceOf(lines: readonly { readonly amount: string }[]): number {
-  return lines.reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0);
-}
+/** Suma liniilor unui PV (echilibrul: 0). */
+export const balanceOf = (lines: readonly { readonly amount: string }[]): string => sumAmounts(lines.map((l) => l.amount));
 
 /**
  * Suma editata a unei linii de ciorna, cu semnul liniei (creanta +, datorie −): pozitiva, cu cel mult doua zecimale si cel mult restul deschis al partidei.
@@ -363,10 +362,10 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
           </button>
         </div>
       )}
-      {balance === 0 ? (
+      {amountSign(balance) === 0 ? (
         <div className="banner info">{t('comp.balanced')}</div>
       ) : (
-        <div className="banner warn">{t('comp.unbalanced', { amount: formatAmount((balance / 100).toFixed(2)) })}</div>
+        <div className="banner warn">{t('comp.unbalanced', { amount: formatAmount(balance) })}</div>
       )}
       {vatOnCollection && <p className="muted small">{t('comp.vatNote')}</p>}
       <div className="banner">
@@ -424,7 +423,7 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
           <button
             type="button"
             className="btn primary"
-            disabled={balance !== 0 || dirty}
+            disabled={amountSign(balance) !== 0 || dirty}
             onClick={() =>
               void run(
                 async () =>
@@ -466,7 +465,7 @@ interface LineEditor {
 
 function LinesTable({ title, lines, editor }: { readonly title: string; readonly lines: Compensation['lines']; readonly editor?: LineEditor | undefined }) {
   if (lines.length === 0) return null;
-  const total = lines.reduce((sum, l) => sum + Math.abs(Number(l.amount)), 0);
+  const total = sumAmounts(lines.map((l) => absDecimal(l.amount)));
   return (
     <div className="items-block">
       <h3 className="section-title">{title}</h3>
@@ -494,9 +493,9 @@ function LinesTable({ title, lines, editor }: { readonly title: string; readonly
                 <div className="strong">{l.documentNo}</div>
                 <div className="muted small">{l.partnerName}</div>
               </td>
-              <td className="num">{formatAmount(Math.abs(Number(l.openAmount)).toFixed(2))}</td>
+              <td className="num">{formatAmount(sumAmounts([absDecimal(l.openAmount)]))}</td>
               {editor === undefined ? (
-                <td className="num strong">{formatAmount(Math.abs(Number(l.amount)).toFixed(2))}</td>
+                <td className="num strong">{formatAmount(sumAmounts([absDecimal(l.amount)]))}</td>
               ) : (
                 <td className="num">
                   <input
@@ -504,7 +503,7 @@ function LinesTable({ title, lines, editor }: { readonly title: string; readonly
                     inputMode="decimal"
                     aria-label={t('comp.col.settled')}
                     aria-invalid={editor.edits[l.lineNumber] !== undefined && parseLineAmount(editor.edits[l.lineNumber] ?? '', l) === undefined}
-                    value={editor.edits[l.lineNumber] ?? Math.abs(Number(l.amount)).toFixed(2)}
+                    value={editor.edits[l.lineNumber] ?? sumAmounts([absDecimal(l.amount)])}
                     onChange={(e) => editor.setEdits({ ...editor.edits, [l.lineNumber]: e.target.value })}
                   />
                 </td>
@@ -529,7 +528,7 @@ function LinesTable({ title, lines, editor }: { readonly title: string; readonly
             <td colSpan={2} className="strong">
               {t('settle.total')}
             </td>
-            <td className="num strong">{formatAmount(total.toFixed(2))}</td>
+            <td className="num strong">{formatAmount(total)}</td>
             {editor !== undefined && <td />}
           </tr>
         </tfoot>

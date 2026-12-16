@@ -156,7 +156,7 @@ export function PenaltiesPage() {
           <p className="muted small">
             {latest === undefined
               ? t('pen.refRateMissing')
-              : t('pen.refRate', { date: isoToRo(latest.validFrom), rate: percent(latest.rate), legal: percent(Number(latest.rate) + 8) })}
+              : t('pen.refRate', { date: isoToRo(latest.validFrom), rate: percent(latest.rate), legal: percent(latest.legalRate) })}
           </p>
         </section>
         <aside className="card cash-side">

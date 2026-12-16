@@ -162563,7 +162563,8 @@
       "ReferenceRateDto": {
         "required": [
           "validFrom",
-          "rate"
+          "rate",
+          "legalRate"
         ],
         "type": "object",
         "properties": {
@@ -162572,6 +162573,9 @@
             "format": "date"
           },
           "rate": {
+            "type": "string"
+          },
+          "legalRate": {
             "type": "string"
           }
         }

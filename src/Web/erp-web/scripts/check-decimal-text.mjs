@@ -85,7 +85,7 @@ const ARITHMETIC = new Set([
 ]);
 
 // Modulele trecute deja pe calculul de pe server (R10); lista crește cu fiecare modul, apoi dispare.
-const ARITHMETIC_CHECKED = /\/src\/(sales|inventory|format)\//;
+const ARITHMETIC_CHECKED = /\/src\/(sales|inventory|finance|format)\//;
 
 /** Number(câmp zecimal), direct sau printr-o constantă locală, `??`/`?:` ori Math.abs/round/max/min. */
 function isNumericDecimal(expression, depth = 0) {

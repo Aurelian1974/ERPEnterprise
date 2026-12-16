@@ -1,3 +1,4 @@
+import { sumAmounts } from '../format/money';
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router';
@@ -73,9 +74,7 @@ export function PaymentOrdersPage() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const can = (permission: string) => user.permissions.includes(permission);
-  const unconfirmedTotal = (list.data ?? [])
-    .filter((o) => o.status === OrderStatus.Validated && o.confirmationStatus === 1)
-    .reduce((sum, o) => sum + Math.round(Number(o.amount) * 100), 0);
+  const unconfirmedTotal = sumAmounts((list.data ?? []).filter((o) => o.status === OrderStatus.Validated && o.confirmationStatus === 1).map((o) => o.amount));
 
   const exportBatch = async () => {
     if (openBatch === undefined) return;
@@ -198,7 +197,7 @@ export function PaymentOrdersPage() {
           )}
           <div className="muted small footer-hint">
             {t('order.unconfirmedTotal', {
-              total: formatAmount((unconfirmedTotal / 100).toFixed(2)),
+              total: formatAmount(unconfirmedTotal),
             })}
           </div>
         </section>

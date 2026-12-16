@@ -105,7 +105,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
 
     public async Task<IReadOnlyList<ReferenceRateDto>> ReferenceRatesAsync(CancellationToken ct) =>
         (await session.Connection.QueryAsync<(DateTime ValidFrom, decimal Rate)>(Command("fin.usp_ReferenceRate_List", new { }, ct)).ConfigureAwait(false))
-        .Select(r => new ReferenceRateDto(DateOnly.FromDateTime(r.ValidFrom), Rate(r.Rate)!)).ToList();
+        .Select(r => new ReferenceRateDto(DateOnly.FromDateTime(r.ValidFrom), Rate(r.Rate)!, Rate(r.Rate + PenaltyRules.LegalSpread)!)).ToList();
 
     public Task SaveReferenceRateAsync(DateOnly validFrom, decimal rate, bool delete, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(Command("fin.usp_ReferenceRate_Save", new { ValidFrom = Day(validFrom), Rate = rate, Delete = delete, UserId = userId }, ct));

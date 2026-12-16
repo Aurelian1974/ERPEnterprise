@@ -57,7 +57,7 @@ export function ReferenceRatesTab() {
             <tr key={r.validFrom}>
               <td>{isoToRo(r.validFrom)}</td>
               <td className="num">{percent(r.rate)}%</td>
-              <td className="num">{percent(Number(r.rate) + 8)}%</td>
+              <td className="num">{percent(r.legalRate)}%</td>
               <td>
                 <button type="button" className="btn ghost" onClick={() => void save(r.validFrom, '0', true)}>
                   {t('pen.rateDelete')}

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { agingShares, balanceParams, overdueDays, pairAllocations, proposeCombinations, Role, smallRemainders } from './settlementApi';
+import {
+  agingShares,
+  balanceParams,
+  overdueDays,
+  pairAllocations,
+  proposeCombinations,
+  proposeFifo,
+  Role,
+  smallRemainders,
+  type OpenItem,
+} from './settlementApi';
 
 describe('balanceParams', () => {
   it('maps the screen filter to the API query', () => {
@@ -37,30 +47,51 @@ describe('pairAllocations', () => {
     expect(
       pairAllocations(
         [
-          { id: 1, amount: 2300 },
-          { id: 2, amount: 8000 },
+          { id: 1, amount: '2300.00' },
+          { id: 2, amount: '8000.00' },
         ],
         [
-          { id: 10, amount: 2296.5 },
-          { id: 11, amount: 8000 },
+          { id: 10, amount: '2296.50' },
+          { id: 11, amount: '8000.00' },
         ],
       ),
     ).toEqual([
-      { debitId: 1, creditId: 10, amount: 2296.5 },
-      { debitId: 1, creditId: 11, amount: 3.5 },
-      { debitId: 2, creditId: 11, amount: 7996.5 },
+      { debitId: 1, creditId: 10, amount: '2296.50' },
+      { debitId: 1, creditId: 11, amount: '3.50' },
+      { debitId: 2, creditId: 11, amount: '7996.50' },
     ]);
     expect(
       pairAllocations(
-        [{ id: 1, amount: 100 }],
+        [{ id: 1, amount: '100.00' }],
         [
-          { id: 10, amount: 0.1 },
-          { id: 11, amount: 0.2 },
+          { id: 10, amount: '0.10' },
+          { id: 11, amount: '0.20' },
         ],
       ),
     ).toEqual([
-      { debitId: 1, creditId: 10, amount: 0.1 },
-      { debitId: 1, creditId: 11, amount: 0.2 },
+      { debitId: 1, creditId: 10, amount: '0.10' },
+      { debitId: 1, creditId: 11, amount: '0.20' },
+    ]);
+  });
+});
+
+describe('proposeFifo', () => {
+  it('accumulates per open item, credits as positive amounts', () => {
+    const item = (openItemId: number, openAmount: string, dueDate: string) =>
+      ({ openItemId, openAmount, dueDate, documentDate: dueDate, documentNo: 'D', currencyCode: 'RON', isDisputed: false }) as OpenItem;
+    const result = proposeFifo([
+      item(1, '100.10', '2026-10-01'),
+      item(2, '50.00', '2026-10-02'),
+      item(10, '-60.05', '2026-10-01'),
+      item(11, '-70.05', '2026-10-03'),
+    ]);
+    expect([...result.debits]).toEqual([
+      [1, '100.10'],
+      [2, '30.00'],
+    ]);
+    expect([...result.credits]).toEqual([
+      [10, '60.05'],
+      [11, '70.05'],
     ]);
   });
 });
@@ -69,9 +100,9 @@ describe('smallRemainders', () => {
   it('finds the small rest left on a picked item after the pairs', () => {
     const item = (id: number, open: string) => ({ openItemId: id, documentNo: `D-${id}`, openAmount: open }) as never;
     const items = [item(1, '2300.00'), item(2, '-2296.50'), item(3, '900.00')];
-    const pairs = [{ debitId: 1, creditId: 2, amount: 2296.5 }];
-    expect(smallRemainders(items, [1, 2, 3], pairs, 5)).toEqual([{ id: 1, documentNo: 'D-1', amount: 3.5 }]);
-    expect(smallRemainders(items, [1, 2], pairs, 3)).toEqual([]);
+    const pairs = [{ debitId: 1, creditId: 2, amount: '2296.50' }];
+    expect(smallRemainders(items, [1, 2, 3], pairs, '5.00')).toEqual([{ id: 1, documentNo: 'D-1', amount: '3.50' }]);
+    expect(smallRemainders(items, [1, 2], pairs, '3')).toEqual([]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { amountSign, negateAmount, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { Check, RefreshCw } from 'lucide-react';
 import { useOutletContext } from 'react-router';
@@ -214,17 +215,12 @@ function Detail({
         {t('app.loading')}
       </p>
     );
-  const net = (Number(r.totalGainRon) - Number(r.totalLossRon)).toFixed(2);
-  const gain =
-    r.status === 1
-      ? r.lines
-          .filter((l) => Number(l.differenceRon) > 0)
-          .reduce((s, l) => s + Number(l.differenceRon), 0)
-          .toFixed(2)
-      : r.totalGainRon;
-  const loss =
-    r.status === 1 ? (-r.lines.filter((l) => Number(l.differenceRon) < 0).reduce((s, l) => s + Number(l.differenceRon), 0)).toFixed(2) : r.totalLossRon;
-  const shownNet = r.status === 1 ? (Number(gain) - Number(loss)).toFixed(2) : net;
+  // Ciorna nu are inca totalurile scrise: se aduna liniile ei.
+  const draft = r.status === 1;
+  const differences = r.lines.map((l) => l.differenceRon);
+  const gain = draft ? sumAmounts(differences.filter((d) => amountSign(d) > 0)) : r.totalGainRon;
+  const loss = draft ? negateAmount(sumAmounts(differences.filter((d) => amountSign(d) < 0))) : r.totalLossRon;
+  const shownNet = sumAmounts([gain, negateAmount(loss)]);
 
   const run = exclusive(async (action: () => Promise<unknown>, message: TextKey, after?: () => void) => {
     setError(undefined);

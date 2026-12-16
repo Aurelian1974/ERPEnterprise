@@ -1,3 +1,4 @@
+import { amountSign, negateAmount, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -139,7 +140,7 @@ export function DueSchedulePage() {
                 {calendarWeeks(from, to, days).map((week) => (
                   <tr key={week[0]?.date}>
                     {week.map((cell) => {
-                      const net = cell.data === null ? 0 : Number(cell.data.receivableRon) - Number(cell.data.payableRon);
+                      const net = cell.data === null ? '0.00' : sumAmounts([cell.data.receivableRon, negateAmount(cell.data.payableRon)]);
                       return (
                         <td key={cell.date} className={cell.inRange ? (selected === cell.date ? 'clickable picked' : 'clickable') : 'muted'}>
                           <button
@@ -153,9 +154,9 @@ export function DueSchedulePage() {
                               {cell.date.slice(8, 10)}.{cell.date.slice(5, 7)}
                             </div>
                             {cell.data !== null && (
-                              <div className={net < 0 ? 'small neg' : 'small pos'}>
-                                {net > 0 ? '+' : ''}
-                                {formatAmount(net.toFixed(2))}
+                              <div className={amountSign(net) < 0 ? 'small neg' : 'small pos'}>
+                                {amountSign(net) > 0 ? '+' : ''}
+                                {formatAmount(net)}
                               </div>
                             )}
                             {cell.data !== null && (
@@ -190,7 +191,7 @@ export function DueSchedulePage() {
               <tbody>
                 {days.map((d) => {
                   const key: Selected = d.day ?? 'overdue';
-                  const net = Number(d.receivableRon) - Number(d.payableRon);
+                  const net = sumAmounts([d.receivableRon, negateAmount(d.payableRon)]);
                   return (
                     <tr
                       key={key}
@@ -206,9 +207,9 @@ export function DueSchedulePage() {
                       <td className="num">
                         {d.payableCount} · {formatAmount(d.payableRon)}
                       </td>
-                      <td className={net < 0 ? 'num neg' : 'num pos'}>
-                        {net > 0 ? '+' : ''}
-                        {formatAmount(net.toFixed(2))}
+                      <td className={amountSign(net) < 0 ? 'num neg' : 'num pos'}>
+                        {amountSign(net) > 0 ? '+' : ''}
+                        {formatAmount(net)}
                       </td>
                     </tr>
                   );
