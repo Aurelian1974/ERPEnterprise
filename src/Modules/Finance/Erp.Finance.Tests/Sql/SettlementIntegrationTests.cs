@@ -925,6 +925,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
     [Trait("Criteriu", "02.02-F4-A7")]
     [Trait("Criteriu", "02.02-F4-A8")]
     [Trait("Criteriu", "02.02-F4-A9")]
+    [Trait("Criteriu", "02.02-F4-5.2")]
     public async Task The_monthly_revaluation_uses_month_end_balances_corrects_later_payments_and_can_be_reversed_exactly()
     {
         Permissions.UnionWith([FinancePermissions.FxView, FinancePermissions.FxRevalue, FinancePermissions.FxReverseRevaluation]);
@@ -988,7 +989,26 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             .ContinueWith(_ => 0, TaskScheduler.Default), company);
         var february = await SendTo(company, new GetFxRevaluation(await SendTo(company, new GenerateFxRevaluation(2024, 2))));
         Assert.Equal([(supplier, "-20.00"), (advance, "15.00")], february.Lines.OrderBy(l => l.OpenItemId).Select(l => (l.OpenItemId!.Value, l.DifferenceRon)));
-        await SendTo(company, new DeleteFxRevaluationDraft(february.Id, february.RowVersion));
+
+        // F4 5.2: cursul nou al lunii marchează ciorna „de regenerat”; cursul altei luni și rularea validată nu; regenerarea stinge marcajul.
+        async Task<bool> Stale() => (await SendTo(company, new GetFxRevaluations(2024))).Single(r => r.Id == february.Id).IsStale;
+        Task NewRate(DateOnly day) => InTransaction(async sp =>
+        {
+            var evt = new CursValutarActualizat(day, "BNR", [new CursValutar("EUR", 4.98m, 1)]);
+            await ActivatorUtilities.CreateInstance<MarkFxRevaluationStale>(sp).HandleAsync(evt, Ct);
+            return 0;
+        }, company);
+        Assert.False(await Stale());
+        await NewRate(new DateOnly(2024, 3, 1));
+        await NewRate(new DateOnly(2024, 1, 31));
+        Assert.False(await Stale());
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.FxRevaluationRun WHERE Id = @again AND NeedsRegeneration = 1", new { again }));
+        await NewRate(new DateOnly(2024, 2, 28));
+        await NewRate(new DateOnly(2024, 2, 28));
+        Assert.True(await Stale());
+        Assert.Equal(february.Id, await SendTo(company, new GenerateFxRevaluation(2024, 2)));
+        Assert.False(await Stale());
+        await SendTo(company, new DeleteFxRevaluationDraft(february.Id, (await SendTo(company, new GetFxRevaluation(february.Id))).RowVersion));
     }
 
     [Fact]

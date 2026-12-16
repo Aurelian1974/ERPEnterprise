@@ -110,7 +110,7 @@ La o vânzare de valută, invers: diferența dintre lei primiți și valoarea co
 
 ### 3.6 Reevaluare lunară (`FxRevaluationRun` + `FxRevaluationLine` + `FxRevaluationRate`)
 
-**Rularea** (`FxRevaluationRun`): `CompanyId`, `PeriodYear`, `PeriodMonth`, `RevaluationDate` (ultima zi a lunii), `RateDate` (ultima zi bancară a lunii, după calendarul BNR), `Number`, `Status` (1 Ciornă, 2 Validat, 3 Stornat), `TotalGainRon`, `TotalLossRon`, `ValidatedAt`, `ValidatedBy`, `ReversalOfId`.
+**Rularea** (`FxRevaluationRun`): `CompanyId`, `PeriodYear`, `PeriodMonth`, `RevaluationDate` (ultima zi a lunii), `RateDate` (ultima zi bancară a lunii, după calendarul BNR), `Number`, `Status` (1 Ciornă, 2 Validat, 3 Stornat), `TotalGainRon`, `TotalLossRon`, `ValidatedAt`, `ValidatedBy`, `ReversalOfId`, `NeedsRegeneration` (din 16.12.2026, migrarea `2026.12.270`: ciorna „de regenerat” după un curs nou al lunii, §5.2; stins la regenerare).
 
 **Cursurile folosite** (`FxRevaluationRate`): `RunId`, `CurrencyCode`, `Rate`, `Multiplier`, `Source` (BNR / manual). Copiate din Nucleu la generarea rulării; o rulare validată nu le mai citește din Nucleu.
 
@@ -220,7 +220,7 @@ Setarea `Fin.Fx.BlockAllocationsInRevaluedMonth` rămâne disponibilă pentru cl
 
 | Eveniment | De la | Ce face F4 |
 | --- | --- | --- |
-| `CursValutarActualizat` | Nucleu | Dacă există o rulare ciornă pentru luna cursului, o marchează „de regenerat” |
+| `CursValutarActualizat` | Nucleu | Dacă există o rulare ciornă pentru luna cursului, o marchează „de regenerat”. Implementat 16.12.2026 (pasul G20): consumatorul `MarkFxRevaluationStale` pune `fin.FxRevaluationRun.NeedsRegeneration` (migrarea `2026.12.270`) pe ciornele lunii, în toate firmele (cursurile sunt comune bazei); regenerarea îl stinge, iar lista rulărilor arată ciorna „de regenerat” ca la alocările sosite după generare. Marcajul e informativ: nu oprește validarea; schimbă însă versiunea rândului, deci cine avea ciorna deschisă la sosirea cursului primește `51602` la validare sau ștergere până reîncarcă datele. Marcajul nu trece prin `ModifiedAt`/`ModifiedBy` (lucru de sistem) |
 
 Apelurile din F2 și F3 sunt directe, în același modul (`IFxSettlementService`), nu prin evenimente.
 
@@ -269,7 +269,7 @@ Comenzi interne F4: `GenerateFxRevaluation`, `ValidateFxRevaluation`, `ReverseFx
 | Tabel | Cheie primară | Chei unice / străine principale | Indecși suplimentari |
 | --- | --- | --- | --- |
 | `fin.FxDifference` | `Id bigint` | FK `AllocationId`, `BankStatementLinePartId`, `OpenItemId`, `PartnerId`, `ReversalOfId` | `(CompanyId, DifferenceDate)`; `AllocationId` filtrat |
-| `fin.FxRevaluationRun` | `Id int` | UX filtrat `(CompanyId, PeriodYear, PeriodMonth) WHERE Status = 2` (o singură rulare validată pe lună) | `(CompanyId, Status)` |
+| `fin.FxRevaluationRun` | `Id int` | UX filtrat `(CompanyId, PeriodYear, PeriodMonth) WHERE Status = 2` (o singură rulare validată pe lună); la fel `WHERE Status = 1` (o singură ciornă pe lună, pe care caută și marcajul `NeedsRegeneration`) | `(CompanyId, Status)` |
 | `fin.FxRevaluationRate` | `Id int` | UQ `(RunId, CurrencyCode)`; FK `RunId` | — |
 | `fin.FxRevaluationCorrection` | `Id bigint` | FK `OpenItemId`, `RunId` (rularea afectată), `AllocationId`, `AppliedInRunId` | `(CompanyId, AppliedInRunId)` filtrat `WHERE AppliedInRunId IS NULL` |
 | `fin.FxRevaluationLine` | `Id bigint` | FK `RunId`, `OpenItemId`, `TreasuryAccountId`, `CommercialPaperId` | `RunId`; `(OpenItemId)` filtrat; `(TreasuryAccountId)` filtrat |

@@ -38,7 +38,7 @@ BEGIN
         DELETE FROM fin.FxRevaluationLine WHERE RunId = @RunId;
         DELETE FROM fin.FxRevaluationRate WHERE RunId = @RunId;
         UPDATE fin.FxRevaluationRun
-        SET RateDate = @RateDate, IncludesAdvances = @IncludeAdvances, GeneratedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
+        SET RateDate = @RateDate, IncludesAdvances = @IncludeAdvances, NeedsRegeneration = 0, GeneratedAt = SYSUTCDATETIME(), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
         WHERE Id = @RunId;
     END;
 

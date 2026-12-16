@@ -110,6 +110,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.FirmaModificata, 
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerUnificat, Erp.Sales.Infrastructure.Events.MergePartnerSales>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerUnificat, Erp.Purchasing.Infrastructure.Events.MergePartnerPurchasing>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerUnificat, Erp.Finance.Infrastructure.Events.MergePartnerFinance>();
+builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.CursValutarActualizat, Erp.Finance.Infrastructure.Events.MarkFxRevaluationStale>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerUnificat, Erp.Inventory.Infrastructure.Events.MergePartnerInventory>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.PartenerUnificat, Erp.FixedAssets.Infrastructure.Events.MergePartnerFixedAssets>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.ArticolUnificat, Erp.Sales.Infrastructure.Events.MergeItemSales>();
