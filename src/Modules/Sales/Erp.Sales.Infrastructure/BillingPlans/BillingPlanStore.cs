@@ -11,12 +11,17 @@ namespace Erp.Sales.Infrastructure.BillingPlans;
 public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
 {
     public async Task<IReadOnlyList<BillingPlanRow>> ListAsync(int companyId, BillingPlanStatus? status, int? partnerId, string? search, DateOnly onDate,
-        CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_BillingPlan_List",
-            new { CompanyId = companyId, Status = (byte?)status, PartnerId = partnerId, Search = search, OnDate = Day(onDate) }, ct)).ConfigureAwait(false))
-            .Select(r => new BillingPlanRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.ContractRef, r.CurrencyCode.Trim(), (BillingFrequency)r.Frequency,
-                r.IntervalCount, Of(r.StartDate), OfN(r.EndDate), OfN(r.NextBillingDate), (BillingPlanStatus)r.Status, r.PeriodAmount, r.AutoValidate,
-                r.Indexation, OfN(r.NextIndexationDate), r.IndexationDue))];
+        CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_BillingPlan_List",
+            new { CompanyId = companyId, Status = (byte?)status, PartnerId = partnerId, Search = search, OnDate = Day(onDate) }, ct)).ConfigureAwait(false);
+        var plans = (await grid.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
+        var lines = (await grid.ReadAsync<ListLineRow>().ConfigureAwait(false))
+            .ToLookup(l => l.PlanId, l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, OfN(l.ValidFrom), OfN(l.ValidTo)));
+        return [.. plans.Select(r => new BillingPlanRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.ContractRef, r.CurrencyCode.Trim(), (BillingFrequency)r.Frequency,
+                r.IntervalCount, Of(r.StartDate), OfN(r.EndDate), OfN(r.NextBillingDate), (BillingPlanStatus)r.Status,
+                BillingIndexation.PeriodAmount(Of(r.NextPeriodStart ?? r.StartDate), lines[r.Id]), r.AutoValidate, r.Indexation, OfN(r.NextIndexationDate), r.IndexationDue))];
+    }
 
     public async Task<BillingPlanDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
@@ -106,8 +111,10 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, string? ContractRef, string CurrencyCode, byte Frequency,
-        byte IntervalCount, DateTime StartDate, DateTime? EndDate, DateTime? NextBillingDate, byte Status, decimal PeriodAmount, bool AutoValidate,
+        byte IntervalCount, DateTime StartDate, DateTime? EndDate, DateTime? NextBillingDate, byte Status, DateTime? NextPeriodStart, bool AutoValidate,
         byte Indexation, DateTime? NextIndexationDate, bool IndexationDue);
+
+    private sealed record ListLineRow(long PlanId, decimal Qty, decimal UnitPrice, DateTime? ValidFrom, DateTime? ValidTo);
 
     private sealed record HeaderRow(long Id, string? Number, int PartnerId, string PartnerName, string? ContractRef, string CurrencyCode, byte Frequency,
         byte IntervalCount, byte BillingDay, byte BillingMode, DateTime StartDate, DateTime? EndDate, DateTime? NextPeriodStart, DateTime? NextBillingDate,

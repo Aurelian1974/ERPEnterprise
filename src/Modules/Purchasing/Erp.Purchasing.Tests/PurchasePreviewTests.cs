@@ -87,6 +87,18 @@ public sealed class PurchasePreviewTests
     }
 
     [Theory]
+    [InlineData("1000", "0.000005", true)]
+    [InlineData("1000", "0.0000049", false)]
+    [InlineData("0.0000015", "1", false)]
+    public void A_request_line_has_at_most_six_decimals_as_stored(string qty, string price, bool valid)
+    {
+        static decimal Parse(string text) => decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var line = new PurchaseRequestLineInput(1, null, null, null, Parse(qty), Parse(price), null, null, null, null, null, null);
+        Assert.Equal(valid, new SavePurchaseRequestValidator().Validate(
+            new SavePurchaseRequest(null, null, null, null, null, new DateOnly(2026, 12, 20), 1, null, [line], null)).IsValid);
+    }
+
+    [Theory]
     [InlineData(1.16, 1.20, 1000, true)]
     [InlineData(1.16, 1.16, 1000, false)]
     [InlineData(1.16, 1.20, 100, false)]

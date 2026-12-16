@@ -9,7 +9,7 @@ AS
 BEGIN
     -- Decizia aprobatorului pe nivelul curent al referatului (02.04 A2 3.2): aceleasi verificari ca la comenzi (53103, 53104) si, la aprobare, liniile micsorate
     -- (cel mult cantitatea solicitata, 53105) sau respinse, cu motiv, scrise in jurnal. Nivelul cerut nu scade (regula 4); returnarea readuce ciorna, iar aprobarile
-    -- de dinainte nu mai conteaza la retrimitere (regula 5); respingerea e finala.
+    -- de dinainte nu mai conteaza la retrimitere (regula 5); respingerea e finala. Valoarea ramasa o scrie aplicatia, in aceeasi tranzactie (usp_PurchaseRequest_SetValue).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -92,8 +92,6 @@ BEGIN
     UPDATE purch.PurchaseRequest
     SET [Status] = @NewStatus, CurrentLevel = @NewLevel, RequiredLevel = CASE WHEN @NewStatus = 1 THEN 0 ELSE RequiredLevel END,
         ApprovedAt = CASE WHEN @NewStatus = 3 THEN SYSUTCDATETIME() ELSE ApprovedAt END,
-        EstimatedValueRon = ISNULL((SELECT SUM(ROUND(ISNULL(l.ApprovedQty, l.Qty) * l.EstimatedUnitPrice, 2)) FROM purch.PurchaseRequestLine AS l
-                                    WHERE l.RequestId = @Id AND l.LineStatus = 1), 0),
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE Id = @Id;
     IF @NewStatus = 1

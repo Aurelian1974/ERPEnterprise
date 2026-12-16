@@ -105,6 +105,22 @@ public sealed class BillingPlanV57IntegrationTests(SalesDatabase database) : Sal
     }
 
     [Fact]
+    public async Task The_list_shows_the_same_period_amount_as_the_plan()
+    {
+        // R101: lista si fisa au aceeasi regula. Linia a doua (0,004999999999) e 0,00, produsul nu se scurteaza inainte de rotunjire; a treia nu e inca valabila.
+        var (partner, unit, vat) = await Ensure("Valoarea Perioadei SRL");
+        var later = ThisMonth.AddMonths(6);
+        BillingPlanLineInput[] lines = [new(null, null, "Abonament", unit, 1.5m, 0.33m, vat, null, null, null, null),
+            new(null, null, "Consum", unit, 0.000001m, 4999.999999m, vat, null, null, null, null),
+            new(null, null, "Extensie", unit, 1m, 70m, vat, later, null, null, null)];
+        var draft = (await Send(Plan(partner, BillingFrequency.Monthly, ThisMonth, 0, lines))).Id;
+        var future = (await Send(Plan(partner, BillingFrequency.Monthly, later, 0, lines))).Id;
+        var rows = (await Send(new GetBillingPlans(PartnerId: partner))).ToDictionary(r => r.Id, r => r.PeriodAmount);
+        Assert.Equal((0.50m, 70.50m), (rows[draft], rows[future]));
+        Assert.Equal((0.50m, 70.50m), ((await Send(new GetBillingPlan(draft))).PeriodAmount, (await Send(new GetBillingPlan(future))).PeriodAmount));
+    }
+
+    [Fact]
     public async Task The_rate_indexation_applies_the_change_of_the_rate_since_the_plan_started()
     {
         var (partner, unit, vat) = await Ensure("Chirie Indexata Curs SRL");

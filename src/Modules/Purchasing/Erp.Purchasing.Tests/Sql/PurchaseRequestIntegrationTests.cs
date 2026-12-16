@@ -153,4 +153,92 @@ public sealed class PurchaseRequestIntegrationTests(PurchasingDatabase database)
             "SELECT EstimatedUnitPrice, EstimatedPriceSource FROM purch.PurchaseRequestLine WHERE RequestId = @id ORDER BY LineNumber", new { id });
         Assert.Equal([(15m, (byte)EstimatedPriceSource.AverageStockCost), (0m, (byte)EstimatedPriceSource.Requester), (20m, (byte)EstimatedPriceSource.Requester)], lines);
     }
+
+    [Theory]
+    [Trait("Criteriu", "02.04-A2-A1")]
+    [InlineData(MidpointRounding.AwayFromZero, 0.26)]
+    [InlineData(MidpointRounding.ToEven, 0.24)]
+    public async Task The_value_rounds_each_line_the_same_way_at_save_submit_and_decision(MidpointRounding rounding, double expected)
+    {
+        // R102: suma liniilor rotunjite, după modul de rotunjire al firmei. Linia a treia (0,004999999999) e 0,00: produsul nu se scurtează înainte de rotunjire.
+        await Rules();
+        await Execute("UPDATE core.PrecisionPolicy SET RoundingMode = @rounding WHERE Code = N'STANDARD'", new { rounding = (byte)rounding });
+        try
+        {
+            var (item, _) = await NewStockItem();
+            var id = await Request(await CostCenter(Database.AdminId), null, Coded(item, 1m, 0.125m), Coded(item, 1m, 0.125m), Coded(item, 0.000001m, 4999.999999m));
+            var saved = (await Send(new GetPurchaseRequest(id))).Header.EstimatedValueRon;
+            var submitted = (await Send(new SubmitPurchaseRequest(id), Database.BuyerId)).EstimatedValueRon;
+            var decided = await Send(new DecidePurchaseRequest(id, ApprovalDecision.Approved, null, null), Database.AdminId);
+            Assert.Equal(PurchaseRequestStatus.Approved, decided.Status);
+            Assert.Equal(Enumerable.Repeat((decimal)expected, 3), [saved, submitted, decided.EstimatedValueRon]);
+            Assert.Equal(decided.RowVersion, (await Send(new GetPurchaseRequest(id))).Header.RowVersion);
+        }
+        finally
+        {
+            await Execute("UPDATE core.PrecisionPolicy SET RoundingMode = 1 WHERE Code = N'STANDARD'", new { });
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A2-A4")]
+    public async Task A_returned_or_withdrawn_request_gets_back_the_value_of_the_requested_quantities()
+    {
+        await Rules();
+        var (item, _) = await NewStockItem();
+        var id = await Request(await CostCenter(Database.AdminId), "Motiv", Coded(item, 10m, 600m), Coded(item, 1m, 50m));
+        foreach (var withdraw in new[] { false, true })
+        {
+            await Send(new SubmitPurchaseRequest(id), Database.BuyerId);
+            var lines = (await Send(new GetPurchaseRequest(id))).Lines;
+            var reduced = await Send(new DecidePurchaseRequest(id, ApprovalDecision.Approved, null,
+                [new ApprovalLineChange(lines[0].Id, 4m, false, "Stoc existent"), new ApprovalLineChange(lines[1].Id, null, true, "Nu e necesar")]), Database.AdminId);
+            Assert.Equal((PurchaseRequestStatus.PendingApproval, 2400m), (reduced.Status, reduced.EstimatedValueRon));
+
+            var draft = withdraw ? await Send(new WithdrawPurchaseRequest(id), Database.BuyerId)
+                : await Send(new DecidePurchaseRequest(id, ApprovalDecision.Returned, "Completați", null), Database.ChiefBuyerId);
+            Assert.Equal((PurchaseRequestStatus.Draft, 6050m), (draft.Status, draft.EstimatedValueRon));
+            Assert.Equal(6050m, (await Send(new GetPurchaseRequest(id))).Header.EstimatedValueRon);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A2-A1")]
+    public async Task A_threshold_on_the_line_looks_at_the_largest_line_not_at_the_total()
+    {
+        var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
+        await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, [
+            new PurchaseApprovalRuleInput(1, 0m, 1, null, ApproverKind.CostCenterResponsible, null, 1, null),
+            new PurchaseApprovalRuleInput(2, 5000m, 2, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null)]));
+        var center = await CostCenter(Database.AdminId);
+        var (item, _) = await NewStockItem();
+        var spread = await Request(center, "Motiv", Coded(item, 1m, 4999.99m), Coded(item, 1m, 4999.99m));
+        Assert.Equal((byte)1, (await Send(new SubmitPurchaseRequest(spread), Database.BuyerId)).RequiredLevel);
+        var single = await Request(center, "Motiv", Coded(item, 2m, 2500m), Coded(item, 1m, 10m));
+        Assert.Equal((byte)2, (await Send(new SubmitPurchaseRequest(single), Database.BuyerId)).RequiredLevel);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A2-A1")]
+    public async Task The_value_is_written_only_on_the_version_it_was_computed_from_and_only_in_its_company()
+    {
+        await Rules();
+        var center = await CostCenter(Database.AdminId);
+        var (item, _) = await NewStockItem();
+        var id = await Request(center, null, Coded(item, 1m, 100m));
+        var read = (await Send(new GetPurchaseRequest(id))).Header.RowVersion;
+        await Send(new SavePurchaseRequest(id, null, center, null, null, Needed, 1, null, [Coded(item, 1m, 9000m)], read), Database.BuyerId);
+
+        // Ciorna salvată între citire și trimitere: valoarea veche (100) ar ocoli pragul de 5.000, deci trimiterea e refuzată (53014).
+        var stale = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => WithService<IPurchaseRequestStore, PurchaseRequestDecided>(
+            s => s.SubmitAsync(Database.CompanyId, id, "RF-TEST", 100m, 100m, read, Database.BuyerId, Ct)));
+        Assert.Equal(53014, stale.Number);
+
+        // Valoarea nu se scrie din altă firmă (53017).
+        var foreign = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => WithService<IPurchaseRequestStore, byte[]>(
+            s => s.SetValueAsync(Database.CompanyId + 1000, id, 1m, Ct)));
+        Assert.Equal(53017, foreign.Number);
+        var header = (await Send(new GetPurchaseRequest(id))).Header;
+        Assert.Equal((PurchaseRequestStatus.Draft, null, 9000m), (header.Status, header.Number, header.EstimatedValueRon));
+    }
 }

@@ -75,8 +75,12 @@ public interface IPurchaseRequestStore
 
     Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, PurchaseRequestSave save, int userId, CancellationToken ct);
 
-    /// <summary>Trimiterea: numarul (o singura data), nivelul cerut din reguli, aprobarea automata sub pragul nivelului 1 (53101 justificarea peste nivelul 2).</summary>
-    Task<PurchaseRequestDecided> SubmitAsync(int companyId, long id, string number, int userId, CancellationToken ct);
+    /// <summary>Trimiterea: numarul (o singura data), nivelul cerut din reguli, aprobarea automata sub pragul nivelului 1 (53101 justificarea peste nivelul 2).
+    /// Valoarea si cea mai mare linie sunt ale ciornei cu versiunea data; o ciorna schimbata intre timp e refuzata (53014).</summary>
+    Task<PurchaseRequestDecided> SubmitAsync(int companyId, long id, string number, decimal value, decimal maxLine, byte[] rowVersion, int userId, CancellationToken ct);
+
+    /// <summary>Scrie valoarea liniilor ramase, in tranzactia deciziei sau a retragerii; intoarce versiunea noua.</summary>
+    Task<byte[]> SetValueAsync(int companyId, long id, decimal value, CancellationToken ct);
 
     Task<PurchaseRequestDecided> WithdrawAsync(int companyId, long id, int userId, CancellationToken ct);
 
@@ -159,8 +163,32 @@ internal sealed class PreviewRequestValueHandler(IPrecisionService precision, IC
 {
     public async Task<RequestValue> Handle(PreviewRequestValue request, CancellationToken cancellationToken)
     {
-        var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
-        return new RequestValue(request.Lines.Sum(l => precision.RoundAmount(l.Qty * l.EstimatedUnitPrice, info)));
+        var (total, _) = await RequestValues.OfAsync(precision, context.CompanyId, request.Lines.Select(l => (l.Qty, l.EstimatedUnitPrice)), cancellationToken)
+            .ConfigureAwait(false);
+        return new RequestValue(total);
+    }
+}
+
+/// <summary>Valoarea estimata a referatului: fiecare linie rotunjita, apoi suma, aceeasi la salvare, trimitere, decizie, retragere si in previzualizare.</summary>
+internal static class RequestValues
+{
+    public static async Task<(decimal Total, decimal MaxLine)> OfAsync(IPrecisionService precision, int companyId, IEnumerable<(decimal Qty, decimal Price)> lines,
+        CancellationToken ct)
+    {
+        var info = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        var amounts = lines.Select(l => precision.RoundAmount(l.Qty * l.Price, info)).ToList();
+        return (amounts.Sum(), amounts.DefaultIfEmpty().Max());
+    }
+
+    /// <summary>Dupa decizie sau retragere: valoarea liniilor ramase, la cantitatea aprobata sau, in ciorna, la cea solicitata.</summary>
+    public static async Task<PurchaseRequestDecided> RefreshAsync(IPurchaseRequestStore store, IPrecisionService precision, int companyId, PurchaseRequestDecided decided,
+        CancellationToken ct)
+    {
+        var detail = await store.GetAsync(companyId, decided.Id, ct).ConfigureAwait(false) ?? throw RequestErrors.NotFound();
+        var (total, _) = await OfAsync(precision, companyId, detail.Lines.Where(l => l.LineStatus == 1).Select(l => (l.ApprovedQty ?? l.Qty, l.EstimatedUnitPrice)), ct)
+            .ConfigureAwait(false);
+        return total == decided.EstimatedValueRon ? decided
+            : decided with { EstimatedValueRon = total, RowVersion = await store.SetValueAsync(companyId, decided.Id, total, ct).ConfigureAwait(false) };
     }
 }
 
@@ -203,13 +231,16 @@ internal sealed class SavePurchaseRequestValidator : AbstractValidator<SavePurch
             line.RuleFor(l => l.ItemKind).NotNull().InclusiveBetween((byte)1, (byte)4).When(l => l.ItemVariantId is null)
                 .WithMessage("Linia necodificată are felul bunului (stocabil, nestocabil, serviciu, imobilizare).");
             line.RuleFor(l => l.EstimatedUnitPrice).GreaterThanOrEqualTo(0m).When(l => l.EstimatedUnitPrice is not null);
+            // Baza tine sase zecimale: mai multe ar da la salvare alta valoare decat la trimitere, care citeste liniile din baza.
+            line.RuleFor(l => l.Qty).Must(q => decimal.Round(q, 6) == q).WithMessage("Cantitatea are cel mult șase zecimale.");
+            line.RuleFor(l => l.EstimatedUnitPrice).Must(p => p is not { } v || decimal.Round(v, 6) == v).WithMessage("Prețul estimat are cel mult șase zecimale.");
             line.RuleFor(l => l.Description).MaximumLength(300);
         });
     }
 }
 
 internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, ITransactionTypeService transactions, Erp.Inventory.Contracts.IStockCostReader stockCosts,
-    ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<SavePurchaseRequest, PurchasingDocumentSaved>
+    IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<SavePurchaseRequest, PurchasingDocumentSaved>
 {
     public async Task<PurchasingDocumentSaved> Handle(SavePurchaseRequest request, CancellationToken cancellationToken)
     {
@@ -270,7 +301,7 @@ internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, IT
             }
         }
 
-        var value = decimal.Round(lines.Sum(l => l.Qty * l.EstimatedUnitPrice), 2, MidpointRounding.AwayFromZero);
+        var (value, _) = await RequestValues.OfAsync(precision, companyId, lines.Select(l => (l.Qty, l.EstimatedUnitPrice)), cancellationToken).ConfigureAwait(false);
         var save = new PurchaseRequestSave(request.Id, transaction, requester, existing?.Header.DocDate ?? OrderDays.Today(time), request.CostCenterId, request.ProjectId,
             request.WarehouseId, request.NeededBy, request.Priority, request.Justification?.Trim(), value, lines, request.RowVersion);
         var (savedId, rowVersion) = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -279,7 +310,8 @@ internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, IT
     }
 }
 
-internal sealed class SubmitPurchaseRequestHandler(IPurchaseRequestStore store, INumberSeriesService numbers, IOutbox outbox, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
+internal sealed class SubmitPurchaseRequestHandler(IPurchaseRequestStore store, INumberSeriesService numbers, IPrecisionService precision, IOutbox outbox, ApprovalNotifier approvals,
+    ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SubmitPurchaseRequest, PurchaseRequestDecided>
 {
     public async Task<PurchaseRequestDecided> Handle(SubmitPurchaseRequest request, CancellationToken cancellationToken)
@@ -294,7 +326,9 @@ internal sealed class SubmitPurchaseRequestHandler(IPurchaseRequestStore store, 
         // Numarul se aloca la prima trimitere (A2 3.1); o retrimitere dupa returnare il pastreaza.
         var number = detail.Header.Number
             ?? (await numbers.NextAsync(companyId, PurchaseDocumentTypes.PurchaseRequest, detail.Header.DocDate, cancellationToken).ConfigureAwait(false)).Formatted;
-        var result = await store.SubmitAsync(companyId, request.Id, number, context.UserId, cancellationToken).ConfigureAwait(false);
+        var (value, maxLine) = await RequestValues.OfAsync(precision, companyId, detail.Lines.Select(l => (l.Qty, l.EstimatedUnitPrice)), cancellationToken)
+            .ConfigureAwait(false);
+        var result = await store.SubmitAsync(companyId, request.Id, number, value, maxLine, detail.Header.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         if (result.Status == PurchaseRequestStatus.Approved)
         {
             await RequestEvents.ApprovedAsync(store, outbox, context, request.Id, cancellationToken).ConfigureAwait(false);
@@ -323,10 +357,12 @@ internal static class RequestEvents
     }
 }
 
-internal sealed class WithdrawPurchaseRequestHandler(IPurchaseRequestStore store, ICurrentContext context) : ICommandHandler<WithdrawPurchaseRequest, PurchaseRequestDecided>
+internal sealed class WithdrawPurchaseRequestHandler(IPurchaseRequestStore store, IPrecisionService precision, ICurrentContext context)
+    : ICommandHandler<WithdrawPurchaseRequest, PurchaseRequestDecided>
 {
-    public Task<PurchaseRequestDecided> Handle(WithdrawPurchaseRequest request, CancellationToken cancellationToken) =>
-        store.WithdrawAsync(context.CompanyId, request.Id, context.UserId, cancellationToken);
+    public async Task<PurchaseRequestDecided> Handle(WithdrawPurchaseRequest request, CancellationToken cancellationToken) =>
+        await RequestValues.RefreshAsync(store, precision, context.CompanyId,
+            await store.WithdrawAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 }
 
 internal sealed class DecidePurchaseRequestValidator : AbstractValidator<DecidePurchaseRequest>
@@ -343,7 +379,7 @@ internal sealed class DecidePurchaseRequestValidator : AbstractValidator<DecideP
     }
 }
 
-internal sealed class DecidePurchaseRequestHandler(IPurchaseRequestStore store, IOutbox outbox, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
+internal sealed class DecidePurchaseRequestHandler(IPurchaseRequestStore store, IPrecisionService precision, IOutbox outbox, ApprovalNotifier approvals, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecidePurchaseRequest, PurchaseRequestDecided>
 {
     public async Task<PurchaseRequestDecided> Handle(DecidePurchaseRequest request, CancellationToken cancellationToken)
@@ -353,6 +389,7 @@ internal sealed class DecidePurchaseRequestHandler(IPurchaseRequestStore store, 
             : null;
         var result = await store.DecideAsync(context.CompanyId, request.Id, context.UserId, request.Decision, request.Comment?.Trim(), changes, cancellationToken)
             .ConfigureAwait(false);
+        result = await RequestValues.RefreshAsync(store, precision, context.CompanyId, result, cancellationToken).ConfigureAwait(false);
         if (result.Status == PurchaseRequestStatus.Approved)
         {
             await RequestEvents.ApprovedAsync(store, outbox, context, request.Id, cancellationToken).ConfigureAwait(false);

@@ -7,7 +7,7 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseRequest_SetStatus
 AS
 BEGIN
     -- Retragerea de catre autor (Action 1: „De aprobat” → ciorna, aprobarile se pierd) si anularea (Action 2: din ciorna sau aprobat, cat nicio linie nu e in
-    -- necesar, A2 3.1.1; altfel 53102).
+    -- necesar, A2 3.1.1; altfel 53102). Dupa retragere liniile revin la cantitatea solicitata, iar valoarea o scrie aplicatia (usp_PurchaseRequest_SetValue).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

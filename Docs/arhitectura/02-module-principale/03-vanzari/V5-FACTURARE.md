@@ -226,6 +226,8 @@ O rulare are număr, utilizator, filtre, rezultatul pe factură și durata (`Mas
 
 Jobul zilnic `BillingPlansDue` (06:00) creează facturile `FV-REC` pentru planurile cu `NextBillingDate` ≤ azi. Rularea e idempotentă: legătura `BILLING` pe perioadă nu permite două facturi pentru aceeași perioadă (`52540`). Suspendarea sau închiderea planului nu afectează facturile emise.
 
+Valoarea unei perioade din listă este cea din fișă: liniile valabile la începutul perioadei următoare, fiecare rotunjită ca pe factură, calculată de aplicație (`BillingIndexation.PeriodAmount`), nu în SQL.
+
 ### 3.7 e-Factura
 
 **Ce se trimite.** Toate facturile, inclusiv cele de avans și cele cu livrare, către:

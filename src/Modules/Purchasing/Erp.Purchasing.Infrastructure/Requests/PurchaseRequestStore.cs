@@ -69,8 +69,15 @@ public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestS
             save.RowVersion, UserId = userId,
         }, ct));
 
-    public Task<PurchaseRequestDecided> SubmitAsync(int companyId, long id, string number, int userId, CancellationToken ct) =>
-        Decided("purch.usp_PurchaseRequest_Submit", new { CompanyId = companyId, Id = id, Number = number, UserId = userId }, ct);
+    public Task<PurchaseRequestDecided> SubmitAsync(int companyId, long id, string number, decimal value, decimal maxLine, byte[] rowVersion, int userId,
+        CancellationToken ct) =>
+        Decided("purch.usp_PurchaseRequest_Submit", new
+        {
+            CompanyId = companyId, Id = id, Number = number, Value = value, MaxLine = maxLine, RowVersion = rowVersion, UserId = userId,
+        }, ct);
+
+    public Task<byte[]> SetValueAsync(int companyId, long id, decimal value, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_PurchaseRequest_SetValue", new { CompanyId = companyId, Id = id, Value = value }, ct));
 
     public Task<PurchaseRequestDecided> WithdrawAsync(int companyId, long id, int userId, CancellationToken ct) =>
         Decided("purch.usp_PurchaseRequest_SetStatus", new { CompanyId = companyId, Id = id, Action = (byte)1, Reason = (string?)null, UserId = userId }, ct);
