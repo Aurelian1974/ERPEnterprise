@@ -54,6 +54,11 @@ BEGIN
            OR EXISTS (SELECT 1 FROM @Parts AS p LEFT JOIN fin.TreasuryAccount AS a ON a.Id = p.CounterTreasuryAccountId AND a.CompanyId = @CompanyId
                       WHERE p.CounterTreasuryAccountId IS NOT NULL AND (a.Id IS NULL OR a.Id = @AccountId))
             THROW 51021, N'Partenerul, angajatul sau contul pereche nu există în firma curentă.', 1;
+        -- Referintele sunt ale firmei curente (SP-25; R115).
+        IF EXISTS (SELECT 1 FROM @Parts AS l CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+                   WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                       WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+            THROW 51021, N'Un centru de cost sau un proiect al unei părți nu există în firmă.', 1;
         -- Depunerea si ridicarea de numerar: perechea e documentul de casa validat cu operatiunea corespunzatoare (F1 3.2).
         IF EXISTS (SELECT 1 FROM @Parts AS p JOIN fin.TreasuryOperationType AS t ON t.Id = p.TreasuryOperationTypeId
                    WHERE p.CashDocumentId IS NOT NULL AND NOT EXISTS (

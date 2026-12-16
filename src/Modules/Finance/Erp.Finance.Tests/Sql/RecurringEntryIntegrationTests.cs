@@ -1,8 +1,11 @@
 using Dapper;
+using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Application.Accounts;
+using Erp.Finance.Infrastructure.Accounting;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -97,12 +100,12 @@ public sealed class RecurringEntryIntegrationTests : FinanceTestBase, IClassFixt
             """, new { Company = Database.CompanyId, Account = accountId });
     }
 
-    private async Task<List<DateTime>> Dates(int templateId)
+    private async Task<List<DateTime>> Dates(int templateId, int? companyId = null)
     {
         await using var connection = new SqlConnection(Database.ConnectionString);
         return (await connection.QueryAsync<DateTime>(
             "SELECT AccountingDate FROM fin.JournalEntry WHERE CompanyId = @Company AND SourceDocumentNumber = @Ref ORDER BY AccountingDate",
-            new { Company = Database.CompanyId, Ref = $"Șablon #{templateId}" })).ToList();
+            new { Company = companyId ?? Database.CompanyId, Ref = $"Șablon #{templateId}" })).ToList();
     }
 
     private async Task<int> CostCenter()
@@ -112,5 +115,65 @@ public sealed class RecurringEntryIntegrationTests : FinanceTestBase, IClassFixt
             INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@Company, 'COST_CENTER', @Code, N'Logistică', 1, 1);
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """, new { Company = Database.CompanyId, Code = Unique("LG") });
+    }
+
+    [Fact]
+    public async Task A_template_refuses_the_dimensions_and_the_employee_of_another_company()
+    {
+        var accounts = (await Send(new GetGlAccounts())).ToDictionary(a => a.Code, a => a.Id);
+        var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        Task<int> Dimension(int company, string type) => CompanyRows.DimensionAsync(Database.ConnectionString, company, type);
+        SaveRecurringTemplate Template(RecurringLineInput line) =>
+            new(null, "SP-25", journal, 1, new DateOnly(2099, 1, 31), null, null, [line, new(accounts["462"], 2, "100")]);
+
+        // SP-25 (R115): altfel sablonul s-ar salva, iar ciorna lui ar fi refuzata abia in jobul de noapte.
+        var (own, other) = (Database.CompanyId, Database.OtherCompanyId);
+        var line = new RecurringLineInput(accounts["628"], 1, "100");
+        RecurringLineInput[] foreign =
+        [
+            line with { CostCenterId = await Dimension(other, "COST_CENTER") }, line with { ProjectId = await Dimension(other, "PROJECT") },
+            line with { WarehouseId = await Dimension(other, "WAREHOUSE") }, line with { SiteId = await Dimension(other, "SITE") },
+            line with { EmployeeId = await CompanyRows.EmployeeAsync(Database.ConnectionString, other) },
+        ];
+        foreach (var refused in foreign)
+        {
+            Assert.Equal("FIN_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(Template(refused)))).Code);
+        }
+
+        await Send(Template(line with
+        {
+            CostCenterId = await Dimension(own, "COST_CENTER"), ProjectId = await Dimension(own, "PROJECT"), WarehouseId = await Dimension(own, "WAREHOUSE"),
+            SiteId = await Dimension(own, "SITE"), EmployeeId = await CompanyRows.EmployeeAsync(Database.ConnectionString, own),
+        }));
+    }
+
+    [Fact]
+    public async Task The_nightly_job_goes_on_with_the_next_company_when_one_fails()
+    {
+        var accounts = (await Send(new GetGlAccounts())).ToDictionary(a => a.Code, a => a.Id);
+        var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        var due = new DateOnly(2026, 11, 30);
+        SaveRecurringTemplate Template(string name) =>
+            new(null, name, journal, 12, due, due, null, [new(accounts["628"], 1, "100"), new(accounts["462"], 2, "100")]);
+        var broken = await Send(Template("Salvat înainte de verificare"));
+        var good = await Send(Template("Firma următoare"), companyId: Database.OtherCompanyId);
+
+        // Un sablon salvat inainte de R115, cu centrul de cost al altei firme, opreste numai firma lui; firmele se parcurg dupa Id.
+        Assert.True(Database.CompanyId < Database.OtherCompanyId);
+        var foreign = await CompanyRows.DimensionAsync(Database.ConnectionString, Database.OtherCompanyId, "COST_CENTER");
+        await Query<int>("UPDATE fin.RecurringEntryTemplate SET Lines = JSON_MODIFY(Lines, '$[0].costCenterId', @foreign) WHERE Id = @broken; SELECT 1;", new { foreign, broken });
+        await using var provider = CreateServices(s => s.AddSingleton<ISystemContextScope, EnterCompany>());
+        var generated = await ActivatorUtilities.CreateInstance<RecurringEntryGeneration>(provider).RunAsync(Ct);
+        // Baza e comuna clasei: sablonul stricat nu ramane activ pentru celelalte teste.
+        await Query<int>("UPDATE fin.RecurringEntryTemplate SET IsActive = 0 WHERE Id = @broken; SELECT 1;", new { broken });
+        Assert.Equal(1, generated);
+        Assert.Empty(await Dates(broken));
+        Assert.Single(await Dates(good, Database.OtherCompanyId));
+    }
+
+    /// <summary>Contextul de sistem al Worker-ului: firma curenta devine cea ceruta de job.</summary>
+    private sealed class EnterCompany(ICurrentContext context) : ISystemContextScope
+    {
+        public void Enter(int companyId, Guid? correlationId = null) => ((FakeContext)context).CompanyId = companyId;
     }
 }

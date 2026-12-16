@@ -38,7 +38,8 @@ BEGIN
     -- SourceDocumentType, SourceDocumentId, SourceLineId, Notes}; @Vat = JSON pe cota {VatRateId, VatOperationType, BaseAmount, VatCalculated, VatDocument, VatAmount};
     -- @Schedule = JSON {Seq, DueDate, Amount}. Valorile le calculeaza handlerul (SP-13); liniile, cotele si scadentele se inlocuiesc integral. Numarul furnizorului e obligatoriu,
     -- dublura (acelasi numar normalizat, furnizor, tip, an fiscal, fara facturile anulate si stornarile interne): 53401. Factura care nu e ciorna: 53403; linie fara
-    -- varianta: 53404; data in viitor sau data contabila inaintea datei facturii: 53416; furnizor inactiv sau fara rol: 53407; lipsa: 53017; versiune diferita: 53014.
+    -- varianta: 53404; data in viitor sau data contabila inaintea datei facturii: 53416; furnizor inactiv sau fara rol: 53407; lipsa: 53017; versiune diferita: 53014;
+    -- centru de cost sau proiect al altei firme (antet, linii, repartizari): 53015.
     -- @AdvanceOrderId: comanda facturii de avans (A5.3, 4.9; doar la creare); linia de regularizare poarta AdvanceInvoiceId (factura de avans a firmei, 53016).
     -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
     -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).
@@ -79,6 +80,19 @@ BEGIN
         THROW 53016, N'Factura are cel puțin o linie.', 1;
     IF EXISTS (SELECT 1 FROM #Lines WHERE ItemVariantId IS NULL OR NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v WHERE v.Id = #Lines.ItemVariantId))
         THROW 53404, N'Fiecare linie a facturii are o variantă de articol.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM (VALUES (@CostCenterId, 'COST_CENTER'), (@ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+       OR EXISTS (SELECT 1 FROM #Lines AS l
+                  CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+                  WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                      WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+       OR EXISTS (SELECT 1 FROM OPENJSON(ISNULL(@Splits, N'[]')) WITH (CostCenterId int, ProjectId int) AS l
+                  CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+                  WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                      WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 53015, N'Un centru de cost sau un proiect al facturii nu există în firmă.', 1;
     IF EXISTS (SELECT 1 FROM #Lines WHERE LineKind NOT BETWEEN 1 AND 6 OR UomFactor <= 0 OR UnitPrice < 0 OR DiscountPct NOT BETWEEN 0 AND 100
                OR DeductiblePct NOT BETWEEN 0 AND 100 OR (Qty = 0 AND NetAmount = 0))
         THROW 53016, N'O linie a facturii are felul, prețul, reducerea sau procentul deductibil în afara limitelor.', 1;

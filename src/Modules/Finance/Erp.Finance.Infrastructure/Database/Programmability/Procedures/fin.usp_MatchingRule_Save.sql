@@ -36,6 +36,11 @@ BEGIN
         THROW 51021, N'Validarea automată se poate cere doar pentru tipuri fără partener (comisioane, dobânzi).', 1;
     IF @PartnerId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Partner WHERE Id = @PartnerId)
         THROW 51021, N'Partenerul nu există.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM (VALUES (@CostCenterId, 'COST_CENTER'), (@ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 51021, N'Centrul de cost sau proiectul regulii nu există în firmă.', 1;
     IF @CreatedFromLineId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM fin.BankStatementLine AS l JOIN fin.BankStatement AS s ON s.Id = l.BankStatementId
                                                       WHERE l.Id = @CreatedFromLineId AND s.CompanyId = @CompanyId)
         THROW 51201, N'Linia de extras nu există.', 1;

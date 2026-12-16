@@ -37,6 +37,10 @@ BEGIN
         THROW 65121, N'Dobânda capitalizată în BOOK cere centrul de cost (contul 722).', 1;
     IF @IfrsOnly = 1 AND @CostKind <> 4
         THROW 65121, N'Doar dobânda se poate adăuga numai în regimul IFRS.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF @CostCenterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue
+                                                 WHERE Id = @CostCenterId AND CompanyId = @CompanyId AND DimensionType = 'COST_CENTER')
+        THROW 65121, N'Centrul de cost nu există în firmă.', 1;
 
     INSERT INTO fa.ConstructionCost (ConstructionId, TransactionTypeId, CostKind, CostDate, Amount, Qty, Description, PartnerId, CostCenterId, SourceDocumentType,
         SourceDocumentId, SourceLineId, SourceDocumentRef, IfrsOnly, CreatedBy)

@@ -57,7 +57,7 @@ public sealed class RecurringEntryStore(IDbSession session) : IRecurringEntrySto
         string? Description, string Lines, bool IsActive, long? LastEntryId, byte[] RowVersion);
 }
 
-/// <summary>Generarea zilnica a ciornelor recurente scadente (C2 3.8), pe fiecare firma cu sabloane active, prin GenerateRecurringEntries.</summary>
+/// <summary>Generarea zilnica a ciornelor recurente scadente (C2 3.8), pe fiecare firma cu sabloane active, prin GenerateRecurringEntries. Eroarea unei firme se jurnalizeaza si nu le opreste pe celelalte.</summary>
 public sealed class RecurringEntryGeneration(FinanceConnection connection, IServiceScopeFactory scopes, ILogger<RecurringEntryGeneration> log)
 {
     public const string JobId = "fin-recurring-entries";
@@ -72,9 +72,16 @@ public sealed class RecurringEntryGeneration(FinanceConnection connection, IServ
         var total = 0;
         foreach (var company in companies)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
-            total += await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GenerateRecurringEntries(), ct).ConfigureAwait(false);
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
+                total += await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GenerateRecurringEntries(), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Generarea notelor recurente a eșuat pentru firma {CompanyId}.", company);
+            }
         }
 
         if (total > 0)

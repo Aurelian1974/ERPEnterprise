@@ -21,6 +21,7 @@ BEGIN
     -- Un agent de vanzari al firmei (02.03, V1 3.7). Agentii interni au un utilizator activ cu acces in firma, agentul extern (4) un partener activ
     -- (52018); un utilizator e agent cel mult o data pe firma (52019); seful de echipa e alt agent al firmei, fara cicluri si cel mult 3 niveluri
     -- (52019); cod duplicat (52021); codul agentului folosit nu se schimba (52014); agent lipsa (52020); versiune diferita (52017).
+    -- Angajatul si schema de comision sunt ale firmei (52018).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -43,6 +44,11 @@ BEGIN
 
     IF @ManagerAgentId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sales.SalesAgent WHERE Id = @ManagerAgentId AND CompanyId = @CompanyId)
         THROW 52018, N'Șeful de echipă nu este agent al firmei.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF @EmployeeId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Employee WHERE Id = @EmployeeId AND CompanyId = @CompanyId)
+        THROW 52018, N'Angajatul nu aparține firmei.', 1;
+    IF @CommissionSchemeId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sales.CommissionScheme WHERE Id = @CommissionSchemeId AND CompanyId = @CompanyId)
+        THROW 52018, N'Schema de comision nu există în firmă.', 1;
 
     BEGIN TRANSACTION;
 

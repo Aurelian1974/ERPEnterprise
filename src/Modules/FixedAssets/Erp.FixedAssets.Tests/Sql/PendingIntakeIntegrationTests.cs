@@ -299,4 +299,40 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
         Assert.Contains(lookups.Transactions, t => t.Code == "PIF-MFI");
         Assert.Contains(lookups.Locations, l => l.Id == loc);
     }
+
+    [Fact]
+    public async Task An_intake_refuses_the_place_the_employee_and_the_dimensions_of_another_company()
+    {
+        Allow();
+        var (invoiceId, lineId) = await Invoice("DTS 88250", 1m, 6_100m);
+        await PostInvoice(invoiceId);
+        var generated = await Send(new GenerateAssetIntakesFromInvoices(await Transaction("MFI-FF"), [await Pick(invoiceId, lineId, 1)]));
+        var draft = await Send(new GetAssetIntake(generated.Intakes.Single().Id));
+        var (transaction, group) = (await Transaction("MFI-PRD"), await Group("IT"));
+        Task<SavedIntake> Manual((int? Location, int? Employee, int? CostCenter, int? Department) r) => Send(new SaveAssetIntake(null, transaction, Day, null, null, null,
+            null, null, false, null, [new AssetIntakeLineInput("Banc de lucru", group, null, 7_000m, LocationId: r.Location, ResponsibleEmployeeId: r.Employee,
+                CostCenterId: r.CostCenter, DepartmentId: r.Department)], null));
+        Task<SavedIntake> Details((int? Location, int? Employee, int? CostCenter, int? Department) r) => Send(new SaveAssetIntakeDetails(draft.Id, null, false, null,
+            [.. draft.Lines.Select(l => new AssetIntakeLineDetailInput(l.LineNumber, l.Name, l.AssetGroupId, l.ClassificationId, r.Location, r.Employee, r.CostCenter,
+                r.Department))], draft.RowVersion));
+
+        // SP-25 (R115): locul, responsabilul si dimensiunile altei firme sunt refuzate si la intrarea manuala, si la completarea ciornei generate.
+        var (connection, other) = (Database.ConnectionString, Database.OtherCompanyId);
+        (int? Location, int? Employee, int? CostCenter, int? Department)[] foreign =
+        [
+            (await CompanyRows.LocationAsync(connection, other), null, null, null), (null, await CompanyRows.EmployeeAsync(connection, other), null, null),
+            (null, null, await CompanyRows.DimensionAsync(connection, other, "COST_CENTER"), null),
+            (null, null, null, await CompanyRows.DimensionAsync(connection, other, "SITE")),
+        ];
+        foreach (var reference in foreign)
+        {
+            Assert.Equal(IntakeErrorCodes.IntakeInvalid, await Error(() => Manual(reference)));
+            Assert.Equal(IntakeErrorCodes.IntakeInvalid, await Error(() => Details(reference)));
+        }
+
+        var (location, employee) = await Place();
+        (int?, int?, int?, int?) own = (location, employee, await CostCenter(), await CompanyRows.DimensionAsync(connection, Database.CompanyId, "SITE"));
+        await Manual(own);
+        await Details(own);
+    }
 }

@@ -16,9 +16,20 @@ CREATE OR ALTER PROCEDURE purch.usp_PurchaseRequest_Save
     @UserId            int
 AS
 BEGIN
-    -- Ciorna referatului de necesitate (02.04 A2 3.1): antetul si liniile rescrise. Doar ciorna se modifica (53102); versiune diferita: 53014.
+    -- Ciorna referatului de necesitate (02.04 A2 3.1): antetul si liniile rescrise. Doar ciorna se modifica (53102); versiune diferita: 53014;
+    -- centru de cost sau proiect al altei firme: 53015.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM (VALUES (@CostCenterId, 'COST_CENTER'), (@ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+       OR EXISTS (SELECT 1 FROM OPENJSON(@Lines) WITH (CostCenterId int, ProjectId int) AS l
+                  CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+                  WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                      WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 53015, N'Un centru de cost sau un proiect al referatului nu există în firmă.', 1;
 
     BEGIN TRANSACTION;
     IF @Id IS NULL

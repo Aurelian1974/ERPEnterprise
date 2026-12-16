@@ -30,6 +30,11 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM core.ItemVariant WHERE Id = @ItemVariantId AND IsActive = 1)
         THROW 53015, N'Varianta articolului nu există sau este inactivă.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM (VALUES (@CostCenterId, 'COST_CENTER'), (@ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 53015, N'Centrul de cost sau proiectul regulii nu există în firmă.', 1;
 
     IF @Id IS NULL
     BEGIN

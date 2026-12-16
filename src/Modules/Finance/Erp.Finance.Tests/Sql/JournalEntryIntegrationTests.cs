@@ -85,4 +85,32 @@ public sealed class JournalEntryIntegrationTests : FinanceTestBase, IClassFixtur
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """, new { Company = Database.CompanyId, Code = Unique("ADM") });
     }
+
+    [Fact]
+    public async Task A_manual_entry_refuses_the_dimensions_and_the_employee_of_another_company()
+    {
+        var accounts = (await Send(new GetGlAccounts())).ToDictionary(a => a.Code, a => a.Id);
+        var journal = (await Send(new GetJournals())).Single(j => j.Code == "DV").Id;
+        SaveManualEntry Entry(JournalLineInput line) => new(null, journal, Day, "SP-25", null, [line, new(accounts["462"], 2, "100")]);
+        Task<int> Dimension(int company, string type) => CompanyRows.DimensionAsync(Database.ConnectionString, company, type);
+
+        // SP-25 (R115): Id-ul unui rand al altei firme nu ajunge pe nota, desi FK-ul il accepta; al firmei curente, da.
+        var (own, other) = (Database.CompanyId, Database.OtherCompanyId);
+        var line = new JournalLineInput(accounts["628"], 1, "100");
+        await Send(new DeleteManualEntry((await Send(Entry(line with
+        {
+            CostCenterId = await Dimension(own, "COST_CENTER"), ProjectId = await Dimension(own, "PROJECT"), WarehouseId = await Dimension(own, "WAREHOUSE"),
+            SiteId = await Dimension(own, "SITE"), EmployeeId = await CompanyRows.EmployeeAsync(Database.ConnectionString, own),
+        }))).Id));
+        JournalLineInput[] foreign =
+        [
+            line with { CostCenterId = await Dimension(other, "COST_CENTER") }, line with { ProjectId = await Dimension(other, "PROJECT") },
+            line with { WarehouseId = await Dimension(other, "WAREHOUSE") }, line with { SiteId = await Dimension(other, "SITE") },
+            line with { EmployeeId = await CompanyRows.EmployeeAsync(Database.ConnectionString, other) },
+        ];
+        foreach (var refused in foreign)
+        {
+            Assert.Equal("FIN_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(Entry(refused)))).Code);
+        }
+    }
 }

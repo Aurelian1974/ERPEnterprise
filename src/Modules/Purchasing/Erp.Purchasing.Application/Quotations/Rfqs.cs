@@ -239,7 +239,7 @@ internal sealed class GetRfqHandler(IRfqStore store, ICurrentContext context) : 
 }
 
 internal sealed class SaveRfqHandler(IRfqStore store, IPurchaseOrderStore orders, IPurchaseSettingsProvider settings, ITransactionTypeService transactions,
-    ICurrentContext context, TimeProvider time) : ICommandHandler<SaveRfq, long>
+    Erp.Inventory.Contracts.IWarehouseLookup warehouses, ICurrentContext context, TimeProvider time) : ICommandHandler<SaveRfq, long>
 {
     public async Task<long> Handle(SaveRfq request, CancellationToken cancellationToken)
     {
@@ -263,6 +263,7 @@ internal sealed class SaveRfqHandler(IRfqStore store, IPurchaseOrderStore orders
             });
         }
 
+        await Receipts.ReceiptWarehouses.EnsureOfCompanyAsync(warehouses, companyId, [request.DeliveryWarehouseId], cancellationToken).ConfigureAwait(false);
         var config = await settings.GetAsync(companyId, cancellationToken).ConfigureAwait(false);
         var docDate = existing?.Header.DocDate ?? today;
         var due = request.ResponseDueAt ?? RfqRules.AddWorkingDays(docDate, config.RfqResponseDays);

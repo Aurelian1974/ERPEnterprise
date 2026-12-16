@@ -15,8 +15,20 @@ namespace Erp.Inventory.Tests.Sql;
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
-public sealed class LandedCostIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
+public sealed class LandedCostIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {
+    private const long InvoiceId = 9001;
+
+    public LandedCostIntegrationTests(InventoryDatabase database) : base(database) =>
+        ExtraServices.Add(s => s.AddSingleton<ISupplierInvoiceCheck>(new OneInvoice(Database.CompanyId)));
+
+    /// <summary>Achizitiile simulate: o singura factura, a firmei curente.</summary>
+    private sealed class OneInvoice(int owner) : ISupplierInvoiceCheck
+    {
+        public Task<bool> ExistsAsync(int companyId, long supplierInvoiceId, CancellationToken ct) =>
+            Task.FromResult(companyId == owner && supplierInvoiceId == InvoiceId);
+    }
+
     private static readonly DateOnly Today = BusinessDay.Today(TimeProvider.System);
     private static long nextSource = 700000;
 
@@ -45,7 +57,7 @@ public sealed class LandedCostIntegrationTests(InventoryDatabase database) : Inv
 
     private async Task<LandedCostDto> CreateAndValidate(decimal amount, byte basis, params long[] movements)
     {
-        var saved = await Send(new SaveLandedCost(null, Today, null, 1, 9001, null, amount.ToString(System.Globalization.CultureInfo.InvariantCulture), basis, null,
+        var saved = await Send(new SaveLandedCost(null, Today, null, 1, InvoiceId, null, amount.ToString(System.Globalization.CultureInfo.InvariantCulture), basis, null,
             movements.Select(m => new LandedCostLineInput(m, null)).ToList(), null));
         await Send(new ValidateLandedCost(saved.Id, saved.RowVersion));
         return await Send(new GetLandedCost(saved.Id));
@@ -114,6 +126,12 @@ public sealed class LandedCostIntegrationTests(InventoryDatabase database) : Inv
         var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveLandedCost(null, Today, null, 1, null, null, "5.00", 1, null,
             [new LandedCostLineInput(transferIn, null)], null)));
         Assert.Equal("INV_LANDED_COST_TARGET_INVALID", refused.Code);
+
+        // Factura care nu e a firmei (portul Achizitiilor) e refuzata, la fel si cand modulul Achizitii nu raspunde (SP-25, R115).
+        SaveLandedCost WithInvoice(long invoice) => new(null, Today, null, 1, invoice, null, "5.00", 1, null, [new LandedCostLineInput(transferIn, null)], null);
+        Assert.Equal("INV_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(WithInvoice(InvoiceId + 1)))).Code);
+        ExtraServices.Clear();
+        Assert.Equal("INV_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(WithInvoice(InvoiceId)))).Code);
     }
 
     [Fact]

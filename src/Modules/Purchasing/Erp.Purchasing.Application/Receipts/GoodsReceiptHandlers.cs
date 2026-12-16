@@ -168,6 +168,7 @@ internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptL
     {
         var companyId = context.CompanyId;
         await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+        await ReceiptWarehouses.EnsureDepotAsync(warehouses, companyId, request.DepotId, cancellationToken).ConfigureAwait(false);
         var existing = request.Id is { } id
             ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound()
             : null;

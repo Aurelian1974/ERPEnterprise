@@ -13,7 +13,8 @@ BEGIN
     -- Detaliile ciornei generate din sursa (02.15 M2 3.4, pasul M2.7b): pe fiecare linie existenta denumirea, grupa, clasa, locul, responsabilul,
     -- centrul de cost, departamentul, seria, anul, garantia, observatiile si regimurile; antetul: data contabila, PIF-ul la intrare, observatiile.
     -- Liniile raman pe loc (legaturile core.DocumentLink le refera Id-ul), iar valorile, bucatile, componentele si sursele nu se schimba.
-    -- 65015 inexistenta, 65016 versiunea, 65115 intrarea nu e ciorna, 65116 liniile cerute nu sunt cele ale ciornei.
+    -- 65015 inexistenta, 65016 versiunea, 65115 intrarea nu e ciorna, 65116 liniile cerute nu sunt cele ale ciornei
+    -- sau o referinta a lor nu e a firmei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -33,6 +34,16 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.CustodyId IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM fa.AssetCustody AS c WHERE c.Id = l.CustodyId AND c.CompanyId = @CompanyId AND c.IsActive = 1))
         THROW 65116, N'Gestiunea aleasă nu există sau nu este activă în firma curentă.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM @Lines AS l
+               WHERE (l.LocationId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Location AS x WHERE x.Id = l.LocationId AND x.CompanyId = @CompanyId))
+                  OR (l.ResponsibleEmployeeId IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM core.Employee AS x WHERE x.Id = l.ResponsibleEmployeeId AND x.CompanyId = @CompanyId))
+                  OR (l.CostCenterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS x WHERE x.Id = l.CostCenterId
+                      AND x.CompanyId = @CompanyId AND x.DimensionType = 'COST_CENTER'))
+                  OR (l.DepartmentId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS x WHERE x.Id = l.DepartmentId
+                      AND x.CompanyId = @CompanyId)))
+        THROW 65116, N'Locația, responsabilul, centrul de cost sau departamentul unei linii nu este al firmei.', 1;
 
     UPDATE fa.AssetIntake
     SET AccountingDate = @AccountingDate, CommissionImmediately = @CommissionImmediately, Notes = @Notes, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

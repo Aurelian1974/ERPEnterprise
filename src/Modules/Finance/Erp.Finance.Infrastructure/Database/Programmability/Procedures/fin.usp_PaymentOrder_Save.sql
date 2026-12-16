@@ -72,6 +72,11 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Lines AS l LEFT JOIN fin.TreasuryOperationType AS t ON t.Id = l.TreasuryOperationTypeId
                WHERE t.Id IS NULL OR t.IsActive = 0 OR t.AppliesToBank = 0 OR t.Direction NOT IN (2, 3) OR l.Amount <= 0)
         THROW 51021, N'Liniile ordinului de plată sunt plăți bancare active, cu sume pozitive.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM @Lines AS l CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 51021, N'Un centru de cost sau un proiect al unei linii nu există în firmă.', 1;
 
     DECLARE @Amount decimal(19,2) = (SELECT SUM(Amount) FROM @Lines);
     IF @Id IS NULL

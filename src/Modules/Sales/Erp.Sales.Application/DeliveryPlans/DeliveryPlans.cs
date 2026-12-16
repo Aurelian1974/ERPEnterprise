@@ -198,12 +198,18 @@ internal sealed class GetDeliveryPlanHandler(IDeliveryPlanStore store, ICurrentC
         await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryPlanErrors.NotFound();
 }
 
-internal sealed class SaveDeliveryPlanHandler(IDeliveryPlanStore store, INumberSeriesService numbers, ICurrentContext context, IAuditScope audit)
+internal sealed class SaveDeliveryPlanHandler(IDeliveryPlanStore store, INumberSeriesService numbers, Erp.Inventory.Contracts.IWarehouseLookup warehouses, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveDeliveryPlan, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(SaveDeliveryPlan request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        if (request.Id is null)
+        {
+            // Gestiunea se alege numai la creare (modificarea planului nu o schimbă).
+            await SalesWarehouses.EnsureAsync(warehouses, request.WarehouseId, companyId, "Gestiunea planului", cancellationToken).ConfigureAwait(false);
+        }
+
         var number = request.Id is null
             ? (await numbers.NextAsync(companyId, SalesDocumentTypes.DeliveryPlan, request.PlanDate, cancellationToken,
                 choice: new NumberSeriesChoice(UserId: context.UserId)).ConfigureAwait(false)).Formatted

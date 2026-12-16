@@ -242,7 +242,16 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         var noteLine = (await Send(new GetDeliveryNote(draft.Id))).Lines.Single().Id;
         Assert.Equal("SALES_PICK_DIFFERENCE_REASON", await Error(() => Send(new ConfirmDeliveryNote(draft.Id, DateTime.UtcNow, "Ion Popescu", null,
             [new DeliveryReceiptInput(noteLine, 76m, null)], dispatched.RowVersion))));
-        var confirmed = await Send(new ConfirmDeliveryNote(draft.Id, DateTime.UtcNow, "Ion Popescu", null,
+        // Avizul semnat scanat al altei firme e refuzat (SP-25, R115); al firmei se leaga.
+        Task<int> Attachment(int company) => Query<int>("""
+            INSERT INTO core.Attachment (CompanyId, EntityType, EntityId, FileName, ContentType, Size, Sha256, StorageKind, Content, CreatedBy)
+            VALUES (@company, 'Sales.DeliveryNote', @Id, N'aviz.pdf', 'application/pdf', 3, HASHBYTES('SHA2_256', 0x010203), 1, 0x010203, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { company, draft.Id });
+        var foreignPod = await Attachment(Database.OtherCompanyId);
+        Assert.Equal("SALES_INVALID_REFERENCE", await Error(() => Send(new ConfirmDeliveryNote(draft.Id, DateTime.UtcNow, "Ion Popescu", foreignPod, null,
+            dispatched.RowVersion))));
+        var confirmed = await Send(new ConfirmDeliveryNote(draft.Id, DateTime.UtcNow, "Ion Popescu", await Attachment(Database.CompanyId),
             [new DeliveryReceiptInput(noteLine, 76m, await Reason(8))], dispatched.RowVersion));
         Assert.Equal((SalesDeliveryNoteStatus.Delivered, validated.Number), (confirmed.Status, confirmed.Number));
         Assert.Equal((1, 24m), await Query<(int, decimal)>("""
@@ -274,5 +283,16 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         Assert.Equal(plate, found.PlateNo);
         Assert.Equal("SALES_CODE_DUPLICATE", await Error(() => Send(new SaveVehicle(null, plate.ToLowerInvariant().Replace(' ', '-'), null, null, null, null, false,
             true, null))));
+    }
+
+    [Fact]
+    public async Task A_delivery_plan_refuses_the_warehouse_of_another_company()
+    {
+        await Ensure();
+        SaveDeliveryPlan Plan(int warehouse) => new(null, Today, warehouse, null, null, "Ion Popescu", null, null, null, [], null, null);
+
+        // SP-25 (R115).
+        Assert.Equal("SALES_INVALID_REFERENCE", await Error(() => Send(Plan(FakeWarehouseLookup.Add(Database.OtherCompanyId)))));
+        await Send(Plan(FakeWarehouseLookup.Add(Database.CompanyId)));
     }
 }

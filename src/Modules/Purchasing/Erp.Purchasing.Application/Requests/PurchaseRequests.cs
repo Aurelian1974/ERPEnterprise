@@ -240,7 +240,8 @@ internal sealed class SavePurchaseRequestValidator : AbstractValidator<SavePurch
 }
 
 internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, ITransactionTypeService transactions, Erp.Inventory.Contracts.IStockCostReader stockCosts,
-    IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<SavePurchaseRequest, PurchasingDocumentSaved>
+    Erp.Inventory.Contracts.IWarehouseLookup warehouses, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<SavePurchaseRequest, PurchasingDocumentSaved>
 {
     public async Task<PurchasingDocumentSaved> Handle(SavePurchaseRequest request, CancellationToken cancellationToken)
     {
@@ -261,6 +262,8 @@ internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, IT
             ?? (await transactions.ListForUserAsync(companyId, PurchaseDocumentTypes.PurchaseRequest, cancellationToken).ConfigureAwait(false))
                 .FirstOrDefault(t => t.Code == "RF-MAN")?.Id
             ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_INVALID_DATA", "Tranzacția RF-MAN nu e activă pentru utilizator.");
+        await Receipts.ReceiptWarehouses.EnsureOfCompanyAsync(warehouses, companyId, request.Lines.Select(l => l.WarehouseId).Prepend(request.WarehouseId), cancellationToken)
+            .ConfigureAwait(false);
         var items = (await store.GetItemDataAsync(companyId, [.. request.Lines.Where(l => l.ItemVariantId is not null).Select(l => l.ItemVariantId!.Value).Distinct()],
             cancellationToken).ConfigureAwait(false)).ToDictionary(i => i.ItemVariantId);
         // Costul mediu din stoc (sursa 3) se cere Stocurilor doar pentru liniile fara pret scris, fara lista si fara ultimul pret de achizitie.

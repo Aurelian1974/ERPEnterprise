@@ -406,4 +406,34 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
         Assert.Equal((10_000, 2_500, 2_500), (result.Considered, result.Explained, result.AutoValidated));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), $"Importul și potrivirea au durat {watch.Elapsed.TotalSeconds:N1} s.");
     }
+
+    [Fact]
+    public async Task Payment_orders_rules_and_explained_lines_refuse_the_dimensions_of_another_company()
+    {
+        var (account, iban) = await NewBank();
+        var (partner, bankAccount, _) = await Partner();
+        var line = (await ImportAndMatch(account, iban, 1_000m, new TestEntry(Day, -12.40m, Unique("SP"), null, null, "Fără regulă"))).Single();
+        var (supplierPayment, fee) = (await OperationType("PLATA-FURNIZOR"), await OperationType("BANK-COMISION"));
+        Task<int> Dimension(int company, string type) => CompanyRows.DimensionAsync(Database.ConnectionString, company, type);
+        SavePaymentOrder Order(int? costCenter, int? project) => new(null, account, Day, Day, false, PaymentPurpose.Suppliers, partner, null, bankAccount, null, null,
+            null, null, null, null, [new PaymentOrderLineInput(supplierPayment, "10", "FA-SP25", costCenter, project)], null);
+        SaveMatchingRule Rule(int? costCenter, int? project) => new(null, 900, Unique("Regula "), account, 2, null, null, "sp25 inexistent", null, null, null, fee,
+            null, costCenter, project, null, false, true, null);
+        ExplainBankStatementLine Explain(int? costCenter, int? project) =>
+            new(line.Id, [new BankLinePartInput(fee, "-12.40", null, null, null, null, null, null, costCenter, project, null)], line.RowVersion);
+
+        // SP-25 (R115): centrul de cost si proiectul altei firme sunt refuzate; ale firmei curente trec.
+        (int? CostCenter, int? Project)[] foreign = [(await Dimension(Database.OtherCompanyId, "COST_CENTER"), null), (null, await Dimension(Database.OtherCompanyId, "PROJECT"))];
+        foreach (var (costCenter, project) in foreign)
+        {
+            Assert.Equal("FIN_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<Erp.Core.Contracts.ErpException>(() => Send(Order(costCenter, project)))).Code);
+            Assert.Equal("FIN_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<Erp.Core.Contracts.ErpException>(() => Send(Rule(costCenter, project)))).Code);
+            Assert.Equal("FIN_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<Erp.Core.Contracts.ErpException>(() => Send(Explain(costCenter, project)))).Code);
+        }
+
+        var (center, own) = (await Dimension(Database.CompanyId, "COST_CENTER"), await Dimension(Database.CompanyId, "PROJECT"));
+        await Send(Order(center, own));
+        await Send(Rule(center, own));
+        await Send(Explain(center, own));
+    }
 }

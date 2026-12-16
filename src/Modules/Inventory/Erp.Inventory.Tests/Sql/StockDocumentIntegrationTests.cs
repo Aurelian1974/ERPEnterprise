@@ -320,4 +320,39 @@ public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : 
         var error = await Assert.ThrowsAnyAsync<ErpException>(() => Load(warehouse, variants[0], "9000000000000", "9000000000000"));
         Assert.Equal(CoreErrorCodes.ValueTooLarge, error.Code);
     }
+
+    [Fact]
+    public async Task A_stock_document_refuses_the_dimensions_warehouses_and_depots_of_another_company()
+    {
+        var (warehouse, _) = await NewDepot();
+        var (_, variants) = await NewItem(Unique("SP"), true, "U");
+        var opening = await Reason("OPENING");
+        var line = Line(variants[0], "1", "10");
+        var document = new SaveStockDocument(null, StockDocumentTypes.Load, Today, null, null, null, null, warehouse, opening, null, null, null, null, null, [line], null);
+        var (connection, other) = (Database.ConnectionString, Database.OtherCompanyId);
+        var (center, project) = (await CompanyRows.DimensionAsync(connection, other, "COST_CENTER"), await CompanyRows.DimensionAsync(connection, other, "PROJECT"));
+        var (ownCenter, ownProject) = (await CompanyRows.DimensionAsync(connection, Database.CompanyId, "COST_CENTER"),
+            await CompanyRows.DimensionAsync(connection, Database.CompanyId, "PROJECT"));
+        var depot = await CompanyRows.DepotAsync(connection, other);
+        var foreignWarehouse = (await Send(new SaveWarehouse(null, Unique("AF-"), "Gestiunea altei firme", Database.OtherCompanyLocationId, WarehouseKind.Depot,
+            ValuationBasis.Cost, null, null, null, null, 1, null, WarehousePurpose.Regular, null), companyId: other)).Id;
+
+        // SP-25 (R115): pe antet si pe linii, nicio referinta a altei firme; ale firmei curente trec.
+        SaveStockDocument[] foreign =
+        [
+            document with { CostCenterId = center }, document with { ProjectId = project }, document with { ToDepotId = depot },
+            // La o incarcare, depozitul-sursa de pe antet se ignora; pe bonul de consum e cel folosit.
+            document with { DocumentType = StockDocumentTypes.Consumption, FromWarehouseId = warehouse, ToWarehouseId = null, CostCenterId = ownCenter, FromDepotId = depot },
+            document with { Lines = [line with { CostCenterId = center }] }, document with { Lines = [line with { ProjectId = project }] },
+            document with { Lines = [line with { ToDepotId = depot }] }, document with { Lines = [line with { FromDepotId = depot }] },
+            document with { Lines = [line with { ToWarehouseId = foreignWarehouse }] }, document with { Lines = [line with { FromWarehouseId = foreignWarehouse }] },
+        ];
+        for (var i = 0; i < foreign.Length; i++)
+        {
+            var error = await Record.ExceptionAsync(() => Send(foreign[i]));
+            Assert.True(error is ErpException { Code: "INV_INVALID_REFERENCE" }, $"Cazul {i}: {error?.Message ?? "salvat"}");
+        }
+
+        await Send(document with { CostCenterId = ownCenter, ProjectId = ownProject, Lines = [line with { CostCenterId = ownCenter, ProjectId = ownProject }] });
+    }
 }

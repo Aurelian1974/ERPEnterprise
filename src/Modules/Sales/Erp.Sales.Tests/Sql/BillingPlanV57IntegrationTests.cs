@@ -210,4 +210,25 @@ public sealed class BillingPlanV57IntegrationTests(SalesDatabase database) : Sal
         await Send(new CloseBillingPlan(id, manual.RowVersion));
         Assert.Equal(1, await Events(id, PlanFacturareModificat.Closed));
     }
+
+    [Fact]
+    public async Task A_plan_refuses_the_dimensions_of_another_company_on_the_header_and_on_the_lines()
+    {
+        var (partner, unit, vat) = await Ensure("Plan Firma Straina SRL");
+        Task<int> Dimension(int company, string type) => CompanyRows.DimensionAsync(Database.ConnectionString, company, type);
+        var line = new BillingPlanLineInput(null, null, "Abonament", unit, 1m, 10m, vat, null, null, null, null);
+        var plan = Plan(partner, BillingFrequency.Monthly, ThisMonth, 0, [line]);
+
+        // SP-25 (R115).
+        var (center, project) = (await Dimension(Database.OtherCompanyId, "COST_CENTER"), await Dimension(Database.OtherCompanyId, "PROJECT"));
+        SaveBillingPlan[] foreign = [plan with { CostCenterId = center }, plan with { ProjectId = project }, plan with { Lines = [line with { CostCenterId = center }] },
+            plan with { Lines = [line with { ProjectId = project }] }];
+        foreach (var refused in foreign)
+        {
+            Assert.Equal("SALES_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(refused))).Code);
+        }
+
+        (center, project) = (await Dimension(Database.CompanyId, "COST_CENTER"), await Dimension(Database.CompanyId, "PROJECT"));
+        await Send(plan with { CostCenterId = center, ProjectId = project, Lines = [line with { CostCenterId = center, ProjectId = project }] });
+    }
 }

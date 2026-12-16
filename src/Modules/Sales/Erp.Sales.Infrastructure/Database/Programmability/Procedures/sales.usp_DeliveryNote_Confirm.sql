@@ -11,6 +11,7 @@ AS
 BEGIN
     -- Confirmarea livrarii (02.03, V4 3.8, ecranul v4-07): data si ora, cine a primit, avizul semnat scanat si, pe linii, cantitatea primita (lipsa = toata).
     -- Doar un aviz validat sau plecat, nestornat (52360); primit peste livrat (52363); diferenta cere motiv de tip 8 (52353). Avizul trece in Livrat.
+    -- Atasamentul e al firmei (52018).
     -- @Lines: [{LineId, ReceivedQtyBase, ReasonId}]. Intoarce RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -25,6 +26,9 @@ BEGIN
         THROW 52017, N'Avizul a fost schimbat de alt utilizator; reîncărcați datele.', 1;
     IF @IsReversal = 1 OR @Status NOT IN (3, 6)
         THROW 52360, N'Se confirmă doar un aviz validat sau plecat, nestornat.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF @PodAttachmentId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Attachment WHERE Id = @PodAttachmentId AND CompanyId = @CompanyId)
+        THROW 52018, N'Avizul semnat atașat nu există în firmă.', 1;
 
     DECLARE @L TABLE (LineId bigint PRIMARY KEY, ReceivedQtyBase decimal(19,6), ReasonId int);
     INSERT INTO @L SELECT LineId, ReceivedQtyBase, ReasonId FROM OPENJSON(@Lines) WITH (LineId bigint, ReceivedQtyBase decimal(19,6), ReasonId int);

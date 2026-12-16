@@ -213,7 +213,8 @@ internal sealed class SaveLandedCostValidator : AbstractValidator<SaveLandedCost
     }
 }
 
-internal sealed class LandedCostHandler(ILandedCostStore store, LandedCostService service, ICurrentContext context, IAuditScope audit)
+internal sealed class LandedCostHandler(ILandedCostStore store, LandedCostService service, IEnumerable<Contracts.ISupplierInvoiceCheck> invoices,
+    ICurrentContext context, IAuditScope audit)
     : IQueryHandler<GetLandedCosts, IReadOnlyList<LandedCostItemDto>>, IQueryHandler<GetLandedCost, LandedCostDto>, ICommandHandler<SaveLandedCost, InventorySaved>,
     ICommandHandler<ValidateLandedCost, InventorySaved>, ICommandHandler<CancelLandedCost, InventorySaved>
 {
@@ -225,6 +226,12 @@ internal sealed class LandedCostHandler(ILandedCostStore store, LandedCostServic
 
     public async Task<InventorySaved> Handle(SaveLandedCost request, CancellationToken cancellationToken)
     {
+        if (request.SupplierInvoiceId is { } invoiceId
+            && (invoices.FirstOrDefault() is not { } check || !await check.ExistsAsync(context.CompanyId, invoiceId, cancellationToken).ConfigureAwait(false)))
+        {
+            throw new ErpException(ErpErrorKind.Validation, "INV_INVALID_REFERENCE", "Factura de furnizor nu există în firmă.");
+        }
+
         var draft = new LandedCostDraft(request.Id, request.DocumentDate, request.AccountingDate ?? request.DocumentDate, request.SourceKind,
             request.SupplierInvoiceId, request.PartnerId, LandedCostService.Parse(request.Amount), request.AllocationBasis,
             string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(), null,

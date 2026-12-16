@@ -96,7 +96,7 @@ Costurile care se află după recepție (factura transportatorului, comisionul v
 | Câmp | Reguli |
 | --- | --- |
 | `SourceKind` | 1 Factură de servicii legată de recepții (transport, manipulare, vamă) · 2 Diferență de preț pe factura furnizorului (factura vine cu alt preț decât NIR-ul) · 3 Reducere comercială primită ulterior, legată de livrări (fără factură de reducere separată, de exemplu rabat pe volum) |
-| `SupplierInvoiceId` | Factura din Achiziții care justifică suma |
+| `SupplierInvoiceId` | Factura din Achiziții care justifică suma; la salvare se verifică prin `ISupplierInvoiceCheck` (portul din `Erp.Inventory.Contracts`, implementat de Achiziții) că e a firmei curente, altfel `INV_INVALID_REFERENCE`. Fără modulul Achiziții documentul nu poate avea factură |
 | `Amount` | Suma fără TVA, în RON (cursul facturii, F4) |
 | `AllocationBasis` | 1 După valoare (implicit, setarea `LandedCostAllocation` din S1) · 2 După cantitate · 3 După greutate · 4 După volum · 5 Manual |
 | Linii | Recepțiile sau liniile de recepție vizate, cu suma repartizată |

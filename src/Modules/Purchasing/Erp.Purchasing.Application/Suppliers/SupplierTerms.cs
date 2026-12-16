@@ -81,7 +81,8 @@ internal sealed class GetSupplierTermsListHandler(ISupplierTermsStore store, ICu
         store.ListAsync(context.CompanyId, request.OnlyBlocked, cancellationToken);
 }
 
-internal sealed class SaveSupplierTermsHandler(ISupplierTermsStore store, IPurchaseExceptionWriter exceptions, ICurrentContext context, IAuditScope audit, IOutbox outbox)
+internal sealed class SaveSupplierTermsHandler(ISupplierTermsStore store, IPurchaseExceptionWriter exceptions, Erp.Inventory.Contracts.IWarehouseLookup warehouses,
+    ICurrentContext context, IAuditScope audit, IOutbox outbox)
     : ICommandHandler<SaveSupplierTerms, PurchasingSaved>
 {
     public async Task<PurchasingSaved> Handle(SaveSupplierTerms request, CancellationToken cancellationToken)
@@ -93,6 +94,7 @@ internal sealed class SaveSupplierTermsHandler(ISupplierTermsStore store, IPurch
             throw new ErpException(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden, "Blocarea sau deblocarea furnizorului cere dreptul Purch.Supplier.Block.");
         }
 
+        await Receipts.ReceiptWarehouses.EnsureOfCompanyAsync(warehouses, context.CompanyId, [request.DefaultWarehouseId], cancellationToken).ConfigureAwait(false);
         var saved = await store.SaveAsync(context.CompanyId, request, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierTerms", saved.Id, new { Before = before with { RowVersion = null }, After = request with { RowVersion = null } });
         if (before.IsBlocked != request.IsBlocked)

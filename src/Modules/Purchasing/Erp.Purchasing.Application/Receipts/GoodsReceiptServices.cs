@@ -47,6 +47,30 @@ internal static class ReceiptWarehouses
             throw ReceiptErrors.WarehouseInvalid();
         }
     }
+
+    /// <summary>Depozitul ales pe document e al firmei curente (R115); tabela e a Stocurilor, deci se verifică prin contractul lor.</summary>
+    public static async Task EnsureDepotAsync(IWarehouseLookup warehouses, int companyId, int? depotId, CancellationToken ct)
+    {
+        if (depotId is { } id && (await warehouses.GetDepotAsync(id, ct).ConfigureAwait(false))?.CompanyId != companyId)
+        {
+            throw ReceiptErrors.Reference("Depozitul nu există în firmă.");
+        }
+    }
+
+    /// <summary>
+    /// Gestiunile propuse pe un document fără mișcare de stoc (referat, cerere de ofertă, condițiile furnizorului) sunt ale firmei curente (R115). Starea lor nu se cere:
+    /// o ciornă se salvează și după ce gestiunea a fost dezactivată.
+    /// </summary>
+    public static async Task EnsureOfCompanyAsync(IWarehouseLookup warehouses, int companyId, IEnumerable<int?> warehouseIds, CancellationToken ct)
+    {
+        foreach (var id in warehouseIds.OfType<int>().Distinct())
+        {
+            if ((await warehouses.GetAsync(id, ct).ConfigureAwait(false))?.CompanyId != companyId)
+            {
+                throw ReceiptErrors.Reference("Gestiunea aleasă nu există în firmă.");
+            }
+        }
+    }
 }
 
 /// <summary>O linie rezolvată a NIR-ului, înainte de calculul valorilor: tot ce vine din sursă, din comandă sau din utilizator.</summary>

@@ -134,4 +134,25 @@ public sealed class SalesCreditIntegrationTests(SalesDatabase database) : SalesT
         Assert.Equal(ErpErrorKind.Forbidden, forbidden.Kind);
         Assert.Equal(memberCustomer, (await Send(new GetCustomerExposure(memberCustomer), userId: memberUser)).PartnerId);
     }
+
+    [Fact]
+    public async Task An_agent_refuses_the_employee_and_the_commission_scheme_of_another_company()
+    {
+        var user = await Database.CreateUser("Agent izolare", "AGENT_VANZARI");
+        Task<int> Scheme(int company) => Query<int>("""
+            INSERT INTO sales.CommissionScheme (CompanyId, Code, Name, Basis, RatePct, ValidFrom, CreatedBy)
+            VALUES (@company, LEFT(CONVERT(nvarchar(36), NEWID()), 12), N'Schema test', 2, 5, '2026-01-01', 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { company });
+        SaveSalesAgent Agent(int? employee, int? scheme) => new(null, "S" + Guid.NewGuid().ToString("N")[..6], "Agent SP-25", user, employee, null, AgentKind.Field, null,
+            null, null, scheme, new DateOnly(2026, 1, 1), null, true, null);
+
+        // SP-25 (R115).
+        var employee = await CompanyRows.EmployeeAsync(Database.ConnectionString, Database.OtherCompanyId);
+        var scheme = await Scheme(Database.OtherCompanyId);
+        Assert.Equal("SALES_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(Agent(employee, null)))).Code);
+        Assert.Equal("SALES_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(Agent(null, scheme)))).Code);
+
+        await Send(Agent(await CompanyRows.EmployeeAsync(Database.ConnectionString, Database.CompanyId), await Scheme(Database.CompanyId)));
+    }
 }

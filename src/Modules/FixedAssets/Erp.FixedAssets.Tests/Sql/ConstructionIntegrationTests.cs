@@ -189,6 +189,9 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         Assert.All(invoices, i => Assert.DoesNotContain(queue, q => q.LineId == i.LineId));
 
         // Manopera proprie din noiembrie: „231.INV = 722”, cu proiectul și centrul de cost.
+        // Centrul de cost al altei firme e refuzat (65121; SP-25, R115).
+        var foreignCenter = await CompanyRows.DimensionAsync(Database.ConnectionString, Database.OtherCompanyId, "COST_CENTER");
+        Assert.Equal(ConstructionErrorCodes.Invalid, await Error(() => Send(new AddConstructionLabor(rampId, new DateOnly(2026, 11, 30), 4_760m, foreignCenter))));
         var labor = await Send(new AddConstructionLabor(rampId, new DateOnly(2026, 11, 30), 4_760m, await Dimension("COST_CENTER", "LOG-CLJ", "Logistică Cluj"),
             "Manopera proprie noiembrie"));
         await PostEvents(before);

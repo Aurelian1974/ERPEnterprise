@@ -63,6 +63,21 @@ BEGIN
         THROW 54115, N'Bonul de consum cere un centru de cost activ al firmei.', 1;
     IF @EmployeeId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Employee WHERE Id = @EmployeeId AND CompanyId = @CompanyId)
         THROW 54018, N'Angajatul nu aparține firmei.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM (VALUES (@CostCenterId, 'COST_CENTER'), (@ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+       OR EXISTS (SELECT 1 FROM @Lines AS l CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 54018, N'Centrul de cost sau proiectul documentului ori al unei linii nu există în firmă.', 1;
+    IF EXISTS (SELECT 1 FROM @Lines AS l CROSS APPLY (VALUES (l.FromWarehouseId), (l.ToWarehouseId)) AS x (Id)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv.Warehouse AS w WHERE w.Id = x.Id AND w.CompanyId = @CompanyId))
+       OR EXISTS (SELECT 1 FROM @Lines AS l CROSS APPLY (VALUES (l.FromDepotId), (l.ToDepotId)) AS x (Id)
+                  WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv.Depot AS t WHERE t.Id = x.Id AND t.CompanyId = @CompanyId))
+       OR EXISTS (SELECT 1 FROM (VALUES (@FromDepotId), (@ToDepotId)) AS x (Id)
+                  WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv.Depot AS t WHERE t.Id = x.Id AND t.CompanyId = @CompanyId))
+        THROW 54018, N'Gestiunea sau depozitul documentului ori al unei linii nu există în firmă.', 1;
 
     IF @DocumentType = 'BC' AND EXISTS (SELECT 1 FROM @Lines AS l
         WHERE (l.EmployeeId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Employee AS e WHERE e.Id = l.EmployeeId AND e.CompanyId = @CompanyId))

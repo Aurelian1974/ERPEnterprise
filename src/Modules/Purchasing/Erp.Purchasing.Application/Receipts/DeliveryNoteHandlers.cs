@@ -51,6 +51,7 @@ internal sealed class SaveSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore
         }
 
         await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+        await ReceiptWarehouses.EnsureDepotAsync(warehouses, companyId, request.DepotId, cancellationToken).ConfigureAwait(false);
         var existing = request.Id is { } id
             ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound()
             : null;

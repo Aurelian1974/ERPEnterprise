@@ -20,7 +20,8 @@ AS
 BEGIN
     -- Ciorna intrarii de mijloc fix (02.15 M2 3.4), in tranzactia aplicatiei (SP-03): antetul, liniile si, pe fiecare linie, fisa-ciorna (starea 0,
     -- fara numar) cu regimurile ei. Liniile ciornei se inlocuiesc la fiecare salvare (fisele-ciorna nu sunt referite de alte documente, SQL-15).
-    -- Componentele (ParentLineNumber) primesc fisa parinte si numarul de ordine sub ea. 65015 inexistenta, 65016 versiunea, 65115 intrarea nu e ciorna.
+    -- Componentele (ParentLineNumber) primesc fisa parinte si numarul de ordine sub ea. 65015 inexistenta, 65016 versiunea, 65115 intrarea nu e ciorna,
+    -- 65116 locatia, responsabilul, centrul de cost sau departamentul unei linii nu e al firmei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -32,6 +33,16 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.CustodyId IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM fa.AssetCustody AS c WHERE c.Id = l.CustodyId AND c.CompanyId = @CompanyId AND c.IsActive = 1))
         THROW 65116, N'Gestiunea aleasă nu există sau nu este activă în firma curentă.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM @Lines AS l
+               WHERE (l.LocationId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Location AS x WHERE x.Id = l.LocationId AND x.CompanyId = @CompanyId))
+                  OR (l.ResponsibleEmployeeId IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM core.Employee AS x WHERE x.Id = l.ResponsibleEmployeeId AND x.CompanyId = @CompanyId))
+                  OR (l.CostCenterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS x WHERE x.Id = l.CostCenterId
+                      AND x.CompanyId = @CompanyId AND x.DimensionType = 'COST_CENTER'))
+                  OR (l.DepartmentId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS x WHERE x.Id = l.DepartmentId
+                      AND x.CompanyId = @CompanyId)))
+        THROW 65116, N'Locația, responsabilul, centrul de cost sau departamentul unei linii nu este al firmei.', 1;
 
     IF @Id IS NULL
     BEGIN

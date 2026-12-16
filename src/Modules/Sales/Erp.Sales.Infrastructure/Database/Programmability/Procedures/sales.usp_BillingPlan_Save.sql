@@ -40,6 +40,14 @@ BEGIN
     WHERE l.UomId IS NULL;
     IF EXISTS (SELECT 1 FROM @L WHERE UomId IS NULL)
         THROW 52020, N'Linia de serviciu a planului nu are unitatea de măsură.', 1;
+    -- Referintele sunt ale firmei curente (SP-25; R115).
+    IF EXISTS (SELECT 1 FROM OPENJSON(@Header) WITH (CostCenterId int, ProjectId int) AS l CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+       OR EXISTS (SELECT 1 FROM @L AS l CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
+        THROW 52018, N'Un centru de cost sau un proiect al planului nu există în firmă.', 1;
 
     IF @Id IS NULL
     BEGIN
