@@ -426,6 +426,7 @@ Comenzi interne A7 (MediatR):
 | Tabel | Cheie primară | Chei unice / străine principale | Indecși suplimentari |
 | --- | --- | --- | --- |
 | `purch.SupplierPerformanceMonth` | `Id bigint` | UX `(CompanyId, PartnerId, Month)`; FK `PartnerId` | `(CompanyId, Month) INCLUDE (Score, Class, Deliveries)` |
+| `purch.SupplierQualityEvent` (din 16.12.2026, migrarea `2026.12.269`, nota A7.2) | `Id bigint` | UX `(CompanyId, Kind, SourceId)`; FK `CompanyId`, `PartnerId` | `(CompanyId, PartnerId, EventDate) INCLUDE (Kind)`; `(CompanyId, EventDate) INCLUDE (PartnerId, Kind)` |
 | `purch.SupplierEvaluationCampaign` | `Id int` | UX `(CompanyId, Code)` | — |
 | `purch.SupplierEvaluation` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `CampaignId`, `PartnerId` | `(CompanyId, PartnerId, PeriodTo DESC)`, `(NextEvaluationDate) WHERE Status = 3` |
 | `purch.SupplierEvaluationCriterion` | `Id bigint` | UQ `(EvaluationId, CriterionId)`; FK `CriterionId` spre `purch.EvaluationCriterionDef` | `(ExpiresOn) WHERE ExpiresOn IS NOT NULL` |

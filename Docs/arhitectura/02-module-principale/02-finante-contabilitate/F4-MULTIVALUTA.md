@@ -110,7 +110,7 @@ La o vânzare de valută, invers: diferența dintre lei primiți și valoarea co
 
 ### 3.6 Reevaluare lunară (`FxRevaluationRun` + `FxRevaluationLine` + `FxRevaluationRate`)
 
-**Rularea** (`FxRevaluationRun`): `CompanyId`, `PeriodYear`, `PeriodMonth`, `RevaluationDate` (ultima zi a lunii), `RateDate` (ultima zi bancară a lunii, după calendarul BNR), `Number`, `Status` (1 Ciornă, 2 Validat, 3 Stornat), `TotalGainRon`, `TotalLossRon`, `ValidatedAt`, `ValidatedBy`, `ReversalOfId`, `NeedsRegeneration` (din 16.12.2026, migrarea `2026.12.270`: ciorna „de regenerat” după un curs nou al lunii, §5.2; stins la regenerare).
+**Rularea** (`FxRevaluationRun`): `CompanyId`, `PeriodYear`, `PeriodMonth`, `RevaluationDate` (ultima zi a lunii), `RateDate` (ultima zi bancară a lunii, după calendarul BNR), `Number`, `Status` (1 Ciornă, 2 Validat, 3 Stornat), `IncludesAdvances` (setarea `Fin.Fx.RevalueAdvances` la generare), `TotalGainRon`, `TotalLossRon`, `GeneratedAt`, `ValidatedAt`, `ValidatedBy`, `ReversedAt`, `ReversedBy` (stornarea se ține pe rularea însăși, prin starea 3; coloana `ReversalOfId` din schița inițială nu există în tabelă; aliniat cu migrarea `2026.11.048` la 16.12.2026), `NeedsRegeneration` (din 16.12.2026, migrarea `2026.12.270`: ciorna „de regenerat” după un curs nou al lunii, §5.2; stins la regenerare).
 
 **Cursurile folosite** (`FxRevaluationRate`): `RunId`, `CurrencyCode`, `Rate`, `Multiplier`, `Source` (BNR / manual). Copiate din Nucleu la generarea rulării; o rulare validată nu le mai citește din Nucleu.
 
