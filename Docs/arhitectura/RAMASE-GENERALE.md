@@ -151,3 +151,17 @@ Nu se pot închide din sesiunea autonomă: procedura `erp-autonomous` oprește l
 
 - Un punct `Făcut` rămâne în tabel cu pasul și data până la sfârșitul sesiunii în care s-a închis, apoi se scoate (rămâne în lista părții lui, tăiat).
 - Un punct nou, apărut într-un pas, se adaugă întâi în lista părții, apoi aici.
+
+## 5. Starea după sesiunea autonomă (15–16.12.2026)
+
+Sesiunea a livrat pașii G0–G22 (jurnalul: `.claude/work/PROGRESS.md`, deciziile luate în numele lui Aurelian: `.claude/work/DECISIONS.md`, raportul: `.claude/work/REPORT.md`). Punctele `De făcut` de mai sus rămân deschise din motivele de mai jos; niciunul nu e deschis numai în note.
+
+| De ce rămâne | Puncte |
+| --- | --- |
+| Cere o decizie a lui Aurelian (regulă, cale sau contract nehotărât) | R10 (calea pentru zecimale în interfață), R90 (întinderea excepției de licență `NET-29`), R93 (400 în OpenAPI ca regulă), R95 (dezactivarea 2FA numai cu parolă și restul), R98 (cele două limite de credit), R100 (`NET-22`: fișier cu fișier sau garanție centrală), R25 (tratamentul fiscal al bonusului în marfă), R49 (scanarea offline), R76 |
+| Cere specificație înaintea codului | R24 (ajustarea extrasului de comision), R26 (provizionul de rabat), R32 (`NeedDefaultWarehouseScope`), R22 (coloanele vederilor publicate: se hotărăsc odată cu Raportarea și CRM-ul, R50–R51), R52–R57 (module numai schiță) |
+| Pas propriu, mare (o parte de modul sau un flux întreg) | R14 (recuperarea parolei prin e-mail), R16, R18, R19, R21, R28, R33, R35–R44, R50, R51 |
+| Teste de volum, performanță sau collation, care cer mediu stabil și timp de rulare | R29, R45–R48, R72 |
+| Unelte și standarde, fără efect asupra produsului | R11, R71, R74, R75, R87 (rest), R96 (rest), R97, R99 (rest) |
+| Blocat de mediu în această sesiune | R88 și orice verificare E2E: `build/test-e2e.ps1` nu a putut compila în Debug cât timp un `Erp.Host` și un `Erp.Worker` de dezvoltare, pornite în afara sesiunii, țineau fișierele; E2E nu a rulat după pașii G10–G21 |
+| De revăzut de Aurelian (propuneri aplicate) | R82, R84, R86, R89, DS28, deciziile 4–7 din `.claude/work/DECISIONS.md` (runda oprită pentru materiale, R13, R94, R23) |
