@@ -47,6 +47,7 @@ public sealed class CoreApiTests
         app.UseErpApi();
         app.MapCoreApi();
         app.MapPost("/test/ping", (PingCommand command, ISender sender, CancellationToken ct) => sender.Send(command, ct));
+        app.MapPost("/test/lines", (LinesProbe query, ISender sender, CancellationToken ct) => sender.Send(query, ct));
         app.MapGet("/test/finance", (ISender sender, CancellationToken ct) => sender.Send(new FinanceProbe(), ct));
         app.MapGet("/test/sales", (ISender sender, CancellationToken ct) => sender.Send(new SalesProbe(), ct));
         await app.StartAsync(Ct);
@@ -208,6 +209,36 @@ public sealed class CoreApiTests
         {
             Assert.Equal(CoreErrorCodes.Validation, body.RootElement.GetProperty("code").GetString());
             Assert.True(body.RootElement.GetProperty("errors").TryGetProperty(field, out _));
+        }
+    }
+
+    /// <summary>R104: un element null intr-o lista care nu il admite e o cerere gresita, legata de campul ei, nu o eroare neprevazuta.</summary>
+    [Theory]
+    [Trait("Criteriu", "NET-10")]
+    [InlineData("{\"lines\":[null]}", "lines[0]")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"},null]}", "lines[1]")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"},{\"qty\":\"1\",\"lots\":[{\"qty\":\"1\"},null]}]}", "lines[1].lots[1]")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\",null]}", "codes[1]")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\"],\"notes\":[null]}", null)]
+    [InlineData("{\"lines\":[{\"qty\":\"1\",\"lots\":null}],\"codes\":null}", null)]
+    public async Task A_null_element_of_a_list_is_400_on_its_field(string json, string? field)
+    {
+        var (client, _) = await StartAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/test/lines")
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add(TestAuthentication.Header, Subject.ToString());
+
+        using var response = await client.SendAsync(request, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+
+        Assert.True(response.StatusCode == (field is null ? HttpStatusCode.OK : HttpStatusCode.BadRequest), text);
+        if (field is not null)
+        {
+            using var body = JsonDocument.Parse(text);
+            Assert.Equal(CoreErrorCodes.Validation, body.RootElement.GetProperty("code").GetString());
+            Assert.Equal(field, Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject()).Name);
         }
     }
 

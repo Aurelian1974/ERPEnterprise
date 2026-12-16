@@ -43,6 +43,26 @@ public sealed class PurchasePreviewTests
         Assert.Equal(accepted, result.IsValid);
     }
 
+    /// <summary>R106: cantitatea și prețul unei ciorne de retur au plaja coloanelor; mai mult ar depăși tipul decimal la înmulțire.</summary>
+    [Theory]
+    [Trait("Criteriu", "NET-10")]
+    [InlineData("1.5", "4.5", null)]
+    [InlineData("9999999999999", "9999999999999", null)]
+    [InlineData("0", "1", "Lines[0].Qty")]
+    [InlineData("10000000000000", "1", "Lines[0].Qty")]
+    [InlineData("79228162514264337593543950335", "1", "Lines[0].Qty")]
+    [InlineData("0.0000001", "1", "Lines[0].Qty")]
+    [InlineData("1", "-1", "Lines[0].UnitPrice")]
+    [InlineData("1", "79228162514264337593543950335", "Lines[0].UnitPrice")]
+    [InlineData("1", null, "Lines[0].UnitPrice")]
+    public void A_return_draft_refuses_sizes_that_would_overflow(string qty, string? price, string? field)
+    {
+        static decimal Parse(string text) => decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var result = new SaveSupplierReturnValidator().Validate(new SaveSupplierReturn(null, null, 1, 1, new DateOnly(2026, 12, 16), "RON", null, "Motiv", true, null, null, null, null,
+            [new SupplierReturnLineInput(null, 1, 1, Parse(qty), null, null, price is null ? null : Parse(price), null)], null));
+        Assert.Equal(field is null ? [] : [field], result.Errors.Select(e => e.PropertyName).Distinct());
+    }
+
     /// <summary>R105: restul se ia întreg numai când diferă de conversie prin rotunjiri; altfel cantitatea cerută rămâne cea cerută.</summary>
     [Theory]
     [InlineData("0.333333", "0.5", "0.166666", "0.166666")]

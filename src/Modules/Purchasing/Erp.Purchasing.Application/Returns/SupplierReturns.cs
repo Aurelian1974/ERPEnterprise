@@ -1,3 +1,4 @@
+using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
@@ -140,6 +141,10 @@ internal sealed class SaveSupplierReturnValidator : AbstractValidator<SaveSuppli
         RuleForEach(x => x.Lines).ChildRules(l =>
         {
             l.RuleFor(x => x.Qty).GreaterThan(0m).WithMessage("Cantitatea returnată trebuie să fie pozitivă.");
+            // Cantitatea se înmulțește cu factorul și cu prețul: fără limită ar depăși tipul decimal (500 în loc de 400, NET-10).
+            l.RuleFor(x => x.Qty).Must(PreviewLimits.Accepts).When(x => x.Qty > 0m).WithMessage("Cantitatea returnată e prea mare sau are mai mult de șase zecimale.");
+            l.RuleFor(x => x.UnitPrice).Must(p => PreviewLimits.Accepts(p!.Value)).When(x => x.UnitPrice is >= 0m)
+                .WithMessage("Prețul e prea mare sau are mai mult de șase zecimale.");
             l.RuleFor(x => x.UnitPrice).NotNull().GreaterThanOrEqualTo(0m).When(x => x.SourceTrackingId is null)
                 .WithMessage("Linia manuală cere prețul cerut furnizorului.");
         });
@@ -154,6 +159,17 @@ internal sealed class SaveSupplierReturnValidator : AbstractValidator<SaveSuppli
 internal static class ReturnErrors
 {
     public static ErpException NotFound() => new(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Returul nu există.");
+
+    /// <summary>Cantitatea și prețul sunt în limite, dar rezultatul lor nu încape în coloane.</summary>
+    public static ErpException TooLarge(int line) => new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        [string.Create(CultureInfo.InvariantCulture, $"lines[{line - 1}].qty")] = ["Cantitatea sau valoarea liniei este prea mare."],
+    });
+
+    public static ErpException TotalTooLarge() => new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["lines"] = ["Valoarea totală a returului este prea mare."],
+    });
 
     public static ErpException TrackingMismatch(string message) => new(ErpErrorKind.Conflict, PurchaseReturnErrorCodes.ReturnTrackingMismatch, message);
 }

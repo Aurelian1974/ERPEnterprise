@@ -261,6 +261,33 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
         Permissions.Add(PurchasingPermissions.ReturnManual);
         Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(manual with { Lines = [new SupplierReturnLineInput(null, variant, uom, 2m, null, null, null, null)] }))).Code);
 
+        // R106: cantitatea și prețul sunt în limite, dar valoarea liniei sau a documentului nu încape în coloane: 400 pe câmp, nu eroarea de depășire a bazei.
+        async Task<string> TooLarge(params (decimal Qty, decimal Price)[] lines) =>
+            Assert.Single(Assert.IsType<ErpValidationException>(await Refused(() => Send(manual with
+            {
+                Lines = [.. lines.Select(l => new SupplierReturnLineInput(null, variant, uom, l.Qty, null, null, l.Price, null))],
+            }))).Errors).Key;
+        Assert.Equal("lines[0].qty", await TooLarge((9_999_999_999_999m, 9_999_999_999_999m)));
+        Assert.Equal("lines[1].qty", await TooLarge((1m, 1m), (10_000_000m, 1_000_000m)));
+        Assert.Equal("lines", await TooLarge((1m, 6_000_000_000_000m), (1m, 6_000_000_000_000m)));
+
+        // Aceeași cantitate și aceeași valoare încap singure; nu încap cantitatea în UM de bază (factor 3), respectiv valoarea în lei (curs 5).
+        var large = new SupplierReturnLineInput(null, variant, uom, 4_000_000_000_000m, null, null, 1m, null);
+        await Execute("""
+            INSERT INTO core.ExchangeRate (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy)
+            SELECT 'EUR', d.RateDate, 5, 1, 'BNR', 1 FROM (VALUES (CONVERT(date, @today)), (DATEADD(day, -1, CONVERT(date, @today)))) d (RateDate)
+            WHERE NOT EXISTS (SELECT 1 FROM core.ExchangeRate r WHERE r.CurrencyCode = 'EUR' AND r.RateDate = d.RateDate);
+            """, new { today = Today.ToDateTime(TimeOnly.MinValue) });
+        foreach (var refused in new[]
+        {
+            manual with { Lines = [large with { UomId = await SecondUnit(variant, 3m) }] },
+            manual with { CurrencyCode = "EUR", Lines = [large] },
+        })
+        {
+            var error = Assert.IsType<ErpValidationException>(await Refused(() => Send(refused)));
+            Assert.Equal("lines[0].qty", Assert.Single(error.Errors).Key);
+        }
+
         var saved = await Send(manual);
         var detail = await Send(new GetSupplierReturn(saved.Id));
         Assert.Equal(("RT-MAN", 9m), (detail.Header.TransactionCode, detail.Header.NetAmountRon));

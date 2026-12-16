@@ -46,6 +46,9 @@ public static class CoreApiRegistration
             // Zecimalele modulelor trecute se scriu si se citesc ca text (NET-25, DecimalText).
             json.SerializerOptions.TypeInfoResolver = System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.WithAddedModifier(
                 json.SerializerOptions.TypeInfoResolver ?? new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(), DecimalText.Apply);
+            // Un element null intr-o lista care nu il admite e 400 pe elementul lui, nu 500 (NET-10, RequiredElements).
+            json.SerializerOptions.TypeInfoResolver = System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.WithAddedModifier(
+                json.SerializerOptions.TypeInfoResolver, RequiredElements.Apply);
         });
         return services;
     }

@@ -52,6 +52,7 @@ public sealed class GenerationValidator(
     public async Task ValidateAsync(int companyId, int transactionTypeId, IReadOnlyList<GenerationPick> picks, CancellationToken ct,
         bool picksInSourceUom = false)
     {
+        EnsureSizes(picks);
         var transaction = await RequireUsableAsync(companyId, transactionTypeId, ct).ConfigureAwait(false);
         if (transaction.Mode == TransactionMode.Manual)
         {
@@ -130,6 +131,30 @@ public sealed class GenerationValidator(
                     $"Din linia {Describe(line.First())} se pot prelua cel mult {max.ToString("0.######", CultureInfo.InvariantCulture)}; s-au cerut " +
                     $"{total.ToString("0.######", CultureInfo.InvariantCulture)}.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Alegerile se aduna aici si se inmultesc in handler-ele modulelor: una uriasa ar depasi tipul decimal (500 in loc de 400, NET-10). Numarul de
+    /// zecimale nu se limiteaza: maximul preluabil, cu toleranta, poate avea mai multe decat coloana.
+    /// </summary>
+    private static void EnsureSizes(IReadOnlyList<GenerationPick> picks)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        for (var i = 0; i < picks.Count; i++)
+        {
+            foreach (var (field, value) in new[] { ("qty", picks[i].Qty), ("amount", picks[i].Amount), ("amountRon", picks[i].AmountRon) })
+            {
+                if (value is { } number && !PreviewLimits.Fits(number))
+                {
+                    errors[$"picks[{i.ToString(CultureInfo.InvariantCulture)}].{field}"] = ["Valoarea de preluat este prea mare."];
+                }
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ErpValidationException(errors);
         }
     }
 

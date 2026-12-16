@@ -420,3 +420,25 @@ public static class FakePartnerServices
             throw new NotSupportedException();
     }
 }
+
+/// <summary>O cerere cu liste, ca a documentelor: validatorul citeste fiecare element, deci unul null ar da 500 (NET-10, R104).</summary>
+[Module("Core")]
+[AuthenticatedUser]
+public sealed record LinesProbe(IReadOnlyList<LineProbe> Lines, IReadOnlyList<string>? Codes = null, IReadOnlyList<string?>? Notes = null) : IQuery<int>;
+
+public sealed record LineProbe(decimal Qty, LineProbe[]? Lots = null);
+
+public sealed class LinesProbeValidator : AbstractValidator<LinesProbe>
+{
+    public LinesProbeValidator()
+    {
+        RuleFor(x => x.Lines).NotEmpty();
+        RuleForEach(x => x.Lines).Must(l => l.Qty > 0m && (l.Lots ?? []).All(t => t.Qty > 0m));
+        RuleForEach(x => x.Codes).Must(c => c.Length > 0);
+    }
+}
+
+public sealed class LinesProbeHandler : IQueryHandler<LinesProbe, int>
+{
+    public Task<int> Handle(LinesProbe request, CancellationToken cancellationToken) => Task.FromResult(request.Lines.Count);
+}

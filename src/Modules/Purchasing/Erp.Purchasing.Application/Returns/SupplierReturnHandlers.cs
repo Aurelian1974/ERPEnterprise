@@ -104,8 +104,20 @@ public sealed class SupplierReturnBuilder(ISupplierReturnStore store, IPurchaseO
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var price = input.UnitPrice ?? 0m;
         var net = precision.RoundAmount(input.Qty * price, info);
+        var qtyBase = precision.RoundQuantity(input.Qty * factor, info);
+        // Fiecare treaptă se verifică înaintea celei următoare: plafonul ține și înmulțirile următoare, și totalul, în tipul decimal și în coloane.
+        if (!PreviewLimits.Fits(net) || !PreviewLimits.Fits(qtyBase))
+        {
+            throw ReturnErrors.TooLarge(lineNumber);
+        }
+
         var netRon = currency == "RON" ? net : precision.RoundAmount(net * rate, info);
-        return new ReturnLineSave(lineNumber, input.ItemVariantId, item.UomId, factor, input.Qty, precision.RoundQuantity(input.Qty * factor, info), input.LotId, null,
+        if (!PreviewLimits.Fits(netRon))
+        {
+            throw ReturnErrors.TooLarge(lineNumber);
+        }
+
+        return new ReturnLineSave(lineNumber, input.ItemVariantId, item.UomId, factor, input.Qty, qtyBase, input.LotId, null,
             input.SerialId, null, null, null, price, 0m, vatRateId, net, netRon, precision.RoundAmount(netRon * vatPercent / 100m, info), null, null, null, null);
     }
 
@@ -240,6 +252,11 @@ internal sealed class SaveSupplierReturnHandler(ISupplierReturnStore store, Supp
         var save = SupplierReturnBuilder.Totals(new ReturnSave(request.Id, transaction.Id, partnerId, existing?.Header.DepotId, request.WarehouseId, request.ReturnDate, currency,
             rate, request.ReasonId, request.Reason?.Trim(), request.ExpectCreditNote, request.TransportUit?.Trim(), request.VehicleNo?.Trim(), request.DriverName?.Trim(),
             request.Notes?.Trim(), 0m, 0m, 0m, 0m, lines, request.RowVersion));
+        if (!PreviewLimits.Fits(save.NetAmount) || !PreviewLimits.Fits(save.NetAmountRon))
+        {
+            throw ReturnErrors.TotalTooLarge();
+        }
+
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
 
         var dest = new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierReturn, written.Id);
