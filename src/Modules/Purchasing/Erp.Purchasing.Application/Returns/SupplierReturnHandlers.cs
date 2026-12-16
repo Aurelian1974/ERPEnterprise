@@ -30,6 +30,9 @@ internal sealed class GetSupplierReturnHandler(ISupplierReturnStore store, Recei
 /// <summary>Liniile returului calculate din NIR sau introduse (SP-13): cantitatea în UM-ul liniei, valorile rotunjite prin IPrecisionService, costul impus din NIR.</summary>
 public sealed class SupplierReturnBuilder(ISupplierReturnStore store, IPurchaseOrderStore orders, IPrecisionService precision, ICurrentContext context)
 {
+    /// <summary>Cât se pot aduna rotunjirile la șase zecimale ale loturilor și ale retururilor unei linii (până la zece unități ale ultimei zecimale).</summary>
+    private const decimal RoundingSlack = 0.00001m;
+
     /// <summary>Împarte cantitatea aleasă dintr-o linie de NIR pe loturile ei, în ordine, din ce n-a fost încă returnat; ce nu încape e 53318.</summary>
     public static IReadOnlyList<(ReturnReceiptLine Row, decimal QtyBase)> Allocate(IReadOnlyList<ReturnReceiptLine> rows, long lineId, decimal qtyBase)
     {
@@ -61,6 +64,16 @@ public sealed class SupplierReturnBuilder(ISupplierReturnStore store, IPurchaseO
     /// politica de precizie a firmei are mai puține zecimale și ar face returul integral mai mare sau mai mic decât ce a intrat.
     /// </summary>
     public static decimal ToBase(ReturnReceiptLine row, decimal qty) => decimal.Round(qty * row.UomFactor, 6, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Cantitatea de bază a unei cereri: chiar restul, când conversia diferă de el numai prin rotunjirile de la a șasea zecimală, altfel conversia. Restul poartă aceste
+    /// diferențe (ultimul lot al liniei, retururile anterioare); fără el, un retur integral ar fi refuzat sau ar lăsa 0,000001 în stoc.
+    /// </summary>
+    public static decimal ToBase(ReturnReceiptLine row, decimal qty, decimal left)
+    {
+        var converted = ToBase(row, qty);
+        return left > 0m && Math.Abs(converted - left) <= RoundingSlack ? left : converted;
+    }
 
     public async Task<ReturnLineSave> FromReceiptAsync(short lineNumber, ReturnReceiptLine row, decimal qtyBase, CancellationToken ct)
     {
@@ -135,7 +148,13 @@ internal sealed class GenerateSupplierReturnHandler(ISupplierReturnStore store, 
         var lines = new List<ReturnLineSave>();
         foreach (var (lineId, qty) in picks)
         {
-            var qtyBase = request.QtyInReceiptUom ? SupplierReturnBuilder.ToBase(rows.First(r => r.LineId == lineId), qty) : qty;
+            var qtyBase = qty;
+            if (request.QtyInReceiptUom)
+            {
+                var lots = rows.Where(r => r.LineId == lineId).ToList();
+                qtyBase = SupplierReturnBuilder.ToBase(lots[0], qty, lots.Sum(r => Math.Max(0m, r.TrackingQtyBase - r.ReturnedBase)));
+            }
+
             foreach (var (row, part) in SupplierReturnBuilder.Allocate(rows, lineId, qtyBase))
             {
                 lines.Add(await builder.FromReceiptAsync((short)(lines.Count + 1), row, part, cancellationToken).ConfigureAwait(false));
@@ -201,7 +220,9 @@ internal sealed class SaveSupplierReturnHandler(ISupplierReturnStore store, Supp
                 // Cantitatea deja returnată din rând o include pe a acestei ciorne; se scade, ca rândul să poată fi păstrat sau mărit până la cât a intrat.
                 var own = existing!.Lines.Where(l => l.SourceTrackingId == trackingId).Sum(l => l.QtyBase);
                 var adjusted = row with { ReturnedBase = row.ReturnedBase - own };
-                var qtyBase = SupplierReturnBuilder.ToBase(row, input.Qty);
+                // Cantitatea neschimbată își păstrează baza; cea nouă e tot restul lotului sau conversia.
+                var qtyBase = existing.Lines.FirstOrDefault(l => l.SourceTrackingId == trackingId && l.Qty == input.Qty)?.QtyBase
+                    ?? SupplierReturnBuilder.ToBase(row, input.Qty, adjusted.TrackingQtyBase - adjusted.ReturnedBase);
                 if (qtyBase > adjusted.TrackingQtyBase - adjusted.ReturnedBase)
                 {
                     throw ReturnErrors.TrackingMismatch($"Linia {number}: cantitatea depășește ce a rămas nereturnat din lotul NIR-ului {row.ReceiptNumber}.");

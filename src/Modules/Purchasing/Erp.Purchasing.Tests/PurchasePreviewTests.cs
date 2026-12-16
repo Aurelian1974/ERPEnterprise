@@ -43,6 +43,21 @@ public sealed class PurchasePreviewTests
         Assert.Equal(accepted, result.IsValid);
     }
 
+    /// <summary>R105: restul se ia întreg numai când diferă de conversie prin rotunjiri; altfel cantitatea cerută rămâne cea cerută.</summary>
+    [Theory]
+    [InlineData("0.333333", "0.5", "0.166666", "0.166666")]
+    [InlineData("0.333331", "0.4", "0.133333", "0.133333")]
+    [InlineData("0.000453", "0.5", "0.000226", "0.000226")]
+    [InlineData("10000", "1", "10004", "10000")]
+    [InlineData("1", "2", "1", "2")]
+    [InlineData("1", "2", "0", "2")]
+    public void A_return_takes_the_rest_only_when_it_differs_by_rounding(string factor, string qty, string left, string expected)
+    {
+        static decimal Parse(string text) => decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var row = (ReturnReceiptLine)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ReturnReceiptLine)) with { UomFactor = Parse(factor) };
+        Assert.Equal(Parse(expected), SupplierReturnBuilder.ToBase(row, Parse(qty), Parse(left)));
+    }
+
     [Fact]
     public async Task Request_value_rounds_each_line()
     {

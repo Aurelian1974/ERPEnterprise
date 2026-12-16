@@ -169,6 +169,17 @@ BEGIN
         ExpiryDate date '$.ExpiryDate', SerialNo nvarchar(100) '$.SerialNo', Gs1Raw nvarchar(200) '$.Gs1Raw') AS t
     WHERE g.AcceptedQty > 0 AND t.Qty > 0;
 
+    -- Fiecare lot se rotunjeste separat, deci suma lor poate diferi la a sasea zecimala de cantitatea de baza a liniei; diferenta se pune pe ultimul lot (hotarat de
+    -- Aurelian, 16.12.2026, R105), ca linia, stocul si returul sa aiba aceeasi cantitate. Numai cand loturile acopera toata cantitatea acceptata; altfel lipsa ramane
+    -- vizibila si o refuza validarea.
+    UPDATE t
+    SET QtyBase = t.QtyBase + s.Diff
+    FROM purch.GoodsReceiptLine AS g
+    CROSS APPLY (SELECT g.AcceptedQtyBase - SUM(x.QtyBase) AS Diff, SUM(x.Qty) AS Qty, MAX(x.Seq) AS LastSeq
+                 FROM purch.GoodsReceiptLineTracking AS x WHERE x.LineId = g.Id) AS s
+    JOIN purch.GoodsReceiptLineTracking AS t ON t.LineId = g.Id AND t.Seq = s.LastSeq
+    WHERE g.ReceiptId = @Id AND s.Qty = g.AcceptedQty AND s.Diff <> 0 AND t.QtyBase + s.Diff > 0;
+
     INSERT INTO purch.GoodsReceiptLineTracking (LineId, Seq, Qty, QtyBase)
     SELECT g.Id, 1, g.AcceptedQty, g.AcceptedQtyBase
     FROM purch.GoodsReceiptLine AS g

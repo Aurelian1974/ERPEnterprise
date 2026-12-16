@@ -76,6 +76,88 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
             new GenerateSupplierReturn(rtNir, [ReceiptPick(receipt, 0.01m)], Today, null, "Prea mult", QtyInReceiptUom: true)))).Code);
     }
 
+    /// <summary>R105: două loturi de 0,4 cu factorul 0,333331 dau 2 × 0,133332, iar linia 0,266665; diferența stă pe ultimul lot, deci stocul și returul integral se potrivesc.</summary>
+    [Theory]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    [InlineData("0.333331", "0.133332", "0.133333")]
+    [InlineData("0.333334", "0.133334", "0.133333")]
+    public async Task The_rounding_difference_of_the_lots_goes_to_the_last_one(string factorText, string firstText, string lastText)
+    {
+        static decimal Parse(string text) => decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var (factor, first, last) = (Parse(factorText), Parse(firstText), Parse(lastText));
+        var (variant, _) = await NewStockItem(TrackingMode.Lot);
+        var (supplier, warehouse) = (await NewSupplier(), await NewWarehouse());
+        var received = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), supplier, null, warehouse, Today, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
+            [new GoodsReceiptLineInput(null, variant, await SecondUnit(variant, factor), 0.8m, 0m, 100m, null, null, null, null, false, null, null,
+                [new ReceiptTrackingInput(1, 0.4m, "L1", null, null, null, null), new ReceiptTrackingInput(2, 0.4m, "L2", null, null, null, null)])], null));
+        await Send(new ValidateGoodsReceipt(received.Id));
+        var receipt = await Send(new GetGoodsReceipt(received.Id));
+        Assert.Equal([first, last], receipt.Tracking.OrderBy(t => t.Seq).Select(t => t.QtyBase));
+        Assert.Equal(first + last, receipt.Lines[0].AcceptedQtyBase);
+        Assert.Equal(first + last, await Query<decimal>("SELECT SUM(QtyOnHand) FROM inv.Stock WHERE WarehouseId = @warehouse AND ItemVariantId = @variant", new { warehouse, variant }));
+
+        var saved = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 0.8m)], Today, null, "Retur integral", QtyInReceiptUom: true));
+        var draft = await Send(new GetSupplierReturn(saved.Id));
+        Assert.Equal([(first, 0.4m), (last, 0.4m)], draft.Lines.OrderBy(l => l.LineNumber).Select(l => (l.QtyBase, l.Qty)));
+
+        // Ciorna salvată din nou fără schimbări păstrează și diferența de pe ultimul lot.
+        var h = draft.Header;
+        await Send(new SaveSupplierReturn(saved.Id, null, h.PartnerId, h.WarehouseId, h.ReturnDate, null, null, "Retur integral", true, null, null, null, null,
+            [.. draft.Lines.Select(l => new SupplierReturnLineInput(l.SourceTrackingId, variant, null, l.Qty, null, null, null, null))], h.RowVersion));
+        draft = await Send(new GetSupplierReturn(saved.Id));
+        Assert.Equal(first + last, draft.Lines.Sum(l => l.QtyBase));
+
+        // Ultimul lot micșorat, apoi mărit la loc până la tot ce a intrat: nici refuz, nici 0,000001 rămas.
+        foreach (var qty in new[] { 0.3m, 0.4m })
+        {
+            await Send(new SaveSupplierReturn(saved.Id, null, h.PartnerId, h.WarehouseId, h.ReturnDate, null, null, "Retur integral", true, null, null, null, null,
+                [.. draft.Lines.Select(l => new SupplierReturnLineInput(l.SourceTrackingId, variant, null, l.LineNumber == 2 ? qty : l.Qty, null, null, null, null))],
+                draft.Header.RowVersion));
+            draft = await Send(new GetSupplierReturn(saved.Id));
+        }
+
+        Assert.Equal([first, last], draft.Lines.OrderBy(l => l.LineNumber).Select(l => l.QtyBase));
+        await Send(new ValidateSupplierReturn(saved.Id));
+        Assert.Equal(0m, await Query<decimal>("SELECT SUM(QtyOnHand) FROM inv.Stock WHERE WarehouseId = @warehouse AND ItemVariantId = @variant", new { warehouse, variant }));
+    }
+
+    /// <summary>Două retururi de câte 0,5 cu factorul 0,333333 se rotunjesc la 0,166667 fiecare; al doilea ia restul, nu e refuzat pentru 0,000001.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public async Task A_second_partial_return_takes_exactly_the_rest_of_the_line()
+    {
+        var (variant, _) = await NewStockItem();
+        var received = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), await NewSupplier(), null, await NewWarehouse(), Today, null, SupplierDocKind.DeliveryNote,
+            Unique("AV "), Today, null,
+            [new GoodsReceiptLineInput(null, variant, await SecondUnit(variant, 0.333333m), 1m, 0m, 100m, null, null, null, null, false, null, null, null)], null));
+        await Send(new ValidateGoodsReceipt(received.Id));
+        var receipt = await Send(new GetGoodsReceipt(received.Id));
+        var rtNir = await TransactionId("RT-NIR");
+        var bases = new List<(decimal, decimal)>();
+        for (var i = 0; i < 2; i++)
+        {
+            var part = await Send(new GenerateSupplierReturn(rtNir, [ReceiptPick(receipt, 0.5m)], Today, null, "Retur pe jumătate", QtyInReceiptUom: true));
+            var line = Assert.Single((await Send(new GetSupplierReturn(part.Id))).Lines);
+            bases.Add((line.QtyBase, line.NetAmountRon));
+        }
+
+        Assert.Equal([(0.166667m, 50m), (0.166666m, 50m)], bases);
+    }
+
+    /// <summary>Loturile care nu acoperă cantitatea acceptată rămân cum au fost scrise: lipsa nu se ascunde în ultimul lot, iar validarea o refuză.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public async Task Lots_that_do_not_cover_the_accepted_quantity_are_not_topped_up()
+    {
+        var (variant, uom) = await NewStockItem(TrackingMode.Lot);
+        var received = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), await NewSupplier(), null, await NewWarehouse(), Today, null, SupplierDocKind.DeliveryNote,
+            Unique("AV "), Today, null,
+            [new GoodsReceiptLineInput(null, variant, uom, 10m, 0m, 5m, null, null, null, null, false, null, null,
+                [new ReceiptTrackingInput(1, 4m, "L1", null, null, null, null), new ReceiptTrackingInput(2, 5m, "L2", null, null, null, null)])], null));
+        Assert.Equal([4m, 5m], (await Send(new GetGoodsReceipt(received.Id))).Tracking.OrderBy(t => t.Seq).Select(t => t.QtyBase));
+        Assert.Equal(PurchaseReceiptErrorCodes.ReceiptTrackingIncomplete, (await Refused(() => Send(new ValidateGoodsReceipt(received.Id)))).Code);
+    }
+
     [Fact]
     [Trait("Criteriu", "02.04-A4-A9")]
     public async Task A_quantity_typed_in_the_receipt_unit_is_converted_by_the_server()
