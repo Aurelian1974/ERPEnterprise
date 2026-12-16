@@ -50,7 +50,7 @@ public sealed record GetPendingAssetIntakes(byte? Kind = null) : IQuery<IReadOnl
 public sealed record GenerateAssetIntakesFromInvoices(int TransactionTypeId, IReadOnlyList<PendingAssetLineInput> Lines, DateOnly? DocumentDate = null,
     bool CommissionImmediately = false, string? SourceDocumentType = null)
     : GenerateFromSourcesCommand<GeneratedIntakes>(TransactionTypeId,
-        [.. (Lines ?? []).Select(l => new GenerationPick(SourceDocumentType ?? FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Pieces, null, null))]);
+        [.. (Lines ?? []).Where(l => l is not null).Select(l => new GenerationPick(SourceDocumentType ?? FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Pieces, null, null))]);
 
 /// <summary>„Nu e imobilizare” (M2 3.3): linia de mijloc fix nepreluata trece, cu motivul, pe cheltuiala (A5, ImobilizareReincadrata).</summary>
 [Module(FixedAssetsModule.Code)]

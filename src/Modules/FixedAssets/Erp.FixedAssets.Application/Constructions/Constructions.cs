@@ -161,7 +161,7 @@ public sealed record AddConstructionInterest(long ConstructionId, DateOnly CostD
 [Audited("FixedAssets.Construction.AddInvoices")]
 public sealed record AddInvoicesToConstruction(long ConstructionId, int TransactionTypeId, IReadOnlyList<ConstructionInvoicePick> Lines)
     : GenerateFromSourcesCommand<ConstructionCostsAdded>(TransactionTypeId,
-        [.. (Lines ?? []).Select(l => new GenerationPick(FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Qty, null, null))]);
+        [.. (Lines ?? []).Where(l => l is not null).Select(l => new GenerationPick(FixedAssetBehaviors.SupplierInvoice, l.InvoiceId, l.InvoiceLineId, l.Qty, null, null))]);
 
 /// <summary>
 /// „Adauga la investitie” (INC-BC, M2 3.5, pasul M2.5b): liniile de investitie ale bonurilor de consum validate, pe grupul CIP_IN. Proiectul liniei e al investitiei
@@ -172,7 +172,7 @@ public sealed record AddInvoicesToConstruction(long ConstructionId, int Transact
 [Audited("FixedAssets.Construction.AddStockIssues")]
 public sealed record AddStockIssuesToConstruction(long ConstructionId, int TransactionTypeId, IReadOnlyList<ConstructionStockIssuePick> Lines)
     : GenerateFromSourcesCommand<ConstructionCostsAdded>(TransactionTypeId,
-        [.. (Lines ?? []).Select(l => new GenerationPick(FixedAssetBehaviors.StockIssue, l.DocumentId, l.LineId, l.Qty, null, null))]);
+        [.. (Lines ?? []).Where(l => l is not null).Select(l => new GenerationPick(FixedAssetBehaviors.StockIssue, l.DocumentId, l.LineId, l.Qty, null, null))]);
 
 /// <summary>Storneaza un cost: factura redevine de adaugat, manopera primeste nota de storno; refuzat daca valoarea e deja decontata (65106).</summary>
 [Module(FixedAssetsModule.Code)]

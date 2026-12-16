@@ -71,9 +71,9 @@ public sealed class ErpExceptionHandler(
     /// </summary>
     internal static ErpException Unreadable(BadHttpRequestException bad)
     {
-        if (bad.InnerException is NullElementException empty)
+        if (bad.InnerException is RequiredValueException missing)
         {
-            return new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { [empty.Field] = ["Lista are un element gol."] });
+            return new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { [missing.Field] = [missing.UserMessage] });
         }
 
         if (bad.InnerException is System.Text.Json.JsonException { Path: { Length: > 2 } path } && path.StartsWith("$.", StringComparison.Ordinal))

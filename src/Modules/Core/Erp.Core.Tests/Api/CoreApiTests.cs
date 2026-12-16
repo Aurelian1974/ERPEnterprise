@@ -212,16 +212,21 @@ public sealed class CoreApiTests
         }
     }
 
-    /// <summary>R104: un element null intr-o lista care nu il admite e o cerere gresita, legata de campul ei, nu o eroare neprevazuta.</summary>
+    /// <summary>R104, R110: elementul null, lista sau obiectul obligatoriu lipsa fac o cerere gresita, legata de campul ei, nu o eroare neprevazuta.</summary>
     [Theory]
     [Trait("Criteriu", "NET-10")]
     [InlineData("{\"lines\":[null]}", "lines[0]")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"},null]}", "lines[1]")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"},{\"qty\":\"1\",\"lots\":[{\"qty\":\"1\"},null]}]}", "lines[1].lots[1]")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\",null]}", "codes[1]")]
+    [InlineData("{\"lines\":null}", "lines")]
+    [InlineData("{}", "lines")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":{\"qty\":\"1\"}}}", "header.ids")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":null,\"ids\":[1]}}", "header.line")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":{\"qty\":\"1\"},\"ids\":[]}}", null)]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\"],\"notes\":[null]}", null)]
     [InlineData("{\"lines\":[{\"qty\":\"1\",\"lots\":null}],\"codes\":null}", null)]
-    public async Task A_null_element_of_a_list_is_400_on_its_field(string json, string? field)
+    public async Task A_missing_required_value_is_400_on_its_field(string json, string? field)
     {
         var (client, _) = await StartAsync();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/test/lines")

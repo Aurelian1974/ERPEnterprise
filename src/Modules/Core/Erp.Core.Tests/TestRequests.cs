@@ -421,10 +421,13 @@ public static class FakePartnerServices
     }
 }
 
-/// <summary>O cerere cu liste, ca a documentelor: validatorul citeste fiecare element, deci unul null ar da 500 (NET-10, R104).</summary>
+/// <summary>O cerere cu liste, ca a documentelor: validatorul citeste fiecare element, deci unul null sau o lista lipsa ar da 500 (NET-10, R104, R110).</summary>
 [Module("Core")]
 [AuthenticatedUser]
-public sealed record LinesProbe(IReadOnlyList<LineProbe> Lines, IReadOnlyList<string>? Codes = null, IReadOnlyList<string?>? Notes = null) : IQuery<int>;
+public sealed record LinesProbe(IReadOnlyList<LineProbe> Lines, IReadOnlyList<string>? Codes = null, IReadOnlyList<string?>? Notes = null,
+    HeaderProbe? Header = null) : IQuery<int>;
+
+public sealed record HeaderProbe(LineProbe Line, IReadOnlyList<long> Ids);
 
 public sealed record LineProbe(decimal Qty, LineProbe[]? Lots = null);
 
@@ -434,6 +437,8 @@ public sealed class LinesProbeValidator : AbstractValidator<LinesProbe>
     {
         RuleFor(x => x.Lines).NotEmpty();
         RuleForEach(x => x.Lines).Must(l => l.Qty > 0m && (l.Lots ?? []).All(t => t.Qty > 0m));
+        RuleFor(x => x.Lines.Count).LessThan(100);
+        RuleFor(x => x.Header!.Ids.Count).LessThan(100).When(x => x.Header is not null);
         RuleForEach(x => x.Codes).Must(c => c.Length > 0);
     }
 }
