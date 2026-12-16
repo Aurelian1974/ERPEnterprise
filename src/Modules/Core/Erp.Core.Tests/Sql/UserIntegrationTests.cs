@@ -86,8 +86,12 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
     private async Task<T> Use<TService, T>(Func<TService, Task<T>> action) where TService : notnull
     {
         using var provider = Services(null, null);
-        using var scope = provider.CreateScope();
-        return await action(scope.ServiceProvider.GetRequiredService<TService>());
+        await using var scope = provider.CreateAsyncScope();
+        var unit = scope.ServiceProvider.GetRequiredService<Erp.Core.Application.Abstractions.IUnitOfWork>();
+        await unit.BeginAsync(Ct);
+        var result = await action(scope.ServiceProvider.GetRequiredService<TService>());
+        await unit.CommitAsync(Ct);
+        return result;
     }
 
     /// <summary>La nivelul instalarii (X-Company-Id: 0): rolurile si drepturile pe toate firmele (revizia CFG-09).</summary>

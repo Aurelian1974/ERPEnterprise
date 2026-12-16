@@ -28,7 +28,7 @@ SQL: `core.usp_User_Save`, `core.usp_UserRoleAssignment_Save`, `core.usp_User_Ge
 
 ## Rămase (decizie sau alt ecran)
 
-- [ ] **Securitate, CFG — Roluri:** `SaveUserPermissionOverrides` și `SaveRole` (`Core.Role.Manage`) au aceeași problemă de arie (excepții pe toate firmele, roluri ale instalării modificate de un manager de roluri al unei firme). Se tratează la tab-ul Roluri.
+- [x] **Securitate, CFG — Roluri:** `SaveUserPermissionOverrides` și `SaveRole` (`Core.Role.Manage`) aveau aceeași problemă de arie (excepții pe toate firmele, roluri ale instalării modificate de un manager de roluri al unei firme). Tratat la tab-ul Roluri, în revizia [CFG-09](CFG-09.md) (`CompanyScope.EnsureInstallation`, testul `Roles_and_all_company_overrides_are_managed_only_at_installation_level`); bifat aici la 16.12.2026.
 
 ## Verificare
 

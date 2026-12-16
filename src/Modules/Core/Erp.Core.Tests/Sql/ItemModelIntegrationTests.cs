@@ -201,16 +201,7 @@ public sealed partial class PartnerIntegrationTests
         Assert.Contains(variants, v => v.Axis1ValueId is null);
     }
 
-    private async Task<T> InTransaction<TService, T>(Func<TService, Task<T>> action) where TService : notnull
-    {
-        using var provider = Services(null, []);
-        await using var scope = provider.CreateAsyncScope();
-        var unit = scope.ServiceProvider.GetRequiredService<Erp.Core.Application.Abstractions.IUnitOfWork>();
-        await unit.BeginAsync(Ct);
-        var result = await action(scope.ServiceProvider.GetRequiredService<TService>());
-        await unit.CommitAsync(Ct);
-        return result;
-    }
+    private Task<T> InTransaction<TService, T>(Func<TService, Task<T>> action) where TService : notnull => Use(action);
 
     private Task<EnsuredVariant> Ensure(int itemId, int? v1, int? v2, int? v3) =>
         Use<IItemVariantService, EnsuredVariant>(service => service.EnsureAsync(itemId, v1, v2, v3, Ct));

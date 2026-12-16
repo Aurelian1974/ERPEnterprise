@@ -44,7 +44,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | R70 | `eslint.config.js` ia regulile din `recommendedTypeChecked` prin ultimul element al setului: de legat de numele configurării, nu de poziție | Standarde §7 (T11) | Făcut (G7, 15.12.2026) |
 | R71 | `prepare-review.ps1` rulează din nou compilarea și testele pe care le rulează și `eod.ps1` (timpul unui pas cu cod crește cu durata lor) | Standarde §7 (T9) | De făcut |
 | R72 | Proba agentului de revizuire, cazurile neprobate: un defect fără model corect alături, `NET-14`, o migrare, un diff mare, o excepție cu motiv slab | Standarde §7 (T10) | De făcut |
-| R73 | `core.usp_ItemVariant_Generate` e probată numai prin comandă; ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție | Standarde §7 (T4b) | De făcut |
+| R73 | `core.usp_ItemVariant_Generate` e probată numai prin comandă; ajutorul `Use` din testele Nucleului apelează serviciile fără tranzacție | Standarde §7 (T4b) | Făcut (G15, 16.12.2026: `Use` rulează în tranzacție; procedura are un singur apelant, comanda, care rulează în tranzacția pipeline-ului) |
 | R74 | Regulile `SEC` nu au nicio sursă citită în bibliografie (OWASP are numai pagina de SQL injection) | Standarde §7 (T5) | De făcut |
 | R75 | Row-Level Security ca a doua plasă și mecanismul de criptare din `SP-20`: de tratat în documentul 06 Securitate | Standarde §7 (T4) | De făcut |
 
@@ -54,7 +54,7 @@ Lista unică a tot ce a rămas de făcut în proiect, strânsă la cererea lui A
 | --- | --- | --- | --- |
 | R13 | Regenerarea codurilor de rezervă fără dezactivarea 2FA | Revizia ecranelor, AUTH și GEN-02 | Făcut (G13, 16.12.2026; de revăzut de Aurelian: se cer și parola, și codul TOTP) |
 | R14 | Recuperarea parolei prin e-mail (link valabil 30 de minute) | Revizia ecranelor, AUTH-05 | De făcut |
-| R15 | `SaveUserPermissionOverrides` și `SaveRole`: aria (excepții pe toate firmele și roluri ale instalării modificate de managerul de roluri al unei firme) | Revizia ecranelor, ADM-02 | De făcut |
+| R15 | `SaveUserPermissionOverrides` și `SaveRole`: aria (excepții pe toate firmele și roluri ale instalării modificate de managerul de roluri al unei firme) | Revizia ecranelor, ADM-02 | Făcut (era deja în cod din revizia CFG-09, cu test; constatat și bifat în ADM-02 la 16.12.2026) |
 | R16 | Domeniul atribuirii de rol (`DimensionScope`) aplicat în `HttpCurrentContext`; vederea responsabilului de loc din Mijloace fixe restrânsă la locațiile lui | Nucleu §5.4; Mijloace fixe §5.5 | De făcut |
 | R17 | `IPartnerExposureProvider` real: soldul din Finanțe și comenzile deschise din Vânzări la limita de credit | Nucleu §5.4 | De făcut |
 | R18 | Notificările pentru bunul terților negăsit și pentru confirmarea anuală; consumatorii evenimentelor de inventariere MF | Nucleu §5.4; Mijloace fixe §5.5 | De făcut |

@@ -78,12 +78,17 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
         return await scope.ServiceProvider.GetRequiredService<ISender>().Send(request, Ct);
     }
 
-    /// <summary>Un serviciu al Nucleului (de exemplu IMasterDataBlockCheck), cu acelasi context ca Send.</summary>
+    /// <summary>Un serviciu al Nucleului (de exemplu IMasterDataBlockCheck), cu acelasi context ca Send, in tranzactia lui: in aplicatie
+    /// serviciile ruleaza mereu in tranzactia pipeline-ului sau a dispecerului, deci si ramurile lor cu eroare se probeaza asa.</summary>
     private async Task<T> Use<TService, T>(Func<TService, Task<T>> action) where TService : notnull
     {
         using var provider = Services(null, []);
-        using var scope = provider.CreateScope();
-        return await action(scope.ServiceProvider.GetRequiredService<TService>());
+        await using var scope = provider.CreateAsyncScope();
+        var unit = scope.ServiceProvider.GetRequiredService<Erp.Core.Application.Abstractions.IUnitOfWork>();
+        await unit.BeginAsync(Ct);
+        var result = await action(scope.ServiceProvider.GetRequiredService<TService>());
+        await unit.CommitAsync(Ct);
+        return result;
     }
 
     private ServiceProvider Services(int? companyId, string[] without)
