@@ -22,6 +22,6 @@ public sealed class RecordSupplierInvoicePayment(IDbSession session) : IIntegrat
 
         await session.Connection.ExecuteAsync(new CommandDefinition("purch.usp_SupplierInvoice_SetPaid",
             new { InvoiceId = evt.SourceDocumentId, PaidAt = evt.IsReopened || evt.ClosedAt is not { } paid ? (DateTime?)null : paid.ToDateTime(TimeOnly.MinValue) },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            session.RequireTransaction(), commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
     }
 }

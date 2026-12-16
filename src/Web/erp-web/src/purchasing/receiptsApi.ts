@@ -71,10 +71,11 @@ export const receiptKeys = {
   note: (id: number) => ['purchasing', 'delivery-notes', 'detail', id] as const,
 };
 
-export function useReceipts() {
+export function useReceipts(status?: number) {
   return useQuery({
-    queryKey: receiptKeys.list('all'),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/receipts', { signal })),
+    queryKey: receiptKeys.list(status === undefined ? 'all' : `status-${status}`),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/receipts', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
   });
 }
 

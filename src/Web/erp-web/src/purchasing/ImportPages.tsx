@@ -13,6 +13,7 @@ import { moneyText } from './ordersApi';
 import { fileToBase64, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { invoiceKeys } from './invoicesApi';
+import { CostLinesPicker, DeclarationSelect, ReceiptsPicker, toggled } from './CostPickers';
 import { CustomsEditForm, InvoiceTradeForm } from './ImportForms';
 import {
   BASIS_LABEL,
@@ -439,23 +440,29 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
   );
 }
 
+/** Componentele pe care le poate purta o linie de cost (1 e valoarea mărfii, a liniilor NIR-ului). */
+const COST_COMPONENTS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
+const DEFAULT_COMPONENT = 9;
+
 /** a6-02: structura costului NIR-ului (componentele pe linii) și aplicarea costurilor de import pe ciornă. */
 export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; draft: boolean }) {
   const costs = useReceiptCosts(receiptId);
   const permissions = useCurrentUser().data?.permissions ?? [];
   const { error, busy, run } = useAction();
-  const [declarationId, setDeclarationId] = useState('');
-  const [costLines, setCostLines] = useState('');
+  const [declarationId, setDeclarationId] = useState<number | undefined>();
+  const [invoiceId, setInvoiceId] = useState<number | undefined>();
+  // Linia de cost aleasă și componenta ei; rămân alese și la schimbarea facturii (costurile pot veni din mai multe facturi).
+  const [picks, setPicks] = useState<ReadonlyMap<number, number>>(new Map());
   const rows = costs.data ?? [];
   const byComponent = new Map<number, string>();
   for (const r of rows) byComponent.set(r.component, sumAmounts([byComponent.get(r.component), r.amountRon]));
   if (rows.length === 0 && !(draft && permissions.includes('Purch.Receipt.Edit'))) return null;
-  const picks = costLines
-    .split(/[\s,;]+/)
-    .filter((x) => x !== '')
-    .map((x) => {
-      const [line, component] = x.split(':');
-      return { invoiceLineId: Number(line), component: Number(component ?? 9) };
+  const setPick = (lineId: number, component: number | undefined) =>
+    setPicks((current) => {
+      const next = new Map(current);
+      if (component === undefined) next.delete(lineId);
+      else next.set(lineId, component);
+      return next;
     });
   return (
     <section className="card" aria-label={t('purch.cost.title')}>
@@ -486,25 +493,51 @@ export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; dra
         </table>
       )}
       {draft && permissions.includes('Purch.Receipt.Edit') && (
-        <div className="actions">
-          <input
-            aria-label={t('purch.cost.declaration')}
-            placeholder={t('purch.cost.declaration')}
-            value={declarationId}
-            onChange={(e) => setDeclarationId(e.target.value)}
+        <>
+          <div className="form-grid">
+            <DeclarationSelect value={declarationId} onChange={setDeclarationId} />
+          </div>
+          <CostLinesPicker
+            invoiceId={invoiceId}
+            onInvoice={setInvoiceId}
+            picked={new Set(picks.keys())}
+            onToggle={(lineId) => setPick(lineId, picks.has(lineId) ? undefined : DEFAULT_COMPONENT)}
+            extra={(line) => (
+              <select
+                aria-label={t('purch.cost.componentOf', { line: line.lineNumber })}
+                value={picks.get(line.id) ?? DEFAULT_COMPONENT}
+                onChange={(e) => setPick(line.id, Number(e.target.value))}
+              >
+                {COST_COMPONENTS.map((c) => (
+                  <option key={c} value={c}>
+                    {t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9')}
+                  </option>
+                ))}
+              </select>
+            )}
           />
-          <input aria-label={t('purch.cost.lines')} placeholder={t('purch.cost.lines')} value={costLines} onChange={(e) => setCostLines(e.target.value)} />
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || picks.some((p) => !Number.isInteger(p.invoiceLineId))}
-            onClick={() =>
-              void run(() => importApi.applyImportCosts(receiptId, declarationId === '' ? null : Number(declarationId), picks), t('purch.cost.applied'))
-            }
-          >
-            {t('purch.cost.apply')}
-          </button>
-        </div>
+          <div className="actions">
+            {picks.size > 0 && <span className="muted">{t('purch.cost.pick.count', { count: picks.size })}</span>}
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || (declarationId === undefined && picks.size === 0)}
+              onClick={() =>
+                void run(
+                  () =>
+                    importApi.applyImportCosts(
+                      receiptId,
+                      declarationId ?? null,
+                      [...picks].map(([invoiceLineId, component]) => ({ invoiceLineId, component })),
+                    ),
+                  t('purch.cost.applied'),
+                )
+              }
+            >
+              {t('purch.cost.apply')}
+            </button>
+          </div>
+        </>
       )}
     </section>
   );
@@ -514,17 +547,12 @@ export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; dra
 export function LandedCostPage() {
   const navigate = useNavigate();
   const { error, busy, run } = useAction();
-  const [invoiceId, setInvoiceId] = useState('');
-  const [lineIds, setLineIds] = useState('');
-  const [receiptIds, setReceiptIds] = useState('');
+  const [invoiceId, setInvoiceId] = useState<number | undefined>();
+  const [lineIds, setLineIds] = useState<ReadonlySet<number>>(new Set());
+  const [receiptIds, setReceiptIds] = useState<ReadonlySet<number>>(new Set());
   const [component, setComponent] = useState(4);
   const [basis, setBasis] = useState(0);
   const [result, setResult] = useState<Awaited<ReturnType<typeof importApi.allocate>> | undefined>();
-  const ids = (text: string) =>
-    text
-      .split(/[\s,;]+/)
-      .filter((x) => x !== '')
-      .map(Number);
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -535,23 +563,22 @@ export function LandedCostPage() {
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
+        <CostLinesPicker
+          invoiceId={invoiceId}
+          onInvoice={(id) => {
+            // Liniile sunt ale facturii alese: la altă factură se aleg din nou.
+            setInvoiceId(id);
+            setLineIds(new Set());
+          }}
+          picked={lineIds}
+          onToggle={(lineId) => setLineIds((current) => toggled(current, lineId))}
+        />
+        <ReceiptsPicker picked={receiptIds} onToggle={(receiptId) => setReceiptIds((current) => toggled(current, receiptId))} />
         <div className="form-grid">
-          <label>
-            {t('purch.cost.invoice')}
-            <input value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} />
-          </label>
-          <label>
-            {t('purch.cost.invoiceLines')}
-            <input value={lineIds} onChange={(e) => setLineIds(e.target.value)} />
-          </label>
-          <label>
-            {t('purch.cost.receipts')}
-            <input value={receiptIds} onChange={(e) => setReceiptIds(e.target.value)} />
-          </label>
           <label>
             {t('purch.cost.component')}
             <select value={component} onChange={(e) => setComponent(Number(e.target.value))}>
-              {[2, 3, 4, 5, 6, 7, 8, 9].map((c) => (
+              {COST_COMPONENTS.map((c) => (
                 <option key={c} value={c}>
                   {t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9')}
                 </option>
@@ -574,10 +601,10 @@ export function LandedCostPage() {
           <button
             type="button"
             className="btn primary"
-            disabled={busy || !(Number(invoiceId) > 0) || ids(lineIds).length === 0 || ids(receiptIds).length === 0}
+            disabled={busy || invoiceId === undefined || lineIds.size === 0 || receiptIds.size === 0}
             onClick={() =>
               void run(
-                () => importApi.allocate(Number(invoiceId), ids(lineIds), ids(receiptIds), component, basis === 0 ? null : basis),
+                () => importApi.allocate(invoiceId ?? 0, [...lineIds], [...receiptIds], component, basis === 0 ? null : basis),
                 t('purch.cost.allocated'),
                 setResult,
               )
