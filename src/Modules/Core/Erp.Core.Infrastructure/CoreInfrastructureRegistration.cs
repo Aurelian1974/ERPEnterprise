@@ -96,7 +96,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Items.IItemVariantStore>(sp => sp.GetRequiredService<Items.ItemVariantStore>());
         services.AddScoped<IItemVariantService>(sp => sp.GetRequiredService<Items.ItemVariantStore>());
         services.AddScoped<Application.Items.IValueListStore, Items.ValueListStore>();
-        // Modulul care tine soldurile clientilor (Finante / Vanzari) isi inregistreaza propriul IPartnerExposureProvider inainte de Nucleu.
+        // Vanzarile inlocuiesc expunerea implicita cu a lor (SalesPartnerExposure); fara ele, expunerea e 0.
         services.TryAddScoped<IPartnerExposureProvider, Application.Partners.NoPartnerExposure>();
         // Portul de stoc (02.05, S2 6): implementarea goala pana cand Stocurile o inlocuiesc.
         services.TryAddScoped<IStockLedger, NoStockLedger>();

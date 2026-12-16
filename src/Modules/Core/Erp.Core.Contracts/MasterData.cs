@@ -59,7 +59,7 @@ public interface IMasterDataBlockCheck
 
 /// <summary>
 /// Expunerea clientului pe firma (sold neincasat plus comenzi nefacturate), in lei; o implementeaza modulul care tine soldurile
-/// (Finante / Vanzari). Pana atunci Nucleul foloseste 0, deci limita se verifica doar fata de documentul curent.
+/// (Vanzarile, cu soldul din Finante). Fara ele Nucleul foloseste 0, deci limita se verifica doar fata de documentul curent.
 /// </summary>
 public interface IPartnerExposureProvider
 {

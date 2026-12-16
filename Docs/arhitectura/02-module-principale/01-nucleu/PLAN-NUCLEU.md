@@ -221,7 +221,7 @@ Se completează pe măsura rezolvării pașilor: un punct care cere o decizie se
 
 ### 5.4 Dependențe de alte module
 
-- **Vânzări / Finanțe**: `IPartnerExposureProvider` are doar implementarea implicită `NoPartnerExposure` (0), deci limita de credit se compară doar cu documentul curent; implementarea reală ține de sold (Finanțe) și comenzi deschise (Vânzări).
+- ~~**Vânzări / Finanțe**: `IPartnerExposureProvider` are doar implementarea implicită `NoPartnerExposure` (0).~~ Rezolvat 16.12.2026 (pasul G19): Vânzările înregistrează `SalesPartnerExposure`, care întoarce expunerea din `ICreditCheck` (soldul din Finanțe, avizele nefacturate și, după setare, comenzile confirmate; V1 4.3). Documentele de vânzare își verifică însă creditul prin `ICreditCheck`, cu limita din condițiile clientului; `IMasterDataBlockCheck.CheckPartnerAsync` nu e apelat de niciun modul, deci cele două limite rămân de unificat (R98).
 - **Finanțe**: `CursValutarActualizat` nu are consumator (reevaluarea, §5).
 - **Mijloace fixe**: notificările pentru bunul terților negăsit și confirmarea anuală (M7.3, M6.5); vederea responsabilului de loc (N7).
 - **Vânzări**: șabloanele PDF configurabile pe document (`PrintTemplateId`, V5.6) și legătura factură → notă de credit (V7.1) nu există în Nucleu; de reconfirmat cu Vânzările înainte de a intra într-un pas.

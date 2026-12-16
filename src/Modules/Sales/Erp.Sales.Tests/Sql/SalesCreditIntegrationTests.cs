@@ -43,6 +43,9 @@ public sealed class SalesCreditIntegrationTests(SalesDatabase database) : SalesT
         FakePartnerBalances.Set(Database.CompanyId, cafe, 7850m, 1240m, 38);
         var exposure = await Send(new GetCustomerExposure(cafe));
         Assert.Equal((7850m, 38, CreditCheckMode.Block, (short)30), (exposure.TotalRon, exposure.MaxOverdueDays, exposure.Mode, exposure.OverdueBlockDays));
+        // Limita de credit a Nucleului vede aceeași expunere, nu 0 (IPartnerExposureProvider înlocuit de Vânzări).
+        await InTransaction(async sp =>
+            Assert.Equal(7850m, await sp.GetRequiredService<IPartnerExposureProvider>().GetExposureAsync(Database.CompanyId, cafe, Ct)));
 
         var held = await Check(cafe, CreditCheckPoint.OrderConfirm, 1232.10m, 4433);
         Assert.Equal((CreditCheckOutcome.Hold, "SALES_CREDIT_OVERDUE", 9082.10m), (held.Outcome, held.ErrorCode, held.Exposure.TotalRon));
