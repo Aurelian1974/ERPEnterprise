@@ -119,28 +119,36 @@ BEGIN
     WHERE g.CompanyId = @CompanyId AND g.[Status] = 3 AND g.IsReversal = 0 AND g.ReceiptDate BETWEEN @From AND @Through AND gl.NetAmountRon > 0
     GROUP BY g.PartnerId;
 
+    -- Loturile respinse din carantina si retragerile cu sursa furnizorul, notate din evenimentele Stocurilor (A7 5.2), pe ziua Romaniei a evenimentului.
+    SELECT e.PartnerId, SUM(CASE WHEN e.Kind = 1 THEN 1 ELSE 0 END) AS RejectedLots, SUM(CASE WHEN e.Kind = 2 THEN 1 ELSE 0 END) AS Recalls
+    INTO #E
+    FROM purch.SupplierQualityEvent AS e
+    WHERE e.CompanyId = @CompanyId AND e.EventDate BETWEEN @From AND @Through
+    GROUP BY e.PartnerId;
+
     DECLARE @P TABLE (PartnerId int PRIMARY KEY);
     INSERT INTO @P SELECT PartnerId FROM #D UNION SELECT PartnerId FROM #Q UNION SELECT PartnerId FROM #I UNION SELECT PartnerId FROM #F UNION SELECT PartnerId FROM #C
-        UNION SELECT PartnerId FROM #L UNION SELECT PartnerId FROM #R
+        UNION SELECT PartnerId FROM #L UNION SELECT PartnerId FROM #R UNION SELECT PartnerId FROM #E
         UNION SELECT PartnerId FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND [Month] = @From;
 
     MERGE purch.SupplierPerformanceMonth AS target
     USING (
         SELECT p.PartnerId, ISNULL(d.Deliveries, 0) AS Deliveries, ISNULL(d.OnTimeDeliveries, 0) AS OnTimeDeliveries, ISNULL(d.InFullDeliveries, 0) AS InFullDeliveries,
                ISNULL(d.OtifDeliveries, 0) AS OtifDeliveries, ISNULL(q.ReceivedQtyBase, 0) AS ReceivedQtyBase, ISNULL(q.IssueQtyBase, 0) AS IssueQtyBase,
-               ISNULL(r.Reports, 0) AS DiscrepancyReports, ISNULL(i.InvoicedNetRon, 0) AS InvoicedNetRon, ISNULL(i.PriceDeviationRon, 0) AS PriceDeviationRon,
+               ISNULL(r.Reports, 0) AS DiscrepancyReports, ISNULL(e.RejectedLots, 0) AS RejectedLots, ISNULL(e.Recalls, 0) AS Recalls, ISNULL(i.InvoicedNetRon, 0) AS InvoicedNetRon, ISNULL(i.PriceDeviationRon, 0) AS PriceDeviationRon,
                ISNULL(i.InvoicesWithOrder, 0) AS InvoicesWithOrder, ISNULL(i.InvoicesMatched, 0) AS InvoicesMatched, ISNULL(f.RfqSent, 0) AS RfqSent,
                ISNULL(f.RfqAnswered, 0) AS RfqAnswered, ISNULL(c.ConfirmDaysSum, 0) AS ConfirmDaysSum, ISNULL(c.Confirmations, 0) AS Confirmations,
                ISNULL(l.LeadTimeDaysWeighted, 0) AS LeadTimeDaysWeighted, ISNULL(l.LeadTimeValueRon, 0) AS LeadTimeValueRon
         FROM @P AS p
         LEFT JOIN #D AS d ON d.PartnerId = p.PartnerId LEFT JOIN #Q AS q ON q.PartnerId = p.PartnerId LEFT JOIN #R AS r ON r.PartnerId = p.PartnerId
         LEFT JOIN #I AS i ON i.PartnerId = p.PartnerId LEFT JOIN #F AS f ON f.PartnerId = p.PartnerId LEFT JOIN #C AS c ON c.PartnerId = p.PartnerId
-        LEFT JOIN #L AS l ON l.PartnerId = p.PartnerId
+        LEFT JOIN #L AS l ON l.PartnerId = p.PartnerId LEFT JOIN #E AS e ON e.PartnerId = p.PartnerId
     ) AS source
     ON target.CompanyId = @CompanyId AND target.PartnerId = source.PartnerId AND target.[Month] = @From
     WHEN MATCHED AND target.IsFrozen = 0 THEN UPDATE SET
         Deliveries = source.Deliveries, OnTimeDeliveries = source.OnTimeDeliveries, InFullDeliveries = source.InFullDeliveries, OtifDeliveries = source.OtifDeliveries,
-        ReceivedQtyBase = source.ReceivedQtyBase, IssueQtyBase = source.IssueQtyBase, DiscrepancyReports = source.DiscrepancyReports, InvoicedNetRon = source.InvoicedNetRon,
+        ReceivedQtyBase = source.ReceivedQtyBase, IssueQtyBase = source.IssueQtyBase, DiscrepancyReports = source.DiscrepancyReports, RejectedLots = source.RejectedLots,
+        Recalls = source.Recalls, InvoicedNetRon = source.InvoicedNetRon,
         PriceDeviationRon = source.PriceDeviationRon, InvoicesWithOrder = source.InvoicesWithOrder, InvoicesMatched = source.InvoicesMatched, RfqSent = source.RfqSent,
         RfqAnswered = source.RfqAnswered, ConfirmDaysSum = source.ConfirmDaysSum, Confirmations = source.Confirmations, LeadTimeDaysWeighted = source.LeadTimeDaysWeighted,
         LeadTimeValueRon = source.LeadTimeValueRon, CalculatedAt = SYSUTCDATETIME()
@@ -148,7 +156,7 @@ BEGIN
         DiscrepancyReports, RejectedLots, Recalls, InvoicedNetRon, PriceDeviationRon, InvoicesWithOrder, InvoicesMatched, RfqSent, RfqAnswered, ConfirmDaysSum, Confirmations,
         LeadTimeDaysWeighted, LeadTimeValueRon, Score, Class, CalculatedAt)
     VALUES (@CompanyId, source.PartnerId, @From, source.Deliveries, source.OnTimeDeliveries, source.InFullDeliveries, source.OtifDeliveries, source.ReceivedQtyBase,
-        source.IssueQtyBase, source.DiscrepancyReports, 0, 0, source.InvoicedNetRon, source.PriceDeviationRon, source.InvoicesWithOrder, source.InvoicesMatched, source.RfqSent,
+        source.IssueQtyBase, source.DiscrepancyReports, source.RejectedLots, source.Recalls, source.InvoicedNetRon, source.PriceDeviationRon, source.InvoicesWithOrder, source.InvoicesMatched, source.RfqSent,
         source.RfqAnswered, source.ConfirmDaysSum, source.Confirmations, source.LeadTimeDaysWeighted, source.LeadTimeValueRon, NULL, 9, SYSUTCDATETIME());
 
     SELECT PartnerId FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND [Month] = @From AND IsFrozen = 0;

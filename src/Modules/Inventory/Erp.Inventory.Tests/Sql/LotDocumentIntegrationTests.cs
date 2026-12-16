@@ -81,6 +81,9 @@ public sealed class LotDocumentIntegrationTests(InventoryDatabase database) : In
         Assert.Equal((Database.LogisticPartnerId, 2m), (customer.PartnerId ?? 0, Quantity.ParseOptional(customer.QtyBase) ?? 0));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%RetragereValidata' AND Payload LIKE @R",
             new { R = $"%\"recallId\":{draft.Id},%" }));
+        // Sursa retragerii (1 = furnizorul) pleacă în eveniment: după ea notează Achizițiile retragerea în calitatea furnizorului.
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%RetragereValidata' AND Payload LIKE @R AND Payload LIKE N'%\"sourceKind\":1%'",
+            new { R = $"%\"recallId\":{draft.Id},%" }));
 
         var issue = await Assert.ThrowsAsync<ErpException>(() => Post(Today, false, null, Line("ISSUE_SALE", depot, variant, -1, lot)));
         Assert.Equal("INV_LOT_STATUS_FORBIDS_ISSUE", issue.Code);

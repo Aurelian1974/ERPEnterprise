@@ -380,7 +380,7 @@ Drumul liniei FOLIE23:
 | --- | --- | --- |
 | `LunaInchisa` v1 | Finanțe C3 | Îngheață instantaneele lunii |
 | `RetragereValidata` v1 | Stocuri S4 | Notează retragerea pe furnizorul lotului, pentru nota de calitate |
-| `LotStareSchimbata` v1 | Stocuri S4 | Notează lotul respins din carantină (trecerea din carantină în blocat sau la retur) |
+| `LotStareSchimbata` v1 | Stocuri S4 | Notează lotul respins din carantină (trecerea din carantină în blocat sau la retur; implementat numai trecerea în blocat, în `purch.SupplierQualityEvent`, vezi nota A7.2) |
 | `FurnizorBlocat` v1 | A1 | Afișează blocarea în tabloul de bord și pe evaluare |
 
 ## 6. Contracte publice (`Erp.Purchasing.Contracts`, partea A7)
@@ -669,7 +669,7 @@ Implementat ca pasul A7.2 din [planul Achizițiilor](PLAN-ACHIZITII.md); se livr
    - Cu `BuyerDataScope = 1`, un utilizator cu furnizori atribuiți (`BuyerAssignment`) vede doar furnizorii lui în clasament și pe fișă; cererea directă pe alt furnizor dă `53810`.
    - Șeful de achiziții (dreptul de aprobare a evaluărilor) și utilizatorii fără atribuiri (contabili, auditor) văd tot.
 7. **Abateri**:
-   - Loturile respinse din carantină și retragerile (`RejectedLots`, `Recalls`) rămân 0 până la consumul evenimentelor S4.
+   - Loturile respinse din carantină și retragerile (`RejectedLots`, `Recalls`): de la pasul G17 (16.12.2026) se numără din `purch.SupplierQualityEvent` (migrarea `2026.12.269`), scris de consumatorii `RecordRejectedLot` (`LotStareSchimbata`, din carantină în blocat) și `RecordSupplierRecall` (`RetragereValidata` cu `SourceKind` = 1, proprietate adăugată aditiv evenimentului), pe luna zilei României a evenimentului; un lot și o retragere se notează o singură dată. Numărătorile nu intră în formula scorului. „La retur” din §5.2 nu e o stare a lotului (stările sunt disponibil, carantină, blocat, expirat, retras), deci se notează numai trecerea în blocat; un eveniment sosit după înghețarea lunii lui rămâne în tabel, dar nu mai schimbă instantaneul înghețat.
    - ~~Livrările închise fără recepție nu sunt încă deosebite după vină.~~ Rezolvat 08.12.2026 (punctul 5).
    - ~~Propunerea de termen e pe furnizor, nu pe variantă.~~ Rezolvat 08.12.2026 (punctul 5).
 8. **Teste**:

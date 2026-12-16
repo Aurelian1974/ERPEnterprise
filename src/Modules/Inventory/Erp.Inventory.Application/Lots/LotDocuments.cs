@@ -245,6 +245,7 @@ internal sealed class LotDocumentHandler(ILotDocumentStore store, StockLedger le
             document.SupplierPartnerId ?? recalled.Select(l => l.SupplierPartnerId).FirstOrDefault(p => p is not null), document.Reason, customers)
         {
             CompanyId = context.CompanyId,
+            SourceKind = document.SourceKind,
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.Recall", request.Id, new { Number = number.Formatted, Lots = recalled.Count, Customers = customers });
         return saved;

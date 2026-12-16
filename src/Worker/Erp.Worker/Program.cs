@@ -137,6 +137,9 @@ builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.Fac
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRValidata, Erp.FixedAssets.Infrastructure.Events.GenerateIntakesOnReceipt>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Sales.Infrastructure.Orders.RecheckCreditOnPayment>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.FacturaAchitata, Erp.Purchasing.Infrastructure.Events.RecordSupplierInvoicePayment>();
+// 02.04, A7 5.2: loturile respinse din carantina si retragerile cu sursa furnizorul intra in nota de calitate a furnizorului.
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.LotStareSchimbata, Erp.Purchasing.Infrastructure.Events.RecordRejectedLot>();
+builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RetragereValidata, Erp.Purchasing.Infrastructure.Events.RecordSupplierRecall>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.PenalitatiCalculate, Erp.Sales.Infrastructure.Invoices.CreatePenaltyInvoices>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.IncasareInregistrata, Erp.Sales.Infrastructure.Proformas.LinkProformaOnReceipt>();
 builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervareNeacoperita, Erp.Sales.Infrastructure.Orders.RecalculateRiskOnReservation>();

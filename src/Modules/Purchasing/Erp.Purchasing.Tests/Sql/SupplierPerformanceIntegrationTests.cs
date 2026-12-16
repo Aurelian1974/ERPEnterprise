@@ -1,11 +1,13 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Periods;
+using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
 using Erp.Purchasing.Infrastructure.Analysis;
+using Erp.Purchasing.Infrastructure.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Tests.Sql;
@@ -212,5 +214,54 @@ public sealed class SupplierPerformanceIntegrationTests : ReceiptTestBase, IClas
             """, new { Database.CompanyId, supplier }));
         Assert.Equal(1, await Query<int>("SELECT Confirmations FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND PartnerId = @supplier AND [Month] = '2025-11-01'",
             new { Database.CompanyId, supplier }));
+    }
+    [Fact]
+    [Trait("Criteriu", "02.04-A7-5.2")]
+    public async Task Rejected_quarantine_lots_and_supplier_recalls_count_once_in_the_quality_of_the_month()
+    {
+        var supplier = await NewSupplier();
+        var other = await NewSupplier();
+        // Amiaza zilei folosite de clasă (10:00 UTC e aceeași zi în România), ca ziua și luna așteptate să nu depindă de ora rulării.
+        var now = Today.ToDateTime(new TimeOnly(10, 0), DateTimeKind.Utc);
+        var id = Random.Shared.Next(1_000_000, int.MaxValue - 100);
+
+        LotStareSchimbata Lot(int lotId, LotStatus from, LotStatus to, int? partner) =>
+            new(lotId, 1, "LOT-" + lotId, from, to, "Neconform la recepție", null, partner) { CompanyId = Database.CompanyId, OccurredAtUtc = now };
+        RetragereValidata Recall(int recallId, int? partner, byte? source) =>
+            new(recallId, "RL " + recallId, [id], "L-FZ", partner, "Contaminare", 0) { CompanyId = Database.CompanyId, OccurredAtUtc = now, SourceKind = source };
+        Task OnLot(LotStareSchimbata evt) => InTransaction(sp => ActivatorUtilities.CreateInstance<RecordRejectedLot>(sp).HandleAsync(evt, Ct));
+        Task OnRecall(RetragereValidata evt) => InTransaction(sp => ActivatorUtilities.CreateInstance<RecordSupplierRecall>(sp).HandleAsync(evt, Ct));
+        Task<(int, int)> Quality(int partner) => Query<(int, int)>(
+            "SELECT ISNULL(SUM(RejectedLots), 0), ISNULL(SUM(Recalls), 0) FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND PartnerId = @partner AND [Month] = @month",
+            new { Database.CompanyId, partner, month = Current.ToDateTime(TimeOnly.MinValue) });
+
+        // Lotul respins din carantină și retragerea cu sursa „furnizorul” se notează o singură dată, și la retrimiterea evenimentului.
+        await OnLot(Lot(id, LotStatus.Quarantine, LotStatus.Blocked, supplier));
+        await OnLot(Lot(id, LotStatus.Quarantine, LotStatus.Blocked, supplier));
+        await OnRecall(Recall(id, supplier, RetragereValidata.SourceSupplier));
+        await OnRecall(Recall(id, supplier, RetragereValidata.SourceSupplier));
+        // Nu intră în nota furnizorului: eliberarea din carantină, blocarea unui lot disponibil, lotul fără furnizor, retragerea cerută de autoritate,
+        // retragerea fără sursă (eveniment vechi) și cea fără furnizor.
+        await OnLot(Lot(id + 1, LotStatus.Quarantine, LotStatus.Available, supplier));
+        await OnLot(Lot(id + 2, LotStatus.Available, LotStatus.Blocked, supplier));
+        await OnLot(Lot(id + 3, LotStatus.Quarantine, LotStatus.Blocked, null));
+        await OnRecall(Recall(id + 1, other, 2));
+        await OnRecall(Recall(id + 2, other, null));
+        await OnRecall(Recall(id + 3, null, RetragereValidata.SourceSupplier));
+        Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM purch.SupplierQualityEvent WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.SupplierQualityEvent WHERE CompanyId = @CompanyId AND PartnerId = @other", new { Database.CompanyId, other }));
+        Assert.Equal(Today, DateOnly.FromDateTime(await Query<DateTime>(
+            "SELECT MAX(EventDate) FROM purch.SupplierQualityEvent WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier })));
+
+        // Furnizorul care are numai evenimente de calitate în lună primește rând; celălalt, nu.
+        await Send(new BuildSupplierPerformance());
+        Assert.Equal((1, 1), await Quality(supplier));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.SupplierPerformanceMonth WHERE CompanyId = @CompanyId AND PartnerId = @other AND [Month] = @month",
+            new { Database.CompanyId, other, month = Current.ToDateTime(TimeOnly.MinValue) }));
+
+        // Recalcularea lunii aduce și evenimentele venite între timp.
+        await OnLot(Lot(id + 4, LotStatus.Quarantine, LotStatus.Blocked, supplier));
+        await Send(new BuildSupplierPerformance());
+        Assert.Equal((2, 1), await Quality(supplier));
     }
 }
