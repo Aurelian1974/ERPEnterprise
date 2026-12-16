@@ -242,9 +242,9 @@ public sealed class NotificationIntegrationTests(NotificationDatabase database) 
         Assert.Equal(3, await Query<int>("SELECT CAST(EmailMode AS int) FROM core.Notification WHERE Id = @Id", new { item.Id }));
         Assert.Equal(0, await Runner(r => r.SendDigestAsync(Ct)));
 
-        // Citita acum 100 de zile se sterge; o notificare necitita ramane.
+        // Citita acum 100 de zile (dupa ceasul testului, nu al serverului SQL) se sterge; o notificare necitita ramane.
         await Send(database.Carmen, new MarkNotificationRead(item.Id));
-        await Query<int>("UPDATE core.Notification SET ReadAt = DATEADD(day, -100, SYSUTCDATETIME()) WHERE Id = @Id; SELECT 1", new { item.Id });
+        await Query<int>("UPDATE core.Notification SET ReadAt = DATEADD(day, -100, @Now) WHERE Id = @Id; SELECT 1", new { item.Id, Now = Now.UtcDateTime });
         var unread = await Query<long>("INSERT INTO core.Notification (UserId, TypeCode, Title) VALUES (@Carmen, 'Core.ImportCompleted', N'Necitită'); SELECT SCOPE_IDENTITY()",
             new { database.Carmen });
         Assert.True(await Runner(r => r.PurgeReadAsync(Ct)) >= 1);
@@ -275,10 +275,10 @@ public sealed class NotificationIntegrationTests(NotificationDatabase database) 
     {
         await Query<int>("""
             INSERT INTO core.Outbox (EventId, EventType, EventVersion, CorrelationId, Payload, OccurredAt, Status, Attempts, LastError)
-            VALUES (NEWID(), N'Erp.Test.Recent', 1, NEWID(), N'{}', DATEADD(day, -1, SYSUTCDATETIME()), 2, 5, N'x'),
-                   (NEWID(), N'Erp.Test.Old', 1, NEWID(), N'{}', DATEADD(day, -30, SYSUTCDATETIME()), 2, 5, N'x');
+            VALUES (NEWID(), N'Erp.Test.Recent', 1, NEWID(), N'{}', DATEADD(day, -1, @Now), 2, 5, N'x'),
+                   (NEWID(), N'Erp.Test.Old', 1, NEWID(), N'{}', DATEADD(day, -30, @Now), 2, 5, N'x');
             SELECT 1
-            """);
+            """, new { Now = Now.UtcDateTime });
         Assert.Equal(1, await Runner(r => r.NotifyFailedOutboxAsync(7, Ct)));
         Assert.Equal(0, await Runner(r => r.NotifyFailedOutboxAsync(7, Ct)));
         var items = (await List(database.Admin)).Items;
