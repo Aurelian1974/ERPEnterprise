@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { decimalOf, subtractDecimals } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -17,7 +17,7 @@ import {
   creditKindKey,
   creditOriginals,
   priceDifferenceError,
-  priceDifferenceNet,
+  usePriceDifferencePreview,
   returnsApi,
   useCreditNotes,
 } from './returnsApi';
@@ -411,18 +411,13 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
   const { busy, error, run } = useRunner();
   const bad = lines.filter((l) => priceDifferenceError(diffs[l.id] ?? '', Number(l.unitPrice))).map((l) => l.id);
   const chosen = lines.filter((l) => (diffs[l.id] ?? '').trim() !== '');
-  const net = priceDifferenceNet(lines.map((l) => ({ qty: Number(l.qtyBase), difference: diffs[l.id] ?? '' })));
+  const differences = chosen.map((l) => ({ invoiceLineId: l.id, priceDifference: decimalOf(parseNumber(diffs[l.id] ?? '')) }));
+  const net = usePriceDifferencePreview(h.id, chosen.length === 0 || bad.length > 0 ? null : differences);
   const save = () => {
     setShow(true);
     if (reasonId === undefined || chosen.length === 0 || bad.length > 0) return;
     void run(
-      () =>
-        returnsApi.priceDifference(
-          h.id,
-          reasonId,
-          reasonNote.trim() === '' ? null : reasonNote.trim(),
-          chosen.map((l) => ({ invoiceLineId: l.id, priceDifference: decimalOf(parseNumber(diffs[l.id] ?? '')) })),
-        ),
+      () => returnsApi.priceDifference(h.id, reasonId, reasonNote.trim() === '' ? null : reasonNote.trim(), differences),
       t('sales.cn.created'),
       (r) => void navigate(`/vanzari/facturi/${r.id}`),
     );
@@ -502,13 +497,13 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
                     </span>
                   )}
                 </td>
-                <td className="num">{text.trim() === '' || invalid ? '—' : numberText(Math.round((Number(l.unitPrice) - value) * 10000) / 10000)}</td>
+                <td className="num">{text.trim() === '' || invalid ? '—' : numberText(subtractDecimals(l.unitPrice, decimalOf(value)))}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="muted small">{t('sales.cn.previewNet', { amount: moneyText(-net), currency: h.currencyCode })}</p>
+      <p className="muted small">{t('sales.cn.previewNet', { amount: moneyText(net), currency: h.currencyCode })}</p>
       {show && chosen.length === 0 && (
         <p className="field-error" role="alert">
           {t('sales.cn.err.noLines')}

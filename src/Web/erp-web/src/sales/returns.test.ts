@@ -6,7 +6,6 @@ import {
   creditOriginals,
   policyErrors,
   priceDifferenceError,
-  priceDifferenceNet,
   returnActions,
   returnLineErrors,
   returnSettingsErrors,
@@ -44,21 +43,21 @@ describe('returul de la client', () => {
   });
 
   it('cere macar o linie si cantitati in restul de returnat (V1-A7)', () => {
-    expect(returnLineErrors([{ lineId: 1, qty: '', max: 100 }])).toEqual({ none: true, bad: [] });
+    expect(returnLineErrors([{ lineId: 1, qty: '', max: '100' }])).toEqual({ none: true, bad: [] });
     expect(
       returnLineErrors([
-        { lineId: 1, qty: '12', max: 100 },
-        { lineId: 2, qty: '', max: 5 },
+        { lineId: 1, qty: '12', max: '100' },
+        { lineId: 2, qty: '', max: '5' },
       ]),
     ).toEqual({ none: false, bad: [] });
     expect(
       returnLineErrors([
-        { lineId: 1, qty: '101', max: 100 },
-        { lineId: 2, qty: '0', max: 5 },
-        { lineId: 3, qty: 'x', max: 5 },
+        { lineId: 1, qty: '101', max: '100' },
+        { lineId: 2, qty: '0', max: '5' },
+        { lineId: 3, qty: 'x', max: '5' },
       ]).bad,
     ).toEqual([1, 2, 3]);
-    expect(returnLineErrors([{ lineId: 1, qty: '2,5', max: 2.5 }]).bad).toEqual([]);
+    expect(returnLineErrors([{ lineId: 1, qty: '2,5', max: '2.5' }]).bad).toEqual([]);
   });
 });
 
@@ -77,18 +76,12 @@ describe('nota de credit', () => {
     expect(creditActions({ status: 1, isReversal: true, approvalStatus: CreditApproval.approved })).toMatchObject({ submit: false, decide: false });
   });
 
-  it('diferenta de pret e pozitiva si sub pretul facturat; valoarea e cantitatea ori diferenta (V6-A6)', () => {
+  it('diferenta de pret e pozitiva si sub pretul facturat (V6-A6)', () => {
     expect(priceDifferenceError('', 1.5)).toBe(false);
     expect(priceDifferenceError('0,10', 1.5)).toBe(false);
     expect(priceDifferenceError('0', 1.5)).toBe(true);
     expect(priceDifferenceError('1,5', 1.5)).toBe(true);
     expect(priceDifferenceError('abc', 1.5)).toBe(true);
-    expect(
-      priceDifferenceNet([
-        { qty: 600, difference: '0,10' },
-        { qty: 10, difference: '' },
-      ]),
-    ).toBe(60);
   });
 });
 

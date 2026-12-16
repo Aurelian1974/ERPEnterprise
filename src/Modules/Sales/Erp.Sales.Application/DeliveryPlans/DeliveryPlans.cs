@@ -21,13 +21,25 @@ public enum DeliveryPlanStatus : byte
 }
 
 public sealed record DeliveryPlanRow(long Id, string Number, DateOnly PlanDate, int WarehouseId, int? VehicleId, string? PlateNo, decimal? CapacityKg,
-    string? DriverName, DeliveryPlanStatus Status, decimal TotalGrossWeightKg, decimal TotalValueRon, int StopCount, int NoteCount);
+    string? DriverName, DeliveryPlanStatus Status, decimal TotalGrossWeightKg, decimal TotalValueRon, int StopCount, int NoteCount)
+{
+    public decimal? LoadPct => DeliveryLoad.Pct(TotalGrossWeightKg, CapacityKg);
+}
 
 public sealed record DeliveryPlanHeaderDto(long Id, string Number, DateOnly PlanDate, int WarehouseId, int? VehicleId, string? PlateNo, decimal? CapacityKg,
     bool? StrictCapacity, int? DriverUserId, string? DriverName, int? CarrierPartnerId, string? TrailerNo, DeliveryPlanStatus Status, decimal TotalGrossWeightKg,
     decimal TotalValueRon, string? Note, DateTime? DispatchedAt, DateTime? CompletedAt, byte[] RowVersion)
 {
     public bool OverCapacity => CapacityKg is { } capacity && TotalGrossWeightKg > capacity;
+
+    public decimal? LoadPct => DeliveryLoad.Pct(TotalGrossWeightKg, CapacityKg);
+}
+
+/// <summary>Incarcatura planului fata de capacitatea vehiculului, in procente intregi; null fara capacitate.</summary>
+internal static class DeliveryLoad
+{
+    public static decimal? Pct(decimal weightKg, decimal? capacityKg) =>
+        capacityKg is { } capacity && capacity > 0m ? decimal.Round(weightKg / capacity * 100m, 0, MidpointRounding.AwayFromZero) : null;
 }
 
 public sealed record DeliveryPlanStopDto(long Id, short Seq, int PartnerId, string PartnerName, int? DeliveryPointId, DateTime? ArrivedAt, DateTime? DeliveredAt);

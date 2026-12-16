@@ -47,7 +47,17 @@ public sealed record BillingPlanInvoiceDto(long InvoiceId, string? Number, DateO
     SalesInvoiceStatus Status);
 
 public sealed record BillingPlanDetail(BillingPlanHeaderDto Header, IReadOnlyList<BillingPlanLineDto> Lines, IReadOnlyList<BillingPlanIndexationDto> Indexations,
-    IReadOnlyList<BillingPlanInvoiceDto> Invoices);
+    IReadOnlyList<BillingPlanInvoiceDto> Invoices)
+{
+    /// <summary>Valoarea fara TVA a unei perioade intregi, cu liniile valabile la inceputul perioadei urmatoare, fiecare rotunjita ca pe factura.</summary>
+    public decimal PeriodAmount => BillingIndexation.PeriodAmount(Header.NextPeriodStart ?? Header.StartDate,
+        Lines.Select(l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, l.ValidFrom, l.ValidTo)));
+}
+
+/// <summary>Cat ii trebuie unei linii ca sa intre in valoarea perioadei.</summary>
+public sealed record BillingPlanAmountLine(decimal Qty, decimal UnitPrice, DateOnly? ValidFrom = null, DateOnly? ValidTo = null);
+
+public sealed record BillingPlanAmount(decimal PeriodAmount);
 
 /// <summary>Linia planului: articol nestocabil sau text de serviciu ({perioada} se inlocuieste cu perioada facturata), UM (implicit a articolului), pret si cota.</summary>
 public sealed record BillingPlanLineInput(long? Id, int? ItemVariantId, string? LineText, int? UomId, decimal Qty, decimal UnitPrice, int VatRateId,
@@ -202,11 +212,13 @@ public static class BillingIndexation
     {
         ArgumentNullException.ThrowIfNull(plan);
         var h = plan.Header;
-        var at = h.NextPeriodStart ?? h.StartDate;
-        var period = plan.Lines.Where(l => (l.ValidFrom is null || l.ValidFrom <= at) && (l.ValidTo is null || l.ValidTo >= at))
-            .Sum(l => InvoiceCalculator.Money(l.Qty * l.UnitPrice));
-        return InvoiceCalculator.Money(period / BillingCalendar.Months(h.Frequency, h.IntervalCount));
+        return InvoiceCalculator.Money(plan.PeriodAmount / BillingCalendar.Months(h.Frequency, h.IntervalCount));
     }
+
+    /// <summary>Valoarea fara TVA a unei perioade intregi: liniile valabile la ziua data, fiecare rotunjita ca pe factura.</summary>
+    public static decimal PeriodAmount(DateOnly at, IEnumerable<BillingPlanAmountLine> lines) =>
+        lines.Where(l => (l.ValidFrom is null || l.ValidFrom <= at) && (l.ValidTo is null || l.ValidTo >= at))
+            .Sum(l => InvoiceCalculator.Money(l.Qty * l.UnitPrice));
 }
 
 /// <summary>
@@ -283,6 +295,21 @@ public sealed record GetBillingPlans(BillingPlanStatus? Status = null, int? Part
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.InvoiceView)]
 public sealed record GetBillingPlan(long Id) : IQuery<BillingPlanDetail>;
+
+/// <summary>Valoarea unei perioade pentru liniile din formular, inainte de salvare (UI-05): OnDate = inceputul perioadei urmatoare.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.InvoiceView)]
+public sealed record PreviewBillingPlanAmount(DateOnly OnDate, IReadOnlyList<BillingPlanAmountLine> Lines) : IQuery<BillingPlanAmount>;
+
+internal sealed class PreviewBillingPlanAmountValidator : AbstractValidator<PreviewBillingPlanAmount>
+{
+    public PreviewBillingPlanAmountValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => PreviewLimits.Accepts(l.Qty) && PreviewLimits.Accepts(l.UnitPrice))
+            .WithMessage("Cantitățile și prețurile nu sunt negative și au cel mult 13 cifre întregi și 6 zecimale.");
+    }
+}
 
 /// <summary>Facturile viitoare ale planurilor active, cu data emiterii in interval (prognoza; aceleasi randuri ca IBillingPlanForecast).</summary>
 [Module(SalesModule.Code)]
@@ -447,6 +474,12 @@ internal sealed class GetBillingPlanForecastHandler(IBillingPlanForecast forecas
 {
     public Task<IReadOnlyList<BillingPlanForecastRow>> Handle(GetBillingPlanForecast request, CancellationToken cancellationToken) =>
         forecast.GetAsync(context.CompanyId, request.From, request.To, cancellationToken);
+}
+
+internal sealed class PreviewBillingPlanAmountHandler : IQueryHandler<PreviewBillingPlanAmount, BillingPlanAmount>
+{
+    public Task<BillingPlanAmount> Handle(PreviewBillingPlanAmount request, CancellationToken cancellationToken) =>
+        Task.FromResult(new BillingPlanAmount(BillingIndexation.PeriodAmount(request.OnDate, request.Lines)));
 }
 
 internal sealed class GetConsumerPriceIndexesHandler(IConsumerPriceIndexStore store) : IQueryHandler<GetConsumerPriceIndexes, IReadOnlyList<ConsumerPriceIndexDto>>

@@ -68,7 +68,11 @@ public sealed record DashboardSource(DashboardData Data, IReadOnlyList<Dashboard
 
 public sealed record SalesDashboard(DateOnly Today, bool ShowsMargin, decimal MonthNetRon, decimal? MonthMarginRon, decimal? MonthMarginPct, decimal PrevNetRon,
     decimal? PrevMarginRon, int MonthCustomers, int OpenOrders, decimal OpenOrdersRon, int OverdueInvoices, decimal? TargetValue, decimal? AchievementPct,
-    IReadOnlyList<DashboardMonth> Months, IReadOnlyList<DashboardCustomer> TopCustomers, IReadOnlyList<DashboardAgent> Agents);
+    IReadOnlyList<DashboardMonth> Months, IReadOnlyList<DashboardCustomer> TopCustomers, IReadOnlyList<DashboardAgent> Agents)
+{
+    /// <summary>Variatia vanzarilor lunii fata de luna trecuta, in procente cu o zecimala; null cand luna trecuta e zero.</summary>
+    public decimal? MonthChangePct => AnalysisMath.ChangePct(MonthNetRon, PrevNetRon);
+}
 
 public sealed record SalesExceptionRow(long Id, DateTime OccurredAt, string ExceptionCode, string DocType, long DocId, long? DocLineId, string? DocNumber, int? PartnerId,
     string? PartnerName, int? AgentId, string? AgentName, decimal? AmountRon, string? Details, int RequestedBy, string RequestedByName, int ApprovedBy,
@@ -179,6 +183,10 @@ public sealed class SalesAnalysisAccess(ISalesCreditStore credit, ICurrentContex
 internal static class AnalysisMath
 {
     public static decimal? Pct(decimal part, decimal whole) => whole == 0m ? null : decimal.Round(part / whole * 100m, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>Variatia fata de o valoare anterioara, in procente cu o zecimala; null cand cea anterioara e zero.</summary>
+    public static decimal? ChangePct(decimal current, decimal previous) =>
+        previous == 0m ? null : decimal.Round((current - previous) / Math.Abs(previous) * 100m, 1, MidpointRounding.AwayFromZero);
 
     public static SalesMarginRow Row(SalesMarginData d, bool margin) => new(d.KeyId, d.Name, d.QtyBase, d.NetAmountRon, margin ? d.CostAmountRon : null,
         margin ? d.NetAmountRon - d.CostAmountRon : null, margin ? Pct(d.NetAmountRon - d.CostAmountRon, d.NetAmountRon) : null,

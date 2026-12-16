@@ -53,3 +53,48 @@ export const decimalOf = (value: number): string => {
 };
 
 export const decimalOrNull = (value: number | null | undefined): string | null => (value == null ? null : decimalOf(value));
+
+// ---------- Adunari si scaderi exacte pe texte zecimale (R10): cantitati, preturi si sume cu oricate zecimale ----------
+// Numai adunare, scadere si comparatie, care nu rotunjesc. Inmultirile, procentele si rotunjirile raman pe server (camp sau previzualizare).
+
+const DECIMAL = /^(-)?(\d+)(?:\.(\d+))?$/;
+const SCALE = 10;
+
+function toUnits(value: string): bigint {
+  const m = DECIMAL.exec(value.trim());
+  const fraction = (m?.[3] ?? '').replace(/0+$/, '');
+  if (m === null || fraction.length > SCALE) {
+    throw new Error(`Număr zecimal invalid: ${value}`);
+  }
+  const units = BigInt((m[2] ?? '0') + fraction.padEnd(SCALE, '0'));
+  return m[1] === undefined ? units : -units;
+}
+
+function fromUnits(units: bigint): string {
+  const digits = String(units < 0n ? -units : units).padStart(SCALE + 1, '0');
+  const fraction = digits.slice(-SCALE).replace(/0+$/, '');
+  return `${units < 0n ? '-' : ''}${digits.slice(0, -SCALE)}${fraction === '' ? '' : `.${fraction}`}`;
+}
+
+type DecimalLike = string | null | undefined;
+const unitsOf = (value: DecimalLike) => (value == null || value === '' ? 0n : toUnits(value));
+
+/** Suma exacta, fara zerouri la coada; null/undefined se sar. */
+export const addDecimals = (...values: readonly DecimalLike[]): string => fromUnits(values.reduce<bigint>((s, v) => s + unitsOf(v), 0n));
+
+/** Primul minus toate celelalte, exact. */
+export const subtractDecimals = (from: DecimalLike, ...values: readonly DecimalLike[]): string =>
+  fromUnits(values.reduce<bigint>((s, v) => s - unitsOf(v), unitsOf(from)));
+
+export const negateDecimal = (value: DecimalLike): string => fromUnits(-unitsOf(value));
+
+export const absDecimal = (value: DecimalLike): string => fromUnits(unitsOf(value) < 0n ? -unitsOf(value) : unitsOf(value));
+
+/** -1, 0 sau 1, dupa cum a e mai mic, egal sau mai mare decat b (implicit zero). */
+export const compareDecimals = (a: DecimalLike, b: DecimalLike = '0'): -1 | 0 | 1 => {
+  const difference = unitsOf(a) - unitsOf(b);
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+};
+
+/** Valoarea, dar cel putin zero (restul unei cantitati). */
+export const positiveDecimal = (value: string): string => (compareDecimals(value) < 0 ? '0' : value);

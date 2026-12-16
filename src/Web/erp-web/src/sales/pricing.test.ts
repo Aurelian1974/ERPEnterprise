@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Direction, changePct, inEffect, marginPct, roundingText, targetText } from './pricingApi';
+import { Direction, inEffect, roundingText, shownVariation, targetText } from './pricingApi';
 
 describe('pricing helpers (V2.1)', () => {
   it('a line is in effect between its dates, open-ended when it has no end', () => {
@@ -14,12 +14,14 @@ describe('pricing helpers (V2.1)', () => {
     expect(targetText({ itemVariantId: null, variantCode: null, variantName: null, itemCode: 'A', itemName: 'Apă' })).toBe('A · Apă');
   });
 
-  it('change and margin percentages have one decimal and need a base', () => {
-    expect(changePct(1.8, 1.85)).toBe(2.8);
-    expect(changePct(null, 2)).toBeNull();
-    expect(changePct(0, 2)).toBeNull();
-    expect(marginPct(2, 1.5)).toBe(25);
-    expect(marginPct(2, null)).toBeNull();
+  it('a corrected price keeps the last variation of its row until the server answers for the new one (UI-12)', () => {
+    const row = { key: 'a', oldPrice: '1.8', newPrice: '1,9', served: { newPrice: '1,8', changePct: '0' } };
+    expect(shownVariation(row, undefined)).toBe('0');
+    expect(shownVariation(row, { a: '2.8' })).toBe('2.8');
+    expect(shownVariation({ ...row, newPrice: '1,8' }, { a: '2.8' })).toBe('0');
+    expect(shownVariation(row, null)).toBeNull();
+    expect(shownVariation({ ...row, newPrice: 'x' }, { a: '2.8' })).toBeNull();
+    expect(shownVariation({ ...row, oldPrice: null }, { a: '2.8' })).toBeNull();
   });
 
   it('the rounding text shows the step, the ending and the direction', () => {

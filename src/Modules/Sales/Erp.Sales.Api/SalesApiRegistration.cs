@@ -201,6 +201,9 @@ public static class SalesApiRegistration
         // Regulile de discount si setarile de pret (V2 3.6, 3.10).
         sales.MapGet("/discount-rules", (string? search, ISender sender, CancellationToken ct) => sender.Send(new GetDiscountRules(search), ct))
             .WithName("GetDiscountRules").Produces<IReadOnlyList<DiscountRuleListItem>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/discount-rules/free-goods-simulation", (SimulateFreeGoods body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("SimulateFreeGoods").Produces<IReadOnlyList<FreeGoodsSimulationRow>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/discount-rules/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetDiscountRule(id), ct))
             .WithName("GetDiscountRule").Produces<DiscountRuleDto>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/discount-rules", (SaveDiscountRule body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
@@ -270,6 +273,9 @@ public static class SalesApiRegistration
             .WithName("GetPriceChange").Produces<PriceChangeDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/price-changes/preview", (PreviewPriceChange body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("PreviewPriceChange").Produces<IReadOnlyList<PriceChangeLineDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/price-changes/variations", (PreviewPriceVariations body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewPriceVariations").Produces<IReadOnlyList<PriceVariation>>().ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPost("/price-changes", (SavePriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
             .WithName("CreatePriceChange").Saves();
         sales.MapPut("/price-changes/{id:int}", (int id, SavePriceChange body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
@@ -533,6 +539,9 @@ public static class SalesApiRegistration
         sales.MapPost("/invoices/{id:long}/reversal", (long id, CreateInvoiceReversal body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { InvoiceId = id }, ct))
             .WithName("CreateInvoiceReversal").Saves<SalesDocumentSaved>();
+        sales.MapPost("/invoices/{id:long}/price-difference/preview", (long id, PreviewPriceDifference body, ISender sender, CancellationToken ct) =>
+                sender.Send(body with { InvoiceId = id }, ct))
+            .WithName("PreviewPriceDifference").Produces<PriceDifferencePreview>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPost("/invoices/{id:long}/price-difference", (long id, CreatePriceDifferenceCredit body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { InvoiceId = id }, ct))
             .WithName("CreatePriceDifferenceCredit").Saves<SalesDocumentSaved>();
@@ -643,6 +652,8 @@ public static class SalesApiRegistration
         sales.MapGet("/billing-plans", (BillingPlanStatus? status, int? partnerId, string? search, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetBillingPlans(status, partnerId, search), ct))
             .WithName("GetBillingPlans").Produces<IReadOnlyList<BillingPlanRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapPost("/billing-plans/preview", (PreviewBillingPlanAmount body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewBillingPlanAmount").Produces<BillingPlanAmount>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/billing-plans/forecast", (DateOnly from, DateOnly to, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetBillingPlanForecast(from, to), ct))
             .WithName("GetBillingPlanForecast").Produces<IReadOnlyList<BillingPlanForecastRow>>().ProducesProblem(StatusCodes.Status403Forbidden);

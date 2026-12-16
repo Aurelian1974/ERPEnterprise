@@ -17,7 +17,8 @@ import {
   CHANGE_STATUSES,
   ChangeMethod,
   ChangeStatus,
-  changePct,
+  usePriceVariations,
+  shownVariation,
   pricingApi,
   pricingKeys,
   usePriceChange,
@@ -129,6 +130,8 @@ interface Row {
   readonly newPrice: string;
   readonly minPrice: string | null;
   readonly isExcluded: boolean;
+  /** Prețul și variația primite de la server; un preț corectat își cere variația din nou. */
+  readonly served?: { readonly newPrice: string; readonly changePct: string | null };
 }
 
 const rowOf = (l: PriceChangeLine, i: number): Row => ({
@@ -142,6 +145,7 @@ const rowOf = (l: PriceChangeLine, i: number): Row => ({
   newPrice: numberText(l.newPrice),
   minPrice: l.minPrice,
   isExcluded: l.isExcluded,
+  served: { newPrice: numberText(l.newPrice), changePct: l.changePct ?? null },
 });
 
 function ChangeEditor({
@@ -302,6 +306,13 @@ function ChangeEditor({
   };
   const patchRow = (key: string, patch: Partial<Row>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const active = rows.filter((r) => !r.isExcluded);
+  const corrected = rows.flatMap((r) => {
+    const price = parseNumber(r.newPrice);
+    return r.oldPrice === null || r.newPrice === r.served?.newPrice || Number.isNaN(price) || price < 0
+      ? []
+      : [{ key: r.key, oldPrice: r.oldPrice, newPrice: decimalOf(price) }];
+  });
+  const variations = usePriceVariations(corrected);
 
   return (
     <form
@@ -475,7 +486,7 @@ function ChangeEditor({
           <tbody>
             {rows.map((r) => {
               const p = parseNumber(r.newPrice);
-              const pct = Number.isNaN(p) ? null : changePct(r.oldPrice === null ? null : Number(r.oldPrice), p);
+              const pct = shownVariation(r, variations);
               return (
                 <tr key={r.key} className={r.isExcluded ? 'muted' : ''}>
                   <td>{r.label}</td>
@@ -493,7 +504,7 @@ function ChangeEditor({
                       onChange={(e) => patchRow(r.key, { newPrice: e.target.value })}
                     />
                   </td>
-                  <td className="num">{pct === null ? '—' : `${pct > 0 ? '+' : ''}${numberText(pct)} %`}</td>
+                  <td className="num">{pct === null ? '—' : `${Number(pct) > 0 ? '+' : ''}${numberText(pct)} %`}</td>
                   <td>
                     <input
                       type="checkbox"

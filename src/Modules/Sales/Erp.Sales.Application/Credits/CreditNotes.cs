@@ -79,6 +79,25 @@ public sealed record PriceDifferenceInput(long InvoiceLineId, decimal PriceDiffe
 public sealed record CreatePriceDifferenceCredit(long InvoiceId, int ReasonId, string? ReasonNote, IReadOnlyList<PriceDifferenceInput> Lines,
     DateOnly? DocDate = null) : ICommand<SalesDocumentSaved>;
 
+/// <summary>Valoarea notei pentru diferentele de pret completate in formular, inainte de creare (UI-05), cu aceeasi rotunjire ca nota.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.CreditNoteEdit)]
+public sealed record PreviewPriceDifference(long InvoiceId, IReadOnlyList<PriceDifferenceInput> Lines) : IQuery<PriceDifferencePreview>;
+
+/// <summary>Valoarea fara TVA a notei, cu semnul ei (negativa), in moneda facturii.</summary>
+public sealed record PriceDifferencePreview(decimal NetAmount);
+
+internal sealed class PreviewPriceDifferenceValidator : AbstractValidator<PreviewPriceDifference>
+{
+    public PreviewPriceDifferenceValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => l.PriceDifference > 0m && PreviewLimits.Accepts(l.PriceDifference)
+                && (l.QtyBase is not { } qty || (qty > 0m && PreviewLimits.Accepts(qty))))
+            .WithMessage("Diferența de preț trebuie să fie pozitivă și să aibă cel mult 13 cifre întregi și 6 zecimale.");
+    }
+}
+
 /// <summary>
 /// Reducerea pe valoare (FS-RED, V6 3.5): o suma fara TVA acordata pe facturile date sau pe vanzarile unei perioade, repartizata pe cotele de TVA
 /// proportional cu baza lor (regula 5). Are o factura sau o perioada de referinta (52725).

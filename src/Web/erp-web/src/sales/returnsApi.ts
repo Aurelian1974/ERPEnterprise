@@ -1,4 +1,5 @@
-import { decimalOf } from '../format/money';
+import { usePreview } from '../components/usePreview';
+import { compareDecimals, decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -61,6 +62,7 @@ export const returnKeys = {
   policies: ['sales', 'docs', 'return-policies'] as const,
   settings: ['sales', 'docs', 'return-settings'] as const,
   credits: (filter: CreditFilter) => ['sales', 'docs', 'credit-notes', filter] as const,
+  priceDifference: (invoiceId: number) => ['sales', 'docs', 'price-difference', invoiceId] as const,
   creditRules: ['sales', 'docs', 'approval-rules', 3] as const,
 };
 
@@ -69,6 +71,15 @@ function query<T extends object>(filter: T): Partial<T> {
 }
 
 const byId = (id: number) => ({ params: { path: { id } } });
+
+/** Valoarea notei pentru diferentele completate (negativa), calculata de server ca la creare; null = nimic valid de estimat. */
+export function usePriceDifferencePreview(invoiceId: number, lines: readonly { invoiceLineId: number; priceDifference: string }[] | null) {
+  return usePreview(
+    returnKeys.priceDifference(invoiceId),
+    lines === null ? null : { invoiceId, lines: lines.map((l) => ({ ...l, qtyBase: null })) },
+    async (body, signal) => unwrap(await api.POST('/api/sales/invoices/{id}/price-difference/preview', { ...byId(invoiceId), body, signal })),
+  )?.netAmount;
+}
 
 export function useReturns(filter: ReturnFilter) {
   return useQuery({
@@ -222,7 +233,7 @@ export function creditOriginals(invoice: {
 export interface ReturnLineDraft {
   readonly lineId: number;
   readonly qty: string;
-  readonly max: number;
+  readonly max: string;
 }
 
 /** Liniile alese ale unui retur din aviz: cantitate pozitiva, cel mult ce a ramas de returnat; macar o linie. */
@@ -231,7 +242,7 @@ export function returnLineErrors(lines: readonly ReturnLineDraft[]) {
   const bad = chosen
     .filter((l) => {
       const v = parseNumber(l.qty);
-      return Number.isNaN(v) || v <= 0 || v > l.max;
+      return Number.isNaN(v) || v <= 0 || compareDecimals(decimalOf(v), l.max) > 0;
     })
     .map((l) => l.lineId);
   return { none: chosen.length === 0, bad };
@@ -242,14 +253,6 @@ export function priceDifferenceError(text: string, unitPrice: number) {
   if (text.trim() === '') return false;
   const v = parseNumber(text);
   return Number.isNaN(v) || v <= 0 || v >= unitPrice;
-}
-
-/** Valoarea creditata de o diferenta de pret, pentru previzualizare (valoarea salvata e calculata pe server). */
-export function priceDifferenceNet(lines: readonly { qty: number; difference: string }[]) {
-  return lines.reduce((sum, l) => {
-    const v = parseNumber(l.difference);
-    return l.difference.trim() === '' || Number.isNaN(v) ? sum : sum + Math.round(l.qty * v * 100) / 100;
-  }, 0);
 }
 
 /** Erorile politicii de retur: cod si nume, 1–3650 zile, valabilitatea autorizarii 1–365, taxa 0–100 %. */

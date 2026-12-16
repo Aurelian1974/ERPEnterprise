@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { reportLines } from './ConsignmentPage';
 import {
   freeQty,
-  loadPct,
   orderPicks,
   receiptIssues,
   reversalPicks,
@@ -16,19 +15,20 @@ import { manualNoteErrors } from './DeliveryNotesPages';
 import { pickPayload } from './DeliveryOrdersPages';
 import { ruleErrors } from './DeliverySettingsTab';
 
-const noteLine = (id: number, qtyBase: number, reversedQtyBase = 0) => ({ id, qtyBase, reversedQtyBase, reversibleQtyBase: null }) as unknown as NoteLine;
+const noteLine = (id: number, qtyBase: number, reversedQtyBase = 0) =>
+  ({ id, qtyBase: String(qtyBase), reversedQtyBase: String(reversedQtyBase), reversibleQtyBase: null }) as unknown as NoteLine;
 
 describe('restul liber al comenzii (V4 3.1)', () => {
   it('scade avizele in ciorna si pregatirea', () => {
-    expect(freeQty({ openQtyBase: 10, draftDeliveryQtyBase: 3, preparingQtyBase: 2 })).toBe(5);
-    expect(freeQty({ openQtyBase: 2, draftDeliveryQtyBase: 3, preparingQtyBase: 0 })).toBe(0);
+    expect(freeQty({ openQtyBase: '10', draftDeliveryQtyBase: '3', preparingQtyBase: '2' })).toBe('5');
+    expect(freeQty({ openQtyBase: '2', draftDeliveryQtyBase: '3', preparingQtyBase: '0' })).toBe('0');
   });
 
   it('alege doar liniile de articol cu rest', () => {
     const picks = orderPicks(7, [
-      { id: 1, kind: 1, openQtyBase: 4, draftDeliveryQtyBase: 0, preparingQtyBase: 0 },
-      { id: 2, kind: 2, openQtyBase: 4, draftDeliveryQtyBase: 0, preparingQtyBase: 0 },
-      { id: 3, kind: 1, openQtyBase: 4, draftDeliveryQtyBase: 4, preparingQtyBase: 0 },
+      { id: 1, kind: 1, openQtyBase: '4', draftDeliveryQtyBase: '0', preparingQtyBase: '0' },
+      { id: 2, kind: 2, openQtyBase: '4', draftDeliveryQtyBase: '0', preparingQtyBase: '0' },
+      { id: 3, kind: 1, openQtyBase: '4', draftDeliveryQtyBase: '4', preparingQtyBase: '0' },
     ]);
     expect(picks).toEqual([{ sourceDocumentType: 'Sales.Order', sourceDocumentId: 7, sourceLineId: 1, qty: '4', amount: null, amountRon: null }]);
   });
@@ -51,13 +51,13 @@ describe('stornarea si confirmarea avizului', () => {
 describe('pregatirea dispozitiei (V4 3.3)', () => {
   const order = {
     lines: [
-      { id: 1, qtyRequested: 10, differenceReasonId: null },
-      { id: 2, qtyRequested: 4, differenceReasonId: null },
+      { id: 1, qtyRequested: '10', differenceReasonId: null },
+      { id: 2, qtyRequested: '4', differenceReasonId: null },
     ],
     picks: [
-      { id: 11, lineId: 1, lotId: 5, serialId: null, lotCode: 'L5', expiryDate: null, qtyProposed: 6, qtyPicked: null },
-      { id: 12, lineId: 1, lotId: 6, serialId: null, lotCode: 'L6', expiryDate: null, qtyProposed: 4, qtyPicked: null },
-      { id: 21, lineId: 2, lotId: null, serialId: null, lotCode: null, expiryDate: null, qtyProposed: 4, qtyPicked: null },
+      { id: 11, lineId: 1, lotId: 5, serialId: null, lotCode: 'L5', expiryDate: null, qtyProposed: '6', qtyPicked: null },
+      { id: 12, lineId: 1, lotId: 6, serialId: null, lotCode: 'L6', expiryDate: null, qtyProposed: '4', qtyPicked: null },
+      { id: 21, lineId: 2, lotId: null, serialId: null, lotCode: null, expiryDate: null, qtyProposed: '4', qtyPicked: null },
     ],
   } as unknown as OrderDetail;
 
@@ -79,22 +79,16 @@ describe('pregatirea dispozitiei (V4 3.3)', () => {
 });
 
 describe('planul, avizele nefacturate, consignatia', () => {
-  it('incarcarea in procente doar cu capacitate', () => {
-    expect(loadPct(1750, 3500)).toBe(50);
-    expect(loadPct(100, null)).toBeNull();
-    expect(loadPct(100, 0)).toBeNull();
-  });
-
   it('grupeaza nefacturatele pe client, intai alertele', () => {
     const rows = [
-      { partnerId: 1, partnerName: 'A', totalAmountRon: 100, alertKind: 0 },
-      { partnerId: 2, partnerName: 'B', totalAmountRon: 50, alertKind: 2 },
-      { partnerId: 1, partnerName: 'A', totalAmountRon: 20.1, alertKind: 1 },
+      { partnerId: 1, partnerName: 'A', totalAmountRon: '100', alertKind: 0 },
+      { partnerId: 2, partnerName: 'B', totalAmountRon: '50', alertKind: 2 },
+      { partnerId: 1, partnerName: 'A', totalAmountRon: '20.1', alertKind: 1 },
     ] as unknown as Uninvoiced[];
     const groups = uninvoicedByCustomer(rows);
     expect(groups.map((g) => [g.partnerId, g.totalRon, g.alert])).toEqual([
-      [2, 50, 2],
-      [1, 120.1, 1],
+      [2, '50.00', 2],
+      [1, '120.10', 1],
     ]);
   });
 

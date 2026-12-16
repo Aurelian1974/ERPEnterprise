@@ -112,6 +112,12 @@ internal sealed class CreateCreditFromReturnHandler(CreditNoteBuilder builder, I
     }
 }
 
+internal sealed class PreviewPriceDifferenceHandler(CreditNoteBuilder builder) : IQueryHandler<PreviewPriceDifference, PriceDifferencePreview>
+{
+    public Task<PriceDifferencePreview> Handle(PreviewPriceDifference request, CancellationToken cancellationToken) =>
+        builder.PreviewPriceDifferenceAsync(request, cancellationToken);
+}
+
 internal sealed class CreatePriceDifferenceCreditHandler(CreditNoteBuilder builder, IAuditScope audit)
     : ICommandHandler<CreatePriceDifferenceCredit, SalesDocumentSaved>
 {

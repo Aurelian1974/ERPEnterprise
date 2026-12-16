@@ -157,7 +157,7 @@ public static class DiscountCalculator
             foreach (var rule in rules.Where(r => r.Kind == DiscountKind.Automatic && r.Calc == DiscountCalc.FreeGoods && r.LineKeys.Contains(line.LineKey)
                          && r.BuyQty is > 0m && r.FreeQty is > 0m).OrderBy(r => r.Priority).ThenBy(r => r.Id))
             {
-                var free = Math.Floor(line.BaseQty / rule.BuyQty!.Value) * rule.FreeQty!.Value;
+                var free = FreeGoods.Earned(line.BaseQty, rule.BuyQty!.Value, rule.FreeQty!.Value);
                 if (rule.MaxFreeQty is { } cap)
                 {
                     free = Math.Min(free, Math.Max(0m, cap - freeGranted.GetValueOrDefault(rule.Id)));

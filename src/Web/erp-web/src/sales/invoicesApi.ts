@@ -1,4 +1,5 @@
-import { decimalOf } from '../format/money';
+import { usePreview } from '../components/usePreview';
+import { decimalOf, sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -113,6 +114,7 @@ export const invoiceKeys = {
   run: (id: number) => ['sales', 'docs', 'mass-run', id] as const,
   plans: (filter: PlanFilter) => ['sales', 'docs', 'billing-plans', filter] as const,
   plan: (id: number) => ['sales', 'docs', 'billing-plan', id] as const,
+  planAmount: ['sales', 'docs', 'billing-plan-amount'] as const,
   planForecast: (from: string, to: string) => ['sales', 'docs', 'billing-plan-forecast', from, to] as const,
   priceIndexes: ['sales', 'docs', 'consumer-price-indexes'] as const,
   issues: ['sales', 'docs', 'e-invoice-issues'] as const,
@@ -225,6 +227,12 @@ export function useBillingPlan(id: number | undefined) {
     enabled: id !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/billing-plans/{id}', { params: { path: { id: id ?? 0 } }, signal })),
   });
+}
+
+/** Valoarea unei perioade pentru liniile din formular, calculata de server ca la salvare; null = formular incomplet. */
+export function usePlanAmount(body: components['schemas']['PreviewBillingPlanAmount'] | null) {
+  return usePreview(invoiceKeys.planAmount, body, async (b, signal) => unwrap(await api.POST('/api/sales/billing-plans/preview', { body: b, signal })))
+    ?.periodAmount;
 }
 
 /** Facturile viitoare ale planurilor active, cu data emiterii in interval (prorata si indexarea fixa aplicate). */
@@ -408,13 +416,16 @@ export function cashReceiptPath(h: Pick<InvoiceHeader, 'id' | 'number' | 'partne
 
 /** Rezumatul TVA al liniilor (pe categorie si cota), cu regularizarile avansului scazute din baza. */
 export function vatSummary(lines: readonly Pick<InvoiceLine, 'vatCategoryCode' | 'vatPercent' | 'netAmount' | 'vatAmount'>[]) {
-  const map = new Map<string, { category: string; percent: number; base: number; vat: number }>();
+  const map = new Map<string, { category: string; percent: number; base: string; vat: string }>();
   for (const l of lines) {
     const key = `${l.vatCategoryCode}|${l.vatPercent}`;
-    const g = map.get(key) ?? { category: l.vatCategoryCode, percent: Number(l.vatPercent), base: 0, vat: 0 };
-    g.base = Math.round((g.base + Number(l.netAmount)) * 100) / 100;
-    g.vat = Math.round((g.vat + Number(l.vatAmount)) * 100) / 100;
-    map.set(key, g);
+    const g = map.get(key);
+    map.set(key, {
+      category: l.vatCategoryCode,
+      percent: Number(l.vatPercent),
+      base: sumAmounts([g?.base, l.netAmount]),
+      vat: sumAmounts([g?.vat, l.vatAmount]),
+    });
   }
   return [...map.values()].sort((a, b) => b.percent - a.percent || a.category.localeCompare(b.category));
 }
@@ -438,16 +449,6 @@ export function validSendTimes(text: string) {
     .map((p) => p.trim())
     .filter((p) => p !== '');
   return parts.length > 0 && parts.every(validTime);
-}
-
-/** Valoarea pe perioada a planului: suma cantitate × pret pe liniile valabile la data data (sau toate, fara data). */
-export function planPeriodAmount(
-  lines: readonly { qty: number | string; unitPrice: number | string; validFrom?: string | null; validTo?: string | null }[],
-  on?: string,
-) {
-  return lines
-    .filter((l) => on === undefined || ((l.validFrom == null || l.validFrom <= on) && (l.validTo == null || l.validTo >= on)))
-    .reduce((sum, l) => Math.round((sum + Number(l.qty) * Number(l.unitPrice)) * 100) / 100, 0);
 }
 
 /** Propunerile facturarii in masa care se pot rula: fara probleme blocante; selectia implicita le contine pe toate. */

@@ -1,4 +1,4 @@
-import { decimalOf, decimalOrNull } from '../format/money';
+import { decimalOf, decimalOrNull, sumAmounts } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -28,7 +28,6 @@ import {
   invoiceStatusKey,
   invoicesApi,
   massStatusKey,
-  planPeriodAmount,
   planStatusKey,
   runnable,
   useBillingPlan,
@@ -43,6 +42,7 @@ import {
   type MassPreview,
   type PlanDetail,
   type SavePlan,
+  usePlanAmount,
 } from './invoicesApi';
 import { dateText, errorText, moneyText, numberText, optionalNumber, parseNumber } from './salesApi';
 
@@ -111,7 +111,7 @@ export function MassInvoicingPage() {
         setChosen(runnable(r.proposals));
       },
     );
-  const total = preview?.data.proposals.filter((p) => chosen.includes(p.groupKey)).reduce((s, p) => Math.round((s + Number(p.amount)) * 100) / 100, 0) ?? 0;
+  const total = sumAmounts((preview?.data.proposals ?? []).filter((p) => chosen.includes(p.groupKey)).map((p) => p.amount));
   return (
     <Page
       title={t('sales.mass.title')}
@@ -1133,7 +1133,23 @@ function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
   const units = (lookups.data?.units ?? []).filter((u) => u.isActive);
   const locked = detail !== undefined && detail.header.status !== PlanStatus.draft;
   const title = detail === undefined ? t('sales.bp.new') : t('sales.bp.edit', { number: detail.header.number ?? `#${detail.header.id}` });
-  const amount = planPeriodAmount(d.lines.map((l) => ({ qty: parseNumber(l.qty) || 0, unitPrice: parseNumber(l.price) || 0 })));
+  const amountDate = detail?.header.nextPeriodStart ?? d.startDate;
+  const amountLines = d.lines
+    .map((l) => ({ ...l, qtyValue: parseNumber(l.qty), priceValue: parseNumber(l.price) }))
+    .filter((l) => l.qtyValue > 0 && l.priceValue > 0);
+  const amount = usePlanAmount(
+    amountDate === '' || amountLines.length === 0
+      ? null
+      : {
+          onDate: amountDate,
+          lines: amountLines.map((l) => ({
+            qty: decimalOf(l.qtyValue),
+            unitPrice: decimalOf(l.priceValue),
+            validFrom: l.validFrom === '' ? null : l.validFrom,
+            validTo: l.validTo === '' ? null : l.validTo,
+          })),
+        },
+  );
   const save = () => {
     setShow(true);
     if (Object.values(errors).some(Boolean)) return;
@@ -1579,7 +1595,7 @@ export function BillingPlanPage() {
       <section className="card">
         <h2>
           {t('sales.doc.lines')}{' '}
-          <span className="muted small">{t('sales.bp.periodAmountIs', { amount: moneyText(planPeriodAmount(lines)), currency: h.currencyCode })}</span>
+          <span className="muted small">{t('sales.bp.periodAmountIs', { amount: moneyText(plan.data.periodAmount), currency: h.currencyCode })}</span>
         </h2>
         <table className="simple">
           <thead>

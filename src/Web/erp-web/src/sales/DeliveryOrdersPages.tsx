@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { addDecimals, compareDecimals, decimalOf } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -250,13 +250,14 @@ export function pickPayload(order: OrderDetail, draft: PickDraft) {
     const picks = order.picks.filter((p) => p.lineId === line.id);
     const values = picks.map((p) => ({ p, v: value(p) }));
     if (values.some((x) => Number.isNaN(x.v) || x.v < 0)) invalid.push(line.id);
-    const total = values.reduce((sum, x) => sum + (Number.isNaN(x.v) ? 0 : x.v), 0);
-    if (total > Number(line.qtyRequested)) over.push(line.id);
+    const total = addDecimals(...values.map((x) => (Number.isNaN(x.v) ? '0' : decimalOf(x.v))));
+    const difference = compareDecimals(total, line.qtyRequested);
+    if (difference > 0) over.push(line.id);
     const reason = draft.reason[line.id] ?? line.differenceReasonId ?? undefined;
-    if (total < Number(line.qtyRequested) && reason === undefined) missingReason.push(line.id);
+    if (difference < 0 && reason === undefined) missingReason.push(line.id);
     lines.push({
       lineId: line.id,
-      differenceReasonId: total < Number(line.qtyRequested) ? (reason ?? null) : null,
+      differenceReasonId: difference < 0 ? (reason ?? null) : null,
       picks: values.map(({ p, v }) => ({
         lotId: p.lotId,
         serialId: p.serialId,
@@ -584,7 +585,7 @@ function LineRow({
       </td>
       <td className="num">
         {numberText(l.qtyPicked)}
-        {shortage > 0 && Number(l.qtyPicked) > 0 && <div className="field-error small">−{numberText(shortage)}</div>}
+        {compareDecimals(shortage) > 0 && Number(l.qtyPicked) > 0 && <div className="field-error small">−{numberText(shortage)}</div>}
       </td>
       <td>
         {editable ? (

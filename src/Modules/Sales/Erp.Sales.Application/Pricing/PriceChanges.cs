@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Sales.Application.Analysis;
 using Erp.Sales.Contracts;
 using FluentValidation;
 
@@ -31,7 +32,11 @@ public sealed record PriceChangeDto(int Id, string Number, int PriceListId, stri
 
 /// <summary>Un rand al modificarii: tinta, pragul, pretul vechi (in vigoare la EffectiveFrom), cel calculat si cel final (corectabil), costul (V2.2).</summary>
 public sealed record PriceChangeLineDto(long? Id, int? ItemVariantId, int? ItemId, string? VariantCode, string? VariantName, string ItemCode, string ItemName,
-    decimal MinQty, decimal? OldPrice, decimal? CalculatedPrice, decimal NewPrice, decimal? MinPrice, decimal? UnitCostRon, bool IsExcluded);
+    decimal MinQty, decimal? OldPrice, decimal? CalculatedPrice, decimal NewPrice, decimal? MinPrice, decimal? UnitCostRon, bool IsExcluded)
+{
+    /// <summary>Variatia fata de pretul vechi, in procente cu o zecimala; null fara pret vechi.</summary>
+    public decimal? ChangePct => OldPrice is { } old ? AnalysisMath.ChangePct(NewPrice, old) : null;
+}
 
 public sealed record PriceChangeDetail(PriceChangeDto Header, IReadOnlyList<PriceChangeLineDto> Lines);
 
@@ -85,6 +90,16 @@ public sealed record GetPriceChange(int Id) : IQuery<PriceChangeDetail>;
 public sealed record PreviewPriceChange(int PriceListId, DateOnly EffectiveFrom, PriceChangeMethod Method, decimal? Value, int? SourcePriceListId,
     int? RoundingRuleId, int? FilterItemGroupId, int? FilterItemId) : IQuery<IReadOnlyList<PriceChangeLineDto>>;
 
+/// <summary>Pretul vechi si cel nou al unui rand corectat in formular.</summary>
+public sealed record PriceVariationInput(decimal OldPrice, decimal NewPrice);
+
+/// <summary>Variatiile procentuale ale preturilor corectate in formular, inainte de salvare (UI-05), in ordinea randurilor trimise.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.PriceChangePrepare)]
+public sealed record PreviewPriceVariations(IReadOnlyList<PriceVariationInput> Lines) : IQuery<IReadOnlyList<PriceVariation>>;
+
+public sealed record PriceVariation(decimal? ChangePct);
+
 /// <summary>Salveaza o modificare in ciorna (numarul MPV se aloca la prima salvare); cine o creeaza o pregateste.</summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.PriceChangePrepare)]
@@ -120,6 +135,16 @@ public sealed record CancelPriceChange(int Id, byte[] RowVersion) : ICommand<Sal
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.PriceChangeApprove)]
 public sealed record ApplyDuePriceChanges(DateOnly Today) : ICommand<int>;
+
+internal sealed class PreviewPriceVariationsValidator : AbstractValidator<PreviewPriceVariations>
+{
+    public PreviewPriceVariationsValidator()
+    {
+        RuleFor(x => x.Lines).NotNull();
+        RuleForEach(x => x.Lines).Must(l => PreviewLimits.Accepts(l.OldPrice) && PreviewLimits.Accepts(l.NewPrice))
+            .WithMessage("Prețurile nu sunt negative și au cel mult 13 cifre întregi și 6 zecimale.");
+    }
+}
 
 internal sealed class PreviewPriceChangeValidator : AbstractValidator<PreviewPriceChange>
 {
@@ -197,6 +222,12 @@ internal sealed class PreviewPriceChangeHandler(IPriceChangeStore store, IPriceL
                 calculated ?? c.OldPrice ?? c.BasePrice, c.MinPrice, null, false);
         }).ToList();
     }
+}
+
+internal sealed class PreviewPriceVariationsHandler : IQueryHandler<PreviewPriceVariations, IReadOnlyList<PriceVariation>>
+{
+    public Task<IReadOnlyList<PriceVariation>> Handle(PreviewPriceVariations request, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PriceVariation>>([.. request.Lines.Select(l => new PriceVariation(AnalysisMath.ChangePct(l.NewPrice, l.OldPrice)))]);
 }
 
 internal sealed class SavePriceChangeHandler(IPriceChangeStore store, INumberSeriesService series, ICurrentContext context, IAuditScope audit, TimeProvider time)

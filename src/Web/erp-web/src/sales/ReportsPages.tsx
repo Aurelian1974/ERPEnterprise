@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { compareDecimals, decimalOf, subtractDecimals } from '../format/money';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -22,7 +22,6 @@ import {
   achievementPill,
   achievementWidth,
   analysisApi,
-  changePct,
   marginExportUrl,
   monthRange,
   monthText,
@@ -104,7 +103,7 @@ function Kpi({
 export function SalesDashboardPage() {
   const dashboard = useSalesDashboard();
   const d = dashboard.data;
-  const change = d === undefined ? null : changePct(Number(d.monthNetRon), Number(d.prevNetRon));
+  const change = d?.monthChangePct ?? null;
   return (
     <div className="page wide purchasing-page sales-panel">
       <Head title="menu.salesDashboard" subtitle="sales.an.dash.subtitle" />
@@ -426,13 +425,13 @@ export function SalesMarginPage() {
 
 /** Costul de la validare (provizoriu), marja lui și corecția venită din Stocuri până azi (macheta v7-02); doar cu dreptul de marjă. */
 function InitialCost({ row }: { readonly row: SalesMarginRowDto }) {
-  const initial = row.provisionalCostRon ?? 0;
-  const correction = Number(row.costAmountRon ?? 0) - Number(initial);
+  const initial = row.provisionalCostRon ?? '0';
+  const correction = subtractDecimals(row.costAmountRon, initial);
   return (
     <>
       <td className="num">{moneyText(initial)}</td>
-      <td className="num">{moneyText(Number(row.netAmountRon) - Number(initial))}</td>
-      <td className="num">{correction === 0 ? '—' : moneyText(correction)}</td>
+      <td className="num">{moneyText(subtractDecimals(row.netAmountRon, initial))}</td>
+      <td className="num">{compareDecimals(correction) === 0 ? '—' : moneyText(correction)}</td>
     </>
   );
 }

@@ -389,6 +389,10 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         var (note, _, _, _) = await Delivered(600m, 1.50m, 1m);
         var invoice = await Invoiced(note, 600m);
 
+        // Previzualizarea din formular da aceeasi valoare ca nota scrisa (R10).
+        var preview = await Send(new PreviewPriceDifference(invoice.Header.Id, [new PriceDifferenceInput(invoice.Lines[0].Id, 0.10m)]));
+        Assert.Equal(-60.00m, preview.NetAmount);
+
         var saved = await Send(new CreatePriceDifferenceCredit(invoice.Header.Id, await Reason("PRETGRESIT"), null,
             [new PriceDifferenceInput(invoice.Lines[0].Id, 0.10m)]));
         var credit = await Send(new GetInvoice(saved.Id));
@@ -476,6 +480,7 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         Assert.Equal((18000m, 3m, 540.00m, 0m, 540.00m, RebateSettlementStatus.Calculated), (s.TurnoverNet, s.TierPct, s.RebateAmount, s.AlreadyGranted, s.ToGrant, s.Status));
         var vat = Assert.Single(s.Vat);
         Assert.Equal((21m, 18000.00m, 540.00m), (vat.VatPercent, vat.BaseAmount, vat.RebateAmount));
+        Assert.Equal((113.40m, 653.40m, 100m), (vat.VatAmount, vat.TotalAmount, vat.SharePct));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%DecontRabatCalculat%' AND Payload LIKE @P",
             new { P = $"%\"settlementId\":{settlement.Id}%" }));
 

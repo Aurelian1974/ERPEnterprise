@@ -1,4 +1,4 @@
-import { decimalOf, decimalOrNull, sumAmounts } from '../format/money';
+import { addDecimals, compareDecimals, decimalOf, decimalOrNull, sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -718,6 +718,10 @@ const badNumber = (value: string, { required = false, max }: { required?: boolea
   return Number.isNaN(n) || n < 0 || (max !== undefined && n > max);
 };
 
+/** Transele acopera exact cantitatea liniei (numere deja verificate). */
+const sameTotal = (schedules: readonly { qty: string }[], qty: string) =>
+  !Number.isNaN(parseNumber(qty)) && compareDecimals(addDecimals(...schedules.map((s) => decimalOf(parseNumber(s.qty)))), decimalOf(parseNumber(qty))) === 0;
+
 /** Validarea din formular (aceleasi reguli simple ca pe server); intervalele de afaceri si preturile le verifica serverul. */
 export function validateDraft(d: DocDraft): DraftErrors {
   const byLine = new Map<number, LineErrors>();
@@ -728,10 +732,9 @@ export function validateDraft(d: DocDraft): DraftErrors {
       if (badNumber(l.qty, { required: true }) || parseNumber(l.qty) === 0) e.qty = true;
       if (badNumber(l.unitPrice)) e.unitPrice = true;
       if (badNumber(l.discountPct, { max: 100 })) e.discountPct = true;
-      const total = l.schedules.reduce((sum, s) => sum + parseNumber(s.qty), 0);
       if (
         l.schedules.length > 0 &&
-        (l.schedules.some((s) => s.requestedDate === '' || badNumber(s.qty, { required: true })) || Math.abs(total - parseNumber(l.qty)) > 1e-9)
+        (l.schedules.some((s) => s.requestedDate === '' || badNumber(s.qty, { required: true })) || !sameTotal(l.schedules, l.qty))
       ) {
         e.schedules = true;
       }

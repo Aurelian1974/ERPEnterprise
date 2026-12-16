@@ -321,8 +321,3 @@ export const achievementWidth = (pct: number | string | null | undefined) => `${
 export function orderTrace<T extends { readonly depth: number }>(nodes: readonly T[]): T[] {
   return [...nodes].sort((a, b) => a.depth - b.depth);
 }
-
-/** Variatia fata de luna trecuta, in procente cu o zecimala; null cand luna trecuta e zero. */
-export function changePct(current: number, previous: number): number | null {
-  return previous === 0 ? null : Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
-}

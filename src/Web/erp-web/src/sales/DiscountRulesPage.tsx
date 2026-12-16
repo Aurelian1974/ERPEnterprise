@@ -23,8 +23,7 @@ import {
   discountKeys,
   discountsApi,
   documentBits,
-  freeGoodsEffectivePct,
-  freeGoodsQty,
+  useFreeGoodsSimulation,
   useDiscountRoles,
   useDiscountRule,
   useDiscountRules,
@@ -46,8 +45,6 @@ import {
 } from './salesApi';
 
 const statusPill: Record<number, string> = { 1: 'pill', 2: 'pill ok', 3: 'pill warn', 4: 'pill off' };
-const SIMULATION = [4, 12, 5.67, 50] as const;
-
 /** Rezumatul unei reguli in lista (macheta v2-03): felul, nivelul sau promotia si valoarea. */
 export function ruleSummary(r: Pick<DiscountRuleRow, 'kind' | 'level' | 'calc' | 'value' | 'maxValue' | 'isPromotion' | 'tierCount'>): string {
   const parts = [t(`sales.dr.kind.${r.kind}` as TextKey)];
@@ -317,7 +314,12 @@ function RuleEditor({
     }
   });
 
-  const sim = { buy: numbers.buyQty ?? 0, free: numbers.freeQty ?? 0 };
+  const { buyQty, freeQty, maxFreeQty } = numbers;
+  const simulation = useFreeGoodsSimulation(
+    freeGoods && buyQty !== null && buyQty > 0 && freeQty !== null && freeQty > 0 && !bad(maxFreeQty)
+      ? { buyQty: decimalOf(buyQty), freeQty: decimalOf(freeQty), maxFreeQty: decimalOrNull(maxFreeQty) }
+      : null,
+  );
 
   return (
     <form
@@ -597,7 +599,7 @@ function RuleEditor({
             </label>
           </div>
           <p className="muted small">{t('sales.dr.vatTreatmentHelp')}</p>
-          {sim.buy > 0 && sim.free > 0 && (
+          {simulation != null && (
             <table className="simple" aria-label={t('sales.dr.simulation')}>
               <thead>
                 <tr>
@@ -616,21 +618,17 @@ function RuleEditor({
                 </tr>
               </thead>
               <tbody>
-                {SIMULATION.map((k) => {
-                  const qty = Math.round(sim.buy * k);
-                  const g = freeGoodsQty(qty, sim.buy, sim.free, numbers.maxFreeQty);
-                  return (
-                    <tr key={k}>
-                      <td className="num">{numberText(qty)}</td>
-                      <td className="num">
-                        {g.times}
-                        {g.capped ? ` → ${t('sales.dr.sim.capped')}` : ''}
-                      </td>
-                      <td className="num">{numberText(g.free)}</td>
-                      <td className="num">{numberText(freeGoodsEffectivePct(qty, g.free))} %</td>
-                    </tr>
-                  );
-                })}
+                {simulation.map((g, i) => (
+                  <tr key={i}>
+                    <td className="num">{numberText(g.qty)}</td>
+                    <td className="num">
+                      {numberText(g.times)}
+                      {g.isCapped ? ` → ${t('sales.dr.sim.capped')}` : ''}
+                    </td>
+                    <td className="num">{numberText(g.freeQty)}</td>
+                    <td className="num">{numberText(g.effectivePct)} %</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           )}

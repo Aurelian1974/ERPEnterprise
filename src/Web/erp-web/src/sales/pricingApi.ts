@@ -1,7 +1,9 @@
+import { usePreview } from '../components/usePreview';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { parseNumber } from './salesApi';
 
 // Vanzari V2.1 (02.03): listele de preturi, liniile cu istoric, modificarile de pret, regulile de rotunjire si pretul pas cu pas.
 
@@ -39,8 +41,40 @@ export const pricingKeys = {
   rules: ['sales', 'pricing', 'rules'] as const,
   changes: (listId: number | undefined, status: number | undefined) => ['sales', 'pricing', 'changes', listId ?? 0, status ?? 0] as const,
   change: (id: number) => ['sales', 'pricing', 'change', id] as const,
+  variations: ['sales', 'pricing', 'variations'] as const,
   quote: (args: QuoteArgs) => ['sales', 'pricing', 'quote', args] as const,
 };
+
+export interface PriceCorrection {
+  readonly key: string;
+  readonly oldPrice: string;
+  readonly newPrice: string;
+}
+
+/** Variatiile procentuale ale preturilor corectate in formular, calculate de server, pe cheia randului. */
+export function usePriceVariations(rows: readonly PriceCorrection[]) {
+  return usePreview(pricingKeys.variations, rows.length === 0 ? null : rows, async (corrected, signal) => {
+    const body = { lines: corrected.map(({ oldPrice, newPrice }) => ({ oldPrice, newPrice })) };
+    const result = unwrap(await api.POST('/api/sales/price-changes/variations', { body, signal }));
+    return Object.fromEntries(corrected.map((l, i) => [l.key, result[i]?.changePct ?? null]));
+  });
+}
+
+/**
+ * Variatia aratata pe rand: cea venita cu randul cat pretul e neatins; dupa o corectura, ultima estimata pentru rand (sau cea initiala) pana raspunde
+ * serverul pentru pretul nou (UI-12). Null pentru un pret invalid, fara pret vechi sau cand estimarea a esuat
+ * (estimates null).
+ */
+export function shownVariation(
+  row: { readonly key: string; readonly oldPrice: string | null; readonly newPrice: string; readonly served?: { newPrice: string; changePct: string | null } },
+  estimates: Readonly<Record<string, string | null>> | null | undefined,
+): string | null {
+  const price = parseNumber(row.newPrice);
+  if (row.oldPrice === null || Number.isNaN(price) || price < 0) return null;
+  const initial = row.served?.changePct ?? null;
+  if (row.newPrice === row.served?.newPrice) return initial;
+  return estimates === null ? null : (estimates?.[row.key] ?? initial);
+}
 
 export interface QuoteArgs {
   readonly partnerId?: number;
@@ -177,18 +211,6 @@ export const inEffect = (line: Pick<PriceListLine, 'validFrom' | 'validTo'>, dat
 /** Textul tintei unei linii: varianta (cod · denumire) sau modelul, cu „toate variantele”. */
 export const targetText = (line: Pick<PriceListLine, 'variantCode' | 'variantName' | 'itemCode' | 'itemName' | 'itemVariantId'>) =>
   line.itemVariantId == null ? `${line.itemCode} · ${line.itemName}` : `${line.variantCode ?? ''} · ${line.variantName ?? ''}`;
-
-/** Marja procentuala a unui pret fata de cost (null fara cost sau fara pret). */
-export function marginPct(price: number | null | undefined, cost: number | null | undefined): number | null {
-  if (price == null || cost == null || price <= 0) return null;
-  return Math.round(((price - cost) / price) * 1000) / 10;
-}
-
-/** Variatia procentuala dintre pretul vechi si cel nou, cu o zecimala (null fara pret vechi). */
-export function changePct(oldPrice: number | null | undefined, newPrice: number): number | null {
-  if (oldPrice == null || oldPrice === 0) return null;
-  return Math.round(((newPrice - oldPrice) / oldPrice) * 1000) / 10;
-}
 
 /** Descrierea unei reguli de rotunjire pentru un nivel din lant: pasul, terminatia si sensul. */
 export function roundingText(level: Pick<PriceChainLevel, 'roundingStep' | 'roundingEnding' | 'roundingDirection'>): string | null {

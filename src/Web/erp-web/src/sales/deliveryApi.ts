@@ -1,4 +1,4 @@
-import { decimalOf, decimalOrNull } from '../format/money';
+import { compareDecimals, decimalOf, decimalOrNull, positiveDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -407,21 +407,21 @@ export const deliveryApi = {
 // ---------- Regulile ecranelor (testate in delivery.test.ts) ----------
 
 /** Restul liber al liniei comenzii: deschis, fara avizele in ciorna si fara ce e in pregatire pe dispozitii. */
-export const freeQty = (l: { openQtyBase?: number | string; draftDeliveryQtyBase: number | string; preparingQtyBase: number | string }) =>
-  Math.max(0, Math.round((Number(l.openQtyBase ?? 0) - Number(l.draftDeliveryQtyBase) - Number(l.preparingQtyBase)) * 1e6) / 1e6);
+export const freeQty = (l: { openQtyBase?: string; draftDeliveryQtyBase: string; preparingQtyBase: string }) =>
+  positiveDecimal(subtractDecimals(l.openQtyBase, l.draftDeliveryQtyBase, l.preparingQtyBase));
 
 /** Liniile de articol ale comenzii cu rest liber, ca alegeri pentru aviz sau dispozitie (cantitatea in UM de baza). */
 export function orderPicks(
   orderId: number,
-  lines: readonly { id: number; kind: number; openQtyBase?: number | string; draftDeliveryQtyBase: number | string; preparingQtyBase: number | string }[],
+  lines: readonly { id: number; kind: number; openQtyBase?: string; draftDeliveryQtyBase: string; preparingQtyBase: string }[],
 ): GenPick[] {
   return lines
-    .filter((l) => l.kind === 1 && freeQty(l) > 0)
+    .filter((l) => l.kind === 1 && compareDecimals(freeQty(l)) > 0)
     .map((l) => ({
       sourceDocumentType: 'Sales.Order',
       sourceDocumentId: orderId,
       sourceLineId: l.id,
-      qty: decimalOf(freeQty(l)),
+      qty: freeQty(l),
       amount: null,
       amountRon: null,
     }));
@@ -431,8 +431,8 @@ export function orderPicks(
 export function reversalPicks(noteId: number, lines: readonly NoteLine[], qty: Readonly<Record<number, number>>): GenPick[] {
   return lines.flatMap((l) => {
     const value = qty[l.id] ?? 0;
-    const max = l.reversibleQtyBase ?? Number(l.qtyBase) - Number(l.reversedQtyBase);
-    return value > 0 && value <= Number(max)
+    const max = l.reversibleQtyBase ?? subtractDecimals(l.qtyBase, l.reversedQtyBase);
+    return value > 0 && compareDecimals(decimalOf(value), max) <= 0
       ? [{ sourceDocumentType: 'Sales.DeliveryNote', sourceDocumentId: noteId, sourceLineId: l.id, qty: decimalOf(value), amount: null, amountRon: null }]
       : [];
   });
@@ -447,22 +447,17 @@ export function receiptIssues(lines: readonly NoteLine[], received: Readonly<Rec
 }
 
 /** Diferenta de pregatire a liniei dispozitiei: cerut minus pregatit (pozitiv = lipsa). */
-export const pickShortage = (line: Pick<OrderLine, 'qtyRequested' | 'qtyPicked'>) => Number(line.qtyRequested) - Number(line.qtyPicked);
-
-/** Incarcatura planului fata de capacitatea vehiculului, in procente (null fara capacitate). */
-export function loadPct(totalKg: number, capacityKg: number | null | undefined): number | null {
-  return capacityKg == null || capacityKg <= 0 ? null : Math.round((totalKg / capacityKg) * 100);
-}
+export const pickShortage = (line: Pick<OrderLine, 'qtyRequested' | 'qtyPicked'>) => subtractDecimals(line.qtyRequested, line.qtyPicked);
 
 /** Avizele nefacturate grupate pe client, cu totalul si cea mai mare alerta (0 normal, 1 peste zilele de alerta, 2 luna trecuta). */
 export function uninvoicedByCustomer(rows: readonly Uninvoiced[]) {
-  const groups = new Map<number, { partnerId: number; partnerName: string; rows: Uninvoiced[]; totalRon: number; alert: number }>();
+  const groups = new Map<number, { partnerId: number; partnerName: string; rows: Uninvoiced[]; totalRon: string; alert: number }>();
   for (const r of rows) {
-    const g = groups.get(r.partnerId) ?? { partnerId: r.partnerId, partnerName: r.partnerName, rows: [], totalRon: 0, alert: 0 };
+    const g = groups.get(r.partnerId) ?? { partnerId: r.partnerId, partnerName: r.partnerName, rows: [], totalRon: '0.00', alert: 0 };
     g.rows.push(r);
-    g.totalRon = Math.round((g.totalRon + Number(r.totalAmountRon)) * 100) / 100;
+    g.totalRon = sumAmounts([g.totalRon, r.totalAmountRon]);
     g.alert = Math.max(g.alert, r.alertKind);
     groups.set(r.partnerId, g);
   }
-  return [...groups.values()].sort((a, b) => b.alert - a.alert || b.totalRon - a.totalRon);
+  return [...groups.values()].sort((a, b) => b.alert - a.alert || compareDecimals(b.totalRon, a.totalRon));
 }

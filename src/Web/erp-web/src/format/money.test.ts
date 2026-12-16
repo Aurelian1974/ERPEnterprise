@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { amountSign, decimalOf, decimalOrNull, minAmount, negateAmount, quantityText, sumAmounts } from './money';
+import {
+  absDecimal,
+  addDecimals,
+  amountSign,
+  compareDecimals,
+  decimalOf,
+  decimalOrNull,
+  minAmount,
+  negateAmount,
+  negateDecimal,
+  positiveDecimal,
+  quantityText,
+  subtractDecimals,
+  sumAmounts,
+} from './money';
 
 // Sumele ca text de pe server (UI-05; plan 5.1, E19b): adunate exact, fara erorile lui number.
 
@@ -18,6 +32,27 @@ describe('sumele ca text', () => {
   it('afișează cantitatea cu virgulă', () => {
     expect(quantityText('2.5')).toBe('2,5');
     expect(quantityText(null)).toBe('—');
+  });
+});
+
+describe('adunări și scăderi exacte cu oricâte zecimale (R10)', () => {
+  it('adună și scade fără erorile numerelor binare', () => {
+    expect(addDecimals('0.1', '0.2', null, undefined, '')).toBe('0.3');
+    expect(addDecimals('9007199254740993.01', '0.000001')).toBe('9007199254740993.010001');
+    expect(subtractDecimals('1.50', '0.10', '0.4')).toBe('1');
+    expect(subtractDecimals('2', '3.25')).toBe('-1.25');
+    expect(subtractDecimals(null, '0.5')).toBe('-0.5');
+  });
+
+  it('compară, schimbă semnul și oprește restul la zero', () => {
+    expect([compareDecimals('9', '10'), compareDecimals('2.50', '2.5'), compareDecimals('0.01'), compareDecimals('-3')]).toEqual([-1, 0, 1, -1]);
+    expect([negateDecimal('12.50'), negateDecimal('0'), absDecimal('-0.075')]).toEqual(['-12.5', '0', '0.075']);
+    expect([positiveDecimal('-2'), positiveDecimal('2.5')]).toEqual(['0', '2.5']);
+  });
+
+  it('refuză un text care nu e număr', () => {
+    expect(() => addDecimals('1,5')).toThrow();
+    expect(() => compareDecimals('1e3')).toThrow();
   });
 });
 

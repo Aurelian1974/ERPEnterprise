@@ -1,3 +1,5 @@
+import { usePreview } from '../components/usePreview';
+import { compareDecimals } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -44,6 +46,7 @@ export const discountKeys = {
   rules: (search: string) => ['sales', 'discounts', 'rules', search] as const,
   rule: (id: number) => ['sales', 'discounts', 'rule', id] as const,
   settings: ['sales', 'discounts', 'settings'] as const,
+  freeGoods: ['sales', 'discounts', 'free-goods'] as const,
   orderPricing: (id: number) => ['sales', 'docs', 'order-pricing', id] as const,
   quotePricing: (id: number) => ['sales', 'docs', 'quote-pricing', id] as const,
   draftPricing: (kind: DraftPricingKind, id: number) => ['sales', 'docs', `${kind}-pricing`, id] as const,
@@ -52,6 +55,13 @@ export const discountKeys = {
   settlements: (agreementId: number | undefined) => ['sales', 'discounts', 'settlements', agreementId ?? 0] as const,
   settlement: (id: number) => ['sales', 'discounts', 'settlement', id] as const,
 };
+
+/** Simularea bonusului in marfa pentru valorile din formular (macheta v2-04), calculata de server ca la validare. */
+export function useFreeGoodsSimulation(rule: components['schemas']['SimulateFreeGoods'] | null) {
+  return usePreview(discountKeys.freeGoods, rule, async (body, signal) =>
+    unwrap(await api.POST('/api/sales/discount-rules/free-goods-simulation', { body, signal })),
+  );
+}
 
 export function useDiscountRules(search: string) {
   return useQuery({
@@ -200,46 +210,14 @@ export const discountsApi = {
   },
 };
 
-const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-
-/** Bonusul in marfa al unei cantitati (V2 3.6.1): doar multiplii intregi ai cantitatii de cumparat, cu plafonul pe document. */
-export function freeGoodsQty(
-  qty: number,
-  buyQty: number,
-  freeQty: number,
-  maxFreeQty: number | null | undefined,
-): { times: number; free: number; capped: boolean } {
-  if (buyQty <= 0 || freeQty <= 0 || qty <= 0) return { times: 0, free: 0, capped: false };
-  const times = Math.floor(qty / buyQty);
-  const raw = times * freeQty;
-  const capped = maxFreeQty != null && raw > maxFreeQty;
-  return { times, free: capped ? maxFreeQty : raw, capped };
-}
-
-/** Discountul efectiv al bonusului: valoarea de lista a marfii gratuite raportata la toata marfa livrata (macheta v2-04). */
-export function freeGoodsEffectivePct(qty: number, free: number): number {
-  return qty + free <= 0 ? 0 : Math.round((free / (qty + free)) * 1000) / 10;
-}
-
-/** Pragul atins de un rulaj si rabatul lui (V2 3.11): retroactiv pe tot rulajul, altfel in trepte, doar peste fiecare prag. */
-export function rebateFor(
-  turnover: number,
-  tiers: readonly { threshold: number | string; value: number | string }[],
-  retroactive: boolean,
-): { pct: number; amount: number; next: number | null } {
-  const sorted = [...tiers].sort((a, b) => Number(a.threshold) - Number(b.threshold));
-  const reached = sorted.filter((x) => Number(x.threshold) <= turnover);
-  const nextTier = sorted.find((x) => Number(x.threshold) > turnover);
-  const next = nextTier === undefined ? null : Number(nextTier.threshold);
-  const last = reached[reached.length - 1];
-  if (last === undefined) return { pct: 0, amount: 0, next };
-  if (retroactive) return { pct: Number(last.value), amount: round2((turnover * Number(last.value)) / 100), next };
-  let total = 0;
-  reached.forEach((tier, i) => {
-    const upper = reached[i + 1]?.threshold ?? turnover;
-    total += ((Number(upper) - Number(tier.threshold)) * Number(tier.value)) / 100;
-  });
-  return { pct: Number(last.value), amount: round2(total), next };
+/** Urmatorul prag peste rulaj al treptelor din formular; null cand toate sunt atinse. */
+export function nextThreshold(turnover: string, tiers: readonly { threshold: string }[]): string | null {
+  return (
+    tiers
+      .map((x) => x.threshold)
+      .sort(compareDecimals)
+      .find((x) => compareDecimals(x, turnover) > 0) ?? null
+  );
 }
 
 /** Perioada calendaristica (luna, trimestru, an) dinaintea zilei date, in ISO: perioada incheiata cea mai recenta a unui acord. */

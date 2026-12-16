@@ -1,4 +1,4 @@
-import { sumAmounts } from '../format/money';
+import { compareDecimals, positiveDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -325,7 +325,7 @@ export function SalesOrderPage() {
   return <OrderScreen>{(o) => <OrderBody order={o} />}</OrderScreen>;
 }
 
-const openQty = (l: SalesOrderLine) => Math.max(0, Number(l.qtyBase ?? 0) - Number(l.closedQtyBase));
+const openQty = (l: SalesOrderLine) => positiveDecimal(subtractDecimals(l.qtyBase, l.closedQtyBase));
 
 function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
   const h = order.header;
@@ -342,7 +342,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
   const s = h.status;
   const confirmed = s === OrderStatus.confirmed;
   const done = () => setAction(undefined);
-  const rest = order.lines.some((l) => l.kind === LineKind.item && openQty(l) > 0);
+  const rest = order.lines.some((l) => l.kind === LineKind.item && compareDecimals(openQty(l)) > 0);
 
   return (
     <>
@@ -736,7 +736,7 @@ function OrderLinesTable({
                 ))}
               </td>
               <td>
-                {canClose && openQty(l) > 0 && (
+                {canClose && compareDecimals(openQty(l)) > 0 && (
                   <button type="button" className="btn ghost small" disabled={busy} onClick={() => onClose(l.id)}>
                     {t('sales.order.closeLine')}
                   </button>

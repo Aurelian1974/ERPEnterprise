@@ -1,4 +1,4 @@
-import { decimalOf } from '../format/money';
+import { compareDecimals, decimalOf, positiveDecimal, subtractDecimals } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -350,7 +350,7 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
   const { busy, error, run } = useRunner();
   const dirty = reasonId !== undefined || reasonNote !== '' || customerDocRef !== '' || Object.values(drafts).some((d) => d.qty !== '');
   const { markClean } = useUnsavedChanges(dirty);
-  const left = (l: (typeof lines)[number]) => Number(l.qtyBase) - Number(l.reversedQtyBase);
+  const left = (l: (typeof lines)[number]) => positiveDecimal(subtractDecimals(l.qtyBase, l.reversedQtyBase));
   const errors = returnLineErrors(lines.map((l) => ({ lineId: l.id, qty: drafts[l.id]?.qty ?? '', max: left(l) })));
   const save = () => {
     setShow(true);
@@ -458,7 +458,7 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
                       className="cell-input num"
                       inputMode="decimal"
                       value={drafts[l.id]?.qty ?? ''}
-                      disabled={left(l) <= 0}
+                      disabled={compareDecimals(left(l)) <= 0}
                       aria-label={`${t('sales.ret.col.qty')} ${l.variantCode}`}
                       aria-invalid={show && errors.bad.includes(l.id)}
                       onChange={(e) => setDrafts({ ...drafts, [l.id]: { qty: e.target.value } })}

@@ -217,12 +217,16 @@ export async function searchUsers(text: string): Promise<Option[]> {
   }
 }
 
-/** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
+/** Coloanele sunt decimal(19,6): de la 10^13 in sus valoarea nu incape nicaieri, deci e un camp gresit. */
+const MAX_INPUT = 1e13;
+
+/** Numar din text romanesc („0,50”) sau invariant („0.50”); gol, invalid sau prea mare → NaN. */
 export function parseNumber(text: string): number {
   const raw = text.trim();
   // „1.232,10” (cu separator de mii) sau „0.5” (invariant).
   const value = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
-  return value === '' || !/^-?\d+(\.\d+)?$/.test(value) ? Number.NaN : Number(value);
+  const number = /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : Number.NaN;
+  return Math.abs(number) < MAX_INPUT ? number : Number.NaN;
 }
 
 /** Textul unui numar optional pentru un camp de formular (format romanesc, fara grupare). */
@@ -252,12 +256,6 @@ export function checkPointLabels(points: number): TextKey[] {
   if ((points & CheckPoint.deliveryOrder) !== 0) labels.push('sales.point.2');
   if ((points & CheckPoint.delivery) !== 0) labels.push('sales.point.4');
   return labels;
-}
-
-/** Procentul expunerii din limita, rotunjit; null fara limita. */
-export function exposurePct(exposure: Pick<CreditExposure, 'totalRon' | 'creditLimitAmount'>): number | null {
-  const limit = exposure.creditLimitAmount;
-  return limit === null || limit === undefined || Number(limit) <= 0 ? null : Math.round((Number(exposure.totalRon) / Number(limit)) * 100);
 }
 
 /** Starea afisata a unei deblocari: cea de pe server, iar una deschisa trecuta de termen e expirata. */

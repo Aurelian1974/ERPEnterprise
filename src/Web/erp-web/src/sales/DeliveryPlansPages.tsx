@@ -22,7 +22,6 @@ import {
   deliveryApi,
   doStatusKey,
   etStatusKey,
-  loadPct,
   noteLabel,
   noteStatusKey,
   planStatusKey,
@@ -70,8 +69,9 @@ function Shell({
   );
 }
 
-function LoadBar({ kg, capacity }: { readonly kg: number | string; readonly capacity: number | string | null | undefined }) {
-  const pct = loadPct(Number(kg), capacity == null ? null : Number(capacity));
+function LoadBar({ plan }: { readonly plan: { totalGrossWeightKg: string; capacityKg: string | null; loadPct?: string | null } }) {
+  const { totalGrossWeightKg: kg, capacityKg: capacity } = plan;
+  const pct = plan.loadPct == null ? null : Number(plan.loadPct);
   if (pct === null) return <span>{numberText(kg)} kg</span>;
   return (
     <span className={pct > 100 ? 'field-error' : ''}>
@@ -172,7 +172,7 @@ export function DeliveryPlansPage() {
                     {p.stopCount} <span className="muted small">{t('sales.plan.notesCount', { count: p.noteCount })}</span>
                   </td>
                   <td>
-                    <LoadBar kg={p.totalGrossWeightKg} capacity={p.capacityKg} />
+                    <LoadBar plan={p} />
                   </td>
                   <td className="num">{moneyText(p.totalValueRon)}</td>
                   <td>
@@ -514,7 +514,7 @@ function PlanBody({ plan }: { readonly plan: PlanDetail }) {
         <dl className="facts">
           <dt>{t('sales.plan.col.load')}</dt>
           <dd>
-            <LoadBar kg={h.totalGrossWeightKg} capacity={h.capacityKg} />
+            <LoadBar plan={h} />
           </dd>
           <dt>{t('sales.et.valueRon')}</dt>
           <dd>{moneyText(h.totalValueRon)}</dd>

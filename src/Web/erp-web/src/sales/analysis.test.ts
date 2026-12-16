@@ -8,7 +8,6 @@ import {
   isNoFilters,
   achievementPill,
   achievementWidth,
-  changePct,
   marginExportUrl,
   monthRange,
   monthText,
@@ -47,12 +46,6 @@ describe('realizarea tintei', () => {
     expect(achievementWidth(104.66)).toBe('100%');
     expect(achievementWidth(98.7)).toBe('98.7%');
     expect(achievementWidth(null)).toBe('0%');
-  });
-
-  it('variatia fata de luna trecuta lipseste cand luna trecuta e zero', () => {
-    expect(changePct(110, 100)).toBe(10);
-    expect(changePct(90, 100)).toBe(-10);
-    expect(changePct(50, 0)).toBeNull();
   });
 });
 

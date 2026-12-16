@@ -12965,6 +12965,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/discount-rules/free-goods-simulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SimulateFreeGoods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/discount-rules/{id}": {
         parameters: {
             query?: never;
@@ -13263,6 +13279,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PreviewPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/price-changes/variations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewPriceVariations"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14709,6 +14741,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/billing-plans/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewBillingPlanAmount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/billing-plans/forecast": {
         parameters: {
             query?: never;
@@ -15039,6 +15087,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CreateInvoiceReversal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/invoices/{id}/price-difference/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewPriceDifference"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22732,11 +22796,27 @@ export interface components {
             description: string;
         };
         BillingFrequency: number;
+        BillingPlanAmount: {
+            /** Format: decimal */
+            periodAmount: string;
+        };
+        BillingPlanAmountLine: {
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            unitPrice: string;
+            /** Format: date */
+            validFrom?: null | string;
+            /** Format: date */
+            validTo?: null | string;
+        };
         BillingPlanDetail: {
             header: components["schemas"]["BillingPlanHeaderDto"];
             lines: components["schemas"]["BillingPlanLineDto"][];
             indexations: components["schemas"]["BillingPlanIndexationDto"][];
             invoices: components["schemas"]["BillingPlanInvoiceDto"][];
+            /** Format: decimal */
+            periodAmount?: string;
         };
         BillingPlanForecastRow: {
             /** Format: int64 */
@@ -25516,6 +25596,8 @@ export interface components {
             overdueBlockDays: number;
             isBlocked: boolean;
             blockReason: null | string;
+            /** Format: decimal */
+            exposurePct?: null | string;
         };
         CreditHoldReason: number;
         CreditLineInput: {
@@ -26802,6 +26884,8 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
             overCapacity?: boolean;
+            /** Format: decimal */
+            loadPct?: null | string;
         };
         DeliveryPlanNoteDto: {
             /** Format: int64 */
@@ -26854,6 +26938,8 @@ export interface components {
             stopCount: number;
             /** Format: int32 */
             noteCount: number;
+            /** Format: decimal */
+            loadPct?: null | string;
         };
         DeliveryPlanStatus: number;
         DeliveryPlanStopDto: {
@@ -28922,6 +29008,17 @@ export interface components {
             plan: string;
             construction: string;
             total: string;
+        };
+        FreeGoodsSimulationRow: {
+            /** Format: decimal */
+            qty: string;
+            /** Format: decimal */
+            times: string;
+            /** Format: decimal */
+            freeQty: string;
+            isCapped: boolean;
+            /** Format: decimal */
+            effectivePct: string;
         };
         FullyDepreciatedAssetDto: {
             /** Format: int64 */
@@ -34759,6 +34856,11 @@ export interface components {
             columnCode: string;
             value: string;
         };
+        PreviewBillingPlanAmount: {
+            /** Format: date */
+            onDate: string;
+            lines: components["schemas"]["BillingPlanAmountLine"][];
+        };
         PreviewMassInvoicing: {
             filter: components["schemas"]["MassInvoicingFilter"];
         };
@@ -34778,6 +34880,14 @@ export interface components {
             filterItemGroupId: null | number;
             /** Format: int32 */
             filterItemId: null | number;
+        };
+        PreviewPriceDifference: {
+            /** Format: int64 */
+            invoiceId: number;
+            lines: components["schemas"]["PriceDifferenceInput"][];
+        };
+        PreviewPriceVariations: {
+            lines: components["schemas"]["PriceVariationInput"][];
         };
         PriceChainLevel: {
             /** Format: uint8 */
@@ -34876,6 +34986,8 @@ export interface components {
             /** Format: decimal */
             unitCostRon: null | string;
             isExcluded: boolean;
+            /** Format: decimal */
+            changePct?: null | string;
         };
         PriceChangeLineInput: {
             /** Format: int32 */
@@ -34905,6 +35017,10 @@ export interface components {
             priceDifference: string;
             /** Format: decimal */
             qtyBase?: null | string;
+        };
+        PriceDifferencePreview: {
+            /** Format: decimal */
+            netAmount: string;
         };
         PricedLineDto: {
             /** Format: int32 */
@@ -35208,6 +35324,16 @@ export interface components {
             vatPercent: null | string;
         };
         PriceTargetKind: number;
+        PriceVariation: {
+            /** Format: decimal */
+            changePct: null | string;
+        };
+        PriceVariationInput: {
+            /** Format: decimal */
+            oldPrice: string;
+            /** Format: decimal */
+            newPrice: string;
+        };
         PrintAssetLabels: {
             assetIds: number[];
             output?: components["schemas"]["LabelOutput"];
@@ -37039,6 +37165,12 @@ export interface components {
             baseAmount: string;
             /** Format: decimal */
             rebateAmount: string;
+            /** Format: decimal */
+            vatAmount?: string;
+            /** Format: decimal */
+            totalAmount?: string;
+            /** Format: decimal */
+            sharePct?: null | string;
         };
         RecalculateAltMapping: {
             /** Format: int32 */
@@ -38919,6 +39051,8 @@ export interface components {
             months: components["schemas"]["DashboardMonth"][];
             topCustomers: components["schemas"]["DashboardCustomer"][];
             agents: components["schemas"]["DashboardAgent"][];
+            /** Format: decimal */
+            monthChangePct?: null | string;
         };
         SalesDeliveryNoteDetail: {
             header: components["schemas"]["SalesDeliveryNoteHeaderDto"];
@@ -44608,6 +44742,14 @@ export interface components {
             /** Format: int32 */
             costCenterId: null | number;
             resolvedFrom: components["schemas"]["ResolvedFrom"];
+        };
+        SimulateFreeGoods: {
+            /** Format: decimal */
+            buyQty: string;
+            /** Format: decimal */
+            freeQty: string;
+            /** Format: decimal */
+            maxFreeQty: null | string;
         };
         SimulationDto: {
             /** Format: int32 */
@@ -97626,6 +97768,48 @@ export interface operations {
             };
         };
     };
+    SimulateFreeGoods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulateFreeGoods"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeGoodsSimulationRow"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetDiscountRule: {
         parameters: {
             query?: never;
@@ -98867,6 +99051,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceChangeLineDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewPriceVariations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewPriceVariations"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceVariation"][];
                 };
             };
             /** @description Bad Request */
@@ -104152,6 +104378,48 @@ export interface operations {
             };
         };
     };
+    PreviewBillingPlanAmount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewBillingPlanAmount"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanAmount"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetBillingPlanForecast: {
         parameters: {
             query: {
@@ -105514,6 +105782,50 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewPriceDifference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewPriceDifference"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceDifferencePreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

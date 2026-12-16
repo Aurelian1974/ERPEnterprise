@@ -65458,6 +65458,59 @@
         }
       }
     },
+    "/api/sales/discount-rules/free-goods-simulation": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "SimulateFreeGoods",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateFreeGoods"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FreeGoodsSimulationRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/discount-rules/{id}": {
       "get": {
         "tags": [
@@ -67125,6 +67178,59 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PriceChangeLineDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/price-changes/variations": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "PreviewPriceVariations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPriceVariations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceVariation"
                   }
                 }
               }
@@ -74134,6 +74240,56 @@
         }
       }
     },
+    "/api/sales/billing-plans/preview": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "PreviewBillingPlanAmount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewBillingPlanAmount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPlanAmount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/billing-plans/forecast": {
       "get": {
         "tags": [
@@ -75911,6 +76067,67 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/invoices/{id}/price-difference/preview": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "PreviewPriceDifference",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPriceDifference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceDifferencePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -108461,6 +108678,49 @@
       "BillingFrequency": {
         "type": "integer"
       },
+      "BillingPlanAmount": {
+        "required": [
+          "periodAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "periodAmount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "BillingPlanAmountLine": {
+        "required": [
+          "qty",
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "unitPrice": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "BillingPlanDetail": {
         "required": [
           "header",
@@ -108490,6 +108750,10 @@
             "items": {
               "$ref": "#/components/schemas/BillingPlanInvoiceDto"
             }
+          },
+          "periodAmount": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -118516,6 +118780,13 @@
               "null",
               "string"
             ]
+          },
+          "exposurePct": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },
@@ -123130,6 +123401,13 @@
           },
           "overCapacity": {
             "type": "boolean"
+          },
+          "loadPct": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },
@@ -123308,6 +123586,13 @@
           "noteCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "loadPct": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },
@@ -130899,6 +131184,37 @@
           },
           "total": {
             "type": "string"
+          }
+        }
+      },
+      "FreeGoodsSimulationRow": {
+        "required": [
+          "qty",
+          "times",
+          "freeQty",
+          "isCapped",
+          "effectivePct"
+        ],
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "times": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "freeQty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "isCapped": {
+            "type": "boolean"
+          },
+          "effectivePct": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },
@@ -152683,6 +152999,25 @@
           }
         }
       },
+      "PreviewBillingPlanAmount": {
+        "required": [
+          "onDate",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "onDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingPlanAmountLine"
+            }
+          }
+        }
+      },
       "PreviewMassInvoicing": {
         "required": [
           "filter"
@@ -152752,6 +153087,39 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "PreviewPriceDifference": {
+        "required": [
+          "invoiceId",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceDifferenceInput"
+            }
+          }
+        }
+      },
+      "PreviewPriceVariations": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceVariationInput"
+            }
           }
         }
       },
@@ -153122,6 +153490,13 @@
           },
           "isExcluded": {
             "type": "boolean"
+          },
+          "changePct": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },
@@ -153216,6 +153591,18 @@
               "null",
               "string"
             ],
+            "format": "decimal"
+          }
+        }
+      },
+      "PriceDifferencePreview": {
+        "required": [
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "netAmount": {
+            "type": "string",
             "format": "decimal"
           }
         }
@@ -154212,6 +154599,38 @@
       },
       "PriceTargetKind": {
         "type": "integer"
+      },
+      "PriceVariation": {
+        "required": [
+          "changePct"
+        ],
+        "type": "object",
+        "properties": {
+          "changePct": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
+          }
+        }
+      },
+      "PriceVariationInput": {
+        "required": [
+          "oldPrice",
+          "newPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "oldPrice": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "newPrice": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
       },
       "PrintAssetLabels": {
         "required": [
@@ -160313,6 +160732,21 @@
           },
           "rebateAmount": {
             "type": "string",
+            "format": "decimal"
+          },
+          "vatAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "totalAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "sharePct": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "decimal"
           }
         }
@@ -167035,6 +167469,13 @@
             "items": {
               "$ref": "#/components/schemas/DashboardAgent"
             }
+          },
+          "monthChangePct": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },
@@ -188426,6 +188867,31 @@
           },
           "resolvedFrom": {
             "$ref": "#/components/schemas/ResolvedFrom"
+          }
+        }
+      },
+      "SimulateFreeGoods": {
+        "required": [
+          "buyQty",
+          "freeQty",
+          "maxFreeQty"
+        ],
+        "type": "object",
+        "properties": {
+          "buyQty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "freeQty": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "maxFreeQty": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },

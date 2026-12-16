@@ -18,7 +18,6 @@ import {
   ReleaseState,
   dateText,
   errorText,
-  exposurePct,
   moneyText,
   numberText,
   optionalNumber,
@@ -64,7 +63,7 @@ export function CustomerTermsPanel({ partnerId, user }: { readonly partnerId: nu
     return <p className="muted">{t('sales.terms.notCustomer')}</p>;
   }
   const e = exposure.data;
-  const pct = e === undefined ? null : exposurePct(e);
+  const pct = e?.exposurePct == null ? null : Number(e.exposurePct);
   return (
     <div className="tab-body sales-panel">
       {terms.data.isBlocked && (

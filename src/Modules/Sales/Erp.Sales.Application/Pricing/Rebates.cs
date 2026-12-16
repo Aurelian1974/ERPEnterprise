@@ -1,5 +1,7 @@
 using Erp.Core.Contracts;
+using Erp.Sales.Application.Analysis;
 using Erp.Sales.Application.Credits;
+using Erp.Sales.Application.Invoices;
 using Erp.Sales.Contracts;
 using FluentValidation;
 
@@ -27,12 +29,29 @@ public sealed record ActiveRebates(byte SettlementDay, IReadOnlyList<ActiveRebat
 /// <summary>Rulajul unui acord intr-o perioada: valoarea neta in lei, cantitatea in UM de baza, rabaturile deja acordate si baza pe cote de TVA.</summary>
 public sealed record RebateTurnover(decimal NetAmountRon, decimal QtyBase, decimal AlreadyGranted, IReadOnlyList<CreditPeriodBase> Bases);
 
-public sealed record RebateVatDto(int VatRateId, decimal VatPercent, string VatCategoryCode, int? VatExemptionReasonId, decimal BaseAmount, decimal RebateAmount);
+public sealed record RebateVatDto(int VatRateId, decimal VatPercent, string VatCategoryCode, int? VatExemptionReasonId, decimal BaseAmount, decimal RebateAmount)
+{
+    /// <summary>TVA-ul rabatului pe cota, rotunjit ca pe nota de reducere.</summary>
+    public decimal VatAmount => InvoiceCalculator.Money(RebateAmount * VatPercent / 100m);
+
+    public decimal TotalAmount => RebateAmount + VatAmount;
+
+    /// <summary>Partea cotei din rulaj, in procente; completata la citirea decontului.</summary>
+    public decimal? SharePct { get; init; }
+}
 
 public sealed record RebateSettlementDto(long Id, int AgreementId, string AgreementCode, string AgreementName, int PartnerId, string PartnerName, RebateBasis Basis,
     DateOnly PeriodFrom, DateOnly PeriodTo, decimal TurnoverNet, decimal TierPct, decimal RebateAmount, decimal AlreadyGranted, decimal ToGrant,
     RebateSettlementStatus Status, DateTime? ApprovedAt, string? ApprovedByName, long? CreditNoteId, string? CreditNoteNumber, byte[] RowVersion,
-    IReadOnlyList<RebateVatDto> Vat);
+    IReadOnlyList<RebateVatDto> Vat)
+{
+    /// <summary>Decontul cu partea fiecarei cote din rulajul pe cote.</summary>
+    public RebateSettlementDto WithShares()
+    {
+        var total = Vat.Sum(v => v.BaseAmount);
+        return this with { Vat = [.. Vat.Select(v => v with { SharePct = AnalysisMath.Pct(v.BaseAmount, total) })] };
+    }
+}
 
 /// <summary>Rabatul calculat al unei perioade: masura (valoare sau cantitate), procentul pragului atins, suma si repartizarea pe cote.</summary>
 public sealed record RebateComputation(decimal Measure, decimal TierPct, decimal RebateAmount, decimal ToGrant, decimal? NextThreshold, IReadOnlyList<RebateVatDto> Vat);
@@ -378,8 +397,8 @@ internal sealed class GetRebateSettlementsHandler(IRebateStore store, ICurrentCo
 internal sealed class GetRebateSettlementHandler(IRebateStore store, ICurrentContext context) : IQueryHandler<GetRebateSettlement, RebateSettlementDto>
 {
     public async Task<RebateSettlementDto> Handle(GetRebateSettlement request, CancellationToken cancellationToken) =>
-        await store.GetSettlementAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
-        ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Decontul de rabat nu există.");
+        (await store.GetSettlementAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
+        ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Decontul de rabat nu există.")).WithShares();
 }
 
 internal sealed class ApproveRebateSettlementHandler(IRebateStore store, ICurrentContext context, IAuditScope audit)

@@ -1,4 +1,4 @@
-import { decimalOf, decimalOrNull } from '../format/money';
+import { decimalOf, decimalOrNull, sumAmounts } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -1226,7 +1226,7 @@ export function UninvoicedNotesPage() {
   const [partner, setPartner] = useState<{ id: number; name: string } | undefined>();
   const list = useUninvoiced(partner?.id);
   const groups = uninvoicedByCustomer(list.data ?? []);
-  const total = groups.reduce((sum, g) => Math.round((sum + g.totalRon) * 100) / 100, 0);
+  const total = sumAmounts(groups.map((g) => g.totalRon));
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">

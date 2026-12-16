@@ -1,4 +1,4 @@
-import { decimalOf, sumAmounts } from '../format/money';
+import { addDecimals, decimalOf, negateDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -20,7 +20,7 @@ import {
   discountKeys,
   discountsApi,
   previousPeriod,
-  rebateFor,
+  nextThreshold,
   useRebateAgreement,
   useRebateAgreements,
   useRebateSettlement,
@@ -240,7 +240,13 @@ function AgreementEditor({
   });
 
   const accrual = a?.accrual ?? null;
-  const estimate = accrual === null || tiersInvalid ? null : rebateFor(Number(accrual.turnover), tiers, d.isRetroactive);
+  const next =
+    accrual === null || tiersInvalid
+      ? null
+      : nextThreshold(
+          accrual.turnover,
+          tiers.map((x) => ({ threshold: decimalOf(x.threshold) })),
+        );
 
   return (
     <>
@@ -278,7 +284,7 @@ function AgreementEditor({
             <div className="kpi">
               <div className="kpi-label">{t('sales.rb.kpi.next')}</div>
               <div className="kpi-value">
-                {accrual.nextThreshold == null ? '—' : measure(a.basis, Number(accrual.nextThreshold) - Number(accrual.turnover))}
+                {accrual.nextThreshold == null ? '—' : measure(a.basis, subtractDecimals(accrual.nextThreshold, accrual.turnover))}
               </div>
               {accrual.nextThreshold != null && (
                 <div className="muted small">{t('sales.rb.kpi.nextAt', { threshold: measure(a.basis, accrual.nextThreshold) })}</div>
@@ -405,9 +411,9 @@ function AgreementEditor({
             </tbody>
           </table>
         )}
-        {estimate !== null && estimate.next !== null && accrual !== null && (
+        {next !== null && accrual !== null && (
           <p className="muted small">
-            {t('sales.rb.nextHelp', { missing: measure(d.basis, estimate.next - Number(accrual.turnover)), threshold: measure(d.basis, estimate.next) })}
+            {t('sales.rb.nextHelp', { missing: measure(d.basis, subtractDecimals(next, accrual.turnover)), threshold: measure(d.basis, next) })}
           </p>
         )}
         <TargetsEditor targets={d.targets} editable={editable} itemOnly onChange={(targets) => set({ targets })} />
@@ -571,8 +577,7 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
       fail(e);
     }
   });
-  const vatOf = (v: { rebateAmount: string; vatPercent: string }) => Math.round(Number(v.rebateAmount) * Number(v.vatPercent)) / 100;
-  const totalVat = s.vat.reduce((sum, v) => sum + vatOf(v), 0);
+  const totalVat = sumAmounts(s.vat.map((v) => v.vatAmount));
   const base = sumAmounts(s.vat.map((v) => v.baseAmount));
   return (
     <>
@@ -645,10 +650,10 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
                 <tr key={`${v.vatRateId}-${v.vatCategoryCode}`}>
                   <td className="num">{numberText(v.vatPercent)} %</td>
                   <td className="num">{moneyText(v.baseAmount)}</td>
-                  <td className="num">{Number(base) === 0 ? '—' : `${numberText(Math.round((Number(v.baseAmount) / Number(base)) * 10000) / 100)} %`}</td>
-                  <td className="num">{moneyText(-Number(v.rebateAmount))}</td>
-                  <td className="num">{moneyText(-vatOf(v))}</td>
-                  <td className="num">{moneyText(-(Number(v.rebateAmount) + vatOf(v)))}</td>
+                  <td className="num">{v.sharePct == null ? '—' : `${numberText(v.sharePct)} %`}</td>
+                  <td className="num">{moneyText(negateDecimal(v.rebateAmount))}</td>
+                  <td className="num">{moneyText(negateDecimal(v.vatAmount))}</td>
+                  <td className="num">{moneyText(negateDecimal(v.totalAmount))}</td>
                 </tr>
               ))}
               <tr className="total-row">
@@ -657,9 +662,9 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
                 </th>
                 <td className="num">{moneyText(base)}</td>
                 <td className="num">100 %</td>
-                <td className="num">{moneyText(-Number(s.toGrant))}</td>
-                <td className="num">{moneyText(-totalVat)}</td>
-                <td className="num">{moneyText(-(Number(s.toGrant) + totalVat))}</td>
+                <td className="num">{moneyText(negateDecimal(s.toGrant))}</td>
+                <td className="num">{moneyText(negateDecimal(totalVat))}</td>
+                <td className="num">{moneyText(negateDecimal(addDecimals(s.toGrant, totalVat)))}</td>
               </tr>
             </tbody>
           </table>

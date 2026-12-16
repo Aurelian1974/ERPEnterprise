@@ -25,7 +25,12 @@ public enum CreditReleaseState : byte
 /// </summary>
 public sealed record CreditExposure(int PartnerId, decimal BalanceRon, decimal OverdueRon, int MaxOverdueDays, decimal UninvoicedDeliveriesRon,
     decimal OpenOrdersRon, decimal CurrentDocumentRon, decimal TotalRon, decimal? CreditLimitAmount, CreditCheckMode Mode, short OverdueBlockDays,
-    bool IsBlocked, string? BlockReason);
+    bool IsBlocked, string? BlockReason)
+{
+    /// <summary>Cat la suta din limita e folosit, rotunjit la intreg; null fara limita.</summary>
+    public decimal? ExposurePct =>
+        CreditLimitAmount is { } limit && limit > 0m ? decimal.Round(TotalRon / limit * 100m, 0, MidpointRounding.AwayFromZero) : null;
+}
 
 /// <summary>
 /// O verificare de credit: punctul (confirmarea comenzii, dispozitia, livrarea), valoarea documentului in lei cu TVA si daca ea e deja in expunere

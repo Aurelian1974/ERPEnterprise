@@ -61,6 +61,47 @@ public sealed record GetDiscountRules(string? Search = null) : IQuery<IReadOnlyL
 [RequiresPermission(SalesPermissions.DiscountView)]
 public sealed record GetDiscountRule(int Id) : IQuery<DiscountRuleDto>;
 
+/// <summary>
+/// Simularea bonusului in marfa din formularul regulii (macheta v2-04), inainte de salvare (UI-05): cantitati de exemplu in jurul celei de cumparat, cu
+/// marfa gratuita, plafonul pe document si discountul efectiv.
+/// </summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.DiscountView)]
+public sealed record SimulateFreeGoods(decimal BuyQty, decimal FreeQty, decimal? MaxFreeQty) : IQuery<IReadOnlyList<FreeGoodsSimulationRow>>;
+
+/// <summary>Times: de cate ori se implineste cantitatea de cumparat; EffectivePct: marfa gratuita raportata la toata marfa livrata.</summary>
+public sealed record FreeGoodsSimulationRow(decimal Qty, decimal Times, decimal FreeQty, bool IsCapped, decimal EffectivePct);
+
+internal sealed class SimulateFreeGoodsValidator : AbstractValidator<SimulateFreeGoods>
+{
+    public SimulateFreeGoodsValidator()
+    {
+        RuleFor(x => x.BuyQty).InclusiveBetween(0.000001m, 1_000_000_000m).WithMessage("Cantitatea de cumpărat este pozitivă.");
+        RuleFor(x => x.FreeQty).InclusiveBetween(0.000001m, 1_000_000_000m).WithMessage("Cantitatea gratuită este pozitivă.");
+        RuleFor(x => x.MaxFreeQty).GreaterThanOrEqualTo(0m);
+    }
+}
+
+/// <summary>Bonusul in marfa al unei cantitati (V2 3.6.1): doar multiplii intregi ai cantitatii de cumparat.</summary>
+internal static class FreeGoods
+{
+    private static readonly decimal[] Examples = [4m, 12m, 5.67m, 50m];
+
+    public static decimal Earned(decimal qty, decimal buyQty, decimal freeQty) => Math.Floor(qty / buyQty) * freeQty;
+
+    public static IReadOnlyList<FreeGoodsSimulationRow> Simulate(SimulateFreeGoods request) =>
+    [
+        .. Examples.Select(k =>
+        {
+            var qty = decimal.Round(request.BuyQty * k, 0, MidpointRounding.AwayFromZero);
+            var earned = Earned(qty, request.BuyQty, request.FreeQty);
+            var free = request.MaxFreeQty is { } cap ? Math.Min(earned, cap) : earned;
+            return new FreeGoodsSimulationRow(qty, Math.Floor(qty / request.BuyQty), free, free < earned,
+                qty + free == 0m ? 0m : decimal.Round(free / (qty + free) * 100m, 1, MidpointRounding.AwayFromZero));
+        }),
+    ];
+}
+
 /// <summary>Rolurile carora li se poate da o regula optionala.</summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.DiscountManage)]
@@ -143,6 +184,12 @@ internal sealed class GetDiscountRuleHandler(IDiscountStore store, ICurrentConte
     public async Task<DiscountRuleDto> Handle(GetDiscountRule request, CancellationToken cancellationToken) =>
         await store.GetAsync(context.CompanyId, request.Id, SalesDays.Today(time), cancellationToken).ConfigureAwait(false)
         ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Regula de discount nu există.");
+}
+
+internal sealed class SimulateFreeGoodsHandler : IQueryHandler<SimulateFreeGoods, IReadOnlyList<FreeGoodsSimulationRow>>
+{
+    public Task<IReadOnlyList<FreeGoodsSimulationRow>> Handle(SimulateFreeGoods request, CancellationToken cancellationToken) =>
+        Task.FromResult(FreeGoods.Simulate(request));
 }
 
 internal sealed class GetDiscountRolesHandler(IDiscountStore store) : IQueryHandler<GetDiscountRoles, IReadOnlyList<DiscountRoleDto>>

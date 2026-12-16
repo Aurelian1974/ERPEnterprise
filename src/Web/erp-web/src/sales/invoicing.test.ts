@@ -11,7 +11,6 @@ import {
   templateLinesError,
   type EInvoiceRule,
   invoiceActions,
-  planPeriodAmount,
   runnable,
   splitDays,
   validSendTimes,
@@ -62,8 +61,8 @@ describe('rezumatul TVA (v5-04)', () => {
       { vatCategoryCode: 'S', vatPercent: '11', netAmount: '100', vatAmount: '11' },
     ]);
     expect(rows).toEqual([
-      { category: 'S', percent: 21, base: 696, vat: 146.16 },
-      { category: 'S', percent: 11, base: 100, vat: 11 },
+      { category: 'S', percent: 21, base: '696.00', vat: '146.16' },
+      { category: 'S', percent: 11, base: '100.00', vat: '11.00' },
     ]);
   });
 });
@@ -230,16 +229,6 @@ describe('factura manuala si planul recurent (v5-07, v5-08)', () => {
     expect(priceIndexErrors('2026', '-100').pct).toBe(true);
     expect(plusDays('2026-12-05', 90)).toBe('2027-03-05');
     expect(plusDays('2027-02-28', 1)).toBe('2027-03-01');
-  });
-
-  it('valoarea pe perioada ia liniile valabile la data data', () => {
-    const lines = [
-      { qty: 1, unitPrice: 1000 },
-      { qty: 2, unitPrice: 50, validFrom: '2027-01-01' },
-      { qty: 1, unitPrice: 10, validTo: '2026-11-30' },
-    ];
-    expect(planPeriodAmount(lines)).toBe(1110);
-    expect(planPeriodAmount(lines, '2026-12-15')).toBe(1000);
   });
 });
 

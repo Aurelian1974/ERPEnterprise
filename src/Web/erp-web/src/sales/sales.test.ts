@@ -7,7 +7,6 @@ import {
   ReleaseState,
   checkPointLabels,
   dateText,
-  exposurePct,
   numberText,
   optionalNumber,
   parseNumber,
@@ -102,6 +101,9 @@ describe('numerele din formulare', () => {
     expect(parseNumber('0,5')).toBe(0.5);
     expect(parseNumber('0.5')).toBe(0.5);
     expect(parseNumber('abc')).toBeNaN();
+    expect(parseNumber('')).toBeNaN();
+    expect(parseNumber('9999999999999')).toBe(9999999999999);
+    expect(parseNumber('1'.repeat(22))).toBeNaN();
     expect(optionalNumber('  ')).toBeNull();
     expect(numberText(2.5)).toBe('2,5');
     expect(numberText(null)).toBe('');
@@ -142,11 +144,6 @@ describe('conditiile clientului (v1-03)', () => {
     const errors = termsErrors({ ...draftOfTerms(terms), customerGroupId: null, isBlocked: true, blockReason: ' ' });
     expect(errors).toEqual({ customerGroupId: 'common.required', blockReason: 'sales.terms.blockReasonRequired' });
     expect(toSaveTerms(terms, { ...draftOfTerms(terms), isBlocked: false, blockReason: 'vechi' }).blockReason).toBeNull();
-  });
-
-  it('calculeaza procentul expunerii doar cu limita', () => {
-    expect(exposurePct({ totalRon: '9702.1', creditLimitAmount: '10000' })).toBe(97);
-    expect(exposurePct({ totalRon: '100', creditLimitAmount: null })).toBeNull();
   });
 
   it('arata expirata o deblocare deschisa trecuta de termen', () => {

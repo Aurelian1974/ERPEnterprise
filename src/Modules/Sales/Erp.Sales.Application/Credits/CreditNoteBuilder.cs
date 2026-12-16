@@ -177,6 +177,20 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
             : invoice.Lines.Where(l => l.AssetId is not null).ToDictionary(l => l.Id, l => (l.AssetId, l.AssetInventoryNumber));
     }
 
+    /// <summary>Valoarea notei pentru diferentele date, fara s-o scrie; limitele creditarii se verifica la creare.</summary>
+    public async Task<PriceDifferencePreview> PreviewPriceDifferenceAsync(PreviewPriceDifference request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var sources = await SourcesAsync(request.InvoiceId, ct).ConfigureAwait(false);
+        return new PriceDifferencePreview(-request.Lines.Sum(input => PriceDifferenceNet(Source(sources, input), input)));
+    }
+
+    private static CreditSourceLine Source(IReadOnlyList<CreditSourceLine> sources, PriceDifferenceInput input) =>
+        sources.FirstOrDefault(x => x.LineId == input.InvoiceLineId) ?? throw SalesErrors.InvalidReference("O linie creditată nu este a facturii.");
+
+    private static decimal PriceDifferenceNet(CreditSourceLine source, PriceDifferenceInput input) =>
+        InvoiceCalculator.Money((input.QtyBase ?? source.QtyBase) * input.PriceDifference);
+
     public async Task<InvoiceWritten> PriceDifferenceAsync(CreatePriceDifferenceCredit request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -186,11 +200,10 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         var lines = new List<CreditLineDraft>();
         foreach (var input in request.Lines)
         {
-            var s = sources.FirstOrDefault(x => x.LineId == input.InvoiceLineId)
-                ?? throw SalesErrors.InvalidReference("O linie creditată nu este a facturii.");
+            var s = Source(sources, input);
             var asset = assets.GetValueOrDefault(s.LineId);
             var qty = input.QtyBase ?? s.QtyBase;
-            var net = InvoiceCalculator.Money(qty * input.PriceDifference);
+            var net = PriceDifferenceNet(s, input);
             if (qty <= 0m || qty > s.QtyBase || net > s.OpenNet)
             {
                 throw CreditErrors.OverInvoiced($"Linia {s.LineNo} a facturii {s.Number}: diferența de preț depășește valoarea rămasă a liniei.");
