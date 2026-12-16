@@ -309,4 +309,15 @@ public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : 
         var notDraft = await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateStockDocument(other.Id, cancelled.RowVersion)));
         Assert.Equal("INV_DOCUMENT_NOT_DRAFT", notDraft.Code);
     }
+
+    /// <summary>R109: valori acceptate una cate una, al caror produs nu incape in coloane: 400 cu mesaj, nu eroarea bazei (NET-10).</summary>
+    [Fact]
+    [Trait("Criteriu", "NET-10")]
+    public async Task A_result_too_large_for_the_columns_is_refused_as_invalid()
+    {
+        var (warehouse, _) = await NewDepot();
+        var (_, variants) = await NewItem(Unique("MX"), true, "U");
+        var error = await Assert.ThrowsAnyAsync<ErpException>(() => Load(warehouse, variants[0], "9000000000000", "9000000000000"));
+        Assert.Equal(CoreErrorCodes.ValueTooLarge, error.Code);
+    }
 }

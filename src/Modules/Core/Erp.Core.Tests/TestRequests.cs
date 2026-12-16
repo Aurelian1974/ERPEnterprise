@@ -48,6 +48,11 @@ public sealed class PingCommandHandler(IOutbox outbox, IAuditScope audit, Handle
         calls.Count++;
         await outbox.EnqueueAsync(new PingHappened(request.Text), cancellationToken);
         audit.Describe("Core.Test", 42, new { request.Text });
+        if (calls.Fail is { } fail)
+        {
+            throw fail();
+        }
+
         if (request.Fail)
         {
             throw ErpException.Conflict("CORE_TEST_FAILED", "Eșec simulat după scriere.");
@@ -132,6 +137,9 @@ public sealed class UndeclaredHandler : IQueryHandler<Undeclared, int>
 public sealed class HandlerCalls
 {
     public int Count { get; set; }
+
+    /// <summary>Exceptia pe care o arunca handler-ul dupa scriere, cand e data.</summary>
+    public Func<Exception>? Fail { get; set; }
 }
 
 public sealed class FakeContext : ICurrentContext, Erp.Core.Application.Me.ICurrentUserProfile
@@ -443,7 +451,8 @@ public sealed class LinesProbeValidator : AbstractValidator<LinesProbe>
     }
 }
 
-public sealed class LinesProbeHandler : IQueryHandler<LinesProbe, int>
+public sealed class LinesProbeHandler(HandlerCalls calls) : IQueryHandler<LinesProbe, int>
 {
-    public Task<int> Handle(LinesProbe request, CancellationToken cancellationToken) => Task.FromResult(request.Lines.Count);
+    public Task<int> Handle(LinesProbe request, CancellationToken cancellationToken) =>
+        calls.Fail is { } fail ? throw fail() : Task.FromResult(request.Lines.Count);
 }

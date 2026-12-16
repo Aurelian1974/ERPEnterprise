@@ -137,4 +137,16 @@ public sealed class AnalyticAllocationIntegrationTests(FixedAssetsDatabase datab
         Assert.Equal((byte)8, reversed.Status);
         Assert.Equal(OperationErrorCodes.Status, await Error(() => Send(new ReverseAnalyticAllocation(saved.Id, date, "Din nou", reversed.RowVersion))));
     }
+
+    /// <summary>R109: valori peste limita citirii, trimise direct comenzii, ca totalul sa depaseasca tipul decimal in C#: 400 cu mesaj (NET-10).</summary>
+    [Fact]
+    [Trait("Criteriu", "NET-10")]
+    public async Task A_total_too_large_for_the_decimal_type_is_refused_as_invalid()
+    {
+        Allow();
+        var group = await Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = N'IT'", new { Database.CompanyId });
+        var lines = Enumerable.Range(1, 3).Select(i => new AssetIntakeLineInput($"Utilaj {i}", group, null, 79_000_000_000_000_000_000_000_000_000m, 1)).ToList();
+        Assert.Equal(CoreErrorCodes.ValueTooLarge, await Error(async () => await Send(new SaveAssetIntake(null, await Transaction("MFI-APT"), new DateOnly(2026, 11, 10), null, null,
+            "Aport", null, null, false, null, lines, null))));
+    }
 }

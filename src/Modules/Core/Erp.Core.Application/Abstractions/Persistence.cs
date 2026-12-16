@@ -32,4 +32,7 @@ public interface ITransientFailureDetector
 public interface ISqlErrorTranslator
 {
     Contracts.ErpException? Translate(Exception exception);
+
+    /// <summary>O valoare numerica nu incape in coloana, parametrul sau tipul SQL in care se scrie.</summary>
+    bool IsNumericOverflow(Exception exception);
 }

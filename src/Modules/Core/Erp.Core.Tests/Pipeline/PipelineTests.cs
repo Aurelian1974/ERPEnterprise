@@ -201,6 +201,31 @@ public sealed class PipelineTests
         Assert.Empty(audit.Entries);
     }
 
+    /// <summary>R109: produsul a doua valori acceptate poate depasi tipul decimal; cererea e gresita, iar tranzactia se anuleaza.</summary>
+    [Fact]
+    [Trait("Criteriu", "NET-10")]
+    public async Task A_calculation_that_overflows_is_an_invalid_request_not_an_unexpected_error()
+    {
+        var (sender, calls) = Build();
+        calls.Fail = () => new OverflowException();
+
+        var ex = await Assert.ThrowsAsync<ErpException>(() => sender.Send(new PingCommand("x"), Ct));
+
+        Assert.Equal((ErpErrorKind.Validation, CoreErrorCodes.ValueTooLarge), (ex.Kind, ex.Code));
+        Assert.IsType<OverflowException>(ex.InnerException);
+        Assert.Equal((1, 0, 1), (unitOfWork.Begun, unitOfWork.Committed, unitOfWork.RolledBack));
+    }
+
+    /// <summary>Intr-o interogare, depasirea nu vine din ce a introdus utilizatorul: ramane eroare neprevazuta, vizibila ca atare.</summary>
+    [Fact]
+    public async Task An_overflow_in_a_query_stays_an_unexpected_error()
+    {
+        var (sender, calls) = Build();
+        calls.Fail = () => new OverflowException();
+
+        await Assert.ThrowsAsync<OverflowException>(() => sender.Send(new LinesProbe([new LineProbe(1m)]), Ct));
+    }
+
     [Fact]
     public async Task Deadlock_is_retried_three_times_then_reported_as_busy()
     {
@@ -339,5 +364,7 @@ public sealed class PipelineTests
     internal sealed class NoSqlErrors : ISqlErrorTranslator
     {
         public ErpException? Translate(Exception exception) => null;
+
+        public bool IsNumericOverflow(Exception exception) => false;
     }
 }

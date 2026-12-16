@@ -2,6 +2,7 @@ using Erp.Sales.Application.Analysis;
 using Erp.Sales.Application.BillingPlans;
 using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.DeliveryPlans;
+using Erp.Sales.Application.Invoices;
 using Erp.Sales.Application.Pricing;
 using Erp.Sales.Contracts;
 
@@ -95,4 +96,15 @@ public sealed class PreviewTests
 
     private static CreditExposure Exposure(decimal total, decimal? limit) =>
         new(1, total, 0m, 0, 0m, 0m, 0m, total, limit, CreditCheckMode.Warn, 0, false, null);
+
+    /// <summary>R109: valorile din adresa nu trec prin limita comuna a corpului cererii, deci o au in validator (NET-10).</summary>
+    [Theory]
+    [Trait("Criteriu", "NET-10")]
+    [InlineData(9_999_999_999_999L, true)]
+    [InlineData(10_000_000_000_000L, false)]
+    public void Values_sent_in_the_address_have_the_same_size_limit(long value, bool accepted)
+    {
+        Assert.Equal(accepted, new GetPriceQuoteValidator().Validate(new GetPriceQuote(1, null, 1, null, value, null, null)).IsValid);
+        Assert.Equal(accepted, new GetInvoiceAssetPreviewValidator().Validate(new GetInvoiceAssetPreview(1, Start, value)).IsValid);
+    }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Returns;
 using Erp.Purchasing.Contracts;
@@ -296,5 +297,16 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
         Assert.Equal(8m, validated.CostAmountRon);   // costul stocului (4,00), nu prețul cerut furnizorului
         Assert.Empty(await Send(new ListSupplierReturns(SupplierReturnStatus.Draft, supplier)));
         Assert.Single(await Send(new ListSupplierReturns(SupplierReturnStatus.Validated, supplier)));
+    }
+
+    /// <summary>R109: valori acceptate una cate una, al caror produs nu incape in coloane: 400 cu mesaj, nu eroarea bazei (NET-10).</summary>
+    [Fact]
+    [Trait("Criteriu", "NET-10")]
+    public async Task A_result_too_large_for_the_columns_is_refused_as_invalid()
+    {
+        var (variant, uom) = await NewStockItem();
+        var order = new SavePurchaseOrder(null, await NewSupplier(), Today, null, await NewWarehouse(), null, null, null, null, null, null, null, null, null, null, null, null,
+            [OrderLine(variant, uom, 9_000_000_000_000m, 9_000_000_000_000m)], null);
+        Assert.Equal(CoreErrorCodes.ValueTooLarge, (await Refused(() => Send(order, Database.BuyerId))).Code);
     }
 }

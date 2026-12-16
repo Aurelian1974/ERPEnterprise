@@ -167,6 +167,8 @@ internal sealed class GetPriceQuoteValidator : AbstractValidator<GetPriceQuote>
     {
         RuleFor(x => x).Must(q => q.PartnerId is not null || q.PriceListId is not null).WithMessage("Alegeți un client sau o listă de prețuri.");
         RuleFor(x => x.Qty).GreaterThanOrEqualTo(0m).WithMessage("Cantitatea nu e negativă.");
+        // Vine din adresă, deci nu trece prin limita comună a zecimalelor din corpul cererii (DecimalText).
+        RuleFor(x => x.Qty).Must(PreviewLimits.Fits).WithMessage("Cantitatea este prea mare.");
     }
 }
 

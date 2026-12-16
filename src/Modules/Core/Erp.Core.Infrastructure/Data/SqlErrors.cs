@@ -109,4 +109,11 @@ public sealed class SqlErrorTranslator(IEnumerable<ISqlErrorMap> maps) : ISqlErr
         exception is SqlException sql && errors.TryGetValue(sql.Number, out var error)
             ? new ErpException(error.Kind, error.Code, sql.Message, exception)
             : null;
+
+    /// <summary>
+    /// 8115 = depasire aritmetica (coloane, variabile, OPENJSON). 8114 = conversie esuata: la parametrii procedurilor serverul o da si pentru o zecimala
+    /// prea mare („numeric to decimal”); conversiile din text raman erori neprevazute, ca si epuizarea unui IDENTITY (tot 8115). Numele tipurilor nu se traduc in mesajele serverului.
+    /// </summary>
+    public bool IsNumericOverflow(Exception exception) => exception is SqlException sql
+        && ((sql.Number == 8115 && !sql.Message.Contains("IDENTITY", StringComparison.Ordinal)) || (sql.Number == 8114 && sql.Message.Contains("numeric", StringComparison.Ordinal) && !sql.Message.Contains("char", StringComparison.Ordinal)));
 }

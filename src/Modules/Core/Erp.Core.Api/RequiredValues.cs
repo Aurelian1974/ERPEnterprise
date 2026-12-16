@@ -64,7 +64,7 @@ public static class RequiredValues
             {
                 if (ValueRequired)
                 {
-                    throw new RequiredValueException(Name, Missing);
+                    throw new RequestValueException(Name, Missing);
                 }
 
                 return;
@@ -72,7 +72,7 @@ public static class RequiredValues
 
             if (ElementsRequired && IndexOfNull((IEnumerable)value) is >= 0 and var index)
             {
-                throw new RequiredValueException($"{Name}[{index.ToString(CultureInfo.InvariantCulture)}]", EmptyElement);
+                throw new RequestValueException($"{Name}[{index.ToString(CultureInfo.InvariantCulture)}]", EmptyElement);
             }
         }
     }
@@ -95,14 +95,22 @@ public static class RequiredValues
 }
 
 /// <summary>
-/// Valoarea lipsa, ca <c>lines</c> sau <c>lines[0]</c>, fata de obiectul care o tine; serializatorul pune in <see cref="JsonException.Path"/> calea
-/// acelui obiect. Mesajul este pentru utilizator.
+/// O valoare a cererii refuzata la citire, cu mesaj pentru utilizator. <paramref name="relativeField"/> e campul fata de obiectul care il tine, ca
+/// <c>lines</c> sau <c>lines[0]</c>, cand refuzul vine dupa citirea obiectului (serializatorul pune in <see cref="JsonException.Path"/> calea lui);
+/// gol cand refuza chiar convertorul valorii, iar calea e a ei.
 /// </summary>
-public sealed class RequiredValueException(string relativeField, string message) : JsonException(message)
+public sealed class RequestValueException(string? relativeField, string message) : JsonException(message)
 {
     /// <summary>Mesajul dat la creare; serializatorul il poate completa pe cel al exceptiei cu detalii tehnice.</summary>
     public string UserMessage { get; } = message;
 
     /// <summary>Campul in forma erorilor de validare: <c>lines[1].lots[0]</c>.</summary>
-    public string Field => Path is { Length: > 2 } path && path.StartsWith("$.", StringComparison.Ordinal) ? $"{path[2..]}.{relativeField}" : relativeField;
+    public string Field
+    {
+        get
+        {
+            var owner = Path is { Length: > 2 } path && path.StartsWith("$.", StringComparison.Ordinal) ? path[2..] : string.Empty;
+            return relativeField is null ? owner : owner.Length == 0 ? relativeField : $"{owner}.{relativeField}";
+        }
+    }
 }

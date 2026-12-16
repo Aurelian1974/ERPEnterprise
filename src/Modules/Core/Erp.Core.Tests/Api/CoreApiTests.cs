@@ -157,6 +157,8 @@ public sealed class CoreApiTests
     private sealed class NoTranslation : ISqlErrorTranslator
     {
         public ErpException? Translate(Exception exception) => null;
+
+        public bool IsNumericOverflow(Exception exception) => false;
     }
 
     private sealed class RecordingProblems : Microsoft.AspNetCore.Http.IProblemDetailsService
@@ -212,7 +214,7 @@ public sealed class CoreApiTests
         }
     }
 
-    /// <summary>R104, R110: elementul null, lista sau obiectul obligatoriu lipsa fac o cerere gresita, legata de campul ei, nu o eroare neprevazuta.</summary>
+    /// <summary>R104, R109, R110: elementul null, lista sau obiectul obligatoriu lipsa si valoarea uriasa fac o cerere gresita, legata de campul ei, nu o eroare neprevazuta.</summary>
     [Theory]
     [Trait("Criteriu", "NET-10")]
     [InlineData("{\"lines\":[null]}", "lines[0]")]
@@ -220,13 +222,16 @@ public sealed class CoreApiTests
     [InlineData("{\"lines\":[{\"qty\":\"1\"},{\"qty\":\"1\",\"lots\":[{\"qty\":\"1\"},null]}]}", "lines[1].lots[1]")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\",null]}", "codes[1]")]
     [InlineData("{\"lines\":null}", "lines")]
+    [InlineData("{\"lines\":[{\"qty\":\"10000000000000\"}]}", "lines[0].qty")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"},{\"qty\":\"1\",\"lots\":[{\"qty\":\"-79228162514264337593543950335\"}]}]}", "lines[1].lots[0].qty")]
+    [InlineData("{\"lines\":[{\"qty\":\"9999999999999.999999\"}]}", null)]
     [InlineData("{}", "lines")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":{\"qty\":\"1\"}}}", "header.ids")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":null,\"ids\":[1]}}", "header.line")]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":{\"qty\":\"1\"},\"ids\":[]}}", null)]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\"],\"notes\":[null]}", null)]
     [InlineData("{\"lines\":[{\"qty\":\"1\",\"lots\":null}],\"codes\":null}", null)]
-    public async Task A_missing_required_value_is_400_on_its_field(string json, string? field)
+    public async Task A_missing_or_oversized_value_is_400_on_its_field(string json, string? field)
     {
         var (client, _) = await StartAsync();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/test/lines")

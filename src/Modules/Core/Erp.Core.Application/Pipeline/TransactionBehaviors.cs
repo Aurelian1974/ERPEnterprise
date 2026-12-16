@@ -9,7 +9,8 @@ namespace Erp.Core.Application.Pipeline;
 /// <summary>
 /// 4.1 pasul 6 si 9: tranzactia comenzii pe conexiunea unica a cererii (IDbSession, RCSI). Cheia de idempotenta se rezerva
 /// si rezultatul se salveaza in aceeasi tranzactie; o retrimitere primeste rezultatul primei cereri (A16).
-/// Deadlock-ul si expirarea blocarii se reincearca de 3 ori (SP-17); erorile THROW 5xxxx devin erori cu cod (NET-09).
+/// Deadlock-ul si expirarea blocarii se reincearca de 3 ori (SP-17); erorile THROW 5xxxx devin erori cu cod (NET-09),
+/// iar o valoare calculata care nu incape in tip sau in coloana devine 400 (NET-10).
 /// </summary>
 internal sealed class TransactionBehavior<TRequest, TResponse>(
     IUnitOfWork unitOfWork,
@@ -52,6 +53,13 @@ internal sealed class TransactionBehavior<TRequest, TResponse>(
             catch (Exception ex) when (sqlErrors.Translate(ex) is { } translated)
             {
                 throw translated;
+            }
+            catch (Exception ex) when (ex is OverflowException || sqlErrors.IsNumericOverflow(ex))
+            {
+                // Fiecare valoare a cererii are o plaja, dar produsul sau suma lor poate sa nu incapa: e o cerere gresita, nu o eroare neprevazuta (NET-10).
+                log.LogWarning(ex, "{Request}: o valoare calculată depășește tipul sau coloana", RequestMetadata<TRequest>.Name);
+                throw new ErpException(ErpErrorKind.Validation, CoreErrorCodes.ValueTooLarge,
+                    "O valoare sau un total calculat este prea mare. Verificați cantitățile, prețurile și sumele introduse.", ex);
             }
         }
     }

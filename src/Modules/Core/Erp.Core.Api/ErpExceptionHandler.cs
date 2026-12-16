@@ -71,9 +71,9 @@ public sealed class ErpExceptionHandler(
     /// </summary>
     internal static ErpException Unreadable(BadHttpRequestException bad)
     {
-        if (bad.InnerException is RequiredValueException missing)
+        if (bad.InnerException is RequestValueException refused)
         {
-            return new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { [missing.Field] = [missing.UserMessage] });
+            return new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { [refused.Field] = [refused.UserMessage] });
         }
 
         if (bad.InnerException is System.Text.Json.JsonException { Path: { Length: > 2 } path } && path.StartsWith("$.", StringComparison.Ordinal))

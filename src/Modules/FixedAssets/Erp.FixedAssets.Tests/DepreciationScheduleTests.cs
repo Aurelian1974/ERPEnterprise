@@ -1,3 +1,4 @@
+using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Application.Depreciation;
 using Erp.FixedAssets.Domain;
 
@@ -230,4 +231,12 @@ public sealed class DepreciationScheduleTests
         Assert.Equal(1_000m, last.Rows.Sum(r => r.Amount));
         Assert.Equal(0m, last.Rows[^1].ClosingNet);
     }
+
+    /// <summary>R109: valoarea previzualizarii vine din adresa, deci isi are limita in validator (NET-10).</summary>
+    [Theory]
+    [Trait("Criteriu", "NET-10")]
+    [InlineData(9_999_999_999_999L, true)]
+    [InlineData(10_000_000_000_000L, false)]
+    public void The_preview_value_has_the_size_limit_of_the_columns(long value, bool accepted) =>
+        Assert.Equal(accepted, new PreviewDepreciationPlanValidator().Validate(new PreviewDepreciationPlan(1, value, 12)).IsValid);
 }

@@ -26,6 +26,12 @@ public sealed record DepreciationPreviewDto(IReadOnlyList<string> YearTotals, IR
 
 public sealed record DepreciationPreviewMonthDto(int MonthNo, int OperatingYear, string OpeningNet, string Amount, string ClosingNet, byte Phase);
 
+internal sealed class PreviewDepreciationPlanValidator : AbstractValidator<PreviewDepreciationPlan>
+{
+    // Vine din adresa, deci nu trece prin limita comuna a zecimalelor din corpul cererii (DecimalText).
+    public PreviewDepreciationPlanValidator() => RuleFor(x => x.Value).Must(PreviewLimits.Fits).WithName("value").WithMessage("Valoarea este prea mare.");
+}
+
 internal sealed class SaveDepreciationProfileValidator : AbstractValidator<SaveDepreciationProfile>
 {
     public SaveDepreciationProfileValidator()

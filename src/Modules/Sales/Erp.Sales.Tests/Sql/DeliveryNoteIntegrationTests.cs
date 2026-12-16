@@ -293,4 +293,15 @@ public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : Sales
         var posted = Assert.Single(FakeStockLedger.Postings[validated.Id].Lines);
         Assert.Equal((-12m, (long?)null), (posted.QtyBase, posted.ConsumesReservationOfSourceLineId));
     }
+
+    /// <summary>R109: valori acceptate una cate una, al caror produs nu incape in coloane: 400 cu mesaj, nu eroarea bazei (NET-10).</summary>
+    [Fact]
+    [Trait("Criteriu", "NET-10")]
+    public async Task A_result_too_large_for_the_columns_is_refused_as_invalid()
+    {
+        await Ensure();
+        var (list, variant) = await Catalog(9_000_000_000_000m);
+        var error = await Assert.ThrowsAnyAsync<ErpException>(async () => await ConfirmedOrder(await Database.CreatePartner("Client Mare SRL"), list, FakeWarehouseLookup.Add(Database.CompanyId), variant, 9_000_000_000_000m));
+        Assert.Equal(CoreErrorCodes.ValueTooLarge, error.Code);
+    }
 }

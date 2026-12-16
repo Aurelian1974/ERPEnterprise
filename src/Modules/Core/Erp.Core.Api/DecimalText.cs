@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Erp.Core.Contracts;
 
 namespace Erp.Core.Api;
 
@@ -48,10 +49,14 @@ public static class DecimalText
         }
     }
 
+    /// <summary>
+    /// Plaja e cea a coloanelor (<see cref="PreviewLimits"/>), aceeasi pentru orice zecimala a unei cereri: o valoare uriasa ar depasi tipul decimal sau
+    /// coloana la primul calcul (NET-10). Rezultatele prea mari ale unor valori acceptate le trateaza pasul tranzactiei (CORE_VALUE_TOO_LARGE).
+    /// </summary>
     private static decimal Parse(ref Utf8JsonReader reader) =>
         reader.TokenType == JsonTokenType.String
         && decimal.TryParse(reader.GetString(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
-            ? value
+            ? PreviewLimits.Fits(value) ? value : throw new RequestValueException(null, "Valoarea este prea mare.")
             : throw new JsonException("Valoarea zecimală se trimite ca text cu punct zecimal, de exemplu \"12.50\".");
 
     /// <summary>Valoarea exactă, fără zerourile de la coadă ale scalei din bază (12.500000 se scrie 12.5), cum o arăta și numărul JSON.</summary>

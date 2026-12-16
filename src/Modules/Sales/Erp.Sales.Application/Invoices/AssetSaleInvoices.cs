@@ -41,6 +41,8 @@ internal sealed class GetInvoiceAssetPreviewValidator : AbstractValidator<GetInv
     public GetInvoiceAssetPreviewValidator()
     {
         RuleFor(x => x.NetPrice).GreaterThanOrEqualTo(0m).WithName("netPrice").WithMessage("Prețul fără TVA este cel puțin zero.");
+        // Vine din adresă, deci nu trece prin limita comună a zecimalelor din corpul cererii (DecimalText).
+        RuleFor(x => x.NetPrice).Must(PreviewLimits.Fits).WithName("netPrice").WithMessage("Prețul este prea mare.");
         RuleFor(x => x.DiscountPct).Must(d => d is null or (>= 0m and < 100m)).WithName("discountPct").WithMessage("Discountul este sub 100%.");
     }
 }
