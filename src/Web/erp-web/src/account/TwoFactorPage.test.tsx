@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TwoFactorPage } from './TwoFactorPage';
@@ -71,5 +71,22 @@ describe('autentificarea în doi pași', () => {
     expect((await screen.findAllByText(/Codul nu este corect/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Am salvat codurile' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Parola contului')).toHaveValue('');
+  });
+
+  it('dezactivarea cere parola și codul din aplicație', async () => {
+    get.mockResolvedValue({ data: { enabled: true, required: false, sharedKey: null, qrSvg: null }, response: new Response(null, { status: 200 }) });
+    post.mockResolvedValueOnce({ data: undefined, response: new Response(null, { status: 204 }) });
+    renderPage();
+    const button = await screen.findByRole('button', { name: 'Dezactivează 2FA' });
+    const form = within(button.closest('form') as HTMLFormElement);
+
+    await userEvent.type(form.getByLabelText('Parola contului'), 'Parola#2026x');
+    await userEvent.click(button);
+    expect(await form.findByText(/obligatoriu/i)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    await userEvent.type(form.getByLabelText('Cod din aplicație'), '123456');
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith('/api/account/two-factor/disable', { body: { password: 'Parola#2026x', code: '123456' } }));
   });
 });

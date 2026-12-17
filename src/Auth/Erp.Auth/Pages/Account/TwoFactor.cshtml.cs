@@ -106,6 +106,10 @@ public sealed class TwoFactorModel(
                 Error = text["Setup2fa.Invalid"];
                 await PrepareKeyAsync(user);
                 return Page();
+            case PasswordCheck.CodeReused:
+                Error = text["TwoFactor.Reused"];
+                await PrepareKeyAsync(user);
+                return Page();
         }
 
         await users.SetTwoFactorEnabledAsync(user, true);
@@ -120,7 +124,7 @@ public sealed class TwoFactorModel(
 
     public bool Disabled { get; private set; }
 
-    /// <summary>Dezactivarea propriului 2FA, cu parola; refuzata cand 2FA este obligatoriu pentru cont.</summary>
+    /// <summary>Dezactivarea propriului 2FA, cu parola si cu un cod din aplicatie (R95); refuzata cand 2FA este obligatoriu pentru cont.</summary>
     public async Task<IActionResult> OnPostDisableAsync()
     {
         var user = await users.GetUserAsync(User);
@@ -137,17 +141,31 @@ public sealed class TwoFactorModel(
 
         var password = Password;
         Password = string.Empty;
+        var code = AccountFlow.NormalizeCode(Code);
+        Code = string.Empty;
         if (!AlreadyEnabled || Required)
         {
             return Page();
         }
 
-        switch (await flow.CheckPasswordAsync(user, password))
+        switch (await flow.CheckPasswordAsync(user, password, codeFollows: true))
         {
             case PasswordCheck.LockedOut:
                 return RedirectToPage("/Account/Login", new { Message = "locked" });
             case PasswordCheck.Wrong:
                 Error = text["Setup2fa.DisableWrongPassword"];
+                return Page();
+        }
+
+        switch (await flow.CheckAuthenticatorCodeAsync(user, code))
+        {
+            case PasswordCheck.LockedOut:
+                return RedirectToPage("/Account/Login", new { Message = "locked" });
+            case PasswordCheck.Wrong:
+                Error = text["Setup2fa.Invalid"];
+                return Page();
+            case PasswordCheck.CodeReused:
+                Error = text["TwoFactor.Reused"];
                 return Page();
         }
 

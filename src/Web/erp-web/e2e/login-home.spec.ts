@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUser, passwordFile } from './global-setup';
+import { changedPasswordFile } from './helpers';
 
 async function signIn(page: Page, userName: string, password: string) {
   await page.locator('#UserName').fill(userName);
@@ -25,6 +26,8 @@ test('autentificare cu parola temporară, schimbarea parolei, apoi Acasă și ie
 
   // Dupa schimbare toate sesiunile se inchid; autentificarea se reia cu parola noua.
   await expect(page).toHaveURL(/\/account\/login\?Message=changed/);
+  // Testele urmatoare ale aceluiasi utilizator (two-factor.spec.ts) se autentifica cu parola noua.
+  writeFileSync(changedPasswordFile(passwordFile), newPassword, 'utf8');
   await signIn(page, e2eUser, newPassword);
 
   await expect(page).toHaveURL(/\/$/);

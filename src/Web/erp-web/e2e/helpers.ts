@@ -1,8 +1,9 @@
+import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 /** Parola nouă a utilizatorului, după prima schimbare din rularea curentă (fișierul de lângă parola temporară, mai nou decât ea). */
-function changedPasswordFile(passwordFile: string): string {
+export function changedPasswordFile(passwordFile: string): string {
   return `${passwordFile}.changed`;
 }
 
@@ -39,6 +40,22 @@ export async function signIn(page: Page, userName: string, password: string): Pr
   await page.locator('#UserName').fill(userName);
   await page.locator('#Password').fill(password);
   await page.locator('button[type="submit"]').click();
+}
+
+/** Intervalul de 30 s de acum al codurilor TOTP. */
+export const totpStep = (): number => Math.floor(Date.now() / 30_000);
+
+/** Codul TOTP (RFC 6238: HMAC-SHA1, 30 s, 6 cifre) al unui interval, din cheia Base32 afisata la activarea 2FA. */
+export function totp(sharedKey: string, step: number): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of sharedKey.replace(/[\s=]/g, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hmac = createHmac('sha1', key).update(counter).digest();
+  const offset = (hmac[hmac.length - 1] ?? 0) & 0x0f;
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
 /** Un CUI valid (cifra de control ANAF, cheia 753217532), diferit la fiecare rulare. */

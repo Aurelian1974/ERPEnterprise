@@ -16,10 +16,9 @@ type TwoFactorStatus = components['schemas']['TwoFactorStatusDto'];
 
 const statusKey = ['account', 'two-factor'] as const;
 
-const enableSchema = z.object({ password: required, code: required.refine((v) => /^[0-9]{6}$/.test(v.replace(/[\s-]/g, '')), t('twoFactor.codeFormat')) });
-type EnableValues = z.infer<typeof enableSchema>;
-const disableSchema = z.object({ password: required });
-type DisableValues = z.infer<typeof disableSchema>;
+/** Parola contului si codul din aplicatie: la fel la activare, la codurile de rezerva noi si la dezactivare. */
+const confirmSchema = z.object({ password: required, code: required.refine((v) => /^[0-9]{6}$/.test(v.replace(/[\s-]/g, '')), t('twoFactor.codeFormat')) });
+type ConfirmValues = z.infer<typeof confirmSchema>;
 
 function downloadCodes(codes: readonly string[]) {
   const blob = new Blob([`${t('twoFactor.codesFile')}\r\n\r\n${codes.join('\r\n')}\r\n`], { type: 'text/plain;charset=utf-8' });
@@ -108,7 +107,7 @@ export function TwoFactorPage() {
 function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; readonly onEnabled: (codes: readonly string[]) => void }) {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const form = useForm<EnableValues>({ resolver: zodResolver(enableSchema) as Resolver<EnableValues>, defaultValues: { password: '', code: '' } });
+  const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) as Resolver<ConfirmValues>, defaultValues: { password: '', code: '' } });
 
   const submit = form.handleSubmit(
     async (values) => {
@@ -159,7 +158,7 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
 function RecoveryCodesForm({ onGenerated }: { readonly onGenerated: (codes: readonly string[]) => void }) {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const form = useForm<EnableValues>({ resolver: zodResolver(enableSchema) as Resolver<EnableValues>, defaultValues: { password: '', code: '' } });
+  const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) as Resolver<ConfirmValues>, defaultValues: { password: '', code: '' } });
 
   const submit = form.handleSubmit(
     async (values) => {
@@ -208,7 +207,7 @@ function RecoveryCodesForm({ onGenerated }: { readonly onGenerated: (codes: read
 function DisableForm({ required: mandatory, onDone }: { readonly required: boolean; readonly onDone: () => Promise<unknown> }) {
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const form = useForm<DisableValues>({ resolver: zodResolver(disableSchema) as Resolver<DisableValues>, defaultValues: { password: '' } });
+  const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) as Resolver<ConfirmValues>, defaultValues: { password: '', code: '' } });
 
   const submit = form.handleSubmit(
     async (values) => {
@@ -225,7 +224,7 @@ function DisableForm({ required: mandatory, onDone }: { readonly required: boole
         form.reset();
         await onDone();
       } catch (e) {
-        const message = applyServerErrors(e, form.setError, ['password']);
+        const message = applyServerErrors(e, form.setError, ['password', 'code']);
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
         form.resetField('password');
@@ -245,6 +244,7 @@ function DisableForm({ required: mandatory, onDone }: { readonly required: boole
         <p className="muted">{t('twoFactor.disableHint')}</p>
         <div className="grid g2">
           <TextField control={form.control} name="password" label={t('twoFactor.password')} password autoComplete="current-password" />
+          <TextField control={form.control} name="code" label={t('twoFactor.code')} autoComplete="one-time-code" />
         </div>
       </div>
       <div className="form-footer">

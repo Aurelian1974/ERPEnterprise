@@ -1264,6 +1264,7 @@ CREATE TABLE ids.UserAccount (
     TwoFactorEnabled          bit               NOT NULL CONSTRAINT DF_UserAccount_TwoFactorEnabled DEFAULT (0),
     TwoFactorRequired         bit               NOT NULL CONSTRAINT DF_UserAccount_TwoFactorRequired DEFAULT (0),
     AuthenticatorKeyEncrypted varbinary(512)    NULL,         -- criptat cu Data Protection (5.12)
+    LastAuthenticatorStep     bigint            NULL,         -- intervalul de 30 s al ultimului cod TOTP folosit; un cod se acceptă o singură dată (migrarea 2026.12.275)
     LockoutEnabled            bit               NOT NULL CONSTRAINT DF_UserAccount_LockoutEnabled DEFAULT (1),
     LockoutEndAt              datetime2(3)      NULL,
     AccessFailedCount         int               NOT NULL CONSTRAINT DF_UserAccount_AccessFailedCount DEFAULT (0),

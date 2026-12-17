@@ -27637,6 +27637,7 @@ export interface components {
         };
         DisableTwoFactorRequest: {
             password: string;
+            code: string;
         };
         DiscountCalc: number;
         DiscountKind: number;

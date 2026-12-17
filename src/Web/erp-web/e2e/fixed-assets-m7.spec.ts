@@ -1,8 +1,7 @@
-import { createHmac } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signIn, signInFirstTime } from './helpers';
+import { newFiscalCode, signIn, signInFirstTime, totp, totpStep } from './helpers';
 
 // Mijloace fixe M7 (pasul M7.7c): inventarierea cap-coada din ecran. Datele de pornire prin API (o locatie noua, doua bunuri ale tertilor in ea,
 // administratorul legat de un angajat, ca sa fie membru al comisiei), apoi din ecran: pornirea inventarului (m7-01), scanarea pe telefon cu
@@ -30,19 +29,6 @@ async function post<T>(page: Page, headers: Record<string, string>, url: string,
   return (await response.json()) as T;
 }
 
-/** Codul TOTP (RFC 6238: HMAC-SHA1, 30 s, 6 cifre) din cheia Base32 afisata la activarea 2FA. */
-function totp(sharedKey: string): string {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = '';
-  for (const ch of sharedKey.replace(/[\s=]/g, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const hmac = createHmac('sha1', key).update(counter).digest();
-  const offset = (hmac[hmac.length - 1] ?? 0) & 0x0f;
-  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-}
-
 /** Prima autentificare a unui utilizator nou: parola noua, apoi activarea 2FA obligatoriu cu codul TOTP. */
 async function firstSignInWithTwoFactor(page: Page, userName: string, temporary: string) {
   const password = `Nou#${Date.now().toString(36)}Ab9`;
@@ -58,7 +44,7 @@ async function firstSignInWithTwoFactor(page: Page, userName: string, temporary:
   await expect(page).toHaveURL(/\/account\/2fa/);
   const sharedKey = (await page.locator('.key').first().innerText()).trim();
   await page.locator('#Password').fill(password);
-  await page.locator('#Code').fill(totp(sharedKey));
+  await page.locator('#Code').fill(totp(sharedKey, totpStep()));
   await page.locator('form button[type="submit"].primary').click();
   await page.locator('a.btn.primary').click();
   await expect(page).toHaveURL(/\/$/);

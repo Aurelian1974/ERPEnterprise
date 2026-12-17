@@ -26,6 +26,7 @@ BEGIN
         TwoFactorEnabled = 0,
         TwoFactorRequired = 1,
         AuthenticatorKeyEncrypted = NULL,
+        LastAuthenticatorStep = NULL,
         AccessFailedCount = 0,
         LockoutEndAt = NULL,
         IsActive = 1,

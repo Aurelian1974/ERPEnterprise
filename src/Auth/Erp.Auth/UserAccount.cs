@@ -53,4 +53,22 @@ public sealed class UserAccount
 
     /// <summary>Rolul de sistem ADMIN pe toata instalarea: parola nu se recupereaza prin e-mail (02.01, 11.2).</summary>
     public bool IsInstallationAdmin { get; set; }
+
+    /// <summary>Preia starea recitita din baza (tot ce scrie UserAccountStore.UpdateAsync), dupa o scriere refuzata de ConcurrencyStamp.</summary>
+    internal void CopyStateFrom(UserAccount current)
+    {
+        Email = current.Email;
+        NormalizedEmail = current.NormalizedEmail;
+        EmailConfirmed = current.EmailConfirmed;
+        PasswordHash = current.PasswordHash;
+        PasswordChangedAt = current.PasswordChangedAt;
+        MustChangePassword = current.MustChangePassword;
+        SecurityStamp = current.SecurityStamp;
+        ConcurrencyStamp = current.ConcurrencyStamp;
+        TwoFactorEnabled = current.TwoFactorEnabled;
+        AuthenticatorKeyEncrypted = current.AuthenticatorKeyEncrypted;
+        LockoutEnabled = current.LockoutEnabled;
+        LockoutEndAt = current.LockoutEndAt;
+        AccessFailedCount = current.AccessFailedCount;
+    }
 }

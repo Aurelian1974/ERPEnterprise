@@ -32,6 +32,7 @@ BEGIN
         MustChangePassword = CASE WHEN @Action = 'ResetPassword' THEN 1 ELSE MustChangePassword END,
         TwoFactorEnabled = CASE WHEN @Action = 'ResetTwoFactor' THEN 0 ELSE TwoFactorEnabled END,
         AuthenticatorKeyEncrypted = CASE WHEN @Action = 'ResetTwoFactor' THEN NULL ELSE AuthenticatorKeyEncrypted END,
+        LastAuthenticatorStep = CASE WHEN @Action = 'ResetTwoFactor' THEN NULL ELSE LastAuthenticatorStep END,
         AccessFailedCount = CASE WHEN @Action IN ('ResetPassword', 'Unlock') THEN 0 ELSE AccessFailedCount END,
         LockoutEndAt = CASE WHEN @Action IN ('ResetPassword', 'Unlock') THEN NULL ELSE LockoutEndAt END,
         SecurityStamp = CASE WHEN @Action = 'Unlock' THEN SecurityStamp ELSE @SecurityStamp END,

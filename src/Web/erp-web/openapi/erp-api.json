@@ -130462,11 +130462,15 @@
       },
       "DisableTwoFactorRequest": {
         "required": [
-          "password"
+          "password",
+          "code"
         ],
         "type": "object",
         "properties": {
           "password": {
+            "type": "string"
+          },
+          "code": {
             "type": "string"
           }
         }

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dapper;
+using Erp.Auth.Data;
 using Erp.Auth.Web;
 using Erp.Core.Api;
 using Erp.Core.Application;
@@ -59,7 +60,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -360,7 +361,8 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.InvalidCode), (wrongCode.Status, wrongCode.Body.GetProperty("code").GetString()));
         Assert.Equal(10, await database.ScalarAsync<int>(unused));
 
-        var replaced = await PostAsync(regenerate, AuthDatabase.UserPassword, Totp.Compute(key, DateTimeOffset.UtcNow));
+        // Codul urmator: cel de acum s-a folosit deja la activare (R95).
+        var replaced = await PostAsync(regenerate, AuthDatabase.UserPassword, Totp.Compute(key, DateTimeOffset.UtcNow.AddSeconds(30)));
         Assert.Equal(HttpStatusCode.OK, replaced.Status);
         var newCodes = Codes(replaced.Body);
         Assert.Equal(10, newCodes.Count);
@@ -382,6 +384,207 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         var withNew = await browser.PostFormAsync("/account/login-2fa?UseRecoveryCode=true", "/account/login-2fa?UseRecoveryCode=true",
             new() { ["Code"] = newCodes[0], ["UseRecoveryCode"] = "true" });
         Assert.Equal("/", withNew.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>Autentificare cu parola si antetul antiforgery luat; intoarce trimiterile catre /api/account/two-factor.</summary>
+    private static async Task<(Browser Browser, Func<string, object, Task<(HttpStatusCode Status, string? Code)>> Post, string Key)> OpenTwoFactorAsync(
+        TestHost host, string userName)
+    {
+        var browser = host.Browser();
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = userName, ["Password"] = AuthDatabase.UserPassword });
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.GetAsync("/api/antiforgery")).StatusCode);
+
+        async Task<(HttpStatusCode Status, string? Code)> PostAsync(string action, object body)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/account/two-factor/" + action) { Content = JsonContent.Create(body) };
+            request.Headers.Add(AuthRegistration.AntiforgeryHeader, browser.Cookie(AuthRegistration.AntiforgeryRequestCookie));
+            using var response = await browser.SendAsync(request);
+            var text = await response.Content.ReadAsStringAsync(Ct);
+            if (text.Length == 0)
+            {
+                return (response.StatusCode, null);
+            }
+
+            using var parsed = JsonDocument.Parse(text);
+            return (response.StatusCode, parsed.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null);
+        }
+
+        return (browser, PostAsync, await SharedKeyAsync(browser));
+    }
+
+    private static async Task<string> SharedKeyAsync(Browser browser)
+    {
+        using var status = JsonDocument.Parse(await (await browser.GetAsync("/api/account/two-factor")).Content.ReadAsStringAsync(Ct));
+        return status.RootElement.GetProperty("sharedKey").GetString()!.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+    }
+
+    /// <summary>Coduri de 6 cifre care nu sunt ale cheii, in niciuna dintre ferestrele din jurul momentului de acum.</summary>
+    private static List<string> WrongCodes(string key, int count)
+    {
+        var near = Enumerable.Range(-10, 21).Select(step => Totp.Compute(key, DateTimeOffset.UtcNow.AddSeconds(30 * step))).ToHashSet(StringComparer.Ordinal);
+        return [.. Enumerable.Range(0, 100).Select(n => n.ToString("D6", System.Globalization.CultureInfo.InvariantCulture)).Where(c => !near.Contains(c)).Take(count)];
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task An_app_code_works_once_in_the_session_and_at_sign_in()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var (browser, post, key) = await OpenTwoFactorAsync(host, "unicafolosire.it");
+        var start = DateTimeOffset.UtcNow;
+        string Code(int step) => Totp.Compute(key, start.AddSeconds(30 * step));
+        const string password = AuthDatabase.UserPassword;
+
+        Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password, code = Code(0) }));
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.ReusedCode), await post("recovery-codes", new { password, code = Code(0) }));
+        Assert.Equal((HttpStatusCode.OK, null), await post("recovery-codes", new { password, code = Code(1) }));
+        // Si un cod mai vechi decat ultimul folosit e refuzat, chiar daca e inca in fereastra de toleranta.
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.ReusedCode), await post("recovery-codes", new { password, code = Code(0) }));
+
+        await browser.PostFormAsync("/account/logout", "/account/password", []);
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "unicafolosire.it", ["Password"] = password });
+        var reused = await browser.PostFormAsync("/account/login-2fa", "/account/login-2fa", new() { ["Code"] = Code(1) });
+        Assert.Contains("deja folosit", await reused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        var next = await browser.PostFormAsync("/account/login-2fa", "/account/login-2fa", new() { ["Code"] = Code(2) });
+        Assert.Equal("/", next.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Disabling_2fa_requires_the_password_and_an_app_code()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var (browser, post, key) = await OpenTwoFactorAsync(host, "dezactivare.it");
+        var start = DateTimeOffset.UtcNow;
+        const string password = AuthDatabase.UserPassword;
+        const string enabled = "SELECT CAST(TwoFactorEnabled AS int) FROM ids.UserAccount WHERE UserName = N'dezactivare.it';";
+
+        Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password, code = Totp.Compute(key, start) }));
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.InvalidCode), await post("disable", new { password, code = "" }));
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.InvalidCode), await post("disable", new { password, code = WrongCodes(key, 1)[0] }));
+        Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.WrongPassword), await post("disable", new { password = "Gresita#1xyz", code = Totp.Compute(key, start.AddSeconds(30)) }));
+        var page = await browser.PostFormAsync("/account/2fa?handler=Disable", "/account/2fa", new() { ["Password"] = password, ["Code"] = "" });
+        Assert.Contains("nu este corect", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(1, await database.ScalarAsync<int>(enabled));
+
+        Assert.Equal((HttpStatusCode.NoContent, null), await post("disable", new { password, code = Totp.Compute(key, start.AddSeconds(30)) }));
+        Assert.Equal(0, await database.ScalarAsync<int>(enabled));
+
+        // Cheia noua incepe fara cod folosit: codul ei de acum merge, desi cheia veche folosise deja intervalul acesta. Apoi dezactivarea din pagina.
+        var newKey = await SharedKeyAsync(browser);
+        Assert.NotEqual(key, newKey);
+        Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password, code = Totp.Compute(newKey, start) }));
+        var disabled = await browser.PostFormAsync("/account/2fa?handler=Disable", "/account/2fa",
+            new() { ["Password"] = password, ["Code"] = Totp.Compute(newKey, start.AddSeconds(30)) });
+        Assert.Contains("a fost dezactivată", await disabled.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(0, await database.ScalarAsync<int>(enabled));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A20")]
+    public async Task Simultaneous_wrong_passwords_are_all_counted_and_announce_the_lock_once()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        const string failed = "SELECT AccessFailedCount FROM ids.UserAccount WHERE UserName = N'simultan.it';";
+        Task<HttpResponseMessage[]> TryAsync(int count) => Task.WhenAll(Enumerable.Range(1, count).Select(n => host.Browser().PostFormAsync("/account/login", "/account/login",
+            new() { ["UserName"] = "simultan.it", ["Password"] = "Gresita#" + n + "xyz" })));
+
+        await TryAsync(4);
+        Assert.Equal(4, await database.ScalarAsync<int>(failed));
+
+        await TryAsync(8);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'simultan.it' AND LockoutEndAt > SYSUTCDATETIME();"));
+        Assert.Equal(12, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.LoginEvent WHERE UserName = N'simultan.it' AND Success = 0;"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'simultan.it';"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Wrong_app_codes_for_new_recovery_codes_lock_the_account()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString, validateEveryRequest: true);
+        var (browser, post, key) = await OpenTwoFactorAsync(host, "blocarecoduri.it");
+        const string password = AuthDatabase.UserPassword;
+        Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password, code = Totp.Compute(key, DateTimeOffset.UtcNow) }));
+
+        var wrong = WrongCodes(key, 5);
+        foreach (var code in wrong.Take(4))
+        {
+            Assert.Equal((HttpStatusCode.BadRequest, TwoFactorApi.InvalidCode), await post("recovery-codes", new { password, code }));
+        }
+
+        Assert.Equal((HttpStatusCode.Unauthorized, TwoFactorApi.LockedOut), await post("recovery-codes", new { password, code = wrong[4] }));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'blocarecoduri.it';"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A20")]
+    public async Task Wrong_recovery_codes_at_sign_in_lock_the_account()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var browser = host.Browser();
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "rezervagresit.it", ["Password"] = AuthDatabase.UserPassword });
+        var key = await SharedKeyAsync(browser);
+        var enabled = await browser.PostFormAsync("/account/2fa", "/account/2fa",
+            new() { ["Password"] = AuthDatabase.UserPassword, ["Code"] = Totp.Compute(key, DateTimeOffset.UtcNow) });
+        var codes = Regex.Matches(await enabled.Content.ReadAsStringAsync(Ct), "<span>([A-Z0-9-]{8,})</span>").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(10, codes.Count);
+        await browser.PostFormAsync("/account/logout", "/account/password", []);
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "rezervagresit.it", ["Password"] = AuthDatabase.UserPassword });
+
+        const string recovery = "/account/login-2fa?UseRecoveryCode=true";
+        var last = string.Empty;
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            Assert.DoesNotContain("blocat", last, StringComparison.Ordinal);
+            var refused = await browser.PostFormAsync(recovery, recovery, new() { ["Code"] = "AAAAA-0000" + attempt, ["UseRecoveryCode"] = "true" });
+            last = await refused.Content.ReadAsStringAsync(Ct);
+        }
+
+        Assert.Contains("blocat", last, StringComparison.Ordinal);
+        // Contul blocat nu intra nici cu un cod de rezerva bun.
+        var good = await browser.PostFormAsync(recovery, recovery, new() { ["Code"] = codes[0], ["UseRecoveryCode"] = "true" });
+        Assert.Contains("blocat", await good.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'rezervagresit.it' AND LockoutEndAt > SYSUTCDATETIME();"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType = N'Erp.Core.Contracts.UtilizatorBlocat' AND JSON_VALUE(Payload, '$.userName') = N'rezervagresit.it';"));
+    }
+
+    /// <summary>NET-23: scrierea unui cont fara utilizator in Nucleu nu se pune pe seama utilizatorului 1.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task An_account_without_a_core_user_is_not_signed_as_user_1()
+    {
+        await database.ExecuteAsync("UPDATE ids.UserAccount SET SubjectId = NEWID(), ModifiedBy = NULL, ModifiedAt = NULL WHERE UserName = N'faranucleu.it';");
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<UserAccount>>();
+            var account = await users.FindByNameAsync("faranucleu.it");
+            Assert.Null(account!.CoreUserId);
+            Assert.True((await users.AccessFailedAsync(account)).Succeeded);
+        }
+
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM ids.UserAccount WHERE UserName = N'faranucleu.it';"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM ids.UserAccount WHERE UserName = N'faranucleu.it' AND ModifiedBy IS NULL AND ModifiedAt IS NOT NULL;"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task The_2fa_page_sends_a_locked_account_to_sign_in()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString, validateEveryRequest: true);
+        var (browser, _, key) = await OpenTwoFactorAsync(host, "pagina2fa.it");
+        var wrong = WrongCodes(key, 5);
+        foreach (var code in wrong.Take(4))
+        {
+            var refused = await browser.PostFormAsync("/account/2fa", "/account/2fa", new() { ["Password"] = AuthDatabase.UserPassword, ["Code"] = code });
+            Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        }
+
+        var locked = await browser.PostFormAsync("/account/2fa", "/account/2fa", new() { ["Password"] = AuthDatabase.UserPassword, ["Code"] = wrong[4] });
+        Assert.Equal("/account/login?Message=locked", locked.Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
     }
 
     [Fact]

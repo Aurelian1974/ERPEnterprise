@@ -39,6 +39,7 @@ public static class AuthRegistration
             }
         });
         services.AddScoped<Web.AccountFlow>();
+        services.AddScoped<AccessAttempt>();
         services.AddScoped<PasswordResetRequestStore>();
         services.AddScoped<Web.PasswordRecovery>();
         // Tokenul din linkul de recuperare; schimbarea obligatorie a parolei il foloseste imediat, in aceeasi cerere.
@@ -71,13 +72,14 @@ public static class AuthRegistration
                 identity.ClaimsIdentity.UserIdClaimType = ClaimTypes.NameIdentifier;
             })
             .AddUserStore<UserAccountStore>()
+            .AddUserManager<ErpUserManager>()
             .AddErrorDescriber<ErpIdentityErrorDescriber>()
             .AddClaimsPrincipalFactory<ErpClaimsPrincipalFactory>()
             .AddSignInManager<ErpSignInManager>()
             .AddPasswordValidator<ErpPasswordValidator>()
-            // Al doilea factor este numai aplicatia de autentificare (TOTP); fara coduri prin e-mail sau telefon.
+            // Al doilea factor este numai aplicatia de autentificare (TOTP), cu fiecare cod folosit o singura data; fara coduri prin e-mail sau telefon.
             .AddTokenProvider<DataProtectorTokenProvider<UserAccount>>(TokenOptions.DefaultProvider)
-            .AddTokenProvider<AuthenticatorTokenProvider<UserAccount>>(TokenOptions.DefaultAuthenticatorProvider);
+            .AddTokenProvider<SingleUseAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider);
         services.Replace(ServiceDescriptor.Scoped<ISecurityStampValidator, ErpSecurityStampValidator>());
         services.Configure<SecurityStampValidatorOptions>(validator =>
         {

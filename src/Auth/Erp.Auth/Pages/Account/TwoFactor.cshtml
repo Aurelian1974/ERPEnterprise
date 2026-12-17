@@ -50,6 +50,10 @@ else if (Model.AlreadyEnabled)
                 <label for="Password">@T["Setup2fa.DisablePassword"]</label>
                 <div class="input"><input asp-for="Password" id="Password" type="password" value="" autocomplete="current-password" required></div>
             </div>
+            <div class="field">
+                <label for="Code">@T["Setup2fa.DisableCode"]</label>
+                <div class="input"><input asp-for="Code" id="Code" value="" class="code-input" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required></div>
+            </div>
             <button type="submit" class="btn secondary">@T["Setup2fa.DisableSubmit"]</button>
         </form>
     }

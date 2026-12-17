@@ -14,11 +14,12 @@ CREATE OR ALTER PROCEDURE ids.usp_UserAccount_Update
     @LockoutEnabled            bit,
     @LockoutEndAt              datetime2(3),
     @AccessFailedCount         int,
-    @ModifiedBy                int
+    @ModifiedBy                int = NULL
 AS
 BEGIN
     -- Starea contului scrisa de store-ul ASP.NET Core Identity (08, 8.7). Concurenta optimista pe ConcurrencyStamp:
     -- o modificare facuta intre timp de alta cerere da 64003. Numele de utilizator nu se schimba aici.
+    -- Cheie noua a aplicatiei de autentificare: ultimul cod folosit (al cheii vechi) se uita.
     -- Parola noua intra si in ids.PasswordHistory (regula „diferita de ultimele 5”).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -45,6 +46,7 @@ BEGIN
         SecurityStamp = @SecurityStamp,
         TwoFactorEnabled = @TwoFactorEnabled,
         AuthenticatorKeyEncrypted = @AuthenticatorKeyEncrypted,
+        LastAuthenticatorStep = CASE WHEN AuthenticatorKeyEncrypted IS DISTINCT FROM @AuthenticatorKeyEncrypted THEN NULL ELSE LastAuthenticatorStep END,
         LockoutEnabled = @LockoutEnabled,
         LockoutEndAt = @LockoutEndAt,
         AccessFailedCount = @AccessFailedCount,

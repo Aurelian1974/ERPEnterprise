@@ -45,7 +45,7 @@ public sealed class PasswordRecovery(
         var user = await users.FindByNameAsync(account) ?? await users.FindByEmailAsync(account);
         if (user is null || !HasLocalPassword(user) || !HasEmail(user))
         {
-            await flow.RecordAsync(account, user, success: false, LoginFailures.PasswordResetRefused, lockedOut: false);
+            await flow.RecordAsync(account, user, success: false, LoginFailures.PasswordResetRefused);
         }
         else
         {
@@ -53,12 +53,12 @@ public sealed class PasswordRecovery(
             {
                 if (!await requests.RegisterAsync(user.Id, MaxRequestsPerHour, ct))
                 {
-                    await flow.RecordAsync(account, user, success: false, LoginFailures.PasswordResetLimited, lockedOut: false);
+                    await flow.RecordAsync(account, user, success: false, LoginFailures.PasswordResetLimited);
                     return true;
                 }
 
                 await flow.RecordAsync(account, user, success: false,
-                    user.IsInstallationAdmin ? LoginFailures.PasswordResetRefused : LoginFailures.PasswordResetRequested, lockedOut: false);
+                    user.IsInstallationAdmin ? LoginFailures.PasswordResetRefused : LoginFailures.PasswordResetRequested);
                 await SendAsync(user, ct);
                 return true;
             }, ct);
@@ -106,7 +106,7 @@ public sealed class PasswordRecovery(
             }
 
             await sessions.RevokeAllAsync(user.Id, ct);
-            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.PasswordResetDone, lockedOut: false);
+            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.PasswordResetDone);
             if (HasEmail(user))
             {
                 await emails.EnqueueAsync(Message(user, "RecoveryMail.Done.Subject", text["RecoveryMail.Done.Body", user.DisplayName, user.UserName]), ct);

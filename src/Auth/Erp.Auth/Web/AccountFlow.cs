@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using QRCoder;
+using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace Erp.Auth.Web;
 
@@ -15,6 +16,9 @@ public enum PasswordCheck
 {
     Ok,
     Wrong,
+
+    /// <summary>Codul din aplicatie e corect, dar a fost deja folosit (R95): se asteapta urmatorul.</summary>
+    CodeReused,
 
     /// <summary>Contul s-a blocat: sesiunile au fost revocate si utilizatorul a iesit.</summary>
     LockedOut,
@@ -34,17 +38,19 @@ public sealed class AccountFlow(
     UserManager<UserAccount> users,
     SignInManager<UserAccount> signIn,
     IOptions<AuthOptions> options,
+    AccessAttempt attempt,
     TimeProvider clock,
     IStringLocalizer<AccountText> text)
 {
     public const string HomePath = "/";
     public const string Issuer = "ERP";
 
-    public Task RecordAsync(string userName, UserAccount? user, bool success, string? failureReason, bool lockedOut)
+    public Task RecordAsync(string userName, UserAccount? user, bool success, string? failureReason)
     {
         var request = http.HttpContext!;
         return sessions.WriteLoginEventAsync(new LoginEvent(userName, user?.SubjectId, success, success ? null : failureReason,
-            request.Connection.RemoteIpAddress?.ToString(), request.Request.Headers.UserAgent.ToString(), lockedOut, context.CorrelationId), CancellationToken.None);
+            request.Connection.RemoteIpAddress?.ToString(), request.Request.Headers.UserAgent.ToString(),
+            failureReason == LoginFailures.LockedOut && attempt.LockedNow, context.CorrelationId), CancellationToken.None);
     }
 
     public async Task<bool> IsLockedOutAsync(UserAccount? user) => user is not null && await users.IsLockedOutAsync(user);
@@ -58,12 +64,11 @@ public sealed class AccountFlow(
     /// </summary>
     public async Task<PasswordCheck> CheckPasswordAsync(UserAccount user, string? password, bool codeFollows = false)
     {
-        var wasLocked = await IsLockedOutAsync(user);
         if (codeFollows)
         {
-            if (wasLocked)
+            if (await IsLockedOutAsync(user))
             {
-                return await LockedOutAsync(user, wasLocked);
+                return await LockedOutAsync(user);
             }
 
             if (await users.CheckPasswordAsync(user, password ?? string.Empty))
@@ -85,13 +90,14 @@ public sealed class AccountFlow(
             return PasswordCheck.Wrong;
         }
 
-        return await LockedOutAsync(user, wasLocked);
+        return await LockedOutAsync(user);
     }
 
     /// <summary>
-    /// Codul din aplicația de autentificare cerut într-o sesiune deschisă (activarea 2FA, coduri de rezervă noi), cu aceeași blocare ca
+    /// Codul din aplicația de autentificare cerut într-o sesiune deschisă (activarea și dezactivarea 2FA, coduri de rezervă noi), cu aceeași blocare ca
     /// parola (R94): altfel, cu parola știută, cele 6 cifre se puteau ghici fără limită. Un cod care nu are 6 cifre nu consumă o
-    /// încercare, ca la autentificare; un cod corect readuce numărul încercărilor eșuate la zero.
+    /// încercare, ca la autentificare; un cod corect readuce numărul încercărilor eșuate la zero. Codul deja folosit se numără ca încercare
+    /// eșuată, ca la autentificare, dar utilizatorul află că trebuie să aștepte codul următor.
     /// </summary>
     public async Task<PasswordCheck> CheckAuthenticatorCodeAsync(UserAccount user, string? code)
     {
@@ -107,7 +113,34 @@ public sealed class AccountFlow(
             return PasswordCheck.Ok;
         }
 
-        return await IsLockedOutAsync(user) ? await LockedOutAsync(user, wasLocked: true) : await FailedAsync(user);
+        if (await IsLockedOutAsync(user))
+        {
+            return await LockedOutAsync(user);
+        }
+
+        var failed = await FailedAsync(user);
+        return failed == PasswordCheck.Wrong && attempt.CodeReused ? PasswordCheck.CodeReused : failed;
+    }
+
+    /// <summary>
+    /// Autentificarea cu un cod de rezervă, cu aceeași blocare ca la codul din aplicație: ASP.NET Core Identity nu numără codurile de rezervă
+    /// greșite și nu verifică blocarea contului (R95). Utilizatorul e cel aflat la pasul al doilea al autentificării.
+    /// </summary>
+    public async Task<SignInResult> RecoveryCodeSignInAsync(UserAccount user, string code)
+    {
+        if (await IsLockedOutAsync(user))
+        {
+            return SignInResult.LockedOut;
+        }
+
+        var result = await signIn.TwoFactorRecoveryCodeSignInAsync(code);
+        if (!result.Succeeded && await users.GetLockoutEnabledAsync(user))
+        {
+            await users.AccessFailedAsync(user);
+            return await IsLockedOutAsync(user) ? SignInResult.LockedOut : result;
+        }
+
+        return result;
     }
 
     /// <summary>O încercare eșuată (numai la conturile cu blocare, ca la autentificare); la prag contul se blochează.</summary>
@@ -119,12 +152,12 @@ public sealed class AccountFlow(
         }
 
         await users.AccessFailedAsync(user);
-        return await IsLockedOutAsync(user) ? await LockedOutAsync(user, wasLocked: false) : PasswordCheck.Wrong;
+        return await IsLockedOutAsync(user) ? await LockedOutAsync(user) : PasswordCheck.Wrong;
     }
 
-    private async Task<PasswordCheck> LockedOutAsync(UserAccount user, bool wasLocked)
+    private async Task<PasswordCheck> LockedOutAsync(UserAccount user)
     {
-        await RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
+        await RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut);
         await sessions.RevokeAllAsync(user.Id, CancellationToken.None);
         await signIn.SignOutAsync();
         return PasswordCheck.LockedOut;

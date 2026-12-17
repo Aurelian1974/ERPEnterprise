@@ -68,13 +68,12 @@ public sealed class LoginModel(
         }
 
         var user = await users.FindByNameAsync(userName);
-        var wasLocked = await flow.IsLockedOutAsync(user);
         var result = user is null ? SignInResult.Failed : await signIn.PasswordSignInAsync(user, Password, RememberMe, lockoutOnFailure: true);
         Password = string.Empty;
 
         if (result.Succeeded)
         {
-            await flow.RecordAsync(userName, user, success: true, null, lockedOut: false);
+            await flow.RecordAsync(userName, user, success: true, null);
             return LocalRedirect(AccountFlow.NextStep(user!, ReturnUrl, Url));
         }
 
@@ -85,17 +84,17 @@ public sealed class LoginModel(
 
         if (result.IsLockedOut)
         {
-            await flow.RecordAsync(userName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
+            await flow.RecordAsync(userName, user, success: false, LoginFailures.LockedOut);
             Error = await flow.LockedOutMessageAsync(user);
         }
         else if (result.IsNotAllowed)
         {
-            await flow.RecordAsync(userName, user, success: false, LoginFailures.NotAllowed, lockedOut: false);
+            await flow.RecordAsync(userName, user, success: false, LoginFailures.NotAllowed);
             Error = text["Login.NotAllowed"];
         }
         else
         {
-            await flow.RecordAsync(userName, user, success: false, LoginFailures.InvalidCredentials, lockedOut: false);
+            await flow.RecordAsync(userName, user, success: false, LoginFailures.InvalidCredentials);
             Error = text["Login.Invalid"];
         }
 

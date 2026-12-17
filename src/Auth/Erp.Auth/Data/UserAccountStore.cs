@@ -83,7 +83,7 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
                 user.LockoutEnabled,
                 user.LockoutEndAt,
                 user.AccessFailedCount,
-                ModifiedBy = user.CoreUserId ?? 1,
+                ModifiedBy = user.CoreUserId,
             }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
         }
         catch (SqlException ex) when (ex.Number == ConcurrencyError)
@@ -211,6 +211,11 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
         await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(new CommandDefinition("ids.usp_UserRecoveryCode_Redeem",
             new { UserAccountId = user.Id, CodeHash = new DbString { Value = HashRecoveryCode(code), Length = 64, IsAnsi = true, IsFixedLength = true } },
             session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken)) == 1;
+
+    /// <summary>Retine intervalul codului TOTP folosit; false daca acel cod sau unul mai nou s-a folosit deja (R95).</summary>
+    public async Task<bool> UseAuthenticatorStepAsync(UserAccount user, long step, CancellationToken cancellationToken) =>
+        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(new CommandDefinition("ids.usp_UserAccount_UseAuthenticatorStep",
+            new { UserAccountId = user.Id, Step = step }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken)) == 1;
 
     public async Task<int> CountCodesAsync(UserAccount user, CancellationToken cancellationToken) =>
         await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(new CommandDefinition(

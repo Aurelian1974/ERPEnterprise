@@ -1,4 +1,5 @@
 using Erp.Auth.Data;
+using Erp.Auth.Identity;
 using Erp.Auth.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +14,7 @@ namespace Erp.Auth.Pages.Account;
 public sealed class LoginWith2faModel(
     SignInManager<UserAccount> signIn,
     AccountFlow flow,
+    AccessAttempt attempt,
     IStringLocalizer<AccountText> text) : PageModel
 {
     [BindProperty]
@@ -49,26 +51,25 @@ public sealed class LoginWith2faModel(
             return Page();
         }
 
-        var wasLocked = await flow.IsLockedOutAsync(user);
         var result = UseRecoveryCode
-            ? await signIn.TwoFactorRecoveryCodeSignInAsync(code)
+            ? await flow.RecoveryCodeSignInAsync(user, code)
             : await signIn.TwoFactorAuthenticatorSignInAsync(code, RememberMe, rememberClient: false);
 
         if (result.Succeeded)
         {
-            await flow.RecordAsync(user.UserName, user, success: true, null, lockedOut: false);
+            await flow.RecordAsync(user.UserName, user, success: true, null);
             return LocalRedirect(AccountFlow.NextStep(user, ReturnUrl, Url));
         }
 
         if (result.IsLockedOut)
         {
-            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut, lockedOut: !wasLocked);
+            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.LockedOut);
             Error = await flow.LockedOutMessageAsync(user);
         }
         else
         {
-            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.InvalidTwoFactorCode, lockedOut: false);
-            Error = text["TwoFactor.Invalid"];
+            await flow.RecordAsync(user.UserName, user, success: false, LoginFailures.InvalidTwoFactorCode);
+            Error = text[attempt.CodeReused ? "TwoFactor.Reused" : "TwoFactor.Invalid"];
         }
 
         return Page();

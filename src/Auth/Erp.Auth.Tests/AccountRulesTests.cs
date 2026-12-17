@@ -131,6 +131,45 @@ public sealed class AccountRulesTests
         Assert.Equal(redirect, redirect is null ? null : http.Response.Headers.Location.ToString());
     }
 
+    /// <summary>Valorile din RFC 6238, anexa B (SHA-1), reduse la ultimele 6 cifre.</summary>
+    [Theory]
+    [Trait("Criteriu", "02.01-11.2")]
+    [InlineData(59, "287082")]
+    [InlineData(1111111109, "081804")]
+    [InlineData(1111111111, "050471")]
+    [InlineData(1234567890, "005924")]
+    [InlineData(2000000000, "279037")]
+    [InlineData(20000000000, "353130")]
+    public void The_app_code_follows_rfc_6238(long unixTime, string expected)
+    {
+        var key = SingleUseAuthenticatorTokenProvider.DecodeBase32("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+        Assert.Equal("12345678901234567890"u8.ToArray(), key);
+        Assert.Equal(expected, SingleUseAuthenticatorTokenProvider.Code(key, unixTime / 30));
+    }
+
+    /// <summary>Toleranta e de doua intervale in fiecare parte, iar intervalul intors e al codului, nu cel de acum.</summary>
+    [Theory]
+    [Trait("Criteriu", "02.01-11.2")]
+    [InlineData(-3, false)]
+    [InlineData(-2, true)]
+    [InlineData(0, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void The_app_code_is_matched_to_its_own_interval(int offset, bool matched)
+    {
+        var key = "12345678901234567890"u8.ToArray();
+        const long now = 37037036;
+        var step = SingleUseAuthenticatorTokenProvider.MatchingStep(key, SingleUseAuthenticatorTokenProvider.Code(key, now + offset), now);
+        Assert.Equal(matched ? now + offset : null, step);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("12345")]
+    [InlineData("ăâîșț6")]
+    public void A_text_that_is_not_a_code_matches_nothing(string token) =>
+        Assert.Null(SingleUseAuthenticatorTokenProvider.MatchingStep("12345678901234567890"u8.ToArray(), token, 37037036));
+
     private sealed class KeyText : IStringLocalizer<AccountText>
     {
         public LocalizedString this[string name] => new(name, name);

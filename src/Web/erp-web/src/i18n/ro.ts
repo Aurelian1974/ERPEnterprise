@@ -440,7 +440,7 @@ export const ro = {
   'twoFactor.codesHelp': 'Păstrați-le într-un loc sigur: fiecare se folosește o singură dată și nu vor mai fi afișate.',
   'twoFactor.download': 'Descarcă',
   'twoFactor.done': 'Am salvat codurile',
-  'twoFactor.disableHint': 'Pentru a dezactiva autentificarea în doi pași, confirmați cu parola contului.',
+  'twoFactor.disableHint': 'Pentru a dezactiva autentificarea în doi pași, confirmați cu parola contului și cu un cod din aplicația de autentificare.',
   'twoFactor.disable': 'Dezactivează 2FA',
   'twoFactor.disabledNotice': 'Autentificarea în doi pași a fost dezactivată.',
   'twoFactor.disableConfirm': 'Dezactivați autentificarea în doi pași pentru contul dumneavoastră?',

@@ -15,14 +15,14 @@ public sealed record TwoFactorStatusDto(bool Enabled, bool Required, string? Sha
 
 public sealed record EnableTwoFactorRequest(string Password, string Code);
 
-public sealed record DisableTwoFactorRequest(string Password);
+public sealed record DisableTwoFactorRequest(string Password, string Code);
 
 public sealed record RegenerateRecoveryCodesRequest(string Password, string Code);
 
 public sealed record RecoveryCodesDto(IReadOnlyList<string> Codes);
 
 /// <summary>
-/// Activarea si dezactivarea 2FA din ecranul „Contul meu” (02.01, 11.2), cu parola contului. Cheia TOTP se pastreaza criptata,
+/// Activarea si dezactivarea 2FA din ecranul „Contul meu” (02.01, 11.2), cu parola contului si cu un cod din aplicatie. Cheia TOTP se pastreaza criptata,
 /// codurile de rezerva se afiseaza o singura data. 2FA obligatoriu nu se poate dezactiva; activarea obligatorie ramane pe /account/2fa.
 /// Codurile de rezerva se pot inlocui oricand, cu parola si cu un cod din aplicatie, fara dezactivarea 2FA.
 /// </summary>
@@ -30,6 +30,7 @@ public static class TwoFactorApi
 {
     public const string WrongPassword = "IDS_PASSWORD_WRONG";
     public const string InvalidCode = "IDS_TWO_FACTOR_CODE_INVALID";
+    public const string ReusedCode = "IDS_TWO_FACTOR_CODE_REUSED";
     public const string DisableRefused = "IDS_TWO_FACTOR_REQUIRED";
     public const string LockedOut = "IDS_ACCOUNT_LOCKED";
     public const string NotEnabled = "IDS_TWO_FACTOR_NOT_ENABLED";
@@ -83,7 +84,8 @@ public static class TwoFactorApi
             throw new ErpException(ErpErrorKind.Forbidden, DisableRefused, text["Setup2fa.DisableRefused"]);
         }
 
-        await RequirePasswordAsync(flow, user, request.Password, text);
+        await RequirePasswordAsync(flow, user, request.Password, text, codeFollows: true);
+        await RequireCodeAsync(flow, user, request.Code, text);
         await users.SetTwoFactorEnabledAsync(user, false);
         await users.ResetAuthenticatorKeyAsync(user);
         await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
@@ -122,12 +124,14 @@ public static class TwoFactorApi
                 throw new ErpException(ErpErrorKind.Unauthenticated, LockedOut, text["Setup2fa.LockedOut"]);
             case PasswordCheck.Wrong:
                 throw new ErpException(ErpErrorKind.Validation, InvalidCode, text["Setup2fa.Invalid"]);
+            case PasswordCheck.CodeReused:
+                throw new ErpException(ErpErrorKind.Validation, ReusedCode, text["TwoFactor.Reused"]);
         }
     }
 
     /// <summary>Parola contului, cu aceeasi blocare ca la autentificare (revizia GEN-02): vezi <see cref="AccountFlow.CheckPasswordAsync"/>.</summary>
     private static async Task RequirePasswordAsync(AccountFlow flow, UserAccount user, string password, IStringLocalizer<AccountText> text,
-        bool codeFollows = false)
+        bool codeFollows)
     {
         switch (await flow.CheckPasswordAsync(user, password, codeFollows))
         {
