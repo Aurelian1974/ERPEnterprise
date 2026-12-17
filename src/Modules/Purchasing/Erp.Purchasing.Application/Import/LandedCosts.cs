@@ -68,7 +68,10 @@ public interface ILandedCostStore
 
     Task<LandedCostAllocationDto?> GetAllocationAsync(int companyId, long id, CancellationToken ct);
 
-    Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(long receiptId, CancellationToken ct);
+    Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(int companyId, long receiptId, CancellationToken ct);
+
+    /// <summary>Gestiunile NIR-urilor cerute care exista in firma.</summary>
+    Task<IReadOnlyList<(long ReceiptId, int WarehouseId)>> GetReceiptWarehousesAsync(int companyId, IReadOnlyCollection<long> receiptIds, CancellationToken ct);
 
     Task<long> SaveShipmentAsync(int companyId, SaveImportShipment save, int userId, CancellationToken ct);
 
@@ -163,10 +166,33 @@ public sealed record GetImportShipment(long Id) : IQuery<ImportShipmentDto>;
 [RequiresPermission(PurchasingPermissions.ImportShipmentManage)]
 public sealed record ListImportShipments(bool OpenOnly = true) : IQuery<IReadOnlyList<ImportShipmentDto>>;
 
-internal sealed class GetReceiptLineCostsHandler(ILandedCostStore store) : IQueryHandler<GetReceiptLineCosts, IReadOnlyList<ReceiptLineCostDto>>
+/// <summary>Costurile ating numai NIR-uri din firma curenta si din gestiunile utilizatorului (A4 8); un NIR nepermis se trateaza ca unul inexistent.</summary>
+public sealed class LandedCostReceiptAccess(ILandedCostStore store, ReceiptWarehouseAccess access, ICurrentContext context)
 {
-    public Task<IReadOnlyList<ReceiptLineCostDto>> Handle(GetReceiptLineCosts request, CancellationToken cancellationToken) =>
-        store.GetReceiptLineCostsAsync(request.ReceiptId, cancellationToken);
+    public async Task<bool> CanSeeAllAsync(IEnumerable<long> receiptIds, CancellationToken ct)
+    {
+        var ids = receiptIds.Distinct().ToList();
+        var found = await store.GetReceiptWarehousesAsync(context.CompanyId, ids, ct).ConfigureAwait(false);
+        return found.Count == ids.Count && (await access.FilterAsync(found, r => r.WarehouseId, ct).ConfigureAwait(false)).Count == ids.Count;
+    }
+
+    public async Task EnsureAsync(long receiptId, CancellationToken ct)
+    {
+        if (!await CanSeeAllAsync([receiptId], ct).ConfigureAwait(false))
+        {
+            throw ReceiptErrors.NotFound();
+        }
+    }
+}
+
+internal sealed class GetReceiptLineCostsHandler(ILandedCostStore store, LandedCostReceiptAccess access, ICurrentContext context)
+    : IQueryHandler<GetReceiptLineCosts, IReadOnlyList<ReceiptLineCostDto>>
+{
+    public async Task<IReadOnlyList<ReceiptLineCostDto>> Handle(GetReceiptLineCosts request, CancellationToken cancellationToken)
+    {
+        await access.EnsureAsync(request.ReceiptId, cancellationToken).ConfigureAwait(false);
+        return await store.GetReceiptLineCostsAsync(context.CompanyId, request.ReceiptId, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 internal sealed class ApplyImportCostsValidator : AbstractValidator<ApplyImportCosts>
@@ -199,11 +225,12 @@ internal static class LandedCostRules
 }
 
 internal sealed class ApplyImportCostsHandler(ILandedCostStore store, IGoodsReceiptStore receipts, IPurchaseSettingsProvider settings, IPrecisionService precision,
-    ICurrentContext context, IAuditScope audit) : ICommandHandler<ApplyImportCosts, IReadOnlyList<ReceiptLineCostDto>>
+    LandedCostReceiptAccess access, ICurrentContext context, IAuditScope audit) : ICommandHandler<ApplyImportCosts, IReadOnlyList<ReceiptLineCostDto>>
 {
     public async Task<IReadOnlyList<ReceiptLineCostDto>> Handle(ApplyImportCosts request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        await access.EnsureAsync(request.ReceiptId, cancellationToken).ConfigureAwait(false);
         var data = await store.GetImportCostDataAsync(companyId, request.ReceiptId, request.DeclarationId, [.. request.CostLines.Select(c => c.InvoiceLineId)],
             cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
         if (data.ReceiptStatus is not (1 or 2))
@@ -261,7 +288,7 @@ internal sealed class ApplyImportCostsHandler(ILandedCostStore store, IGoodsRece
 
         await store.SaveImportCostsAsync(request.ReceiptId, costs, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.GoodsReceipt", request.ReceiptId, new { request.DeclarationId, CostLines = request.CostLines.Count, Total = costs.Sum(c => c.AmountRon) });
-        return await store.GetReceiptLineCostsAsync(request.ReceiptId, cancellationToken).ConfigureAwait(false);
+        return await store.GetReceiptLineCostsAsync(companyId, request.ReceiptId, cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -281,8 +308,8 @@ public static class LandedCostBasis
 }
 
 internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplierInvoiceStore invoices, IStockLedger ledger, IPurchaseSettingsProvider settings,
-    ITransactionTypeService transactions, IPeriodLock periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
-    : ICommandHandler<AllocateLandedCost, LandedCostAllocationDto>
+    ITransactionTypeService transactions, IPeriodLock periods, IOutbox outbox, LandedCostReceiptAccess access, ICurrentContext context, TimeProvider time,
+    IAuditScope audit) : ICommandHandler<AllocateLandedCost, LandedCostAllocationDto>
 {
     public async Task<LandedCostAllocationDto> Handle(AllocateLandedCost request, CancellationToken cancellationToken)
     {
@@ -300,7 +327,8 @@ internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplie
         }
 
         var targets = await store.GetTargetsAsync(companyId, request.ReceiptIds, cancellationToken).ConfigureAwait(false);
-        if (targets.Count == 0 || targets.Any(t => t.ReceiptStatus != 3 || t.IsReversed) || targets.Select(t => t.ReceiptId).Distinct().Count() != request.ReceiptIds.Count)
+        if (targets.Count == 0 || targets.Any(t => t.ReceiptStatus != 3 || t.IsReversed) || targets.Select(t => t.ReceiptId).Distinct().Count() != request.ReceiptIds.Count
+            || !await access.CanSeeAllAsync(request.ReceiptIds, cancellationToken).ConfigureAwait(false))
         {
             throw new ErpException(ErpErrorKind.Conflict, ImportErrorCodes.LandedCostTargetInvalid, "Țintele sunt doar NIR-uri validate și nestornate.");
         }
@@ -366,11 +394,17 @@ internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplie
     }
 }
 
-internal sealed class GetLandedCostAllocationHandler(ILandedCostStore store, ICurrentContext context) : IQueryHandler<GetLandedCostAllocation, LandedCostAllocationDto>
+internal sealed class GetLandedCostAllocationHandler(ILandedCostStore store, LandedCostReceiptAccess access, ICurrentContext context)
+    : IQueryHandler<GetLandedCostAllocation, LandedCostAllocationDto>
 {
-    public async Task<LandedCostAllocationDto> Handle(GetLandedCostAllocation request, CancellationToken cancellationToken) =>
-        await store.GetAllocationAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
-        ?? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Repartizarea nu există.");
+    public async Task<LandedCostAllocationDto> Handle(GetLandedCostAllocation request, CancellationToken cancellationToken)
+    {
+        // Repartizarea se vede intreaga sau deloc: fara tintele nepermise, sumele ei nu ar mai inchide.
+        var allocation = await store.GetAllocationAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false);
+        return allocation is not null && await access.CanSeeAllAsync(allocation.Targets.Select(t => t.ReceiptId), cancellationToken).ConfigureAwait(false)
+            ? allocation
+            : throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Repartizarea nu există.");
+    }
 }
 
 internal sealed class SaveImportShipmentValidator : AbstractValidator<SaveImportShipment>

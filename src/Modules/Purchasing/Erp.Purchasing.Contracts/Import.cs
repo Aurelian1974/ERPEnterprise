@@ -45,7 +45,7 @@ public sealed record IntrastatPurchaseValueDto(long ReceiptLineId, decimal Invoi
 /// <summary>Citit de Stocuri S7 (Intrastat) si de Raportare (marja pe import), A6 6.</summary>
 public interface IImportCostReader
 {
-    Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(long receiptId, CancellationToken ct);
+    Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(int companyId, long receiptId, CancellationToken ct);
 
     Task<IReadOnlyList<IntrastatPurchaseValueDto>> GetIntrastatValuesAsync(int companyId, DateOnly month, CancellationToken ct);
 }

@@ -27,5 +27,6 @@ BEGIN
     FROM purch.GoodsReceiptLineTracking AS t
     JOIN purch.GoodsReceiptLine AS l ON l.Id = t.LineId
     JOIN @R AS x ON x.Id = l.ReceiptId
+    JOIN purch.GoodsReceipt AS r ON r.Id = l.ReceiptId AND r.CompanyId = @CompanyId
     ORDER BY t.LineId, t.Seq;
 END;

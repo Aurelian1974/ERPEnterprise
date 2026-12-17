@@ -477,7 +477,7 @@ public sealed record ReceiptLineCostDto(long ReceiptLineId, LandedCostComponent 
 // Citit de S7 (Intrastat: valoarea facturată și statistică) și de Raportare (marja pe import)
 public interface IImportCostReader
 {
-    Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(long receiptId, CancellationToken ct);
+    Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(int companyId, long receiptId, CancellationToken ct);
     Task<IReadOnlyList<IntrastatPurchaseValueDto>> GetIntrastatValuesAsync(int companyId, DateOnly month, CancellationToken ct);
 }
 public sealed record IntrastatPurchaseValueDto(long ReceiptLineId, decimal InvoicedValueRon, decimal StatisticalValueRon,
@@ -721,6 +721,7 @@ Implementat ca pasul A6.4 din [planul Achizițiilor](PLAN-ACHIZITII.md). Preciz�
    - **Căutarea** se face pe server, în toate documentele, pe pagini de 50 (`GET /api/purchasing/cost-sources/invoices`, `/customs-declarations`, `/receipts`; `purch.usp_CostSource_*`): după număr, documentul furnizorului (la DVI, MRN-ul) sau începutul denumirii furnizorului. Un document vechi nu mai depinde de locul lui în listă.
    - **Ce se oferă**: facturile validate cu linii de cost de achiziție, DVI-urile validate, NIR-urile validate și nestornate cu articole stocabile, din gestiunile utilizatorului. O linie de cost deja repartizată rămâne în listă (pe ciorna care o folosește se poate aplica din nou) și e refuzată la salvare în rest (`53655`; R144).
    - **Furnizorul unit** în altul: documentele lui se caută și se arată la furnizorul păstrat (`SP-24`).
+   - **Gestiunile utilizatorului** (pasul G57, R142): costurile unui NIR se citesc, se aplică și se repartizează numai dacă NIR-ul e din firma curentă și dintr-o gestiune permisă (A4 §8). Altfel răspunsul e cel pentru un NIR inexistent: `PURCH_NOT_FOUND`, iar la repartizare `53658`. O repartizare care atinge și o gestiune nepermisă se ascunde întreagă. `IImportCostReader.GetReceiptLineCostsAsync` cere firma (`SP-25`).
    - **Formularele** verifică alegerile înainte de trimitere, cu mesajul pe câmp; aceleași condiții de formă le verifică și serverul. După repartizare, a6-03 pornește de la capăt.
    - **Refacturarea taxelor** (din 08.12.2026, decizia 6):
      - Linia facturii de furnizor are felul nou 6, „Taxe vamale refacturate” (migrarea `2026.12.135`).

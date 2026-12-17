@@ -194,10 +194,23 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
             (LandedCostComponent)h.Component, h.AmountRon, h.Status, h.StockAdjustmentId, targets);
     }
 
-    public async Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(long receiptId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(int companyId, long receiptId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<(long ReceiptLineId, byte Component, string SourceType, long SourceLineId, decimal AmountRon)>(Command(
-                "purch.usp_ImportReceipt_Costs", new { ReceiptId = receiptId }, ct)).ConfigureAwait(false))
+                "purch.usp_ImportReceipt_Costs", new { CompanyId = companyId, ReceiptId = receiptId }, ct)).ConfigureAwait(false))
             .Select(r => new ReceiptLineCostDto(r.ReceiptLineId, (LandedCostComponent)r.Component, r.SourceType, r.SourceLineId, r.AmountRon))];
+
+    public async Task<IReadOnlyList<(long ReceiptId, int WarehouseId)>> GetReceiptWarehousesAsync(int companyId, IReadOnlyCollection<long> receiptIds, CancellationToken ct)
+    {
+        using var ids = new DataTable();
+        ids.Columns.Add("Id", typeof(long));
+        foreach (var id in receiptIds)
+        {
+            ids.Rows.Add(id);
+        }
+
+        return [.. await session.Connection.QueryAsync<(long ReceiptId, int WarehouseId)>(Command("purch.usp_ImportReceipt_Warehouses",
+            new { CompanyId = companyId, ReceiptIds = ids.AsTableValuedParameter("core.BigIdList") }, ct)).ConfigureAwait(false)];
+    }
 
     public async Task<IReadOnlyList<IntrastatPurchaseValueDto>> GetIntrastatValuesAsync(int companyId, DateOnly month, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<IntrastatPurchaseValueDto>(Command("purch.usp_ImportCost_IntrastatValues",

@@ -364,7 +364,7 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         Assert.Equal(106147.35m, mine.Sum(v => v.InvoicedValueRon));
         Assert.Equal(108547.35m, mine.Sum(v => v.StatisticalValueRon));       // FCA: transportul principal îl plătește cumpărătorul
         Assert.All(mine, v => Assert.Equal(("FCA", "3", "11", "DE"), (v.Incoterm, v.TransportModeCode, v.TransactionNatureCode, v.OriginCountryCode)));
-        Assert.Equal(2, (await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(draft.Header.Id, Ct))).Count);
+        Assert.Equal(2, (await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(Database.CompanyId, draft.Header.Id, Ct))).Count);
     }
 
     /// <summary>Un NIR validat dintr-o comandă nouă, pe gestiunea dată.</summary>
@@ -475,6 +475,56 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         await Execute("UPDATE inv.Warehouse SET IsActive = 0 WHERE Id = @warehouse", new { warehouse });
         var mine = await Send(new SearchCostReceipts(name));
         Assert.Equal((1, good.Header.Id), (mine.Total, Assert.Single(mine.Rows).Id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A3")]
+    public async Task Costs_of_a_receipt_outside_the_user_warehouses_or_company_are_hidden_and_refused()
+    {
+        await NoApproval();
+        var supplier = await NewSupplier();
+        var (warehouse, hidden) = (await NewWarehouse(), await NewWarehouse());
+        var (good, other) = (await ValidatedReceipt(supplier, warehouse), await ValidatedReceipt(supplier, hidden));
+        var transport = await AuxiliaryInvoice(50m);
+        var both = await Send(new AllocateLandedCost(transport.Header.Id, [transport.Lines[0].Id], [good.Header.Id, other.Header.Id], LandedCostComponent.Other, null, null, null));
+        Assert.Equal(50m, both.Targets.Sum(t => t.AmountRon));
+        Assert.NotEmpty(await Send(new GetReceiptLineCosts(other.Header.Id)));
+
+        // O ciornă în gestiunea care devine nepermisă: costurile ei nu se mai pot scrie.
+        var (variant, uom) = await NewStockItem();
+        var order = await SentOrder(supplier, hidden, OrderLine(variant, uom, 10m, 2m));
+        var draft = (await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 10m)], null, null))).Single().Id;
+        var late = await AuxiliaryInvoice(70m);
+        LandedCostPick[] picks = [new(late.Lines[0].Id, LandedCostComponent.Other)];
+        const string written = "SELECT COUNT(*) FROM purch.LandedCostConsumption WHERE SourceLineId = @line";
+
+        // A4 8: un NIR dintr-o gestiune nepermisă răspunde exact ca unul inexistent, la citire și la scriere.
+        DeniedDimensionValues.Add(await Query<int>("SELECT DimensionValueId FROM inv.Warehouse WHERE Id = @hidden", new { hidden }));
+        const long missing = long.MaxValue;
+        foreach (var (hiddenId, draftId) in new[] { (other.Header.Id, draft), (missing, missing) })
+        {
+            Assert.Equal("PURCH_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GetReceiptLineCosts(hiddenId)))).Code);
+            Assert.Equal("PURCH_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ApplyImportCosts(draftId, null, picks)))).Code);
+            Assert.Equal(ImportErrorCodes.LandedCostTargetInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(late.Header.Id, [late.Lines[0].Id],
+                [good.Header.Id, hiddenId], LandedCostComponent.Other, null, null, null)))).Code);
+        }
+
+        Assert.Equal(0, await Query<int>(written, new { line = late.Lines[0].Id }));
+        // Repartizarea care atinge și gestiunea nepermisă se ascunde întreagă; NIR-ul permis se citește mai departe.
+        Assert.Equal("PURCH_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GetLandedCostAllocation(both.Id)))).Code);
+        Assert.NotEmpty(await Send(new GetReceiptLineCosts(good.Header.Id)));
+
+        // SP-25: cititorul oferit altor module nu dă costurile NIR-ului altei firme.
+        Assert.NotEmpty(await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(Database.CompanyId, good.Header.Id, Ct)));
+        Assert.Empty(await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(Database.CompanyId + 1000, good.Header.Id, Ct)));
+        Assert.Empty(await WithService<ILandedCostStore, IReadOnlyList<(long, int)>>(s => s.GetReceiptWarehousesAsync(Database.CompanyId + 1000, [good.Header.Id], Ct)));
+
+        // Cu dreptul înapoi, aceleași cereri trec.
+        DeniedDimensionValues.Clear();
+        Assert.Equal(both.Id, (await Send(new GetLandedCostAllocation(both.Id))).Id);
+        Assert.Equal(70m, (await Send(new AllocateLandedCost(late.Header.Id, [late.Lines[0].Id], [good.Header.Id, other.Header.Id], LandedCostComponent.Other, null, null,
+            null))).Targets.Sum(t => t.AmountRon));
+        Assert.Equal(1, await Query<int>(written, new { line = late.Lines[0].Id }));
     }
 
     [Fact]

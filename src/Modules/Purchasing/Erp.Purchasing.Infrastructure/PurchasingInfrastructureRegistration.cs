@@ -110,6 +110,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IImportCostReader>(sp => sp.GetRequiredService<Import.LandedCostStore>());
         services.AddScoped<Application.Import.CustomsCalculator>();
         services.AddScoped<Application.Import.ImportReceiptCosts>();
+        services.AddScoped<Application.Import.LandedCostReceiptAccess>();
         services.AddScoped<Application.Requests.IPurchaseRequestStore, Requests.PurchaseRequestStore>();
         services.AddScoped<Needs.PurchaseNeedStore>();
         services.AddScoped<Application.Needs.IPurchaseNeedStore>(sp => sp.GetRequiredService<Needs.PurchaseNeedStore>());
