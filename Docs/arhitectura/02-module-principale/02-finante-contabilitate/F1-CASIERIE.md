@@ -180,7 +180,7 @@ Reguli de calcul:
 
 ### 3.7 Decont de cheltuieli (`ExpenseReport` + `ExpenseReportLine`)
 
-**Antet**: `CompanyId`, `EmployeeId`, `CashAdvanceId` (opțional; un decont poate închide un singur avans), `Number`, `DocumentDate`, `CurrencyCode`, `TotalJustified`, `AdvanceAmount`, `Difference` (pozitiv: firma datorează angajatului; negativ: angajatul restituie), `Status` (Ciornă, Trimis spre aprobare, Aprobat, Validat, Stornat), `ApprovedBy`, `ApprovedAt`.
+**Antet**: `CompanyId`, `EmployeeId`, `CashAdvanceId` (opțional; un decont poate închide un singur avans), `Number`, `DocumentDate`, `CurrencyCode`, `TotalJustified`, `AdvanceAmount`, `Difference` (pozitiv: firma datorează angajatului; negativ: angajatul restituie), `Status` (Ciornă, Trimis spre aprobare, Aprobat, Validat, Stornat), `ApprovedBy`, `ApprovedAt`, `ReturnedAt`, `ReturnedBy`, `ReturnReason`.
 
 **Linie** (`ExpenseReportLine`): `ExpenseTypeId`, `JustificationKind` (1 Factură pe firmă, 2 Bon fiscal, 3 Diurnă, 4 Alt document), `DocumentNo`, `DocumentDate`, `SupplierFiscalCode`, `SupplierInvoiceId` (factura de furnizor din Achiziții, dacă e factură pe firmă), `Amount`, `VatAmount`, `CostCenterId`, `ProjectId`; pentru diurnă: `Days`, `DailyAmount`, `NonTaxableAmount`, `TaxableAmount`.
 
@@ -191,6 +191,7 @@ Reguli:
 3. **Diurna**: suma pe zi și plafonul neimpozabil se iau din `ExpenseType` (cu dată de vigoare); partea impozabilă se transmite către HR prin eveniment (5.1), pentru calculul salarial.
 4. Diferența se închide printr-o dispoziție de încasare (restituire) sau de plată (diferență de plătit), generate din decont ca ciorne și validate de casier.
 5. Separarea sarcinilor: cine a întocmit decontul nu îl poate aproba (configurabil, ca în 00, „Securitate”).
+6. Un decont trimis sau aprobat se întoarce în ciornă, cu motiv obligatoriu: aprobatorul îl **respinge** (`Fin.ExpenseReport.Approve`), contabilul care întocmește deconturile îl **retrage** (`Fin.ExpenseReport.Create`). Trimiterea și aprobarea se pierd, iar `ReturnedAt`, `ReturnedBy` și `ReturnReason` rămân pe ciornă până la următoarea trimitere; istoricul e în audit. Din ciornă se poate schimba și avansul, care devine liber pentru alt decont. Decontul validat nu se întoarce.
 
 `ExpenseType` (nomenclator): `Code`, `Name`, `DefaultVatRateCode`, `IsPerDiem`, `DailyAmount`, `NonTaxableDailyLimit`, `CurrencyCode`, `CountryCode` (diurna externă pe țară), `ValidFrom`, `ValidTo`, `CounterGlAccountCode`.
 
@@ -235,7 +236,7 @@ Moduri de închidere (decizia lui Aurelian, 15.11.2026), setate pe fiecare casă
 1. Contabilul creează avansul (`CashAdvance`): angajat, scop, sumă, perioada deplasării. Verificări: avans nedecontat după termen (avertizare care trebuie confirmată, regula 5 din secțiunea 2), plafonul `AvansPersoanaZi` (blocare, fără deplasări).
 2. La validarea dispoziției de plată generate, avansul trece în Acordat și se publică `AvansDecontareAcordat`.
 3. După întoarcere, angajatul predă documentele, iar **contabilul introduce decontul** (decizia din 15.11.2026: fără self-service pentru angajați până la modulul HR), cu justificativele și diurna.
-4. Decontul se aprobă (șeful direct sau rolul configurat), apoi se validează de contabil.
+4. Decontul se aprobă (șeful direct sau rolul configurat), apoi se validează de contabil. Până la validare se poate întoarce în ciornă, cu motiv (3.7, regula 6).
 5. Diferența generează DI sau DP (ciornă); validarea lor de către casier închide avansul.
 6. Jobul zilnic marchează avansurile depășite și trimite notificări angajatului, contabilului și șefului (02.01, fluxul 4.7).
 
@@ -341,7 +342,7 @@ public interface ICashAdvanceQueries
 }
 ```
 
-Comenzile interne F1 (nu sunt în `.Contracts`; `NET-02`, `NET-04`, `NET-05`): `CreateTreasuryAccount`, `UpdateTreasuryAccount`, `AssignCashier`, `SaveCashDocument`, `ValidateCashDocument`, `ReverseCashDocument`, `CloseCashDay`, `ReopenCashDay`, `CreateCashAdvance`, `SaveExpenseReport`, `SubmitExpenseReport`, `ApproveExpenseReport`, `ValidateExpenseReport`, `SaveCashLimitRule`.
+Comenzile interne F1 (nu sunt în `.Contracts`; `NET-02`, `NET-04`, `NET-05`): `CreateTreasuryAccount`, `UpdateTreasuryAccount`, `AssignCashier`, `SaveCashDocument`, `ValidateCashDocument`, `ReverseCashDocument`, `CloseCashDay`, `ReopenCashDay`, `CreateCashAdvance`, `SaveExpenseReport`, `SubmitExpenseReport`, `ApproveExpenseReport`, `RejectExpenseReport`, `WithdrawExpenseReport`, `ValidateExpenseReport`, `SaveCashLimitRule`.
 
 Exemplu, după șablonul din Bune practici 4.5:
 

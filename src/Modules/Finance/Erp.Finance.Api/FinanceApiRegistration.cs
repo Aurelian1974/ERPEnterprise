@@ -131,6 +131,12 @@ public static class FinanceApiRegistration
         finance.MapPost("/expense-reports/{id:int}/approve", (int id, RowVersionBody body, ISender sender, CancellationToken ct) =>
                 sender.Send(new ApproveExpenseReport(id, body.RowVersion), ct))
             .WithName("ApproveExpenseReport").Saves();
+        finance.MapPost("/expense-reports/{id:int}/reject", (int id, ReturnExpenseReportBody body, ISender sender, CancellationToken ct) =>
+                sender.Send(new RejectExpenseReport(id, body.Reason, body.RowVersion), ct))
+            .WithName("RejectExpenseReport").Saves();
+        finance.MapPost("/expense-reports/{id:int}/withdraw", (int id, ReturnExpenseReportBody body, ISender sender, CancellationToken ct) =>
+                sender.Send(new WithdrawExpenseReport(id, body.Reason, body.RowVersion), ct))
+            .WithName("WithdrawExpenseReport").Saves();
         finance.MapPost("/expense-reports/{id:int}/validate", (int id, ValidateExpenseReportBody body, ISender sender, CancellationToken ct) =>
                 sender.Send(new ValidateExpenseReport(id, body.RowVersion, body.SettlementTreasuryAccountId), ct))
             .WithName("ValidateExpenseReport").Produces<ExpenseReportValidatedDto>().Problems();
@@ -1023,6 +1029,9 @@ public sealed record RowVersionBody(byte[] RowVersion);
 
 /// <summary>Corpul validarii unui document de casa: versiunea si confirmarea avertizarilor de plafon.</summary>
 public sealed record ValidateCashBody(byte[] RowVersion, bool ConfirmWarnings);
+
+/// <summary>Corpul intoarcerii decontului in ciorna (respingere sau retragere): motivul si versiunea vazuta.</summary>
+public sealed record ReturnExpenseReportBody(string Reason, byte[] RowVersion);
 
 /// <summary>Corpul validarii decontului: versiunea si casa in care se inchide diferenta.</summary>
 public sealed record ValidateExpenseReportBody(byte[] RowVersion, int? SettlementTreasuryAccountId);

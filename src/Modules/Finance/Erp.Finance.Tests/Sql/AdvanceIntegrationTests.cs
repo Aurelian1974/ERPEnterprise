@@ -326,6 +326,80 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
     }
 
     [Fact]
+    [Trait("Criteriu", "02.02-F1-3.7")]
+    public async Task A_submitted_or_approved_expense_report_goes_back_to_draft_with_a_reason_and_frees_its_advance()
+    {
+        var cash = await CashWithMoney();
+        var employee = await NewEmployee("Sorin");
+        var advance = await Send(new CreateCashAdvance(employee, AdvancePurpose.DomesticTrip, "500", cash, Day, Day, Day, "Deplasare"));
+        await ValidateDraft(advance.CashDocumentId);
+        var type = await Query<int>("SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE'");
+        SaveExpenseReport Report(int? id, int? advanceId, string amount, byte[]? version) => new(id, employee, advanceId, Day, null,
+            [new ExpenseReportLineInput(type, JustificationKind.Receipt, "BF 7", Day, null, null, amount, "0", null, null, null, null)], version);
+        var saved = await Send(Report(null, advance.CashAdvanceId, "400", null), Database.AccountantId);
+        async Task<byte[]> Version() => (await Send(new GetExpenseReport(saved.Id))).RowVersion;
+        async Task<string> Refused<T>(MediatR.IRequest<T> request) => (await Assert.ThrowsAsync<ErpException>(() => Send(request, Database.CashierId))).Code;
+
+        // O ciorna nu are ce intoarce; motivul e obligatoriu.
+        Assert.Equal("FIN_EXPENSE_REPORT_WRONG_STATUS", await Refused(new RejectExpenseReport(saved.Id, "Motiv", await Version())));
+        await Send(new SubmitExpenseReport(saved.Id, await Version()), Database.AccountantId);
+        var version = await Version();
+        Assert.Contains("reason", (await Assert.ThrowsAsync<ErpValidationException>(() => Send(new RejectExpenseReport(saved.Id, " ", version)))).Errors.Keys);
+        Assert.Contains("reason", (await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new WithdrawExpenseReport(saved.Id, new string('x', 501), version)))).Errors.Keys);
+
+        // Si procedura cere motivul, oricine ar apela-o.
+        foreach (var reason in new[] { null, "  " })
+        {
+            var refused = await Assert.ThrowsAsync<SqlException>(() => InTransaction(sp => sp.GetRequiredService<IAdvanceStore>()
+                .TransitionAsync(Database.CompanyId, saved.Id, version, "Return", null, false, Database.CashierId, Ct, reason)));
+            Assert.Equal(51021, refused.Number);
+        }
+
+        // Decontul altei firme nu se vede.
+        Assert.Equal("FIN_EXPENSE_REPORT_NOT_FOUND", (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new RejectExpenseReport(saved.Id, "Motiv", version), companyId: Database.OtherCompanyId))).Code);
+
+        // Aprobatorul respinge decontul trimis: motivul ramane pe ciorna, care se corecteaza si se trimite din nou.
+        await Send(new RejectExpenseReport(saved.Id, " Lipsește factura de cazare. ", version), Database.CashierId);
+        Assert.Equal("FIN_CONCURRENCY_CONFLICT", await Refused(new RejectExpenseReport(saved.Id, "Motiv", version)));
+        var rejected = await Send(new GetExpenseReport(saved.Id));
+        Assert.Equal((ExpenseReportStatus.Draft, "Lipsește factura de cazare.", null), (rejected.Status, rejected.ReturnReason, rejected.SubmittedAt));
+        Assert.Equal(DateTimeKind.Utc, rejected.ReturnedAt?.Kind);
+        Assert.NotNull(rejected.ReturnedByName);
+        Assert.Equal("Lipsește factura de cazare.", await Query<string>("""
+            SELECT TOP (1) JSON_VALUE(Changes, '$.reason') FROM core.AuditEntry WHERE Action = N'Fin.ExpenseReport.Reject' AND EntityId = @Id
+            """, new { saved.Id }));
+        var corrected = await Send(Report(saved.Id, advance.CashAdvanceId, "450", rejected.RowVersion), Database.AccountantId);
+        var submitted = await Send(new SubmitExpenseReport(saved.Id, corrected.RowVersion), Database.AccountantId);
+        var again = await Send(new GetExpenseReport(saved.Id));
+        Assert.Equal((null, null, null), (again.ReturnedAt, again.ReturnedByName, again.ReturnReason));
+
+        // Cel aprobat se retrage de contabil, fara dreptul de aprobare; aprobarea se pierde, deci nu se mai poate valida.
+        var approved = await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.CashierId);
+        Permissions.Remove(FinancePermissions.ExpenseReportApprove);
+        Assert.Equal("CORE_FORBIDDEN", (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new RejectExpenseReport(saved.Id, "Motiv", approved.RowVersion), Database.AccountantId))).Code);
+        var withdrawn = await Send(new WithdrawExpenseReport(saved.Id, "Alt avans", approved.RowVersion), Database.AccountantId);
+        Permissions.Add(FinancePermissions.ExpenseReportApprove);
+        var draft = await Send(new GetExpenseReport(saved.Id));
+        Assert.Equal((ExpenseReportStatus.Draft, null, null, "Alt avans"), (draft.Status, draft.ApprovedAt, draft.ApprovedByName, draft.ReturnReason));
+        Assert.Equal("FIN_EXPENSE_REPORT_WRONG_STATUS", await Refused(new ValidateExpenseReport(saved.Id, withdrawn.RowVersion, cash)));
+
+        // Ciorna renunta la avans, deci avansul se poate lega de alt decont.
+        Assert.Equal("FIN_EXPENSE_REPORT_ADVANCE_MISMATCH", await Refused(Report(null, advance.CashAdvanceId, "500", null)));
+        await Send(Report(saved.Id, null, "450", withdrawn.RowVersion), Database.AccountantId);
+        var other = await Send(Report(null, advance.CashAdvanceId, "500", null), Database.AccountantId);
+
+        // Decontul validat nu se mai intoarce in ciorna.
+        submitted = await Send(new SubmitExpenseReport(other.Id, other.RowVersion), Database.AccountantId);
+        approved = await Send(new ApproveExpenseReport(other.Id, submitted.RowVersion), Database.CashierId);
+        var validated = await Send(new ValidateExpenseReport(other.Id, approved.RowVersion, null));
+        Assert.Equal("FIN_EXPENSE_REPORT_WRONG_STATUS", await Refused(new RejectExpenseReport(other.Id, "Motiv", validated.RowVersion)));
+        Assert.Equal("FIN_EXPENSE_REPORT_WRONG_STATUS", await Refused(new WithdrawExpenseReport(other.Id, "Motiv", validated.RowVersion)));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F1-3.6")]
     public async Task Cash_advances_without_a_trip_are_limited_per_person_and_day()
     {

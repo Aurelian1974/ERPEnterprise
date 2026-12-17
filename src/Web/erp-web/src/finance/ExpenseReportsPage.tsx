@@ -18,6 +18,7 @@ import {
   justificationLabel,
   ReportStatus,
   reportStatusLabel,
+  returnAction,
   useExpenseReport,
   useExpenseReports,
   type ExpenseReportDetail,
@@ -25,7 +26,7 @@ import {
 } from './advanceApi';
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
-import { todayIso } from '../format/date';
+import { formatDateTime, todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ExpenseReceipts } from './ExpenseReceipts';
 
@@ -292,6 +293,16 @@ function ReportForm({
   };
 
   const canCreate = user.permissions.includes('Fin.ExpenseReport.Create');
+  const back = report === undefined ? undefined : returnAction(report.status, user.permissions);
+  const returnToDraft = (id: number, rowVersion: string, action: 'reject' | 'withdraw') => {
+    const reason = window.prompt(t('report.returnReason'));
+    if (reason === null) return;
+    if (reason.trim() === '') {
+      notify(t('report.returnReasonRequired'), 'error');
+      return;
+    }
+    void step(() => advanceApi.returnToDraft(action, id, rowVersion, reason), t('report.returned'));
+  };
   return (
     <form className="node-form" noValidate onSubmit={(e) => void save(e)} aria-label={report?.number ?? t('report.newTitle')}>
       <div className="panel-head">
@@ -312,6 +323,15 @@ function ReportForm({
         </div>
       </div>
       <ErrorBanner message={error} />
+      {report?.returnReason != null && report.returnedAt != null && (
+        <div className="banner warn">
+          {t('report.returnedBanner', {
+            name: report.returnedByName ?? t('common.none'),
+            date: formatDateTime(report.returnedAt),
+            reason: report.returnReason,
+          })}
+        </div>
+      )}
       <fieldset className="form-body plain" disabled={!draft || !canCreate}>
         <div className="grid g3">
           <SelectField control={form.control} name="employeeId" label={`${t('cash.field.employee')} *`} options={employees} numeric />
@@ -460,6 +480,11 @@ function ReportForm({
               onClick={() => void step(() => advanceApi.submit(report.id, report.rowVersion), t('report.submitted'))}
             >
               {t('report.submit')}
+            </button>
+          )}
+          {report !== undefined && back !== undefined && (
+            <button type="button" className="btn ghost" onClick={() => returnToDraft(report.id, report.rowVersion, back)}>
+              {t(back === 'reject' ? 'report.reject' : 'report.withdraw')}
             </button>
           )}
           {report?.status === ReportStatus.Submitted && user.permissions.includes('Fin.ExpenseReport.Approve') && (

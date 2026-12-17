@@ -10,13 +10,15 @@ BEGIN
     SELECT r.Id, r.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, r.CashAdvanceId, a.Amount AS AdvanceGranted, a.Purpose AS AdvancePurpose,
            r.Number, r.DocumentDate, r.CurrencyCode, r.TotalJustified, r.AdvanceAmount, r.Difference, r.Description, r.Status, r.CreatedBy,
            c.DisplayName AS CreatedByName, r.CreatedAt, r.SubmittedAt, s.DisplayName AS SubmittedByName, r.ApprovedAt, ap.DisplayName AS ApprovedByName,
-           r.ValidatedAt, r.SettlementCashDocumentId, sd.Number AS SettlementNumber, sd.Status AS SettlementStatus, r.RowVersion
+           r.ValidatedAt, r.SettlementCashDocumentId, sd.Number AS SettlementNumber, sd.Status AS SettlementStatus,
+           r.ReturnedAt, rb.DisplayName AS ReturnedByName, r.ReturnReason, r.RowVersion
     FROM fin.ExpenseReport AS r
     JOIN core.Employee AS e ON e.Id = r.EmployeeId
     LEFT JOIN fin.CashAdvance AS a ON a.Id = r.CashAdvanceId
     LEFT JOIN core.[User] AS c ON c.Id = r.CreatedBy
     LEFT JOIN core.[User] AS s ON s.Id = r.SubmittedBy
     LEFT JOIN core.[User] AS ap ON ap.Id = r.ApprovedBy
+    LEFT JOIN core.[User] AS rb ON rb.Id = r.ReturnedBy
     LEFT JOIN fin.CashDocument AS sd ON sd.Id = r.SettlementCashDocumentId
     WHERE r.Id = @Id AND r.CompanyId = @CompanyId;
 

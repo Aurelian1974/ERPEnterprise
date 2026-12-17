@@ -103,17 +103,18 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
             Money.Format(l.TaxableAmount), l.Note, Money.Format(l.VatDeductionPercent))).ToList();
         return new ExpenseReportDetailDto(h.Id, h.EmployeeId, h.EmployeeName, h.CashAdvanceId, Money.Format(h.AdvanceGranted), h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.CurrencyCode.Trim(), Money.Format(h.TotalJustified), Money.Format(h.AdvanceAmount), Money.Format(h.Difference),
-            h.Description, (ExpenseReportStatus)h.Status, h.CreatedBy, h.CreatedByName, h.CreatedAt, h.SubmittedAt, h.SubmittedByName, h.ApprovedAt,
-            h.ApprovedByName, h.ValidatedAt, h.SettlementCashDocumentId, h.SettlementNumber, (CashDocumentStatus?)h.SettlementStatus, lines, h.RowVersion);
+            h.Description, (ExpenseReportStatus)h.Status, h.CreatedBy, h.CreatedByName, DateTime.SpecifyKind(h.CreatedAt, DateTimeKind.Utc),
+            Utc(h.SubmittedAt), h.SubmittedByName, Utc(h.ApprovedAt), h.ApprovedByName, Utc(h.ValidatedAt), h.SettlementCashDocumentId, h.SettlementNumber, (CashDocumentStatus?)h.SettlementStatus, lines, h.RowVersion,
+            Utc(h.ReturnedAt), h.ReturnedByName, h.ReturnReason);
     }
 
     public async Task<ExpenseReportStep> TransitionAsync(int companyId, int id, byte[] rowVersion, string action, string? number, bool separateDuties, int userId,
-        CancellationToken ct)
+        CancellationToken ct, string? reason = null)
     {
         var row = await session.Connection.QuerySingleAsync<StepRow>(Proc("fin.usp_ExpenseReport_Transition", new
         {
             Id = id, CompanyId = companyId, RowVersion = rowVersion, Action = new DbString { Value = action, Length = 10, IsAnsi = true }, Number = number,
-            SeparateDuties = separateDuties, UserId = userId,
+            SeparateDuties = separateDuties, UserId = userId, Reason = reason,
         }, ct)).ConfigureAwait(false);
         return new ExpenseReportStep(row.Id, row.Number, (ExpenseReportStatus)row.Status, row.Difference, row.CashAdvanceId, row.RowVersion);
     }
@@ -130,6 +131,9 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
 
     private static DateOnly? Day(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
 
+    /// <summary>datetime2 vine din SQL fara fel; fara UTC, JSON-ul pleaca fara Z si ecranul ar arata ora decalata.</summary>
+    private static DateTime? Utc(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
+
     private static object V<T>(T? value) => value is null ? DBNull.Value : value;
 
     private sealed record AdvanceRow(int Id, int EmployeeId, string EmployeeName, byte Purpose, string CurrencyCode, decimal Amount, decimal SettledAmount,
@@ -142,7 +146,8 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     private sealed record ReportRow(int Id, int EmployeeId, string EmployeeName, int? CashAdvanceId, decimal? AdvanceGranted, byte? AdvancePurpose,
         string? Number, DateTime DocumentDate, string CurrencyCode, decimal TotalJustified, decimal AdvanceAmount, decimal Difference, string? Description,
         byte Status, int CreatedBy, string? CreatedByName, DateTime CreatedAt, DateTime? SubmittedAt, string? SubmittedByName, DateTime? ApprovedAt,
-        string? ApprovedByName, DateTime? ValidatedAt, int? SettlementCashDocumentId, string? SettlementNumber, byte? SettlementStatus, byte[] RowVersion);
+        string? ApprovedByName, DateTime? ValidatedAt, int? SettlementCashDocumentId, string? SettlementNumber, byte? SettlementStatus,
+        DateTime? ReturnedAt, string? ReturnedByName, string? ReturnReason, byte[] RowVersion);
 
     private sealed record ReportLineRow(long Id, short LineNumber, int ExpenseTypeId, string ExpenseTypeCode, string ExpenseTypeName, bool IsPerDiem,
         byte JustificationKind, string? DocumentNo, DateTime? DocumentDate, string? SupplierFiscalCode, int? SupplierInvoiceId, decimal Amount, decimal VatAmount,

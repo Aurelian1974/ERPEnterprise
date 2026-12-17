@@ -43,7 +43,7 @@ public sealed record ExpenseReportDetailDto(int Id, int EmployeeId, string Emplo
     DateOnly DocumentDate, string CurrencyCode, string TotalJustified, string AdvanceAmount, string Difference, string? Description, ExpenseReportStatus Status,
     int CreatedBy, string? CreatedByName, DateTime CreatedAt, DateTime? SubmittedAt, string? SubmittedByName, DateTime? ApprovedAt, string? ApprovedByName,
     DateTime? ValidatedAt, int? SettlementCashDocumentId, string? SettlementNumber, CashDocumentStatus? SettlementStatus, IReadOnlyList<ExpenseReportLineDto> Lines,
-    byte[] RowVersion);
+    byte[] RowVersion, DateTime? ReturnedAt, string? ReturnedByName, string? ReturnReason);
 
 public sealed record ExpenseReportLineInput(int ExpenseTypeId, JustificationKind JustificationKind, string? DocumentNo, DateOnly? DocumentDate,
     string? SupplierFiscalCode, int? SupplierInvoiceId, string? Amount, string? VatAmount, int? CostCenterId, int? ProjectId, string? Days, string? Note);
@@ -86,7 +86,7 @@ public interface IAdvanceStore
     Task<ExpenseReportDetailDto?> GetReportAsync(int companyId, int id, CancellationToken ct);
 
     Task<ExpenseReportStep> TransitionAsync(int companyId, int id, byte[] rowVersion, string action, string? number, bool separateDuties, int userId,
-        CancellationToken ct);
+        CancellationToken ct, string? reason = null);
 
     Task SetSettlementAsync(int reportId, int cashDocumentId, CancellationToken ct);
 }
@@ -352,14 +352,59 @@ public sealed record SubmitExpenseReport(int Id, byte[] RowVersion) : ICommand<F
 [Audited("Fin.ExpenseReport.Approve")]
 public sealed record ApproveExpenseReport(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
+/// <summary>
+/// Respinge decontul trimis sau aprobat, cu motiv (F1 3.7 regula 6): se intoarce in ciorna, se corecteaza si se trimite din nou spre aprobare.
+/// </summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ExpenseReportApprove)]
+[Audited("Fin.ExpenseReport.Reject")]
+public sealed record RejectExpenseReport(int Id, string Reason, byte[] RowVersion) : ICommand<FinanceSaved>;
+
+/// <summary>Retrage in ciorna, cu motiv, decontul trimis sau aprobat: calea celui care intocmeste deconturile, fara dreptul de aprobare.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+[Audited("Fin.ExpenseReport.Withdraw")]
+public sealed record WithdrawExpenseReport(int Id, string Reason, byte[] RowVersion) : ICommand<FinanceSaved>;
+
+internal sealed class RejectExpenseReportValidator : AbstractValidator<RejectExpenseReport>
+{
+    public RejectExpenseReportValidator() => RuleFor(x => x.Reason).ReturnReason();
+}
+
+internal sealed class WithdrawExpenseReportValidator : AbstractValidator<WithdrawExpenseReport>
+{
+    public WithdrawExpenseReportValidator() => RuleFor(x => x.Reason).ReturnReason();
+}
+
+internal static class ExpenseReportReturnRules
+{
+    public static void ReturnReason<T>(this IRuleBuilder<T, string> rule) =>
+        rule.NotEmpty().WithMessage("Scrieți motivul pentru care decontul se întoarce în ciornă.").MaximumLength(500).WithMessage("Motivul are cel mult 500 de caractere.");
+}
+
 internal sealed class ExpenseReportStepHandlers(IAdvanceStore store, ICurrentContext context, IAuditScope audit, Bank.IFinanceSettings settings)
-    : ICommandHandler<SubmitExpenseReport, FinanceSaved>, ICommandHandler<ApproveExpenseReport, FinanceSaved>
+    : ICommandHandler<SubmitExpenseReport, FinanceSaved>, ICommandHandler<ApproveExpenseReport, FinanceSaved>,
+      ICommandHandler<RejectExpenseReport, FinanceSaved>, ICommandHandler<WithdrawExpenseReport, FinanceSaved>
 {
     public Task<FinanceSaved> Handle(SubmitExpenseReport request, CancellationToken cancellationToken) =>
         StepAsync(request.Id, request.RowVersion, "Submit", cancellationToken);
 
     public Task<FinanceSaved> Handle(ApproveExpenseReport request, CancellationToken cancellationToken) =>
         StepAsync(request.Id, request.RowVersion, "Approve", cancellationToken);
+
+    public Task<FinanceSaved> Handle(RejectExpenseReport request, CancellationToken cancellationToken) =>
+        ReturnAsync(request.Id, request.Reason, request.RowVersion, cancellationToken);
+
+    public Task<FinanceSaved> Handle(WithdrawExpenseReport request, CancellationToken cancellationToken) =>
+        ReturnAsync(request.Id, request.Reason, request.RowVersion, cancellationToken);
+
+    private async Task<FinanceSaved> ReturnAsync(int id, string reason, byte[] rowVersion, CancellationToken ct)
+    {
+        var step = await store.TransitionAsync(context.CompanyId, id, rowVersion, "Return", null, separateDuties: true, context.UserId, ct, reason.Trim())
+            .ConfigureAwait(false);
+        audit.Describe("Fin.ExpenseReport", id, new { Status = step.Status, Reason = reason.Trim() });
+        return new FinanceSaved(step.Id, step.RowVersion);
+    }
 
     private async Task<FinanceSaved> StepAsync(int id, byte[] rowVersion, string action, CancellationToken ct)
     {

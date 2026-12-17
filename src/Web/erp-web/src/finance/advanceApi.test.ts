@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceStatusLabel, isTrip, Justification, Purpose, reportStatusLabel } from './advanceApi';
+import { advanceStatusLabel, isTrip, Justification, Purpose, ReportStatus, reportStatusLabel, returnAction } from './advanceApi';
 import { toReportBody } from './ExpenseReportsPage';
 
 describe('avansuri și deconturi (machetele f1-05, f1-06)', () => {
@@ -8,6 +8,19 @@ describe('avansuri și deconturi (machetele f1-05, f1-06)', () => {
     expect(advanceStatusLabel(4)).toBe('advance.status.overdue');
     expect(reportStatusLabel(3)).toBe('report.status.approved');
     expect([isTrip(Purpose.DomesticTrip), isTrip(Purpose.Purchase)]).toEqual([true, false]);
+  });
+
+  it('decontul trimis sau aprobat se respinge de aprobator și se retrage de cine îl întocmește; cel validat nu se mai întoarce', () => {
+    const [create, approve] = ['Fin.ExpenseReport.Create', 'Fin.ExpenseReport.Approve'];
+    for (const status of [ReportStatus.Submitted, ReportStatus.Approved]) {
+      expect(returnAction(status, [approve])).toBe('reject');
+      expect(returnAction(status, [create, approve])).toBe('reject');
+      expect(returnAction(status, [create])).toBe('withdraw');
+      expect(returnAction(status, ['Fin.ExpenseReport.Validate'])).toBeUndefined();
+    }
+    for (const status of [ReportStatus.Draft, ReportStatus.Validated, ReportStatus.Reversed]) {
+      expect(returnAction(status, [create, approve])).toBeUndefined();
+    }
   });
 
   it('diurna trimite zilele, nu suma; celelalte linii trimit suma și TVA-ul', () => {

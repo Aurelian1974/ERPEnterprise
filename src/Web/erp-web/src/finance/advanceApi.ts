@@ -42,6 +42,16 @@ export const reportStatusLabel = (status: number): TextKey =>
   (['report.status.draft', 'report.status.submitted', 'report.status.approved', 'report.status.validated', 'report.status.reversed'] as const)[status - 1] ??
   'report.status.draft';
 
+/**
+ * Cum se întoarce în ciornă un decont trimis sau aprobat (F1 3.7 regula 6): aprobatorul îl respinge, cel care întocmește deconturile îl retrage.
+ * Decontul validat nu se mai întoarce.
+ */
+export function returnAction(status: number, permissions: readonly string[]): 'reject' | 'withdraw' | undefined {
+  if (status !== ReportStatus.Submitted && status !== ReportStatus.Approved) return undefined;
+  if (permissions.includes('Fin.ExpenseReport.Approve')) return 'reject';
+  return permissions.includes('Fin.ExpenseReport.Create') ? 'withdraw' : undefined;
+}
+
 /** Justificativul liniei (F1 3.7). */
 export const Justification = { CompanyInvoice: 1, Receipt: 2, PerDiem: 3, Other: 4 } as const;
 export const justificationLabel = (kind: number): TextKey =>
@@ -93,6 +103,14 @@ export const advanceApi = {
   },
   async approve(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/finance/expense-reports/{id}/approve', { params: { path: { id } }, body: { rowVersion } }));
+  },
+  async returnToDraft(action: 'reject' | 'withdraw', id: number, rowVersion: string, reason: string) {
+    const options = { params: { path: { id } }, body: { rowVersion, reason } };
+    return unwrap(
+      action === 'reject'
+        ? await api.POST('/api/finance/expense-reports/{id}/reject', options)
+        : await api.POST('/api/finance/expense-reports/{id}/withdraw', options),
+    );
   },
   async validate(id: number, rowVersion: string, settlementTreasuryAccountId: number | null) {
     return unwrap(
