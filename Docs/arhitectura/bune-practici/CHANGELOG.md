@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Regulile ESLint fără abateri din 17.12.2026
+
+Făcute de Claude la pasul G47 (punctul R11 din [Rămase generale](../RAMASE-GENERALE.md)), după [măsurătoarea pe codul de la acea dată](RAPORT-MASURARE-ESLINT.md#6-măsurătoarea-din-17122026-r11). Varianta B a fost aleasă de Aurelian pe 17.12.2026. Nicio regulă nouă în Bune practici.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `UI-01` | Detalii: ESLint rulează și cele 28 de reguli din `strict-type-checked` și `stylistic-type-checked` fără nicio abatere (17 cu tipuri în `eslint.config.js`, 11 fără tipuri în `eslint.base.js`, deci și în hook-ul de după editare); două reguli fără abateri rămân oprite, pentru durată | Nu cer corecturi și nu lungesc lint-ul, dar verifică tot codul nou |
+| V3 și V4 | Rămân neactivate | `no-unnecessary-condition` cere ștergerea unor protecții necesare, acolo unde tipurile generate nu spun că serverul poate răspunde gol; restul sunt reguli de formă |
+
 ## Precizarea la `SP-25` din 16.12.2026
 
 Făcută de Claude la pasul G36 (punctul R114 din [Rămase generale](../RAMASE-GENERALE.md)), după analiza celor circa 330 de proceduri care verifică firma la început și apoi filtrează numai după `Id`. Textul precizării și controlul automat au fost aprobate de Aurelian pe 16.12.2026. Nicio regulă nouă.

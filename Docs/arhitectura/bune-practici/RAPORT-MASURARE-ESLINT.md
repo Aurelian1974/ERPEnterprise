@@ -69,3 +69,24 @@ Cu opțiunile implicite din `recommended-type-checked` (rularea b), `restrict-te
 | V4 | `strict-type-checked` + `stylistic-type-checked` întregi | 4.655 (3.200 automat) | Un diff de formă în 404 fișiere; lint-ul la peste 4 minute |
 
 La orice variantă cu tipuri: regula `UI-01` (`04_TypeScript/Types.md`) își schimbă câmpul Verificare, deci activarea e o revizuire a regulii; corecturile sunt un pas cu cod, cu revizuirea agentului; de hotărât dacă hook-ul de după editare rămâne cu lint complet sau trece pe configurarea fără tipuri.
+
+## 6. Măsurătoarea din 17.12.2026 (R11)
+
+Refăcută pe 595 de fișiere, cu aceleași versiuni, peste V2. Aurelian a ales varianta B: numai regulile fără abateri și fără cost.
+
+| Durata lint-ului cu V2 | Măsurat |
+| --- | --- |
+| Pre-commit, 1–5 fișiere (mediana commiturilor de interfață) | 7–9 s |
+| Pre-commit, 20 de fișiere / 40 de fișiere | 12 s / 22 s |
+| Tot proiectul, mașina de dezvoltare | 141–145 s |
+| Tot proiectul, GitHub (4 rulări din 16–17.12.2026) | 160–256 s, din 4 min 32 s – 7 min ale întregului `ci-web.yml` |
+
+| Grup de reguli neactivate la V2 | Abateri | Lint complet | Hotărâre |
+| --- | --- | --- | --- |
+| 28 de reguli (17 cu tipuri, 11 fără) | 0 | 144 s | Activate |
+| `no-unsafe-enum-assignment`, `no-unsafe-class-instance-assignment` | 0 | circa 110 s în plus | Oprite, pentru durată |
+| `no-unnecessary-condition` | 185, niciuna reparabilă automat | | Oprită: cere și ștergerea unor protecții necesare (exemplu: mesajul „nicio rulare” de la concordanța stocurilor, unde serverul poate răspunde gol, dar tipul generat nu o spune) |
+| `prefer-optional-chain` 58, `prefer-nullish-coalescing` 17, `non-nullable-type-assertion-style` 13, `consistent-type-definitions` 11, `consistent-indexed-object-style` 8 | 107 | | Oprite: țin de formă |
+| `no-confusing-void-expression` 3.160, `restrict-template-expressions` 1.023 și `restrict-plus-operands` 2, cu opțiunile din `strict` | 4.185 | 264 s, cu toate grupurile | Oprite: țin de formă |
+
+Abaterile au fost citite numai în parte; printre cele citite nu era nicio greșeală reală.

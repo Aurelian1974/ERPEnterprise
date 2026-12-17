@@ -17,5 +17,17 @@ export const base = {
     '@typescript-eslint/no-explicit-any': 'error',
     // `this: void` marcheaza metodele care se pot desprinde de obiect (unbound-method), de exemplu cele date lui useSyncExternalStore.
     '@typescript-eslint/no-invalid-void-type': ['error', { allowAsThisParameter: true }],
+    // Din `stylistic`, regulile fara nicio abatere la activare (R11, 17.12.2026).
+    '@typescript-eslint/adjacent-overload-signatures': 'error',
+    '@typescript-eslint/array-type': 'error',
+    '@typescript-eslint/ban-tslint-comment': 'error',
+    '@typescript-eslint/class-literal-property-style': 'error',
+    '@typescript-eslint/consistent-generic-constructors': 'error',
+    '@typescript-eslint/consistent-type-assertions': 'error',
+    '@typescript-eslint/no-confusing-non-null-assertion': 'error',
+    '@typescript-eslint/no-empty-function': 'error',
+    '@typescript-eslint/no-inferrable-types': 'error',
+    '@typescript-eslint/prefer-for-of': 'error',
+    '@typescript-eslint/prefer-function-type': 'error',
   },
 };
