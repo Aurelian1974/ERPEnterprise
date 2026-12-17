@@ -4,6 +4,7 @@ using Erp.Core.Contracts;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Approvals;
 using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Settings;
 
 namespace Erp.Sales.Infrastructure.Approvals;
 
@@ -15,7 +16,7 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
         var r = await session.Connection.QuerySingleOrDefaultAsync<PlanRow>(Command("sales.usp_SalesApproval_Plan", new
         {
             CompanyId = companyId, UserId = userId, DocumentType = (byte)documentType, NetAmountRon = netAmountRon, ExtraDays = extraDays,
-        }, ct)).ConfigureAwait(false) ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
+        }, ct)).ConfigureAwait(false) ?? throw SalesNotInitialized.Error();
         return new ApprovalPlan(r.RequiredLevel, r.ApproverLevel, r.OrderValueApproval, r.ReapprovalTolerancePct, r.PriceApproverLevel);
     }
 

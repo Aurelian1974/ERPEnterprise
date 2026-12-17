@@ -45,6 +45,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 16.12.2026 | [Precizarea la `SP-25`](CHANGELOG.md#precizarea-la-sp-25-din-16122026) (Claude): ce se poate filtra numai după `Id` după verificarea inițială pe firmă; controlul automat al identificatorilor primiți ca parametru | Validat de Aurelian, 16.12.2026 |
 | 17.12.2026 | [Regulile ESLint fără abateri](CHANGELOG.md#regulile-eslint-fără-abateri-din-17122026) (Claude): `UI-01` cuprinde și cele 28 de reguli fără abateri din `strict-type-checked` și `stylistic-type-checked` | Validat de Aurelian, 17.12.2026 |
 | 17.12.2026 | [Testele end-to-end](CHANGELOG.md#testele-end-to-end-din-17122026) (Claude): `TST-08` cere test la un flux de ecran schimbat sau la un ecran nou și suita completă înainte de kit | Hotărât de Aurelian, 17.12.2026 |
+| 17.12.2026 | [„Azi” în SQL și contractul API](CHANGELOG.md#azi-în-sql-și-contractul-api-din-17122026) (Claude): `NET-29` acoperă calculul în SQL și toate locurile licenței, cu verificarea lui automată; `UI-03b` numește `check:api` | Acceptat de Aurelian, 17.12.2026 |
 
 ## Cum se aplică
 

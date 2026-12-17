@@ -18,12 +18,12 @@ Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): glosarul 
 
 ## NET-29 — Ziua de lucru („azi”) vine dintr-un singur ajutor comun, în fusul `Europe/Bucharest`
 - Nivel: O
-- Detalii: Data implicită a unui document, termenele și comparațiile cu „azi” folosesc ziua României, luată din ajutorul comun `RomaniaTime` (`Erp.Core.Contracts`) peste `TimeProvider`. Nu se ia din data UTC și nici din ora locală a serverului. Fusul orar nu se caută în alt loc. Momentele rămân în UTC (`NET-15`). Excepție: licența (`Erp.Licensing`, comună cu installer-ul și cu generatorul, fără acces la Nucleu) compară cu data locală a serverului.
+- Detalii: Data implicită a unui document, termenele și comparațiile cu „azi” folosesc ziua României, luată din ajutorul comun `RomaniaTime` (`Erp.Core.Contracts`) peste `TimeProvider`. Nu se ia din data UTC și nici din ora locală a serverului. Fusul orar nu se caută în alt loc. Momentele rămân în UTC (`NET-15`). În SQL, o procedură poate calcula singură „azi”, dar numai ca zi a României: `CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)`, cu același nume de fus peste tot. Excepție: licența compară cu data locală a calculatorului, în toate cele patru locuri care o citesc, ca să dea același răspuns despre expirare: `LicenseReader` (`Erp.Licensing`, comun cu installer-ul și cu generatorul, fără acces la Nucleu), `LicenseInfo` și `LicenseRefresher` din Nucleu și `GeneratorViewModel` din generatorul de licențe.
 - Motiv: Între miezul nopții și ora 02:00 sau 03:00, ora României, data UTC e încă ziua de ieri, iar ora serverului depinde de cum e configurat.
-- Sursă: DECIZIE-PROPRIE: decizia lui Aurelian din 15.12.2026 (DS25), după candidata K1 din raportul pasului T7
-- Corect: `RomaniaTime.Today(time)`, `RomaniaTime.Zone`
-- Greșit: `DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)` pentru data unui document; o copie privată a `TimeZoneInfo`
-- Verificare: automată la compilare pentru fus: analizorul de API-uri interzise (`RS0030`) refuză `TimeZoneInfo.FindSystemTimeZoneById` în afara lui `RomaniaTime`; data UTC folosită ca „azi”, manual la revizuire
+- Sursă: DECIZIE-PROPRIE: decizia lui Aurelian din 15.12.2026 (DS25), după candidata K1 din raportul pasului T7; calculul în SQL și întinderea excepției de licență, acceptate de Aurelian la 17.12.2026 (pasul G51)
+- Corect: `RomaniaTime.Today(time)`, `RomaniaTime.Zone`; în SQL, `CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)`
+- Greșit: `DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)` pentru data unui document; o copie privată a `TimeZoneInfo`; în SQL, `CAST(SYSUTCDATETIME() AS date)` sau `GETDATE()` ca zi
+- Verificare: automată la compilare pentru fus: analizorul de API-uri interzise (`RS0030`) refuză `TimeZoneInfo.FindSystemTimeZoneById` în afara lui `RomaniaTime`. Automată la testele de arhitectură pentru zi: `TodaySourceTests` refuză ziua scoasă direct din ceasul UTC sau al serverului, în C# și în obiectele SQL din `Programmability`, precum și fusul `E. Europe Standard Time` în SQL. Rămân la revizuire: ziua scoasă printr-o variabilă intermediară, `.Year` și `ToString("yyyy-MM-dd")` pe ceas, conversia implicită (`DECLARE @d date = SYSUTCDATETIME()`), `DATEADD` peste ceas și SQL-ul scris în fișierele `.cs`
 
 ## NET-19 — Cod și identificatori în engleză; termenii fiscali românești păstrează numele din glosar; mesajele pentru utilizator în română, în resurse
 - Nivel: R

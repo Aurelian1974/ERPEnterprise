@@ -5,6 +5,7 @@ using Erp.Sales.Application;
 using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Pricing;
 using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Settings;
 
 namespace Erp.Sales.Infrastructure.Pricing;
 
@@ -133,7 +134,7 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
     public async Task<PriceSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<PriceSettingsDto>(Command("sales.usp_PriceSettings_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false)
-        ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
+        ?? throw SalesNotInitialized.Error();
 
     public async Task<SalesSaved> SaveSettingsAsync(int companyId, SavePriceSettings settings, int userId, CancellationToken ct)
     {

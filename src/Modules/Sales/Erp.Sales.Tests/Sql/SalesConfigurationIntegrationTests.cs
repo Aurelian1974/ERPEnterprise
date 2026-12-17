@@ -1,8 +1,13 @@
 using Erp.Core.Application.Partners;
 using Erp.Core.Contracts;
 using Erp.Sales.Application;
+using Erp.Sales.Application.Analysis;
+using Erp.Sales.Application.Approvals;
 using Erp.Sales.Application.Behaviors;
 using Erp.Sales.Application.Nomenclatures;
+using Erp.Sales.Application.Orders;
+using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -180,6 +185,35 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
             (settings.MassInvoicingMode, settings.MassInvoicingTime, settings.MassInvoicingAutoValidate, settings.EmailOnValidation, settings.EInvoiceSendMode,
                 settings.EInvoiceForeignPartners, settings.EInvoiceAttachPdf, settings.EInvoiceSendDeadlineDays, settings.PublicAuthorityMaxTermDays,
                 settings.CashPaymentLimitAmount));
+    }
+
+    [Fact]
+    public async Task A_company_without_sales_settings_is_told_what_to_do_until_the_worker_creates_them()
+    {
+        var company = await NewCompany();
+        // Cele cinci citiri care cer randul din sales.SalesSettings.
+        Func<IServiceProvider, Task>[] reads =
+        [
+            s => s.GetRequiredService<ISalesAnalysisStore>().GetSettingsAsync(company, Ct),
+            s => s.GetRequiredService<IDiscountStore>().GetSettingsAsync(company, Ct),
+            s => s.GetRequiredService<ISalesOrderStore>().LoadSettingsAsync(company, 0, Ct),
+            s => s.GetRequiredService<IQuoteStore>().LoadLineDataAsync(company, Database.CustomerId, new DateOnly(2026, 12, 17), [], Ct),
+            s => s.GetRequiredService<ISalesApprovalStore>().PlanAsync(company, 1, SalesDocumentType.SalesOrder, 100m, 0, Ct),
+        ];
+        foreach (var read in reads)
+        {
+            var error = await Assert.ThrowsAsync<ErpException>(() => InTransaction(read, company));
+            Assert.Equal((ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID"), (error.Kind, error.Code));
+            Assert.Contains("reîncărcați pagina", error.Message, StringComparison.Ordinal);
+            Assert.Contains("ErpWorker", error.Message, StringComparison.Ordinal);
+        }
+
+        // Dupa evenimentul de firma, aceleasi citiri raspund.
+        await InTransaction(s => s.GetRequiredService<ISalesSettingsStore>().EnsureAsync(company, 1, Ct), company);
+        foreach (var read in reads)
+        {
+            await InTransaction(read, company);
+        }
     }
 
     [Fact]

@@ -574,7 +574,7 @@ Plaja de erori `52000–52999` se împarte pe părți: V1 `52000–52099`, V2 `5
 | 52008 | `SALES_PAYER_INVALID` | 400 | Plătitorul nu e client, e chiar clientul sau are el însuși plătitor desemnat |
 | 52009 | `SALES_DELIVERY_POINT_INVALID` | 400 | Adresa nu e a clientului sau nu e de tip livrare |
 | 52010 | `SALES_AGENT_PRIMARY_DUPLICATE` | 409 | Al doilea agent principal pe același client, zonă sau grupă, în aceeași perioadă |
-| 52011 | `SALES_SETTINGS_INVALID` | 400 | Toleranță în afara intervalului 0–100, prag negativ, niciun punct de verificare cu modul blocare |
+| 52011 | `SALES_SETTINGS_INVALID` | 400 | Toleranță în afara intervalului 0–100, prag negativ, niciun punct de verificare cu modul blocare. Același cod, cu 409: firma nu are încă setările de vânzări (le creează Worker-ul, la câteva secunde după crearea firmei) |
 | 52012 | `SALES_NO_ACTIVE_TRANSACTION` | 409 | Utilizatorul nu are nicio tranzacție activă pentru tipul de document |
 | 52013 | `SALES_REASON_REQUIRED` | 400 | Lipsește motivul (sau nota cerută de motiv) la o acțiune care îl cere |
 | 52014 | `SALES_CODE_LOCKED` | 409 | Schimbarea codului unei valori de nomenclator, a unui agent sau a unei zone deja folosite |

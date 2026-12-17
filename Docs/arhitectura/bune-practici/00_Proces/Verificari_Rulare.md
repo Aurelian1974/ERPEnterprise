@@ -114,6 +114,7 @@ Rulează fiecare proiect într-un job separat, în paralel; `Erp.Setup.Tests` e 
 
 - **Când:** testul pasului, cu `-Spec`, înainte de revizuire; suita completă, fără `-Spec`, înainte de `eod.ps1 -Kit`. `eod.ps1` și `prepare-review.ps1` nu le pornesc: rezultatul se scrie în cerința pasului și în raportul lui.
 - **Durate măsurate (17.12.2026):** circa 2 minute un test, circa 7 minute suita completă (32 de teste), cu tot cu pregătirea mediului. Interfața se construiește în paralel cu crearea bazei.
+- **Contractul API (`UI-03b`):** înaintea testelor rulează `npm run check:api`, care regenerează contractul de la Host într-un folder temporar și îl compară cu `openapi/erp-api.json` și `src/api/schema.d.ts`. La diferență testele nu mai pornesc: se rulează `npm run api` și se pun fișierele în commit.
 - **Aplicația de dezvoltare** (`Erp.Host` din Debug) blochează compilarea: se oprește înainte sau testele rulează dintr-o copie a depozitului.
 - Testele care trimit email verifică mesajul primit în Mailpit (`caughtEmails`, doar când `ERP_E2E_MAILPIT_URL` e dat).
 - Testele care interoghează ANAF rulează doar cu simulatorul (`ERP_E2E_ANAF_SIMULATOR`), niciodată spre ANAF-ul real.

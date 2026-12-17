@@ -7,6 +7,7 @@ using Erp.Inventory.Contracts;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Analysis;
 using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -168,7 +169,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public async Task<ReportSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<ReportSettingsDto>(Command("sales.usp_ReportSettings_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false)
-        ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
+        ?? throw SalesNotInitialized.Error();
 
     public async Task<SalesSaved> SaveSettingsAsync(int companyId, SaveReportSettings settings, int userId, CancellationToken ct)
     {

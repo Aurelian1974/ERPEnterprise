@@ -5,6 +5,7 @@ using Erp.Core.Contracts;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Customers;
+using Erp.Sales.Infrastructure.Settings;
 
 namespace Erp.Sales.Infrastructure.Quotes;
 
@@ -20,7 +21,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
         var rows = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(r => new QuoteItemData(r.ItemVariantId, r.RequestedUomId, r.ItemId, r.VariantCode,
             r.IsActive, r.IsStockable, r.UomId, r.FactorToBase, r.VatRateId, r.VatPercent, r.CustomerItemCode)).ToList();
         var settings = (await grid.ReadAsync<QuoteSettings>().ConfigureAwait(false)).SingleOrDefault()
-            ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
+            ?? throw SalesNotInitialized.Error();
         var partner = (await grid.ReadAsync<QuotePartner>().ConfigureAwait(false)).SingleOrDefault();
         var contacts = (await grid.ReadAsync<QuoteContact>().ConfigureAwait(false)).ToList();
         return new QuoteLineData(rows, settings, partner, contacts);

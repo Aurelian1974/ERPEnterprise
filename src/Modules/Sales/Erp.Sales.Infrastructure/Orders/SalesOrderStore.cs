@@ -6,6 +6,7 @@ using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Customers;
+using Erp.Sales.Infrastructure.Settings;
 
 namespace Erp.Sales.Infrastructure.Orders;
 
@@ -15,7 +16,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     public async Task<OrderSettings> LoadSettingsAsync(int companyId, int partnerId, CancellationToken ct, long? orderId = null) =>
         await session.Connection.QuerySingleOrDefaultAsync<OrderSettings>(Command("sales.usp_SalesOrder_Settings",
             new { CompanyId = companyId, PartnerId = partnerId == 0 ? (int?)null : partnerId, OrderId = orderId }, ct)).ConfigureAwait(false)
-        ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_SETTINGS_INVALID", "Vânzările nu sunt inițializate pentru firmă.");
+        ?? throw SalesNotInitialized.Error();
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, OrderSave order, int userId, DateOnly today, CancellationToken ct)
     {

@@ -7,7 +7,7 @@ applyTo: '**/*.sql,**/*.Infrastructure/**/*.cs'
 Surse (citeste numai fisierul atins, inclusiv nivelul O/R), in [01_SQLServer](../../Docs/arhitectura/bune-practici/01_SQLServer/DatabaseDesign.md): `Naming`, `DataTypes`, `DatabaseDesign`, `IndexingStandard`, `Collation` (`SQL-*`); `StoredProcedures`, `TSQLCoding`, `Transactions_ErrorHandling` (cu plajele de erori), `Security` (`SP-*`); `Migrations` (`MIG-*`). O regula se gaseste cautand `## <ID>`.
 
 - Schema modulului obligatorie; nimic propriu in `dbo`. Tabele singular/PascalCase, coloane PascalCase, PK `Id`, FK `<Entitate>Id`; constrangeri/indecsi numiti explicit.
-- Preturi/cantitati/cursuri `decimal(19,6)`, valori/TVA `decimal(19,2)`; zile `date`, momente `datetime2(3)` UTC. Audit si `RowVersion` pe tabelele aplicabile.
+- Preturi/cantitati/cursuri `decimal(19,6)`, valori/TVA `decimal(19,2)`; zile `date`, momente `datetime2(3)` UTC; „azi” = `CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)` (`NET-29`). Audit si `RowVersion` pe tabelele aplicabile.
 - Index pe fiecare coloana filtrata de proceduri, inclusiv coloanele de rol si cele spre `core`, cu `CompanyId` in fata (`SQL-16`); procedurile pe tabele pe firma filtreaza dupa `@CompanyId`, iar fiecare alt identificator primit (parametru, JSON, TVP) se verifica separat pe firma (`SP-25`).
 - Mutarile in masa exclud conflictele cu indecsii unici; CTE-urile recursive au garda de adancime; rapoartele citesc inregistrarea efectiva (`SP-22`-`SP-24`).
 - PK clustered `int`/`bigint IDENTITY` dupa volum; GUID extern ca identificator unic separat, nu clustered. FK declarate/indexate; fara cascada pe date business, exceptia ciornelor conform `SQL-15`.

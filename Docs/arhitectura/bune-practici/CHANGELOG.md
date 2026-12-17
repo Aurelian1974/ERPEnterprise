@@ -2,6 +2,17 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## „Azi” în SQL și contractul API din 17.12.2026
+
+Făcute de Claude la pasul G51 (punctele R84, R86, R89 și R90 din [Rămase generale](../RAMASE-GENERALE.md)), la cererea lui Aurelian din 17.12.2026. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-29` | Detalii: „azi” se poate calcula în SQL, numai ca zi a României și cu un singur nume de fus; excepția licenței numește toate cele patru locuri care compară cu data locală. Verificare: `TodaySourceTests`, cu ce rămâne la revizuire | Regula nu spunea nimic despre SQL, iar textul excepției și cel al verificării rămăseseră în urma codului (G4, G8, G9) |
+| `UI-03b` | Verificare: `npm run check:api`, rulat de `build/test-e2e.ps1` înaintea testelor; `npm run api` la schimbarea contractului rămâne | Verificarea automată există din 15.12.2026 (G5) |
+| `00_Proces/Verificari_Rulare.md` | Secțiunea 4: `npm run check:api` | La fel |
+| `00_Proces/DefinitionOfDone.md` | Punctul despre „azi” pomenește calculul în SQL | Urmează `NET-29` |
+
 ## Testele end-to-end din 17.12.2026
 
 Făcută de Claude la pasul G50 (punctul R135 din [Rămase generale](../RAMASE-GENERALE.md)). Regula a fost hotărâtă de Aurelian pe 17.12.2026, după măsurarea duratelor la pasul G49. Nicio regulă nouă.
