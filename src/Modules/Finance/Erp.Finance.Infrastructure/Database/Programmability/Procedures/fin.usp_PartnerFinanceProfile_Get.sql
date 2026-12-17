@@ -8,6 +8,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Profilul unui partener unit e al celui efectiv (N5.6, SP-24).
+    SET @PartnerId = COALESCE((SELECT m.PartnerId FROM core.fn_PartnerMembers(@PartnerId) AS m
+                               JOIN core.Partner AS p ON p.Id = m.PartnerId AND p.MergedIntoId IS NULL), @PartnerId);
+
     SELECT @PartnerId AS PartnerId, @Role AS Role, ISNULL(p.AutoAllocationMode, 2) AS AutoAllocationMode, ISNULL(p.PenaltyRatePerDay, 0) AS PenaltyRatePerDay,
         ISNULL(p.PenaltyGraceDays, 0) AS PenaltyGraceDays, ISNULL(p.PenaltyCapAtPrincipal, 0) AS PenaltyCapAtPrincipal,
         ISNULL(p.ApplyFixedRecoveryCost, 0) AS ApplyFixedRecoveryCost, ISNULL(p.IsPaymentBlocked, 0) AS IsPaymentBlocked, p.BlockReason,

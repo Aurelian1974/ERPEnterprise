@@ -18,6 +18,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Profilul unui partener unit e al celui efectiv (N5.6, SP-24).
+    SET @PartnerId = COALESCE((SELECT m.PartnerId FROM core.fn_PartnerMembers(@PartnerId) AS m
+                               JOIN core.Partner AS p ON p.Id = m.PartnerId AND p.MergedIntoId IS NULL), @PartnerId);
+
     IF NOT EXISTS (SELECT 1 FROM core.Partner WHERE Id = @PartnerId)
         THROW 51021, N'Partenerul nu există.', 1;
 

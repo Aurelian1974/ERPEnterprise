@@ -104,6 +104,8 @@ Câte un rând pe firmă, partener și rol, creat la prima partidă, cu valori i
 | `IsPaymentBlocked`, `BlockReason` | Blocare la plată pentru toate facturile furnizorului |
 | `BalanceConfirmationEmail` | Adresa pentru confirmările de sold (altfel contactul de facturare din Nucleu) |
 
+**Parteneri unificați (G43, 17.12.2026, N5.6).** După unirea a doi parteneri, partidele și documentele validate rămân pe cel unit, iar profilul e numai al celui efectiv (păstrat): blocarea la plată, alocarea automată, penalitățile și regula de curs ale lui se aplică și partidelor celui unit. Scadențarul, „Creează OP-uri”, propunerile de compensare, penalitățile, confirmările de sold, potrivirea extrasului, diferențele de curs, poziția valutară, importul partidelor inițiale și concordanțele adună pe partenerul efectiv; o compensare „același partener” poate cuprinde partidele ambilor. Documentele emise înainte (confirmări, PV-uri, efecte, calcule) își păstrează partenerul.
+
 ### 3.3 Alocare (`Allocation`)
 
 | Câmp | Reguli |

@@ -9,7 +9,8 @@ BEGIN
     -- (F3); furnizori: SupplierPayable si SupplierAdvance fata de partidele furnizorilor; casa: contul fiecarei case in lei fata de soldul
     -- ultimei zile din registrul de casa; bancile (6) fata de ultimul extras, avansurile 542 (7) pe angajat, TVA neexigibila 4428 (8) pe partener
     -- (Fin 1.25). Intai randurile cu diferenta, apoi documentele din coada „De contat” care le explica (documentul
-    -- partidei e in coada), doar cu @Explain = 1 (lista de verificari citeste doar diferentele).
+    -- partidei e in coada), doar cu @Explain = 1 (lista de verificari citeste doar diferentele). Zonele pe partener
+    -- aduna pe partenerul efectiv (N5.6, SP-24): nota facturii e pe cel unit, iar a platii pe cel pastrat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,26 +27,28 @@ BEGIN
 
     DECLARE @Ledger TABLE (Area tinyint, PartnerId int, Amount decimal(19,2));
     INSERT INTO @Ledger
-    SELECT rc.Area, l.PartnerId, SUM(l.DebitRon - l.CreditRon)
+    SELECT rc.Area, COALESCE(pe.EffectivePartnerId, l.PartnerId), SUM(l.DebitRon - l.CreditRon)
     FROM fin.JournalLine AS l
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
     JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
     JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
     CROSS APPLY (SELECT TOP (1) c.Area FROM @RoleCodes AS c
                  WHERE a.Code = c.Code OR a.Code LIKE c.Code + N'.%' OR (CHARINDEX(N'.', c.Code) = 0 AND a.Code LIKE c.Code + N'[0-9]%')) AS rc
     WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf
-    GROUP BY rc.Area, l.PartnerId;
+    GROUP BY rc.Area, COALESCE(pe.EffectivePartnerId, l.PartnerId);
 
     DECLARE @Sub TABLE (Area tinyint, PartnerId int, Amount decimal(19,2));
     INSERT INTO @Sub
-    SELECT o.Role, o.PartnerId, SUM(ROUND(x.OpenAsOf * o.ExchangeRate, 2))
+    SELECT o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(ROUND(x.OpenAsOf * o.ExchangeRate, 2))
     FROM fin.OpenItem AS o
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     OUTER APPLY (SELECT SUM(a.DebitAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
     OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
     CROSS APPLY (SELECT o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0) AS OpenAsOf) AS x
     WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND o.Role IN (1, 2)
-    GROUP BY o.Role, o.PartnerId;
+    GROUP BY o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId);
 
     DECLARE @Rows TABLE (Area tinyint, KeyId int, KeyName nvarchar(200), Ledger decimal(19,2), Subledger decimal(19,2));
     INSERT INTO @Rows
@@ -131,21 +134,23 @@ BEGIN
 
     DECLARE @VatSub TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatSub
-    SELECT o.PartnerId, SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END * (ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0)))
+    SELECT COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END * (ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0)))
     FROM fin.OpenItem AS o
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     OUTER APPLY (SELECT SUM(v.VatAmountRon) AS Exigible FROM fin.VatCashEntry AS v WHERE v.OpenItemId = o.Id AND v.ExigibilityDate <= @AsOf) AS x
     WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.VatAmountRon <> 0 AND o.DocumentDate <= @AsOf
-    GROUP BY o.PartnerId;
+    GROUP BY COALESCE(pe.EffectivePartnerId, o.PartnerId);
 
     DECLARE @VatLedger TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatLedger
-    SELECT ISNULL(l.PartnerId, 0), SUM(l.DebitRon - l.CreditRon)
+    SELECT COALESCE(pe.EffectivePartnerId, l.PartnerId, 0), SUM(l.DebitRon - l.CreditRon)
     FROM fin.JournalLine AS l
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
     JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
     JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
     WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf
       AND EXISTS (SELECT 1 FROM @VatCodes AS c WHERE a.Code = c.Code OR a.Code LIKE c.Code + N'.%')
-    GROUP BY ISNULL(l.PartnerId, 0);
+    GROUP BY COALESCE(pe.EffectivePartnerId, l.PartnerId, 0);
 
     INSERT INTO @Rows
     SELECT 8, ISNULL(g.PartnerId, s.PartnerId), ISNULL(p.Name, N'—'), ISNULL(g.Amount, 0), ISNULL(s.Amount, 0)
@@ -159,9 +164,10 @@ BEGIN
     IF @Explain = 0
         RETURN;
 
-    SELECT o.Role AS Area, o.PartnerId AS KeyId, q.Id AS QueueId, ISNULL(q.SourceDocumentNumber, o.DocumentNo) AS DocumentNo, q.Reason, ROUND(o.Amount * o.ExchangeRate, 2) AS Amount
+    SELECT o.Role AS Area, COALESCE(pe.EffectivePartnerId, o.PartnerId) AS KeyId, q.Id AS QueueId, ISNULL(q.SourceDocumentNumber, o.DocumentNo) AS DocumentNo, q.Reason, ROUND(o.Amount * o.ExchangeRate, 2) AS Amount
     FROM fin.PostingQueue AS q
     JOIN fin.OpenItem AS o ON o.CompanyId = q.CompanyId AND o.SourceDocumentType = q.SourceDocumentType AND o.SourceDocumentId = q.SourceDocumentId
-    JOIN @Rows AS r ON r.Area = o.Role AND r.KeyId = o.PartnerId
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
+    JOIN @Rows AS r ON r.Area = o.Role AND r.KeyId = COALESCE(pe.EffectivePartnerId, o.PartnerId)
     WHERE q.CompanyId = @CompanyId AND q.Status = 1 AND q.AccountingDate <= @AsOf;
 END;

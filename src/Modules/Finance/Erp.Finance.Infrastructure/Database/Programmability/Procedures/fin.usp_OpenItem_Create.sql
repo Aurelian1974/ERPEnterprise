@@ -31,10 +31,13 @@ BEGIN
     -- Partida deschisa a unui document (02.02, F3 3.1, 4.1, 4.2), idempotenta pe documentul sursa: a doua livrare intoarce partida existenta
     -- (Created = 0). Creeaza profilul financiar al partenerului la prima partida (3.2). Partenerul si moneda exista (51021); scadentele, daca
     -- exista, dau exact valoarea (51021). Intoarce partida si modul de alocare automata al partenerului.
+    -- Partida e pe partenerul documentului; profilul (alocarea, blocarea la plata) e al celui efectiv (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @Id bigint, @Created bit = 0;
+    DECLARE @EffectivePartnerId int = COALESCE((SELECT m.PartnerId FROM core.fn_PartnerMembers(@PartnerId) AS m
+                                            JOIN core.Partner AS p ON p.Id = m.PartnerId AND p.MergedIntoId IS NULL), @PartnerId);
     SELECT @Id = Id FROM fin.OpenItem WITH (UPDLOCK, HOLDLOCK)
     WHERE SourceDocumentType = @SourceDocumentType AND SourceDocumentId = @SourceDocumentId AND SourceLineKey = @SourceLineKey AND Role = @Role;
 
@@ -61,13 +64,13 @@ BEGIN
         WHERE (SELECT COUNT(*) FROM @Schedules) > 1;
 
         INSERT INTO fin.PartnerFinanceProfile (CompanyId, PartnerId, Role, CreatedBy)
-        SELECT @CompanyId, @PartnerId, @Role, @UserId
+        SELECT @CompanyId, @EffectivePartnerId, @Role, @UserId
         WHERE NOT EXISTS (SELECT 1 FROM fin.PartnerFinanceProfile WITH (UPDLOCK, HOLDLOCK)
-                          WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND Role = @Role);
+                          WHERE CompanyId = @CompanyId AND PartnerId = @EffectivePartnerId AND Role = @Role);
     END
 
     SELECT o.Id, @Created AS Created, ISNULL(p.AutoAllocationMode, 2) AS AutoAllocationMode, ISNULL(p.IsPaymentBlocked, 0) AS IsPartnerPaymentBlocked
     FROM fin.OpenItem AS o
-    LEFT JOIN fin.PartnerFinanceProfile AS p ON p.CompanyId = o.CompanyId AND p.PartnerId = o.PartnerId AND p.Role = o.Role
+    LEFT JOIN fin.PartnerFinanceProfile AS p ON p.CompanyId = o.CompanyId AND p.PartnerId = @EffectivePartnerId AND p.Role = o.Role
     WHERE o.Id = @Id;
 END;

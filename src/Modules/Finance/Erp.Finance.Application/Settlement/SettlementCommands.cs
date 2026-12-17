@@ -402,7 +402,8 @@ internal sealed class SavePartnerFinanceProfileHandler(ISettlementStore store, I
             request.PenaltyGraceDays, request.PenaltyCapAtPrincipal, request.ApplyFixedRecoveryCost, request.IsPaymentBlocked, request.BlockReason?.Trim(),
             string.IsNullOrWhiteSpace(request.BalanceConfirmationEmail) ? null : request.BalanceConfirmationEmail.Trim(), request.RowVersion), context.UserId,
             cancellationToken).ConfigureAwait(false);
-        audit.Describe("Fin.PartnerProfile", request.PartnerId, new { request.Role, request.AutoAllocationMode, request.IsPaymentBlocked });
+        // Profilul unui partener unit e al celui efectiv (N5.6): auditul se scrie pe partenerul al carui profil s-a schimbat.
+        audit.Describe("Fin.PartnerProfile", current.PartnerId, new { request.Role, request.AutoAllocationMode, request.IsPaymentBlocked });
         return version;
     }
 }

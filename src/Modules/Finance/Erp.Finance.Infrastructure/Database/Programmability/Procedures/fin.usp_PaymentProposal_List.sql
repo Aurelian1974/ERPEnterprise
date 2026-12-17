@@ -6,6 +6,7 @@ AS
 BEGIN
     -- Propunerile firmei, cele mai noi intai (macheta f5-01); cu @PendingForUser, doar cele in aprobare la nivelul pe care il poate aproba
     -- utilizatorul (rolul regulii nivelului urmator), fara cele create sau aprobate deja de el in trimiterea curenta (macheta f5-02).
+    -- Furnizorii se numara pe partenerul efectiv, ca in fisa propunerii (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -14,7 +15,9 @@ BEGIN
     SELECT TOP (200) pp.Id, pp.Number, pp.Name, pp.ProposalDate, pp.PlannedPaymentDate, pp.TotalAmountRon, pp.Status, pp.RequiredApprovalLevel,
         pp.CurrentApprovalLevel, uc.DisplayName AS CreatedByName,
         (SELECT COUNT(*) FROM fin.PaymentProposalLine AS l WHERE l.PaymentProposalId = pp.Id AND l.LineStatus IN (1, 3)) AS LineCount,
-        (SELECT COUNT(DISTINCT l.PartnerId) FROM fin.PaymentProposalLine AS l WHERE l.PaymentProposalId = pp.Id AND l.LineStatus IN (1, 3)) AS PartnerCount
+        (SELECT COUNT(DISTINCT COALESCE(e.EffectivePartnerId, l.PartnerId))
+         FROM fin.PaymentProposalLine AS l LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = l.PartnerId
+         WHERE l.PaymentProposalId = pp.Id AND l.LineStatus IN (1, 3)) AS PartnerCount
     FROM fin.PaymentProposal AS pp
     LEFT JOIN core.[User] AS uc ON uc.Id = pp.CreatedBy
     WHERE pp.CompanyId = @CompanyId AND (@Status IS NULL OR pp.Status = @Status)

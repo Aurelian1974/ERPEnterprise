@@ -12,6 +12,7 @@ BEGIN
     --   in ciorna; 3 liniile propunerilor in aprobare sau aprobate; 4 OP-urile in ciorna; 5 sumele planificate active; 6 decontarile de card
     --   asteptate; 7 istoricul de plata pe intervale (firma si clientii cu partide deschise). Partidele fara cont si decontarile de card intra
     --   doar in prognoza pe toata firma.
+    -- Partidele si istoricul se leaga pe partenerul efectiv (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -37,8 +38,9 @@ BEGIN
     WHERE o.CompanyId = @CompanyId AND o.Status = 1 AND l.SettlementRef IS NOT NULL AND LTRIM(v.value) LIKE 'OI:%'
       AND TRY_CAST(SUBSTRING(LTRIM(v.value), 4, 20) AS bigint) IS NOT NULL;
 
-    SELECT i.Id AS OpenItemId, i.PartnerId, i.Role, i.Kind, i.DocumentNo, i.DueDate, i.CurrencyCode, i.OpenAmount
+    SELECT i.Id AS OpenItemId, COALESCE(e.EffectivePartnerId, i.PartnerId) AS PartnerId, i.Role, i.Kind, i.DocumentNo, i.DueDate, i.CurrencyCode, i.OpenAmount
     FROM fin.OpenItem AS i
+    LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = i.PartnerId
     WHERE @TreasuryAccountId IS NULL AND i.CompanyId = @CompanyId AND i.OpenAmount <> 0 AND i.Kind <> 5
       AND (@CurrencyCode IS NULL OR i.CurrencyCode = @CurrencyCode)
       AND NOT EXISTS (SELECT 1 FROM fin.PaymentProposalLine AS l JOIN fin.PaymentProposal AS pp ON pp.Id = l.PaymentProposalId
@@ -73,7 +75,8 @@ BEGIN
     JOIN fin.PartnerPaymentBehaviorBucket AS x ON x.BehaviorId = h.Id
     JOIN fin.PaymentDelayBucket AS b ON b.Id = x.BucketId
     WHERE h.CompanyId = @CompanyId
-      AND (h.PartnerId IS NULL OR EXISTS (SELECT 1 FROM fin.OpenItem AS i
-                                          WHERE i.CompanyId = @CompanyId AND i.PartnerId = h.PartnerId AND i.Role = 1 AND i.OpenAmount > 0))
+      AND (h.PartnerId IS NULL OR h.PartnerId IN (SELECT COALESCE(e.EffectivePartnerId, i.PartnerId)
+                                                   FROM fin.OpenItem AS i LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = i.PartnerId
+                                                   WHERE i.CompanyId = @CompanyId AND i.Role = 1 AND i.OpenAmount > 0))
     ORDER BY h.PartnerId, b.SortOrder;
 END;

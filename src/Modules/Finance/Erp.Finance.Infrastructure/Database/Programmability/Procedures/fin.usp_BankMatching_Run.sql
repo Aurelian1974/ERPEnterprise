@@ -14,6 +14,7 @@ BEGIN
     -- numarul facturii apare in detalii si restul de plata = suma, sau singura factura deschisa cu acel rest; o factura intr-o singura linie); 5 regula
     -- clientului (prima, dupa prioritate); 6 propuneri pentru partenerul identificat (OP-urile lui neconfirmate). Pasul 3a (efecte, inaintea facturilor): efectul primit de la clientul identificat, in portofoliu sau depus, cu suma identica, in moneda contului si cu scadenta ajunsa (data liniei >= scadenta), unic in ambele sensuri; partea BANK-INCASARE-EFECT cu valoarea EF:<id efect>, explicata dar nevalidata automat (efectul devine Incasat la validarea liniei). Intoarce liniile
     -- explicate (sursa, daca regula cere validare automata, versiunea, data, continuitatea), pentru validarea automata facuta de handler.
+    -- Efectele, facturile si OP-urile partenerului identificat cuprind si pe cele ale partenerilor uniti in el (core.fn_PartnerMembers; N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -131,7 +132,8 @@ BEGIN
     FROM (SELECT k.Id AS LineId, p.Id AS PaperId, COUNT(*) OVER (PARTITION BY k.Id) AS ForLine, COUNT(*) OVER (PARTITION BY p.Id) AS ForPaper
           FROM @Lines AS k
           JOIN fin.TreasuryAccount AS a ON a.Id = k.AccountId
-          JOIN fin.CommercialPaper AS p ON p.CompanyId = @CompanyId AND p.Direction = 1 AND p.Status IN (1, 2) AND p.PartnerId = k.PartnerId
+          CROSS APPLY core.fn_PartnerMembers(k.PartnerId) AS g
+          JOIN fin.CommercialPaper AS p ON p.CompanyId = @CompanyId AND p.Direction = 1 AND p.Status IN (1, 2) AND p.PartnerId = g.PartnerId
                AND p.Amount = k.Amount AND p.CurrencyCode = a.CurrencyCode AND k.BookingDate >= p.MaturityDate
                AND (p.TreasuryAccountId IS NULL OR p.TreasuryAccountId = k.AccountId)
           WHERE k.Amount > 0 AND k.PartnerId IS NOT NULL AND k.Id NOT IN (SELECT LineId FROM @Matched)
@@ -153,7 +155,8 @@ BEGIN
     FROM @Lines AS k
     JOIN fin.BankStatementLine AS l ON l.Id = k.Id
     JOIN fin.TreasuryAccount AS a ON a.Id = k.AccountId
-    JOIN fin.OpenItem AS o ON o.CompanyId = @CompanyId AND o.PartnerId = k.PartnerId AND o.Role = 1 AND o.Kind IN (1, 3, 4) AND o.OpenAmount > 0
+    CROSS APPLY core.fn_PartnerMembers(k.PartnerId) AS g
+    JOIN fin.OpenItem AS o ON o.CompanyId = @CompanyId AND o.PartnerId = g.PartnerId AND o.Role = 1 AND o.Kind IN (1, 3, 4) AND o.OpenAmount > 0
          AND o.IsDisputed = 0 AND o.CurrencyCode = a.CurrencyCode
     WHERE k.Amount > 0 AND k.PartnerId IS NOT NULL AND k.Id NOT IN (SELECT LineId FROM @Matched)
       AND NOT EXISTS (SELECT 1 FROM fin.BankStatementLinePart AS x JOIN fin.BankStatementLine AS xl ON xl.Id = x.BankStatementLineId
@@ -231,7 +234,8 @@ BEGIN
                  CAST(ABS(o.Amount + k.Amount) * 100 / NULLIF(ABS(k.Amount), 0) AS decimal(19,2)) AS Gap,
                  ROW_NUMBER() OVER (PARTITION BY k.Id ORDER BY ABS(o.Amount + k.Amount), o.Id) AS Rank
           FROM @Lines AS k
-          JOIN fin.PaymentOrder AS o ON o.PartnerId = k.PartnerId AND o.CompanyId = @CompanyId AND o.TreasuryAccountId = k.AccountId AND o.Status = 2
+          CROSS APPLY core.fn_PartnerMembers(k.PartnerId) AS g
+          JOIN fin.PaymentOrder AS o ON o.PartnerId = g.PartnerId AND o.CompanyId = @CompanyId AND o.TreasuryAccountId = k.AccountId AND o.Status = 2
                AND o.ReversalOfId IS NULL AND o.ConfirmationStatus = 1
           WHERE k.Amount < 0 AND k.PartnerId IS NOT NULL AND k.Id NOT IN (SELECT LineId FROM @Matched)) AS c
     WHERE c.Rank <= 5;

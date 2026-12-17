@@ -225,6 +225,14 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         var foreignInvoice = await Register(Purchase(foreign, 80m, Day, EInvoiceStatus.NotReceivedFromSpv));
         Assert.Equal(80m, (await Pay(foreign, PartnerRole.Supplier, 80m, Day.AddDays(1), false, new SettlementTarget(foreignInvoice, null))).AllocatedAmount);
 
+        // R123 (N5.6, SP-24): scutirea e a furnizorului pastrat, in ambele sensuri.
+        var (romanian, mergedIntoForeign) = (await NewPartner(), await NewPartner());
+        var (german, mergedIntoRomanian) = (await NewPartner("DE", 2), await NewPartner("DE", 2));
+        var nowExempt = await Register(Purchase(mergedIntoForeign, 60m, Day, EInvoiceStatus.NotReceivedFromSpv));
+        var nowRequired = await Register(Purchase(mergedIntoRomanian, 70m, Day, EInvoiceStatus.NotReceivedFromSpv));
+        await MergePartners(german, mergedIntoForeign);
+        await MergePartners(romanian, mergedIntoRomanian);
+
         await using (var connection = new SqlConnection(Database.ConnectionString))
         {
             await connection.ExecuteAsync("INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@Company, 'Fin.Payment.RequireSpvInvoice', N'1', 1)",
@@ -235,6 +243,9 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         {
             var blocked = await Assert.ThrowsAsync<ErpException>(() => Pay(supplier, PartnerRole.Supplier, 100m, Day.AddDays(3), true, new SettlementTarget(invoice, null)));
             Assert.Equal("FIN_OPEN_ITEM_NOT_IN_SPV", blocked.Code);
+            Assert.Equal(60m, (await Pay(german, PartnerRole.Supplier, 60m, Day.AddDays(3), false, new SettlementTarget(nowExempt, null))).AllocatedAmount);
+            Assert.Equal("FIN_OPEN_ITEM_NOT_IN_SPV", (await Assert.ThrowsAsync<ErpException>(() => Pay(romanian, PartnerRole.Supplier, 70m, Day.AddDays(3), true,
+                new SettlementTarget(nowRequired, null)))).Code);
         }
         finally
         {
@@ -309,6 +320,102 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             """, new { Database.CompanyId, Kept = kept, Merged = merged });
         Assert.Equal([(kept, (byte)1, (byte)1, true, "Litigiu deschis"), (kept, (byte)2, (byte)3, false, null), (merged, (byte)1, (byte)3, true, "Litigiu deschis")],
             profiles);
+    }
+
+    /// <summary>R123 (N5.6, SP-24): listele si calculele pe partide dau o singura pozitie, pe partenerul pastrat, cu conditiile din profilul lui.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.6")]
+    public async Task After_a_merge_confirmations_compensations_penalties_papers_and_imports_work_on_the_effective_partner()
+    {
+        Permissions.UnionWith([FinancePermissions.BalanceConfirmationManage, FinancePermissions.CompensationCreate, FinancePermissions.PenaltyCalculate,
+            FinancePermissions.TreasuryConfigure, FinancePermissions.CommercialPaperManage]);
+        Erp.Pdf.PdfSetup.Configure(null);
+        await Send(new SaveReferenceRate(new DateOnly(2026, 1, 1), "6.75"));
+        var (kept, merged) = (await NewPartner(), await NewPartner());
+        await Query<int>("UPDATE core.Partner SET Name = N'Client Păstrat SRL', Email = N'pastrat@partener.ro' WHERE Id = @Id; SELECT 1", new { Id = kept });
+        await Query<int>("UPDATE core.Partner SET Email = N'unit@partener.ro' WHERE Id = @Id; SELECT 1", new { Id = merged });
+        var ofKept = await Register(Sale(kept, 100m, Day, Day.AddDays(5)));
+        var ofMerged = await Register(Sale(merged, 400m, Day, Day.AddDays(5)));
+        var payable = await Register(Purchase(merged, 250m, Day));
+        // Confirmarea emisa inainte de unire ramane pe partenerul unit.
+        var oldBatch = await Send(new GenerateBalanceConfirmations(Day.AddDays(1), PartnerRole.Customer, "0", [merged]));
+        var series = Unique("CEC");
+        await Send(new RegisterCommercialPaper(merged, PaperDirection.Received, PaperKind.Cheque, series, "1", null, null, "10", "RON", Day, Day.AddDays(60), null, []));
+        await Query<int>("""
+            INSERT INTO fin.OpenItem (CompanyId, PartnerId, Role, Kind, SourceModule, SourceDocumentType, SourceDocumentId, SourceLineKey, DocumentNo, DocumentDate,
+                AccountingDate, DueDate, CurrencyCode, ExchangeRate, Amount, AmountRon, OpenAmount, OpenAmountRon, CarryingRate, ClosedAt, CreatedBy)
+            VALUES (@Company, @Partner, 1, 1, 'Finance', 'Finance.OpeningBalance', @Partner, N'SI-R123', N'SI-R123', '2026-12-15', '2026-12-15', '2026-12-15', 'RON', 1,
+                1, 1, 0, 0, 1, '2026-12-15', 1); SELECT 1;
+            """, new { Company = Database.CompanyId, Partner = merged });
+        await MergePartners(kept, merged);
+        await Query<int>("UPDATE fin.PartnerFinanceProfile SET PenaltyRatePerDay = 1, CrossCurrencyRule = 3 WHERE CompanyId = @Company AND PartnerId = @Id AND Role = 1; SELECT 1",
+            new { Company = Database.CompanyId, Id = kept });
+
+        // Confirmarea de sold: una singura, cu totalul grupului (500 − CEC-ul de 10 nealocat), ceruta si numai prin cel unit; emailul e al pastratului.
+        var confirmation = Assert.Single((await Send(new GetBalanceConfirmations(await Send(new GenerateBalanceConfirmations(Day.AddDays(1), PartnerRole.Customer, "0",
+            [merged]))))).Items);
+        Assert.Equal((kept, "Client Păstrat SRL", "490.00", "pastrat@partener.ro"), (confirmation.PartnerId, confirmation.PartnerName, confirmation.OurBalance,
+            confirmation.Email));
+        var old = Assert.Single((await Send(new GetBalanceConfirmations(oldBatch))).Items);
+        Assert.Equal((merged, "pastrat@partener.ro"), (old.PartnerId, old.Email));
+
+        // Compensarea: creantele si datoriile grupului, intr-un PV „acelasi partener”.
+        var proposal = Assert.Single(await Send(new GetCompensationProposals()), p => p.PartnerId == kept || p.PartnerId == merged);
+        Assert.Equal((kept, "Client Păstrat SRL", "250.00"), (proposal.PartnerId, proposal.PartnerName, proposal.Amount));
+        Assert.True((await Send(new SaveCompensation(null, Day.AddDays(2), CompensationKind.SamePartner, null, "RON", null,
+            [new CompensationLineInput(ofKept, "100"), new CompensationLineInput(ofMerged, "150"), new CompensationLineInput(payable, "-250")], null))).Id > 0);
+        var stranger = await Register(Sale(await NewPartner(), 100m, Day, Day.AddDays(5)));
+        Assert.Equal("FIN_ALLOCATION_PARTNER_MISMATCH", (await Assert.ThrowsAsync<ErpException>(() => Send(new SaveCompensation(null, Day.AddDays(2),
+            CompensationKind.SamePartner, null, "RON", null, [new CompensationLineInput(stranger, "100"), new CompensationLineInput(payable, "-100")], null)))).Code);
+
+        // Penalitatile: ambele facturi, pe pastrat, la rata din contractul lui (1%/zi, 10 zile).
+        var penalties = await Send(new GetPenaltyCalculation((await Send(new CalculatePenalties(Day.AddDays(6), Day.AddDays(15), kept))).Id));
+        Assert.Equal([(ofKept, kept, "10.00"), (ofMerged, kept, "40.00")], penalties.Lines.Select(l => (l.OpenItemId, l.PartnerId, l.PenaltyAmount)).OrderBy(l => l.OpenItemId));
+
+        // Regula de curs incrucisat se citeste din profilul pastratului.
+        var locked = await InTransaction(async sp =>
+        {
+            var session = sp.GetRequiredService<IDbSession>();
+            using var grid = await session.Connection.QueryMultipleAsync("fin.usp_OpenItem_LockForAllocation", new { Database.CompanyId, Ids = $"[{ofMerged}]" },
+                session.Transaction, commandType: System.Data.CommandType.StoredProcedure);
+            return (byte?)(await grid.ReadSingleAsync()).CrossCurrencyRule;
+        });
+        Assert.Equal((byte)3, locked);
+
+        // Acelasi instrument nu se inregistreaza a doua oara pe pastrat; partida initiala importata pe cel unit conteaza ca importata.
+        Assert.Equal("FIN_COMMERCIAL_PAPER_DUPLICATE", (await Assert.ThrowsAsync<ErpException>(() => Send(new RegisterCommercialPaper(kept, PaperDirection.Received,
+            PaperKind.Cheque, series, "1", null, null, "10", "RON", Day, Day.AddDays(60), null, [])))).Code);
+        var codes = await QueryList<string>("SELECT Code FROM core.Partner WHERE Id IN (@Kept, @Merged) ORDER BY Id", new { Kept = kept, Merged = merged });
+        var lookup = await InTransaction(sp => sp.GetRequiredService<IOpeningBalanceStore>().LookupAsync(Database.CompanyId,
+            [(1, codes[0], PartnerRole.Customer, "SI-R123"), (2, codes[1], PartnerRole.Customer, "SI-R123"), (3, codes[1], PartnerRole.Customer, "SI-NOU")], Ct));
+        Assert.Equal([(kept, true), (kept, true), (kept, false)], lookup.Rows.OrderBy(r => r.Key).Select(r => (r.Value.PartnerId!.Value, r.Value.Exists)));
+
+        // O factura sosita dupa unire pe cel unit isi pastreaza partenerul, fara sa-i faca un profil nou (il are deja pe al pastratului).
+        await Query<int>("DELETE FROM fin.PartnerFinanceProfile WHERE CompanyId = @Company AND PartnerId = @Id; SELECT 1", new { Company = Database.CompanyId, Id = merged });
+        var late = await Register(Sale(merged, 70m, Day.AddDays(3), Day.AddDays(40)));
+        Assert.Equal(merged, await Query<int>("SELECT PartnerId FROM fin.OpenItem WHERE Id = @Id", new { Id = late }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.PartnerFinanceProfile WHERE PartnerId = @Id", new { Id = merged }));
+
+        // Istoricul de plata al prognozei: incasarile celor doi sunt in istoricul pastratului, iar partida deschisa a celui unit se leaga de el.
+        await Pay(kept, PartnerRole.Customer, 500m, Day.AddDays(8), false, new SettlementTarget(ofMerged, null), new SettlementTarget(ofKept, null));
+        Assert.Equal([(kept, 2)], await QueryList<(int, int)>("""
+            SET NOCOUNT ON;
+            DECLARE @Out TABLE (Partners int);
+            INSERT INTO @Out EXEC fin.usp_PartnerPaymentBehavior_Recalculate @CompanyId = @Company, @AsOf = @AsOf, @HistoryMonths = 12, @UserId = 1;
+            SELECT PartnerId, SampleInvoices FROM fin.PartnerPaymentBehavior WHERE CompanyId = @Company AND PartnerId IN (@Kept, @Merged);
+            """, new { Company = Database.CompanyId, AsOf = Day.AddDays(20).ToDateTime(TimeOnly.MinValue), Kept = kept, Merged = merged }));
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        using var forecast = await connection.QueryMultipleAsync("fin.usp_CashFlow_ForecastInputs", new { Database.CompanyId,
+            Start = Day.AddDays(20).ToDateTime(TimeOnly.MinValue), To = Day.AddDays(60).ToDateTime(TimeOnly.MinValue) },
+            commandType: System.Data.CommandType.StoredProcedure);
+        _ = await forecast.ReadAsync();
+        Assert.Equal(kept, (int)Assert.Single(await forecast.ReadAsync(), i => (long)i.OpenItemId == late).PartnerId);
+        for (var i = 0; i < 4; i++)
+        {
+            _ = await forecast.ReadAsync();
+        }
+
+        Assert.Contains(await forecast.ReadAsync(), h => (int?)h.PartnerId == kept);
     }
 
     [Fact]
@@ -717,6 +824,13 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
 
         // Fara restrictie (contabilul), aceeasi lista are si celalalt partener.
         Assert.Contains((await Send(new GetPartnerBalances())).Rows, r => r.PartnerId == other);
+
+        // R123 (N5.6, SP-24): factura cu TVA la incasare a clientului unit in cel din portofoliu intra si in sold, si in TVA-ul neexigibil.
+        var merged = await NewPartner();
+        await Register(Sale(merged, 119m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 20), vat: 19m, vatOnCollection: true));
+        await MergePartners(mine, merged);
+        list = await AsAgent(new GetPartnerBalances());
+        Assert.Equal(("419.00", "19.00"), (Assert.Single(list.Rows).BalanceRon, list.Totals.VatNonExigibleCollectedRon));
     }
 
     [Fact]
@@ -1145,6 +1259,21 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         var row = Assert.Single(differences.Items);
         Assert.Equal(((byte)1, "10.00", "765", "1000.00"), (row.Source, row.DifferenceRon, row.GlAccountCode, row.ForeignAmount));
         Assert.Equal(("10.00", "0.00", "10.00"), (differences.GainRon, differences.LossRon, differences.NetRon));
+
+        // R123 (N5.6, SP-24): dupa unire, diferentele se gasesc pe partenerul pastrat, iar pozitia valutara ii poarta numele.
+        var kept = await NewPartner();
+        await Query<int>("UPDATE core.Partner SET Name = N'Client Valutar Păstrat SRL' WHERE Id = @Id; SELECT 1", new { Id = kept });
+        await MergePartners(kept, partner, company);
+        row = Assert.Single((await SendTo(company, new GetFxDifferences(new DateOnly(2024, 1, 1), new DateOnly(2024, 1, 31), PartnerId: kept))).Items);
+        Assert.Equal((kept, "Client Valutar Păstrat SRL"), (row.PartnerId, row.PartnerName));
+        Assert.Contains("Client Valutar Păstrat SRL", await ExposureNames(company, new DateOnly(2024, 1, 15)));
+    }
+
+    private async Task<IReadOnlyList<string>> ExposureNames(int company, DateOnly asOf)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return [.. (await connection.QueryAsync("fin.usp_FxExposure_Report", new { CompanyId = company, AsOf = asOf.ToDateTime(TimeOnly.MinValue) },
+            commandType: System.Data.CommandType.StoredProcedure)).Select(r => (string)r.Name)];
     }
 
     private Task<T> SendTo<T>(int company, MediatR.IRequest<T> request) => Send(request, companyId: company);

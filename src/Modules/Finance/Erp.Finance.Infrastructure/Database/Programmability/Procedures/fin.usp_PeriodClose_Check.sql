@@ -59,12 +59,14 @@ BEGIN
             FROM fin.JournalLine AS l
             JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
             JOIN fin.GlAccount AS a ON a.Id = l.AccountId
-            LEFT JOIN core.Partner AS p ON p.Id = l.PartnerId
+            -- Furnizorul efectiv (N5.6, SP-24): factura celui unit si plata celui pastrat se compenseaza.
+            LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
+            LEFT JOIN core.Partner AS p ON p.Id = COALESCE(pe.EffectivePartnerId, l.PartnerId)
             WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate <= @End
               AND e.AccountingDate >= ISNULL((SELECT y.StartDate FROM fin.FiscalYear AS y WHERE y.CompanyId = @CompanyId AND y.StartDate <= @End AND y.EndDate >= @End),
                                              DATEFROMPARTS(YEAR(@End), 1, 1))
               AND (a.Code LIKE N'5311%' OR a.Code LIKE N'371%' OR a.Code LIKE N'401%')
-            GROUP BY a.Code, CASE WHEN a.Code LIKE N'401%' THEN p.Name END, CASE WHEN a.Code LIKE N'401%' THEN l.PartnerId END) AS x
+            GROUP BY a.Code, CASE WHEN a.Code LIKE N'401%' THEN p.Name END, CASE WHEN a.Code LIKE N'401%' THEN p.Id END) AS x
         WHERE (x.Code LIKE N'401%' AND x.Net > 0) OR (x.Code NOT LIKE N'401%' AND x.Net < 0);
     ELSE IF @Code = 'BANK_STATEMENTS'
         -- Conturile bancare active cu extrase importate (F2 3.3; Fin 1.25): extrasele ajung pana la sfarsitul lunii, niciun gol neacceptat in luna,

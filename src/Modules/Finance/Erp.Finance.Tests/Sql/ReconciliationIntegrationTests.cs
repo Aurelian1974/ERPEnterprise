@@ -54,6 +54,21 @@ public sealed class ReconciliationIntegrationTests : FinanceTestBase, IClassFixt
         Assert.Equal((2, supplier, "0.00", "-2108.00", "2108.00"), (difference.Area, difference.KeyId, difference.Ledger, difference.Subledger, difference.Difference));
         Assert.Equal("FF OL 7802", Assert.Single(difference.Explanations).DocumentNo);
 
+        // R123 (N5.6, SP-24): partida pe clientul unit si nota pe cel pastrat dau diferente numai pana la unire; diferenta furnizorului unit trece, cu
+        // explicatia ei, pe cel pastrat.
+        var (keptCustomer, keptSupplier) = (await NewPartner("Mega Retail Grup SA"), await NewPartner("Office Line Grup SRL"));
+        var split = sale with { EventId = Guid.NewGuid(), InvoiceId = 960_003, Number = "FV EXD 10242" };
+        await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(split, Ct));
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SalesInvoice(split with { PartnerId = keptCustomer }), Ct)))
+            .Posted);
+        var beforeMerge = await Send(new GetReconciliation(new DateOnly(2026, 11, 30)));
+        Assert.Equal([customer, keptCustomer], beforeMerge.Where(r => r.Area == 1).Select(r => r.KeyId).Order());
+        await MergePartners(keptCustomer, customer);
+        await MergePartners(keptSupplier, supplier);
+        var afterMerge = Assert.Single(await Send(new GetReconciliation(new DateOnly(2026, 11, 30))));
+        Assert.Equal((2, keptSupplier, "Office Line Grup SRL", "2108.00"), (afterMerge.Area, afterMerge.KeyId, afterMerge.KeyName, afterMerge.Difference));
+        Assert.Equal("FF OL 7802", Assert.Single(afterMerge.Explanations).DocumentNo);
+
         // Pasul RECONCILIATION al lui noiembrie esueaza si permite trecerea cu motiv.
         await Send(new CreateFiscalYear(2026));
         var november = (await Send(new GetAccountingPeriods())).Single(y => y.Year == 2026).Periods.Single(p => p.PeriodNo == 11);

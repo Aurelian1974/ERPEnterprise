@@ -6,6 +6,8 @@ using Erp.Finance.Application.Accounts;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Contracts.Periods;
 using Erp.Finance.Infrastructure.Periods;
+using Erp.Finance.Application.Settlement;
+using Erp.Finance.Contracts.Settlement;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -132,6 +134,33 @@ public sealed class PeriodCloseStepsIntegrationTests : BankTestBase, IClassFixtu
         var reconciliation = (await Send(new RunPeriodClose(march.Id))).Steps.Single(s => s.StepCode == "RECONCILIATION");
         Assert.Contains(reconciliation.Issues, i => i.Message.StartsWith("Avansuri spre decontare", StringComparison.Ordinal));
         Assert.Contains(reconciliation.Issues, i => i.Message.StartsWith("TVA neexigibilă", StringComparison.Ordinal));
+
+        // R123 (N5.6, SP-24): factura contata pe furnizorul unit si plata pe cel pastrat dau un sold 401 debitor fals numai pana la unire.
+        async Task<int> Supplier(string name) => await Scalar("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, @Name, 1, @FiscalCode, 0, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("RP-"), Name = name, FiscalCode = Unique("R") });
+        var (keptSupplier, mergedSupplier) = (await Supplier("Furnizor păstrat la închidere"), await Supplier("Furnizor unit la închidere"));
+        await Entry(journal, new DateOnly(2026, 3, 14), [new(a["462"], 1, "800"), new(a["401"], 2, "800", PartnerId: mergedSupplier)]);
+        await Entry(journal, new DateOnly(2026, 3, 15), [new(a["401"], 1, "800", PartnerId: keptSupplier), new(a["462"], 2, "800")]);
+        async Task<bool> Abnormal() => (await Send(new RunPeriodClose(march.Id))).Steps.Single(s => s.StepCode == "ABNORMAL_BALANCES").Issues
+            .Any(i => i.Message.Contains("la închidere", StringComparison.Ordinal));
+        Assert.True(await Abnormal());
+        await MergePartners(keptSupplier, mergedSupplier);
+        Assert.False(await Abnormal());
+
+        // TVA-ul neexigibil (zona 8) la fel: 4428 e pe partenerul pastrat (190, mai sus), iar partida cu TVA la incasare pe cel unit.
+        var mergedVat = await Supplier("Furnizor unit cu TVA la încasare");
+        var vatDay = new DateOnly(2026, 3, 12);
+        await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaFurnizorValidata(970_001, mergedVat, "FF TVI 1", vatDay, vatDay, "RON", 1m,
+            1190m, 1190m, 190m, 190m, true, false, null, false, [new InvoiceDueDate(vatDay.AddDays(30), 1190m)], null, null, EInvoiceStatus.ReceivedFromSpv, null)
+            { CompanyId = Database.CompanyId }, Ct));
+        async Task<IEnumerable<(int, string)>> PendingVat() => (await Send(new GetReconciliation(marchEnd))).Where(r => r.Area == 8).Select(r => (r.KeyId, r.Difference))
+            .OrderBy(r => r.KeyId);
+        Assert.Equal([(partner, "190.00"), (mergedVat, "-190.00")], await PendingVat());
+        await MergePartners(partner, mergedVat);
+        Assert.Empty(await PendingVat());
 
         // Reevaluarea: un sold in valuta pe 5124 cere reevaluarea validata a lunii; cu rularea validata pasul trece.
         await Execute("UPDATE fin.GlAccount SET CurrencyMode = 1 WHERE Id = @Id", new { Id = a["5124"] });

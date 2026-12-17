@@ -285,6 +285,36 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
         Assert.Equal(BankLineMatchStatus.Unmatched, lines[1].MatchStatus);
     }
 
+    /// <summary>R123 (N5.6, SP-24): incasarea clientului pastrat se potriveste pe factura, efectul si OP-ul ramase pe cel unit.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.6")]
+    public async Task After_a_merge_the_statement_lines_of_the_kept_partner_match_the_documents_of_the_merged_one()
+    {
+        Permissions.Add(FinancePermissions.CommercialPaperManage);
+        var (account, iban) = await NewBank();
+        var (kept, _, keptIban) = await Partner();
+        var (merged, mergedAccount, _) = await Partner();
+        var number = $"FV-{Random.Shared.Next(100_000, 999_999)}";
+        var invoice = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(NewInvoice(merged, number, 1190m), Ct));
+        var paper = await Send(new RegisterCommercialPaper(merged, PaperDirection.Received, PaperKind.Cheque, Unique("CEC"), "7700200", "BRD", null, "2500", "RON",
+            Day.AddDays(-20), Day.AddDays(-3), null, []));
+        var order = await ValidatedOrder(account, merged, mergedAccount, "3000");
+        await MergePartners(kept, merged);
+
+        var lines = await ImportAndMatch(account, iban, 10_000m,
+            new TestEntry(Day, 1190m, Unique("U1"), "Client", keptIban, $"Plata {number}"),
+            new TestEntry(Day, 2500m, Unique("U2"), "Client", keptIban, "incasare cec"),
+            new TestEntry(Day, -1000m, Unique("U3"), "Partener", keptIban, "avans partial"));
+
+        Assert.Equal((BankLineMatchStatus.Validated, kept), (lines[0].MatchStatus, lines[0].PartnerId));
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = invoice }));
+        Assert.Equal((BankLineMatchStatus.Explained, kept), (lines[1].MatchStatus, lines[1].PartnerId));
+        await Send(new ValidateBankStatementLines([new BankLineVersion(lines[1].Id, lines[1].RowVersion)]));
+        Assert.Equal(PaperStatus.Collected, (PaperStatus)await Query<byte>("SELECT Status FROM fin.CommercialPaper WHERE Id = @Id", new { paper.Id }));
+        Assert.Equal(BankLineMatchStatus.Proposed, lines[2].MatchStatus);
+        Assert.Equal(order.Id, Assert.Single((await Send(new GetBankStatementLine(lines[2].Id))).Suggestions).PaymentOrderId);
+    }
+
     [Fact]
     [Trait("Criteriu", "02.02-F2-3a")]
     public async Task A_cheque_collected_on_the_statement_is_explained_validated_and_reverted_with_the_line()

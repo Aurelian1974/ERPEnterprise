@@ -8,6 +8,7 @@ BEGIN
     -- Istoricul de plata pe intervale de intarziere (F5 3.4), pe client si pe firma (PartnerId NULL), dintr-o singura trecere pe seturi:
     -- alocarile active ale facturilor de client pe plati din ultimele @HistoryMonths luni; zilele de intarziere = data alocarii - scadenta,
     -- suma = valoarea in lei a facturii stinse. Randurile vechi se inlocuiesc.
+    -- Pe clientul efectiv (N5.6, SP-24): facturile celor uniti intra in istoricul celui pastrat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -17,9 +18,10 @@ BEGIN
     CREATE TABLE #Paid (PartnerId int NOT NULL, OpenItemId bigint NOT NULL, DaysLate int NOT NULL, AmountRon decimal(19,2) NOT NULL, BucketId int NOT NULL);
 
     INSERT INTO #Paid (PartnerId, OpenItemId, DaysLate, AmountRon, BucketId)
-    SELECT i.PartnerId, i.Id, d.DaysLate, a.AmountRonDebit, b.Id
+    SELECT COALESCE(e.EffectivePartnerId, i.PartnerId), i.Id, d.DaysLate, a.AmountRonDebit, b.Id
     FROM fin.Allocation AS a
     JOIN fin.OpenItem AS i ON i.Id = a.DebitOpenItemId
+    LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = i.PartnerId
     JOIN fin.OpenItem AS p ON p.Id = a.CreditOpenItemId
     CROSS APPLY (SELECT DATEDIFF(DAY, i.DueDate, a.AllocationDate) AS DaysLate) AS d
     CROSS APPLY (SELECT TOP (1) x.Id FROM fin.PaymentDelayBucket AS x

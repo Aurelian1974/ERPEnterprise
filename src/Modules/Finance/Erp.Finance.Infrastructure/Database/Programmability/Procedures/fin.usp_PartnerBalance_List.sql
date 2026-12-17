@@ -68,10 +68,11 @@ BEGIN
     DECLARE @VatCollected decimal(19,2), @VatDeductible decimal(19,2);
     SELECT @VatCollected = ISNULL(SUM(CASE WHEN o.Role = 1 THEN v.Remaining END), 0), @VatDeductible = ISNULL(SUM(CASE WHEN o.Role = 2 THEN v.Remaining END), 0)
     FROM fin.OpenItem AS o
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     CROSS APPLY (SELECT ABS(o.VatAmountRon) - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e
                                                       WHERE e.OpenItemId = o.Id AND e.ExigibilityDate <= @AsOf), 0) AS Remaining) AS v
     WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.DocumentDate <= @AsOf
-      AND (@PartnerIds IS NULL OR (o.Role = 1 AND o.PartnerId IN (SELECT PartnerId FROM @Visible)));
+      AND (@PartnerIds IS NULL OR (o.Role = 1 AND COALESCE(pe.EffectivePartnerId, o.PartnerId) IN (SELECT PartnerId FROM @Visible)));
 
     SELECT ISNULL(SUM(CASE WHEN Role = 1 AND BalanceRon > 0 THEN BalanceRon END), 0) AS ReceivablesRon,
         SUM(CASE WHEN Role = 1 AND BalanceRon > 0 THEN 1 ELSE 0 END) AS CustomersWithBalance,

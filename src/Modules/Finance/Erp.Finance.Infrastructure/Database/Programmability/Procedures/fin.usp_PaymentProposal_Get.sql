@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PaymentProposal_Get
 AS
 BEGIN
     -- Fisa propunerii (macheta f5-01): antetul, liniile cu furnizorul si contul, aprobarile (toate trimiterile) si cel mai mare rand propus.
+    -- Furnizorul liniei e cel efectiv (N5.6, SP-24): OP-urile se genereaza pe el.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -16,13 +17,14 @@ BEGIN
     LEFT JOIN core.[User] AS uc ON uc.Id = pp.CreatedBy
     WHERE pp.Id = @Id AND pp.CompanyId = @CompanyId;
 
-    SELECT l.Id, l.LineNumber, l.OpenItemId, o.DocumentNo, l.PartnerId, p.Name AS PartnerName, l.DueDate, l.CurrencyCode, l.OpenAmount, l.ProposedAmount,
+    SELECT l.Id, l.LineNumber, l.OpenItemId, o.DocumentNo, p.Id AS PartnerId, p.Name AS PartnerName, l.DueDate, l.CurrencyCode, l.OpenAmount, l.ProposedAmount,
         l.ProposedAmountRon, l.TreasuryAccountId, ta.Code AS TreasuryAccountCode, ta.CurrencyCode AS TreasuryCurrencyCode, l.Priority, l.Warnings, l.LineStatus,
         l.RejectReason, l.PaymentOrderId, po.Number AS PaymentOrderNumber
     FROM fin.PaymentProposalLine AS l
     JOIN fin.PaymentProposal AS pp ON pp.Id = l.PaymentProposalId
     JOIN fin.OpenItem AS o ON o.Id = l.OpenItemId
-    JOIN core.Partner AS p ON p.Id = l.PartnerId
+    LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = l.PartnerId
+    JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, l.PartnerId)
     JOIN fin.TreasuryAccount AS ta ON ta.Id = l.TreasuryAccountId
     LEFT JOIN fin.PaymentOrder AS po ON po.Id = l.PaymentOrderId
     WHERE l.PaymentProposalId = @Id AND pp.CompanyId = @CompanyId

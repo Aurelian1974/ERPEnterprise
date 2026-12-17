@@ -11,7 +11,7 @@ BEGIN
     -- blocarea in ordinea Id-urilor), intoarse in ordinea FIFO: scadenta, data documentului, Id. @Ids (lista JSON) restrange la partidele date
     -- (facturile indicate), oricare ar fi moneda sau partea, ca apelantul sa poata explica refuzul. SpvExempt: furnizor din afara Romaniei
     -- sau persoana fizica (F3 3.8).
-    -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers).
+    -- Pe partenerul efectiv (N5.6): partidele partenerului si ale celor unite in el (core.fn_PartnerMembers); scutirea SPV e a celui efectiv.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,6 +29,7 @@ BEGIN
         CAST(CASE WHEN o.IndexCurrencyCode IS NULL THEN 0 ELSE 1 END AS bit) AS IsIndexed
     FROM @Locked AS l
     JOIN fin.OpenItem AS o ON o.Id = l.Id
-    JOIN core.Partner AS p ON p.Id = o.PartnerId
+    LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
+    JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, o.PartnerId)
     ORDER BY o.DueDate, o.DocumentDate, o.Id;
 END;

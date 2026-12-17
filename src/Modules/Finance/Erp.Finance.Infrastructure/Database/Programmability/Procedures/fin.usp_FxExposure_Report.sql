@@ -6,7 +6,7 @@ AS
 BEGIN
     -- Pozitia valutara la o data (F4 10; macheta f4-03): elementele in valuta cu suma in moneda lor (cu semnul: active +, pasive −) si
     -- valoarea contabila in lei. Category: 1 conturi si case, 2 creante, 3 efecte comerciale, 4 datorii. Facturile in lei indexate intra in
-    -- valuta de referinta. Avansurile doar cu @IncludeAdvances.
+    -- valuta de referinta. Avansurile doar cu @IncludeAdvances. Numele e al partenerului efectiv (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,7 +26,8 @@ BEGIN
                       ELSE ROUND(o.IndexedAmount * (o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)) / o.Amount, 2) END AS ForeignAsOf,
                  o.OpenAmountRon + ISNULL(d.Ron, 0) - ISNULL(c.Ron, 0) AS Carrying
           FROM fin.OpenItem AS o
-          JOIN core.Partner AS p ON p.Id = o.PartnerId
+          LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
+          JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, o.PartnerId)
           OUTER APPLY (SELECT SUM(a.DebitAmount) AS Amount, SUM(a.AmountRonDebit) AS Ron FROM fin.Allocation AS a
                        WHERE a.DebitOpenItemId = o.Id AND a.Status = 1 AND a.AllocationDate > @AsOf) AS d
           OUTER APPLY (SELECT SUM(a.CreditAmount) AS Amount, SUM(a.AmountRonCredit) AS Ron FROM fin.Allocation AS a
