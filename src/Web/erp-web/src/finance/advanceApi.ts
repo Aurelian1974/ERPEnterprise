@@ -10,6 +10,7 @@ export type AdvanceLookups = components['schemas']['AdvanceLookupsDto'];
 export type CreateAdvance = components['schemas']['CreateCashAdvance'];
 export type ExpenseReportPage = components['schemas']['ExpenseReportPageDto'];
 export type ExpenseReportDetail = components['schemas']['ExpenseReportDetailDto'];
+export type ExpenseReportInvoice = components['schemas']['ExpenseReportInvoiceDto'];
 export type SaveExpenseReport = components['schemas']['SaveExpenseReport'];
 
 /** Scopul avansului (F1 3.5). */
@@ -87,6 +88,11 @@ export function useExpenseReport(id: number | undefined) {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/expense-reports/{id}', { params: { path: { id: id ?? 0 } }, signal })),
     enabled: id !== undefined,
   });
+}
+
+/** Facturile de furnizor validate și neplătite integral, pentru linia „Factură pe firmă” a decontului (F1 3.7 regula 1). */
+export async function searchReportInvoices(text: string): Promise<ExpenseReportInvoice[]> {
+  return unwrap(await api.GET('/api/finance/expense-reports/supplier-invoices', { params: { query: text === '' ? {} : { Search: text } } }));
 }
 
 export const advanceApi = {

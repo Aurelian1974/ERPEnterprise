@@ -3317,6 +3317,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/expense-reports/supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchExpenseReportInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/expense-reports/{id}/receipts": {
         parameters: {
             query?: never;
@@ -28657,6 +28673,16 @@ export interface components {
             returnedByName: null | string;
             returnReason: null | string;
         };
+        ExpenseReportInvoiceDto: {
+            /** Format: int32 */
+            id: number;
+            documentNo: string;
+            /** Format: date */
+            documentDate: string;
+            supplierName: string;
+            currencyCode: string;
+            openAmount: string;
+        };
         ExpenseReportItemDto: {
             /** Format: int32 */
             id: number;
@@ -28700,6 +28726,8 @@ export interface components {
             note: null | string;
             /** @default 100.00 */
             vatDeductionPercent: string;
+            supplierInvoiceNo?: null | string;
+            supplierName?: null | string;
         };
         ExpenseReportLineInput: {
             /** Format: int32 */
@@ -59657,6 +59685,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchExpenseReportInvoices: {
+        parameters: {
+            query?: {
+                Search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseReportInvoiceDto"][];
                 };
             };
             /** @description Bad Request */

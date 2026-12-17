@@ -15529,6 +15529,78 @@
         }
       }
     },
+    "/api/finance/expense-reports/supplier-invoices": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "SearchExpenseReportInvoices",
+        "parameters": [
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExpenseReportInvoiceDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/finance/expense-reports/{id}/receipts": {
       "get": {
         "tags": [
@@ -129985,6 +130057,39 @@
           }
         }
       },
+      "ExpenseReportInvoiceDto": {
+        "required": [
+          "id",
+          "documentNo",
+          "documentDate",
+          "supplierName",
+          "currencyCode",
+          "openAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "documentNo": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "openAmount": {
+            "type": "string"
+          }
+        }
+      },
       "ExpenseReportItemDto": {
         "required": [
           "id",
@@ -130161,6 +130266,18 @@
           "vatDeductionPercent": {
             "type": "string",
             "default": "100.00"
+          },
+          "supplierInvoiceNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

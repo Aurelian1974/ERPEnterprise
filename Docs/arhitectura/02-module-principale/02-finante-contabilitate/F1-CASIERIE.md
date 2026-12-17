@@ -186,7 +186,7 @@ Reguli de calcul:
 
 Reguli:
 
-1. **Factura pe numele firmei** (inclusiv cele primite prin e-Factura) se înregistrează ca factură de furnizor în Achiziții; linia decontului o referă, iar F3 va stinge datoria față de furnizor din avansul angajatului (plată prin angajat). Decontul nu dublează factura. La salvare și la validare, factura se verifică prin `ISupplierInvoiceDirectory` (contractul Achizițiilor) că e a firmei curente, altfel `FIN_INVALID_REFERENCE`; fără modulul Achiziții, decontul nu poate avea factură.
+1. **Factura pe numele firmei** (inclusiv cele primite prin e-Factura) se înregistrează ca factură de furnizor în Achiziții; linia decontului o referă, iar F3 va stinge datoria față de furnizor din avansul angajatului (plată prin angajat). Decontul nu dublează factura. La salvare și la validare, factura se verifică prin `ISupplierInvoiceDirectory` (contractul Achizițiilor) că e a firmei curente, altfel `FIN_INVALID_REFERENCE`; fără modulul Achiziții, decontul nu poate avea factură. În ecran se alege dintre facturile validate în Achiziții care mai au rest de plată (`SearchExpenseReportInvoices`, după partida F3); suma propusă e restul, iar TVA-ul nu se mai introduce. Decontul poate fi salvat, trimis și aprobat cu o factură încă nevalidată, dar validarea lui o refuză (`FIN_EXPENSE_REPORT_INVOICE_NOT_POSTED`), la fel ca pe cea fără rest de plată (`FIN_EXPENSE_REPORT_INVOICE_SETTLED`).
 2. **Bonul fiscal fără factură** rămâne cheltuială justificată direct în decont (TVA dedus doar dacă bonul îndeplinește condițiile de factură simplificată; setare per tip de cheltuială).
 3. **Diurna**: suma pe zi și plafonul neimpozabil se iau din `ExpenseType` (cu dată de vigoare); partea impozabilă se transmite către HR prin eveniment (5.1), pentru calculul salarial.
 4. Diferența se închide printr-o dispoziție de încasare (restituire) sau de plată (diferență de plătit), generate din decont ca ciorne și validate de casier.
@@ -342,7 +342,7 @@ public interface ICashAdvanceQueries
 }
 ```
 
-Comenzile interne F1 (nu sunt în `.Contracts`; `NET-02`, `NET-04`, `NET-05`): `CreateTreasuryAccount`, `UpdateTreasuryAccount`, `AssignCashier`, `SaveCashDocument`, `ValidateCashDocument`, `ReverseCashDocument`, `CloseCashDay`, `ReopenCashDay`, `CreateCashAdvance`, `SaveExpenseReport`, `SubmitExpenseReport`, `ApproveExpenseReport`, `RejectExpenseReport`, `WithdrawExpenseReport`, `ValidateExpenseReport`, `SaveCashLimitRule`.
+Comenzile interne F1 (nu sunt în `.Contracts`; `NET-02`, `NET-04`, `NET-05`): `CreateTreasuryAccount`, `UpdateTreasuryAccount`, `AssignCashier`, `SaveCashDocument`, `ValidateCashDocument`, `ReverseCashDocument`, `CloseCashDay`, `ReopenCashDay`, `CreateCashAdvance`, `SearchExpenseReportInvoices`, `SaveExpenseReport`, `SubmitExpenseReport`, `ApproveExpenseReport`, `RejectExpenseReport`, `WithdrawExpenseReport`, `ValidateExpenseReport`, `SaveCashLimitRule`.
 
 Exemplu, după șablonul din Bune practici 4.5:
 
@@ -573,6 +573,8 @@ Coduri de eroare. Plaja modulului e `51000–51999` (`SP-04`); o împart pe sub-
 | 51018 | `FIN_ADVANCE_OVERDUE_UNCONFIRMED` | 409 | Angajatul are un avans nedecontat după termen, iar avertizarea nu a fost confirmată |
 | 51019 | `FIN_EXPENSE_REPORT_SELF_APPROVAL` | 403 | Aprobarea propriului decont, cu separarea sarcinilor activă |
 | 51020 | `FIN_EXPENSE_REPORT_ADVANCE_MISMATCH` | 409 | Decontul referă un avans al altui angajat sau deja decontat |
+| — | `FIN_EXPENSE_REPORT_INVOICE_NOT_POSTED` | 409 | Validarea unui decont cu o factură de furnizor nevalidată în Achiziții sau încă nepreluată de F3 (din C#, 17.12.2026) |
+| — | `FIN_EXPENSE_REPORT_INVOICE_SETTLED` | 409 | Validarea unui decont cu o factură de furnizor fără rest de plată (din C#, 17.12.2026) |
 | — | `FIN_CASH_LINE_ACCOUNT_REQUIRED` | 409 | Validarea unei linii fără cont contabil, pe un tip de operațiune fără cont corespondent (din C#, 30.11.2026) |
 
 Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`SP-21` și `MIG-01`–`MIG-07`. `CashDocument` folosește `int` (antet), liniile și jurnalul de verificări `bigint` (`SQL-13`). Abateri: niciuna.

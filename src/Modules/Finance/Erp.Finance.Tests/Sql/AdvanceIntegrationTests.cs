@@ -280,6 +280,88 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
 
     [Fact]
     [Trait("Criteriu", "02.02-F1-3.7")]
+    public async Task An_expense_report_with_an_invoice_that_is_not_validated_or_has_nothing_left_to_pay_is_not_validated()
+    {
+        var cash = await CashWithMoney();
+        var employee = await NewEmployee("Lia");
+        var type = await Query<int>("SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE'");
+        var invoiceId = Interlocked.Increment(ref invoiceSequence);
+        companyInvoices.Add(invoiceId);
+        async Task<(int Id, byte[] Version)> Approved(params string[] amounts)
+        {
+            var saved = await Send(new SaveExpenseReport(null, employee, null, Day, null,
+                [.. amounts.Select(a => new ExpenseReportLineInput(type, JustificationKind.CompanyInvoice, $"FF-{invoiceId}", Day, null, invoiceId, a, "0",
+                    null, null, null, null))], null), Database.AccountantId);
+            var submitted = await Send(new SubmitExpenseReport(saved.Id, (await Send(new GetExpenseReport(saved.Id))).RowVersion), Database.AccountantId);
+            return (saved.Id, (await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.CashierId)).RowVersion);
+        }
+
+        Task<IReadOnlyList<ExpenseReportInvoiceDto>> Search(string? text, int? company = null) =>
+            Send(new SearchExpenseReportInvoices(text), Database.AccountantId, company);
+
+        // Factura e a firmei, dar nevalidata in Achizitii: nu are partida, deci nu se poate alege, iar decontul nu se valideaza si nu ramane nimic inregistrat.
+        var (id, version) = await Approved("150", "250");
+        Assert.Empty(await Search($"FF-{invoiceId}"));
+        Assert.All((await Send(new GetExpenseReport(id))).Lines, l => Assert.Equal((invoiceId, null), (l.SupplierInvoiceId!.Value, l.SupplierInvoiceNo)));
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateExpenseReport(id, version, cash)));
+        Assert.Equal(("FIN_EXPENSE_REPORT_INVOICE_NOT_POSTED", ErpErrorKind.Conflict), (refused.Code, refused.Kind));
+        Assert.Contains($"FF-{invoiceId}", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(((byte)3, null), await Query<(byte, string?)>("SELECT Status, Number FROM fin.ExpenseReport WHERE Id = @id", new { id }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%DecontCheltuieliValidat' AND Payload LIKE @Pattern",
+            new { Pattern = $"%\"expenseReportId\":{id},%" }));
+
+        // Validata in Achizitii, factura se gaseste dupa numar (si cu litere mici) si dupa furnizor, numai in firma ei; acelasi decont se valideaza.
+        var item = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaFurnizorValidata(invoiceId,
+            Database.LegalPartnerId, $"FF-{invoiceId}", Day, Day, "RON", 1m, 400m, 400m, 0, 0, false, false, null, false, [new InvoiceDueDate(Day.AddDays(30), 400m)],
+            null, null, EInvoiceStatus.ReceivedFromSpv, null), Ct));
+        var found = Assert.Single(await Search($"ff-{invoiceId}"));
+        Assert.Equal((invoiceId, $"FF-{invoiceId}", Day, "RON", "400.00"), (found.Id, found.DocumentNo, found.DocumentDate, found.CurrencyCode, found.OpenAmount));
+        Assert.Contains(await Search("agro nord distributie"), i => i.Id == invoiceId);
+        Assert.DoesNotContain(await Search(null, Database.OtherCompanyId), i => i.Id == invoiceId);
+        Assert.All((await Send(new GetExpenseReport(id))).Lines,
+            l => Assert.Equal(($"FF-{invoiceId}", found.SupplierName), (l.SupplierInvoiceNo, l.SupplierName)));
+
+        // Aceeasi factura pe doua linii: a doua nu mai are ce stinge, iar mesajul spune care e; sumele care incap in rest se valideaza.
+        var (twice, twiceVersion) = await Approved("400", "400");
+        var tooMuch = await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateExpenseReport(twice, twiceVersion, cash)));
+        Assert.Equal("FIN_EXPENSE_REPORT_INVOICE_SETTLED", tooMuch.Code);
+        Assert.StartsWith("Linia 2:", tooMuch.Message, StringComparison.Ordinal);
+        Assert.Equal(((byte)3, null), await Query<(byte, string?)>("SELECT Status, Number FROM fin.ExpenseReport WHERE Id = @twice", new { twice }));
+        Assert.Equal(-400m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @item", new { item }));
+
+        // Furnizorul unit in altul (N5.6): factura se gaseste si se arata la partenerul pastrat, iar decontul o stinge.
+        var kept = await Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Păstrat Unic SRL', 1, @Code, 0, 1, 1, N'Str. Gării 1', N'Suceava', N'SV', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("PU") });
+        await Query<int>("UPDATE core.Partner SET MergedIntoId = @kept, IsActive = 0 WHERE Id = @Id; SELECT 1;", new { kept, Id = Database.LegalPartnerId });
+        try
+        {
+            Assert.Equal("Păstrat Unic SRL", (await Search("pastrat unic")).Single(i => i.Id == invoiceId).SupplierName);
+            Assert.All((await Send(new GetExpenseReport(id))).Lines, l => Assert.Equal("Păstrat Unic SRL", l.SupplierName));
+            await Send(new ValidateExpenseReport(id, version, cash));
+        }
+        finally
+        {
+            await Query<int>("UPDATE core.Partner SET MergedIntoId = NULL, IsActive = 1 WHERE Id = @Id; SELECT 1;", new { Id = Database.LegalPartnerId });
+        }
+
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @item", new { item }));
+
+        // Platita deja, factura nu se mai alege, iar al doilea decont pe ea e refuzat.
+        Assert.Empty(await Search($"FF-{invoiceId}"));
+        var (second, secondVersion) = await Approved("400");
+        Assert.Equal("FIN_EXPENSE_REPORT_INVOICE_SETTLED",
+            (await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateExpenseReport(second, secondVersion, cash)))).Code);
+
+        // Alegerea facturii o are numai cine intocmeste decontul.
+        Permissions.Remove(FinancePermissions.ExpenseReportCreate);
+        Assert.Equal("CORE_FORBIDDEN", (await Assert.ThrowsAsync<ErpException>(() => Search(null))).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-3.7")]
     public async Task An_expense_report_refuses_the_invoice_and_the_dimensions_of_another_company()
     {
         var employee = await NewEmployee("Ioana");

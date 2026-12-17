@@ -111,6 +111,8 @@ public static class FinanceApiRegistration
             .WithName("GetExpenseReports").Produces<ExpenseReportPageDto>().Problems();
         finance.MapGet("/expense-reports/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetExpenseReport(id), ct))
             .WithName("GetExpenseReport").Produces<ExpenseReportDetailDto>().Problems();
+        finance.MapGet("/expense-reports/supplier-invoices", ([AsParameters] SearchExpenseReportInvoices query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchExpenseReportInvoices").Produces<IReadOnlyList<ExpenseReportInvoiceDto>>().Problems();
         finance.MapPost("/expense-reports", (SaveExpenseReport body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
             .WithName("CreateExpenseReport").Saves();
         finance.MapPut("/expense-reports/{id:int}", (int id, SaveExpenseReport body, ISender sender, CancellationToken ct) =>

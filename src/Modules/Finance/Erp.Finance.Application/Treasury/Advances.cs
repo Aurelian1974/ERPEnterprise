@@ -36,7 +36,13 @@ public sealed record ExpenseReportPageDto(IReadOnlyList<ExpenseReportItemDto> Re
 public sealed record ExpenseReportLineDto(long Id, short LineNumber, int ExpenseTypeId, string ExpenseTypeCode, string ExpenseTypeName, bool IsPerDiem,
     JustificationKind JustificationKind, string? DocumentNo, DateOnly? DocumentDate, string? SupplierFiscalCode, int? SupplierInvoiceId, string Amount,
     string VatAmount, int? CostCenterId, int? ProjectId, string? Days, string? DailyAmount, string? NonTaxableAmount, string? TaxableAmount, string? Note,
-    string VatDeductionPercent = "100.00");
+    string VatDeductionPercent = "100.00", string? SupplierInvoiceNo = null, string? SupplierName = null);
+
+/// <summary>O factura de furnizor validata, cu rest de plata, care se poate alege pe linia decontului (F1 3.7 regula 1).</summary>
+public sealed record ExpenseReportInvoiceDto(int Id, string DocumentNo, DateOnly DocumentDate, string SupplierName, string CurrencyCode, string OpenAmount);
+
+/// <summary>Partida facturii de pe linia decontului: furnizorul, numarul si restul de plata (pozitiv), in moneda facturii.</summary>
+public sealed record ExpenseReportInvoiceItem(int PartnerId, string DocumentNo, decimal OpenAmount);
 
 /// <summary>Decontul de cheltuieli (macheta f1-06): avansul, totalul justificat, diferenta, aprobarea si dispozitia diferentei.</summary>
 public sealed record ExpenseReportDetailDto(int Id, int EmployeeId, string EmployeeName, int? CashAdvanceId, string? AdvanceGranted, string? Number,
@@ -78,8 +84,11 @@ public interface IAdvanceStore
 
     Task<int> GetOperationTypeIdAsync(string code, CancellationToken ct);
 
-    /// <summary>Furnizorii facturilor din Achizitii indicate pe liniile decontului (dupa partida facturii).</summary>
-    Task<IReadOnlyDictionary<int, int>> SupplierPartnersAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct);
+    /// <summary>Partidele facturilor din Achizitii indicate pe liniile decontului; factura nevalidata nu are partida, deci lipseste.</summary>
+    Task<IReadOnlyDictionary<int, ExpenseReportInvoiceItem>> SupplierInvoicesAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct);
+
+    /// <summary>Facturile de furnizor validate si neplatite integral ale firmei, pentru alegerea de pe linia decontului.</summary>
+    Task<IReadOnlyList<ExpenseReportInvoiceDto>> SearchInvoicesAsync(int companyId, string? search, CancellationToken ct);
 
     Task<FinanceSaved> SaveReportAsync(ExpenseReportRecord report, int userId, CancellationToken ct);
 
@@ -244,6 +253,23 @@ internal sealed class GetExpenseReportHandler(IAdvanceStore store, ICurrentConte
     }
 }
 
+/// <summary>Facturile care se pot alege pe linia „Factura pe firma” (F1 3.7 regula 1); le cere numai cine intocmeste decontul.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+public sealed record SearchExpenseReportInvoices(string? Search = null) : IQuery<IReadOnlyList<ExpenseReportInvoiceDto>>;
+
+internal sealed class SearchExpenseReportInvoicesValidator : AbstractValidator<SearchExpenseReportInvoices>
+{
+    public SearchExpenseReportInvoicesValidator() => RuleFor(x => x.Search).MaximumLength(100);
+}
+
+internal sealed class SearchExpenseReportInvoicesHandler(IAdvanceStore store, ICurrentContext context)
+    : IQueryHandler<SearchExpenseReportInvoices, IReadOnlyList<ExpenseReportInvoiceDto>>
+{
+    public Task<IReadOnlyList<ExpenseReportInvoiceDto>> Handle(SearchExpenseReportInvoices request, CancellationToken cancellationToken) =>
+        store.SearchInvoicesAsync(context.CompanyId, string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim(), cancellationToken);
+}
+
 internal static class ExpenseReports
 {
     public const string DocumentType = "Finance.ExpenseReport";
@@ -261,6 +287,38 @@ internal static class ExpenseReports
         {
             throw new ErpException(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden, "Nu aveți dreptul să vedeți deconturile de cheltuieli.");
         }
+    }
+
+    /// <summary>
+    /// Partidele facturilor de pe linii, la validarea decontului (R119): factura nevalidata in Achizitii nu are partida, deci plata prin angajat nu ar avea
+    /// ce stinge si nota 401 = 542 ar pleca fara furnizor; cea fara rest de plata e deja platita. Amandoua opresc validarea.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<int, ExpenseReportInvoiceItem>> RequirePayableInvoicesAsync(IAdvanceStore store, int companyId,
+        IReadOnlyList<ExpenseReportLineDto> lines, CancellationToken ct)
+    {
+        var ids = lines.Select(l => l.SupplierInvoiceId).OfType<int>().Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<int, ExpenseReportInvoiceItem>();
+        }
+
+        var items = await store.SupplierInvoicesAsync(companyId, ids, ct).ConfigureAwait(false);
+        foreach (var line in lines.Where(l => l.SupplierInvoiceId is not null))
+        {
+            if (!items.TryGetValue(line.SupplierInvoiceId!.Value, out var item))
+            {
+                throw ErpException.Conflict("FIN_EXPENSE_REPORT_INVOICE_NOT_POSTED",
+                    $"Linia {line.LineNumber}: factura de furnizor{(line.DocumentNo is null ? "" : $" {line.DocumentNo}")} nu este validată în Achiziții. Validați întâi factura, apoi decontul; dacă ați validat-o chiar acum, reîncercați peste câteva momente.");
+            }
+
+            if (item.OpenAmount <= 0)
+            {
+                throw ErpException.Conflict("FIN_EXPENSE_REPORT_INVOICE_SETTLED",
+                    $"Linia {line.LineNumber}: factura de furnizor {item.DocumentNo} nu mai are rest de plată. Respingeți decontul și corectați linia.");
+            }
+        }
+
+        return items;
     }
 
     /// <summary>Facturile de furnizor ale liniilor sunt ale firmei curente (SP-25); fără modulul Achiziții, decontul nu poate avea factură.</summary>
@@ -443,7 +501,8 @@ public sealed record ExpenseReportValidatedDto(int Id, string? Number, string Di
 /// Valideaza decontul aprobat (F1 4.4 pasii 4–5): numarul din serie, suma justificata trecuta pe avans, DecontCheltuieliValidat in outbox
 /// (cu diurna impozabila pentru HR) si, pentru diferenta, ciorna pe casa aleasa: dispozitie de incasare „Restituire avans” cand angajatul
 /// restituie, dispozitie de plata „Diferenta de platit din decont” cand firma ii datoreaza. Validarea ei de casier inchide avansul.
-/// Liniile platite pe o factura de furnizor (Achizitii) devin plati prin angajat (F3, partida de tip 10) alocate pe factura, in tranzactia validarii.
+/// Liniile platite pe o factura de furnizor (Achizitii) devin plati prin angajat (F3, partida de tip 10) alocate pe factura, in tranzactia validarii;
+/// factura nevalidata sau fara rest de plata opreste validarea decontului.
 /// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.ExpenseReportValidate)]
@@ -471,6 +530,7 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
         // Un decont salvat inainte de verificarea de la salvare (R117) nu trimite in DecontCheltuieliValidat factura altei firme.
         await ExpenseReports.EnsureInvoicesOfCompanyAsync(invoices, context.CompanyId, report.Lines.Select(l => l.SupplierInvoiceId), cancellationToken)
             .ConfigureAwait(false);
+        var suppliers = await ExpenseReports.RequirePayableInvoicesAsync(store, context.CompanyId, report.Lines, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(context.CompanyId, "Finance.ExpenseReport", report.DocumentDate, cancellationToken).ConfigureAwait(false)).Formatted;
         var step = await store.TransitionAsync(context.CompanyId, report.Id, request.RowVersion, "Validate", number, true, context.UserId, cancellationToken)
             .ConfigureAwait(false);
@@ -488,30 +548,35 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
         }
 
         var taxable = report.Lines.Sum(l => Money.ParseOptional(l.TaxableAmount) ?? 0);
-        var invoiceIds = report.Lines.Where(l => l.SupplierInvoiceId is not null).Select(l => l.SupplierInvoiceId!.Value).Distinct().ToList();
-        var suppliers = invoiceIds.Count == 0 ? new Dictionary<int, int>()
-            : await store.SupplierPartnersAsync(context.CompanyId, invoiceIds, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new DecontCheltuieliValidat(report.Id, report.EmployeeId, report.CashAdvanceId, Money.ParseOptional(report.TotalJustified) ?? 0,
             step.Difference, taxable, report.Lines.Select(l => new DecontLinie(l.ExpenseTypeCode, Money.ParseOptional(l.Amount) ?? 0,
                 Money.ParseOptional(l.VatAmount) ?? 0, l.SupplierInvoiceId)
             {
-                SupplierPartnerId = l.SupplierInvoiceId is { } invoice && suppliers.TryGetValue(invoice, out var partner) ? partner : null,
+                SupplierPartnerId = l.SupplierInvoiceId is { } invoice ? suppliers[invoice].PartnerId : null,
                 SupplierFiscalCode = l.SupplierFiscalCode, DocumentNo = l.DocumentNo, DocumentDate = l.DocumentDate,
                 VatDeductionPercent = Money.ParseOptional(l.VatDeductionPercent) ?? 100m,
             }).ToList()) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
 
         // Plata prin angajat (F3 tabelul surselor, tip 10): datoria fata de furnizor scade cu suma platita de angajat, pe factura liniei; restul ramane nealocat.
+        var paid = new HashSet<int>();
         foreach (var line in report.Lines.Where(l => l.SupplierInvoiceId is not null))
         {
             var amount = Money.ParseOptional(line.Amount) ?? 0;
-            if (amount <= 0 || !suppliers.TryGetValue(line.SupplierInvoiceId!.Value, out var supplier))
+            if (amount <= 0)
             {
                 continue;
             }
 
+            // Aceeasi factura pe mai multe linii: restul se reciteste dupa plata liniei dinainte, oricare ar fi moneda facturii.
+            if (!paid.Add(line.SupplierInvoiceId!.Value))
+            {
+                await ExpenseReports.RequirePayableInvoicesAsync(store, context.CompanyId, [line], cancellationToken).ConfigureAwait(false);
+            }
+
             var invoice = await settlementStore.FindBySourceAsync(Contracts.Settlement.FacturaFurnizorValidata.DocumentType, line.SupplierInvoiceId.Value,
                 Contracts.Settlement.PartnerRole.Supplier, cancellationToken).ConfigureAwait(false);
-            await settlement.RegisterPaymentAsync(new Settlement.PaymentSettlementRequest(context.CompanyId, supplier, Contracts.Settlement.PartnerRole.Supplier,
+            await settlement.RegisterPaymentAsync(new Settlement.PaymentSettlementRequest(context.CompanyId, suppliers[line.SupplierInvoiceId.Value].PartnerId,
+                Contracts.Settlement.PartnerRole.Supplier,
                 ExpenseReports.DocumentType, report.Id, $"L{line.LineNumber}", number, report.DocumentDate, "RON", 1m, amount, amount, false,
                 invoice is { } id ? [new Settlement.SettlementTarget(id, null)] : [], true) { IsEmployeePayment = true, AllowFifo = false },
                 cancellationToken).ConfigureAwait(false);

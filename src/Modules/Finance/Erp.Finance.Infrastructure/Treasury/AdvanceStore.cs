@@ -54,10 +54,17 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
         session.Connection.QuerySingleAsync<int>(new CommandDefinition("SELECT Id FROM fin.TreasuryOperationType WHERE CodeKey = UPPER(@Code)",
             new { Code = code }, session.Transaction, cancellationToken: ct));
 
-    public async Task<IReadOnlyDictionary<int, int>> SupplierPartnersAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int InvoiceId, int PartnerId)>(new CommandDefinition("fin.usp_ExpenseReport_SupplierPartners",
+    public async Task<IReadOnlyDictionary<int, ExpenseReportInvoiceItem>> SupplierInvoicesAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(int InvoiceId, int PartnerId, string DocumentNo, decimal OpenAmount)>(new CommandDefinition("fin.usp_ExpenseReport_SupplierPartners",
             new { CompanyId = companyId, InvoiceIds = System.Text.Json.JsonSerializer.Serialize(invoiceIds) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).GroupBy(r => r.InvoiceId).ToDictionary(g => g.Key, g => g.First().PartnerId);
+            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+            .ToDictionary(r => r.InvoiceId, r => new ExpenseReportInvoiceItem(r.PartnerId, r.DocumentNo, r.OpenAmount));
+
+    public async Task<IReadOnlyList<ExpenseReportInvoiceDto>> SearchInvoicesAsync(int companyId, string? search, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(int Id, string DocumentNo, DateTime DocumentDate, string SupplierName, string CurrencyCode, decimal OpenAmount)>(
+            Proc("fin.usp_ExpenseReport_InvoiceSearch", new { CompanyId = companyId, Search = search }, ct)).ConfigureAwait(false))
+        .Select(r => new ExpenseReportInvoiceDto(r.Id, r.DocumentNo, DateOnly.FromDateTime(r.DocumentDate), r.SupplierName, r.CurrencyCode.Trim(),
+            Money.Format(r.OpenAmount))).ToList();
 
     public Task<FinanceSaved> SaveReportAsync(ExpenseReportRecord report, int userId, CancellationToken ct)
     {
@@ -100,7 +107,8 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
             l.ExpenseTypeCode, l.ExpenseTypeName, l.IsPerDiem, (JustificationKind)l.JustificationKind, l.DocumentNo, Day(l.DocumentDate), l.SupplierFiscalCode,
             l.SupplierInvoiceId, Money.Format(l.Amount), Money.Format(l.VatAmount), l.CostCenterId, l.ProjectId,
             l.Days?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), Money.Format(l.DailyAmount), Money.Format(l.NonTaxableAmount),
-            Money.Format(l.TaxableAmount), l.Note, Money.Format(l.VatDeductionPercent))).ToList();
+            Money.Format(l.TaxableAmount), l.Note, Money.Format(l.VatDeductionPercent),
+            l.SupplierInvoiceNo, l.SupplierName)).ToList();
         return new ExpenseReportDetailDto(h.Id, h.EmployeeId, h.EmployeeName, h.CashAdvanceId, Money.Format(h.AdvanceGranted), h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.CurrencyCode.Trim(), Money.Format(h.TotalJustified), Money.Format(h.AdvanceAmount), Money.Format(h.Difference),
             h.Description, (ExpenseReportStatus)h.Status, h.CreatedBy, h.CreatedByName, DateTime.SpecifyKind(h.CreatedAt, DateTimeKind.Utc),
@@ -152,7 +160,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     private sealed record ReportLineRow(long Id, short LineNumber, int ExpenseTypeId, string ExpenseTypeCode, string ExpenseTypeName, bool IsPerDiem,
         byte JustificationKind, string? DocumentNo, DateTime? DocumentDate, string? SupplierFiscalCode, int? SupplierInvoiceId, decimal Amount, decimal VatAmount,
         int? CostCenterId, int? ProjectId, decimal? Days, decimal? DailyAmount, decimal? NonTaxableAmount, decimal? TaxableAmount, string? Note,
-        decimal VatDeductionPercent);
+        decimal VatDeductionPercent, string? SupplierInvoiceNo, string? SupplierName);
 
     private sealed record StepRow(int Id, string? Number, byte Status, decimal Difference, int? CashAdvanceId, byte[] RowVersion);
 }

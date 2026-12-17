@@ -29,6 +29,7 @@ import { documentPath } from './CashDeskPage';
 import { formatDateTime, todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ExpenseReceipts } from './ExpenseReceipts';
+import { ReportInvoiceCell } from './ReportInvoiceCell';
 
 const amount = z
   .string()
@@ -42,6 +43,8 @@ const lineSchema = z.object({
     .refine((v) => v !== null, t('common.required')),
   justificationKind: z.number(),
   documentNo: z.string().trim(),
+  supplierInvoiceId: z.number().nullable(),
+  supplierInvoiceLabel: z.string(),
   amount,
   vatAmount: amount,
   days: z.string().trim(),
@@ -61,9 +64,21 @@ const schema = z.object({
 });
 type Input = z.input<typeof schema>;
 type Values = z.output<typeof schema>;
-const emptyLine = { expenseTypeId: null, justificationKind: Justification.Receipt, documentNo: '', amount: '', vatAmount: '', days: '' };
+const emptyLine = {
+  expenseTypeId: null,
+  justificationKind: Justification.Receipt,
+  documentNo: '',
+  supplierInvoiceId: null,
+  supplierInvoiceLabel: '',
+  amount: '',
+  vatAmount: '',
+  days: '',
+};
 
-/** Corpul salvării: diurna trimite zilele (suma o calculează serverul), celelalte linii suma și TVA-ul. */
+/**
+ * Corpul salvării: diurna trimite zilele (suma o calculează serverul), celelalte linii suma și TVA-ul. Linia „Factură pe firmă” cu factura aleasă nu are
+ * TVA propriu: el e deja în factura din Achiziții.
+ */
 export function toReportBody(values: Values, report: ExpenseReportDetail | undefined, perDiemTypes: ReadonlySet<number>) {
   return {
     id: report?.id ?? null,
@@ -74,15 +89,16 @@ export function toReportBody(values: Values, report: ExpenseReportDetail | undef
     description: values.description === '' ? null : values.description,
     lines: values.lines.map((l) => {
       const perDiem = l.expenseTypeId !== null && perDiemTypes.has(l.expenseTypeId);
+      const invoiceId = perDiem || l.justificationKind !== Justification.CompanyInvoice ? null : l.supplierInvoiceId;
       return {
         expenseTypeId: l.expenseTypeId ?? 0,
         justificationKind: perDiem ? Justification.PerDiem : l.justificationKind,
         documentNo: l.documentNo === '' ? null : l.documentNo,
         documentDate: null,
         supplierFiscalCode: null,
-        supplierInvoiceId: null,
+        supplierInvoiceId: invoiceId,
         amount: perDiem ? null : l.amount,
-        vatAmount: perDiem || l.vatAmount === '' ? null : l.vatAmount,
+        vatAmount: perDiem || invoiceId !== null || l.vatAmount === '' ? null : l.vatAmount,
         costCenterId: null,
         projectId: null,
         days: perDiem ? l.days.replace(',', '.') : null,
@@ -226,8 +242,10 @@ function ReportForm({
             description: report.description ?? '',
             lines: report.lines.map((l) => ({
               expenseTypeId: l.expenseTypeId,
-              justificationKind: l.justificationKind,
+              justificationKind: l.supplierInvoiceId == null ? l.justificationKind : Justification.CompanyInvoice,
               documentNo: l.documentNo ?? '',
+              supplierInvoiceId: l.supplierInvoiceId ?? null,
+              supplierInvoiceLabel: [l.supplierInvoiceNo ?? l.documentNo, l.supplierName].filter(Boolean).join(' · '),
               amount: l.isPerDiem ? '' : l.amount.replace('.', ','),
               vatAmount: l.isPerDiem ? '' : l.vatAmount.replace('.', ','),
               days: l.days ?? '',
@@ -368,6 +386,8 @@ function ReportForm({
             {lines.map((line, index) => {
               const perDiem = watched[index]?.expenseTypeId != null && perDiemTypes.has(watched[index].expenseTypeId);
               const saved = report?.lines[index];
+              const isInvoice = !perDiem && watched[index]?.justificationKind === Justification.CompanyInvoice;
+              const invoiceId = isInvoice ? (watched[index]?.supplierInvoiceId ?? null) : null;
               return (
                 <tr key={line.id}>
                   <td>
@@ -395,7 +415,27 @@ function ReportForm({
                     )}
                   </td>
                   <td>
-                    <TextField control={form.control} name={`lines.${index}.documentNo`} label={t('report.col.documentNo')} className="compact" />
+                    {isInvoice && (
+                      <ReportInvoiceCell
+                        selected={invoiceId === null ? undefined : { id: invoiceId, label: watched[index]?.supplierInvoiceLabel ?? '' }}
+                        notPosted={invoiceId !== null && report?.lines.some((l) => l.supplierInvoiceId === invoiceId && l.supplierInvoiceNo == null) === true}
+                        editable={draft && canCreate && user.modules.includes('Purchasing')}
+                        onPick={(invoice) => {
+                          const set = (field: 'documentNo' | 'supplierInvoiceLabel' | 'amount' | 'vatAmount', value: string) =>
+                            form.setValue(`lines.${index}.${field}`, value, { shouldDirty: true, shouldValidate: true });
+                          form.setValue(`lines.${index}.supplierInvoiceId`, invoice?.id ?? null, { shouldDirty: true });
+                          set('supplierInvoiceLabel', invoice === undefined ? '' : `${invoice.documentNo} · ${invoice.supplierName}`);
+                          set('vatAmount', '');
+                          if (invoice === undefined) return;
+                          set('documentNo', invoice.documentNo);
+                          // Decontul e în lei: restul unei facturi în valută nu se propune, iar suma facturii dinainte nu rămâne pe cea nouă.
+                          set('amount', invoice.currencyCode === 'RON' ? invoice.openAmount.replace('.', ',') : '');
+                        }}
+                      />
+                    )}
+                    {invoiceId === null && (
+                      <TextField control={form.control} name={`lines.${index}.documentNo`} label={t('report.col.documentNo')} className="compact" />
+                    )}
                   </td>
                   <td>
                     {perDiem ? (
@@ -414,7 +454,7 @@ function ReportForm({
                     )}
                   </td>
                   <td>
-                    {perDiem ? (
+                    {perDiem || invoiceId !== null ? (
                       t('common.none')
                     ) : (
                       <TextField control={form.control} name={`lines.${index}.vatAmount`} label={t('report.col.vat')} className="compact num" />
