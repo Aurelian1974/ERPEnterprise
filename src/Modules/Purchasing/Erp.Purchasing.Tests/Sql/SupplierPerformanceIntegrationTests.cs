@@ -117,6 +117,49 @@ public sealed class SupplierPerformanceIntegrationTests : ReceiptTestBase, IClas
                    (SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @rejected)
             """, new { Database.CompanyId, accepted, rejected }));
     }
+
+    /// <summary>R96: recalcularea ruleaza zilnic; propunerea respinsa revine numai cu alt termen declarat sau alt termen propus decat la ultima respingere.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A7-A9")]
+    public async Task A_rejected_lead_time_proposal_returns_only_with_another_declared_or_proposed_term()
+    {
+        var supplier = await NewSupplier();
+        await Execute("UPDATE purch.SupplierTerms SET LeadTimeDays = 5 WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier });
+        await Month(supplier, Current.AddMonths(-2), leadWeighted: 62_000m, leadValue: 10_000m);
+        async Task<List<LeadTimeProposalDto>> RebuildAsync()
+        {
+            await Send(new BuildSupplierPerformance());
+            return [.. (await Send(new ListLeadTimeProposals())).Where(p => p.PartnerId == supplier)];
+        }
+
+        async Task ActualAsync(decimal weighted) => await Execute(
+            "UPDATE purch.SupplierPerformanceMonth SET LeadTimeDaysWeighted = @weighted WHERE CompanyId = @CompanyId AND PartnerId = @supplier AND LeadTimeValueRon > 0",
+            new { Database.CompanyId, supplier, weighted });
+
+        await Send(new DecideLeadTimeProposal(Assert.Single(await RebuildAsync()).Id, false));
+        Assert.Empty(await RebuildAsync());
+
+        // Termenul real variaza, dar cel propus ramane 6 zile: aceeasi intrebare, deja raspunsa.
+        await ActualAsync(64_000m);
+        Assert.Empty(await RebuildAsync());
+
+        await ActualAsync(82_000m);
+        var changed = Assert.Single(await RebuildAsync());
+        Assert.Equal(((short)5, (short)8), (changed.DeclaredDays, changed.ProposedDays));
+        await Send(new DecideLeadTimeProposal(changed.Id, false));
+        Assert.Empty(await RebuildAsync());
+
+        await Execute("UPDATE purch.SupplierTerms SET LeadTimeDays = 4 WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier });
+        var declared = Assert.Single(await RebuildAsync());
+        Assert.Equal(((short)4, (short)8), (declared.DeclaredDays, declared.ProposedDays));
+
+        // Propunerea acceptata nu opreste una noua: termenul declarat inapoi la 4 zile e o abatere noua.
+        await Send(new DecideLeadTimeProposal(declared.Id, true));
+        Assert.Empty(await RebuildAsync());
+        await Execute("UPDATE purch.SupplierTerms SET LeadTimeDays = 4 WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier });
+        Assert.Single(await RebuildAsync());
+    }
+
     [Fact]
     [Trait("Criteriu", "02.04-A7-A9")]
     public async Task A_lead_time_declared_on_the_supplier_item_gets_its_own_proposal_and_accepting_changes_the_catalogue()
@@ -148,9 +191,27 @@ public sealed class SupplierPerformanceIntegrationTests : ReceiptTestBase, IClas
         // O nouă construire nu dublează propunerea deschisă; acceptarea schimbă termenul din catalogul furnizorului, nu din condițiile lui.
         await Send(new BuildSupplierPerformance());
         Assert.Single(await Send(new ListLeadTimeProposals()), p => p.PartnerId == supplier && p.ItemVariantId == variant);
+
+        // Respinsa, nu revine la recalculare cat termenul declarat si cel propus sunt aceleasi (R96); cu alt termen declarat, da.
+        await Send(new DecideLeadTimeProposal(proposal.Id, false));
+        await Send(new BuildSupplierPerformance());
+        Assert.DoesNotContain(await Send(new ListLeadTimeProposals()), p => p.PartnerId == supplier && p.ItemVariantId == variant);
+        await Execute("UPDATE purch.SupplierItem SET LeadTimeDays = 4 WHERE PartnerId = @supplier AND ItemVariantId = @variant", new { supplier, variant });
+        await Send(new BuildSupplierPerformance());
+        proposal = Assert.Single(await Send(new ListLeadTimeProposals()), p => p.PartnerId == supplier && p.ItemVariantId == variant);
+        Assert.Equal(((short)4, (short)10), (proposal.DeclaredDays, proposal.ProposedDays));
+
+        // Respinsa si ea; alt termen real (12 zile), cu acelasi termen declarat, da o propunere noua.
+        await Send(new DecideLeadTimeProposal(proposal.Id, false));
+        await Execute("UPDATE purch.PurchaseOrder SET SentAt = @sent WHERE Id = @order",
+            new { sent = Today.AddDays(-12).ToDateTime(new TimeOnly(10, 0)), order = order.Header.Id });
+        await Send(new BuildSupplierPerformance());
+        proposal = Assert.Single(await Send(new ListLeadTimeProposals()), p => p.PartnerId == supplier && p.ItemVariantId == variant);
+        Assert.Equal(((short)4, (short)12), (proposal.DeclaredDays, proposal.ProposedDays));
+
         var terms = await Query<short>("SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier });
         await Send(new DecideLeadTimeProposal(proposal.Id, true));
-        Assert.Equal(((short)10, terms), await Query<(short, short)>("""
+        Assert.Equal(((short)12, terms), await Query<(short, short)>("""
             SELECT (SELECT LeadTimeDays FROM purch.SupplierItem WHERE PartnerId = @supplier AND ItemVariantId = @variant),
                    (SELECT LeadTimeDays FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @supplier)
             """, new { Database.CompanyId, supplier, variant }));

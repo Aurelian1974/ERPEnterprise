@@ -137,7 +137,7 @@ Un rând pe firmă, furnizor și lună. Indicatorii și sursa lor:
 - **Clasa:** **A** de la 85 în sus, **B** între 70 și 85, **C** sub 70. Pragurile se pot schimba din setări.
 - **Perioadele:** scorul afișat pe ecrane e cel pe ultimele 12 luni (rulant), calculat din instantaneele lunare, ponderat cu numărul de livrări. Se poate cere și pe orice altă perioadă.
 
-**Termenul real față de cel declarat.** Dacă termenul real diferă de `SupplierTerms.LeadTimeDays` cu mai mult de `LeadTimeProposalDays` (implicit 1 zi) pe ultimele 6 luni, apare o propunere de actualizare a termenului. Propunerea e vizibilă pe fișa de performanță și în tabloul de bord. Achizitorul o acceptă sau o respinge; termenul nu se schimbă automat, pentru că necesarul (A2) și MRP-ul se bazează pe el.
+**Termenul real față de cel declarat.** Dacă termenul real diferă de `SupplierTerms.LeadTimeDays` cu mai mult de `LeadTimeProposalDays` (implicit 1 zi) pe ultimele 6 luni, apare o propunere de actualizare a termenului. Propunerea e vizibilă pe fișa de performanță și în tabloul de bord. Achizitorul o acceptă sau o respinge; o propunere respinsă nu revine la recalcularea zilnică decât dacă s-a schimbat termenul declarat sau cel propus (hotărât de Aurelian, 17.12.2026, pasul G55). Termenul nu se schimbă automat, pentru că necesarul (A2) și MRP-ul se bazează pe el.
 
 **Unde se folosește scorul:**
 - în compararea ofertelor (A2 §4.5): scorul și clasa furnizorului apar lângă fiecare ofertă;
@@ -433,7 +433,7 @@ Comenzi interne A7 (MediatR):
 | `purch.SupplierEvaluationAction` | `Id bigint` | FK `EvaluationId` | `(DueDate) WHERE Status <> 3` |
 | `purch.EvaluationCriterionDef` | `Id int` | UX `(CompanyId, Code)` | — |
 | `purch.ExceptionLog` | `Id bigint` | FK `PartnerId`; fără UPDATE sau DELETE | `(CompanyId, OccurredAt)`, `(DocType, DocId)`, `(ApprovedBy, OccurredAt)` |
-| `purch.LeadTimeProposal` | `Id bigint` | FK `PartnerId`, `ItemVariantId` | `(CompanyId, Status)` |
+| `purch.LeadTimeProposal` | `Id bigint` | FK `PartnerId`, `ItemVariantId` | `(CompanyId, Status)`; `(CompanyId, PartnerId, ItemVariantId, Id) INCLUDE (Status, DeclaredDays, ProposedDays)` (migrarea `2026.12.276`) |
 
 Exemplu de tabel complet:
 
@@ -474,6 +474,10 @@ CREATE INDEX IX_SPM_Month ON purch.SupplierPerformanceMonth (CompanyId, Month) I
 ```
 
 Tabelul ține **numărătorii și numitorii**, nu doar procentele, ca scorul pe 12 luni să fie calculat corect (raport de sume, nu medie de procente).
+
+**Abateri de la Bunele practici** (hotărâte de Aurelian, 17.12.2026, pasul G55):
+- Abatere de la `SQL-19` și `SQL-11` pentru `purch.SupplierPerformanceMonth`: fără `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`. Motiv: tabel derivat din documente, recalculat zilnic până la înghețarea lunii și needitat de utilizatori; momentul calculului e în `CalculatedAt`. Permanentă.
+- Abatere de la `SQL-19` și `SQL-11` pentru `purch.LeadTimeProposal`: fără `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`. Motiv: propunerea e scrisă de recalculare și se schimbă o singură dată, la decizie, păstrată în `DecidedBy` și `DecidedAt`; a doua decizie e refuzată (`53017`). Permanentă.
 
 Proceduri:
 - performanță: `purch.usp_SupplierPerformance_Build` (job de noapte, pe seturi), `purch.usp_SupplierPerformance_Get` (perioadă oarecare, din instantanee);
@@ -570,7 +574,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A7-A6 | Drumul `CF 2289` întoarce `AV FA 3107`, `NIR 4490`, `PVR 0017`, `FF 0911`, `CA`, nota de credit așteptată și plata blocată; drumul liniei FOLIE23 dă 200 / 196 / 4 / 200 / 0 | Test de integrare (cu Nucleu, F3) |
 | A7-A7 | Jurnalul de excepții primește o excepție la acceptarea diferenței de 47,40 lei pe `FF 0911`, în aceeași tranzacție; `UPDATE` și `DELETE` pe tabel sunt refuzate (`53808`) | Test de integrare |
 | A7-A8 | Cu `BuyerDataScope = 1`, un achizitor nu vede în rapoarte furnizorii altui achizitor (`53810` pe cerere directă) | Test de integrare |
-| A7-A9 | Termenul real 6,2 zile față de 5 declarate produce o propunere; acceptarea schimbă `SupplierTerms.LeadTimeDays` la 6, respingerea nu schimbă nimic | Test de integrare (cu A1) |
+| A7-A9 | Termenul real 6,2 zile față de 5 declarate produce o propunere; acceptarea schimbă `SupplierTerms.LeadTimeDays` la 6, respingerea nu schimbă nimic, iar propunerea respinsă revine numai cu alt termen declarat sau propus | Test de integrare (cu A1) |
 | A7-A10 | Toate procedurile A7 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
 
 Criteriile A7-A1, A7-A2 și A7-A6 sunt critice: ele decid încrederea în scor și în trasabilitate.
@@ -670,7 +674,7 @@ Implementat ca pasul A7.2 din [planul Achizițiilor](PLAN-ACHIZITII.md); se livr
    - Cu `BuyerDataScope = 1`, un utilizator cu furnizori atribuiți (`BuyerAssignment`) vede doar furnizorii lui în clasament și pe fișă; cererea directă pe alt furnizor dă `53810`.
    - Șeful de achiziții (dreptul de aprobare a evaluărilor) și utilizatorii fără atribuiri (contabili, auditor) văd tot.
 7. **Abateri**:
-   - Loturile respinse din carantină și retragerile (`RejectedLots`, `Recalls`): de la pasul G17 (16.12.2026) se numără din `purch.SupplierQualityEvent` (migrarea `2026.12.269`), scris de consumatorii `RecordRejectedLot` (`LotStareSchimbata`, din carantină în blocat) și `RecordSupplierRecall` (`RetragereValidata` cu `SourceKind` = 1, proprietate adăugată aditiv evenimentului), pe luna zilei României a evenimentului; un lot și o retragere se notează o singură dată. Numărătorile nu intră în formula scorului. „La retur” din §5.2 nu e o stare a lotului (stările sunt disponibil, carantină, blocat, expirat, retras), deci se notează numai trecerea în blocat; un eveniment sosit după înghețarea lunii lui rămâne în tabel, dar nu mai schimbă instantaneul înghețat.
+   - Loturile respinse din carantină și retragerile (`RejectedLots`, `Recalls`): de la pasul G17 (16.12.2026) se numără din `purch.SupplierQualityEvent` (migrarea `2026.12.269`), scris de consumatorii `RecordRejectedLot` (`LotStareSchimbata`, din carantină în blocat) și `RecordSupplierRecall` (`RetragereValidata` cu `SourceKind` = 1, proprietate adăugată aditiv evenimentului), pe luna zilei României a evenimentului; un lot și o retragere se notează o singură dată. Hotărât de Aurelian, 17.12.2026 (pasul G55): lotul respins a doua oară nu se mai numără (se numără loturile respinse, nu deciziile, în luna primei respingeri), iar lotul eliberat după respingere rămâne numărat; schimbările de stare sunt în istoricul lotului. Numărătorile nu intră în formula scorului. „La retur” din §5.2 nu e o stare a lotului (stările sunt disponibil, carantină, blocat, expirat, retras), deci se notează numai trecerea în blocat; un eveniment sosit după înghețarea lunii lui rămâne în tabel, dar nu mai schimbă instantaneul înghețat.
    - ~~Livrările închise fără recepție nu sunt încă deosebite după vină.~~ Rezolvat 08.12.2026 (punctul 5).
    - ~~Propunerea de termen e pe furnizor, nu pe variantă.~~ Rezolvat 08.12.2026 (punctul 5).
 8. **Teste**:
