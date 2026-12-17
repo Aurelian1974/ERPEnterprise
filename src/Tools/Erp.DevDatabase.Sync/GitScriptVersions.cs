@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using Serilog;
@@ -13,23 +14,31 @@ public static class GitScriptVersions
 {
     public static IReadOnlyDictionary<string, int> Compute(string repoRoot, IEnumerable<RepositoryScript> scripts, ILogger log)
     {
-        var versions = new Dictionary<string, int>(StringComparer.Ordinal);
         // Un depozit fara niciun commit nu are istoric: git log ar esua, deci toate fisierele au 0 commit-uri.
         var hasCommits = Git(repoRoot, log: null, "rev-parse", "--verify", "-q", "HEAD") is not null;
-        foreach (var script in scripts)
+        // Starea tuturor fisierelor intr-o singura comanda; istoricul cere --follow, care merge numai pe cate un fisier, deci comenzile ruleaza in paralel.
+        if (Git(repoRoot, log, "status", "--porcelain", "-z", "--untracked-files=all", "--", "*.sql") is not { } status)
         {
-            var path = Path.GetRelativePath(repoRoot, script.SourcePath).Replace('\\', '/');
-            var commits = hasCommits ? Git(repoRoot, log, "log", "--follow", "--format=%H", "--", path) : string.Empty;
-            var pending = Git(repoRoot, log, "status", "--porcelain", "--", path);
-            if (commits is null || pending is null)
-            {
-                return new Dictionary<string, int>(StringComparer.Ordinal);
-            }
-
-            versions[script.JournalName] = Lines(commits) + (Lines(pending) > 0 ? 1 : 0);
+            return new Dictionary<string, int>(StringComparer.Ordinal);
         }
 
-        return versions;
+        // Cu -z, o intrare e „XY cale”; la redenumire urmeaza calea veche, fara stare.
+        var pending = status.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(entry => entry.Length > 3 && entry[2] == ' ' ? entry[3..] : entry)
+            .ToHashSet(StringComparer.Ordinal);
+        var versions = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        var result = Parallel.ForEach(scripts, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, (script, state) =>
+        {
+            var path = Path.GetRelativePath(repoRoot, script.SourcePath).Replace('\\', '/');
+            if ((hasCommits ? Git(repoRoot, log, "log", "--follow", "--format=%H", "--", path) : string.Empty) is not { } commits)
+            {
+                state.Stop();
+                return;
+            }
+
+            versions[script.JournalName] = Lines(commits) + (pending.Contains(path) ? 1 : 0);
+        });
+
+        return result.IsCompleted ? versions : new Dictionary<string, int>(StringComparer.Ordinal);
     }
 
     private static int Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
@@ -46,8 +55,10 @@ public static class GitScriptVersions
         try
         {
             using var process = Process.Start(start)!;
+            // Cele doua fluxuri se citesc deodata: altfel multe avertismente umplu stderr, iar Git si citirea se asteapta una pe alta.
+            process.ErrorDataReceived += static (_, _) => { };
+            process.BeginErrorReadLine();
             var output = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
             process.WaitForExit();
             if (process.ExitCode == 0)
             {

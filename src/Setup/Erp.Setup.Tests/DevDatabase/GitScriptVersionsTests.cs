@@ -40,8 +40,11 @@ public sealed class GitScriptVersionsTests : IDisposable
         }
 
         using var process = Process.Start(start)!;
+        process.OutputDataReceived += static (_, _) => { };
+        process.BeginOutputReadLine();
+        var errors = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        Assert.True(process.ExitCode == 0, process.StandardError.ReadToEnd());
+        Assert.True(process.ExitCode == 0, errors);
     }
 
     private void Commit(string message)
@@ -85,5 +88,59 @@ public sealed class GitScriptVersionsTests : IDisposable
         Commit("adaug");
         Write("CREATE OR ALTER PROCEDURE core.usp_Add_Orice AS SELECT 2;");
         Assert.Equal(2, Version());
+    }
+
+    [Fact]
+    public void Many_scripts_get_their_own_version_including_renamed_new_and_changed_ones()
+    {
+        // Fisierul i are i % 3 + 1 commit-uri; continutul lui nu seamana cu al altuia, ca --follow sa nu-l ia drept copie.
+        string Content(int i, int change) => string.Join('\n', Enumerable.Range(0, 20).Select(line => $"-- {i * 7919 + line * 104729}")) + $"\nSELECT {change};";
+        string FilePath(string name) => Path.Combine(repo, Path.GetDirectoryName(Procedure)!, name + ".sql");
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath("x"))!);
+        for (var change = 0; change < 3; change++)
+        {
+            for (var i = change; i < 40; i++)
+            {
+                if (i % 3 >= change)
+                {
+                    File.WriteAllText(FilePath($"core.usp_{i}"), Content(i, change));
+                }
+            }
+
+            Commit($"schimbarea {change}");
+        }
+
+        var expected = Enumerable.Range(0, 40).ToDictionary(i => $"core.usp_{i}", i => i % 3 + 1);
+        // Redenumit si comis: istoricul continua (--follow). Necomise: unul modificat, unul nou, unul redenumit in index.
+        Git("mv", FilePath("core.usp_2"), FilePath("core.usp_Redenumit"));
+        Commit("redenumesc");
+        expected.Remove("core.usp_2");
+        expected["core.usp_Redenumit"] = 4;
+        File.AppendAllText(FilePath("core.usp_3"), "\n-- schimbat");
+        expected["core.usp_3"]++;
+        File.WriteAllText(FilePath("core.usp_Nou"), Content(99, 0));
+        expected["core.usp_Nou"] = 1;
+        Git("mv", FilePath("core.usp_4"), FilePath("core.usp_InIndex"));
+        expected.Remove("core.usp_4");
+        expected["core.usp_InIndex"] = 1;
+
+        var scripts = expected.Keys.Select(name => new RepositoryScript(ScriptKind.Programmability, name, name, FilePath(name)));
+        var versions = GitScriptVersions.Compute(repo, scripts, new LoggerConfiguration().CreateLogger());
+        Assert.Equal(expected.OrderBy(v => v.Key, StringComparer.Ordinal), versions.OrderBy(v => v.Key, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Outside_a_git_repository_there_are_no_versions()
+    {
+        var outside = Directory.CreateTempSubdirectory("erp-no-git-");
+        try
+        {
+            var script = new RepositoryScript(ScriptKind.Programmability, "a", "a", Path.Combine(outside.FullName, "a.sql"));
+            Assert.Empty(GitScriptVersions.Compute(outside.FullName, [script], new LoggerConfiguration().CreateLogger()));
+        }
+        finally
+        {
+            outside.Delete(recursive: true);
+        }
     }
 }

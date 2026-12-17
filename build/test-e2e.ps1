@@ -11,7 +11,7 @@
        validarea publica si e-Transport raspund ca ANAF, iar Erp.Host si Erp.Worker primesc adresele lui prin Integrations:Anaf).
     2. Creeaza baza ERP_DEV_E2E (numele ERP_DEV* e cerut de datele demonstrative) cu src/Tools/Erp.DevDatabase (aceeasi sincronizare ca Erp.Host in Development), incarca datele demonstrative si
        indreapta SMTP-ul instalarii spre Mailpit si serviciul ANAF spre simulator.
-    3. Construieste interfata (npm run build, in wwwroot) si solutia, apoi porneste Erp.Host (https://localhost:7190) si Erp.Worker cu baza ERP_E2E.
+    3. Construieste interfata (npm run build, in wwwroot) in paralel cu pasii 1-2, apoi compileaza solutia si porneste Erp.Host (https://localhost:7190) si Erp.Worker cu baza ERP_DEV_E2E.
        Conexiunea foloseste loginul SQL al containerului (ERP_DEV_SQL_PASSWORD), care exista doar in build-ul Debug.
     4. Verifica intai contractul API (npm run check:api, UI-03b): daca fisierele din depozit difera de cele generate de la acest Host sau
        verificarea nu se poate face, testele nu mai ruleaza. Apoi ruleaza Playwright cu ERP_E2E_BASE_URL, ERP_E2E_SQL_SERVER, ERP_E2E_DATABASE si ERP_E2E_MAILPIT_URL; utilizatorii E2E se reseteaza in global-setup.
@@ -77,8 +77,16 @@ docker run -d --name $anafName -p "${anafPort}:8080" -v "$(Join-Path $PSScriptRo
 if ($LASTEXITCODE -ne 0) { Remove-Environment; throw 'Containerul simulatorului ANAF nu a pornit.' }
 
 $processes = @()
+$webBuild = $null
 $failed = $true
 try {
+    # Interfata se construieste in paralel cu pornirea SQL Server si crearea bazei; Erp.Host se compileaza dupa ea (fisierele din wwwroot).
+    if (-not $NoBuild) {
+        $webBuild = Start-Process cmd -ArgumentList '/c npm run build' -WorkingDirectory $web -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput (Join-Path $logs 'npm-build.log') -RedirectStandardError (Join-Path $logs 'npm-build.err.log')
+        $null = $webBuild.Handle
+    }
+
     # Serverul e gata cand accepta loginul sa (dupa schimbarea colatiei, care reporneste serviciul o data).
     $ready = $false
     for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
@@ -92,22 +100,21 @@ try {
     $env:ERP_DEV_SQL_USER = 'sa'
     $server = "localhost,$sqlPort"
 
-    if (-not $NoBuild) {
-        Write-Host 'Construiesc interfata si solutia...' -ForegroundColor Cyan
-        Push-Location $web
-        try { npm run build *> (Join-Path $logs 'npm-build.log'); if ($LASTEXITCODE -ne 0) { throw 'npm run build a esuat; vezi artifacts/test-e2e/npm-build.log.' } }
-        finally { Pop-Location }
-        dotnet build (Join-Path $root 'src/Host/Erp.Host/Erp.Host.csproj') -v q --nologo *> (Join-Path $logs 'dotnet-build.log')
-        if ($LASTEXITCODE -ne 0) { throw 'Compilarea Erp.Host a esuat (Erp.Host pornit din VS Code? opriti-l); vezi artifacts/test-e2e/dotnet-build.log.' }
-        dotnet build (Join-Path $root 'src/Worker/Erp.Worker/Erp.Worker.csproj') -v q --nologo *> (Join-Path $logs 'dotnet-build-worker.log')
-        if ($LASTEXITCODE -ne 0) { throw 'Compilarea Erp.Worker a esuat; vezi artifacts/test-e2e/dotnet-build-worker.log.' }
-    }
-
     Write-Host "Creez baza $database cu datele demonstrative..." -ForegroundColor Cyan
     dotnet run --project (Join-Path $root 'src/Tools/Erp.DevDatabase/Erp.DevDatabase.csproj') -- --server $server --database $database --instance DEV `
         --repo $root --sample-data (Join-Path $PSScriptRoot 'dev-sample-data.sql') --dev-smtp localhost:1025 `
         --dev-anaf "http://localhost:$anafPort/api/PlatitorTvaRest/v9/tva" *> (Join-Path $logs 'database.log')
     if ($LASTEXITCODE -ne 0) { throw "Baza $database nu s-a creat (cod $LASTEXITCODE); vezi artifacts/test-e2e/database.log." }
+
+    if (-not $NoBuild) {
+        Write-Host 'Construiesc solutia...' -ForegroundColor Cyan
+        $webBuild.WaitForExit()
+        if ($webBuild.ExitCode -ne 0) { throw 'npm run build a esuat; vezi artifacts/test-e2e/npm-build.log si npm-build.err.log.' }
+        dotnet build (Join-Path $root 'src/Host/Erp.Host/Erp.Host.csproj') -v q --nologo *> (Join-Path $logs 'dotnet-build.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Compilarea Erp.Host a esuat (Erp.Host pornit din VS Code? opriti-l); vezi artifacts/test-e2e/dotnet-build.log.' }
+        dotnet build (Join-Path $root 'src/Worker/Erp.Worker/Erp.Worker.csproj') -v q --nologo *> (Join-Path $logs 'dotnet-build-worker.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Compilarea Erp.Worker a esuat; vezi artifacts/test-e2e/dotnet-build-worker.log.' }
+    }
 
     # Host-ul si Worker-ul cu baza din container; fara sincronizarea automata a bazei (e deja la zi) si fara profilul de lansare (portul 7180).
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
@@ -159,6 +166,8 @@ try {
     finally { Pop-Location }
 }
 finally {
+    # Cu tot cu procesele pornite de npm (tsc, vite), si cu -Keep: o rulare oprita nu lasa interfata sa se construiasca mai departe.
+    if ($webBuild -and -not $webBuild.HasExited) { $webBuild.Kill($true) }
     if ($Keep) {
         Write-Host "Raman pornite: $hostUrl (PID $(($processes | ForEach-Object Id) -join ', ')), SQL localhost,$sqlPort (sa), Mailpit http://localhost:8025." -ForegroundColor Yellow
         Write-Host "Oprire: docker rm -f $sqlName $mailName $anafName; Stop-Process $(($processes | ForEach-Object Id) -join ',')" -ForegroundColor Yellow
