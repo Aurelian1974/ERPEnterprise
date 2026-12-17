@@ -142,11 +142,25 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const input = useRef<HTMLInputElement>(null);
   // Trimiterea în curs: „Încheie locația” o așteaptă, altfel ar găsi coada încă plină (scanarea tocmai trimisă) și ar refuza ca offline.
   const sending = useRef<Promise<void> | null>(null);
+  // Scanările făcute înainte să sosească lista: rezultatul lor se anunță la prima listă primită (UI-11), dacă nu l-a anunțat sau refuzat serverul.
+  const unannounced = useRef<QueuedScan[]>([]);
 
   const keep = useCallback((next: ScanList) => {
     storeList(next);
     setList(next);
   }, []);
+
+  const announce = useCallback(
+    (applied: ReturnType<typeof applyScan>, scan: QueuedScan) => {
+      if (scan.labelRenewal === true && applied.line !== undefined) notify(t('fa.scan.labelRenewalSaved', { label: applied.line.labelCode }));
+      else if (applied.outcome === 'found') notify(t('fa.scan.found', { label: applied.line?.labelCode ?? '' }));
+      else if (applied.outcome === 'otherLocation')
+        notify(t('fa.scan.otherLocation', { label: applied.line?.labelCode ?? '', location: applied.line?.expectedLocationName ?? '—' }));
+      else if (applied.outcome === 'unknown') notify(t('fa.scan.checking', { code: scan.code ?? '' }));
+      else notify(t('fa.scan.unlabeledSaved'));
+    },
+    [notify],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -155,10 +169,11 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
       const queued = readQueue().filter((q) => q.countId === countId && q.locationId === locationId);
       keep(queued.reduce((l, q) => applyScan(l, q).list, fresh));
       setLoadError(undefined);
+      for (const scan of unannounced.current.splice(0)) announce(applyScan(fresh, scan), scan);
     } catch (e) {
       setLoadError(problemMessage(e));
     }
-  }, [countId, locationId, keep]);
+  }, [countId, locationId, keep, announce]);
 
   const send = useCallback(async () => {
     const batch = readQueue()
@@ -175,18 +190,26 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
       try {
         results = unwrap(response);
       } catch (e) {
+        // Lotul refuzat nu s-a salvat: lista care sosește după el nu are voie să spună „găsit”.
+        unannounced.current = unannounced.current.filter((q) => !sent.has(q.scanId));
         notify(problemMessage(e), 'error');
       }
       if (results !== undefined) {
-        const other = results.filter((r) => !r.duplicate && r.resultKind === 2);
+        // Rezultatul unei retrimiteri (duplicate) s-a spus deja, în afară de scanările care încă își așteaptă mesajul.
+        const waiting = new Set(unannounced.current.map((q) => q.scanId));
+        const news = results.filter((r) => !r.duplicate || waiting.has(r.scanId));
+        // „Găsit” (1) se anunță la sosirea listei; pe celelalte le spun mesajele de mai jos.
+        const told = new Set(news.filter((r) => r.resultKind !== 1).map((r) => r.scanId));
+        unannounced.current = unannounced.current.filter((q) => !told.has(q.scanId));
+        const other = news.filter((r) => r.resultKind === 2);
         for (const r of other) notify(t('fa.scan.otherLocation', { label: r.labelCode ?? '', location: r.expectedLocationName ?? '—' }));
-        for (const r of results.filter((x) => !x.duplicate && x.alreadyFoundCommitteeNo !== null)) {
+        for (const r of news.filter((x) => x.alreadyFoundCommitteeNo !== null)) {
           notify(t('fa.scan.alreadyFound', { label: r.labelCode ?? '', no: r.alreadyFoundCommitteeNo ?? 0 }));
         }
-        for (const r of results.filter((x) => !x.duplicate && x.resultKind === 5)) {
+        for (const r of news.filter((x) => x.resultKind === 5)) {
           notify(t('fa.scan.component', { code: r.code ?? '', label: r.labelCode ?? '', name: r.name ?? '' }));
         }
-        const extras = results.filter((r) => !r.duplicate && r.resultKind === 3);
+        const extras = news.filter((r) => r.resultKind === 3);
         for (const r of extras) notify(t('fa.scan.extra', { code: r.code ?? '' }));
       }
       await load();
@@ -235,17 +258,16 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
       if (list !== undefined) {
         const applied = applyScan(list, scan);
         keep(applied.list);
-        if (scan.labelRenewal === true && applied.line !== undefined) notify(t('fa.scan.labelRenewalSaved', { label: applied.line.labelCode }));
-        else if (applied.outcome === 'found') notify(t('fa.scan.found', { label: applied.line?.labelCode ?? '' }));
-        else if (applied.outcome === 'otherLocation')
-          notify(t('fa.scan.otherLocation', { label: applied.line?.labelCode ?? '', location: applied.line?.expectedLocationName ?? '—' }));
-        else if (applied.outcome === 'unknown') notify(t('fa.scan.checking', { code: scan.code ?? '' }));
-        else notify(t('fa.scan.unlabeledSaved'));
+        announce(applied, scan);
+      } else if (scan.code === null) notify(t('fa.scan.unlabeledSaved'));
+      else {
+        unannounced.current.push(scan);
+        notify(t('fa.scan.waitingList', { code: scan.code }));
       }
       void flush();
       return scan;
     },
-    [countId, locationId, list, keep, notify, flush],
+    [countId, locationId, list, keep, notify, announce, flush],
   );
 
   const searchAll = async () => {

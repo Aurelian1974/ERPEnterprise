@@ -2,13 +2,15 @@
 // clientului (UI-03). Certificatul de dezvoltare de pe localhost poate sa nu fie de incredere; doar pentru localhost se accepta.
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import http from 'node:http';
 import https from 'node:https';
 
 const url = new URL(process.env.ERP_OPENAPI_URL ?? 'https://localhost:7180/openapi/v1.json');
 const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
 const body = await new Promise((resolve, reject) => {
-  https
+  // http numai pentru testul verificarii contractului (tests/check-api.test.ts), care porneste un server local; Host-ul raspunde pe https.
+  (url.protocol === 'http:' && local ? http : https)
     .get(url, { rejectUnauthorized: !local }, (response) => {
       if (response.statusCode !== 200) {
         reject(new Error(`${url} a răspuns ${response.statusCode}. Porniți Erp.Host în Development.`));

@@ -1,0 +1,175 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AssetCountScanPage } from './AssetCountScanPage';
+import { readQueue, scanApi, type ScanLine, type ScanList, type ScanScope } from './scanApi';
+
+const notify = vi.hoisted(() => vi.fn());
+vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
+vi.mock('../components/BarcodeCamera', () => ({ BarcodeCamera: () => null }));
+
+const line = (id: number, labelCode: string, expectedLocationId: number): ScanLine => ({
+  id,
+  lineKind: 1,
+  labelCode,
+  name: 'Stivuitor',
+  expectedLocationId,
+  expectedLocationName: 'Hala',
+  expectedQuantity: '1',
+  checkMode: 1,
+  isConserved: false,
+  foundQuantity: null,
+  foundLocationId: null,
+  condition: null,
+  scannedAt: null,
+  serialNumber: null,
+  labelRenewal: false,
+});
+
+const place: ScanScope = {
+  assetCountId: 5,
+  number: 'INV-000001',
+  countDate: '2026-12-17',
+  locationId: 10,
+  locationCode: 'DEP',
+  locationName: 'Depozit',
+  committeeNo: 1,
+  committeeName: 'Comisia centrală',
+  expected: 1,
+  found: 0,
+  finishedAt: null,
+};
+
+const list = { header: { assetCountId: 5, locationId: 10 }, lines: [line(1, 'MF 1', 10), line(2, 'MF 2', 11)], extras: [] } as unknown as ScanList;
+
+/** Pagina cu locația aleasă și lista locației încă pe drum; `arrive` o livrează. */
+async function openBeforeTheList(): Promise<(value: ScanList) => Promise<void>> {
+  const waiting: ((value: ScanList) => void)[] = [];
+  vi.spyOn(scanApi, 'list').mockImplementation(
+    () =>
+      new Promise<ScanList>((resolve) => {
+        waiting.push(resolve);
+      }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(['fa', 'count-scan', 'scope'], [place]);
+  render(
+    <QueryClientProvider client={client}>
+      <AssetCountScanPage />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'DEP · Depozit' }));
+  await vi.waitFor(() => expect(waiting).toHaveLength(1));
+  return async (value) =>
+    act(async () => {
+      for (const resolve of waiting.splice(0)) resolve(value);
+      await Promise.resolve();
+    });
+}
+
+function scan(code: string) {
+  fireEvent.change(screen.getByLabelText('Cod scanat sau tastat'), { target: { value: code } });
+  fireEvent.click(screen.getByRole('button', { name: 'Scanează' }));
+}
+
+/** De câte ori a apărut un mesaj. */
+const said = (message: string) => notify.mock.calls.filter(([text]) => text === message).length;
+
+/** Serverul confirmă scanările: „MF 2” e din altă locație, „NECUNOSCUT” nu e pe nicio listă, restul găsite; `duplicate` = le avea deja (retrimitere). */
+function serverAnswers(duplicate: boolean) {
+  vi.mocked(scanApi.send).mockImplementation((_, scans) =>
+    Promise.resolve({
+      data: scans.map((q) => ({
+        scanId: q.scanId,
+        duplicate,
+        resultKind: q.code === 'MF 2' ? 2 : q.code === 'NECUNOSCUT' ? 3 : 1,
+        code: q.code,
+        labelCode: q.code,
+        expectedLocationName: 'Hala',
+        alreadyFoundCommitteeNo: null,
+      })),
+      response: new Response(null, { status: 200 }),
+    } as unknown as Awaited<ReturnType<typeof scanApi.send>>),
+  );
+}
+
+describe('scanarea înainte ca lista locației să sosească', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    notify.mockReset();
+    vi.restoreAllMocks();
+    // Fără trimitere la server: coada rămâne, ca fără rețea.
+    vi.spyOn(scanApi, 'send').mockRejectedValue(new TypeError('Failed to fetch'));
+  });
+
+  it('spune imediat că scanarea e reținută, apoi „găsit” când sosește lista', async () => {
+    const arrive = await openBeforeTheList();
+    scan('MF 1');
+    expect(notify.mock.calls).toEqual([['MF 1: scanat; se verifică imediat ce sosește lista locației.']]);
+    expect(readQueue().map((q) => q.code)).toEqual(['MF 1']);
+
+    await arrive(list);
+    expect(notify.mock.calls.slice(1)).toEqual([['MF 1: găsit.']]);
+    expect(screen.getByText('1 / 1 găsite')).toBeInTheDocument();
+  });
+
+  it('spune că bunul e din altă locație sau că nu e pe listă', async () => {
+    const arrive = await openBeforeTheList();
+    scan('MF 2');
+    scan('NECUNOSCUT');
+    await arrive(list);
+    expect(notify.mock.calls.slice(2)).toEqual([
+      ['MF 2: găsit în alt loc (era în Hala); se propune un bon de mișcare.'],
+      ['NECUNOSCUT: nu e pe lista locației; se verifică la trimitere.'],
+    ]);
+  });
+
+  it('cu rețea, spune rezultatul o singură dată, oricâte liste sosesc după aceea', async () => {
+    serverAnswers(false);
+    const arrive = await openBeforeTheList();
+    scan('MF 1');
+    scan('MF 2');
+    await vi.waitFor(() => expect(readQueue().map((q) => q.code)).toEqual(['MF 2']));
+    // Prima listă și cea cerută după trimitere sosesc împreună, apoi încă una, după a doua trimitere.
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(2));
+    await arrive(list);
+    expect(said('MF 1: găsit.')).toBe(1);
+
+    fireEvent(window, new Event('online'));
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(3));
+    await arrive(list);
+    expect(readQueue()).toEqual([]);
+    expect(said('MF 1: găsit.')).toBe(1);
+  });
+
+  it('nu repetă ce a anunțat serverul înaintea listei', async () => {
+    serverAnswers(false);
+    const arrive = await openBeforeTheList();
+    scan('MF 2');
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(2));
+    await arrive(list);
+    expect(said('MF 2: găsit în alt loc (era în Hala); se propune un bon de mișcare.')).toBe(1);
+  });
+
+  it('spune rezultatul și când răspunsul primei trimiteri s-a pierdut (retrimitere)', async () => {
+    serverAnswers(true);
+    const arrive = await openBeforeTheList();
+    scan('NECUNOSCUT');
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(2));
+    await arrive(list);
+    expect(said('NECUNOSCUT: eticheta nu există în evidență; linie extra, de identificat.')).toBe(1);
+    expect(said('NECUNOSCUT: nu e pe lista locației; se verifică la trimitere.')).toBe(0);
+  });
+
+  it('nu spune „găsit” după ce serverul a refuzat scanarea', async () => {
+    vi.mocked(scanApi.send).mockResolvedValue({
+      error: { detail: 'Inventarul este închis.' },
+      response: new Response(null, { status: 409 }),
+    });
+    const arrive = await openBeforeTheList();
+    scan('MF 1');
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(2));
+    await arrive(list);
+    expect(notify.mock.calls.slice(1)).toEqual([['Inventarul este închis.', 'error']]);
+  });
+});

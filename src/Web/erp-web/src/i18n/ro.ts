@@ -10742,6 +10742,7 @@ export const ro = {
   'fa.scan.listLabel': 'Lista locației',
   'fa.scan.found': '{label}: găsit.',
   'fa.scan.otherLocation': '{label}: găsit în alt loc (era în {location}); se propune un bon de mișcare.',
+  'fa.scan.waitingList': '{code}: scanat; se verifică imediat ce sosește lista locației.',
   'fa.scan.checking': '{code}: nu e pe lista locației; se verifică la trimitere.',
   'fa.scan.extra': '{code}: eticheta nu există în evidență; linie extra, de identificat.',
   'fa.scan.component': '{code}: componentă a MF {label} ({name}); se inventariază odată cu bunul principal, scanați eticheta lui.',

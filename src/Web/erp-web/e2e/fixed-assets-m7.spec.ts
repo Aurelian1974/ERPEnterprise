@@ -248,11 +248,17 @@ test('inventarul pornește, se scanează pe telefon, lipsa se rezolvă, se valid
   const scanner = await phone.newPage();
   await firstSignInWithTwoFactor(scanner, member.userName, member.password);
   await scanner.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  // Lista locației vine cu întârziere, ca pe o rețea slabă: bunul e scanat înaintea ei și ecranul spune totuși rezultatul (UI-11).
+  await scanner.route('**/scan-list?**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
   await scanner.goto('/mijloace-fixe/scanare');
   await scanner.getByLabel('Codul locației (scanați eticheta locației)').fill(locationCode);
   await scanner.keyboard.press('Enter');
   await scanner.getByLabel('Cod scanat sau tastat').fill(found);
   await scanner.getByRole('button', { name: 'Scanează' }).click();
+  await expect(scanner.locator('.e-toast .e-toast-content').filter({ hasText: `${found}: scanat;` })).toBeVisible();
   await expect(scanner.locator('.e-toast .e-toast-content').filter({ hasText: `${found}: găsit.` })).toBeVisible();
   await expect(scanner.getByText('1 / 2 găsite')).toBeVisible();
   await scanner.screenshot({ path: `${shots}/m7-02-scanare.png`, fullPage: true });
