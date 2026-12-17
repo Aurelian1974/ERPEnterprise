@@ -49,6 +49,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 **Teste și securitate** ([teste](../02_CSharp/Testing.md), [securitate](../02_CSharp/Security.md))
 
 - [ ] Există teste pentru drumul bun, pentru fiecare eroare și pentru criteriile de acceptare atinse (`TST-01`, `TST-03`).
+- [ ] Un flux de ecran schimbat sau un ecran nou are test end-to-end, rulat înainte de revizuire (`TST-08`).
 - [ ] Nicio dată personală sau secret în jurnale, cod sau mesaje de eroare (`NET-18`, `SEC-02`).
 - [ ] Intrările și fișierele încărcate sunt validate și limitate (`SEC-01`, `SEC-05`).
 - [ ] Datele personale se citesc cu permisiunea dedicată și cu jurnal; nicio dependență cu vulnerabilitate critică cunoscută (`SEC-03`, `SEC-04`).

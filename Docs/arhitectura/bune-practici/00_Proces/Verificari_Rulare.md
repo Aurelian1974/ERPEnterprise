@@ -40,7 +40,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 - Scanarea dependențelor vulnerabile (`SEC-04`): `build/check-vulnerabilities.ps1` rulează din `eod.ps1` înainte de commit, pe toate pachetele NuGet (directe și tranzitive) și npm. O vulnerabilitate critică oprește livrarea; cele mai mici se afișează ca avertisment. O scanare care nu poate rula (fără rețea) oprește și ea livrarea.
 - `.githooks/pre-commit` rulează ESLint și Prettier pe fișierele UI din commit, verificările scripturilor SQL (`build/check-sql-scripts.ps1`: `MIG-01`, `MIG-02`) la orice `.sql` și verifică concordanța documentelor (`build/check-docs.ps1`: linkuri, intervalele de reguli din index, limitele de cuvinte și punțile din `.claude`) la orice `.md` din Bune practici, `.github`, `.claude`, `AGENTS.md` sau `CLAUDE.md`. Se activează o dată pe clonă: `git config core.hooksPath .githooks`.
 
-## 2. Deciziile din spatele regulilor `GIT`
+## 2. Deciziile din spatele regulilor `GIT` și `TST-08`
 
 | Dată | Decizie (Aurelian) | Regulă |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 | 09.12.2026 | Testele `Category=Performance` rulează la final, pe rând | `GIT-04` |
 | 09.12.2026 | Kitul numai la cerere, cu integrarea completă înainte de commit și cu tag | `GIT-06` |
 | 13.12.2026 | Testele de volum rulează la orice kit, cu `-AllSql` și cu `-FullSql`, nu la livrarea obișnuită (D7 din [planul Nucleului](../../02-module-principale/01-nucleu/PLAN-NUCLEU.md); înlocuiește decizia din 09.12.2026) | `GIT-04` |
+| 17.12.2026 | Test end-to-end la pașii care schimbă un flux din ecran sau creează un ecran nou; suita completă înainte de fiecare kit; testele end-to-end rămân în afara lui `prepare-review.ps1` | `TST-08` |
 
 ## 3. Serverul de test și rularea integrării (`TST-03`)
 
@@ -111,6 +112,9 @@ Rulează fiecare proiect într-un job separat, în paralel; `Erp.Setup.Tests` e 
 | ANAF | WireMock (`erp-e2e-anaf`, `build/e2e-sim/anaf/mappings`; `Erp.DevDatabase --dev-anaf`): pentru orice CUI răspunde cu o firmă simulată, în forma reală v9 |
 | Aplicația | `Erp.Host` pe `https://localhost:7190` și `Erp.Worker` |
 
+- **Când:** testul pasului, cu `-Spec`, înainte de revizuire; suita completă, fără `-Spec`, înainte de `eod.ps1 -Kit`. `eod.ps1` și `prepare-review.ps1` nu le pornesc: rezultatul se scrie în cerința pasului și în raportul lui.
+- **Durate măsurate (17.12.2026):** circa 2 minute un test, circa 7 minute suita completă (32 de teste), cu tot cu pregătirea mediului. Interfața se construiește în paralel cu crearea bazei.
+- **Aplicația de dezvoltare** (`Erp.Host` din Debug) blochează compilarea: se oprește înainte sau testele rulează dintr-o copie a depozitului.
 - Testele care trimit email verifică mesajul primit în Mailpit (`caughtEmails`, doar când `ERP_E2E_MAILPIT_URL` e dat).
 - Testele care interoghează ANAF rulează doar cu simulatorul (`ERP_E2E_ANAF_SIMULATOR`), niciodată spre ANAF-ul real.
 - Host-ul, Worker-ul și `Erp.DevDatabase` se conectează la container cu loginul `sa` din `ERP_DEV_SQL_PASSWORD` (`DevSqlLogin`), care există doar în build-ul Debug: kitul de producție (Release) rămâne doar cu autentificare Windows.

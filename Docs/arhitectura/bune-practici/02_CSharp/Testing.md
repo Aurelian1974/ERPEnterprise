@@ -53,11 +53,11 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Greșit: Scripturi SQL lungi copiate între teste; `Test1`
 - Verificare: manual la revizuire
 
-## TST-08 — Teste end-to-end numai pentru fluxurile critice ale fiecărui modul
+## TST-08 — Teste end-to-end la un flux de ecran schimbat și la un ecran nou, cu suita completă înainte de kit
 - Nivel: R
-- Detalii: Teste end-to-end (Playwright) doar pentru fluxurile critice ale fiecărui modul (de exemplu: facturare cu trimitere la e-Factura simulată), nu pentru fiecare ecran. Rulează local, în mediul Docker separat pornit de `build/test-e2e.ps1`, fără să atingă baza de dezvoltare și fără apeluri spre servicii reale (ANAF, email). Mediul: [anexa de rulare, secțiunea 4](../00_Proces/Verificari_Rulare.md).
-- Motiv: Testele prin browser sunt lente și sensibile la schimbări de ecran, deci se păstrează pentru ce nu se poate verifica altfel.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
+- Detalii: Un pas care schimbă un flux din ecran sau creează un ecran nou are un test end-to-end (Playwright) pentru acel flux, nou sau adaptat, rulat înainte de revizuire. Suita completă rulează înainte de fiecare kit. Calculele, procedurile și documentația rămân la testele unitare și de integrare. Rulează local, în mediul Docker separat pornit de `build/test-e2e.ps1`, fără să atingă baza de dezvoltare și fără apeluri spre servicii reale (ANAF, email). Mediul: [anexa de rulare, secțiunea 4](../00_Proces/Verificari_Rulare.md).
+- Motiv: Testele prin browser sunt lente și sensibile la schimbări de ecran, deci se fac numai unde se schimbă ce vede și face utilizatorul. Defectele care apar numai în browser (linkul de resetare a parolei deschis din webmail, G48) nu se văd în celelalte teste.
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026; forma actuală, hotărâtă de Aurelian pe 17.12.2026
 - Verificare: manual la revizuire
 
 ## TST-10 — Logica de interfață fără server are teste Vitest; scripturile de build cu logică proprie au teste Pester

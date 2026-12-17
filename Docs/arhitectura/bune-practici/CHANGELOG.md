@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Testele end-to-end din 17.12.2026
+
+Făcută de Claude la pasul G50 (punctul R135 din [Rămase generale](../RAMASE-GENERALE.md)). Regula a fost hotărâtă de Aurelian pe 17.12.2026, după măsurarea duratelor la pasul G49. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `TST-08` | Enunț și Detalii: test end-to-end la pașii care schimbă un flux din ecran sau creează un ecran nou, rulat înainte de revizuire; suita completă înainte de fiecare kit (înainte: numai fluxurile critice ale modulului, nu fiecare ecran). Nivelul rămâne R | Un defect care apărea numai în browser (G48); un test durează acum circa 2 minute, nu 5 |
+| `00_Proces/Verificari_Rulare.md` | Secțiunea 2: decizia; secțiunea 4: când rulează, duratele și aplicația de dezvoltare pornită | Regula trimite la anexă pentru rulare |
+| `00_Proces/DefinitionOfDone.md` | Punct nou la teste | Regula se verifică la revizuire |
+
 ## Regulile ESLint fără abateri din 17.12.2026
 
 Făcute de Claude la pasul G47 (punctul R11 din [Rămase generale](../RAMASE-GENERALE.md)), după [măsurătoarea pe codul de la acea dată](RAPORT-MASURARE-ESLINT.md#6-măsurătoarea-din-17122026-r11). Varianta B a fost aleasă de Aurelian pe 17.12.2026. Nicio regulă nouă în Bune practici.

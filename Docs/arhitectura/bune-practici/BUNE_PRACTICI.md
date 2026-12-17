@@ -44,6 +44,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 15.12.2026 | [Regulile ESLint cu informații de tip](CHANGELOG.md#regulile-eslint-cu-informații-de-tip-din-15122026) (Claude): `UI-01` descrie configurarea cu `recommended-type-checked` și hook-ul fără tipuri | Validat de Aurelian, 15.12.2026 (decizia DS27) |
 | 16.12.2026 | [Precizarea la `SP-25`](CHANGELOG.md#precizarea-la-sp-25-din-16122026) (Claude): ce se poate filtra numai după `Id` după verificarea inițială pe firmă; controlul automat al identificatorilor primiți ca parametru | Validat de Aurelian, 16.12.2026 |
 | 17.12.2026 | [Regulile ESLint fără abateri](CHANGELOG.md#regulile-eslint-fără-abateri-din-17122026) (Claude): `UI-01` cuprinde și cele 28 de reguli fără abateri din `strict-type-checked` și `stylistic-type-checked` | Validat de Aurelian, 17.12.2026 |
+| 17.12.2026 | [Testele end-to-end](CHANGELOG.md#testele-end-to-end-din-17122026) (Claude): `TST-08` cere test la un flux de ecran schimbat sau la un ecran nou și suita completă înainte de kit | Hotărât de Aurelian, 17.12.2026 |
 
 ## Cum se aplică
 
