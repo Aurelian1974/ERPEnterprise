@@ -54,6 +54,7 @@ export const salesKeys = {
   nomenclature: (kind: number) => ['sales', 'nomenclature', kind] as const,
   customers: (onlyBlocked: boolean) => ['sales', 'customers', onlyBlocked] as const,
   customersAll: ['sales', 'customers'] as const,
+  formerLimits: ['sales', 'customers', 'former-limits'] as const,
   terms: (partnerId: number) => ['sales', 'terms', partnerId] as const,
   points: (partnerId: number) => ['sales', 'points', partnerId] as const,
   exposure: (partnerId: number) => ['sales', 'exposure', partnerId] as const,
@@ -87,6 +88,15 @@ export function useCustomers(onlyBlocked = false, enabled = true) {
     queryKey: salesKeys.customers(onlyBlocked),
     enabled,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/customers', { params: { query: onlyBlocked ? { onlyBlocked } : {} }, signal })),
+  });
+}
+
+/** Limitele de credit ramase pe fisa partenerului (Nucleu), pentru clientii fara limita in conditii. */
+export function useFormerCreditLimits(enabled: boolean) {
+  return useQuery({
+    queryKey: salesKeys.formerLimits,
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/customers/former-credit-limits', { signal })),
   });
 }
 

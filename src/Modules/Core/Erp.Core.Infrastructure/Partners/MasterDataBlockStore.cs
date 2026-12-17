@@ -1,5 +1,4 @@
 using System.Data;
-using System.Globalization;
 using Dapper;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Partners;
@@ -7,15 +6,14 @@ using Erp.Core.Contracts;
 
 namespace Erp.Core.Infrastructure.Partners;
 
-/// <summary>Blocarile partenerilor si articolelor si limita de credit (core.usp_PartnerBlock_*, usp_ItemBlock_*, NET-06).</summary>
+/// <summary>Blocarile partenerilor si articolelor (core.usp_PartnerBlock_*, usp_ItemBlock_*, NET-06).</summary>
 public sealed class MasterDataBlockStore(IDbSession session) : IMasterDataBlockStore
 {
-    public async Task<PartnerBlockDto?> GetPartnerAsync(int partnerId, int companyId, CancellationToken ct)
+    public async Task<PartnerBlockDto?> GetPartnerAsync(int partnerId, CancellationToken ct)
     {
         var row = await session.Connection.QuerySingleOrDefaultAsync<PartnerRow>(Command("core.usp_PartnerBlock_Get",
-            new { PartnerId = partnerId, CompanyId = companyId }, ct)).ConfigureAwait(false);
-        return row is null ? null : new PartnerBlockDto(row.BlockedFor, row.Reason, Utc(row.BlockedAt), row.BlockedByName, row.BlockRowVersion,
-            row.CreditLimit?.ToString("0.00", CultureInfo.InvariantCulture), row.OverLimitAction, row.CreditRowVersion);
+            new { PartnerId = partnerId }, ct)).ConfigureAwait(false);
+        return row is null ? null : new PartnerBlockDto(row.BlockedFor, row.Reason, Utc(row.BlockedAt), row.BlockedByName, row.BlockRowVersion);
     }
 
     public async Task<ItemBlockDto?> GetItemAsync(int itemId, CancellationToken ct)
@@ -37,18 +35,10 @@ public sealed class MasterDataBlockStore(IDbSession session) : IMasterDataBlockS
             ItemId = itemId, BlockedFor = blockedFor, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
-    public Task<SavedEntity> SaveCreditAsync(int partnerId, int companyId, decimal? creditLimit, byte overLimitAction, byte[]? rowVersion, int userId,
-        CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_PartnerCredit_Save", new
-        {
-            PartnerId = partnerId, CompanyId = companyId, CreditLimit = creditLimit, OverLimitAction = overLimitAction, RowVersion = rowVersion,
-            UserId = userId,
-        }, ct));
-
-    public Task<BlockState?> GetStateAsync(int companyId, int? partnerId, int? itemId, CancellationToken ct) =>
+    public Task<BlockState?> GetStateAsync(int? partnerId, int? itemId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<BlockState>(Command("core.usp_MasterDataBlock_Check", new
         {
-            CompanyId = companyId, PartnerId = partnerId, ItemId = itemId,
+            PartnerId = partnerId, ItemId = itemId,
         }, ct));
 
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
@@ -56,8 +46,7 @@ public sealed class MasterDataBlockStore(IDbSession session) : IMasterDataBlockS
 
     private static DateTime? Utc(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
 
-    private sealed record PartnerRow(byte BlockedFor, string? Reason, DateTime? BlockedAt, string? BlockedByName, byte[]? BlockRowVersion,
-        decimal? CreditLimit, byte OverLimitAction, byte[]? CreditRowVersion);
+    private sealed record PartnerRow(byte BlockedFor, string? Reason, DateTime? BlockedAt, string? BlockedByName, byte[]? BlockRowVersion);
 
     private sealed record ItemRow(byte BlockedFor, string? Reason, DateTime? BlockedAt, string? BlockedByName, byte[]? RowVersion);
 }

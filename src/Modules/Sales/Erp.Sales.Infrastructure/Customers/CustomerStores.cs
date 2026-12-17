@@ -120,6 +120,20 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
             (CreditCheckMode?)r.CreditCheckMode, r.CashOnly, r.PayerPartnerId, r.IsBlocked, r.BlockReason, r.RowVersion)).ToList();
     }
 
+    public async Task<IReadOnlyList<int>> WithoutLimitAsync(int companyId, IReadOnlyCollection<int> partnerIds, int userId, DateOnly onDate, CancellationToken ct)
+    {
+        using var ids = new DataTable();
+        ids.Columns.Add("Id", typeof(int));
+        foreach (var id in partnerIds)
+        {
+            ids.Rows.Add(id);
+        }
+
+        return [.. await session.Connection.QueryAsync<int>(new CommandDefinition("sales.usp_CustomerTerms_WithoutLimit",
+            new { CompanyId = companyId, PartnerIds = ids.AsTableValuedParameter("core.IdList"), UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) },
+            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+    }
+
     public Task<SalesSaved> SaveAsync(int companyId, SaveCustomerTerms t, DateOnly today, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SalesSaved>(new CommandDefinition("sales.usp_CustomerTerms_Save", new
         {

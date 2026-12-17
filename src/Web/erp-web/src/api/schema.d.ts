@@ -789,22 +789,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/core/partners/{id}/credit-limit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["SetPartnerCreditLimit"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/core/value-lists": {
         parameters: {
             query?: never;
@@ -12765,6 +12749,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetCustomerTermsList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/customers/former-credit-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFormerCreditLimits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29284,6 +29284,16 @@ export interface components {
             construction: string;
             total: string;
         };
+        FormerCreditLimit: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerCode: string;
+            partnerName: string;
+            fiscalCode: null | string;
+            /** Format: decimal */
+            creditLimit: string;
+            blocksOverLimit: boolean;
+        };
         FreeGoodsSimulationRow: {
             /** Format: decimal */
             qty: string;
@@ -34200,11 +34210,6 @@ export interface components {
             blockedByName: null | string;
             /** Format: byte */
             blockRowVersion: null | string;
-            creditLimit: null | string;
-            /** Format: uint8 */
-            overLimitAction: number;
-            /** Format: byte */
-            creditRowVersion: null | string;
         };
         PartnerContactDto: {
             /** Format: int32 */
@@ -44807,15 +44812,6 @@ export interface components {
             /** Format: byte */
             rowVersion: null | string;
         };
-        SetPartnerCreditLimit: {
-            /** Format: int32 */
-            partnerId: number;
-            creditLimit: null | string;
-            /** Format: uint8 */
-            overLimitAction: number;
-            /** Format: byte */
-            rowVersion: null | string;
-        };
         SetPostingVariantActive: {
             /** Format: int32 */
             id: number;
@@ -50956,68 +50952,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetPartnerBlock"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SavedEntity"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    SetPartnerCreditLimit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetPartnerCreditLimit"];
             };
         };
         responses: {
@@ -99376,6 +99310,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFormerCreditLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormerCreditLimit"][];
                 };
             };
             /** @description Forbidden */

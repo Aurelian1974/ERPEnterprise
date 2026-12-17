@@ -11,13 +11,12 @@ public enum BlockPurpose : byte
 public enum BlockLevel
 {
     None,
-    Warning,
     Blocked,
 }
 
 /// <summary>
 /// Rezultatul verificarii: Blocked = documentul nu se poate valida (Code: CORE_PARTNER_BLOCKED, CORE_ITEM_BLOCKED,
-/// CORE_PARTNER_INACTIVE, CORE_ITEM_INACTIVE, CORE_CREDIT_LIMIT_EXCEEDED); Warning = se afiseaza, utilizatorul confirma.
+/// CORE_PARTNER_INACTIVE, CORE_ITEM_INACTIVE).
 /// </summary>
 public sealed record BlockCheckResult(BlockLevel Level, string? Code, string? Message)
 {
@@ -46,25 +45,26 @@ public interface IMergeCheck
 }
 
 /// <summary>
-/// Verificarea blocarilor si a limitei de credit, apelata de module la adaugarea partenerului sau articolului pe un document si
-/// la validare (02.01, 6). Blocarea partenerului e comuna tuturor firmelor; limita de credit e a firmei.
+/// Verificarea blocarilor, apelata de module la adaugarea partenerului sau articolului pe un document si la validare (02.01, 6).
+/// Blocarea e comuna tuturor firmelor. Limita de credit o tin si o verifica Vanzarile (ICreditCheck, 02.03 V1 4.3).
 /// </summary>
 public interface IMasterDataBlockCheck
 {
-    /// <param name="additionalAmount">Valoarea documentului curent (lei), adunata la soldul clientului pentru limita de credit.</param>
-    Task<BlockCheckResult> CheckPartnerAsync(int companyId, int partnerId, BlockPurpose purpose, decimal additionalAmount, CancellationToken ct);
+    Task<BlockCheckResult> CheckPartnerAsync(int partnerId, BlockPurpose purpose, CancellationToken ct);
 
     Task<BlockCheckResult> CheckItemAsync(int itemId, BlockPurpose purpose, CancellationToken ct);
 }
 
 /// <summary>
-/// Expunerea clientului pe firma (sold neincasat plus comenzi nefacturate), in lei; o implementeaza modulul care tine soldurile
-/// (Vanzarile, cu soldul din Finante). Fara ele Nucleul foloseste 0, deci limita se verifica doar fata de documentul curent.
+/// Limitele de credit completate pe fisa partenerului cat timp Nucleul avea limita lui (pana la 17.12.2026). Nu se mai verifica si nu se mai
+/// modifica; Vanzarile le arata, ca sa fie trecute de utilizator in conditiile clientului. Partenerul unit in altul apare la cel pastrat.
 /// </summary>
-public interface IPartnerExposureProvider
+public interface IFormerCreditLimits
 {
-    Task<decimal> GetExposureAsync(int companyId, int partnerId, CancellationToken ct);
+    Task<IReadOnlyList<FormerCreditLimit>> ListAsync(int companyId, CancellationToken ct);
 }
+
+public sealed record FormerCreditLimit(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, decimal CreditLimit, bool BlocksOverLimit);
 
 /// <summary>Codul unui articol la un client (ReferenceType 1) sau furnizor (2), cu denumirea si UM de la el (02.01, 3.6 punctul 11).</summary>
 public sealed record ItemReferenceDto(int ItemId, int PartnerId, byte ReferenceType, string Code, string? Description, int? UomId);

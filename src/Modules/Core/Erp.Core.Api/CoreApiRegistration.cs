@@ -295,9 +295,6 @@ public static class CoreApiRegistration
         core.MapPut("/partners/{id:int}/block", (int id, SetPartnerBlock body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { PartnerId = id }, ct))
             .WithName("SetPartnerBlock").Saves();
-        core.MapPut("/partners/{id:int}/credit-limit", (int id, SetPartnerCreditLimit body, ISender sender, CancellationToken ct) =>
-                sender.Send(body with { PartnerId = id }, ct))
-            .WithName("SetPartnerCreditLimit").Saves();
         core.MapGet("/value-lists", (ISender sender, CancellationToken ct) => sender.Send(new ListValueLists(), ct))
             .WithName("ListValueLists").Produces<IReadOnlyList<ValueListDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapGet("/value-lists/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetValueList(id), ct))

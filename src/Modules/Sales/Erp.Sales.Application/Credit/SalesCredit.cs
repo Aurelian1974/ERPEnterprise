@@ -141,16 +141,6 @@ internal static class SalesVisibilityGuard
 }
 
 /// <summary>
-/// Expunerea clientului pentru limita de credit a Nucleului (02.01, 6): aceeasi expunere ca la verificarea creditului (V1 4.3), fara document curent
-/// (pe acela il adauga Nucleul).
-/// </summary>
-public sealed class SalesPartnerExposure(ICreditCheck credit) : IPartnerExposureProvider
-{
-    public async Task<decimal> GetExposureAsync(int companyId, int partnerId, CancellationToken ct) =>
-        (await credit.GetExposureAsync(companyId, partnerId, 0m, ct).ConfigureAwait(false)).TotalRon;
-}
-
-/// <summary>
 /// Verificarea creditului (V1 4.3). Clientul blocat se opreste mereu (52004). In punctele bifate in setari, cu modul efectiv: limita depasita (52005)
 /// sau o factura restanta peste prag (52006) dau avertizare (modul 1) sau oprire (modul 2), afara de cazul in care o deblocare valabila acopera documentul.
 /// </summary>

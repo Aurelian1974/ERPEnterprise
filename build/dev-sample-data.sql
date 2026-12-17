@@ -218,6 +218,13 @@ INSERT INTO @R EXEC core.usp_NumberSeries_Save @CompanyId = @Retail, @DocumentTy
 INSERT INTO @R EXEC core.usp_NumberSeries_Save @CompanyId = @Energie, @DocumentTypeCode = N'Sales.Invoice', @Prefix = N'EVR', @Year = 2026, @NextNumber = 1, @Padding = 6, @IsFiscal = 1, @IsDefault = 1, @AutoRollover = 1, @UserId = @U;
 DELETE FROM @R;
 
+-- Un client cu limita de credit completata pe fisa partenerului inainte ca limita sa ramana numai in Vanzari (lista limitelor vechi, Vanzari > Clienti).
+IF NOT EXISTS (SELECT 1 FROM core.Partner WHERE Code = N'LIMITA-VECHE')
+    INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+    VALUES (N'LIMITA-VECHE', N'Cafe Unirii Limită Veche SRL', 1, N'18547290', 1, 0, 1, N'Piața Unirii 5', N'Cluj-Napoca', N'CJ', 'RO', 1, @U);
+INSERT INTO core.PartnerCredit (PartnerId, CompanyId, CreditLimit, OverLimitAction, ModifiedAt, ModifiedBy)
+SELECT Id, @Holding, 10000, 2, SYSUTCDATETIME(), @U FROM core.Partner WHERE Code = N'LIMITA-VECHE';
+
 -- Administratorul lucreaza implicit pe firma-mama, unde tab-ul „Structura juridica” arata tot arborele.
 UPDATE core.[User] SET LastCompanyId = @Holding WHERE UserName = N'administrator';
 

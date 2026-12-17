@@ -84,6 +84,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Organization.ICityStore, Organization.CityStore>();
         services.AddScoped<Application.Organization.IAddressCityStore, Organization.AddressCityStore>();
         services.AddScoped<Application.Partners.IMasterDataBlockStore, Partners.MasterDataBlockStore>();
+        services.AddScoped<IFormerCreditLimits, Partners.FormerCreditLimits>();
         services.AddScoped<IMasterDataBlockCheck, Application.Partners.MasterDataBlockCheck>();
         services.AddScoped<Application.Items.IItemCatalogStore, Items.ItemCatalogStore>();
         services.AddScoped<IItemCatalog, Application.Items.ItemCatalog>();
@@ -98,8 +99,6 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Application.Items.IItemVariantStore>(sp => sp.GetRequiredService<Items.ItemVariantStore>());
         services.AddScoped<IItemVariantService>(sp => sp.GetRequiredService<Items.ItemVariantStore>());
         services.AddScoped<Application.Items.IValueListStore, Items.ValueListStore>();
-        // Vanzarile inlocuiesc expunerea implicita cu a lor (SalesPartnerExposure); fara ele, expunerea e 0.
-        services.TryAddScoped<IPartnerExposureProvider, Application.Partners.NoPartnerExposure>();
         // Portul de stoc (02.05, S2 6): implementarea goala pana cand Stocurile o inlocuiesc.
         services.TryAddScoped<IStockLedger, NoStockLedger>();
         services.TryAddScoped<IInventoryCountQuery, NoInventoryCountQuery>();

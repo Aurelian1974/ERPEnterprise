@@ -3821,87 +3821,6 @@
         }
       }
     },
-    "/api/core/partners/{id}/credit-limit": {
-      "put": {
-        "tags": [
-          "Core"
-        ],
-        "operationId": "SetPartnerCreditLimit",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetPartnerCreditLimit"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedEntity"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/core/value-lists": {
       "get": {
         "tags": [
@@ -66706,6 +66625,39 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/customers/former-credit-limits": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetFormerCreditLimits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FormerCreditLimit"
+                  }
                 }
               }
             }
@@ -136518,6 +136470,42 @@
           }
         }
       },
+      "FormerCreditLimit": {
+        "required": [
+          "partnerId",
+          "partnerCode",
+          "partnerName",
+          "fiscalCode",
+          "creditLimit",
+          "blocksOverLimit"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partnerCode": {
+            "type": "string"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "fiscalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditLimit": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "blocksOverLimit": {
+            "type": "boolean"
+          }
+        }
+      },
       "FreeGoodsSimulationRow": {
         "required": [
           "qty",
@@ -154903,10 +154891,7 @@
           "reason",
           "blockedAt",
           "blockedByName",
-          "blockRowVersion",
-          "creditLimit",
-          "overLimitAction",
-          "creditRowVersion"
+          "blockRowVersion"
         ],
         "type": "object",
         "properties": {
@@ -154934,23 +154919,6 @@
             ]
           },
           "blockRowVersion": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "byte"
-          },
-          "creditLimit": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "overLimitAction": {
-            "type": "integer",
-            "format": "uint8"
-          },
-          "creditRowVersion": {
             "type": [
               "null",
               "string"
@@ -193403,38 +193371,6 @@
               "null",
               "string"
             ]
-          },
-          "rowVersion": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "byte"
-          }
-        }
-      },
-      "SetPartnerCreditLimit": {
-        "required": [
-          "partnerId",
-          "creditLimit",
-          "overLimitAction",
-          "rowVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "partnerId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "creditLimit": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "overLimitAction": {
-            "type": "integer",
-            "format": "uint8"
           },
           "rowVersion": {
             "type": [

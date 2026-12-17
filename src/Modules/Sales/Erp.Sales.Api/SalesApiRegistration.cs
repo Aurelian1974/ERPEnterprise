@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Agents;
 using Erp.Sales.Application.Analysis;
@@ -113,6 +114,8 @@ public static class SalesApiRegistration
         sales.MapGet("/customers", (bool? onlyBlocked, int? agentId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetCustomerTermsList(onlyBlocked ?? false, agentId), ct))
             .WithName("GetCustomerTermsList").Produces<IReadOnlyList<CustomerTermsListItem>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/customers/former-credit-limits", (ISender sender, CancellationToken ct) => sender.Send(new GetFormerCreditLimits(), ct))
+            .WithName("GetFormerCreditLimits").Produces<IReadOnlyList<FormerCreditLimit>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/customers/{partnerId:int}/terms", (int partnerId, ISender sender, CancellationToken ct) => sender.Send(new GetCustomerTerms(partnerId), ct))
             .WithName("GetCustomerTerms").Produces<CustomerTermsDetail>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapPut("/customers/{partnerId:int}/terms", (int partnerId, SaveCustomerTerms body, ISender sender, CancellationToken ct) =>

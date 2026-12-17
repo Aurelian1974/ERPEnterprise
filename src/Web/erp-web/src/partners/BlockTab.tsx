@@ -12,7 +12,6 @@ import {
   blockKeys,
   ITEM_BLOCK_FLAGS,
   maskOf,
-  parseLimit,
   PARTNER_BLOCK_FLAGS,
   useItemBlock,
   usePartnerBlock,
@@ -20,6 +19,7 @@ import {
   type PartnerBlock,
 } from './blockApi';
 import { partnerKeys } from './partnerApi';
+import { moneyText, useCustomerTerms } from '../sales/salesApi';
 
 function problem(error: unknown): string {
   if (!(error instanceof ApiError)) {
@@ -33,20 +33,22 @@ const flagLabel = (kind: 'partner' | 'item', flag: number) => t(`block.${kind}.$
 
 /**
  * Tab-ul „Blocare și credit” al partenerului (02.01, 3.6 punctul 6): blocarea partiala (vanzare, achizitie, plati) cu motiv,
- * comuna tuturor firmelor, si limita de credit a clientului pe firma curenta, cu avertizare sau blocare la depasire.
+ * comuna tuturor firmelor, si limita de credit din conditiile clientului pe firma curenta (Vanzari), doar de citit.
  */
 export function PartnerBlockTab({
   partnerId,
   active,
   canManage,
-  canCredit,
-  isCustomer,
+  credit,
+  onOpenSales,
 }: {
   readonly partnerId: number;
   readonly active: boolean;
   readonly canManage: boolean;
-  readonly canCredit: boolean;
-  readonly isCustomer: boolean;
+  /** Sectiunea limitei de credit apare la clienti, cu modulul Vanzari licentiat. */
+  readonly credit: boolean;
+  /** Deschide fila Vanzari; lipseste cand utilizatorul nu poate vedea conditiile clientului. */
+  readonly onOpenSales: (() => void) | undefined;
 }) {
   const query = usePartnerBlock(partnerId, active);
   if (query.data === undefined) {
@@ -68,7 +70,7 @@ export function PartnerBlockTab({
         rowVersion={query.data.blockRowVersion}
         canManage={canManage}
       />
-      {isCustomer && <CreditForm key={`c-${query.data.creditRowVersion ?? 'nou'}`} partnerId={partnerId} block={query.data} canCredit={canCredit} />}
+      {credit && <CreditSummary partnerId={partnerId} onOpenSales={onOpenSales} />}
     </div>
   );
 }
@@ -181,72 +183,41 @@ function BlockForm({
   );
 }
 
-function CreditForm({ partnerId, block, canCredit }: { readonly partnerId: number; readonly block: PartnerBlock; readonly canCredit: boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const initial = block.creditLimit === null ? '' : Number(block.creditLimit).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const [limit, setLimit] = useState(initial);
-  const [action, setAction] = useState(block.overLimitAction);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const parsed = parseLimit(limit);
-  const dirty = limit !== initial || action !== block.overLimitAction;
-  const guard = useUnsavedChanges(dirty);
-
-  const save = async () => {
-    if (parsed === undefined) {
-      setError(t('credit.invalid'));
-      return;
-    }
-    setError(undefined);
-    setBusy(true);
-    try {
-      await blockApi.setCredit(partnerId, parsed, action, block.creditRowVersion ?? null);
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: blockKeys.partner(partnerId) });
-      notify(t('common.saved'));
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+/** Limita de credit din conditiile clientului (Vanzari, V1 3.4), doar de citit; se modifica in fila Vanzari. */
+function CreditSummary({ partnerId, onOpenSales }: { readonly partnerId: number; readonly onOpenSales: (() => void) | undefined }) {
+  const terms = useCustomerTerms(onOpenSales === undefined ? undefined : partnerId);
   return (
     <section className="card block-card" aria-labelledby="credit-title">
       <div className="role-editor-head">
         <h3 id="credit-title">{t('credit.title')}</h3>
         <span className="muted">{t('credit.perCompany')}</span>
       </div>
-      <ErrorBanner message={error} />
-      <div className="grid g2">
-        <label className="field">
-          <span className="label">{t('credit.limit')}</span>
-          <input
-            className="cell-input num"
-            inputMode="decimal"
-            value={limit}
-            placeholder={t('credit.none')}
-            disabled={!canCredit || busy}
-            onChange={(e) => setLimit(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span className="label">{t('credit.action')}</span>
-          <select className="cell-input" value={action} disabled={!canCredit || busy} onChange={(e) => setAction(Number(e.target.value))}>
-            <option value={1}>{t('credit.action.1')}</option>
-            <option value={2}>{t('credit.action.2')}</option>
-          </select>
-        </label>
-      </div>
-      <p className="banner dashed small">{t('credit.hint')}</p>
-      {canCredit && (
-        <div className="form-footer">
-          <span />
-          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
-            {t('common.save')}
-          </button>
-        </div>
+      {onOpenSales === undefined ? (
+        <p className="muted">{t('credit.noAccess')}</p>
+      ) : terms.data === undefined ? (
+        terms.isError ? (
+          <LoadError message={problem(terms.error)} onRetry={() => void terms.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )
+      ) : (
+        <>
+          <dl className="order-kv">
+            <dt>{t('credit.limit')}</dt>
+            <dd>{terms.data.creditLimitAmount == null ? t('credit.none') : moneyText(terms.data.creditLimitAmount)}</dd>
+            <dt>{t('credit.action')}</dt>
+            <dd>{t(`sales.mode.${terms.data.effectiveCreditCheckMode}` as TextKey)}</dd>
+          </dl>
+          <p className="banner dashed small">{t('credit.hint')}</p>
+          <div className="form-footer">
+            <span />
+            <button type="button" className="btn" onClick={onOpenSales}>
+              {t('credit.openSales')}
+            </button>
+          </div>
+        </>
       )}
     </section>
   );

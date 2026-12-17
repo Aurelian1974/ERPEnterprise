@@ -43,9 +43,6 @@ public sealed class SalesCreditIntegrationTests(SalesDatabase database) : SalesT
         FakePartnerBalances.Set(Database.CompanyId, cafe, 7850m, 1240m, 38);
         var exposure = await Send(new GetCustomerExposure(cafe));
         Assert.Equal((7850m, 38, CreditCheckMode.Block, (short)30), (exposure.TotalRon, exposure.MaxOverdueDays, exposure.Mode, exposure.OverdueBlockDays));
-        // Limita de credit a Nucleului vede aceeași expunere, nu 0 (IPartnerExposureProvider înlocuit de Vânzări).
-        await InTransaction(async sp =>
-            Assert.Equal(7850m, await sp.GetRequiredService<IPartnerExposureProvider>().GetExposureAsync(Database.CompanyId, cafe, Ct)));
 
         var held = await Check(cafe, CreditCheckPoint.OrderConfirm, 1232.10m, 4433);
         Assert.Equal((CreditCheckOutcome.Hold, "SALES_CREDIT_OVERDUE", 9082.10m), (held.Outcome, held.ErrorCode, held.Exposure.TotalRon));
@@ -133,6 +130,42 @@ public sealed class SalesCreditIntegrationTests(SalesDatabase database) : SalesT
         var forbidden = await Assert.ThrowsAsync<ErpException>(() => Send(new GetCustomerExposure(otherCustomer), userId: memberUser));
         Assert.Equal(ErpErrorKind.Forbidden, forbidden.Kind);
         Assert.Equal(memberCustomer, (await Send(new GetCustomerExposure(memberCustomer), userId: memberUser)).PartnerId);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V1-A8")]
+    public async Task Former_core_limits_are_listed_until_the_terms_have_a_limit_and_never_copied()
+    {
+        var agentUser = await Database.CreateUser("Agent limite vechi", "AGENT_VANZARI");
+        var agent = await Send(new SaveSalesAgent(null, "V" + Guid.NewGuid().ToString("N")[..6], "Agent vechi", agentUser, null, null, AgentKind.Field, null, null, null,
+            null, new DateOnly(2026, 1, 1), null, true, null));
+        var noTerms = await Database.CreatePartner("Limită veche fără condiții SRL");
+        var noLimit = await Customer("Limită veche condiții fără limită SRL", null, agentId: agent.Id);
+        var done = await Customer("Limită veche trecută SRL", 500m);
+        int[] mine = [noTerms, noLimit, done];
+        foreach (var id in mine)
+        {
+            await Query<int>("INSERT INTO core.PartnerCredit (PartnerId, CompanyId, CreditLimit, OverLimitAction, ModifiedAt, ModifiedBy) "
+                + "VALUES (@id, @CompanyId, 1500, 2, SYSUTCDATETIME(), 1); SELECT 1;", new { id, Database.CompanyId });
+        }
+
+        async Task<List<int>> Listed(int userId) => [.. (await Send(new GetFormerCreditLimits(), userId: userId)).Select(l => l.PartnerId).Where(mine.Contains).Order()];
+
+        Assert.Equal(new[] { noTerms, noLimit }.Order(), await Listed(Database.ChiefUserId));
+        // Agentul vede numai portofoliul lui (V1 3.7).
+        Assert.Equal([noLimit], await Listed(agentUser));
+        // Limita veche nu se aplică și nu se copiază: expunerea clientului rămâne fără limită.
+        Assert.Null((await Send(new GetCustomerExposure(noLimit))).CreditLimitAmount);
+
+        var terms = await Send(new GetCustomerTerms(noLimit));
+        await Send(new SaveCustomerTerms(noLimit, terms.CustomerGroupId!.Value, null, "RON", 30, null, 1500m, null, null, false, null, agent.Id, null, null, null,
+            InvoiceGrouping.PerDeliveryNote, false, false, false, true, true, 5, null, null, null, null, null, null, null, null, null, null, null, null, false,
+            null, null, terms.RowVersion));
+        Assert.Equal([noTerms], await Listed(Database.ChiefUserId));
+
+        Permissions.Remove(SalesPermissions.CustomerTermsManage);
+        var forbidden = await Assert.ThrowsAsync<ErpException>(() => Send(new GetFormerCreditLimits()));
+        Assert.Equal(ErpErrorKind.Forbidden, forbidden.Kind);
     }
 
     [Fact]

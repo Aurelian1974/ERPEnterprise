@@ -43,14 +43,6 @@ export const blockApi = {
   async setItem(id: number, blockedFor: number, reason: string | null, rowVersion: string | null) {
     return unwrap(await api.PUT('/api/core/items/{id}/block', { params: { path: { id } }, body: { itemId: id, blockedFor, reason, rowVersion } }));
   },
-  async setCredit(id: number, creditLimit: string | null, overLimitAction: number, rowVersion: string | null) {
-    return unwrap(
-      await api.PUT('/api/core/partners/{id}/credit-limit', {
-        params: { path: { id } },
-        body: { partnerId: id, creditLimit, overLimitAction, rowVersion },
-      }),
-    );
-  },
 };
 
 /** Masca din bifele alese. */
@@ -69,17 +61,4 @@ export function blockedText(mask: number, all: number, label: (flag: number) => 
         .filter((f) => (mask & f) !== 0)
         .map(label)
         .join(', ');
-}
-
-/** Limita din campul text („10.000,50” sau „10000.5”) ca sir zecimal invariant cu 2 zecimale; gol = fara limita; invalid = undefined. */
-export function parseLimit(text: string): string | null | undefined {
-  const clean = text.trim().replace(/\s/g, '');
-  if (clean === '') {
-    return null;
-  }
-  const normalized = clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean;
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-    return undefined;
-  }
-  return Number(normalized).toFixed(2);
 }

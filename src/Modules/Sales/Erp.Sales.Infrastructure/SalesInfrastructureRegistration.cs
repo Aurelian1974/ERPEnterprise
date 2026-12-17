@@ -45,8 +45,6 @@ public static class SalesInfrastructureRegistration
         services.AddScoped<ICustomerCatalogStore, CustomerCatalogStore>();
         services.AddScoped<ISalesCreditStore, SalesCreditStore>();
         services.AddScoped<ICreditCheck, CreditCheckService>();
-        // Inlocuieste expunerea implicita 0 a Nucleului (pusa cu TryAdd), indiferent de ordinea inregistrarilor.
-        services.Replace(ServiceDescriptor.Scoped<IPartnerExposureProvider, SalesPartnerExposure>());
         services.AddScoped<IPriceListStore, PriceListStore>();
         services.AddScoped<IPriceStore, PriceStore>();
         services.AddScoped<IPriceChangeStore, PriceChangeStore>();

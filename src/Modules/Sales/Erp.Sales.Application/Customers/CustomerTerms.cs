@@ -31,6 +31,9 @@ public interface ICustomerTermsStore
 
     Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, int userId, DateOnly onDate, CancellationToken ct);
 
+    /// <summary>Din clientii dati, cei vizibili utilizatorului (V1 3.7) care nu au limita de credit in conditii.</summary>
+    Task<IReadOnlyList<int>> WithoutLimitAsync(int companyId, IReadOnlyCollection<int> partnerIds, int userId, DateOnly onDate, CancellationToken ct);
+
     Task<SalesSaved> SaveAsync(int companyId, SaveCustomerTerms terms, DateOnly today, int userId, CancellationToken ct);
 }
 
@@ -43,6 +46,14 @@ public sealed record GetCustomerTerms(int PartnerId) : IQuery<CustomerTermsDetai
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.CustomerTermsView)]
 public sealed record GetCustomerTermsList(bool OnlyBlocked = false, int? AgentId = null) : IQuery<IReadOnlyList<CustomerTermsListItem>>;
+
+/// <summary>
+/// Limitele de credit ramase pe fisa partenerului (Nucleu, pana la 17.12.2026), pentru clientii fara limita in conditii. Nu se copiaza automat:
+/// utilizatorul completeaza limita in conditiile clientului, iar clientul iese din lista.
+/// </summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.CustomerTermsManage)]
+public sealed record GetFormerCreditLimits : IQuery<IReadOnlyList<FormerCreditLimit>>;
 
 /// <summary>
 /// Salveaza conditiile clientului (RowVersion gol = prima salvare). Blocarea si deblocarea cer Sales.Customer.Block; blocarea cere motiv (52013).
@@ -101,6 +112,23 @@ internal sealed class GetCustomerTermsListHandler(ICustomerTermsStore store, ICu
     // Vizibilitatea pe portofoliu (V1 3.7) se aplica in procedura, dupa utilizatorul curent.
     public Task<IReadOnlyList<CustomerTermsListItem>> Handle(GetCustomerTermsList request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.OnlyBlocked, request.AgentId, context.UserId, SalesDays.Today(time), cancellationToken);
+}
+
+internal sealed class GetFormerCreditLimitsHandler(IFormerCreditLimits former, ICustomerTermsStore store, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetFormerCreditLimits, IReadOnlyList<FormerCreditLimit>>
+{
+    public async Task<IReadOnlyList<FormerCreditLimit>> Handle(GetFormerCreditLimits request, CancellationToken cancellationToken)
+    {
+        var limits = await former.ListAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
+        if (limits.Count == 0)
+        {
+            return limits;
+        }
+
+        var open = (await store.WithoutLimitAsync(context.CompanyId, [.. limits.Select(l => l.PartnerId)], context.UserId, SalesDays.Today(time),
+            cancellationToken).ConfigureAwait(false)).ToHashSet();
+        return [.. limits.Where(l => open.Contains(l.PartnerId))];
+    }
 }
 
 internal sealed class SaveCustomerTermsHandler(ICustomerTermsStore store, IWarehouseLookup warehouses, ICurrentContext context, IAuditScope audit, IOutbox outbox,

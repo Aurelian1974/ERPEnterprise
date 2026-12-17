@@ -352,6 +352,11 @@ Documentul curent se adaugă o singură dată: o comandă confirmată e deja în
 
 Exemplu: Cafe Unirii SRL are limita 10.000,00 lei. Pe 27.11.2026 soldul de încasat din F3 e 7.850,00 lei, din care factura `FV EXD 10187` (1.240,00 lei) e restantă de 38 de zile; avizele nefacturate sunt 620,00 lei. Agentul Vlad Georgescu confirmă comanda `CV 4433` (600 buc APA05 × 1,8500 = 1.110,00 lei, cu TVA 11 % 1.232,10 lei). Expunerea devine 9.702,10 lei, sub limită, dar restanța de 38 de zile depășește pragul de 30, deci comanda se confirmă cu `CreditHold`. Radu Stan vede comanda în „De rezolvat”, sună clientul, primește promisiunea de plată scrisă până pe 29.11 și acordă o deblocare unică pentru CV 4433 (motiv `PROMISIUNE`, valabilă 48 de ore). Comanda poate fi livrată; deblocarea apare în jurnalul de excepții (ecranul `v1-03`).
 
+**O singură limită** (hotărât de Aurelian, 17.12.2026; pasul G58, R98): limita de credit e numai cea din condițiile clientului (`CreditLimitAmount`), pe firmă.
+
+- Fila „Blocare și credit” a partenerului o arată doar de citit, cu trimitere la fila Vânzări.
+- Limitele completate înainte pe fișa partenerului nu se verifică și nu se copiază. Cine are `Sales.CustomerTerms.Manage` le vede în Vânzări › Clienți, pe portofoliul lui (`GET /api/sales/customers/former-credit-limits`), și completează limita în condițiile clientului; după salvare, clientul iese din listă.
+
 ### 4.4 Potrivirea unei comenzi importate cu catalogul clientului
 
 Folosită de `CV-IMP` (Excel, EDI, comenzi primite pe e-mail ca fișier) și de portalul B2B (viitor). Intrare: clientul (identificat după CUI sau după GLN-ul punctului de livrare), codul clientului, GTIN-ul, codul nostru dacă îl trimite, denumirea, UM-ul (cod UN/ECE), cantitatea și, opțional, prețul. Ordinea, oprită la prima potrivire sigură:

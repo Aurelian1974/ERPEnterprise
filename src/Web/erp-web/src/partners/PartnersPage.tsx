@@ -457,6 +457,7 @@ function PartnerPanel({
     return partner.isError ? <LoadError message={partner.error.message} onRetry={() => void partner.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = partner.data;
+  const canSeeTerms = data.isCustomer && user.modules.includes('Sales') && user.permissions.includes('Sales.CustomerTerms.View');
   const tabs: [PartnerTab, string][] = [
     ['general', t('partner.tab.general')],
     ['properties', t('partner.tab.properties')],
@@ -465,9 +466,7 @@ function PartnerPanel({
     ['contacts', t('partner.tab.contacts')],
     ['block', t('partner.tab.block')],
     // Vanzari (02.03, V1 3.1; v1-03): conditiile clientului in firma, doar cu modulul licentiat si dreptul de vizualizare.
-    ...(data.isCustomer && user.modules.includes('Sales') && user.permissions.includes('Sales.CustomerTerms.View')
-      ? [['sales', t('partner.tab.sales')] as [PartnerTab, string]]
-      : []),
+    ...(canSeeTerms ? [['sales', t('partner.tab.sales')] as [PartnerTab, string]] : []),
     // Achizitii (02.04, A1 3.4): conditiile furnizorului in firma, doar cu modulul licentiat si dreptul de vizualizare.
     ...(data.isSupplier && user.modules.includes('Purchasing') && user.permissions.includes('Purch.SupplierTerms.View')
       ? [['purchasing', t('partner.tab.purchasing')] as [PartnerTab, string]]
@@ -559,8 +558,8 @@ function PartnerPanel({
           partnerId={partnerId}
           active={tab === 'block'}
           canManage={canManage}
-          isCustomer={data.isCustomer}
-          canCredit={user.permissions.includes('Core.Partner.ManageCredit')}
+          credit={data.isCustomer && user.modules.includes('Sales')}
+          onOpenSales={canSeeTerms ? () => open('sales', true) : undefined}
         />,
       )}
       {panel('sales', <CustomerTermsPanel partnerId={partnerId} user={user} />)}
