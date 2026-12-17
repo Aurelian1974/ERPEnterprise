@@ -1,5 +1,5 @@
 import { absDecimal, addDecimals, compareDecimals, decimalOf, subtractDecimals } from '../format/money';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
@@ -98,6 +98,7 @@ export const importKeys = {
   customsDetail: (id: number) => ['purchasing', 'import', 'customs', id] as const,
   trade: (invoiceId: number) => ['purchasing', 'import', 'trade', invoiceId] as const,
   costs: (receiptId: number) => ['purchasing', 'import', 'costs', receiptId] as const,
+  costReceipts: (text: string) => ['purchasing', 'import', 'cost-receipts', text] as const,
   shipments: ['purchasing', 'import', 'shipments'] as const,
   shipment: (id: number) => ['purchasing', 'import', 'shipments', 'detail', id] as const,
   rates: (cn: string) => ['purchasing', 'import', 'rates', cn] as const,
@@ -113,6 +114,37 @@ export function useCustomsDeclarations() {
   return useQuery({
     queryKey: importKeys.customs,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/customs-declarations', { params: { query: {} }, signal })),
+  });
+}
+
+export type CostReceipt = components['schemas']['CostSourceReceipt'];
+
+/** Câte documente aduce o pagină a listelor de alegere; restul se găsesc prin căutare sau, la NIR-uri, cu „Arată mai multe”. */
+const COST_PAGE = 50;
+const costQuery = (text: string, skip = 0) => ({ ...(text === '' ? {} : { Search: text }), Skip: skip, Take: COST_PAGE });
+
+/** Documentele din care se aleg costurile (a6-02, a6-03), căutate pe server printre toate cele pe care serverul le acceptă. */
+export const costSources = {
+  async invoices(text: string) {
+    return unwrap(await api.GET('/api/purchasing/cost-sources/invoices', { params: { query: costQuery(text) } }));
+  },
+  async declarations(text: string) {
+    return unwrap(await api.GET('/api/purchasing/cost-sources/customs-declarations', { params: { query: costQuery(text) } }));
+  },
+};
+
+export function useCostReceipts(text: string) {
+  return useInfiniteQuery({
+    queryKey: importKeys.costReceipts(text),
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET('/api/purchasing/cost-sources/receipts', { params: { query: costQuery(text, pageParam) }, signal })),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.length * COST_PAGE;
+      return last.rows.length === COST_PAGE && loaded < last.total ? loaded : undefined;
+    },
+    // La altă căutare rămân la vedere rândurile dinainte până vin cele noi (UI-12).
+    placeholderData: keepPreviousData,
   });
 }
 

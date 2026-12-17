@@ -53,7 +53,7 @@ async function warehouse(page: Page, headers: Record<string, string>): Promise<n
   return ((await created.json()) as { id: number }).id;
 }
 
-/** Seriile implicite ale documentelor de Achizitii pe anul curent (NIR, factura de furnizor, retur), create daca lipsesc. */
+/** Seriile implicite ale documentelor de Achizitii pe anul curent (NIR, factura de furnizor, retur, costuri adaugate), create daca lipsesc. */
 async function series(page: Page, headers: Record<string, string>) {
   const year = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' }).slice(0, 4));
   const listed = await page.request.get(`/api/core/companies/${company}/number-series?year=${year}`, { headers });
@@ -63,6 +63,7 @@ async function series(page: Page, headers: Record<string, string>) {
     ['Purchasing.GoodsReceipt', 'E2ENIR', false],
     ['Purchasing.SupplierInvoice', 'E2EFF', false],
     ['Purchasing.SupplierReturn', 'E2ERT', true],
+    ['Inventory.LandedCost', 'E2ECA', false],
   ] as const;
   for (const [documentTypeCode, prefix, isFiscal] of needed) {
     if (existing.some((s) => s.documentTypeCode === documentTypeCode && s.branchId === null && s.isDefault && s.closedAt === null)) {
@@ -159,8 +160,8 @@ export async function purchasingData(page: Page): Promise<PurchasingData> {
   return { supplier: { id: supplierId, fiscalCode }, warehouse: await warehouse(page, headers), variant, itemCode };
 }
 
-/** Un NIR manual validat, prin API; intoarce Id-ul si liniile (UM-ul, valoarea si TVA-ul in lei). */
-export async function validatedReceipt(page: Page, data: PurchasingData, qty: number, price: number) {
+/** Un NIR manual in ciorna, prin API; intoarce Id-ul. */
+export async function draftReceipt(page: Page, data: PurchasingData, qty: number, price: number) {
   const headers = await apiHeaders(page);
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
   const created = await page.request.post('/api/purchasing/receipts', {
@@ -199,10 +200,94 @@ export async function validatedReceipt(page: Page, data: PurchasingData, qty: nu
     },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
-  const { id } = (await created.json()) as { id: number };
+  return ((await created.json()) as { id: number }).id;
+}
+
+/** Un NIR manual validat, prin API; intoarce Id-ul si liniile (UM-ul, valoarea si TVA-ul in lei). */
+export async function validatedReceipt(page: Page, data: PurchasingData, qty: number, price: number) {
+  const headers = await apiHeaders(page);
+  const id = await draftReceipt(page, data, qty, price);
   const validated = await page.request.post(`/api/purchasing/receipts/${id}/validate`, { headers });
   expect(validated.ok(), await validated.text()).toBeTruthy();
   const detail = await page.request.get(`/api/purchasing/receipts/${id}`, { headers });
   const lines = ((await detail.json()) as { lines: { uomId: number; netAmountRon: string; vatAmountRon: string }[] }).lines;
   return { id, lines };
+}
+
+/** O factura validata de transport, cu o singura linie de cost de achizitie (articol de serviciu), prin API; intoarce documentul furnizorului. */
+export async function costInvoice(page: Page, data: PurchasingData, amount: number): Promise<{ id: number; supplierDocNo: string }> {
+  const headers = await apiHeaders(page);
+  const stamp = Date.now().toString(36).toUpperCase();
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const send = async (url: string, body: unknown) => {
+    const response = await page.request.post(url, { headers, data: body });
+    expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+    return (await response.json()) as { id: number };
+  };
+  const item = await send('/api/core/items', {
+    id: null,
+    code: null,
+    name: `Transport E2E ${stamp}`,
+    itemType: 6,
+    uomSetId: 1,
+    defaultVatRateId: 1,
+    itemGroupId: null,
+    pricePrecision: null,
+    quantityPrecision: null,
+    isStockable: false,
+    cnCode: null,
+    depositItemId: null,
+    netWeightKg: null,
+    grossWeightKg: null,
+    volumeM3: null,
+    isActive: true,
+    rowVersion: null,
+  });
+  const variants = await page.request.get(`/api/core/items/${item.id}/variants`, { headers });
+  const variant = ((await variants.json()) as { variants: { id: number }[] }).variants[0]?.id ?? 0;
+  const supplierDocNo = `TR ${stamp}`;
+  const { id } = await send('/api/purchasing/invoices', {
+    id: null,
+    transactionTypeId: null,
+    partnerId: data.supplier.id,
+    currencyCode: 'RON',
+    header: {
+      supplierDocNo,
+      documentDate: today,
+      receivedDate: null,
+      accountingDate: null,
+      eInvoiceStatus: 4,
+      eInvoiceIndexNo: null,
+      supplierTotalAmount: null,
+      dueDate: null,
+      costCenterId: null,
+      projectId: null,
+      notes: null,
+    },
+    lines: [
+      {
+        id: null,
+        itemVariantId: variant,
+        uomId: null,
+        qty: '1',
+        unitPrice: String(amount),
+        discountPct: null,
+        vatRateId: null,
+        vatOperationType: null,
+        deductiblePct: null,
+        costCenterId: null,
+        projectId: null,
+        notes: null,
+        splits: null,
+        nonStockAssetKind: null,
+      },
+    ],
+    vat: null,
+    rowVersion: null,
+  });
+  const detail = await page.request.get(`/api/purchasing/invoices/${id}`, { headers });
+  const lineId = ((await detail.json()) as { lines: { id: number }[] }).lines[0]?.id ?? 0;
+  await send(`/api/purchasing/invoices/${id}/lines/${lineId}/kind`, { invoiceId: id, lineId, lineKind: 3 });
+  await send(`/api/purchasing/invoices/${id}/validate`, {});
+  return { id, supplierDocNo };
 }

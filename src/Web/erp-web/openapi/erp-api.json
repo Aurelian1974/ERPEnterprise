@@ -63440,6 +63440,207 @@
         }
       }
     },
+    "/api/purchasing/cost-sources/invoices": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SearchCostInvoices",
+        "parameters": [
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "Take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSourcePageOfCostSourceInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/cost-sources/customs-declarations": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SearchCostDeclarations",
+        "parameters": [
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "Take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSourcePageOfCostSourceDeclaration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/cost-sources/receipts": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "SearchCostReceipts",
+        "parameters": [
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "Take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSourcePageOfCostSourceReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/landed-costs": {
       "post": {
         "tags": [
@@ -121861,6 +122062,167 @@
           "enqueuedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CostSourceDeclaration": {
+        "required": [
+          "id",
+          "number",
+          "mrn",
+          "partnerName",
+          "declarationDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mrn": {
+            "type": "string"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "declarationDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "CostSourceInvoice": {
+        "required": [
+          "id",
+          "number",
+          "supplierDocNo",
+          "partnerName",
+          "documentDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierDocNo": {
+            "type": "string"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "CostSourcePageOfCostSourceDeclaration": {
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostSourceDeclaration"
+            }
+          }
+        }
+      },
+      "CostSourcePageOfCostSourceInvoice": {
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostSourceInvoice"
+            }
+          }
+        }
+      },
+      "CostSourcePageOfCostSourceReceipt": {
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostSourceReceipt"
+            }
+          }
+        }
+      },
+      "CostSourceReceipt": {
+        "required": [
+          "id",
+          "number",
+          "partnerName",
+          "receiptDate",
+          "supplierDocNo",
+          "netAmountRon"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "receiptDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "supplierDocNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netAmountRon": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },

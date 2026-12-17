@@ -18,6 +18,7 @@ export function SearchSelectField<T extends FieldValues>({
   className,
   current,
   search,
+  onPicked,
 }: {
   readonly control: Control<T>;
   readonly name: FieldPath<T>;
@@ -27,6 +28,8 @@ export function SearchSelectField<T extends FieldValues>({
   /** Optiunea deja aleasa (din fisa), ca valoarea sa se vada inainte de orice cautare. */
   readonly current: Option | undefined;
   readonly search: (text: string) => Promise<Option[]>;
+  /** Dupa alegerea altei valori: ajustarea campurilor care depind de acesta (UI-19). */
+  readonly onPicked?: () => void;
 }) {
   const id = `f-${name.replace(/[^A-Za-z0-9]/g, '-')}`;
   // Proprietati stabile (UI-12): lista initiala se schimba doar cu optiunea curenta; `search` trebuie sa fie o functie stabila
@@ -69,7 +72,10 @@ export function SearchSelectField<T extends FieldValues>({
             filtering={filtering}
             select={(args: { itemData: { value?: unknown } | null }) => {
               const raw = args.itemData?.value;
-              field.onChange(raw === undefined || raw === null || raw === '' ? null : Number(raw));
+              const value = raw === undefined || raw === null || raw === '' ? null : Number(raw);
+              const changed = value !== (field.value ?? null);
+              field.onChange(value);
+              if (changed) onPicked?.();
             }}
             enabled={disabled !== true}
             cssClass={fieldState.error === undefined ? '' : 'e-error'}

@@ -1,8 +1,11 @@
-import { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
-import { ErrorBanner } from '../components/Field';
+import { ErrorBanner, SelectField, type Option } from '../components/Field';
+import { applyServerErrors } from '../components/forms';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { sumAmounts } from '../format/money';
@@ -13,7 +16,17 @@ import { moneyText } from './ordersApi';
 import { fileToBase64, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { invoiceKeys } from './invoicesApi';
-import { CostLinesPicker, DeclarationSelect, ReceiptsPicker, toggled } from './CostPickers';
+import {
+  COST_COMPONENTS,
+  DEFAULT_COMPONENT,
+  emptyImportCosts,
+  emptyLandedCost,
+  importCostsSchema,
+  landedCostSchema,
+  type ImportCostsForm as ImportCostsValues,
+  type LandedCostForm as LandedCostValues,
+} from './costForms';
+import { CostInvoiceField, CostLinesPicker, DeclarationField, ReceiptsPicker, toggled } from './CostPickers';
 import { CustomsEditForm, InvoiceTradeForm } from './ImportForms';
 import {
   BASIS_LABEL,
@@ -43,7 +56,10 @@ import {
   useTradeNomenclatures,
 } from './importApi';
 
-/** Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor importului. */
+/**
+ * Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor importului. `fail` pune erorile pe câmpurile
+ * unui formular și întoarce mesajul rămas pentru banner.
+ */
 function useAction() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -51,7 +67,7 @@ function useAction() {
   const [busy, setBusy] = useState(false);
   // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
   const running = useRef(false);
-  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
+  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void, fail: (e: unknown) => string | undefined = problemText) => {
     if (running.current) return;
     running.current = true;
     setError(undefined);
@@ -64,7 +80,7 @@ function useAction() {
       notify(done);
       after?.(result);
     } catch (e) {
-      setError(problemText(e));
+      setError(fail(e));
     } finally {
       running.current = false;
       setBusy(false);
@@ -440,36 +456,98 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
   );
 }
 
-/** Componentele pe care le poate purta o linie de cost (1 e valoarea mărfii, a liniilor NIR-ului). */
-const COST_COMPONENTS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
-const DEFAULT_COMPONENT = 9;
+/** a6-02: alegerea DVI-ului și a liniilor de cost, aplicate pe ciorna NIR-ului. */
+function ImportCostsForm({ receiptId }: { receiptId: number }) {
+  const { error, busy, run } = useAction();
+  const form = useForm<ImportCostsValues>({ resolver: zodResolver(importCostsSchema), defaultValues: emptyImportCosts });
+  const { control, trigger, formState } = form;
+  const { isSubmitted } = formState;
+  const invoiceId = useWatch({ control, name: 'invoiceId' });
+  const submit = form.handleSubmit((values) =>
+    run(
+      () => importApi.applyImportCosts(receiptId, values.declarationId, values.costLines),
+      t('purch.cost.applied'),
+      undefined,
+      (e) => applyServerErrors(e, form.setError, ['declarationId', 'costLines']),
+    ),
+  );
+  return (
+    <form noValidate onSubmit={(e) => void submit(e)}>
+      {error !== undefined && <ErrorBanner message={error} />}
+      <div className="form-grid cost-sources">
+        <DeclarationField
+          control={form.control}
+          name="declarationId"
+          onPicked={() => {
+            // „Alege DVI-ul sau o linie” ține de ambele câmpuri: alegerea DVI-ului o stinge pe loc, după o încercare de trimitere.
+            if (isSubmitted) void trigger('costLines');
+          }}
+        />
+        <CostInvoiceField control={form.control} name="invoiceId" />
+      </div>
+      <Controller
+        control={form.control}
+        name="costLines"
+        render={({ field, fieldState }) => {
+          // Linia aleasă și componenta ei rămân și la schimbarea facturii (costurile pot veni din mai multe facturi).
+          const setPick = (lineId: number, component: number | undefined) =>
+            field.onChange(
+              component === undefined
+                ? field.value.filter((x) => x.invoiceLineId !== lineId)
+                : field.value.some((x) => x.invoiceLineId === lineId)
+                  ? field.value.map((x) => (x.invoiceLineId === lineId ? { ...x, component } : x))
+                  : [...field.value, { invoiceLineId: lineId, component }],
+            );
+          const componentOf = (lineId: number) => field.value.find((x) => x.invoiceLineId === lineId)?.component;
+          return (
+            <>
+              <CostLinesPicker
+                invoiceId={invoiceId}
+                picked={field.value.map((x) => x.invoiceLineId)}
+                onToggle={(lineId) => setPick(lineId, componentOf(lineId) === undefined ? DEFAULT_COMPONENT : undefined)}
+                error={fieldState.error?.message}
+                extra={(line) => (
+                  <select
+                    className="cell-input"
+                    aria-label={t('purch.cost.componentOf', { line: line.lineNumber })}
+                    value={componentOf(line.id) ?? DEFAULT_COMPONENT}
+                    onChange={(e) => setPick(line.id, Number(e.target.value))}
+                  >
+                    {COST_COMPONENTS.map((c) => (
+                      <option key={c} value={c}>
+                        {t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9')}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+              {field.value.length > 0 && <p className="muted">{t('purch.cost.pick.count', { count: field.value.length })}</p>}
+            </>
+          );
+        }}
+      />
+      <div className="actions">
+        <button type="submit" className="btn" disabled={busy}>
+          {t('purch.cost.apply')}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 /** a6-02: structura costului NIR-ului (componentele pe linii) și aplicarea costurilor de import pe ciornă. */
 export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; draft: boolean }) {
   const costs = useReceiptCosts(receiptId);
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useAction();
-  const [declarationId, setDeclarationId] = useState<number | undefined>();
-  const [invoiceId, setInvoiceId] = useState<number | undefined>();
-  // Linia de cost aleasă și componenta ei; rămân alese și la schimbarea facturii (costurile pot veni din mai multe facturi).
-  const [picks, setPicks] = useState<ReadonlyMap<number, number>>(new Map());
   const rows = costs.data ?? [];
   const byComponent = new Map<number, string>();
   for (const r of rows) byComponent.set(r.component, sumAmounts([byComponent.get(r.component), r.amountRon]));
   if (rows.length === 0 && !(draft && permissions.includes('Purch.Receipt.Edit'))) return null;
-  const setPick = (lineId: number, component: number | undefined) =>
-    setPicks((current) => {
-      const next = new Map(current);
-      if (component === undefined) next.delete(lineId);
-      else next.set(lineId, component);
-      return next;
-    });
   return (
     <section className="card" aria-label={t('purch.cost.title')}>
       <h2>{t('purch.cost.title')}</h2>
-      {error !== undefined && <ErrorBanner message={error} />}
       {rows.length > 0 && (
-        <table className="grid compact">
+        <table className="simple compact">
           <thead>
             <tr>
               <th>{t('purch.cost.component')}</th>
@@ -492,67 +570,35 @@ export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; dra
           </tbody>
         </table>
       )}
-      {draft && permissions.includes('Purch.Receipt.Edit') && (
-        <>
-          <div className="form-grid">
-            <DeclarationSelect value={declarationId} onChange={setDeclarationId} />
-          </div>
-          <CostLinesPicker
-            invoiceId={invoiceId}
-            onInvoice={setInvoiceId}
-            picked={new Set(picks.keys())}
-            onToggle={(lineId) => setPick(lineId, picks.has(lineId) ? undefined : DEFAULT_COMPONENT)}
-            extra={(line) => (
-              <select
-                aria-label={t('purch.cost.componentOf', { line: line.lineNumber })}
-                value={picks.get(line.id) ?? DEFAULT_COMPONENT}
-                onChange={(e) => setPick(line.id, Number(e.target.value))}
-              >
-                {COST_COMPONENTS.map((c) => (
-                  <option key={c} value={c}>
-                    {t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9')}
-                  </option>
-                ))}
-              </select>
-            )}
-          />
-          <div className="actions">
-            {picks.size > 0 && <span className="muted">{t('purch.cost.pick.count', { count: picks.size })}</span>}
-            <button
-              type="button"
-              className="btn"
-              disabled={busy || (declarationId === undefined && picks.size === 0)}
-              onClick={() =>
-                void run(
-                  () =>
-                    importApi.applyImportCosts(
-                      receiptId,
-                      declarationId ?? null,
-                      [...picks].map(([invoiceLineId, component]) => ({ invoiceLineId, component })),
-                    ),
-                  t('purch.cost.applied'),
-                )
-              }
-            >
-              {t('purch.cost.apply')}
-            </button>
-          </div>
-        </>
-      )}
+      {draft && permissions.includes('Purch.Receipt.Edit') && <ImportCostsForm receiptId={receiptId} />}
     </section>
   );
 }
+
+const COMPONENT_OPTIONS: readonly Option[] = COST_COMPONENTS.map((c) => ({ value: String(c), text: t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9') }));
+const BASIS_OPTIONS: readonly Option[] = [1, 2, 3, 4].map((b) => ({ value: String(b), text: t(BASIS_LABEL[b] ?? 'purch.cost.basis.1') }));
+const LANDED_COST_FIELDS = ['invoiceId', 'invoiceLineIds', 'receiptIds', 'component', 'basis'] as const;
 
 /** a6-03: repartizarea unei facturi de cost pe NIR-uri validate (CA-NIR). */
 export function LandedCostPage() {
   const navigate = useNavigate();
   const { error, busy, run } = useAction();
-  const [invoiceId, setInvoiceId] = useState<number | undefined>();
-  const [lineIds, setLineIds] = useState<ReadonlySet<number>>(new Set());
-  const [receiptIds, setReceiptIds] = useState<ReadonlySet<number>>(new Set());
-  const [component, setComponent] = useState(4);
-  const [basis, setBasis] = useState(0);
+  const form = useForm<LandedCostValues>({ resolver: zodResolver(landedCostSchema), defaultValues: emptyLandedCost });
+  const { control, setValue } = form;
+  const invoiceId = useWatch({ control, name: 'invoiceId' });
   const [result, setResult] = useState<Awaited<ReturnType<typeof importApi.allocate>> | undefined>();
+  const submit = form.handleSubmit((values) =>
+    run(
+      () => importApi.allocate(values.invoiceId ?? 0, values.invoiceLineIds, values.receiptIds, values.component ?? DEFAULT_COMPONENT, values.basis),
+      t('purch.cost.allocated'),
+      (saved) => {
+        setResult(saved);
+        // Liniile repartizate nu se mai pot repartiza o dată: formularul pornește de la capăt.
+        form.reset(emptyLandedCost);
+      },
+      (e) => applyServerErrors(e, form.setError, LANDED_COST_FIELDS),
+    ),
+  );
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -563,61 +609,54 @@ export function LandedCostPage() {
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
-        <CostLinesPicker
-          invoiceId={invoiceId}
-          onInvoice={(id) => {
-            // Liniile sunt ale facturii alese: la altă factură se aleg din nou.
-            setInvoiceId(id);
-            setLineIds(new Set());
-          }}
-          picked={lineIds}
-          onToggle={(lineId) => setLineIds((current) => toggled(current, lineId))}
-        />
-        <ReceiptsPicker picked={receiptIds} onToggle={(receiptId) => setReceiptIds((current) => toggled(current, receiptId))} />
-        <div className="form-grid">
-          <label>
-            {t('purch.cost.component')}
-            <select value={component} onChange={(e) => setComponent(Number(e.target.value))}>
-              {COST_COMPONENTS.map((c) => (
-                <option key={c} value={c}>
-                  {t(COMPONENT_LABEL[c] ?? 'purch.cost.component.9')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('purch.cost.basis')}
-            <select value={basis} onChange={(e) => setBasis(Number(e.target.value))}>
-              <option value={0}>{t('purch.cost.basis.proposed')}</option>
-              {[1, 2, 3, 4].map((b) => (
-                <option key={b} value={b}>
-                  {t(BASIS_LABEL[b] ?? 'purch.cost.basis.1')}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="actions">
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || invoiceId === undefined || lineIds.size === 0 || receiptIds.size === 0}
-            onClick={() =>
-              void run(
-                () => importApi.allocate(invoiceId ?? 0, [...lineIds], [...receiptIds], component, basis === 0 ? null : basis),
-                t('purch.cost.allocated'),
-                setResult,
-              )
-            }
-          >
-            {t('purch.cost.allocate')}
-          </button>
-        </div>
+        <form noValidate onSubmit={(e) => void submit(e)}>
+          <div className="form-grid cost-sources">
+            {/* Liniile sunt ale facturii alese: la altă factură se aleg din nou. */}
+            <CostInvoiceField control={control} name="invoiceId" onPicked={() => setValue('invoiceLineIds', [])} />
+            <SelectField control={control} name="component" label={t('purch.cost.component')} options={COMPONENT_OPTIONS} numeric />
+            <SelectField
+              control={control}
+              name="basis"
+              label={t('purch.cost.basis')}
+              options={BASIS_OPTIONS}
+              allowEmpty={t('purch.cost.basis.proposed')}
+              numeric
+            />
+          </div>
+          <Controller
+            control={control}
+            name="invoiceLineIds"
+            render={({ field, fieldState }) => (
+              <CostLinesPicker
+                invoiceId={invoiceId}
+                picked={field.value}
+                onToggle={(lineId) => field.onChange(toggled(field.value, lineId))}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="receiptIds"
+            render={({ field, fieldState }) => (
+              <ReceiptsPicker
+                picked={field.value}
+                onToggle={(receiptId) => field.onChange(toggled(field.value, receiptId))}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          <div className="actions">
+            <button type="submit" className="btn primary" disabled={busy}>
+              {t('purch.cost.allocate')}
+            </button>
+          </div>
+        </form>
       </section>
       {result !== undefined && (
         <section className="card">
           <h2>{t('purch.cost.result', { basis: t(BASIS_LABEL[result.basis] ?? 'purch.cost.basis.1'), amount: moneyText(result.amountRon) })}</h2>
-          <table className="grid compact">
+          <table className="simple compact">
             <thead>
               <tr>
                 <th>{t('purch.cost.receipt')}</th>

@@ -12133,6 +12133,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/cost-sources/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchCostInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/cost-sources/customs-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchCostDeclarations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/cost-sources/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchCostReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/landed-costs": {
         parameters: {
             query?: never;
@@ -25275,6 +25323,50 @@ export interface components {
             fromDate: string;
             /** Format: date-time */
             enqueuedAt: string;
+        };
+        CostSourceDeclaration: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            mrn: string;
+            partnerName: string;
+            /** Format: date */
+            declarationDate: string;
+        };
+        CostSourceInvoice: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            supplierDocNo: string;
+            partnerName: string;
+            /** Format: date */
+            documentDate: string;
+        };
+        CostSourcePageOfCostSourceDeclaration: {
+            /** Format: int32 */
+            total: number;
+            rows: components["schemas"]["CostSourceDeclaration"][];
+        };
+        CostSourcePageOfCostSourceInvoice: {
+            /** Format: int32 */
+            total: number;
+            rows: components["schemas"]["CostSourceInvoice"][];
+        };
+        CostSourcePageOfCostSourceReceipt: {
+            /** Format: int32 */
+            total: number;
+            rows: components["schemas"]["CostSourceReceipt"][];
+        };
+        CostSourceReceipt: {
+            /** Format: int64 */
+            id: number;
+            number: null | string;
+            partnerName: string;
+            /** Format: date */
+            receiptDate: string;
+            supplierDocNo: null | string;
+            /** Format: decimal */
+            netAmountRon: string;
         };
         CountFinalized: {
             /** Format: int64 */
@@ -96669,6 +96761,132 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchCostInvoices: {
+        parameters: {
+            query?: {
+                Search?: string;
+                Skip?: number;
+                Take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSourcePageOfCostSourceInvoice"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchCostDeclarations: {
+        parameters: {
+            query?: {
+                Search?: string;
+                Skip?: number;
+                Take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSourcePageOfCostSourceDeclaration"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchCostReceipts: {
+        parameters: {
+            query?: {
+                Search?: string;
+                Skip?: number;
+                Take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSourcePageOfCostSourceReceipt"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -562,6 +562,13 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/receipts/{id:long}/import-costs", (long id, ApplyImportCosts body, ISender sender, CancellationToken ct) => sender.Send(body with { ReceiptId = id }, ct))
             .WithName("ApplyImportCosts").Produces<IReadOnlyList<ReceiptLineCostDto>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // Documentele din care se aleg costurile (a6-02, a6-03): cautate pe server, pe pagini.
+        purchasing.MapGet("/cost-sources/invoices", ([AsParameters] SearchCostInvoices query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchCostInvoices").Produces<CostSourcePage<CostSourceInvoice>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/cost-sources/customs-declarations", ([AsParameters] SearchCostDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchCostDeclarations").Produces<CostSourcePage<CostSourceDeclaration>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/cost-sources/receipts", ([AsParameters] SearchCostReceipts query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchCostReceipts").Produces<CostSourcePage<CostSourceReceipt>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapPost("/landed-costs", (AllocateLandedCost body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("AllocateLandedCost").Produces<LandedCostAllocationDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);

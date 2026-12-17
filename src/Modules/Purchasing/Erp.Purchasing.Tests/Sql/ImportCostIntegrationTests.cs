@@ -366,4 +366,148 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         Assert.All(mine, v => Assert.Equal(("FCA", "3", "11", "DE"), (v.Incoterm, v.TransportModeCode, v.TransactionNatureCode, v.OriginCountryCode)));
         Assert.Equal(2, (await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(draft.Header.Id, Ct))).Count);
     }
+
+    /// <summary>Un NIR validat dintr-o comandă nouă, pe gestiunea dată.</summary>
+    private async Task<GoodsReceiptDetail> ValidatedReceipt(int supplier, int warehouse)
+    {
+        var (variant, uom) = await NewStockItem();
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 2m));
+        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 10m)], null, null));
+        await SaveCounted(await Send(new GetGoodsReceipt(generated.Single().Id)), 10m, null);
+        await Send(new ValidateGoodsReceipt(generated.Single().Id));
+        return await Send(new GetGoodsReceipt(generated.Single().Id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A3")]
+    public async Task Cost_invoices_are_searched_on_the_server_among_all_validated_invoices_with_cost_lines()
+    {
+        await NoApproval();
+        var old = await AuxiliaryInvoice(100m);
+        await Execute("UPDATE purch.SupplierInvoice SET DocumentDate = '2020-01-15' WHERE Id = @Id", new { old.Header.Id });
+        var recent = await AuxiliaryInvoice(200m);
+        var goodsSupplier = await NewSupplier();
+        var (variant, uom) = await NewStockItem();
+        var goods = await ValidatedInvoice(goodsSupplier, "RON", InvoiceDate, new SupplierInvoiceLineInput(null, variant, uom, 1m, 10m, null, null, null, null, null, null, null));
+
+        // Factura veche nu mai depinde de locul ei în listă: se găsește după număr (fără majuscule exacte), document (fără spații) sau furnizor.
+        var first = await Send(new SearchCostInvoices(Take: 1));
+        Assert.DoesNotContain(first.Rows, r => r.Id == old.Header.Id);
+        Assert.True(first.Total >= 2);
+        var name = await Query<string>("SELECT Name FROM core.Partner WHERE Id = @PartnerId", new { old.Header.PartnerId });
+        foreach (var text in new[] { old.Header.Number!.ToLowerInvariant(), old.Header.SupplierDocNo.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant(), name })
+        {
+            var found = await Send(new SearchCostInvoices(text));
+            Assert.Equal((1, old.Header.Id), (found.Total, Assert.Single(found.Rows).Id));
+        }
+
+        Assert.Equal(new DateOnly(2020, 1, 15), (await Send(new SearchCostInvoices(old.Header.Number))).Rows[0].DocumentDate);
+
+        // Paginile nu se suprapun și acoperă totul; factura fără linii de cost nu apare.
+        var all = (await Send(new SearchCostInvoices(Take: 100))).Rows.Select(r => r.Id).ToList();
+        Assert.DoesNotContain(goods.Header.Id, all);
+        Assert.Contains(recent.Header.Id, all);
+        Assert.Equal(all[1], Assert.Single((await Send(new SearchCostInvoices(Skip: 1, Take: 1))).Rows).Id);
+
+        // Caracterele speciale ale căutării se caută literal, iar forma cererii e verificată.
+        Assert.Empty((await Send(new SearchCostInvoices("%"))).Rows);
+        Assert.All((await Send(new SearchCostInvoices("-"))).Rows, r => Assert.Contains("-", r.Number, StringComparison.Ordinal));
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SearchCostInvoices(Take: 101)));
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SearchCostReceipts(new string('x', 101))));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A2")]
+    public async Task Only_validated_customs_declarations_can_be_chosen()
+    {
+        await NoApproval();
+        await Rate("USD", InvoiceDate, 4.4085m);
+        var supplier = await Supplier("CN", "USD");
+        var (band, uom) = await TradeItem("39191080", 0.05m);
+        async Task<long> Declaration(string mrn)
+        {
+            var invoice = await ValidatedInvoice(supplier, "USD", InvoiceDate, new SupplierInvoiceLineInput(null, band, uom, 10m, 1m, null, null, null, null, null, null, null));
+            return (await Send(new GenerateCustomsDeclaration(invoice.Header.Id, mrn, DviDate, 4.4120m, ImportVatPaymentMode.DeferralCertificate))).Id;
+        }
+
+        var validated = await Declaration("26ROCT1900R0970001");
+        await Declaration("26ROCT1900R0970002");
+        await Send(new ValidateCustomsDeclaration(validated));
+        var found = await Send(new SearchCostDeclarations("26roct1900r097"));
+        Assert.Equal((1, validated), (found.Total, Assert.Single(found.Rows).Id));
+        Assert.Equal((DviDate, "26ROCT1900R0970001"), (found.Rows[0].DeclarationDate, found.Rows[0].Mrn));
+        Assert.Equal(validated, Assert.Single((await Send(new SearchCostDeclarations(found.Rows[0].Number))).Rows).Id);
+
+        // DVI-ul stornat și cel de stornare nu mai pot aduce costuri.
+        await Send(new ReverseCustomsDeclaration(validated));
+        Assert.Empty((await Send(new SearchCostDeclarations("26roct1900r097"))).Rows);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A6-A3")]
+    public async Task Receipts_offered_for_a_cost_are_the_ones_the_allocation_accepts_from_the_user_warehouses()
+    {
+        await NoApproval();
+        var supplier = await NewSupplier();
+        var name = await Query<string>("SELECT Name FROM core.Partner WHERE Id = @supplier", new { supplier });
+        var (warehouse, hidden) = (await NewWarehouse(), await NewWarehouse());
+        var good = await ValidatedReceipt(supplier, warehouse);
+        var reversed = await ValidatedReceipt(supplier, warehouse);
+        var other = await ValidatedReceipt(supplier, hidden);
+        var reversal = (await Send(new ReverseGoodsReceipt(reversed.Header.Id, null, null, "Gestiune greșită"))).ReversalId;
+
+        // NIR-ul stornat și cel de stornare nu apar; repartizarea le-ar refuza.
+        var offered = await Send(new SearchCostReceipts(name));
+        Assert.Equal(2, offered.Total);
+        Assert.Equal([other.Header.Id, good.Header.Id], offered.Rows.Select(r => r.Id));
+        var transport = await AuxiliaryInvoice(50m);
+        foreach (var refused in new[] { reversed.Header.Id, reversal })
+        {
+            Assert.Equal(ImportErrorCodes.LandedCostTargetInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AllocateLandedCost(transport.Header.Id,
+                [transport.Lines[0].Id], [refused], LandedCostComponent.Other, null, null, null)))).Code);
+        }
+
+        Assert.Equal(good.Header.Id, Assert.Single((await Send(new SearchCostReceipts(good.Header.Number!.ToLowerInvariant()))).Rows).Id);
+        Assert.Equal(good.Header.Id, Assert.Single((await Send(new SearchCostReceipts(name, 1, 1))).Rows).Id);
+
+        // Gestiunea nepermisă iese din pagini și din total, inclusiv după dezactivarea celeilalte (A4 8).
+        DeniedDimensionValues.Add(await Query<int>("SELECT DimensionValueId FROM inv.Warehouse WHERE Id = @hidden", new { hidden }));
+        await Execute("UPDATE inv.Warehouse SET IsActive = 0 WHERE Id = @warehouse", new { warehouse });
+        var mine = await Send(new SearchCostReceipts(name));
+        Assert.Equal((1, good.Header.Id), (mine.Total, Assert.Single(mine.Rows).Id));
+    }
+
+    [Fact]
+    public async Task Cost_documents_of_a_merged_supplier_are_found_under_the_kept_supplier()
+    {
+        await NoApproval();
+        await Rate("USD", InvoiceDate, 4.4085m);
+        var (kept, merged) = (await Supplier("CN", "USD"), await Supplier("CN", "USD"));
+        var receipt = await ValidatedReceipt(merged, await NewWarehouse());
+        var (band, uom) = await TradeItem("39191080", 0.05m);
+        var import = await ValidatedInvoice(merged, "USD", InvoiceDate, new SupplierInvoiceLineInput(null, band, uom, 10m, 1m, null, null, null, null, null, null, null));
+        var declaration = await Send(new GenerateCustomsDeclaration(import.Header.Id, "26ROCT1900R0980001", DviDate, 4.4120m, ImportVatPaymentMode.DeferralCertificate));
+        await Send(new ValidateCustomsDeclaration(declaration.Id));
+        var transport = await AuxiliaryInvoice(70m);
+        await Execute("UPDATE core.Partner SET IsActive = 0, MergedIntoId = @kept WHERE Id IN (@merged, @carrier)", new { kept, merged, carrier = transport.Header.PartnerId });
+
+        var name = await Query<string>("SELECT Name FROM core.Partner WHERE Id = @kept", new { kept });
+        var invoice = Assert.Single((await Send(new SearchCostInvoices(name))).Rows);
+        Assert.Equal((transport.Header.Id, name), (invoice.Id, invoice.PartnerName));
+        var dvi = Assert.Single((await Send(new SearchCostDeclarations(name))).Rows);
+        Assert.Equal((declaration.Id, name), (dvi.Id, dvi.PartnerName));
+        var offered = Assert.Single((await Send(new SearchCostReceipts(name))).Rows);
+        Assert.Equal((receipt.Header.Id, name), (offered.Id, offered.PartnerName));
+    }
+
+    [Fact]
+    public async Task Cost_allocation_and_import_costs_check_the_form_before_the_business_rules()
+    {
+        Assert.Equal(["invoiceId", "invoiceLineIds", "receiptIds"], (await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new AllocateLandedCost(0, [], [], LandedCostComponent.FreightExternal, null, null, null)))).Errors.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("component", Assert.Single((await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new AllocateLandedCost(1, [1], [1], LandedCostComponent.GoodsValue, null, null, null)))).Errors).Key);
+        Assert.Equal("costLines", Assert.Single((await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ApplyImportCosts(1, null, [])))).Errors).Key);
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ApplyImportCosts(1, null, [new LandedCostPick(1, LandedCostComponent.GoodsValue)])));
+    }
 }

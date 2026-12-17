@@ -4078,6 +4078,35 @@ button.link {
   gap: 8px;
 }
 
+/* a6-02, a6-03: alegerea documentelor costului; câmpurile sus, listele cu bife dedesubt. */
+.purchasing-page .form-grid.cost-sources {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+}
+
+.purchasing-page .cost-picker {
+  margin-block: 16px;
+}
+
+.purchasing-page .cost-picker td > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.purchasing-page .cost-picker .cost-extra {
+  width: 220px;
+}
+
+.purchasing-page .cost-search {
+  display: grid;
+  gap: 4px;
+  max-width: 460px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .purchasing-page .row-actions {
   white-space: nowrap;
 }

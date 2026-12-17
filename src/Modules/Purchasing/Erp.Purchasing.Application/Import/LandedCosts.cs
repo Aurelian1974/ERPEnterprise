@@ -169,6 +169,35 @@ internal sealed class GetReceiptLineCostsHandler(ILandedCostStore store) : IQuer
         store.GetReceiptLineCostsAsync(request.ReceiptId, cancellationToken);
 }
 
+internal sealed class ApplyImportCostsValidator : AbstractValidator<ApplyImportCosts>
+{
+    public ApplyImportCostsValidator()
+    {
+        RuleFor(x => x.CostLines).NotNull();
+        RuleFor(x => x.CostLines).Must((x, lines) => lines is null || x.DeclarationId is not null || lines.Count > 0)
+            .WithMessage("Alege DVI-ul sau cel puțin o linie de cost.");
+        RuleForEach(x => x.CostLines).ChildRules(pick => pick.RuleFor(p => p.Component).Must(LandedCostRules.IsCost).WithMessage("Componenta costului nu e validă."));
+    }
+}
+
+internal sealed class AllocateLandedCostValidator : AbstractValidator<AllocateLandedCost>
+{
+    public AllocateLandedCostValidator()
+    {
+        RuleFor(x => x.InvoiceId).GreaterThan(0).WithMessage("Alege factura de cost.");
+        RuleFor(x => x.InvoiceLineIds).NotEmpty().WithMessage("Alege cel puțin o linie de cost.");
+        RuleFor(x => x.ReceiptIds).NotEmpty().WithMessage("Alege cel puțin un NIR.");
+        RuleFor(x => x.Component).Must(LandedCostRules.IsCost).WithMessage("Componenta costului nu e validă.");
+        RuleFor(x => x.Basis).IsInEnum();
+    }
+}
+
+internal static class LandedCostRules
+{
+    /// <summary>Valoarea marfii vine din liniile NIR-ului, nu dintr-o linie de cost.</summary>
+    public static bool IsCost(LandedCostComponent component) => component != LandedCostComponent.GoodsValue && Enum.IsDefined(component);
+}
+
 internal sealed class ApplyImportCostsHandler(ILandedCostStore store, IGoodsReceiptStore receipts, IPurchaseSettingsProvider settings, IPrecisionService precision,
     ICurrentContext context, IAuditScope audit) : ICommandHandler<ApplyImportCosts, IReadOnlyList<ReceiptLineCostDto>>
 {
