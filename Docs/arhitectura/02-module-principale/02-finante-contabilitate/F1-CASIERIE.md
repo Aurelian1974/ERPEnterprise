@@ -596,6 +596,8 @@ Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`S
 | `Fin.ExpenseReport.Validate` | Validare deconturi |
 | `Fin.Treasury.Configure` | Tipuri de operațiuni, tipuri de cheltuieli |
 
+Deconturile (lista, fișa, bonurile atașate) le citește oricine are unul dintre drepturile `Fin.ExpenseReport.*`; scrierile cer dreptul lor. Casele pentru închiderea diferenței le primește numai cine validează.
+
 Roluri livrate (adaptabile de client):
 
 | Rol | Permisiuni F1 |

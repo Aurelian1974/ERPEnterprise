@@ -209,8 +209,9 @@ internal sealed class CreateCashAdvanceHandler(IAdvanceStore store, CashDraftFac
 
 // ---------- Deconturi ----------
 
+/// <summary>Ecranul Deconturi de cheltuieli. Dreptul se verifica in handler: oricare dintre cele ale deconturilor (ExpenseReports.EnsureCanRead).</summary>
 [Module(FinanceModule.Code)]
-[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+[AuthenticatedUser]
 public sealed record GetExpenseReports : IQuery<ExpenseReportPageDto>;
 
 internal sealed class GetExpenseReportsHandler(IAdvanceStore store, ICashDocumentStore documents, ICurrentContext context, TimeProvider time)
@@ -218,22 +219,29 @@ internal sealed class GetExpenseReportsHandler(IAdvanceStore store, ICashDocumen
 {
     public async Task<ExpenseReportPageDto> Handle(GetExpenseReports request, CancellationToken cancellationToken)
     {
+        ExpenseReports.EnsureCanRead(context);
         var today = BusinessDay.Today(time);
         var reports = await store.ListReportsAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         var open = await store.ListAdvancesAsync(context.CompanyId, 1, today, cancellationToken).ConfigureAwait(false);
+        var lookups = await AdvanceLookups.LoadAsync(store, documents, context, today, cancellationToken).ConfigureAwait(false);
+        // Casa in care se inchide diferenta o alege numai cine valideaza.
         return new ExpenseReportPageDto(reports, open.Where(a => a.Status != AdvanceStatus.ToPay && a.ExpenseReportId is null).ToList(),
-            await AdvanceLookups.LoadAsync(store, documents, context, today, cancellationToken).ConfigureAwait(false));
+            context.HasPermission(FinancePermissions.ExpenseReportValidate) ? lookups : lookups with { CashAccounts = [] });
     }
 }
 
+/// <summary>Fisa unui decont. Dreptul se verifica in handler: oricare dintre cele ale deconturilor (ExpenseReports.EnsureCanRead).</summary>
 [Module(FinanceModule.Code)]
-[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+[AuthenticatedUser]
 public sealed record GetExpenseReport(int Id) : IQuery<ExpenseReportDetailDto>;
 
 internal sealed class GetExpenseReportHandler(IAdvanceStore store, ICurrentContext context) : IQueryHandler<GetExpenseReport, ExpenseReportDetailDto>
 {
-    public async Task<ExpenseReportDetailDto> Handle(GetExpenseReport request, CancellationToken cancellationToken) =>
-        await store.GetReportAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ExpenseReports.NotFound();
+    public async Task<ExpenseReportDetailDto> Handle(GetExpenseReport request, CancellationToken cancellationToken)
+    {
+        ExpenseReports.EnsureCanRead(context);
+        return await store.GetReportAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ExpenseReports.NotFound();
+    }
 }
 
 internal static class ExpenseReports
@@ -241,6 +249,19 @@ internal static class ExpenseReports
     public const string DocumentType = "Finance.ExpenseReport";
 
     public static ErpException NotFound() => ErpException.NotFound("FIN_EXPENSE_REPORT_NOT_FOUND", "Decontul nu există.");
+
+    /// <summary>
+    /// Deconturile le citeste oricine are un drept pe ele (F1 8): cine le intocmeste, cine le aproba si cine le valideaza. Fara asta, aprobatorul
+    /// care nu intocmeste deconturi nu ar vedea ce aproba.
+    /// </summary>
+    public static void EnsureCanRead(ICurrentContext context)
+    {
+        if (!context.HasPermission(FinancePermissions.ExpenseReportCreate) && !context.HasPermission(FinancePermissions.ExpenseReportApprove)
+            && !context.HasPermission(FinancePermissions.ExpenseReportValidate))
+        {
+            throw new ErpException(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden, "Nu aveți dreptul să vedeți deconturile de cheltuieli.");
+        }
+    }
 
     /// <summary>Facturile de furnizor ale liniilor sunt ale firmei curente (SP-25); fără modulul Achiziții, decontul nu poate avea factură.</summary>
     public static async Task EnsureInvoicesOfCompanyAsync(IEnumerable<ISupplierInvoiceDirectory> directories, int companyId, IEnumerable<int?> invoiceIds,
@@ -524,12 +545,14 @@ internal sealed class AttachExpenseReportReceiptValidator : AbstractValidator<At
     }
 }
 
+/// <summary>Bonurile atasate decontului. Dreptul se verifica in handler: oricare dintre cele ale deconturilor (ExpenseReports.EnsureCanRead).</summary>
 [Module(FinanceModule.Code)]
-[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+[AuthenticatedUser]
 public sealed record GetExpenseReportReceipts(int Id) : IQuery<IReadOnlyList<ExpenseReportReceiptDto>>;
 
+/// <summary>Un bon atasat decontului. Dreptul se verifica in handler: oricare dintre cele ale deconturilor (ExpenseReports.EnsureCanRead).</summary>
 [Module(FinanceModule.Code)]
-[RequiresPermission(FinancePermissions.ExpenseReportCreate)]
+[AuthenticatedUser]
 public sealed record DownloadExpenseReportReceipt(int Id, int AttachmentId) : IQuery<Settlement.DownloadedFile>;
 
 internal sealed class ExpenseReportReceiptHandlers(IAdvanceStore store, IAttachmentStore attachments, ICurrentContext context, IAuditScope audit) :
@@ -553,6 +576,7 @@ internal sealed class ExpenseReportReceiptHandlers(IAdvanceStore store, IAttachm
 
     public async Task<IReadOnlyList<ExpenseReportReceiptDto>> Handle(GetExpenseReportReceipts request, CancellationToken cancellationToken)
     {
+        ExpenseReports.EnsureCanRead(context);
         _ = await store.GetReportAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ExpenseReports.NotFound();
         return [.. (await attachments.ListAsync(ExpenseReports.DocumentType, request.Id, cancellationToken).ConfigureAwait(false))
             .Select(a => new ExpenseReportReceiptDto(a.Id, a.FileName, a.ContentType, a.Size, a.Sha256, DateTime.SpecifyKind(a.CreatedAt, DateTimeKind.Utc), a.CreatedByName))];
@@ -560,6 +584,7 @@ internal sealed class ExpenseReportReceiptHandlers(IAdvanceStore store, IAttachm
 
     public async Task<Settlement.DownloadedFile> Handle(DownloadExpenseReportReceipt request, CancellationToken cancellationToken)
     {
+        ExpenseReports.EnsureCanRead(context);
         var info = await attachments.GetInfoAsync(request.AttachmentId, cancellationToken).ConfigureAwait(false);
         if (info is null || info.EntityType != ExpenseReports.DocumentType || info.EntityId != request.Id)
         {

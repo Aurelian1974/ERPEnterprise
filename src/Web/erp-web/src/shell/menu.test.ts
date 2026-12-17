@@ -45,6 +45,14 @@ describe('Finanțe și Contabilitate', () => {
   });
 });
 
+describe('Deconturi de cheltuieli', () => {
+  it('apar în meniu cu oricare dintre drepturile deconturilor, deci și pentru aprobator', () => {
+    const ids = (permission: string) => visibleGroups(menuGroups, { modules: ['Finance'], permissions: [permission] }).flatMap((g) => g.items.map((i) => i.id));
+    for (const right of ['Create', 'Approve', 'Validate']) expect(ids(`Fin.ExpenseReport.${right}`)).toEqual(['expense-reports']);
+    expect(ids('Fin.Advance.Manage')).not.toContain('expense-reports');
+  });
+});
+
 describe('submeniurile', () => {
   it('grupează intrările pe submeniu, în ordinea primei apariții', () => {
     const items = [

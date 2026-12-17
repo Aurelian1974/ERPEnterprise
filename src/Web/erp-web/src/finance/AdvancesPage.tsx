@@ -27,6 +27,7 @@ import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { EXPENSE_REPORT_PERMISSIONS } from '../shell/menu';
 
 const filters = [
   { value: 1, label: 'advance.filter.open' },
@@ -67,7 +68,7 @@ export function AdvancesPage() {
           <div className="sub2">{t('advance.subtitle')}</div>
         </div>
         <div className="actions">
-          {user.permissions.includes('Fin.ExpenseReport.Create') && (
+          {EXPENSE_REPORT_PERMISSIONS.some((p) => user.permissions.includes(p)) && (
             <Link to="/finante/trezorerie/deconturi" className="btn ghost">
               {t('menu.expenseReports')}
             </Link>

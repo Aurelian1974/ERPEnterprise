@@ -31,6 +31,9 @@ export interface MenuAccess {
   readonly permissions: readonly string[];
 }
 
+/** Deconturile de cheltuieli le vede oricine le întocmește, le aprobă sau le validează (F1 8), ca pe server. */
+export const EXPENSE_REPORT_PERMISSIONS = ['Fin.ExpenseReport.Create', 'Fin.ExpenseReport.Approve', 'Fin.ExpenseReport.Validate'] as const;
+
 /** Permisiunile tab-urilor din Administrare › Configurare: intrarea de meniu apare cu oricare dintre ele. */
 export const CONFIG_PERMISSIONS = [
   'Core.NumberSeries.Manage',
@@ -133,7 +136,7 @@ export const menuGroups: readonly MenuGroup[] = [
         path: '/finante/trezorerie/deconturi',
         section: 'menu.treasury',
         module: 'Finance',
-        permission: 'Fin.ExpenseReport.Create',
+        permission: EXPENSE_REPORT_PERMISSIONS,
       },
       {
         id: 'bank-statements',

@@ -400,6 +400,62 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
     }
 
     [Fact]
+    [Trait("Criteriu", "02.02-F1-8")]
+    public async Task The_delivered_approver_role_reads_expense_reports_and_decides_on_them_without_the_right_to_write_them()
+    {
+        await CashWithMoney();
+        var type = await Query<int>("SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE'");
+        var draft = new SaveExpenseReport(null, await NewEmployee("Dana"), null, Day, null,
+            [new ExpenseReportLineInput(type, JustificationKind.Receipt, "BF 9", Day, null, null, "200", "0", null, null, null, null)], null);
+        var saved = await Send(draft, Database.AccountantId);
+        var receipt = "%PDF-1.4 bon"u8.ToArray();
+        var receiptId = await Send(new AttachExpenseReportReceipt(saved.Id, "bon 9.pdf", receipt), Database.AccountantId);
+        var submitted = await Send(new SubmitExpenseReport(saved.Id, (await Send(new GetExpenseReport(saved.Id))).RowVersion), Database.AccountantId);
+        async Task<string> Refused<T>(MediatR.IRequest<T> request) => (await Assert.ThrowsAsync<ErpException>(() => Send(request, Database.CashierId))).Code;
+
+        // Exact drepturile rolului livrat „Aprobator deconturi”.
+        Permissions.Clear();
+        Permissions.UnionWith(await QueryList<string>("""
+            SELECT p.Code FROM core.Role AS r JOIN core.RolePermission AS rp ON rp.RoleId = r.Id JOIN core.Permission AS p ON p.Id = rp.PermissionId
+            WHERE r.Code = N'APROBATOR_DECONTURI'
+            """));
+        Assert.Contains(FinancePermissions.ExpenseReportApprove, Permissions);
+        Assert.DoesNotContain(FinancePermissions.ExpenseReportCreate, Permissions);
+        var page = await Send(new GetExpenseReports(), Database.CashierId);
+        Assert.Contains(page.Reports, r => r.Id == saved.Id);
+        Assert.Empty(page.Lookups.CashAccounts);
+        Assert.Equal("200.00", (await Send(new GetExpenseReport(saved.Id), Database.CashierId)).TotalJustified);
+        Assert.Equal(receiptId, Assert.Single(await Send(new GetExpenseReportReceipts(saved.Id), Database.CashierId)).Id);
+        Assert.Equal(receipt, (await Send(new DownloadExpenseReportReceipt(saved.Id, receiptId), Database.CashierId)).Content);
+
+        // Din alta firma, decontul si bonul lui nu se vad.
+        async Task<string> FromOther<T>(MediatR.IRequest<T> request) =>
+            (await Assert.ThrowsAsync<ErpException>(() => Send(request, Database.CashierId, Database.OtherCompanyId))).Code;
+        Assert.DoesNotContain((await Send(new GetExpenseReports(), Database.CashierId, Database.OtherCompanyId)).Reports, r => r.Id == saved.Id);
+        Assert.Equal("FIN_EXPENSE_REPORT_NOT_FOUND", await FromOther(new GetExpenseReport(saved.Id)));
+        Assert.Equal("FIN_EXPENSE_REPORT_NOT_FOUND", await FromOther(new GetExpenseReportReceipts(saved.Id)));
+        Assert.Equal("CORE_ATTACHMENT_NOT_FOUND", await FromOther(new DownloadExpenseReportReceipt(saved.Id, receiptId)));
+
+        Assert.Equal("CORE_FORBIDDEN", await Refused(draft));
+        Assert.Equal("CORE_FORBIDDEN", await Refused(new AttachExpenseReportReceipt(saved.Id, "alt bon.pdf", receipt)));
+        var rejected = await Send(new RejectExpenseReport(saved.Id, "Lipsește factura", submitted.RowVersion), Database.CashierId);
+        Assert.Equal("CORE_FORBIDDEN", await Refused(new SubmitExpenseReport(saved.Id, rejected.RowVersion)));
+
+        // Cine valideaza vede deconturile si casele in care se inchide diferenta.
+        Permissions.Clear();
+        Permissions.Add(FinancePermissions.ExpenseReportValidate);
+        Assert.NotEmpty((await Send(new GetExpenseReports(), Database.CashierId)).Lookups.CashAccounts);
+
+        // Fara niciun drept pe deconturi, nicio citire nu merge, chiar cu alte drepturi de trezorerie.
+        Permissions.Clear();
+        Permissions.UnionWith([FinancePermissions.CashView, FinancePermissions.AdvanceManage]);
+        Assert.Equal("CORE_FORBIDDEN", await Refused(new GetExpenseReports()));
+        Assert.Equal("CORE_FORBIDDEN", await Refused(new GetExpenseReport(saved.Id)));
+        Assert.Equal("CORE_FORBIDDEN", await Refused(new GetExpenseReportReceipts(saved.Id)));
+        Assert.Equal("CORE_FORBIDDEN", await Refused(new DownloadExpenseReportReceipt(saved.Id, receiptId)));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F1-3.6")]
     public async Task Cash_advances_without_a_trip_are_limited_per_person_and_day()
     {

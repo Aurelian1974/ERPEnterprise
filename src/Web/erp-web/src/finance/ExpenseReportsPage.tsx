@@ -102,7 +102,8 @@ export function ExpenseReportsPage() {
   const [params, setParams] = useSearchParams();
   const idParam = Number(params.get('id'));
   const id = Number.isInteger(idParam) && idParam > 0 ? idParam : undefined;
-  const creating = params.get('nou') === '1';
+  const canCreate = user.permissions.includes('Fin.ExpenseReport.Create');
+  const creating = canCreate && params.get('nou') === '1';
   const page = useExpenseReports();
   const report = useExpenseReport(id);
   const data = page.data;
@@ -128,9 +129,11 @@ export function ExpenseReportsPage() {
           <div className="sub2">{t('report.subtitle')}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>
-            {t('report.new')}
-          </button>
+          {canCreate && (
+            <button type="button" className="btn primary" onClick={() => setParams({ nou: '1' })}>
+              {t('report.new')}
+            </button>
+          )}
         </div>
       </div>
       <div className="split cash-register">
@@ -187,11 +190,7 @@ export function ExpenseReportsPage() {
               <ReportForm key={`${id}-${report.data.rowVersion}`} report={report.data} page={data} onSaved={() => undefined} />
               <ExpenseReceipts
                 reportId={report.data.id}
-                canAttach={
-                  user.permissions.includes('Fin.ExpenseReport.Create') &&
-                  report.data.status !== ReportStatus.Validated &&
-                  report.data.status !== ReportStatus.Reversed
-                }
+                canAttach={canCreate && report.data.status !== ReportStatus.Validated && report.data.status !== ReportStatus.Reversed}
               />
             </>
           )}
@@ -293,6 +292,7 @@ function ReportForm({
   };
 
   const canCreate = user.permissions.includes('Fin.ExpenseReport.Create');
+  const canValidate = user.permissions.includes('Fin.ExpenseReport.Validate');
   const back = report === undefined ? undefined : returnAction(report.status, user.permissions);
   const returnToDraft = (id: number, rowVersion: string, action: 'reject' | 'withdraw') => {
     const reason = window.prompt(t('report.returnReason'));
@@ -438,7 +438,7 @@ function ReportForm({
           </button>
         )}
       </fieldset>
-      {report?.status === ReportStatus.Approved && report.difference !== '0.00' && (
+      {report?.status === ReportStatus.Approved && report.difference !== '0.00' && canValidate && (
         <div className="field">
           <label className="label" htmlFor="settlement-cash">
             {t('report.settlementCash')}
@@ -453,7 +453,7 @@ function ReportForm({
       {report?.settlementCashDocumentId != null && (
         <div className="banner info">
           {t('report.settlement', { number: report.settlementNumber ?? t('cash.noNumber') })}{' '}
-          <Link to={documentPath({ id: report.settlementCashDocumentId })}>{t('report.openSettlement')}</Link>
+          {user.permissions.includes('Fin.Cash.View') && <Link to={documentPath({ id: report.settlementCashDocumentId })}>{t('report.openSettlement')}</Link>}
         </div>
       )}
       <div className="form-footer">
@@ -496,7 +496,7 @@ function ReportForm({
               {t('report.approve')}
             </button>
           )}
-          {report?.status === ReportStatus.Approved && user.permissions.includes('Fin.ExpenseReport.Validate') && (
+          {report?.status === ReportStatus.Approved && canValidate && (
             <button
               type="button"
               className="btn primary"
