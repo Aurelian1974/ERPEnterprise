@@ -8,6 +8,7 @@ BEGIN
     -- anului), apoi soldurile reportate: conturile de bilant (clasele 1–5) cu sold la sfarsitul anului, pe cont, partener, angajat si moneda,
     -- fara notele inchiderii acestui an datate in anul urmator.
     -- Soldurile reportate se aduna pe partenerul efectiv (N5.6, SP-24): nota de deschidere e un document nou, deci pe cel pastrat.
+    -- TVA-ul neexigibil al notelor vechi, fara partener, se reporteaza pe partenerul partidei lor, ca in concordanta (fin.ufn_PendingVatLines; R125).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -34,14 +35,22 @@ BEGIN
 
     SELECT Kind, EntryId FROM fin.FiscalYearCloseEntry WHERE FiscalYearId = @YearId;
 
-    SELECT l.AccountId, a.Code AS AccountCode, COALESCE(pe.EffectivePartnerId, l.PartnerId) AS PartnerId, l.EmployeeId, l.CurrencyCode, SUM(l.DebitRon - l.CreditRon) AS Net,
+    DECLARE @VatPartner TABLE (LineId bigint PRIMARY KEY, PartnerId int NOT NULL);
+    INSERT INTO @VatPartner (LineId, PartnerId)
+    SELECT x.LineId, x.PartnerId
+    FROM fin.ufn_PendingVatLines(@CompanyId, @Start, @End) AS x
+    JOIN fin.JournalLine AS l ON l.Id = x.LineId
+    WHERE l.PartnerId IS NULL AND x.PartnerId IS NOT NULL;
+
+    SELECT l.AccountId, a.Code AS AccountCode, COALESCE(pe.EffectivePartnerId, w.PartnerId, l.PartnerId) AS PartnerId, l.EmployeeId, l.CurrencyCode, SUM(l.DebitRon - l.CreditRon) AS Net,
         SUM(CASE WHEN l.CurrencyCode IS NULL THEN 0 WHEN l.Side = 1 THEN l.AmountCurrency ELSE -l.AmountCurrency END) AS NetCurrency
     FROM fin.JournalLine AS l
     JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
     JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
-    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
+    LEFT JOIN @VatPartner AS w ON w.LineId = l.Id
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = COALESCE(l.PartnerId, w.PartnerId)
     WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @Start AND @End AND LEFT(a.Code, 1) IN (N'1', N'2', N'3', N'4', N'5')
-    GROUP BY l.AccountId, a.Code, COALESCE(pe.EffectivePartnerId, l.PartnerId), l.EmployeeId, l.CurrencyCode
+    GROUP BY l.AccountId, a.Code, COALESCE(pe.EffectivePartnerId, w.PartnerId, l.PartnerId), l.EmployeeId, l.CurrencyCode
     HAVING SUM(l.DebitRon - l.CreditRon) <> 0
-    ORDER BY a.Code, COALESCE(pe.EffectivePartnerId, l.PartnerId);
+    ORDER BY a.Code, COALESCE(pe.EffectivePartnerId, w.PartnerId, l.PartnerId);
 END;

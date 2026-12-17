@@ -453,7 +453,7 @@ public static class SupplierInvoiceRules
     /// <summary>
     /// Componentele facturii: „Total” = datoria la furnizor (401); „Net” = cheltuiala serviciilor (cu partea nedeductibilă a TVA-ului); „Vat” = TVA-ul deductibil datorat
     /// furnizorului (4426, sau 4428 la TVA la încasare); „GoodsReceived” = marfa trecută prin 408 (valoarea netă de pe factură plus TVA-ul pus de NIR pe 4428);
-    /// „VatReceived” = TVA-ul NIR-ului mutat de pe 4428 pe 4426 (nu la TVA la încasare); pentru taxarea inversă internă (A-AE) „VatReverse” = 4426 / 4427, iar
+    /// „VatReceived” = TVA-ul NIR-ului mutat de pe 4428 pe 4426, iar la TVA la încasare pe 4428 al furnizorului; pentru taxarea inversă internă (A-AE) „VatReverse” = 4426 / 4427, iar
     /// „ReceiptVatCancel” anulează TVA-ul pus de NIR (408 / 4428), fiindcă furnizorul nu-l facturează.
     /// </summary>
     /// <summary>
@@ -575,7 +575,7 @@ public static class SupplierInvoiceRules
                 else
                 {
                     components.Add(Component("GoodsReceived", line.NetAmount + Doc(receiptVat), line.NetAmountRon + receiptVat));
-                    if (receiptVat != 0m && !h.IsVatOnCollection)
+                    if (receiptVat != 0m)
                     {
                         components.Add(Component("VatReceived", Doc(receiptVat), receiptVat));
                     }
@@ -607,7 +607,7 @@ public static class SupplierInvoiceRules
                 else
                 {
                     components.Add(Component("GoodsReceived", Doc(receiptNet + receiptVat), receiptNet + receiptVat));
-                    if (receiptVat != 0m && !h.IsVatOnCollection)
+                    if (receiptVat != 0m)
                     {
                         components.Add(Component("VatReceived", Doc(receiptVat), receiptVat));
                     }

@@ -68,9 +68,9 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal(posted.EntryId, again.EntryId);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fin.JournalEntry WHERE SourceEventId = @Id", new { Id = sale.EventId }));
 
-        // Factura cu TVA la incasare: TVA pe 4428, nu pe 4427.
+        // Factura cu TVA la incasare: TVA pe 4428 al clientului, nu pe 4427.
         var onCollection = await Post(PostingAdapters.SalesInvoice(Sale(partner, 119m, 19m, Day) with { IsVatOnCollection = true }));
-        Assert.Contains(("4428", (byte)2, 19m, (int?)null, (int?)null), await Lines(onCollection.EntryId!.Value));
+        Assert.Contains(("4428", (byte)2, 19m, (int?)partner, (int?)null), await Lines(onCollection.EntryId!.Value));
 
         // Reincercarea facturii de furnizor (acum cu centru implicit) rezolva randul din coada.
         var retried = await Post(PostingAdapters.SupplierInvoice(purchase));

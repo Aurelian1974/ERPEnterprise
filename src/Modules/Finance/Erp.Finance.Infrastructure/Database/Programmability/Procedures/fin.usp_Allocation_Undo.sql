@@ -105,7 +105,8 @@ BEGIN
     FROM fin.OpenItem AS o JOIN @Items AS i ON i.Id = o.Id
     WHERE i.OpenAmount = 0 AND o.OpenAmount <> 0;
 
-    SELECT v.Id, v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(1 AS bit) AS IsReversal
+    SELECT v.Id, v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(1 AS bit) AS IsReversal,
+        o.PartnerId
     FROM @VatOut AS v JOIN fin.OpenItem AS o ON o.Id = v.OpenItemId;
 
     SELECT x.Id, x.DifferenceDate, x.Source, x.AllocationId, x.PartnerId, x.Role, x.OpenItemId, x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed,

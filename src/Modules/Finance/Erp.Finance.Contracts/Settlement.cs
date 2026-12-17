@@ -90,7 +90,11 @@ public sealed record FacturaAchitata(PartnerRole Role, string SourceDocumentType
 
 /// <summary>Un rand de TVA la incasare devenit exigibil (sau inversat) (F3 3.7, 5.1). Side: 1 Colectat, 2 Deductibil.</summary>
 public sealed record TvaLaIncasareExigibil(long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
-    decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal) : IntegrationEvent;
+    decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal) : IntegrationEvent
+{
+    /// <summary>Partenerul partidei (aditiv, NET-24): nota pune TVA-ul neexigibil pe el. Null la evenimentele de dinainte.</summary>
+    public int? PartnerId { get; init; }
+}
 
 /// <summary>O linie a unui PV de compensare validat (F3 5.1): partida, partenerul, rolul si suma stinsa (cu semnul partidei).</summary>
 public sealed record CompensareValidataLinie(long OpenItemId, int PartnerId, PartnerRole Role, decimal Amount);

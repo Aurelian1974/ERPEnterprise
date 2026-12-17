@@ -122,6 +122,33 @@ public sealed class SupplierInvoiceIntegrationTests(PurchasingDatabase database)
     }
 
     [Fact]
+    [Trait("Criteriu", "02.04-A5-A2")]
+    [Trait("Criteriu", "02.02-C3-3.4")]
+    public async Task An_invoice_with_vat_on_collection_moves_the_receipt_vat_to_the_supplier_on_4428()
+    {
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        await Execute("UPDATE core.Partner SET VatOnCollection = 1 WHERE Id = @supplier", new { supplier });
+        var (variant, uom) = await NewStockItem();
+        var receipt = await ValidatedReceipt(supplier, warehouse, variant, uom, 100m, 10m);
+        var line = receipt.Lines.Single();
+        var generated = await Send(new GenerateSupplierInvoice(await TransactionId("FF-NIR"),
+            [new GenerationPick(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id, line.Id, 100m, null, null)], Header("FA TVI 1")));
+        Assert.True((await Send(new GetSupplierInvoice(generated.Id))).Header.IsVatOnCollection);
+        await Send(new ValidateSupplierInvoice(generated.Id));
+        await PostAccounting();
+
+        // TVA-ul NIR-ului iese de pe 4428 fără partener și rămâne pe 4428 al furnizorului, până la plată.
+        Assert.Equal([(null, -line.VatAmountRon), (supplier, line.VatAmountRon)], await QueryList<(int?, decimal)>("""
+            SELECT l.PartnerId, SUM(l.DebitRon - l.CreditRon)
+            FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+            WHERE e.SourceDocumentType = @type AND e.SourceDocumentId = @id AND a.Code = N'4428'
+            GROUP BY l.PartnerId ORDER BY l.PartnerId;
+            """, new { type = FacturaFurnizorValidata.DocumentType, id = generated.Id }));
+        Assert.False((await Entry(FacturaFurnizorValidata.DocumentType, generated.Id)).ContainsKey("4426"));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A5-A5")]
     public async Task The_supplier_number_is_unique_per_supplier_and_year_after_normalisation()
     {

@@ -264,7 +264,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
                 c.ClosedAt is { } d ? DateOnly.FromDateTime(d) : null)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false))
             .Select(v => new VatCashEntryMade(v.Id, v.OpenItemId, v.SourceDocumentType, v.SourceDocumentId, v.Side, DateOnly.FromDateTime(v.ExigibilityDate),
-                v.BaseAmountRon, v.VatAmountRon, v.IsReversal)).ToList();
+                v.BaseAmountRon, v.VatAmountRon, v.IsReversal, v.PartnerId)).ToList();
         var fx = (await grid.ReadAsync<FxRow>().ConfigureAwait(false))
             .Select(x => new FxDifferenceMade(x.Id, DateOnly.FromDateTime(x.DifferenceDate), x.Source, x.AllocationId, x.PartnerId, (PartnerRole?)x.Role, x.OpenItemId,
                 x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal)).ToList();
@@ -292,7 +292,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         decimal? IndexRate);
 
     private sealed record VatRow(long Id, long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateTime ExigibilityDate,
-        decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal);
+        decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId);
 
     private sealed record PaymentRow(long Id, int PartnerId, byte Role, byte Kind, string SourceModule, string SourceLineKey, string DocumentNo, DateTime DocumentDate,
         DateTime AccountingDate, string CurrencyCode, decimal ExchangeRate, decimal Amount, decimal AmountRon, bool IsReversed);

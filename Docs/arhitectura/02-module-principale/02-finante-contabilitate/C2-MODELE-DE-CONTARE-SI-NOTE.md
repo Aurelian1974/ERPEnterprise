@@ -121,7 +121,7 @@ Exemple livrate (contările standard, cu analiticele pe categorii din C1):
 | Eveniment · variantă | Notă |
 | --- | --- |
 | Factură de vânzare · standard | `4111.01` = `707` + `4427` |
-| Factură de vânzare · TVA la încasare | `4111.01` = `707` + `4428` |
+| Factură de vânzare · TVA la încasare | `4111.01` = `707` + `4428`, pe partener (și la TVA-ul devenit exigibil, și la furnizori; precizare din R125, 17.12.2026) |
 | TVA devenit exigibil la încasare (`TvaLaIncasareExigibil`) | `4428` = `4427` |
 | Factură de vânzare · livrare intracomunitară | `4111.02` = `707` (fără TVA, categoria `K`) |
 | Aviz de livrare nefacturat (Vânzări V4, `LivrareEfectuata`) | `418` = `707` + `4428` (TVA neexigibil); stornarea avizului (`AvizStornat`) inversează nota; factura din aviz (V5) închide `4111.01` = `418` și `4428` = `4427`. Avizul intern al facturii cu livrare și avizul de consignație nu au notă de venit (precizare din Vânzări V4, 27.11.2026) |
@@ -135,7 +135,7 @@ Exemple livrate (contările standard, cu analiticele pe categorii din C1):
 | Factură de furnizor · standard | `371` / `6xx` + `4426` = `401.01`; pentru liniile de marfă recepționate prin NIR: `408` = `401.01` și `4426` = `4428` (precizare din Achiziții A4, 27.11.2026) |
 | Recepție de la furnizor (NIR, Achiziții A4) | `371` = `408` (costul, din mișcarea de stoc); `4428` = `408` (TVA-ul, pe cantitatea încă nefacturată); retur: `408` = `371` |
 | Factură de furnizor · achiziție intracomunitară (taxare inversă) | `371` / `6xx` = `401.02`; `4426` = `4427` |
-| Factură de furnizor · TVA la încasare | `371` / `6xx` + `4428` = `401.01`; la plată `4426` = `4428` |
+| Factură de furnizor · TVA la încasare | `371` / `6xx` + `4428` = `401.01`; TVA-ul recepției trece de pe `4428` fără partener pe `4428` al furnizorului; la plată `4426` = `4428` |
 | Ieșire din stoc la vânzare (Stocuri) | `607` = `371` |
 | Încasare în numerar de la client (F1) | `5311` = `4111.01` |
 | Plată prin OP către furnizor (F2) | `401.01` = `5121.01` |

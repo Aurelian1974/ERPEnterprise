@@ -80,25 +80,29 @@ WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv
 
 -- Factura de furnizor din Achizitii (A5 4.10), componente in plus fata de modelul generic Net / Vat / Total (11_PostingModels): „GoodsReceived” = marfa trecuta prin
 -- 408 (408 = 401, valoarea neta plus TVA-ul pus de NIR pe 4428); „VatReceived” = TVA-ul NIR-ului mutat pe deductibil (4426 = 4428); „ReceiptVatCancel” = TVA-ul NIR-ului
--- anulat la taxarea inversa (408 = 4428); „VatReverse” = taxarea inversa pe o factura mixta (4426 = 4427). Se adauga variantelor existente doar daca lipsesc.
-DECLARE @InvoiceLines TABLE (Priority int, Component varchar(40), Offset int, Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20));
-INSERT INTO @InvoiceLines VALUES
-    (10, 'GoodsReceived',    1, 1, 'GoodsReceivedNotInvoiced', N'408'),
-    (20, 'GoodsReceived',    1, 1, 'GoodsReceivedNotInvoiced', N'408'),
-    (90, 'GoodsReceived',    1, 1, 'GoodsReceivedNotInvoiced', N'408'),
-    (90, 'VatReceived',      1, 1, 'VatDeductible',            N'4426'),
-    (90, 'VatReceived',      2, 2, 'VatPending',               N'4428'),
-    (20, 'ReceiptVatCancel', 1, 1, 'GoodsReceivedNotInvoiced', N'408'),
-    (20, 'ReceiptVatCancel', 2, 2, 'VatPending',               N'4428'),
-    (90, 'ReceiptVatCancel', 1, 1, 'GoodsReceivedNotInvoiced', N'408'),
-    (90, 'ReceiptVatCancel', 2, 2, 'VatPending',               N'4428'),
-    (10, 'VatReverse',       1, 1, 'VatDeductible',            N'4426'),
-    (10, 'VatReverse',       2, 2, 'VatCollected',             N'4427'),
-    (90, 'VatReverse',       1, 1, 'VatDeductible',            N'4426'),
-    (90, 'VatReverse',       2, 2, 'VatCollected',             N'4427');
+-- anulat la taxarea inversa (408 = 4428); la TVA la incasare (10) „VatReceived” trece
+-- TVA-ul NIR-ului pe partener (4428 cu furnizorul = 4428 al receptiei); „VatReverse” = taxarea inversa pe o factura mixta (4426 = 4427). Se adauga variantelor existente doar daca lipsesc.
+DECLARE @InvoiceLines TABLE (Priority int, Component varchar(40), Offset int, Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20),
+    CopyDimensions tinyint NOT NULL DEFAULT (0));
+INSERT INTO @InvoiceLines (Priority, Component, Offset, Side, AccountKey, DefaultCode, CopyDimensions) VALUES
+    (10, 'GoodsReceived',    1, 1, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (20, 'GoodsReceived',    1, 1, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (90, 'GoodsReceived',    1, 1, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (10, 'VatReceived',      1, 1, 'VatPending',               N'4428', 1),
+    (10, 'VatReceived',      2, 2, 'VatPending',               N'4428', 0),
+    (90, 'VatReceived',      1, 1, 'VatDeductible',            N'4426', 0),
+    (90, 'VatReceived',      2, 2, 'VatPending',               N'4428', 0),
+    (20, 'ReceiptVatCancel', 1, 1, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (20, 'ReceiptVatCancel', 2, 2, 'VatPending',               N'4428', 0),
+    (90, 'ReceiptVatCancel', 1, 1, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (90, 'ReceiptVatCancel', 2, 2, 'VatPending',               N'4428', 0),
+    (10, 'VatReverse',       1, 1, 'VatDeductible',            N'4426', 0),
+    (10, 'VatReverse',       2, 2, 'VatCollected',             N'4427', 0),
+    (90, 'VatReverse',       1, 1, 'VatDeductible',            N'4426', 0),
+    (90, 'VatReverse',       2, 2, 'VatCollected',             N'4427', 0);
 
 INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
-SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + x.LineOrder, x.Component, NULL, x.Side, x.AccountKey, a.Id, 0,
+SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + x.LineOrder, x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions,
        N'{DocumentNumber}'
 FROM (SELECT il.*, ROW_NUMBER() OVER (PARTITION BY il.Priority ORDER BY il.Component, il.Offset) AS LineOrder FROM @InvoiceLines AS il) AS x
 JOIN fin.PostingModel AS pm ON pm.EventType = 'FacturaFurnizorValidata'

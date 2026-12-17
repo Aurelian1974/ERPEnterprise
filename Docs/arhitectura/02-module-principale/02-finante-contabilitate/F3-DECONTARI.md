@@ -286,7 +286,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 | --- | --- | --- | --- |
 | `AlocareInregistrata` v1 | Crearea sau desfacerea unei alocări (inclusiv din compensări, efecte, ajustări) | `AllocationId`, `PartnerId`, `Role`, `DebitOpenItem {Id, SourceDocumentType, SourceDocumentId, CurrencyCode, ExchangeRate}`, `CreditOpenItem {...}`, `Amount`, `AmountRonDebit`, `AmountRonCredit`, `AllocationDate`, `Source`, `IsUndo` | Partea contabilă (reclasificare avansuri `419`/`409`), F4 (diferențe de curs) |
 | `FacturaAchitata` v1 | O factură ajunge la rest zero (sau iese din zero, la desfacere) | `Role`, `SourceDocumentType`, `SourceDocumentId`, `PartnerId`, `ClosedAt`, `IsReopened` | Vânzări, Achiziții, CRM |
-| `TvaLaIncasareExigibil` v1 | Scrierea unui `VatCashEntry` | `OpenItemId`, `SourceDocumentId`, `Side`, `ExigibilityDate`, `BaseAmountRon`, `VatAmountRon`, `IsReversal` | Partea contabilă (jurnale TVA, `4428`) |
+| `TvaLaIncasareExigibil` v1 | Scrierea unui `VatCashEntry` | `OpenItemId`, `SourceDocumentId`, `Side`, `ExigibilityDate`, `BaseAmountRon`, `VatAmountRon`, `IsReversal`, `PartnerId` (aditiv) | Partea contabilă (jurnale TVA, `4428` pe partener) |
 | `CompensareValidata` v1 | Validarea unui PV de compensare | `CompensationId`, `Number`, `DocumentDate`, liniile `{OpenItemId, PartnerId, Role, Amount}` | Partea contabilă |
 | `EfectComercialModificat` v1 | Orice schimbare de stare a unui efect | `CommercialPaperId`, `Direction`, `Kind`, `Status`, `Amount`, `PartnerId`, `EventDate` | Partea contabilă, Raportare |
 | `PenalitatiCalculate` v1 | Aprobarea unui calcul de penalități | `PenaltyCalculationId`, pe partener: `PartnerId`, totalul, liniile `{InvoiceNo, Days, PenaltyAmount}` | Vânzări (factura de penalități) |

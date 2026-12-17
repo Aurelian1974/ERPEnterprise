@@ -62,7 +62,7 @@ public static class PostingAdapters
         var payload = new AccountingPayload(e.SourceDocumentType, $"{e.SourceDocumentType} {e.SourceDocumentId}", e.ExigibilityDate, e.ExigibilityDate, "RON", 1m,
             [e.Side == 1 ? "Customer" : "Supplier"], [new AccountingComponent("Vat", e.VatAmountRon, e.VatAmountRon), new AccountingComponent("Base", e.BaseAmountRon, e.BaseAmountRon)])
         {
-            DocumentId = e.SourceDocumentId, IsReversal = e.IsReversal,
+            DocumentId = e.SourceDocumentId, PartnerId = e.PartnerId, IsReversal = e.IsReversal,
         };
         return Request(e.EventId, nameof(TvaLaIncasareExigibil), e.CompanyId, payload);
     }

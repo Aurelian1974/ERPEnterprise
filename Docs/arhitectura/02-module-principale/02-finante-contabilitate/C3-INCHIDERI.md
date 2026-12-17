@@ -146,7 +146,7 @@ Comparații între soldul contabil și evidența operativă, la ultima zi a luni
 | `CashAccount` (`5311*`, `5314*`) | Soldul registrului de casă | Pe casă | F1 |
 | `AdvanceToEmployee` (`542`) | Avansurile spre decontare nedecontate | Pe angajat | F1 |
 | `Stock` (`371`, `301`, `381`...) | Valoarea stocului din evidența de stocuri | Pe gestiune și cont | Stocuri |
-| `VatPending` (`4428`) | TVA neexigibilă din facturile cu TVA la încasare neîncasate | Pe partener | F3 |
+| `VatPending` (`4428`) | TVA neexigibilă din facturile cu TVA la încasare neîncasate, minus notele lor de credit. TVA-ul avizelor și al recepțiilor nefacturate și cel al mărfii la preț cu amănuntul stau tot pe `4428`, dar fără partener, și nu intră în comparație; o notă manuală pe `4428` fără partener apare ca diferență până la închiderea anului ei, apoi intră în soldul reportat fără partener (precizare din R125, 17.12.2026) | Pe partener | F3 |
 | `GoodsReceivedNotInvoiced` (`408` și analiticul `4428` pentru recepții) | NIR-urile nefacturate minus facturile nerecepționate, net și TVA (`IReceivedNotInvoiced`); include și DVI-urile și liniile de cost de achiziție validate și neconsumate de NIR sau de `CA` (precizare din Achiziții A6, 27.11.2026) | Pe partener | Achiziții A4, A6 (precizare din Achiziții A4, 27.11.2026) |
 
 Pentru fiecare diferență, ecranul arată documentele care o explică, găsite automat: documente validate dar necontate (din coadă), note manuale pe conturi controlate, partide fără notă. Toleranța e zero; diferențele de rotunjire au propria lor notă în C2.
@@ -176,7 +176,7 @@ Asistent cu pași, pe firmă:
 | 6 | După hotărârea AGA: repartizarea profitului (`117` = `457` dividende, `117` = `1068` alte rezerve, `117` = `1061`...), din șablonul „Repartizarea profitului”, cu hotărârea atașată | C2, notă manuală din șablon |
 | 7 | După depunerea situațiilor financiare (C5): anul se blochează | C3 |
 
-**Soldurile reportate** (`AccountOpeningBalance`): soldul fiecărui cont de bilanț la sfârșitul anului, pe cont, partener, angajat, monedă (cu suma în valută). Nu e o notă: balanța anului nou citește soldul inițial din acest tabel, iar rulajele din note. Dacă anul precedent se redeschide și se modifică, soldurile reportate se recalculează la reînchidere și balanța anului curent se schimbă automat; utilizatorul e avertizat la redeschidere. Reportul se face pe partenerul efectiv: soldurile unui partener unit trec la cel păstrat (`SP-24`).
+**Soldurile reportate** (`AccountOpeningBalance`): soldul fiecărui cont de bilanț la sfârșitul anului, pe cont, partener, angajat, monedă (cu suma în valută). Nu e o notă: balanța anului nou citește soldul inițial din acest tabel, iar rulajele din note. Dacă anul precedent se redeschide și se modifică, soldurile reportate se recalculează la reînchidere și balanța anului curent se schimbă automat; utilizatorul e avertizat la redeschidere. Reportul se face pe partenerul efectiv: soldurile unui partener unit trec la cel păstrat (`SP-24`). TVA-ul neexigibil al notelor contate fără partener, înainte de R125, se reportează pe partenerul partidei, cu regula concordanței din 3.4 (`fin.ufn_PendingVatLines`); pe acești parteneri soldul reportat al lui `4428` diferă de balanța pe partener a lui decembrie, totalul contului fiind același.
 
 ### 3.7 Solduri inițiale la punerea în funcțiune (`OpeningBalanceImport`)
 
@@ -445,7 +445,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C3-A6 | Regularizarea TVA a lui octombrie (4427 412.900,00, 4426 268.330,00) dă `4423` = 144.570,00, egal cu D300 | Test de integrare (cu C4) |
 | C3-A7 | Redeschiderea lui octombrie contează automat FV EXD 10198 din coadă; la reînchidere, notele de închidere au aceleași numere, iar versiunile vechi sunt în istoric | Test de integrare |
 | C3-A8 | Concordanța `401*` arată diferența de 2.108,00 explicată de cele două facturi Office Line din coadă | Test de integrare |
-| C3-A9 | Închiderea anului calculează soldurile reportate egale cu soldurile finale ale lui decembrie, pe cont, partener și monedă; redeschiderea și modificarea lui decembrie le recalculează | Test de proprietate |
+| C3-A9 | Închiderea anului calculează soldurile reportate egale cu soldurile finale ale lui decembrie, pe cont, partener și monedă; redeschiderea și modificarea lui decembrie le recalculează. Excepție pe partener: TVA-ul neexigibil al notelor contate înainte de R125 (3.6) | Test de proprietate |
 | C3-A10 | Rezerva legală propusă respectă plafonul de 20% din capital | Test unitar |
 | C3-A11 | Importul unei balanțe de deschidere dezechilibrate e refuzat (`51914`); unul cu `401*` diferit de partidele preluate e refuzat (`51915`) | Test de integrare |
 | C3-A12 | Închiderea unei luni cu 2 milioane de linii de notă (o firmă de retail) se face în sub 2 minute, inclusiv concordanțele | Test de performanță |

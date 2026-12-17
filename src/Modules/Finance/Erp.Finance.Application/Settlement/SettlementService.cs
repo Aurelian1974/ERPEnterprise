@@ -99,7 +99,7 @@ public sealed record AllocationMade(long AllocationId, int PartnerId, PartnerRol
 public sealed record ChangedOpenItem(long Id, int PartnerId, PartnerRole Role, OpenItemKind Kind, string SourceDocumentType, long SourceDocumentId, DateOnly? ClosedAt);
 
 public sealed record VatCashEntryMade(long Id, long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
-    decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal);
+    decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId);
 
 /// <summary>Rezultatul unui lot de alocari sau al unei desfaceri: alocarile, partidele inchise (sau redeschise) si TVA-ul la incasare.</summary>
 public sealed record AllocationOutcome(IReadOnlyList<AllocationMade> Allocations, IReadOnlyList<ChangedOpenItem> ChangedItems, IReadOnlyList<VatCashEntryMade> Vat,
@@ -244,7 +244,7 @@ internal static class SettlementEvents
         foreach (var v in outcome.Vat)
         {
             await outbox.EnqueueAsync(new TvaLaIncasareExigibil(v.OpenItemId, v.SourceDocumentType, v.SourceDocumentId, v.Side, v.ExigibilityDate,
-                v.BaseAmountRon, v.VatAmountRon, v.IsReversal), ct).ConfigureAwait(false);
+                v.BaseAmountRon, v.VatAmountRon, v.IsReversal) { PartnerId = v.PartnerId }, ct).ConfigureAwait(false);
         }
 
         foreach (var x in outcome.FxDifferences)

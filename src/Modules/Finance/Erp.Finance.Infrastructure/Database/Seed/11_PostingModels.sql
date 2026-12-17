@@ -1,6 +1,7 @@
 -- Cheile de cont si modelele de contare livrate (02.02, C2 3.2, 3.3; MIG-06). Cheile se actualizeaza la fiecare versiune. Un model livrat se
 -- creeaza doar daca tipul lui de eveniment nu are inca model (clientul il poate schimba din ecran, iar o rerulare nu ii suprascrie schimbarile).
--- CopyDimensions: 1 partener, 2 angajat, 4 centru de cost, 8 proiect, 16 gestiune, 32 santier.
+-- CopyDimensions: 1 partener, 2 angajat, 4 centru de cost, 8 proiect, 16 gestiune, 32 santier. TVA-ul la incasare (4428) poarta partenerul, pentru
+-- concordanta pe partener (C3 3.4, zona 8); la modelele deja instalate il pune migrarea 2026.12.272.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -69,12 +70,12 @@ INSERT INTO @Lines VALUES
     ('PlataInregistrata', 90, 2, 'Amount', 2, 'Treasury', NULL, 0, N'{DocumentNumber}'),
     ('FacturaEmisa', 10, 1, 'Total', 1, 'PartnerReceivable', N'4111', 1, N'{DocumentNumber}'),
     ('FacturaEmisa', 10, 2, 'Net', 2, 'Revenue', N'707', 60, N'{DocumentNumber}'),
-    ('FacturaEmisa', 10, 3, 'Vat', 2, 'VatPending', N'4428', 0, N'{DocumentNumber}'),
+    ('FacturaEmisa', 10, 3, 'Vat', 2, 'VatPending', N'4428', 1, N'{DocumentNumber}'),
     ('FacturaEmisa', 90, 1, 'Total', 1, 'PartnerReceivable', N'4111', 1, N'{DocumentNumber}'),
     ('FacturaEmisa', 90, 2, 'Net', 2, 'Revenue', N'707', 60, N'{DocumentNumber}'),
     ('FacturaEmisa', 90, 3, 'Vat', 2, 'VatCollected', N'4427', 0, N'{DocumentNumber}'),
     ('FacturaFurnizorValidata', 10, 1, 'Net', 1, 'Expense', N'628', 60, N'{DocumentNumber}'),
-    ('FacturaFurnizorValidata', 10, 2, 'Vat', 1, 'VatPending', N'4428', 0, N'{DocumentNumber}'),
+    ('FacturaFurnizorValidata', 10, 2, 'Vat', 1, 'VatPending', N'4428', 1, N'{DocumentNumber}'),
     ('FacturaFurnizorValidata', 10, 3, 'Total', 2, 'PartnerPayable', N'401', 1, N'{DocumentNumber}'),
     ('FacturaFurnizorValidata', 20, 1, 'Net', 1, 'Expense', N'628', 60, N'{DocumentNumber}'),
     ('FacturaFurnizorValidata', 20, 2, 'Total', 2, 'PartnerPayable', N'401', 1, N'{DocumentNumber}'),
@@ -83,10 +84,10 @@ INSERT INTO @Lines VALUES
     ('FacturaFurnizorValidata', 90, 1, 'Net', 1, 'Expense', N'628', 60, N'{DocumentNumber}'),
     ('FacturaFurnizorValidata', 90, 2, 'Vat', 1, 'VatDeductible', N'4426', 0, N'{DocumentNumber}'),
     ('FacturaFurnizorValidata', 90, 3, 'Total', 2, 'PartnerPayable', N'401', 1, N'{DocumentNumber}'),
-    ('TvaLaIncasareExigibil', 10, 1, 'Vat', 1, 'VatPending', N'4428', 0, N'{DocumentNumber}'),
+    ('TvaLaIncasareExigibil', 10, 1, 'Vat', 1, 'VatPending', N'4428', 1, N'{DocumentNumber}'),
     ('TvaLaIncasareExigibil', 10, 2, 'Vat', 2, 'VatCollected', N'4427', 0, N'{DocumentNumber}'),
     ('TvaLaIncasareExigibil', 20, 1, 'Vat', 1, 'VatDeductible', N'4426', 0, N'{DocumentNumber}'),
-    ('TvaLaIncasareExigibil', 20, 2, 'Vat', 2, 'VatPending', N'4428', 0, N'{DocumentNumber}'),
+    ('TvaLaIncasareExigibil', 20, 2, 'Vat', 2, 'VatPending', N'4428', 1, N'{DocumentNumber}'),
     ('DiferentaCursInregistrata', 10, 1, 'Difference', 1, 'PartnerReceivable', N'4111', 1, N'Diferență de curs {DocumentNumber}'),
     ('DiferentaCursInregistrata', 10, 2, 'Difference', 2, 'EventAccount', N'765', 0, N'Diferență de curs {DocumentNumber}'),
     ('DiferentaCursInregistrata', 20, 1, 'Difference', 1, 'EventAccount', N'665', 60, N'Diferență de curs {DocumentNumber}'),

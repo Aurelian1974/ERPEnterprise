@@ -125,32 +125,27 @@ BEGIN
     WHERE ISNULL(g.Amount, 0) <> ISNULL(s.Amount, 0);
 
     -- TVA neexigibila (zona 8, rolul VatPending, 4428, pe partener): TVA-ul partidelor cu TVA la incasare (facturi, avansuri, note de debit, solduri
-    -- initiale) minus TVA-ul devenit exigibil pana la data; la clienti soldul e creditor, la furnizori debitor.
-    DECLARE @VatCodes TABLE (Code nvarchar(20) PRIMARY KEY);
-    INSERT INTO @VatCodes
-    SELECT DISTINCT a.Code
-    FROM fin.GlAccountRoleAssignment AS r JOIN fin.GlAccount AS a ON a.Id = r.AccountId
-    WHERE r.Role = 'VatPending' AND (r.CompanyId IS NULL OR r.CompanyId = @CompanyId) AND r.ValidFrom <= @AsOf AND (r.ValidTo IS NULL OR r.ValidTo >= @AsOf);
-
+    -- initiale) minus TVA-ul devenit exigibil pana la data, minus TVA-ul notelor de credit; la clienti soldul e creditor, la furnizori debitor.
+    -- 4428 tine si TVA-ul avizelor nefacturate, al receptiilor nefacturate si al marfii la pret cu amanuntul: notele lor automate nu au partener si nu
+    -- intra aici. Partenerul liniei, si al notelor vechi fara partener, vine din fin.ufn_PendingVatLines. Notele manuale fara partener raman vizibile,
+    -- pe randul fara nume, pana la inchiderea anului lor.
     DECLARE @VatSub TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatSub
-    SELECT COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END * (ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0)))
+    SELECT COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END
+        * CASE WHEN o.Kind = 2 THEN -ABS(o.VatAmountRon) ELSE ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0) END)
     FROM fin.OpenItem AS o
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     OUTER APPLY (SELECT SUM(v.VatAmountRon) AS Exigible FROM fin.VatCashEntry AS v WHERE v.OpenItemId = o.Id AND v.ExigibilityDate <= @AsOf) AS x
-    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.VatAmountRon <> 0 AND o.DocumentDate <= @AsOf
+    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 2, 3, 4, 6) AND o.VatAmountRon <> 0 AND o.DocumentDate <= @AsOf
     GROUP BY COALESCE(pe.EffectivePartnerId, o.PartnerId);
 
     DECLARE @VatLedger TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatLedger
-    SELECT COALESCE(pe.EffectivePartnerId, l.PartnerId, 0), SUM(l.DebitRon - l.CreditRon)
-    FROM fin.JournalLine AS l
-    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
-    JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
-    JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
-    WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @AsOf
-      AND EXISTS (SELECT 1 FROM @VatCodes AS c WHERE a.Code = c.Code OR a.Code LIKE c.Code + N'.%')
-    GROUP BY COALESCE(pe.EffectivePartnerId, l.PartnerId, 0);
+    SELECT COALESCE(pe.EffectivePartnerId, x.PartnerId, 0), SUM(x.Amount)
+    FROM fin.ufn_PendingVatLines(@CompanyId, @YearStart, @AsOf) AS x
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = x.PartnerId
+    WHERE x.PartnerId IS NOT NULL OR x.IsManual = 1
+    GROUP BY COALESCE(pe.EffectivePartnerId, x.PartnerId, 0);
 
     INSERT INTO @Rows
     SELECT 8, ISNULL(g.PartnerId, s.PartnerId), ISNULL(p.Name, N'—'), ISNULL(g.Amount, 0), ISNULL(s.Amount, 0)
