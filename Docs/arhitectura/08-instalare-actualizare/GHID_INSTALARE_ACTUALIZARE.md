@@ -394,6 +394,18 @@ Pentru noi (teste pe mașini virtuale, mai multe instalări identice) și pentru
 6. Dacă installer-ul a fost întrerupt (de exemplu cădere de curent), ecranul 0 permite doar „Revino la versiunea anterioară” (cod 73 pentru orice altă comandă); după revenire, porniți din nou actualizarea.
 7. Cod 41: licența nu include actualizări pentru data de lansare a kitului; cereți o licență prelungită sau folosiți un kit mai vechi.
 
+**Înainte de prima actualizare a unui client instalat cu o versiune mai veche de 17.12.2026** rulați în baza lui interogarea de control [check-company-references.sql](../../../build/check-company-references.sql). Scriptul nu face parte din kit: îl trimitem noi. Numai citește și găsește rândurile care poartă referința altei firme (centru de cost, proiect, gestiune, depozit, angajat, locație, factură de furnizor, atașament), salvate înainte ca aplicația să le refuze:
+
+```powershell
+sqlcmd -S <server> -d <baza> -E -C -f 65001 -W -s ";" -i check-company-references.sql -o referinte.txt
+```
+
+- **Primul rezultat gol:** nu e nimic de corectat. Al doilea rezultat arată coloanele care nu s-au putut verifica; dacă nu e gol, trimiteți-ne fișierul.
+- **`fin.RecurringEntryTemplate`:** corectați șablonul în ecranul Note recurente sau dezactivați-l **înainte** de actualizare; după ea, un singur șablon greșit oprește generarea notelor recurente ale firmei lui.
+- **Ciorne:** se corectează în ecranul lor; altfel, după actualizare, salvarea lor e refuzată până la alegerea unei valori a firmei.
+- **Reguli, setări și fișe** (reguli de potrivire, condițiile furnizorilor și ale clienților, agenți, fișele mijloacelor fixe): se corectează în ecranul lor; ce nu se poate corecta din ecran ne trimiteți.
+- **Documente validate:** nu se modifică în bază; trimiteți-ne fișierul, ca să stabilim corecția (de obicei storno).
+
 Actualizarea nu creează și nu modifică utilizatori. Se păstrează ultimele 3 versiuni de program și ultimele 3 backup-uri de actualizare. După actualizare, administratorul SQL retrage `sysadmin`.
 
 ---

@@ -135,6 +135,9 @@ public sealed class DevDatabaseSyncIntegrationTests(SqlServerFixture sql) : IDis
         var orphan = await sync.SyncAsync(Ct);
         Assert.Contains(orphan.Warnings, w => w.Contains("DROP PROCEDURE IF EXISTS core.usp_DevProbe_Get", StringComparison.Ordinal));
         Assert.NotEqual(0, await Scalar<int>(database, "SELECT COUNT(*) FROM sys.objects WHERE object_id = OBJECT_ID(N'core.usp_DevProbe_Get');"));
+
+        // Pe aceeasi baza completa (construirea ei e partea lunga): interogarea de control dinaintea actualizarii unui client (R118).
+        await CompanyReferenceCheck.VerifyAsync(sql, database, Ct);
     }
 
     [Fact]
